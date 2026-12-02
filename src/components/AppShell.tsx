@@ -9,6 +9,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import AppHeader from "@/components/AppHeader";
+import type { Access } from "@/lib/billing";
+import type { PayInfo } from "@/components/billing/HeaderPlan";
 import ProfilePanel from "@/components/ProfilePanel";
 import Avatar from "@/components/Avatar";
 import NotificationsProvider from "@/components/NotificationsProvider";
@@ -451,11 +453,17 @@ export default function AppShell({
   companies,
   currentId,
   children,
+  access = null,
+  pay = null,
+  isAdmin = false,
 }: {
   user: CurrentUser;
   companies: CompanySummary[];
   currentId: string | null;
   children: React.ReactNode;
+  access?: Access | null;
+  pay?: PayInfo | null;
+  isAdmin?: boolean;
 }) {
   const t = useTranslations("shell");
   const [menuOpen, setMenuOpen] = useState(false);
@@ -540,7 +548,7 @@ export default function AppShell({
         </div>
       )}
 
-      <AppHeader user={user} companies={companies} currentId={currentId} onMenu={() => setMenuOpen(true)} onOpenProfile={() => setProfileOpen(true)} />
+      <AppHeader user={user} companies={companies} currentId={currentId} access={access} pay={pay} isAdmin={isAdmin} onMenu={() => setMenuOpen(true)} onOpenProfile={() => setProfileOpen(true)} />
       <ProfilePanel user={user} companies={companies} currentId={currentId} open={profileOpen} onClose={() => setProfileOpen(false)} />
       <main>{children}</main>
     </div>

@@ -1,0 +1,22 @@
+import { Billing, PlanId, accessOf } from "@/lib/billing";
+
+export type AdminCompany = {
+  id: string; name: string; phone: string | null; email: string | null; created_at: string;
+  owner_email: string | null; owner_name: string | null; plan: PlanId | null; access_until: string | null;
+  suspended: boolean | null; founder: boolean | null; notes: string | null;
+  members: number; customers: number; jobs: number; invoices: number;
+  last_login: string | null; last_activity: string | null; paid_total: number | null;
+};
+
+export function accessOfRow(c: AdminCompany) {
+  const b: Billing | null = c.plan ? { company_id: c.id, plan: c.plan, access_until: c.access_until ?? new Date(0).toISOString(), suspended: Boolean(c.suspended), suspended_reason: null, founder: Boolean(c.founder), notes: c.notes } : null;
+  return accessOf(b);
+}
+
+export function ago(iso: string | null, locale: string) {
+  if (!iso) return "—";
+  const d = Math.floor((Date.now() - new Date(iso).getTime()) / 86400000);
+  const rtf = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
+  if (d < 1) { const h = Math.floor((Date.now() - new Date(iso).getTime()) / 3600000); return h < 1 ? rtf.format(0, "hour") : rtf.format(-h, "hour"); }
+  return d < 60 ? rtf.format(-d, "day") : rtf.format(-Math.floor(d / 30), "month");
+}

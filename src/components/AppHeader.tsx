@@ -4,7 +4,6 @@ import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { Popover, PopoverButton, PopoverPanel } from "@headlessui/react";
 import Avatar from "@/components/Avatar";
 import CompanySwitcher from "@/components/CompanySwitcher";
 import TopSearch from "@/components/TopSearch";
@@ -13,14 +12,16 @@ import NotificationsBell from "@/components/NotificationsBell";
 import RecentMenu from "@/components/RecentMenu";
 import CreateCompanyForm from "@/components/CreateCompanyForm";
 import { CompanySummary, CurrentUser, setCurrentCompany } from "@/lib/types";
+import type { Access } from "@/lib/billing";
+import HeaderPlan, { PayInfo } from "@/components/billing/HeaderPlan";
 
-const TRIAL_DAYS = 14;
-const popPanel =
-  "z-50 mt-2 origin-top-right rounded-xl border border-slate-200 bg-white p-4 shadow-[0_16px_50px_rgba(15,40,60,0.18)] transition duration-200 ease-out data-[closed]:scale-95 data-[closed]:opacity-0";
 
 export default function AppHeader({
-  user, companies, currentId, onMenu, onOpenProfile,
+  user, companies, currentId, onMenu, onOpenProfile, access = null, pay = null, isAdmin = false,
 }: {
+  access?: Access | null;
+  pay?: PayInfo | null;
+  isAdmin?: boolean;
   user: CurrentUser;
   companies: CompanySummary[];
   currentId: string | null;
@@ -38,7 +39,6 @@ export default function AppHeader({
   }, [creating]);
 
   const current = companies.find((c) => c.id === currentId) ?? null;
-  const daysLeft = current ? Math.max(0, TRIAL_DAYS - Math.floor((Date.now() - new Date(current.createdAt).getTime()) / 86400000)) : 0;
 
   function switchTo(id: string) {
     setCurrentCompany(id);
@@ -67,17 +67,10 @@ export default function AppHeader({
           {current?.role !== "technician" && <TopSearch />}
 
           <div className="ml-auto flex items-center gap-1">
-            <Popover className="relative">
-              <div className="mr-1 hidden items-center gap-2 text-sm xl:flex">
-                <span className="text-slate-500">{daysLeft > 0 ? t("trialExpiresIn", { days: daysLeft }) : t("trialExpired")}</span>
-                <PopoverButton className="font-semibold text-[#e8713a] hover:underline focus:outline-none">{t("subscribe")}</PopoverButton>
-              </div>
-              <PopoverButton className="mr-1 rounded-lg px-3 py-1.5 text-sm font-semibold text-[#e8713a] hover:bg-[#fdf1ea] focus:outline-none xl:hidden">{t("subscribe")}</PopoverButton>
-              <PopoverPanel anchor="bottom end" transition className={`${popPanel} w-72`}>
-                <p className="font-semibold text-[#0b1f3a]">{t("subsSoonTitle")}</p>
-                <p className="mt-1 text-sm text-slate-500">{daysLeft > 0 ? t("subsSoonBodyDays", { days: daysLeft }) : t("subsSoonBody")}</p>
-              </PopoverPanel>
-            </Popover>
+            {isAdmin && (
+              <Link prefetch={false} href="/admin" className="mr-1 whitespace-nowrap rounded-lg border border-[#0b1f3a]/15 bg-white px-3 py-1.5 text-sm font-semibold text-[#0b1f3a] hover:border-[#0b1f3a]/40">{t("adminPanel")}</Link>
+            )}
+            {access && pay && current && <HeaderPlan access={access} pay={pay} canPay={current.role === "owner" || current.role === "manager"} company={current.name} />}
 
             <CompanySwitcher companies={companies} currentId={currentId} userId={user.id} onSwitch={switchTo} onNewCompany={() => setCreating(true)} />
             {/* Paso 6.3d: en lugar del "+", el idioma siempre a la vista */}

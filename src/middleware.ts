@@ -14,7 +14,7 @@ const INTERNAL = internalKey();
 const CANONICAL = process.env.CANONICAL_HOST || "app.brightproapp.com";
 const OLD_HOSTS = ["field-service-crm-seven.vercel.app"];
 // Rutas que sí necesitan revisar la sesión aquí (las demás solo pasan por la redirección de arriba)
-const NEEDS_AUTH = (p: string) => p === "/" || p === "/signup" || p === "/set-password" || p.startsWith("/dashboard") || p.startsWith("/print") || p.startsWith("/api/");
+const NEEDS_AUTH = (p: string) => p === "/" || p === "/signup" || p === "/set-password" || p.startsWith("/dashboard") || p.startsWith("/admin") || p.startsWith("/print") || p.startsWith("/api/");
 
 export async function middleware(request: NextRequest) {
   const host = (request.headers.get("host") || "").toLowerCase();
@@ -56,7 +56,7 @@ export async function middleware(request: NextRequest) {
   // Una sola verificación por petición (renueva el token si hace falta)
   const { data: { user } } = await supabase.auth.getUser();
 
-  if (!user && (path.startsWith("/dashboard") || path.startsWith("/print"))) {
+  if (!user && (path.startsWith("/dashboard") || path.startsWith("/admin") || path.startsWith("/print"))) {
     return NextResponse.redirect(new URL("/", request.url));
   }
   // Cuenta creada por el dueño con contraseña temporal: la primera vez debe crear su propia contraseña

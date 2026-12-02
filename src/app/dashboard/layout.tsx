@@ -7,6 +7,11 @@ import type { StoredPalette } from "@/lib/status-colors";
 import NewJobHost from "@/components/jobs/NewJobHost";
 import { canManageJobs } from "@/lib/jobs";
 import { canManageSales } from "@/lib/sales";
+import { Billing, accessOf, blocked } from "@/lib/billing";
+import { isPlatformAdmin, platformSettings } from "@/lib/platform";
+import PlanLock from "@/components/billing/PlanLock";
+import Maintenance from "@/components/billing/Maintenance";
+import PlanBanner from "@/components/billing/PlanBanner";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const { supabase, user, companies, current, language } = await getSession();
@@ -16,8 +21,25 @@ export default async function DashboardLayout({ children }: { children: React.Re
     const { data, error } = await supabase.from("job_settings").select("status_colors").eq("company_id", current.id).maybeSingle();
     if (!error) stored = ((data as { status_colors?: StoredPalette } | null)?.status_colors ?? null);
   }
+  // Paso 6.25: acceso de cada empresa (prueba / plan / bloqueo a medianoche) y modo mantenimiento
+  const ids = companies.map((c) => c.id);
+  const [{ data: bills }, settings, isAdmin] = await Promise.all([
+    ids.length ? supabase.from("company_billing").select("company_id, plan, access_until, suspended, suspended_reason, founder, notes").in("company_id", ids) : Promise.resolve({ data: [] as Billing[] }),
+    platformSettings(),
+    isPlatformAdmin(user.email),
+  ]);
+  const billOf = (id: string) => ((bills ?? []) as Billing[]).find((b) => b.company_id === id) ?? null;
+  if (settings.maintenance && !isAdmin) return <Maintenance message={settings.maintenance_msg} />;
+  const access = current ? accessOf(billOf(current.id)) : null;
+  if (current && access && blocked(access) && !isAdmin) {
+    const others = companies.filter((c) => c.id !== current.id && !blocked(accessOf(billOf(c.id)))).map((c) => ({ id: c.id, name: c.name }));
+    return <PlanLock access={access} settings={settings} companyName={current.name} isOwner={current.role === "owner" || current.role === "manager"} others={others} />;
+  }
+  const pay = { prices: settings.prices, phone: settings.pay_phone, methods: settings.pay_methods };
+
   return (
-    <AppShell user={user} companies={companies} currentId={current?.id ?? null}>
+    <AppShell user={user} companies={companies} currentId={current?.id ?? null} access={access} pay={pay} isAdmin={isAdmin}>
+      {access && current && <PlanBanner access={access} canPay={current.role === "owner" || current.role === "manager"} phone={settings.pay_phone} company={current.name} />}
       <StatusColorsProvider stored={stored}>
         {children}
       </StatusColorsProvider>

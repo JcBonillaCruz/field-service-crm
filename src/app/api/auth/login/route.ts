@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient as createPlain } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { deviceId, isTrusted } from "@/lib/device";
+import { isPlatformAdmin } from "@/lib/platform";
 
 // =====================================================================
 // Paso 6.23 · Inicio de sesión con contraseña, revisado en el servidor.
@@ -26,7 +27,8 @@ export async function POST(req: Request) {
   }
 
   const id = deviceId();
-  if (await isTrusted(data.user.id, id)) {
+  // Paso 6.25: la cuenta del superusuario SIEMPRE pide el código del correo, aunque el aparato sea conocido
+  if (!(await isPlatformAdmin(data.user.email)) && await isTrusted(data.user.id, id)) {
     // Abre la sesión en este navegador (cookies de @supabase/ssr)
     const { error: e2 } = await createClient().auth.setSession({ access_token: data.session.access_token, refresh_token: data.session.refresh_token });
     if (e2) return NextResponse.json({ error: "network" }, { status: 500 });
