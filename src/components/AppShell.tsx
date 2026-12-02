@@ -150,7 +150,7 @@ const ACCOUNT = "/dashboard/account";
 
 // Paso 6.3d / 6.17: Settings general en el menú izquierdo, con las mismas opciones de la ventana de Settings
 // (Mi cuenta, Organización, Apps). Solo las opciones que ya funcionan.
-function SettingsMenu({ role }: { role: Role | null }) {
+function SettingsMenu({ role, onNavigate }: { role: Role | null; onNavigate?: () => void }) {
   const t = useTranslations("settingsHub");
   const pathname = usePathname() || "";
   const here = itemAt(pathname);
@@ -160,8 +160,8 @@ function SettingsMenu({ role }: { role: Role | null }) {
         const on = here?.key === it.key;
         return (
           <li key={it.key}>
-            <Link prefetch={false} href={it.href}
-              className={`flex items-center gap-2.5 rounded-lg py-2 pl-[2.1rem] pr-2.5 text-[13px] transition-all duration-150 ${on ? "bg-[#dcf2ec] font-semibold text-[#0b5e57]" : "text-slate-700 hover:bg-[#eef7f4] hover:text-[#0b1f3a]"}`}>
+            <Link prefetch={false} href={it.href} onClick={onNavigate}
+              className={`flex items-center gap-2.5 rounded-lg ${onNavigate ? "py-2.5 text-[15px]" : "py-2 text-[13px]"} pl-[2.1rem] pr-2.5 transition-all duration-150 ${on ? "bg-[#dcf2ec] font-semibold text-[#0b5e57]" : "text-slate-700 hover:bg-[#eef7f4] hover:text-[#0b1f3a]"}`}>
               <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={it.icon} /></svg>
               <span className="min-w-0 flex-1 truncate">{t(`i.${it.key}`)}</span>
             </Link>
@@ -172,7 +172,11 @@ function SettingsMenu({ role }: { role: Role | null }) {
   );
 }
 
-function DesktopNav({ role }: { role: Role | null }) {
+// Paso 6.22: el celular usa este mismo acordeón (mobile + onNavigate): letra más grande, sin botones "+"
+function DesktopNav({ role, onNavigate }: { role: Role | null; onNavigate?: () => void }) {
+  const mobile = Boolean(onNavigate);
+  const rowTxt = mobile ? "py-2.5 text-[15.5px]" : "py-1.5 text-[13.5px]";
+  const artSize = mobile ? 30 : 26;
   const t = useTranslations("shell");
   const ta = useTranslations("apps");
   const tn = useTranslations("nav");
@@ -187,10 +191,11 @@ function DesktopNav({ role }: { role: Role | null }) {
   useEffect(() => setExpanded(now), [now]);
   // El técnico solo ve Jobs e Inventory
   const apps = APP_ORDER.filter((id) => role !== "technician" || id === "inventory" || id === "jobs");
+  const installApp = useInstallApp();
   const showGlobal = Boolean(role && SETTINGS.roles?.includes(role));
   const extras = showGlobal ? [
-    { key: "team", href: GLOBAL_TEAM, label: tn("team"), art: <TeamAppArt size={26} /> },
-    { key: "settings", href: GLOBAL_SETTINGS, label: tn("settings"), art: <SettingsArt size={26} /> },
+    { key: "team", href: GLOBAL_TEAM, label: tn("team"), art: <TeamAppArt size={artSize} /> },
+    { key: "settings", href: GLOBAL_SETTINGS, label: tn("settings"), art: <SettingsArt size={artSize} /> },
   ] : [];
 
   return (
@@ -205,13 +210,13 @@ function DesktopNav({ role }: { role: Role | null }) {
               <li key={id}>
                 <div className={`group/app relative flex items-center rounded-lg transition-colors duration-150 ${
                   here ? "bg-[#e6f5f0]" : "hover:bg-[#eef7f4]"}`}>
-                  <Link prefetch={false} href={appHome(id, role)} onClick={() => setExpanded(id)}
-                    className={`flex min-w-0 flex-1 items-center gap-2.5 py-1.5 pl-2 pr-1 text-[13.5px] ${here ? "font-semibold text-[#0b5e57]" : "text-slate-700 group-hover/app:text-[#0b1f3a]"}`}>
-                    <span className="-my-0.5 flex shrink-0 transition-transform duration-200 group-hover/app:-rotate-3 group-hover/app:scale-110">{appArt(id, 26)}</span>
+                  <Link prefetch={false} href={appHome(id, role)} onClick={() => { setExpanded(id); onNavigate?.(); }}
+                    className={`flex min-w-0 flex-1 items-center gap-2.5 ${rowTxt} pl-2 pr-1 ${here ? "font-semibold text-[#0b5e57]" : "text-slate-700 group-hover/app:text-[#0b1f3a]"}`}>
+                    <span className="-my-0.5 flex shrink-0 transition-transform duration-200 group-hover/app:-rotate-3 group-hover/app:scale-110">{appArt(id, artSize)}</span>
                     <span className="min-w-0 flex-1 truncate">{ta(`${id}.label`)}</span>
                   </Link>
                   <button type="button" onClick={() => setExpanded(open ? null : id)} aria-expanded={open} aria-label={ta(`${id}.label`)}
-                    className="mr-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-white hover:text-[#0f766e]">
+                    className={`mr-1 flex ${mobile ? "h-10 w-10" : "h-7 w-7"} shrink-0 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-white hover:text-[#0f766e]`}>
                     <svg viewBox="0 0 20 20" className={`h-3.5 w-3.5 transition-transform duration-200 ${open ? "text-[#0f766e]" : "-rotate-90"}`} fill="currentColor" aria-hidden="true">
                       <path d="M5.3 7.3a1 1 0 0 1 1.4 0L10 10.6l3.3-3.3a1 1 0 1 1 1.4 1.4l-4 4a1 1 0 0 1-1.4 0l-4-4a1 1 0 0 1 0-1.4z" />
                     </svg>
@@ -219,7 +224,7 @@ function DesktopNav({ role }: { role: Role | null }) {
                 </div>
                 {open && (
                   <div className="mb-2 mt-1 animate-[bp-fade_0.2s_ease-out]">
-                    <NavList role={role} forApp={id} embedded />
+                    <NavList role={role} forApp={id} embedded onNavigate={onNavigate} />
                   </div>
                 )}
               </li>
@@ -232,14 +237,14 @@ function DesktopNav({ role }: { role: Role | null }) {
             return (
               <li key={x.key}>
                 <div className={`group/app relative flex items-center rounded-lg transition-colors duration-150 ${on ? "bg-[#e6f5f0]" : "hover:bg-[#eef7f4]"}`}>
-                  <Link prefetch={false} href={x.href} onClick={() => setExpanded(isSettings ? "settings" : null)}
-                    className={`flex min-w-0 flex-1 items-center gap-2.5 py-1.5 pl-2 pr-2 text-[13.5px] ${on ? "font-semibold text-[#0b5e57]" : "text-slate-700 group-hover/app:text-[#0b1f3a]"}`}>
+                  <Link prefetch={false} href={x.href} onClick={() => { setExpanded(isSettings ? "settings" : null); onNavigate?.(); }}
+                    className={`flex min-w-0 flex-1 items-center gap-2.5 ${rowTxt} pl-2 pr-2 ${on ? "font-semibold text-[#0b5e57]" : "text-slate-700 group-hover/app:text-[#0b1f3a]"}`}>
                     <span className="-my-0.5 flex shrink-0 transition-transform duration-200 group-hover/app:-rotate-3 group-hover/app:scale-110">{x.art}</span>
                     <span className="min-w-0 flex-1 truncate">{x.label}</span>
                   </Link>
                   {isSettings && (
                     <button type="button" onClick={() => setExpanded(open ? null : "settings")} aria-expanded={open} aria-label={x.label}
-                      className="mr-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-white hover:text-[#0f766e]">
+                      className={`mr-1 flex ${mobile ? "h-10 w-10" : "h-7 w-7"} shrink-0 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-white hover:text-[#0f766e]`}>
                       <svg viewBox="0 0 20 20" className={`h-3.5 w-3.5 transition-transform duration-200 ${open ? "text-[#0f766e]" : "-rotate-90"}`} fill="currentColor" aria-hidden="true">
                         <path d="M5.3 7.3a1 1 0 0 1 1.4 0L10 10.6l3.3-3.3a1 1 0 1 1 1.4 1.4l-4 4a1 1 0 0 1-1.4 0l-4-4a1 1 0 0 1 0-1.4z" />
                       </svg>
@@ -248,13 +253,21 @@ function DesktopNav({ role }: { role: Role | null }) {
                 </div>
                 {open && (
                   <div className="mb-2 mt-1 animate-[bp-fade_0.2s_ease-out]">
-                    <SettingsMenu role={role} />
+                    <SettingsMenu role={role} onNavigate={onNavigate} />
                   </div>
                 )}
               </li>
             );
           })}
         </ul>
+        {/* Celular: opción discreta para instalar la app (solo si Chrome lo permite y aún no está instalada) */}
+        {mobile && installApp.can && (
+          <button type="button" onClick={installApp.install}
+            className="group mt-3 flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-left text-[15px] text-[#0f766e] transition-colors hover:bg-[#d7f1eb]">
+            <svg viewBox="0 0 24 24" className="h-5 w-5 transition-transform duration-300 group-hover:translate-y-0.5" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3v11M7.5 9.5 12 14l4.5-4.5M5 17v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2" /></svg>
+            {t("installApp")}
+          </button>
+        )}
       </nav>
     </>
   );
@@ -522,7 +535,7 @@ export default function AppShell({
               </div>
               <svg viewBox="0 0 20 20" className="h-5 w-5 shrink-0 text-slate-300" fill="currentColor"><path d="M7.5 5 12.5 10l-5 5" /></svg>
             </button>
-            <NavList role={role} onNavigate={() => setMenuOpen(false)} />
+            <DesktopNav role={role} onNavigate={() => setMenuOpen(false)} />
           </aside>
         </div>
       )}

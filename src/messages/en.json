@@ -7682,7 +7682,10 @@
         "title": "Dispatch your crew in one tap",
         "text": "Assign jobs on the calendar and follow each technician from on the way to job done."
       }
-    }
+    },
+    "resetTitle": "Create a new password",
+    "resetSub": "Choose a new password for your BrightPro account.",
+    "eSamePw": "Choose a password different from your old one."
   },
   "printBar": {
     "print": "Print / Save as PDF",
@@ -9003,5 +9006,48 @@
     "notePhVan": "Why are you changing this van? e.g. They sent 6, not 10",
     "noteWhy": "Required when removing or correcting stock in a van. The office sees it in the History.",
     "backTo": "Back to {x} (the van doesn't have it)"
+  },
+  "splash": {
+    "slowTitle": "This is taking longer than usual",
+    "slowSub": "Your internet may be slow or the Wi-Fi may be blocking the connection. Try again, or switch to mobile data.",
+    "retry": "Try again",
+    "backToLogin": "Back to sign in",
+    "help": "Can't get in? Get help"
+  },
+  "loginHelp": {
+    "forgotTitle": "Reset your password",
+    "forgotSub": "Enter the email you use for BrightPro. We'll send you a link to create a new password.",
+    "email": "Email address",
+    "sendLink": "Send link",
+    "sending": "Sending...",
+    "forgotSent": "If there's an account for <b>{email}</b>, a link to create a new password is on its way.",
+    "forgotSpam": "Can't find it in a few minutes? Check your spam folder, or ask us for help.",
+    "ok": "Done",
+    "eEmail": "Enter a valid email address.",
+    "eRate": "Too many tries. Wait a few minutes and try again.",
+    "eMsg": "Tell us a little about what's happening.",
+    "eSend": "It couldn't be sent. Check your internet and try again.",
+    "eNetwork": "We couldn't reach BrightPro. Check your internet (try mobile data instead of Wi-Fi) and try again.",
+    "askHelp": "Get help",
+    "trouble": "Trouble signing in?",
+    "getHelp": "Get help",
+    "helpTitle": "Get help signing in",
+    "helpSub": "Tell us what's happening and our support team will email you back.",
+    "whatHappens": "What's happening",
+    "t": {
+      "cantSignIn": "Can't sign in",
+      "stuckLoading": "Stuck loading",
+      "forgotPw": "Forgot password",
+      "noEmail": "No email arrived",
+      "other": "Other"
+    },
+    "name": "Your name",
+    "phone": "Phone (optional)",
+    "msg": "Message",
+    "msgPh": "What happened? E.g. I sign in and it stays loading on my phone.",
+    "deviceNote": "We'll include your device and browser so we can find the problem faster.",
+    "send": "Send",
+    "doneTitle": "We got your message",
+    "doneSub": "Our support team will reply to <b>{email}</b> as soon as possible."
   }
 }

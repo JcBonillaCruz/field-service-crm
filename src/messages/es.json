@@ -7677,7 +7677,10 @@
         "title": "Despache a su equipo con un toque",
         "text": "Asigne trabajos en el calendario y siga a cada técnico desde que va en camino hasta que termina."
       }
-    }
+    },
+    "resetTitle": "Crea una contraseña nueva",
+    "resetSub": "Elige una contraseña nueva para tu cuenta de BrightPro.",
+    "eSamePw": "Elige una contraseña distinta a la anterior."
   },
   "printBar": {
     "print": "Imprimir / Guardar como PDF",
@@ -8998,5 +9001,48 @@
     "notePhVan": "¿Por qué cambias esta van? Ej.: Le mandaron 6, no 10",
     "noteWhy": "Obligatoria al quitar o corregir el stock de una van. La oficina la ve en el Historial.",
     "backTo": "Regresar a {x} (la van no lo tiene)"
+  },
+  "splash": {
+    "slowTitle": "Está tardando más de lo normal",
+    "slowSub": "Puede que el internet esté lento o que el Wi-Fi esté bloqueando la conexión. Intenta otra vez o cambia a datos móviles.",
+    "retry": "Intentar otra vez",
+    "backToLogin": "Volver a iniciar sesión",
+    "help": "¿No puedes entrar? Pide ayuda"
+  },
+  "loginHelp": {
+    "forgotTitle": "Recupera tu contraseña",
+    "forgotSub": "Escribe el correo con el que entras a BrightPro. Te mandamos un enlace para crear una contraseña nueva.",
+    "email": "Correo electrónico",
+    "sendLink": "Enviar enlace",
+    "sending": "Enviando...",
+    "forgotSent": "Si hay una cuenta con <b>{email}</b>, ya va en camino un enlace para crear una contraseña nueva.",
+    "forgotSpam": "¿No te llega en unos minutos? Revisa la carpeta de spam o pídenos ayuda.",
+    "ok": "Listo",
+    "eEmail": "Escribe un correo válido.",
+    "eRate": "Demasiados intentos. Espera unos minutos y vuelve a intentar.",
+    "eMsg": "Cuéntanos un poco qué está pasando.",
+    "eSend": "No se pudo enviar. Revisa tu internet e intenta otra vez.",
+    "eNetwork": "No pudimos conectar con BrightPro. Revisa tu internet (prueba con datos móviles en vez de Wi-Fi) e intenta otra vez.",
+    "askHelp": "Pedir ayuda",
+    "trouble": "¿Problemas para entrar?",
+    "getHelp": "Pide ayuda",
+    "helpTitle": "Ayuda para iniciar sesión",
+    "helpSub": "Cuéntanos qué pasa y nuestro equipo de soporte te responde por correo.",
+    "whatHappens": "Qué está pasando",
+    "t": {
+      "cantSignIn": "No puedo entrar",
+      "stuckLoading": "Se queda cargando",
+      "forgotPw": "Olvidé mi contraseña",
+      "noEmail": "No me llega el correo",
+      "other": "Otro"
+    },
+    "name": "Tu nombre",
+    "phone": "Teléfono (opcional)",
+    "msg": "Mensaje",
+    "msgPh": "¿Qué pasó? Ej.: inicio sesión y en el celular se queda cargando.",
+    "deviceNote": "Incluimos tu equipo y navegador para encontrar el problema más rápido.",
+    "send": "Enviar",
+    "doneTitle": "Recibimos tu mensaje",
+    "doneSub": "Nuestro equipo de soporte te responde a <b>{email}</b> lo antes posible."
   }
 }
