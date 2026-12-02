@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import QuickScan from "@/components/inventory/QuickScan";
 import { usePathname, useRouter } from "next/navigation";
 import { Listbox, ListboxButton, ListboxOption, ListboxOptions } from "@headlessui/react";
 import { Check, Chevron, optionClass, panelClass } from "@/components/ui/SearchSelect";
@@ -171,8 +172,7 @@ export default function InventoryWorkspace({ companyId, needsSql, items, stock, 
             <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
               <h1 className="text-lg font-semibold tracking-tight text-[#0b1f3a]">{t("title")}</h1>
               <div className="flex items-center gap-2">
-                <Link prefetch={false} href={`${BASE}/scan`} aria-label={t("scanBarcode")} title={t("scanBarcode")}
-                  className="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 text-[#0f766e] transition-colors hover:border-[#14a39a] hover:bg-[#e9f7f4]"><Svg d={ICON.scan} /></Link>
+                <QuickScan companyId={companyId} locations={locations} label={t("scanBarcode")} className="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 text-[#0f766e] transition-colors hover:border-[#14a39a] hover:bg-[#e9f7f4]"><Svg d={ICON.scan} /></QuickScan>
                 <Link prefetch={false} href={`${BASE}/new`} aria-label={t("newItem")} title={t("newItem")}
                   className="group/n flex h-10 w-10 items-center justify-center rounded-lg bg-[#0f766e] text-white shadow-sm shadow-[#0f766e]/30 transition-colors hover:bg-[#0c5f59]">{plus}</Link>
               </div>
@@ -200,10 +200,9 @@ export default function InventoryWorkspace({ companyId, needsSql, items, stock, 
                   className="hidden h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-[14px] font-medium text-slate-600 transition-colors hover:border-[#14a39a] hover:text-[#0f766e] sm:flex">
                   <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M7 8V3h10v5M6 17H4V9h16v8h-2M7 14h10v7H7z" /></svg> {t("labels")}
                 </Link>
-                <Link prefetch={false} href={`${BASE}/scan`} aria-label={t("scanBarcode")} title={t("scanBarcode")}
-                  className="flex h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-[14px] font-medium text-[#0f766e] transition-colors hover:border-[#14a39a] hover:bg-[#e9f7f4]">
+                <QuickScan companyId={companyId} locations={locations} label={t("scanBarcode")} className="flex h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-[14px] font-medium text-[#0f766e] transition-colors hover:border-[#14a39a] hover:bg-[#e9f7f4]">
                   <Svg d={ICON.scan} /><span className="hidden sm:inline">{t("scan")}</span>
-                </Link>
+                </QuickScan>
                 <Link prefetch={false} href={`${BASE}/new`}
                   className="group/n hidden h-10 items-center gap-1.5 rounded-lg bg-[#0f766e] px-4 text-[15px] font-semibold text-white shadow-sm shadow-[#0f766e]/30 transition-colors hover:bg-[#0c5f59] sm:inline-flex">{plus}{t("new")}</Link>
               </div>
@@ -251,9 +250,9 @@ export default function InventoryWorkspace({ companyId, needsSql, items, stock, 
                 text={t("emptyText")}
                 actions={(
                   <>
-                    <Link prefetch={false} href={`${BASE}/scan`} className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-[15px] font-medium text-[#0f766e] transition-colors hover:border-[#14a39a] hover:bg-[#e9f7f4]">
+                    <QuickScan companyId={companyId} locations={locations} label={t("scan")} className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-[15px] font-medium text-[#0f766e] transition-colors hover:border-[#14a39a] hover:bg-[#e9f7f4]">
                       <Svg d={ICON.scan} /> {t("scanOne")}
-                    </Link>
+                    </QuickScan>
                     <Link prefetch={false} href={`${BASE}/new`} className="rounded-lg bg-[#0f766e] px-4 py-2.5 text-[15px] font-semibold text-white transition-colors hover:bg-[#0c5f59]">{t("plusNew")}</Link>
                   </>
                 )} />
@@ -344,10 +343,9 @@ export default function InventoryWorkspace({ companyId, needsSql, items, stock, 
       {/* Celular: botón flotante + (como Customers / Items) */}
       {/* Paso 6.12: Scan también flotante en el celular (arriba del +) */}
       {!selectedId && (
-        <Link prefetch={false} href={`${BASE}/scan`} aria-label={t("scanBarcode")}
-          className="fixed bottom-24 right-6 z-40 flex h-12 w-12 items-center justify-center rounded-full border border-[#bfe6da] bg-white text-[#0f766e] shadow-lg shadow-slate-900/10 active:scale-95 lg:hidden">
+        <QuickScan companyId={companyId} locations={locations} label={t("scanBarcode")} className="fixed bottom-24 right-6 z-40 flex h-12 w-12 items-center justify-center rounded-full border border-[#bfe6da] bg-white text-[#0f766e] shadow-lg shadow-slate-900/10 active:scale-95 lg:hidden">
           <Svg d={ICON.scan} />
-        </Link>
+        </QuickScan>
       )}
       {!selectedId && (
         <Link prefetch={false} href={`${BASE}/new`} aria-label={t("newItem")}

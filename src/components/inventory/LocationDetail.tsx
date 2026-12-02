@@ -13,13 +13,15 @@ import type { MoveRow } from "@/lib/inventory-server";
 import { HIST_PERIODS, HistPeriod, VanHistory, VanTab, histRange } from "@/lib/van-history";
 import { LocIcon, PageHead, card, pageWrap, useFmt } from "@/components/inventory/PageBits";
 import type { LocExtra } from "@/components/inventory/LocationForm";
+import StockModal from "@/components/inventory/StockModal";
+import { Toast } from "@/components/sales/SalesBits";
 
 type Row = { item_id: string; qty: number; min_qty: number; items: { name: string; sku: string | null; unit: string | null; cost_price: number; image_url: string | null } | null };
 
 // Paso 6.13 · Ficha de una van o almacén: Stock now · Used · Received · Counts · Not scanned
 //   filtros (periodo + buscar) y Exportar; el técnico (su propia van) la ve sin costos
-export default function LocationDetail({ location, locations, rows, moves, techName, canEdit, extra = {}, manager = true, tab = "stock", period = "30", hist }: {
-  location: InvLocation & { is_active: boolean }; locations: InvLocation[]; rows: Row[]; moves: MoveRow[]; techName: string | null; canEdit: boolean;
+export default function LocationDetail({ companyId = "", location, locations, rows, moves, techName, canEdit, extra = {}, manager = true, tab = "stock", period = "30", hist }: {
+  companyId?: string; location: InvLocation & { is_active: boolean }; locations: InvLocation[]; rows: Row[]; moves: MoveRow[]; techName: string | null; canEdit: boolean;
   extra?: LocExtra; manager?: boolean; tab?: VanTab; period?: HistPeriod; hist?: VanHistory;
 }) {
   const t = useTranslations("invLocDetail");
@@ -31,6 +33,9 @@ export default function LocationDetail({ location, locations, rows, moves, techN
   const path = usePathname();
   const [q, setQ] = useState("");
   const [exportOpen, setExportOpen] = useState(false);
+  // Paso 6.21b: dueño / manager corrige el stock de ESTA van o almacén sin salir de aquí
+  const [adj, setAdj] = useState<Row | null>(null);
+  const [toast, setToast] = useState("");
   const isVan = location.kind === "van";
   const tabs: VanTab[] = ["stock", "used", "received", "counts", ...(isVan && hist?.unscanned ? ["unscanned" as VanTab] : [])];
   const go = (next: { tab?: VanTab; p?: HistPeriod }) => router.push(`${path}?tab=${next.tab ?? tab}&p=${next.p ?? period}`);
@@ -163,9 +168,16 @@ export default function LocationDetail({ location, locations, rows, moves, techN
                     </>
                   );
                   return (
-                    <li key={r.item_id}>
-                      {manager ? <Link prefetch={false} href={`/dashboard/inventory/${r.item_id}`} className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-[#f0faf7]">{inner}</Link>
-                        : <div className="flex items-center gap-3 px-4 py-3">{inner}</div>}
+                    <li key={r.item_id} className="flex items-center">
+                      {manager ? <Link prefetch={false} href={`/dashboard/inventory/${r.item_id}`} className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-4 pr-2 transition-colors hover:bg-[#f0faf7]">{inner}</Link>
+                        : <div className="flex min-w-0 flex-1 items-center gap-3 px-4 py-3">{inner}</div>}
+                      {manager && companyId && (
+                        <button type="button" onClick={() => setAdj(r)} aria-label={t("adjust")} title={t("adjust")}
+                          className="group/a mr-3 flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-2.5 text-[13.5px] font-medium text-[#0f766e] transition-all duration-150 hover:border-[#14a39a] hover:bg-[#e9f7f4] active:scale-95">
+                          <svg viewBox="0 0 24 24" className="h-4 w-4 transition-transform duration-200 group-hover/a:rotate-12" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round"><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1M15 5v4M9 10v4M17 15v4" /></svg>
+                          <span className="hidden sm:inline">{t("adjust")}</span>
+                        </button>
+                      )}
                     </li>
                   );
                 })}
@@ -184,6 +196,7 @@ export default function LocationDetail({ location, locations, rows, moves, techN
                       <p className="truncate text-[14px] text-slate-800"><b className="font-semibold">{ix.move(m.kind)}</b>{" "}
                         <span className={`tabular-nums ${inbound ? "text-[#0f766e]" : "text-[#be123c]"}`}>{m.kind === "count" && m.qty === 0 ? "±0" : `${inbound ? "+" : "−"}${qtyFmt(m.qty)}`}</span> · {m.items?.name}</p>
                       <p className="truncate text-[12.5px] text-slate-500">{[m.kind === "transfer" || m.kind === "return" ? (inbound ? t("fromX", { x: locName(m.from_location) }) : t("toX", { x: locName(m.to_location) })) : ix.reason(m.reason), m.actor_name, fmtWhen(m.created_at)].filter(Boolean).join(" · ")}</p>
+                      {m.note && <p className="mt-0.5 truncate text-[12.5px] italic text-slate-600" title={m.note}>“{m.note}”</p>}
                     </li>
                   );
                 })}
@@ -279,6 +292,14 @@ export default function LocationDetail({ location, locations, rows, moves, techN
 
       <ExportModal open={exportOpen} onClose={() => setExportOpen(false)} initialModule="Van history" defaultScope="view"
         view={{ module: "Van history", label: location.name, ids: [location.id], columns: [tab === "stock" ? "all" : tab], range: { from: ymd(range.from), to: ymd(new Date(range.to.getTime() - 86400000)) }, query: `?loc=${location.id}` }} />
+      {adj && adj.items && (
+        <StockModal open onClose={() => setAdj(null)} companyId={companyId} initialMode="set" initialLocation={location.id}
+          item={{ id: adj.item_id, name: adj.items.name, sku: adj.items.sku, unit: adj.items.unit, image_url: adj.items.image_url, cost_price: adj.items.cost_price }}
+          locations={[location]} returnTo={locations.find((l) => l.kind !== "van" && l.is_default) ?? locations.find((l) => l.kind !== "van")}
+          rows={[{ item_id: adj.item_id, location_id: location.id, qty: adj.qty, min_qty: adj.min_qty }]}
+          onDone={(m, ok) => { setToast(m); setTimeout(() => setToast(""), 2600); if (ok) router.refresh(); }} />
+      )}
+      <Toast text={toast} />
     </div>
   );
 }

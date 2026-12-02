@@ -6431,7 +6431,7 @@
     "locHintEdit": "La alerta de poco stock aplica a esta ubicación.",
     "locHintNew": "Dónde se guarda este primer stock. Las camionetas de cada técnico están en Ubicaciones y camionetas.",
     "onHand": "En existencia",
-    "onHandHint": "Total en todas las ubicaciones. Para cambiarlo usa + / − o Ajustar en el artículo, así cada cambio queda en el historial.",
+    "onHandHint": "Total en todas las ubicaciones. Usa Ajustar para agregar, quitar o contar; cada cambio queda en el Historial.",
     "qtyOnHand": "Cantidad en existencia",
     "qtyHint": "Cuántos tienes ahora en esta ubicación.",
     "buyIn": "Se compra por",
@@ -6448,7 +6448,8 @@
     "descHint": "Modelo, tamaño, marca, notas para tu equipo. También sale en cotizaciones y facturas.",
     "descPh": "Modelo, tamaño, marca, notas para tu equipo",
     "removePhoto": "Quitar foto",
-    "scanned": "Código escaneado — todavía no está en tu inventario."
+    "scanned": "Código escaneado — todavía no está en tu inventario.",
+    "adjust": "Ajustar"
   },
   "invBits": {
     "back": "Atrás",
@@ -6530,7 +6531,12 @@
     "setMin": "Poner alerta de poco stock",
     "desc": "Descripción",
     "noMoves": "Todavía no hay movimientos.",
-    "by": "por {who}"
+    "by": "por {who}",
+    "stockLine": "Vale {value} · en {n, plural, =0 {ninguna ubicación} one {# ubicación} other {# ubicaciones}}",
+    "actRemove": "Quitar",
+    "actCount": "Contar",
+    "actAdd": "Agregar",
+    "adjustHere": "Ajustar el stock de esta ubicación"
   },
   "invScan": {
     "back": "Volver al inventario",
@@ -6771,7 +6777,8 @@
     "vehicle": "Vehículo",
     "plate": "Placa",
     "address": "Dirección",
-    "notes": "Notas"
+    "notes": "Notas",
+    "adjust": "Ajustar"
   },
   "invMoves": {
     "allMoves": "Todos los movimientos",
@@ -8958,5 +8965,38 @@
     "footer": "Solo cuentan los clientes con fuente. Pagos sin impuesto; también cuenta Money In ligado a un cliente.",
     "addSpend": "Anotar gasto",
     "sources": "Fuentes"
+  },
+  "invStock": {
+    "title": "Ajustar stock",
+    "units": "unidades",
+    "eLoc": "Elige una ubicación.",
+    "eQty": "Escribe una cantidad.",
+    "eOnly": "Solo hay {n} en esta ubicación.",
+    "eSame": "Es la misma cantidad que ya tiene.",
+    "done": "{name}: ahora hay {n} {unit} aquí",
+    "add": "Agregar",
+    "remove": "Quitar",
+    "set": "Conteo exacto",
+    "scanOther": "Escanear otro",
+    "addN": "Agregar {n}",
+    "removeN": "Quitar {n}",
+    "saveCount": "Guardar conteo",
+    "total": "<b>{n} {unit}</b> en total",
+    "where": "Dónde",
+    "howMany": "Cuántos",
+    "countIs": "¿Cuántos hay de verdad?",
+    "setHint": "Escribe lo que contaste. Solo entra o sale la diferencia y queda en el Historial.",
+    "boxOf": "{pu} de {n}",
+    "each": "Por {unit}",
+    "box": "Caja",
+    "reason": "Motivo",
+    "costPer": "Costo por {x}",
+    "optional": "(opcional)",
+    "eNote": "Escribe una nota con el porqué (queda en el Historial para la oficina).",
+    "note": "Nota",
+    "notePh": "¿Por qué? (opcional)",
+    "notePhVan": "¿Por qué cambias esta van? Ej.: Le mandaron 6, no 10",
+    "noteWhy": "Obligatoria al quitar o corregir el stock de una van. La oficina la ve en el Historial.",
+    "backTo": "Regresar a {x} (la van no lo tiene)"
   }
 }

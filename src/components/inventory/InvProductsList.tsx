@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import QuickScan from "@/components/inventory/QuickScan";
 import { useTranslations } from "next-intl";
 import { useInvTx } from "@/i18n/useInvTx";
 import SelectMenu from "@/components/ui/SelectMenu";
@@ -15,7 +16,7 @@ import { LocArt } from "@/components/inventory/InvArt";
 const INV = "/dashboard/inventory";
 const PAGE = 25;
 
-export default function InvProductsList({ items, stock, locations, photos }: { items: InvItem[]; stock: InvStock[]; locations: InvLocation[]; photos: InvPhoto[] }) {
+export default function InvProductsList({ companyId, items, stock, locations, photos }: { companyId: string; items: InvItem[]; stock: InvStock[]; locations: InvLocation[]; photos: InvPhoto[] }) {
   const t = useTranslations("invProducts");
   const ix = useInvTx();
   const [q, setQ] = useState("");
@@ -55,9 +56,9 @@ export default function InvProductsList({ items, stock, locations, photos }: { i
           <p className="text-[13px] text-slate-500">{t("subtitle", { n: rows.length })}</p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          <Link prefetch={false} href={`${INV}/scan`} className="inline-flex h-10 items-center gap-2 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 text-[14px] font-medium text-[#0f766e] transition-all hover:-translate-y-0.5 hover:border-[#14a39a] hover:bg-[#e9f7f4]">
+          <QuickScan companyId={companyId} locations={locations} label={t("scan")} className="inline-flex h-10 items-center gap-2 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 text-[14px] font-medium text-[#0f766e] transition-all hover:-translate-y-0.5 hover:border-[#14a39a] hover:bg-[#e9f7f4]">
             <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 8v8M10 8v8M13 8v8M16.5 8v8" /></svg>{t("scan")}
-          </Link>
+          </QuickScan>
           <Link prefetch={false} href={`${INV}/new`} className="group/n inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#0f766e] px-3.5 text-[14px] font-semibold text-white shadow-sm shadow-[#0f766e]/30 transition-colors hover:bg-[#0c5f59]">
             <svg viewBox="0 0 20 20" className="h-5 w-5 transition-transform duration-200 group-hover/n:rotate-90" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M10 4.5v11M4.5 10h11" /></svg>{t("new")}
           </Link>

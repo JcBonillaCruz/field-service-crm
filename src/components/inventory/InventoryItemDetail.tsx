@@ -8,14 +8,14 @@ import { confirmDelete } from "@/lib/confirm";
 import { CloseButton, ICONS, MoreMenu, PencilButton, Tabs } from "@/components/catalog/DetailBits";
 import { useSwipe } from "@/components/ui/useSwipe";
 import { Toast } from "@/components/sales/SalesBits";
-import QuickAdjust from "@/components/inventory/QuickAdjust";
+import StockModal from "@/components/inventory/StockModal";
 import Link from "next/link";
 import { BarcodeSvg, QrSvg, downloadBarcodePng } from "@/components/inventory/Barcode";
 import ExtraCodes from "@/components/inventory/ExtraCodes";
 import ItemBuying from "@/components/inventory/purchasing/ItemBuying";
 import {
-  InvCategory, InvItem, InvLocation, InvMovement, InvPhoto, InvStock, MOVE_LABEL, STATUS_META,
-  invError, pingAlerts, qtyFmt, statusOf, usd,
+  InvCategory, InvItem, InvLocation, InvMovement, InvPhoto, InvStock, STATUS_META,
+  invError, pingAlerts, qtyFmt, statusOf,
 } from "@/lib/inventory";
 import { useTranslations } from "next-intl";
 import { useInvTx } from "@/i18n/useInvTx";
@@ -45,6 +45,8 @@ export default function InventoryItemDetail({ companyId, item, stock, locations,
   const [msg, setMsg] = useState("");
   const [toast, setToast] = useState("");
   const [version, setVersion] = useState(0);
+  // Paso 6.21: ventana emergente de stock (agregar / quitar / contar)
+  const [adj, setAdj] = useState<{ mode: "add" | "remove" | "set"; loc?: string } | null>(null);
   const total = rows.reduce((s, r) => s + Number(r.qty), 0);
   const status = statusOf(rows);
   const meta = { ...STATUS_META[status], label: ix.status(status) };
@@ -101,6 +103,92 @@ export default function InventoryItemDetail({ companyId, item, stock, locations,
   };
   const sign = (m: InvMovement) => (m.kind === "transfer" || m.kind === "return" ? "" : m.to_location ? "+" : "−");
 
+  // ===== Paso 6.21: bloque de stock (tarjeta grande + ubicaciones + números) =====
+  const actBtn = "group/a inline-flex h-11 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-3 text-[15px] font-semibold transition-all duration-150 active:scale-[0.97]";
+  const stockBlock = (
+    <div className="space-y-4">
+      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,40,60,0.04)]">
+        <div className="relative flex items-end justify-between gap-3 bg-gradient-to-br from-white to-[#f3fbf8] px-5 pb-4 pt-5">
+          <div className="min-w-0">
+            <p className="text-[12px] font-semibold uppercase tracking-wide text-slate-400">{t("onHand")}</p>
+            <p className="mt-1 flex items-baseline gap-2">
+              <span className={`text-[40px] font-semibold leading-none tabular-nums ${total <= 0 ? "text-[#be123c]" : "text-[#0b1f3a]"}`}>{qtyFmt(total)}</span>
+              <span className="text-[16px] text-slate-500">{item.unit ?? ""}</span>
+            </p>
+            <p className="mt-2 text-[13px] text-slate-500">{t("stockLine", { value: usd(total * item.cost_price), n: rows.filter((r) => Number(r.qty) > 0).length })}</p>
+          </div>
+          <span className={`flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-semibold ring-1 ${meta.badge}`}><span className={`h-1.5 w-1.5 rounded-full ${meta.dot}`} />{meta.label}</span>
+        </div>
+        <div className="flex gap-2 border-t border-slate-100 bg-white p-3">
+          <button type="button" onClick={() => setAdj({ mode: "remove" })}
+            className={`${actBtn} border border-slate-200 bg-white text-[#be123c] hover:border-[#fda4af] hover:bg-[#fff1f2]`}>
+            <svg viewBox="0 0 20 20" className="h-4 w-4 transition-transform duration-150 group-hover/a:scale-125" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M5 10h10" /></svg>{t("actRemove")}
+          </button>
+          <button type="button" onClick={() => setAdj({ mode: "set" })}
+            className={`${actBtn} border border-slate-200 bg-white text-[#1d4ed8] hover:border-[#bfdbfe] hover:bg-[#eff6ff]`}>
+            <svg viewBox="0 0 24 24" className="h-[18px] w-[18px] transition-transform duration-150 group-hover/a:-rotate-6" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M9 5h6M9 3h6v4H9zM6 5H5v16h14V5h-1M9 13l2 2 4-4" /></svg>{t("actCount")}
+          </button>
+          <button type="button" onClick={() => setAdj({ mode: "add" })}
+            className={`${actBtn} bg-[#0f766e] text-white shadow-sm shadow-[#0f766e]/25 hover:bg-[#0c5f59]`}>
+            <svg viewBox="0 0 20 20" className="h-4 w-4 transition-transform duration-200 group-hover/a:rotate-90" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M10 4.5v11M4.5 10h11" /></svg>{t("actAdd")}
+          </button>
+        </div>
+      </div>
+
+      <div>
+        <p className="mb-2 px-1 text-[15px] font-semibold text-[#0b1f3a]">{t("byLocation")}</p>
+        <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white">
+          {locations.map((l) => {
+            const q = qtyAt(l.id), m = minAt(l.id), low = m > 0 && q <= m;
+            return (
+              <li key={l.id} className="group/l flex items-center gap-3 px-4 py-3 transition-colors hover:bg-[#f8fbfa]">
+                <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${l.kind === "van" ? "bg-[#fff4ec] text-[#ea580c]" : "bg-[#e9f7f4] text-[#0f766e]"}`}>
+                  <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                    <path d={l.kind === "van" ? "M3 7h11v9H3zM14 10h4l3 3v3h-7zM7 19a1.8 1.8 0 1 0 0-3.6A1.8 1.8 0 0 0 7 19zM17 19a1.8 1.8 0 1 0 0-3.6 1.8 1.8 0 0 0 0 3.6z" : "M3 10.5 12 4l9 6.5V20H3zM8 20v-6h8v6M8 17h8"} />
+                  </svg>
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[14.5px] font-medium text-slate-800">{l.name}</p>
+                  {editMin === l.id ? (
+                    <div className="mt-1 flex items-center gap-1.5">
+                      <span className="text-[12.5px] text-slate-500">{t("alertAt")}</span>
+                      <input autoFocus value={minVal} inputMode="decimal" onChange={(e) => setMinVal(e.target.value.replace(/[^0-9.]/g, ""))}
+                        onKeyDown={(e) => { if (e.key === "Enter") saveMin(l.id); if (e.key === "Escape") setEditMin(null); }}
+                        className="h-7 w-16 rounded-md border border-slate-200 px-2 text-[13px] tabular-nums focus:border-[#0f766e] focus:outline-none" />
+                      <button type="button" onClick={() => saveMin(l.id)} className="rounded-md bg-[#0f766e] px-2 py-1 text-[12px] font-semibold text-white hover:bg-[#0c5f59]">{tc("save")}</button>
+                      <button type="button" onClick={() => setEditMin(null)} className="px-1 text-[12px] text-slate-500 hover:text-slate-700">{tc("cancel")}</button>
+                    </div>
+                  ) : (
+                    <button type="button" onClick={() => { setEditMin(l.id); setMinVal(m ? String(m) : ""); }}
+                      className="group/min mt-0.5 flex items-center gap-1 text-[12.5px] text-slate-500 hover:text-[#0f766e]">
+                      {m > 0 ? t("minAt", { n: qtyFmt(m) }) : t("setMin")}
+                      <svg viewBox="0 0 20 20" className="h-3.5 w-3.5 transition-transform group-hover/min:-rotate-12 group-hover/min:scale-110" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M13.5 3.5l3 3L7 16H4v-3z" /></svg>
+                    </button>
+                  )}
+                </div>
+                {/* Tocar la cantidad abre el ajuste de ESA ubicación */}
+                <button type="button" onClick={() => setAdj({ mode: l.kind === "van" ? "set" : "add", loc: l.id })} title={t("adjustHere")}
+                  className={`flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1 text-[15px] font-semibold tabular-nums transition-all duration-150 hover:ring-2 hover:ring-[#14a39a]/30 ${q <= 0 ? "bg-[#fff1f2] text-[#be123c]" : low ? "bg-[#fff7e6] text-[#b45309]" : "bg-slate-50 text-[#0b1f3a]"}`}>
+                  {qtyFmt(q)}
+                  <svg viewBox="0 0 20 20" className="h-3.5 w-3.5 text-slate-400 transition-transform group-hover/l:translate-x-0.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M8 5l5 5-5 5" /></svg>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+
+      <div className="grid grid-cols-3 gap-3">
+        {[[t("value"), usd(total * item.cost_price)], [t("unitCost"), usd(item.cost_price)], [t("price"), usd(item.selling_price)]].map(([k, v]) => (
+          <div key={k} className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 transition-all duration-150 hover:-translate-y-0.5 hover:shadow-sm">
+            <p className="truncate text-[11.5px] font-medium uppercase tracking-wide text-slate-400">{k}</p>
+            <p className="mt-0.5 truncate text-[15px] font-semibold tabular-nums text-[#0b1f3a]">{v}</p>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+
   return (
     <div className="flex min-h-full flex-col bg-white">
       <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 pb-2 pt-4 sm:px-7">
@@ -123,13 +211,13 @@ export default function InventoryItemDetail({ companyId, item, stock, locations,
 
       <div className="flex-1 pb-10" {...swipe}>
         {tab === "Overview" ? (
-          <div className="mx-auto max-w-[760px]">
-      {/* Fotos */}
-            <div className="border-b border-slate-100 bg-white px-5 pt-5">
-              <div className="flex aspect-[16/10] items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br from-[#f4f7fa] to-[#e9f7f4]">
+          <div className="mx-auto max-w-[1180px] px-4 pt-5 sm:px-6 min-[1500px]:grid min-[1500px]:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] min-[1500px]:items-start min-[1500px]:gap-6">
+            {/* ===== Columna 1: fotos, código de barras, otros códigos y proveedores ===== */}
+            <div className="min-w-0">
+              <div className="flex aspect-[16/10] items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br from-[#f4f7fa] to-[#e9f7f4] min-[1500px]:aspect-[4/3]">
                 {pics[main] ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img key={pics[main].id} src={pics[main].url} alt={item.name} className="h-full w-full object-contain " />
+                  <img key={pics[main].id} src={pics[main].url} alt={item.name} className="h-full w-full object-contain transition-transform duration-300 hover:scale-[1.03]" />
                 ) : (
                   <svg viewBox="0 0 24 24" className="h-16 w-16 text-[#9fc9c0]" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3 20 7.5v9L12 21l-8-4.5v-9zM4 7.5 12 12l8-4.5M12 12v9" /></svg>
                 )}
@@ -154,98 +242,55 @@ export default function InventoryItemDetail({ companyId, item, stock, locations,
                 {item.category_id && <span className="rounded-lg bg-[#eef6ff] px-2.5 py-1 text-[13px] text-[#2563eb]">{categories.find((c) => c.id === item.category_id)?.name}</span>}
                 <span className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-semibold ring-1 ${meta.badge}`}><span className={`h-1.5 w-1.5 rounded-full ${meta.dot}`} />{meta.label}</span>
               </div>
+
+              {/* En celular el stock va aquí, justo debajo de la foto (lo primero que se busca) */}
+              <div className="min-[1500px]:hidden">{stockBlock}</div>
+
+              {/* Recién creado: imprimir su etiqueta */}
+              {justCreated && item.sku && (
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#bfe6da] bg-[#f3fbf8] px-4 py-3">
+                  <p className="text-[14.5px] text-[#0b3d38]">{t.rich("created", { b: (c) => <b>{c}</b> })}</p>
+                  <Link prefetch={false} href={`/dashboard/inventory/labels?items=${item.id}&qty=stock`} className="rounded-lg bg-[#0f766e] px-4 py-2 text-[14px] font-semibold text-white hover:bg-[#0c5f59]">{t("printLabels")}</Link>
+                </div>
+              )}
+
+              {/* Código de barras del SKU (se genera solo) */}
+              {item.sku && (
+                <div className="mt-4 flex flex-wrap items-center gap-4 rounded-2xl border border-slate-200 bg-white p-4">
+                  <div className="min-w-[180px] flex-1">
+                    <div className="h-16"><BarcodeSvg value={item.sku} className="block h-full w-full" /></div>
+                    <p className="mt-1 text-center font-mono text-[13px] tracking-[0.12em] text-slate-700">{item.sku}</p>
+                  </div>
+                  <div className="h-16 w-16 shrink-0"><QrSvg value={item.sku} className="h-full w-full" /></div>
+                  <div className="flex w-full flex-wrap gap-2 sm:w-auto sm:flex-col">
+                    <Link prefetch={false} href={`/dashboard/inventory/labels?items=${item.id}`} className="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-[#0f766e] px-3.5 py-2 text-[14px] font-semibold text-white hover:bg-[#0c5f59]">
+                      <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M7 8V3h10v5M6 17H4V9h16v8h-2M7 14h10v7H7z" /></svg>{t("printLabels")}
+                    </Link>
+                    <button type="button" onClick={() => downloadBarcodePng(item.sku as string, item.name)} className="whitespace-nowrap rounded-lg border border-slate-200 px-3.5 py-2 text-[14px] font-medium text-slate-700 hover:border-[#14a39a] hover:text-[#0f766e]">{t("downloadImg")}</button>
+                  </div>
+                </div>
+              )}
+
+              {/* Otros códigos del mismo producto (otras marcas, código de la caja) — mismo margen que el resto */}
+              <div className="-mx-5">
+                <ExtraCodes companyId={companyId} itemId={item.id} initial={barcodes} />
+                {buying && buying.units_per_purchase > 1 && (
+                  <p className="mx-5 mt-3 rounded-xl bg-slate-50 px-4 py-2.5 text-[13.5px] text-slate-600">{t.rich("boughtBy", { pu: buying.purchase_unit || t("box"), n: buying.units_per_purchase, unit: item.unit ?? t("units"), b: (c) => <b>{c}</b> })}</p>
+                )}
+                {/* Paso 6.14: proveedores, consumible y descontinuado */}
+                <ItemBuying companyId={companyId} item={item} unitsPer={buying?.units_per_purchase ?? 1} buyUnit={buying?.purchase_unit ?? null} />
+              </div>
+
+              {item.description && (
+                <div className="pt-5">
+                  <p className="text-[15px] font-semibold text-[#0b1f3a]">{t("desc")}</p>
+                  <p className="mt-1 whitespace-pre-line text-[14.5px] text-slate-600">{item.description}</p>
+                </div>
+              )}
             </div>
 
-            {/* Recién creado: imprimir su etiqueta */}
-            {justCreated && item.sku && (
-              <div className="mx-5 mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#bfe6da] bg-[#f3fbf8] px-4 py-3">
-                <p className="text-[14.5px] text-[#0b3d38]">{t.rich("created", { b: (c) => <b>{c}</b> })}</p>
-                <Link prefetch={false} href={`/dashboard/inventory/labels?items=${item.id}&qty=stock`} className="rounded-lg bg-[#0f766e] px-4 py-2 text-[14px] font-semibold text-white hover:bg-[#0c5f59]">{t("printLabels")}</Link>
-              </div>
-            )}
-
-            {/* Código de barras del SKU (se genera solo) */}
-            {item.sku && (
-              <div className="mx-5 mt-4 flex flex-wrap items-center gap-4 rounded-2xl border border-slate-200 bg-white p-4">
-                <div className="min-w-[180px] flex-1">
-                  <div className="h-16"><BarcodeSvg value={item.sku} className="block h-full w-full" /></div>
-                  <p className="mt-1 text-center font-mono text-[13px] tracking-[0.12em] text-slate-700">{item.sku}</p>
-                </div>
-                <div className="h-16 w-16 shrink-0"><QrSvg value={item.sku} className="h-full w-full" /></div>
-                <div className="flex w-full flex-wrap gap-2 sm:w-auto sm:flex-col">
-                  <Link prefetch={false} href={`/dashboard/inventory/labels?items=${item.id}`} className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#0f766e] px-3.5 py-2 text-[14px] font-semibold text-white hover:bg-[#0c5f59]">
-                    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M7 8V3h10v5M6 17H4V9h16v8h-2M7 14h10v7H7z" /></svg>{t("printLabels")}
-                  </Link>
-                  <button type="button" onClick={() => downloadBarcodePng(item.sku as string, item.name)} className="rounded-lg border border-slate-200 px-3.5 py-2 text-[14px] font-medium text-slate-700 hover:border-[#14a39a] hover:text-[#0f766e]">{t("downloadImg")}</button>
-                </div>
-              </div>
-            )}
-
-            {/* Otros códigos del mismo producto (otras marcas, código de la caja) */}
-            <ExtraCodes companyId={companyId} itemId={item.id} initial={barcodes} />
-            {buying && buying.units_per_purchase > 1 && (
-              <p className="mx-5 mt-3 rounded-xl bg-slate-50 px-4 py-2.5 text-[13.5px] text-slate-600">{t.rich("boughtBy", { pu: buying.purchase_unit || t("box"), n: buying.units_per_purchase, unit: item.unit ?? t("units"), b: (c) => <b>{c}</b> })}</p>
-            )}
-            {/* Paso 6.14: proveedores, consumible y descontinuado */}
-            <ItemBuying companyId={companyId} item={item} unitsPer={buying?.units_per_purchase ?? 1} buyUnit={buying?.purchase_unit ?? null} />
-
-            {/* Números */}
-            <div className="grid grid-cols-2 gap-3 px-5 py-4 sm:grid-cols-4">
-              {[[t("onHand"), `${qtyFmt(total)} ${item.unit ?? ""}`], [t("value"), usd(total * item.cost_price)], [t("unitCost"), usd(item.cost_price)], [t("price"), usd(item.selling_price)]].map(([k, v]) => (
-                <div key={k} className="rounded-xl border border-slate-200 bg-white px-3 py-2.5">
-                  <p className="text-[11.5px] font-medium uppercase tracking-wide text-slate-400">{k}</p>
-                  <p className="mt-0.5 truncate text-[15px] font-semibold tabular-nums text-[#0b1f3a]">{v}</p>
-                </div>
-              ))}
-            </div>
-
-            <div className="flex items-center justify-between gap-3 px-5 pb-2">
-              <p className="text-[15px] font-semibold text-[#0b1f3a]">{t("byLocation")}</p>
-              <QuickAdjust companyId={companyId} item={item} locations={locations} rows={rows} onDone={onChanged} />
-            </div>
-            <ul className="mx-5 divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white">
-              {locations.map((l) => {
-                const q = qtyAt(l.id), m = minAt(l.id), low = m > 0 && q <= m;
-                return (
-                  <li key={l.id} className="flex items-center gap-3 px-4 py-3">
-                    <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${l.kind === "van" ? "bg-[#fff4ec] text-[#ea580c]" : "bg-[#e9f7f4] text-[#0f766e]"}`}>
-                      <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                        <path d={l.kind === "van" ? "M3 7h11v9H3zM14 10h4l3 3v3h-7zM7 19a1.8 1.8 0 1 0 0-3.6A1.8 1.8 0 0 0 7 19zM17 19a1.8 1.8 0 1 0 0-3.6 1.8 1.8 0 0 0 0 3.6z" : "M3 10.5 12 4l9 6.5V20H3zM8 20v-6h8v6M8 17h8"} />
-                      </svg>
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-[14.5px] font-medium text-slate-800">{l.name}</p>
-                      {editMin === l.id ? (
-                        <div className="mt-1 flex items-center gap-1.5">
-                          <span className="text-[12.5px] text-slate-500">{t("alertAt")}</span>
-                          <input autoFocus value={minVal} inputMode="decimal" onChange={(e) => setMinVal(e.target.value.replace(/[^0-9.]/g, ""))}
-                            onKeyDown={(e) => { if (e.key === "Enter") saveMin(l.id); if (e.key === "Escape") setEditMin(null); }}
-                            className="h-7 w-16 rounded-md border border-slate-200 px-2 text-[13px] tabular-nums focus:border-[#0f766e] focus:outline-none" />
-                          <button type="button" onClick={() => saveMin(l.id)} className="rounded-md bg-[#0f766e] px-2 py-1 text-[12px] font-semibold text-white hover:bg-[#0c5f59]">{tc("save")}</button>
-                          <button type="button" onClick={() => setEditMin(null)} className="px-1 text-[12px] text-slate-500 hover:text-slate-700">{tc("cancel")}</button>
-                        </div>
-                      ) : (
-                        <button type="button" onClick={() => { setEditMin(l.id); setMinVal(m ? String(m) : ""); }}
-                          className="group/min mt-0.5 flex items-center gap-1 text-[12.5px] text-slate-500 hover:text-[#0f766e]">
-                          {m > 0 ? t("minAt", { n: qtyFmt(m) }) : t("setMin")}
-                          <svg viewBox="0 0 20 20" className="h-3.5 w-3.5 transition-transform group-hover/min:-rotate-12 group-hover/min:scale-110" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M13.5 3.5l3 3L7 16H4v-3z" /></svg>
-                        </button>
-                      )}
-                    </div>
-                    <span className={`shrink-0 rounded-lg px-2.5 py-1 text-[15px] font-semibold tabular-nums ${q <= 0 ? "bg-[#fff1f2] text-[#be123c]" : low ? "bg-[#fff7e6] text-[#b45309]" : "text-[#0b1f3a]"}`}>{qtyFmt(q)}</span>
-                  </li>
-                );
-              })}
-            </ul>
-            {msg && <p role="alert" className="mx-5 mt-2 text-sm text-red-600">{msg}</p>}
-
-            {item.description && (
-              <div className="px-5 pt-5">
-                <p className="text-[15px] font-semibold text-[#0b1f3a]">{t("desc")}</p>
-                <p className="mt-1 whitespace-pre-line text-[14.5px] text-slate-600">{item.description}</p>
-              </div>
-            )}
-
+            {/* ===== Columna 2 (pantallas grandes): el stock siempre a la vista ===== */}
+            <div className="hidden min-w-0 min-[1500px]:sticky min-[1500px]:top-4 min-[1500px]:block">{stockBlock}</div>
           </div>
         ) : (
           <div className="mx-auto max-w-[760px] px-5 pt-5 sm:px-7">
@@ -271,6 +316,7 @@ export default function InventoryItemDetail({ companyId, item, stock, locations,
                     <p className="truncate text-[12.5px] text-slate-500">
                       {[ix.reason(m.reason), m.actor_name && t("by", { who: m.actor_name }), ix.dateTime(m.created_at)].filter(Boolean).join(" · ")}
                     </p>
+                    {m.note && <p className="mt-0.5 rounded-md bg-slate-50 px-2 py-1 text-[12.5px] italic text-slate-600">“{m.note}”</p>}
                   </div>
                 </li>
               );
@@ -280,6 +326,8 @@ export default function InventoryItemDetail({ companyId, item, stock, locations,
           </div>
         )}
       </div>
+      <StockModal open={!!adj} onClose={() => setAdj(null)} companyId={companyId} item={{ ...item, purchase_unit: buying?.purchase_unit ?? null, units_per_purchase: buying?.units_per_purchase ?? 1 }}
+        photo={pics[0]?.url} locations={locations} rows={rows} initialMode={adj?.mode} initialLocation={adj?.loc} onDone={onChanged} />
       <Toast text={toast} />
     </div>
   );

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -20,11 +20,12 @@ type Missing = { found: false; catalog_item: { id: string; name: string; item_ty
 type Result = { code: string; data: Found | Missing };
 
 // Escanear: código nuevo → crear producto (ese código es su SKU) · código conocido → sumar o descontar al momento
-export default function ScanFlow({ companyId, locations, needsSql }: { companyId: string; locations: InvLocation[]; needsSql: boolean }) {
+export default function ScanFlow({ companyId, locations, needsSql, initialCode }: { companyId: string; locations: InvLocation[]; needsSql: boolean; initialCode?: string }) {
   const t = useTranslations("invScan");
   const ix = useInvTx();
   const router = useRouter();
-  const [open, setOpen] = useState(false);
+  // Paso 6.21: la cámara se abre sola al entrar (no hay que tocar otro botón)
+  const [open, setOpen] = useState(!initialCode);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
   const [error, setError] = useState("");
@@ -39,6 +40,11 @@ export default function ScanFlow({ companyId, locations, needsSql }: { companyId
     setResult(r);
     setHistory((h) => [{ code, name: r.data.found ? r.data.item.name : null }, ...h.filter((x) => x.code !== code)].slice(0, 6));
   }
+
+  // Viene con un código (desde el escaneo rápido): lo busca directo
+  useEffect(() => { if (initialCode) lookup(initialCode); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [initialCode]);
+  // Si cierras la cámara sin escanear nada, regresas a Inventario (no te deja en una pantalla vacía)
+  const closeCamera = () => { setOpen(false); if (!result && !busy && !initialCode) router.push("/dashboard/inventory"); };
 
   async function trackExisting(id: string) {
     setBusy(true);
@@ -125,7 +131,7 @@ export default function ScanFlow({ companyId, locations, needsSql }: { companyId
         </div>
       )}
 
-      <BarcodeScanner open={open} everywhere onClose={() => setOpen(false)} onCode={lookup} />
+      <BarcodeScanner open={open} everywhere onClose={closeCamera} onCode={lookup} />
     </div>
   );
 }

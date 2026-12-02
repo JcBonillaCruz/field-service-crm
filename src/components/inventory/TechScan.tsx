@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import BarcodeScanner from "@/components/catalog/BarcodeScanner";
 import TechUse from "@/components/inventory/TechUse";
@@ -14,7 +15,9 @@ type Missing = { found: false };
 // Técnico: escanea la pieza que va a usar → se descuenta de SU van (y del total). Si no la trae, se lo dice.
 export default function TechScan({ companyId }: { companyId: string }) {
   const t = useTranslations("van");
-  const [open, setOpen] = useState(false);
+  const router = useRouter();
+  // Paso 6.21: la cámara se abre sola; si la cierras sin escanear, regresas a donde estabas
+  const [open, setOpen] = useState(true);
   const [busy, setBusy] = useState(false);
   const [code, setCode] = useState("");
   const [res, setRes] = useState<Found | Missing | null>(null);
@@ -73,7 +76,7 @@ export default function TechScan({ companyId }: { companyId: string }) {
         </div>
       ))}
       <Link prefetch={false} href="/dashboard/inventory/van" className="mt-6 block text-center text-[14.5px] font-medium text-[#0f766e] hover:underline">{t("seeAll")}</Link>
-      <BarcodeScanner open={open} everywhere onClose={() => setOpen(false)} onCode={lookup} />
+      <BarcodeScanner open={open} everywhere onClose={() => { setOpen(false); if (!res && !busy) router.back(); }} onCode={lookup} />
     </div>
   );
 }

@@ -38,7 +38,7 @@ export default async function LocationPage({ params, searchParams }: { params: {
     ...r, qty: Number(r.qty), min_qty: Number(r.min_qty), items: r.items ? { ...r.items, cost_price: showCost ? Number(r.items.cost_price) : 0 } : null,
   }));
   const techName = members.find((m) => m.user_id === location.assigned_user_id)?.full_name ?? (mine ? user.fullName || null : null);
-  return <LocationDetail extra={ex.extra as LocExtra} location={location} locations={locations} rows={rows}
+  return <LocationDetail companyId={current.id} extra={ex.extra as LocExtra} location={location} locations={locations} rows={rows}
     moves={moves.rows.map((m) => (showCost ? m : { ...m, unit_cost: null }))} techName={techName}
     canEdit={current.role === "owner" || current.role === "manager"} manager={manager} tab={tab} period={period} hist={hist} />;
 }

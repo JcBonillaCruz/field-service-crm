@@ -12,6 +12,7 @@ import { inputClass } from "@/components/customers/ui";
 import { FormHeader, FormRow, SaveBar, SectionTitle } from "@/components/catalog/FormBits";
 import BarcodeScanner from "@/components/catalog/BarcodeScanner";
 import CategoryPicker from "@/components/inventory/CategoryPicker";
+import StockModal from "@/components/inventory/StockModal";
 import { InvCategory, InvItem, InvLocation, InvPhoto, InvStock, MAX_PHOTOS, compressImage, invError as invErrorEn, qtyFmt } from "@/lib/inventory";
 import { useTranslations } from "next-intl";
 import { useInvTx } from "@/i18n/useInvTx";
@@ -53,6 +54,8 @@ export default function InventoryItemForm({ companyId, item, scannedSku, locatio
   const [photoBusy, setPhotoBusy] = useState(false);
   const [error, setError] = useState("");
   const [scan, setScan] = useState(false);
+  const [adjOpen, setAdjOpen] = useState(false);
+  const [adjMsg, setAdjMsg] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
   const camRef = useRef<HTMLInputElement>(null);
   const previews = useRef<string[]>([]);
@@ -228,7 +231,16 @@ export default function InventoryItemForm({ companyId, item, scannedSku, locatio
             </FormRow>
             {item ? (
               <FormRow label={t("onHand")} width="max-w-[340px]" hint={t("onHandHint")}>
-                <p className="flex h-[46px] items-center rounded-lg bg-slate-50 px-4 text-[15px] font-semibold tabular-nums text-[#0b1f3a] ring-1 ring-slate-200">{qtyFmt(total)} {unit}</p>
+                {/* Paso 6.21: la cantidad no se escribe aquí; el botón abre la ventana para agregar, quitar o contar (queda en el historial) */}
+                <div className="flex items-center gap-2">
+                  <p className="flex h-[46px] min-w-0 flex-1 items-center rounded-lg bg-slate-50 px-4 text-[15px] font-semibold tabular-nums text-[#0b1f3a] ring-1 ring-slate-200">{qtyFmt(total)} {unit}</p>
+                  <button type="button" onClick={() => setAdjOpen(true)}
+                    className="group/a inline-flex h-[46px] shrink-0 items-center gap-2 whitespace-nowrap rounded-lg bg-[#0f766e] px-4 text-[14.5px] font-semibold text-white shadow-sm shadow-[#0f766e]/25 transition-all duration-150 hover:bg-[#0c5f59] active:scale-[0.97]">
+                    <svg viewBox="0 0 24 24" className="h-[18px] w-[18px] transition-transform duration-200 group-hover/a:rotate-12" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round"><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1M15 5v4M9 10v4M17 15v4" /></svg>
+                    {t("adjust")}
+                  </button>
+                </div>
+                {adjMsg && <p role="status" className="mt-1.5 text-[13px] text-[#0f766e]">{adjMsg}</p>}
               </FormRow>
             ) : (
               <FormRow label={t("qtyOnHand")} htmlFor="inv-qty" width="max-w-[340px]" hint={t("qtyHint")}>
@@ -266,6 +278,12 @@ export default function InventoryItemForm({ companyId, item, scannedSku, locatio
       </div>
 
       <SaveBar saving={saving || photoBusy} cancelHref={back} error={error} />
+      {item && (
+        <StockModal open={adjOpen} onClose={() => setAdjOpen(false)} companyId={companyId}
+          item={{ ...item, purchase_unit: buying?.purchase_unit ?? null, units_per_purchase: buying?.units_per_purchase ?? 1 }}
+          photo={saved[0]?.url} locations={locations} rows={stock} initialLocation={location}
+          onDone={(m, ok) => { setAdjMsg(m); if (ok) router.refresh(); }} />
+      )}
       <BarcodeScanner open={scan} everywhere onClose={() => setScan(false)} onCode={(c) => { setScan(false); setSku(c); setError(""); }} />
     </form>
   );

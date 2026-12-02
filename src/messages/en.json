@@ -6436,7 +6436,7 @@
     "locHintEdit": "The low stock alert applies to this location.",
     "locHintNew": "Where this first stock is stored. Vans for each technician come with Locations & Vans.",
     "onHand": "On hand",
-    "onHandHint": "Total in all locations. To change it use + / − or Adjust on the item, so every change stays in the history.",
+    "onHandHint": "Total in all locations. Use Adjust to add, remove or count — every change stays in the History.",
     "qtyOnHand": "Quantity on hand",
     "qtyHint": "How many you have right now in this location.",
     "buyIn": "Buy in",
@@ -6453,7 +6453,8 @@
     "descHint": "Model, size, brand, notes for your team. Also shows on quotes and invoices.",
     "descPh": "Model, size, brand, notes for your team",
     "removePhoto": "Remove photo",
-    "scanned": "Scanned code — it isn't in your inventory yet."
+    "scanned": "Scanned code — it isn't in your inventory yet.",
+    "adjust": "Adjust"
   },
   "invBits": {
     "back": "Back",
@@ -6535,7 +6536,12 @@
     "setMin": "Set low stock alert",
     "desc": "Description",
     "noMoves": "No movements yet.",
-    "by": "by {who}"
+    "by": "by {who}",
+    "stockLine": "Worth {value} · in {n, plural, =0 {no locations} one {# location} other {# locations}}",
+    "actRemove": "Remove",
+    "actCount": "Count",
+    "actAdd": "Add",
+    "adjustHere": "Adjust stock in this location"
   },
   "invScan": {
     "back": "Back to inventory",
@@ -6776,7 +6782,8 @@
     "vehicle": "Vehicle",
     "plate": "Plate",
     "address": "Address",
-    "notes": "Notes"
+    "notes": "Notes",
+    "adjust": "Adjust"
   },
   "invMoves": {
     "allMoves": "All movements",
@@ -8963,5 +8970,38 @@
     "footer": "Only customers with a lead source count. Payments without tax; Money In tied to a customer counts too.",
     "addSpend": "Add marketing expense",
     "sources": "Lead sources"
+  },
+  "invStock": {
+    "title": "Adjust stock",
+    "units": "units",
+    "eLoc": "Choose a location.",
+    "eQty": "Enter a quantity.",
+    "eOnly": "There are only {n} in this location.",
+    "eSame": "That's the same amount it already has.",
+    "done": "{name}: now {n} {unit} here",
+    "add": "Add",
+    "remove": "Remove",
+    "set": "Exact count",
+    "scanOther": "Scan another",
+    "addN": "Add {n}",
+    "removeN": "Remove {n}",
+    "saveCount": "Save count",
+    "total": "<b>{n} {unit}</b> on hand in total",
+    "where": "Where",
+    "howMany": "How many",
+    "countIs": "How many are there really?",
+    "setHint": "Type what you counted. Only the difference goes in or out, and it's saved in the History.",
+    "boxOf": "{pu} of {n}",
+    "each": "Per {unit}",
+    "box": "Box",
+    "reason": "Reason",
+    "costPer": "Cost per {x}",
+    "optional": "(optional)",
+    "eNote": "Write a note explaining why (it stays in the History for the office).",
+    "note": "Note",
+    "notePh": "Why? (optional)",
+    "notePhVan": "Why are you changing this van? e.g. They sent 6, not 10",
+    "noteWhy": "Required when removing or correcting stock in a van. The office sees it in the History.",
+    "backTo": "Back to {x} (the van doesn't have it)"
   }
 }

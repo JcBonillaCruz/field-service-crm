@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import QuickScan from "@/components/inventory/QuickScan";
 import { useTranslations } from "next-intl";
 import { useInvTx } from "@/i18n/useInvTx";
 import { InvItem, InvLocation, InvMember, InvPhoto, InvStock, KitRow, qtyFmt } from "@/lib/inventory";
@@ -26,7 +27,7 @@ type Props = {
   requests?: React.ReactNode; // Paso 6.12f
 };
 
-export default function InvDashboard({ items, stock, locations, members, moves, needsSql, unscanned, kitSize, canEdit, photos, kit, boardLocations, recent, requests }: Props) {
+export default function InvDashboard({ companyId, items, stock, locations, members, moves, needsSql, unscanned, kitSize, canEdit, photos, kit, boardLocations, recent, requests }: Props) {
   const t = useTranslations("invDash");
   const ix = useInvTx();
   const usd = ix.money;
@@ -89,9 +90,9 @@ export default function InvDashboard({ items, stock, locations, members, moves, 
           <Link prefetch={false} href={`${INV}/settings`} aria-label={t("settings")} className="group/g flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-all hover:-translate-y-0.5 hover:border-[#14a39a] hover:text-[#0f766e]">
             <svg viewBox="0 0 24 24" className="h-5 w-5 transition-transform duration-500 group-hover/g:rotate-90" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg>
           </Link>
-          <Link prefetch={false} href={`${INV}/scan`} className="flex h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-[14px] font-medium text-[#0f766e] transition-all hover:-translate-y-0.5 hover:border-[#14a39a] hover:bg-[#e9f7f4]">
+          <QuickScan companyId={companyId} locations={locations} label={t("scan")} className="flex h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-[14px] font-medium text-[#0f766e] transition-all hover:-translate-y-0.5 hover:border-[#14a39a] hover:bg-[#e9f7f4]">
             <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 8v8M10 8v8M13 8v8M16.5 8v8" /></svg>{t("scan")}
-          </Link>
+          </QuickScan>
           {canEdit && (
             <button type="button" onClick={() => setNewOpen(true)}
               className="group/n inline-flex h-10 items-center gap-1.5 rounded-lg bg-[#0f766e] px-4 text-[15px] font-semibold text-white shadow-sm shadow-[#0f766e]/30 transition-colors hover:bg-[#0c5f59]">
@@ -120,7 +121,7 @@ export default function InvDashboard({ items, stock, locations, members, moves, 
           <h2 className="mt-4 text-lg font-semibold text-[#0b1f3a]">{t("emptyTitle")}</h2>
           <p className="mt-1.5 max-w-md text-[14.5px] text-slate-500">{t("emptyText")}</p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
-            <Link prefetch={false} href={`${INV}/scan`} className="rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-[15px] font-medium text-[#0f766e] hover:border-[#14a39a] hover:bg-[#e9f7f4]">{t("scanFirst")}</Link>
+            <QuickScan companyId={companyId} locations={locations} label={t("scan")} className="rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-[15px] font-medium text-[#0f766e] hover:border-[#14a39a] hover:bg-[#e9f7f4]">{t("scanFirst")}</QuickScan>
             <Link prefetch={false} href={`${INV}/new`} className="rounded-lg bg-[#0f766e] px-4 py-2.5 text-[15px] font-semibold text-white hover:bg-[#0c5f59]">{t("newItem")}</Link>
           </div>
         </div>
@@ -212,7 +213,7 @@ export default function InvDashboard({ items, stock, locations, members, moves, 
 
       {/* Paso 6.12c: Stock & Vans y todos los productos aquí mismo, para trabajar sin cambiar de pantalla */}
       <div className="mt-8"><StockVansBoard compact items={items} stock={stock} locations={boardLocations} members={members} kit={kit} moves={recent} canEdit={canEdit} /></div>
-      {items.length > 0 && <div className="mt-8"><InvProductsList items={items} stock={stock} locations={locations} photos={photos} /></div>}
+      {items.length > 0 && <div className="mt-8"><InvProductsList companyId={companyId} items={items} stock={stock} locations={locations} photos={photos} /></div>}
       <NewLocationModal open={newOpen} onClose={() => setNewOpen(false)} />
     </div>
   );
