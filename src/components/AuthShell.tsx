@@ -89,7 +89,9 @@ function LangSwitch() {
   );
 }
 
-export default function AuthShell({ children }: { children: React.ReactNode }) {
+// Paso 6.24: corner = ayuda y versión. En computadora van abajo a la derecha del panel de dibujos;
+// en el celular (donde ese panel no se ve) van debajo de la tarjeta.
+export default function AuthShell({ children, corner }: { children: React.ReactNode; corner?: React.ReactNode }) {
   const t = useTranslations("auth");
   const [slide, setSlide] = useState(0);
   const SLIDES = SLIDE_KEYS.map((k) => ({
@@ -114,11 +116,11 @@ export default function AuthShell({ children }: { children: React.ReactNode }) {
       </svg>
 
       <div className="relative z-10 flex justify-end px-4 pt-4 sm:px-6"><LangSwitch /></div>
-      <div className="relative z-10 flex flex-1 items-center justify-center px-4 pb-10 pt-4">
+      <div className="relative z-10 flex flex-1 flex-col items-center justify-center px-4 pb-10 pt-4">
         <div className="w-full max-w-[920px] overflow-hidden rounded-2xl bg-white shadow-[0_12px_40px_rgba(15,40,60,0.08)] grid md:grid-cols-[1.1fr_1fr]">
           <section className="p-8 sm:p-12">{children}</section>
 
-          <section className="hidden md:flex flex-col items-center justify-center border-l border-slate-100 px-10 py-12 text-center">
+          <section className="relative hidden md:flex flex-col items-center justify-center border-l border-slate-100 px-10 py-12 text-center">
             <div key={slide} className="flex flex-col items-center animate-[fadeIn_0.5s_ease]">
               <div className="h-[170px] w-[260px]">{current.art}</div>
               <h2 className="mt-6 text-lg font-semibold text-[#0b1f3a]">{current.title}</h2>
@@ -135,8 +137,10 @@ export default function AuthShell({ children }: { children: React.ReactNode }) {
                 />
               ))}
             </div>
+            {corner && <div className="absolute bottom-4 right-5 flex items-center gap-4 text-[12.5px] text-slate-400">{corner}</div>}
           </section>
         </div>
+        {corner && <div className="mt-4 flex items-center justify-center gap-4 text-[12.5px] text-slate-400 md:hidden">{corner}</div>}
       </div>
 
       <footer className="relative z-10 pb-6 text-center text-xs text-slate-400">

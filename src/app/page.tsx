@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import AuthShell from "@/components/AuthShell";
 import { hideSplash, showSplash } from "@/lib/splash";
@@ -10,6 +10,10 @@ import { ForgotPassword, SupportRequest } from "@/components/auth/LoginHelp";
 import GoogleButton, { googleEnabled } from "@/components/auth/GoogleButton";
 import { trustThisDevice } from "@/lib/device-client";
 import { APP_VERSION } from "@/lib/version";
+import OtpBoxes from "@/components/auth/OtpBoxes";
+
+// Largo del código del correo (Supabase → Authentication → Email → "Email OTP length"). Hoy: 8.
+const OTP_LENGTH = Number(process.env.NEXT_PUBLIC_OTP_LENGTH || 8);
 
 const inputClass =
   "w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-[16px] placeholder:text-slate-400 focus:bg-white focus:border-[#0f766e] focus:outline-none focus:ring-4 focus:ring-[#14a39a]/15";
@@ -43,8 +47,6 @@ export default function SignInPage() {
   const [help, setHelp] = useState(false);
   const [helpTopic, setHelpTopic] = useState<string | undefined>();
   const [fails, setFails] = useState(0);
-  const [status, setStatus] = useState<{ state: "ok" | "slow" | "down" | "checking"; version: string }>({ state: "checking", version: APP_VERSION });
-  const codeRef = useRef<HTMLInputElement>(null);
 
   const nextUrl = () => {
     const n = new URLSearchParams(window.location.search).get("next");
@@ -61,12 +63,6 @@ export default function SignInPage() {
     // Enlace de correo vencido o ya usado (antes regresaba aquí sin decir nada)
     const h = new URLSearchParams(window.location.hash.replace(/^#/, ""));
     if (p.get("error") === "confirmation" || h.get("error_code")) setError(tl("linkExpired"));
-    // Estado del sistema
-    const ctl = new AbortController(); const id = setTimeout(() => ctl.abort(), 7000);
-    fetch("/api/status", { signal: ctl.signal, cache: "no-store" }).then((r) => r.json())
-      .then((s) => setStatus({ state: s.state, version: s.version || APP_VERSION }))
-      .catch(() => setStatus({ state: "down", version: APP_VERSION }))
-      .finally(() => clearTimeout(id));
   }, [tl]);
 
   // Cuenta regresiva para "Mandar otro código"
@@ -75,7 +71,6 @@ export default function SignInPage() {
     const id = setTimeout(() => setWait((w) => w - 1), 1000);
     return () => clearTimeout(id);
   }, [wait]);
-  useEffect(() => { if (step === "code") setTimeout(() => codeRef.current?.focus(), 50); }, [step]);
 
   const fail = (m: string) => { setLoading(false); hideSplash(); setFails((n) => n + 1); setError(m); };
 
@@ -119,13 +114,14 @@ export default function SignInPage() {
   }
 
   // ---- 3) Confirmar el código ----
-  async function verify(e?: React.FormEvent) {
+  async function verify(e?: React.FormEvent, full?: string) {
     e?.preventDefault();
-    const token = code.replace(/\D/g, "");
-    if (token.length < 6) return setError(tl("eCode"));
+    if (loading) return;
+    const token = (full ?? code).replace(/\D/g, "");
+    if (token.length < OTP_LENGTH) return setError(tl("eCode"));
     setLoading(true); setError("");
     const { error: err } = await createClient().auth.verifyOtp({ email: email.trim().toLowerCase(), token, type: "email" });
-    if (err) { setLoading(false); setFails((n) => n + 1); return setError(/expired/i.test(err.message) ? tl("eCodeExpired") : tl("eCodeWrong")); }
+    if (err) { setLoading(false); setFails((n) => n + 1); setCode(""); return setError(/expired/i.test(err.message) ? tl("eCodeExpired") : tl("eCodeWrong")); }
     showSplash();
     await trustThisDevice();
     window.location.assign(nextUrl());
@@ -140,10 +136,20 @@ export default function SignInPage() {
   const errorBox = error && (
     <div role="alert" className="rounded-lg bg-red-50 px-3 py-2.5 text-sm text-red-700">{error}{helpLink}</div>
   );
-  const dot = { ok: "bg-emerald-500", slow: "bg-amber-400", down: "bg-red-500", checking: "bg-slate-300" }[status.state];
+  // Paso 6.24: ayuda y versión van en la esquina (abajo a la derecha), así la tarjeta queda corta
+  const corner = (
+    <>
+      <button type="button" onClick={() => { setHelpTopic(undefined); setHelp(true); }}
+        className="group flex items-center gap-1.5 font-medium text-slate-500 transition-colors hover:text-[#0f766e]">
+        <svg viewBox="0 0 24 24" className="h-4 w-4 transition-transform group-hover:scale-110" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01" /></svg>
+        {th("getHelp")}
+      </button>
+      <span>{tl("version", { v: APP_VERSION })}</span>
+    </>
+  );
 
   return (
-    <AuthShell>
+    <AuthShell corner={corner}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src="/logo-brightpro.png" alt="BrightPro" width={160} height={44} className="h-9 w-auto" />
 
@@ -156,10 +162,11 @@ export default function SignInPage() {
           <p className="mt-1.5 text-[15px] text-slate-500">
             {why === "newDevice" ? tl("newDeviceSub") : tl("codeSub")} <b className="text-[#0b1f3a]">{email}</b>
           </p>
-          <input ref={codeRef} value={code} onChange={(e) => { setCode(e.target.value.replace(/\D/g, "").slice(0, 10)); setError(""); }}
-            inputMode="numeric" autoComplete="one-time-code" placeholder="000000" aria-label={tl("code")}
-            className="mt-6 w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-3.5 text-center font-mono text-[26px] tracking-[0.5em] text-[#0b1f3a] placeholder:text-slate-300 focus:border-[#0f766e] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#14a39a]/15" />
-          <p className="mt-2 text-[13px] text-slate-500">{tl("orButton")}</p>
+          <div className="mt-6">
+            <OtpBoxes length={OTP_LENGTH} value={code} label={tl("code")} autoFocus
+              onChange={(v) => { setCode(v); setError(""); }} onComplete={(v) => verify(undefined, v)} />
+          </div>
+          <p className="mt-2.5 text-[13px] text-slate-500">{tl("orButton")}</p>
           {info && <p className="mt-3 text-sm text-[#0f766e]">{info}</p>}
           <div className="mt-4">{errorBox}</div>
           <button type="submit" disabled={loading} className={`${primary} mt-4`}>{loading ? tl("checking") : tl("enter")}</button>
@@ -183,7 +190,7 @@ export default function SignInPage() {
         </form>
       ) : (
         <>
-          <h1 className="mt-8 text-[1.75rem] font-semibold text-[#0b1f3a] tracking-tight">{t("signIn")}</h1>
+          <h1 className="mt-7 text-[1.75rem] font-semibold text-[#0b1f3a] tracking-tight">{t("signIn")}</h1>
           <p className="mt-1 text-slate-500">{t("signInSub")}</p>
 
           {googleEnabled && (
@@ -216,34 +223,17 @@ export default function SignInPage() {
           </form>
 
           <button type="button" onClick={() => { setStep("codeRequest"); setError(""); }}
-            className="group mt-4 flex w-full items-center justify-center gap-2 rounded-lg py-2 text-[14px] font-medium text-[#0f766e] transition-colors hover:bg-[#e9f7f4]">
+            className="group mt-2.5 flex w-full items-center justify-center gap-2 rounded-lg py-2 text-[14px] font-medium text-[#0f766e] transition-colors hover:bg-[#e9f7f4]">
             <svg viewBox="0 0 24 24" className="h-[18px] w-[18px] transition-transform group-hover:-translate-y-0.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 6h16v12H4zM4 7l8 6 8-6" /></svg>
             {tl("noPwLink")}
           </button>
 
-          <p className="mt-6 text-sm text-slate-600">
+          <p className="mt-4 text-sm text-slate-600">
             {t("noAccount")}{" "}
             <Link prefetch={false} href={`/signup${qs}`} className="font-semibold text-[#0f766e] hover:underline">{t("signUpNow")}</Link>
           </p>
-          <button type="button" onClick={() => { setHelpTopic(undefined); setHelp(true); }}
-            className="group mt-3 flex items-center gap-2 text-sm text-slate-500 transition-colors hover:text-[#0f766e]">
-            <svg viewBox="0 0 24 24" className="h-[18px] w-[18px] transition-transform group-hover:scale-110" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01" /></svg>
-            {th("trouble")} <span className="font-semibold text-[#0f766e]">{th("getHelp")}</span>
-          </button>
         </>
       )}
-
-      {/* Estado del sistema y versión */}
-      <div className="mt-7 flex items-center justify-between border-t border-slate-100 pt-4 text-[12.5px] text-slate-500">
-        <span className="flex items-center gap-2" role="status">
-          <span className={`relative flex h-2 w-2`}>
-            {status.state === "ok" && <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60 motion-reduce:animate-none" />}
-            <span className={`relative inline-flex h-2 w-2 rounded-full ${dot}`} />
-          </span>
-          {tl(`status.${status.state}`)}
-        </span>
-        <span>{tl("version", { v: status.version })}</span>
-      </div>
 
       <ForgotPassword open={forgot} onClose={() => setForgot(false)} email={email} />
       <SupportRequest open={help} onClose={() => setHelp(false)} email={email} problem={helpTopic} />
