@@ -1,0 +1,21 @@
+"use client";
+
+import { useState } from "react";
+import { createClient } from "@/lib/supabase/client";
+import AdminIcon from "@/components/admin/AdminIcon";
+
+export default function AdminSignOut({ label, compact = false }: { label: string; compact?: boolean }) {
+  const [busy, setBusy] = useState(false);
+  async function out() {
+    setBusy(true);
+    await createClient().auth.signOut().catch(() => null);
+    window.location.assign("/");
+  }
+  return compact ? (
+    <button type="button" onClick={out} disabled={busy} aria-label={label} className="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:border-red-200 hover:bg-red-50 hover:text-red-600"><AdminIcon name="logout" size={19} /></button>
+  ) : (
+    <button type="button" onClick={out} disabled={busy} className="flex w-full items-center gap-3 rounded-lg border border-slate-200 px-3 py-2.5 text-[14.5px] font-medium text-slate-700 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-600">
+      <AdminIcon name="logout" size={19} />{label}
+    </button>
+  );
+}

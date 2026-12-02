@@ -13,6 +13,7 @@ import { isPlatformAdmin, platformSettings } from "@/lib/platform";
 import PlanLock from "@/components/billing/PlanLock";
 import Maintenance from "@/components/billing/Maintenance";
 import PlanBanner from "@/components/billing/PlanBanner";
+import NoticeBar from "@/components/billing/NoticeBar";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const { supabase, user, companies, current, language } = await getSession();
@@ -38,10 +39,22 @@ export default async function DashboardLayout({ children }: { children: React.Re
     const others = companies.filter((c) => c.id !== current.id && !blocked(accessOf(billOf(c.id)))).map((c) => ({ id: c.id, name: c.name }));
     return <PlanLock access={access} settings={settings} companyName={current.name} isOwner={current.role === "owner" || current.role === "manager"} others={others} />;
   }
+  // Paso 6.26: avisos de BrightPro para esta empresa (o para todas) que el usuario no ha cerrado
+  let notices: { id: string; title: string; body: string; tone: string }[] = [];
+  if (current) {
+    const [{ data: ns }, { data: ds }] = await Promise.all([
+      supabase.from("platform_notices").select("id, title, body, tone, company_id").order("created_at", { ascending: false }).limit(10),
+      supabase.from("platform_notice_dismissals").select("notice_id").eq("user_id", user.id),
+    ]);
+    const gone = new Set(((ds ?? []) as { notice_id: string }[]).map((d) => d.notice_id));
+    notices = ((ns ?? []) as { id: string; title: string; body: string; tone: string; company_id: string | null }[])
+      .filter((n) => !gone.has(n.id) && (n.company_id === null || n.company_id === current.id)).slice(0, 3);
+  }
   const pay = { prices: settings.prices, phone: settings.pay_phone, methods: settings.pay_methods };
 
   return (
     <AppShell user={user} companies={companies} currentId={current?.id ?? null} access={access} pay={pay} isAdmin={isAdmin}>
+      <NoticeBar notices={notices} />
       {access && current && <PlanBanner access={access} canPay={current.role === "owner" || current.role === "manager"} phone={settings.pay_phone} company={current.name} />}
       <StatusColorsProvider stored={stored}>
         {children}

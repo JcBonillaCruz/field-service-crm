@@ -5,11 +5,12 @@ import { admin } from "@/lib/push";
 import { isPlatformAdmin } from "@/lib/platform";
 
 // Paso 6.25: solo los correos en platform_admins entran a /admin y a /api/admin/*
-async function adminEmail() {
+async function adminUser() {
   const { data } = await createClient().auth.getUser();
   const email = data.user?.email ?? null;
-  return email && (await isPlatformAdmin(email)) ? email : null;
+  return email && data.user && (await isPlatformAdmin(email)) ? { email, userId: data.user.id } : null;
 }
+async function adminEmail() { return (await adminUser())?.email ?? null; }
 
 export async function requireAdminPage() {
   const email = await adminEmail();
@@ -20,8 +21,8 @@ export async function requireAdminPage() {
 }
 
 export async function requireAdminApi() {
-  const email = await adminEmail();
+  const u = await adminUser();
   const db = admin();
-  if (!email || !db) return { fail: NextResponse.json({ error: "Not allowed" }, { status: 403 }) } as const;
-  return { email, db } as const;
+  if (!u || !db) return { fail: NextResponse.json({ error: "Not allowed" }, { status: 403 }) } as const;
+  return { email: u.email, userId: u.userId, db } as const;
 }

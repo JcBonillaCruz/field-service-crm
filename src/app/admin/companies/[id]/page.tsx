@@ -3,93 +3,88 @@ import { notFound } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { requireAdminPage } from "@/lib/admin-guard";
 import { platformSettings } from "@/lib/platform";
-import { AdminCompany, accessOfRow, ago } from "@/lib/admin-data";
+import { AdminCompany, MODULE_ICON, accessOfRow, ago, lastSeen, moduleOf } from "@/lib/admin-data";
 import { lastDay, usd0 } from "@/lib/billing";
 import { StateBadge } from "@/components/admin/AdminCompanies";
 import RemindLinks from "@/components/admin/RemindLinks";
-import CompanyActions from "@/components/admin/CompanyActions";
+import { AccessActions, AccountActions, ContactActions } from "@/components/admin/CompanyActions";
+import { Card } from "@/components/admin/ui";
+import AdminIcon from "@/components/admin/AdminIcon";
 
 type U = { user_id: string; email: string | null; full_name: string | null; role: string; is_active: boolean; last_login: string | null; joined: string };
-type P = { id: string; amount: number; months: number; plan: string; method: string | null; note: string | null; paid_on: string; period_to: string | null; recorded_by: string | null };
-type D = { user_id: string; label: string | null; last_used_at: string | null; revoked_at: string | null };
+type P = { id: string; amount: number; months: number; plan: string; method: string | null; note: string | null; paid_on: string; period_to: string | null };
+type D = { user_id: string; label: string | null; last_used_at: string | null };
+type N = { id: string; title: string; via_app: boolean; via_email: boolean; created_at: string };
 
 export default async function AdminCompanyPage({ params }: { params: { id: string } }) {
   const { db } = await requireAdminPage();
   const t = await getTranslations("admin");
   const locale = await getLocale();
-  const [{ data: all }, { data: users }, { data: pays }, settings] = await Promise.all([
+  const [{ data: all }, { data: users }, { data: pays }, { data: notices }, settings] = await Promise.all([
     db.rpc("admin_companies"),
     db.rpc("admin_company_users", { p_company: params.id }),
     db.from("billing_payments").select("*").eq("company_id", params.id).order("created_at", { ascending: false }),
+    db.from("platform_notices").select("id, title, via_app, via_email, created_at").eq("company_id", params.id).order("created_at", { ascending: false }).limit(5),
     platformSettings(),
   ]);
   const c = ((all ?? []) as AdminCompany[]).find((x) => x.id === params.id);
   if (!c) notFound();
   const a = accessOfRow(c);
   const people = (users ?? []) as U[];
-  const { data: devs } = people.length ? await db.from("trusted_devices").select("user_id, label, last_used_at, revoked_at").in("user_id", people.map((u) => u.user_id)).is("revoked_at", null) : { data: [] };
+  const { data: devs } = people.length ? await db.from("trusted_devices").select("user_id, label, last_used_at").in("user_id", people.map((u) => u.user_id)).is("revoked_at", null) : { data: [] };
   const devices = (devs ?? []) as D[];
-  const card = "rounded-xl border border-slate-200 bg-white p-5";
   const dt = (iso: string | null) => iso ? new Date(iso).toLocaleDateString(locale, { month: "short", day: "numeric", year: "numeric", timeZone: "America/Chicago" }) : "—";
 
   return (
     <>
-      <Link href="/admin" className="text-[14px] font-medium text-[#0f766e] hover:underline">← {t("back")}</Link>
-      <div className="mt-2 flex flex-wrap items-center gap-3">
-        <h1 className="text-[1.6rem] font-semibold tracking-tight text-[#0b1f3a]">{c.name}</h1>
-        <StateBadge a={a} />
-      </div>
-      <p className="mt-1 text-[14px] text-slate-500">{c.owner_name || "—"} · {c.owner_email || "—"}{c.phone ? ` · ${c.phone}` : ""}{c.email ? ` · ${c.email}` : ""} · {t("since")} {dt(c.created_at)}</p>
+      <Link href="/admin/companies" className="inline-flex items-center gap-1.5 text-[14px] font-medium text-slate-500 hover:text-[#0f766e]"><AdminIcon name="back" size={16} />{t("back")}</Link>
 
-      <div className="mt-5 grid gap-4 lg:grid-cols-[1.1fr_1fr]">
-        <div className="space-y-4">
-          <section className={card}>
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <p className="text-[13px] font-medium text-slate-500">{t("access")}</p>
-                <p className="mt-1 text-[22px] font-semibold text-[#0b1f3a]">{a.state === "courtesy" ? t("state.courtesy") : t("daysLeft", { n: a.daysLeft })}</p>
+      <div className="mt-3 flex flex-wrap items-center gap-4 rounded-2xl border border-slate-200 bg-white p-5">
+        <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#fff1e8] text-[#e8713a]"><AdminIcon name={MODULE_ICON[moduleOf(c.industry)]} size={28} strokeWidth={1.6} /></span>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="text-[1.6rem] font-semibold tracking-tight">{c.name}</h1>
+            <StateBadge a={a} />
+            {c.founder && <span className="inline-flex items-center gap-1 rounded-full bg-[#fff1e8] px-2.5 py-0.5 text-[12px] font-semibold text-[#c2571f]"><AdminIcon name="star" size={13} />{t("founder")}</span>}
+          </div>
+          <p className="mt-1 text-[14px] text-slate-500">{c.industry || "—"} · {c.owner_name || "—"} · {c.owner_email || "—"}{c.phone ? ` · ${c.phone}` : ""} · {t("since")} {dt(c.created_at)}</p>
+        </div>
+        <Link href={`/admin/companies/${c.id}/view`} className="flex items-center gap-2 whitespace-nowrap rounded-xl border border-slate-200 px-4 py-2.5 text-[14px] font-semibold hover:border-[#14a39a] hover:text-[#0f766e]"><AdminIcon name="eye" size={17} />{t("viewAccount")}</Link>
+      </div>
+
+      <div className="mt-5 grid gap-5 xl:grid-cols-[1.15fr_1fr]">
+        <div className="space-y-5">
+          <Card title={t("access")} icon="calendar">
+            <div className="p-5">
+              <div className="mb-5 flex flex-wrap items-end gap-x-6 gap-y-2">
+                <p className="text-[30px] font-semibold leading-none tabular-nums">{a.state === "courtesy" ? <AdminIcon name="infinity" size={34} className="text-[#0f766e]" /> : t("daysLeft", { n: a.daysLeft })}</p>
                 {a.until && a.state !== "courtesy" && <p className="text-[13.5px] text-slate-500">{t("lastDay")} {lastDay(a.until, locale)} · {t("blocksMidnight")}</p>}
               </div>
-              {a.state !== "courtesy" && <RemindLinks name={c.name} phone={c.phone} access={a} prices={settings.prices} locale={locale} />}
+              <AccessActions id={c.id} lifetime={a.state === "courtesy"} prices={settings.prices} />
             </div>
-            <CompanyActions id={c.id} plan={c.plan} suspended={Boolean(c.suspended)} founder={Boolean(c.founder)} notes={c.notes} prices={settings.prices} />
-          </section>
+          </Card>
 
-          <section className={card}>
-            <h2 className="font-semibold text-[#0b1f3a]">{t("payments")} <span className="font-normal text-slate-500">· {usd0(Number(c.paid_total || 0))}</span></h2>
-            {((pays ?? []) as P[]).length === 0 ? <p className="mt-2 text-[14px] text-slate-500">{t("noPayments")}</p> : (
-              <ul className="mt-3 divide-y divide-slate-100">
+          <Card title={t("payments")} icon="receipt" action={<span className="text-[14px] font-semibold tabular-nums text-[#0f766e]">{usd0(Number(c.paid_total || 0))}</span>}>
+            {((pays ?? []) as P[]).length === 0 ? <p className="px-5 py-6 text-[14px] text-slate-500">{t("noPayments")}</p> : (
+              <ul className="divide-y divide-slate-100">
                 {((pays ?? []) as P[]).map((p) => (
-                  <li key={p.id} className="flex flex-wrap items-baseline justify-between gap-2 py-2.5 text-[14px]">
+                  <li key={p.id} className="flex flex-wrap items-baseline justify-between gap-2 px-5 py-3 text-[14px]">
                     <span><span className="font-semibold tabular-nums">{usd0(p.amount)}</span> · {t(`plan.${p.plan}`)} · {p.method || "—"}{p.note && <span className="text-slate-500"> · {p.note}</span>}</span>
                     <span className="text-[13px] text-slate-500">{dt(p.paid_on)}{p.period_to && ` → ${lastDay(p.period_to, locale)}`}</span>
                   </li>
                 ))}
               </ul>
             )}
-          </section>
-        </div>
+          </Card>
 
-        <div className="space-y-4">
-          <section className={card}>
-            <h2 className="font-semibold text-[#0b1f3a]">{t("usageTitle")}</h2>
-            <div className="mt-3 grid grid-cols-4 gap-2 text-center">
-              {[["users", c.members], ["customers", c.customers], ["jobs", c.jobs], ["invoices", c.invoices]].map(([k, v]) => (
-                <div key={k as string} className="rounded-lg bg-slate-50 py-2.5"><p className="text-[20px] font-semibold tabular-nums text-[#0b1f3a]">{v as number}</p><p className="text-[12px] text-slate-500">{t(`u.${k}`)}</p></div>
-              ))}
-            </div>
-            <p className="mt-3 text-[13.5px] text-slate-500">{t("lastActivity")}: {ago(c.last_activity, locale)} · {t("lastLogin")}: {ago(c.last_login, locale)}</p>
-          </section>
-
-          <section className={card}>
-            <h2 className="font-semibold text-[#0b1f3a]">{t("people")}</h2>
-            <ul className="mt-2 divide-y divide-slate-100">
+          <Card title={t("people")} icon="users">
+            <ul className="divide-y divide-slate-100">
               {people.map((u) => {
                 const mine = devices.filter((d) => d.user_id === u.user_id);
                 return (
-                  <li key={u.user_id} className="py-2.5 text-[14px]">
+                  <li key={u.user_id} className="px-5 py-3 text-[14px]">
                     <div className="flex flex-wrap items-baseline justify-between gap-2">
-                      <span className={u.is_active ? "" : "text-slate-400 line-through"}><span className="font-medium text-[#0b1f3a]">{u.full_name || u.email}</span> <span className="text-slate-500">· {u.role}</span></span>
+                      <span className={u.is_active ? "" : "text-slate-400 line-through"}><span className="font-semibold">{u.full_name || u.email}</span> <span className="text-slate-500">· {u.role}</span></span>
                       <span className="text-[13px] text-slate-500">{t("lastLogin")}: {ago(u.last_login, locale)}</span>
                     </div>
                     <p className="text-[12.5px] text-slate-500">{u.email}{mine.length > 0 && ` · ${t("devices", { n: mine.length })}: ${mine.map((d) => d.label || "?").join(", ")}`}</p>
@@ -97,7 +92,34 @@ export default async function AdminCompanyPage({ params }: { params: { id: strin
                 );
               })}
             </ul>
-          </section>
+          </Card>
+        </div>
+
+        <div className="space-y-5">
+          <Card title={t("contact")} icon="send">
+            <div className="space-y-3 p-5">
+              <ContactActions id={c.id} />
+              <div className="border-t border-slate-100 pt-3"><RemindLinks name={c.name} phone={c.phone} access={a} prices={settings.prices} locale={locale} /></div>
+              {((notices ?? []) as N[]).length > 0 && (
+                <ul className="space-y-1 border-t border-slate-100 pt-3 text-[13px] text-slate-500">
+                  {((notices ?? []) as N[]).map((n) => <li key={n.id} className="flex items-center gap-2"><AdminIcon name={n.via_email ? "mail" : "bell"} size={14} /><span className="truncate">{n.title}</span><span className="ml-auto whitespace-nowrap">{ago(n.created_at, locale)}</span></li>)}
+                </ul>
+              )}
+            </div>
+          </Card>
+
+          <Card title={t("usageTitle")} icon="trend">
+            <div className="grid grid-cols-4 gap-2 p-5 text-center">
+              {([["users", c.members], ["customers", c.customers], ["jobs", c.jobs], ["invoices", c.invoices]] as const).map(([k, v]) => (
+                <div key={k} className="rounded-xl bg-slate-50 py-3"><p className="text-[22px] font-semibold tabular-nums">{v}</p><p className="text-[12px] text-slate-500">{t(`u.${k}`)}</p></div>
+              ))}
+            </div>
+            <p className="px-5 pb-5 text-[13.5px] text-slate-500">{t("lastActivity")}: {ago(lastSeen(c), locale)}</p>
+          </Card>
+
+          <Card title={t("accountTitle")} icon="settings">
+            <div className="p-5"><AccountActions id={c.id} industry={c.industry} language={c.owner_language} founder={Boolean(c.founder)} suspended={Boolean(c.suspended)} notes={c.notes} /></div>
+          </Card>
         </div>
       </div>
     </>

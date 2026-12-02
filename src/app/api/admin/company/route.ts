@@ -22,6 +22,21 @@ export async function POST(req: NextRequest) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return NextResponse.json({ error: "Bad date" }, { status: 400 });
     const plan = ["trial", "beta", "courtesy"].includes(String(b.plan)) ? String(b.plan) : "trial";
     ({ error } = await db.rpc("admin_set_access", { p_company: id, p_last_day: day, p_plan: plan }));
+  } else if (b.action === "days") {
+    const days = Number(b.days);
+    if (!Number.isInteger(days) || days < 1 || days > 365) return NextResponse.json({ error: "Bad days" }, { status: 400 });
+    ({ error } = await db.rpc("admin_add_days", { p_company: id, p_days: days }));
+  } else if (b.action === "lifetime") {
+    ({ error } = await db.rpc("admin_set_access", { p_company: id, p_last_day: "2099-12-30", p_plan: "courtesy" }));
+  } else if (b.action === "industry") {
+    const industry = String(b.industry || "").trim().slice(0, 80);
+    if (!industry) return NextResponse.json({ error: "Bad industry" }, { status: 400 });
+    ({ error } = await db.from("companies").update({ industry }).eq("id", id));
+  } else if (b.action === "language") {
+    const language = b.language === "es" ? "es" : "en";
+    const { data: c } = await db.from("companies").select("owner_id").eq("id", id).maybeSingle();
+    if (!c) return NextResponse.json({ error: "Bad company" }, { status: 400 });
+    ({ error } = await db.from("profiles").update({ language }).eq("id", (c as { owner_id: string }).owner_id));
   } else if (b.action === "suspend") {
     ({ error } = await db.from("company_billing").update({ suspended: Boolean(b.suspended), suspended_reason: b.suspended ? `by ${email}` : null, updated_at: new Date().toISOString() }).eq("company_id", id));
   } else if (b.action === "notes") {

@@ -2,6 +2,7 @@ import { getTranslations } from "next-intl/server";
 import { requireAdminPage } from "@/lib/admin-guard";
 import { platformSettings } from "@/lib/platform";
 import AdminSettingsForm from "@/components/admin/AdminSettingsForm";
+import { PageTitle } from "@/components/admin/ui";
 
 export default async function AdminSettings() {
   await requireAdminPage();
@@ -9,7 +10,7 @@ export default async function AdminSettings() {
   const s = await platformSettings();
   return (
     <>
-      <h1 className="text-[1.6rem] font-semibold tracking-tight text-[#0b1f3a]">{t("settingsTitle")}</h1>
+      <PageTitle title={t("settingsTitle")} sub={t("settingsSub")} />
       <AdminSettingsForm initial={s} />
     </>
   );

@@ -6,6 +6,7 @@ export type AdminCompany = {
   suspended: boolean | null; founder: boolean | null; notes: string | null;
   members: number; customers: number; jobs: number; invoices: number;
   last_login: string | null; last_activity: string | null; paid_total: number | null;
+  industry: string | null; is_demo: boolean | null; owner_id: string; owner_language: string | null;
 };
 
 export function accessOfRow(c: AdminCompany) {
@@ -20,3 +21,17 @@ export function ago(iso: string | null, locale: string) {
   if (d < 1) { const h = Math.floor((Date.now() - new Date(iso).getTime()) / 3600000); return h < 1 ? rtf.format(0, "hour") : rtf.format(-h, "hour"); }
   return d < 60 ? rtf.format(-d, "day") : rtf.format(-Math.floor(d / 30), "month");
 }
+
+export const live = (a: { state: string }) => a.state === "trial" || a.state === "beta" || a.state === "active";
+export const lastSeen = (c: AdminCompany) => [c.last_activity, c.last_login].filter(Boolean).sort().pop() ?? null;
+export const idleDays = (c: AdminCompany) => { const s = lastSeen(c); return s ? Math.floor((Date.now() - new Date(s).getTime()) / 86400000) : 999; };
+
+// Industria → módulo e icono (el módulo HVAC está listo; limpieza y restauración se construyen después)
+export function moduleOf(industry: string | null) {
+  const i = (industry || "").toLowerCase();
+  if (/hvac|air|heat|cool/.test(i)) return "hvac";
+  if (/clean|limpi|janitor|maid/.test(i)) return "cleaning";
+  if (/restor|water|flood|mold/.test(i)) return "restoration";
+  return "general";
+}
+export const MODULE_ICON: Record<string, string> = { hvac: "wind", cleaning: "sparkles", restoration: "droplets", general: "wrench" };

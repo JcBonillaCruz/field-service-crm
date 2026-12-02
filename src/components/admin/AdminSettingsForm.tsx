@@ -14,7 +14,7 @@ export default function AdminSettingsForm({ initial }: { initial: PlatformSettin
   const [emails, setEmails] = useState(initial.summary_emails.join(", "));
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
-  const card = "rounded-xl border border-slate-200 bg-white p-5";
+  const card = "rounded-2xl border border-slate-200 bg-white p-5";
 
   async function save() {
     setBusy(true); setMsg(null);
@@ -25,7 +25,7 @@ export default function AdminSettingsForm({ initial }: { initial: PlatformSettin
   }
 
   return (
-    <div className="mt-5 grid max-w-[980px] gap-4 lg:grid-cols-2">
+    <div className="grid max-w-[980px] gap-4 lg:grid-cols-2">
       <section className={card}>
         <h2 className="font-semibold text-[#0b1f3a]">{t("pricesTitle")}</h2>
         <div className="mt-3 grid grid-cols-2 gap-3">
