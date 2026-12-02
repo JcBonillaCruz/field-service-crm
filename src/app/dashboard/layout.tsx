@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import AppShell from "@/components/AppShell";
 import { getSession } from "@/lib/session";
 import LocationPinger from "@/components/jobs/tech/LocationPinger";
@@ -29,6 +30,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
     isPlatformAdmin(user.email),
   ]);
   const billOf = (id: string) => ((bills ?? []) as Billing[]).find((b) => b.company_id === id) ?? null;
+  // El superusuario sin empresa propia va directo a su panel (no al asistente de "crea tu empresa")
+  if (isAdmin && companies.length === 0) redirect("/admin");
   if (settings.maintenance && !isAdmin) return <Maintenance message={settings.maintenance_msg} />;
   const access = current ? accessOf(billOf(current.id)) : null;
   if (current && access && blocked(access) && !isAdmin) {
