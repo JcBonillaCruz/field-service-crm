@@ -56,7 +56,18 @@
     "preparingCopy": "Preparando copia…",
     "downloadFirst": "Descargar una copia primero",
     "backupHint": "Guarda un respaldo antes de borrar (opcional)",
-    "understand": "Entiendo que es permanente y lo borro bajo mi propia responsabilidad."
+    "understand": "Entiendo que es permanente y lo borro bajo mi propia responsabilidad.",
+    "titleReset": "Crea una contraseña nueva",
+    "subReset": "Toca continuar para elegir una contraseña nueva para tu cuenta de BrightPro.",
+    "titleLogin": "Entra a BrightPro",
+    "subLogin": "Toca continuar para terminar de entrar.",
+    "continue": "Continuar",
+    "checking": "Revisando...",
+    "expired": "Este enlace ya se usó o venció.",
+    "bad": "Este enlace no es válido.",
+    "newLink": "Mándame un enlace nuevo",
+    "newCode": "Mándame un código nuevo",
+    "back": "Volver a iniciar sesión"
   },
   "shell": {
     "apps": "Apps",
@@ -9044,5 +9055,39 @@
     "send": "Enviar",
     "doneTitle": "Recibimos tu mensaje",
     "doneSub": "Nuestro equipo de soporte te responde a <b>{email}</b> lo antes posible."
+  },
+  "login": {
+    "linkExpired": "Ese enlace del correo ya se usó o venció. Pide uno nuevo.",
+    "eWait": "Espera un minuto antes de pedir otro código.",
+    "eSend": "No pudimos mandar el código. Intenta otra vez en un minuto.",
+    "eRate": "Demasiados intentos. Espera unos minutos y vuelve a intentar.",
+    "resent": "Te mandamos un código nuevo.",
+    "eCode": "Escribe el código del correo.",
+    "eCodeExpired": "Ese código venció. Pide uno nuevo.",
+    "eCodeWrong": "Ese código no es correcto. Revísalo e intenta otra vez.",
+    "eGoogle": "No se pudo entrar con Google. Intenta otra vez o usa tu correo.",
+    "checkEmail": "Revisa tu correo",
+    "newDeviceSub": "Este es un equipo o navegador nuevo. Para confirmar que eres tú, mandamos un código a",
+    "codeSub": "Mandamos un código para entrar a",
+    "code": "Código",
+    "orButton": "También puedes tocar el botón del correo.",
+    "checking": "Revisando...",
+    "enter": "Entrar",
+    "resend": "Mandar otro código",
+    "resendIn": "Mandar otro en {s}",
+    "back": "Regresar",
+    "noPwTitle": "Entrar sin contraseña",
+    "noPwSub": "Te mandamos un código al correo para entrar.",
+    "sendCode": "Mandar código",
+    "usePassword": "Usar mi contraseña",
+    "noPwLink": "Entrar sin contraseña",
+    "orEmail": "o con tu correo",
+    "status": {
+      "ok": "Todo funcionando",
+      "slow": "Algunos servicios van lentos",
+      "down": "Hay una falla, ya la estamos revisando",
+      "checking": "Revisando el estado..."
+    },
+    "version": "Versión {v}"
   }
 }

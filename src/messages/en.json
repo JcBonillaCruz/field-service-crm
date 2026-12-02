@@ -56,7 +56,18 @@
     "preparingCopy": "Preparing copy…",
     "downloadFirst": "Download a copy first",
     "backupHint": "Keep a backup file before deleting (optional)",
-    "understand": "I understand this is permanent and I'm deleting it under my own responsibility."
+    "understand": "I understand this is permanent and I'm deleting it under my own responsibility.",
+    "titleReset": "Create a new password",
+    "subReset": "Tap continue to choose a new password for your BrightPro account.",
+    "titleLogin": "Sign in to BrightPro",
+    "subLogin": "Tap continue to finish signing in.",
+    "continue": "Continue",
+    "checking": "Checking...",
+    "expired": "This link was already used or has expired.",
+    "bad": "This link isn't valid.",
+    "newLink": "Send me a new link",
+    "newCode": "Send me a new code",
+    "back": "Back to sign in"
   },
   "shell": {
     "apps": "Apps",
@@ -9049,5 +9060,39 @@
     "send": "Send",
     "doneTitle": "We got your message",
     "doneSub": "Our support team will reply to <b>{email}</b> as soon as possible."
+  },
+  "login": {
+    "linkExpired": "That email link was already used or has expired. Ask for a new one.",
+    "eWait": "Wait a minute before asking for another code.",
+    "eSend": "We couldn't send the code. Try again in a minute.",
+    "eRate": "Too many tries. Wait a few minutes and try again.",
+    "resent": "We sent you a new code.",
+    "eCode": "Enter the code from your email.",
+    "eCodeExpired": "That code expired. Ask for a new one.",
+    "eCodeWrong": "That code isn't right. Check it and try again.",
+    "eGoogle": "Google sign-in didn't work. Try again or use your email.",
+    "checkEmail": "Check your email",
+    "newDeviceSub": "This is a new device or browser. To make sure it's you, we sent a code to",
+    "codeSub": "We sent a sign-in code to",
+    "code": "Code",
+    "orButton": "You can also tap the button in the email.",
+    "checking": "Checking...",
+    "enter": "Sign in",
+    "resend": "Send another code",
+    "resendIn": "Send another in {s}",
+    "back": "Back",
+    "noPwTitle": "Sign in without a password",
+    "noPwSub": "We'll email you a sign-in code.",
+    "sendCode": "Send code",
+    "usePassword": "Use my password",
+    "noPwLink": "Sign in without a password",
+    "orEmail": "or with your email",
+    "status": {
+      "ok": "All systems working",
+      "slow": "Some services are slow",
+      "down": "Service issue — we're on it",
+      "checking": "Checking status..."
+    },
+    "version": "Version {v}"
   }
 }

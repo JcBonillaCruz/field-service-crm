@@ -9,7 +9,21 @@ import { KEY_HEADER, USER_HEADER, internalKey } from "@/lib/auth-headers";
 // así la página NO vuelve a llamar a /auth/v1/user. Si no existe, el servidor verifica por su cuenta.
 const INTERNAL = internalKey();
 
+// Paso 6.23: la dirección de Vercel nunca se ve. Quien entre por field-service-crm-seven.vercel.app
+// (marcador viejo, enlace de un correo viejo) pasa a app.brightproapp.com con la misma ruta.
+const CANONICAL = process.env.CANONICAL_HOST || "app.brightproapp.com";
+const OLD_HOSTS = ["field-service-crm-seven.vercel.app"];
+// Rutas que sí necesitan revisar la sesión aquí (las demás solo pasan por la redirección de arriba)
+const NEEDS_AUTH = (p: string) => p === "/" || p === "/signup" || p === "/set-password" || p.startsWith("/dashboard") || p.startsWith("/print") || p.startsWith("/api/");
+
 export async function middleware(request: NextRequest) {
+  const host = (request.headers.get("host") || "").toLowerCase();
+  if (OLD_HOSTS.includes(host)) {
+    const url = new URL(request.url);
+    url.protocol = "https:"; url.host = CANONICAL; url.port = "";
+    return NextResponse.redirect(url, 308);
+  }
+  if (!NEEDS_AUTH(request.nextUrl.pathname)) return NextResponse.next();
   // Nadie de afuera puede mandar estos encabezados: se borran siempre
   const headers = new Headers(request.headers);
   headers.delete(USER_HEADER);
@@ -68,6 +82,8 @@ export async function middleware(request: NextRequest) {
 
 // Solo donde hace falta: login, panel, impresión y /api (este último solo para limpiar encabezados).
 // Antes corría en TODAS las rutas (incluidas las públicas) y llamaba a Supabase cada vez.
+// Paso 6.23: corre en todas las páginas para poder redirigir la dirección vieja de Vercel,
+// pero solo revisa la sesión en las rutas de NEEDS_AUTH (las públicas siguen sin llamar a Supabase).
 export const config = {
-  matcher: ["/", "/signup", "/set-password", "/dashboard/:path*", "/print/:path*", "/api/:path*"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:png|jpg|jpeg|svg|ico|webp|js|css|json|txt|html)$).*)"],
 };
