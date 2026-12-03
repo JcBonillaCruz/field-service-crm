@@ -525,6 +525,32 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
                     </TotRow>
                   </div>
                 )}
+                {/* Paso 6.28: en el celular, lo importante a la mano sin abrir el resumen: subtotal, impuesto sí/no y recargos */}
+                {compactTotals && !showSummary && (
+                  <div className="mb-3 space-y-2.5 border-b border-slate-200 pb-3 text-[15px]">
+                    <div className="flex justify-between text-slate-600"><span>{t("subtotal")}</span><span className="tabular-nums">{num2(totals.subtotal)}</span></div>
+                    {taxReady && (
+                      <button type="button" onClick={() => setCharge(!charging)} aria-pressed={charging}
+                        className={`flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition-colors ${charging ? "border-[#bfe6dc] bg-white" : "border-dashed border-slate-300 bg-white/60"}`}>
+                        <span className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${charging ? "bg-[#0f766e]" : "bg-slate-300"}`}>
+                          <span className={`absolute top-1 h-4 w-4 rounded-full bg-white shadow transition-all ${charging ? "left-6" : "left-1"}`} />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-[14.5px] font-semibold text-[#0b1f3a]">{charging ? t("tax") : tx("chargeTax")}</span>
+                          {charging && <span className="block truncate text-[12.5px] text-slate-500">{rateOpts.find((o) => o.value === (docTax.rate_id ?? legacyKey ?? ""))?.label ?? ""}</span>}
+                          {!charging && docTax.mode === "exempt" && <span className="block text-[12.5px] font-medium text-[#b45309]">{tx("exempt")}</span>}
+                        </span>
+                        <span className="tabular-nums text-[15px] font-semibold text-[#0b1f3a]">{num2(totals.tax)}</span>
+                      </button>
+                    )}
+                    {totals.surchargeTotal > 0 && (
+                      <div className="flex justify-between text-slate-600"><span>{t("surchargesL")}</span><span className="tabular-nums">{num2(totals.surchargeTotal)}</span></div>
+                    )}
+                    <button type="button" onClick={() => setShowSummary(true)} className="flex items-center gap-1.5 text-[13.5px] font-semibold text-[#2563eb]">
+                      <span className="flex h-4 w-4 items-center justify-center rounded-full bg-[#2563eb] text-white"><svg viewBox="0 0 20 20" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M10 5v10M5 10h10" /></svg></span>{t("moreCharges")}
+                    </button>
+                  </div>
+                )}
                 <div className={`flex justify-between text-[18px] font-semibold text-[#0b1f3a] ${(!compactTotals || showSummary) ? "mt-4 border-t border-slate-200 pt-4" : ""}`}><span>{t("total")}</span><span className="tabular-nums">{num2(totals.total)}</span></div>
                 {/* Paso 6.10: depósito al aceptar (ej. 50% al aceptar y 50% al terminar) */}
                 {isQuote && (

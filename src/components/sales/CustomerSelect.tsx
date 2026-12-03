@@ -7,6 +7,7 @@ import { initials, softColor } from "@/lib/types";
 import type { CustomerOption } from "@/lib/sales-server";
 import { Chevron } from "@/components/ui/SearchSelect";
 import { useTranslations } from "next-intl";
+import { bringToTop } from "@/lib/bring-to-top";
 
 const fold = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
@@ -34,14 +35,15 @@ export default function CustomerSelect({ id, value, customers, onChange }: { id?
     <Popover className="relative">
       {({ close }) => (
         <>
-          <PopoverButton id={id} aria-label={t("customer")}
+          <PopoverButton id={id} aria-label={t("customer")} onClick={(e: React.MouseEvent<HTMLButtonElement>) => bringToTop(e.currentTarget)}
             className="group flex w-full items-center gap-2.5 rounded-lg border border-slate-200 bg-slate-50 py-2 pl-2.5 pr-3 text-left text-[15px] transition-colors hover:border-[#14a39a] focus:outline-none data-[open]:border-[#0f766e] data-[open]:bg-white data-[open]:ring-4 data-[open]:ring-[#14a39a]/15">
             {current ? <Initials name={current.display_name} seed={current.id} /> : <span className="flex h-7 w-7 items-center justify-center rounded-full bg-slate-100 text-slate-400"><svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="10" cy="7" r="3" /><path d="M4 17a6 6 0 0 1 12 0" strokeLinecap="round" /></svg></span>}
             <span className={`min-w-0 flex-1 truncate ${current ? "text-[#0b1f3a]" : "text-slate-400"}`}>{current?.display_name ?? t("ph")}</span>
             <Chevron />
           </PopoverButton>
-          <PopoverPanel anchor="bottom start" transition
-            className="z-[100] mt-1 flex w-[var(--button-width)] min-w-[18rem] flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_16px_44px_rgba(15,40,60,0.16)] transition duration-150 data-[closed]:scale-95 data-[closed]:opacity-0">
+          {/* Paso 6.28: el panel va pegado debajo del botón (sin "anchor"), así nunca se voltea hacia arriba */}
+          <PopoverPanel transition
+            className="absolute left-0 top-full z-[100] mt-1 flex w-full min-w-[18rem] flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_16px_44px_rgba(15,40,60,0.16)] transition duration-150 data-[closed]:scale-95 data-[closed]:opacity-0">
             <div className="border-b border-slate-100 p-2">
               <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 focus-within:border-[#0f766e] focus-within:bg-white">
                 <svg viewBox="0 0 20 20" className="h-4 w-4 text-slate-400" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="9" cy="9" r="6" /><path d="m14 14 4 4" strokeLinecap="round" /></svg>

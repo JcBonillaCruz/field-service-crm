@@ -5935,7 +5935,9 @@
     "depositTip": "Opcional: pide un depósito cuando el cliente acepte (ej. 50%).",
     "depositRest": "Quedan {amount} después del depósito",
     "saveTpl": "Guardar como plantilla",
-    "tplSaved": "Guardada como plantilla \"{name}\"."
+    "tplSaved": "Guardada como plantilla \"{name}\".",
+    "moreCharges": "Descuento, cargo de viaje, envío…",
+    "surchargesL": "Cargos extra"
   },
   "docDetail": {
     "tabQuote": "Detalles de la cotización",

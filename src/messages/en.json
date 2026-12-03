@@ -5940,7 +5940,9 @@
     "depositTip": "Optional: ask for a deposit when the customer accepts (e.g. 50%).",
     "depositRest": "{amount} remaining after the deposit",
     "saveTpl": "Save as template",
-    "tplSaved": "Saved as template \"{name}\"."
+    "tplSaved": "Saved as template \"{name}\".",
+    "moreCharges": "Discount, trip charge, shipping…",
+    "surchargesL": "Extra charges"
   },
   "docDetail": {
     "tabQuote": "Quote Details",

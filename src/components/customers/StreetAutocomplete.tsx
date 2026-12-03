@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
+import { bringToTop } from "@/lib/bring-to-top";
 import { PLACES_MIN_CHARS, PlaceAddress, PlaceSuggestion, PlacesOff, newSessionToken } from "@/lib/places";
 
 // =====================================================================
@@ -90,8 +91,9 @@ export default function StreetAutocomplete({ id, value, onChange, onPick, countr
       <input id={id} value={value} placeholder={placeholder} autoFocus={autoFocus} className={className} {...inputProps}
         role="combobox" aria-expanded={show} aria-autocomplete="list" aria-controls={id ? `${id}-list` : undefined}
         onChange={(e) => { typed.current = true; setOpen(true); onChange(e.target.value); }}
-        onFocus={() => {
+        onFocus={(e) => {
           setOpen(true);
+          bringToTop(e.currentTarget);   // Paso 6.28: en el celular las sugerencias quedan visibles arriba del teclado
           // Despierta el servidor una vez por página (no llama a Google, no cuesta)
           if (!warmed && !pageOff) { warmed = true; post("/api/places/autocomplete", { input: "", session: "warmup-0000", center: loadCenter() }); }
         }}
