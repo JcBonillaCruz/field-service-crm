@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { setCurrentCompany } from "@/lib/types";
 import { MODULE_ICON, moduleOf } from "@/lib/admin-data";
 import AdminIcon from "@/components/admin/AdminIcon";
+import SelectMenu from "@/components/ui/SelectMenu";
 
 type Demo = { id: string; name: string; industry: string | null; customers: number; jobs: number; invoices: number };
 const MODULES = [
@@ -22,6 +23,7 @@ export default function LabPanel({ demos }: { demos: Demo[] }) {
   const [mod, setMod] = useState<string>("HVAC");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [del, setDel] = useState<string | null>(null);
 
   async function call(body: Record<string, unknown>) {
     setBusy(true); setErr(null);
@@ -39,7 +41,7 @@ export default function LabPanel({ demos }: { demos: Demo[] }) {
     <div className="space-y-6">
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {MODULES.map((m) => (
-          <div key={m.key} className="rounded-2xl border border-slate-200 bg-white p-4">
+          <div key={m.key} className="rounded-[14px] border border-[#e6e9ed] bg-white transition-all hover:-translate-y-0.5 hover:shadow-[0_8px_22px_rgba(11,31,58,0.07)] p-4">
             <div className="flex items-center justify-between">
               <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-slate-50 text-[#0b1f3a]"><AdminIcon name={MODULE_ICON[m.key]} size={22} /></span>
               <span className={`rounded-full px-2.5 py-0.5 text-[12px] font-semibold ${badge(m.status)}`}>{t(`modStatus.${m.status}`)}</span>
@@ -50,13 +52,11 @@ export default function LabPanel({ demos }: { demos: Demo[] }) {
         ))}
       </div>
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-5">
+      <section className="rounded-[14px] border border-[#e6e9ed] bg-white transition-all hover:-translate-y-0.5 hover:shadow-[0_8px_22px_rgba(11,31,58,0.07)] p-5">
         <h2 className="flex items-center gap-2 text-[15px] font-semibold"><AdminIcon name="plus" size={18} className="text-slate-400" />{t("newDemo")}</h2>
         <div className="mt-3 flex flex-wrap gap-2">
           <input className="h-10 min-w-[220px] flex-1 rounded-lg border border-slate-200 px-3 text-[14.5px] outline-none focus:border-[#14a39a]" placeholder={t("demoNamePh")} value={name} onChange={(e) => setName(e.target.value)} />
-          <select className="h-10 rounded-lg border border-slate-200 px-3 text-[14.5px] outline-none focus:border-[#14a39a]" value={mod} onChange={(e) => setMod(e.target.value)}>
-            {MODULES.map((m) => <option key={m.key} value={m.industry}>{t(`mod.${m.key}`)}</option>)}
-          </select>
+          <div className="w-52"><SelectMenu value={mod} onChange={setMod} ariaLabel={t("module")} options={MODULES.map((m) => ({ value: m.industry, label: t(`mod.${m.key}`) }))} /></div>
           <button type="button" disabled={busy || !name.trim()} onClick={async () => { if (await call({ action: "create", name, industry: mod })) setName(""); }}
             className="flex items-center gap-2 whitespace-nowrap rounded-xl bg-[#0f766e] px-4 py-2 text-[14px] font-semibold text-white hover:bg-[#0c5f59] disabled:opacity-50"><AdminIcon name="plus" size={16} />{t("createDemo")}</button>
         </div>
@@ -66,7 +66,7 @@ export default function LabPanel({ demos }: { demos: Demo[] }) {
 
       <div className="grid gap-4 lg:grid-cols-2">
         {demos.map((d) => (
-          <div key={d.id} className="rounded-2xl border border-slate-200 bg-white p-5">
+          <div key={d.id} className="rounded-[14px] border border-[#e6e9ed] bg-white transition-all hover:-translate-y-0.5 hover:shadow-[0_8px_22px_rgba(11,31,58,0.07)] p-5">
             <div className="flex items-center gap-3">
               <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#fff1e8] text-[#e8713a]"><AdminIcon name={MODULE_ICON[moduleOf(d.industry)]} size={24} /></span>
               <div className="min-w-0 flex-1">
@@ -74,21 +74,26 @@ export default function LabPanel({ demos }: { demos: Demo[] }) {
                 <p className="text-[13px] text-slate-500">{t("usageShort", { c: d.customers, j: d.jobs, i: d.invoices })}</p>
               </div>
             </div>
-            <div className="mt-4 grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+            <div className="mt-4 grid grid-cols-2 gap-[3px] rounded-[10px] bg-[#f1f3f5] p-[3px] sm:grid-cols-4">
               {MODULES.map((m) => {
                 const on = moduleOf(d.industry) === m.key;
                 return (
                   <button key={m.key} type="button" disabled={busy || on} onClick={() => call({ action: "industry", id: d.id, industry: m.industry })}
-                    className={`flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border px-2 py-2 text-[13px] font-semibold transition-colors ${on ? "border-[#14a39a] bg-[#f3fbf8] text-[#0f766e]" : "border-slate-200 text-slate-600 hover:border-slate-300"}`}>
+                    className={`flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-2 text-[12.5px] font-semibold transition-colors ${on ? "bg-white text-[#0f766e] shadow-[0_1px_2px_rgba(11,31,58,0.1)]" : "text-[#5b6675] hover:text-[#0b1f3a]"}`}>
                     <AdminIcon name={MODULE_ICON[m.key]} size={15} />{t(`mod.${m.key}`)}
                   </button>
                 );
               })}
             </div>
             <div className="mt-4 flex gap-2">
-              <button type="button" onClick={() => open(d.id)} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#0b1f3a] px-4 py-2.5 text-[14px] font-semibold text-white hover:bg-[#16325a]"><AdminIcon name="open" size={16} />{t("openDemo")}</button>
-              <button type="button" disabled={busy} onClick={() => { if (confirm(t("confirmDeleteDemo"))) call({ action: "delete", id: d.id }); }} aria-label={t("deleteDemo")}
-                className="flex items-center justify-center rounded-xl border border-slate-200 px-3 text-slate-500 hover:border-red-200 hover:bg-red-50 hover:text-red-600"><AdminIcon name="trash" size={17} /></button>
+              <button type="button" onClick={() => open(d.id)} className="flex flex-1 items-center justify-center gap-2 rounded-[10px] bg-[#0f766e] px-4 py-2.5 text-[13.5px] font-bold text-white transition-transform hover:-translate-y-px hover:bg-[#0c5f59]"><AdminIcon name="open" size={16} />{t("openDemo")}</button>
+              {del === d.id ? (
+                <span className="flex items-center gap-1.5">
+                  <button type="button" disabled={busy} onClick={() => { setDel(null); call({ action: "delete", id: d.id }); }} className="whitespace-nowrap rounded-[10px] bg-red-600 px-3 py-2.5 text-[13px] font-bold text-white hover:bg-red-700">{t("deleteDemo")}</button>
+                  <button type="button" onClick={() => setDel(null)} className="whitespace-nowrap rounded-[10px] border border-slate-200 px-3 py-2.5 text-[13px] font-semibold">{t("x.cancel")}</button>
+                </span>
+              ) : <button type="button" disabled={busy} onClick={() => setDel(d.id)} aria-label={t("deleteDemo")} title={t("confirmDeleteDemo")}
+                className="flex items-center justify-center rounded-xl border border-slate-200 px-3 text-slate-500 hover:border-red-200 hover:bg-red-50 hover:text-red-600"><AdminIcon name="trash" size={17} /></button>}
             </div>
           </div>
         ))}

@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
+import { bringToTop } from "@/lib/bring-to-top";
 import {
   Combobox,
   ComboboxButton,
@@ -94,7 +95,7 @@ export default function SearchSelect({
           spellCheck={false}
           placeholder={placeholder}
           displayValue={display}
-          onFocus={(e) => e.currentTarget.select()}
+          onFocus={(e) => { e.currentTarget.select(); bringToTop(e.currentTarget); }}
           onChange={(e) => setQuery(e.target.value)}
           className={`w-full rounded-lg border border-slate-200 bg-slate-50 py-2.5 text-[15px] placeholder:text-slate-400 focus:border-[#0f766e] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#14a39a]/15 ${compact ? "pl-3 pr-7" : "pl-4 pr-10"}`}
         />

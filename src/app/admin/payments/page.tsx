@@ -1,57 +1,91 @@
 import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
 import { requireAdminPage } from "@/lib/admin-guard";
+import { platformSettings } from "@/lib/platform";
+import { AdminCompany, accessOfRow, live } from "@/lib/admin-data";
+import { PAID_PLANS, lastDay, usd0 } from "@/lib/billing";
 import { Card, PageTitle, Stat } from "@/components/admin/ui";
-import { lastDay, usd0 } from "@/lib/billing";
+import RegisterPayment from "@/components/admin/RegisterPayment";
+import RemindLinks from "@/components/admin/RemindLinks";
+import PaymentsTable from "@/components/admin/PaymentsTable";
 
-type P = { id: string; company_id: string; amount: number; plan: string; method: string | null; note: string | null; paid_on: string; period_to: string | null; recorded_by: string | null };
+type P = { id: string; company_id: string; amount: number; plan: string; method: string | null; note: string | null; paid_on: string; period_to: string | null };
 
+// Paso 6.27 · Payments: totales, renovaciones que vienen, planes vendidos e historial con filtro por forma de pago
 export default async function AdminPayments() {
   const { db } = await requireAdminPage();
   const t = await getTranslations("admin");
   const locale = await getLocale();
-  const [{ data }, { data: cos }] = await Promise.all([
-    db.from("billing_payments").select("*").order("paid_on", { ascending: false }).order("created_at", { ascending: false }).limit(500),
-    db.from("companies").select("id, name"),
+  const [{ data }, { data: cos }, settings] = await Promise.all([
+    db.from("billing_payments").select("id, company_id, amount, plan, method, note, paid_on, period_to").order("paid_on", { ascending: false }).order("created_at", { ascending: false }).limit(500),
+    db.rpc("admin_companies"),
+    platformSettings(db),
   ]);
   const pays = (data ?? []) as P[];
-  const name = new Map(((cos ?? []) as { id: string; name: string }[]).map((c) => [c.id, c.name]));
+  const rows = ((cos ?? []) as AdminCompany[]).filter((c) => !c.is_demo);
+  const name = Object.fromEntries(rows.map((c) => [c.id, c.name]));
   const now = new Date();
   const ym = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
   const sum = (f: (p: P) => boolean) => pays.filter(f).reduce((s, p) => s + Number(p.amount || 0), 0);
   const prev = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-  const dt = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString(locale, { month: "short", day: "numeric", year: "numeric" });
-  const th = "px-5 py-3 text-[12px] font-semibold uppercase tracking-wide text-slate-400";
+  const priceOf = (plan: string | null) => (plan && plan in settings.prices ? settings.prices[plan as keyof typeof settings.prices] : settings.prices.monthly);
+  const upcoming = rows.map((c) => ({ c, a: accessOfRow(c) })).filter((x) => live(x.a) && x.a.state !== "courtesy" && x.a.daysLeft <= 30).sort((a, b) => a.a.daysLeft - b.a.daysLeft);
+  const expected = upcoming.reduce((s, x) => s + priceOf(x.a.state === "active" ? x.c.plan : null), 0);
+  const overdue = rows.map((c) => accessOfRow(c)).filter((a) => a.state === "expired").length;
+  const sold = PAID_PLANS.map((p) => ({ p, n: pays.filter((x) => x.plan === p).length }));
+  const maxSold = Math.max(1, ...sold.map((s) => s.n));
 
   return (
     <>
-      <PageTitle title={t("nav.payments")} sub={t("paymentsSub")} />
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat icon="trend" tone="teal" label={t("pThisMonth")} value={usd0(sum((p) => p.paid_on.startsWith(ym(now))))} />
-        <Stat icon="calendar" label={t("pLastMonth")} value={usd0(sum((p) => p.paid_on.startsWith(ym(prev))))} />
-        <Stat icon="cash" tone="orange" label={t("pYear")} value={usd0(sum((p) => p.paid_on.startsWith(String(now.getFullYear()))))} />
-        <Stat icon="receipt" label={t("pCount")} value={pays.length} />
+      <PageTitle title={t("nav.payments")} sub={t("x.paymentsSub")}
+        action={<RegisterPayment companies={rows.map((c) => ({ id: c.id, name: c.name }))} prices={settings.prices} primary />} />
+      <div className="grid grid-cols-2 gap-3.5 md:grid-cols-3 xl:grid-cols-5">
+        <Stat icon="trend" tone="teal" valueTone label={t("pThisMonth")} value={usd0(sum((p) => p.paid_on.startsWith(ym(now))))} hint={now.toLocaleDateString(locale, { month: "long" })} />
+        <Stat icon="calendar" label={t("pLastMonth")} value={usd0(sum((p) => p.paid_on.startsWith(ym(prev))))} hint={prev.toLocaleDateString(locale, { month: "long" })} />
+        <Stat icon="cash" tone="blue" label={t("pYear")} value={usd0(sum((p) => p.paid_on.startsWith(String(now.getFullYear()))))} hint={String(now.getFullYear())} />
+        <Stat icon="clock" tone="orange" valueTone label={t("x.expected30")} value={usd0(expected)} hint={t("overview.toCollectHint", { n: upcoming.length })} />
+        <Stat icon="alert" tone="red" valueTone label={t("x.blockedAccounts")} value={overdue} hint={overdue ? t("x.needCall") : t("x.allOpen")} />
       </div>
-      <Card className="mt-6">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[760px] text-left text-[14px]">
-            <thead><tr className="border-b border-slate-100"><th className={th}>{t("vDate")}</th><th className={th}>{t("col.company")}</th><th className={th}>{t("pPlan")}</th><th className={th}>{t("method")}</th><th className={th}>{t("pCovers")}</th><th className={`${th} text-right`}>{t("amount")}</th></tr></thead>
-            <tbody>
-              {pays.map((p) => (
-                <tr key={p.id} className="border-b border-slate-50 hover:bg-slate-50/70">
-                  <td className="px-5 py-3 text-slate-500">{dt(p.paid_on)}</td>
-                  <td className="px-5 py-3"><Link href={`/admin/companies/${p.company_id}`} className="font-semibold hover:text-[#0f766e]">{name.get(p.company_id) ?? "—"}</Link>{p.note && <span className="block text-[12.5px] text-slate-500">{p.note}</span>}</td>
-                  <td className="px-5 py-3">{t(`plan.${p.plan}`)}</td>
-                  <td className="px-5 py-3">{p.method ? t(`m.${p.method}`) : "—"}</td>
-                  <td className="px-5 py-3 text-slate-500">{p.period_to ? `${t("until")} ${lastDay(p.period_to, locale)}` : "—"}</td>
-                  <td className="px-5 py-3 text-right font-semibold tabular-nums text-[#0f766e]">{usd0(p.amount)}</td>
-                </tr>
-              ))}
-              {pays.length === 0 && <tr><td colSpan={6} className="px-5 py-12 text-center text-slate-500">{t("noPaymentsAll")}</td></tr>}
-            </tbody>
-          </table>
-        </div>
-      </Card>
+
+      <div className="mt-4 grid gap-4 xl:grid-cols-[1.3fr_1fr]">
+        <Card title={t("x.upcoming")} action={<span className="text-[12px] text-[#5b6675]">{t("x.next30")} · {usd0(expected)}</span>}>
+          {upcoming.length === 0 ? <p className="px-5 py-8 text-center text-[14px] text-[#5b6675]">{t("x.noUpcoming")}</p> : (
+            <ul className="divide-y divide-[#f1f3f5]">
+              {upcoming.map(({ c, a }) => {
+                const d = a.until ? new Date(a.until) : null;
+                return (
+                  <li key={c.id} className="flex flex-wrap items-center gap-3 px-5 py-3 transition-colors hover:bg-[#f7faf9]">
+                    <div className="w-[46px] rounded-[10px] bg-[#f6f7f9] py-1.5 text-center">
+                      <p className="text-[10px] font-bold uppercase text-[#5b6675]">{d?.toLocaleDateString(locale, { month: "short", timeZone: "America/Chicago" })}</p>
+                      <p className="text-[16px] font-extrabold leading-tight">{d?.toLocaleDateString(locale, { day: "numeric", timeZone: "America/Chicago" })}</p>
+                    </div>
+                    <Link href={`/admin/companies?open=${c.id}`} prefetch={false} className="min-w-0 flex-1">
+                      <p className="truncate text-[13.5px] font-bold">{c.name}</p>
+                      <p className="text-[12px] text-[#5b6675]">{t(`state.${a.state}`)} · {a.until ? `${t("lastDay")} ${lastDay(a.until, locale)}` : ""}</p>
+                    </Link>
+                    <b className="text-[14px]">{usd0(priceOf(a.state === "active" ? c.plan : null))}</b>
+                    <RemindLinks name={c.name} phone={c.phone} access={a} prices={settings.prices} locale={locale} compact />
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </Card>
+        <Card title={t("x.plansSold")}>
+          <div className="space-y-3.5 p-5">
+            {sold.map(({ p, n }) => (
+              <div key={p} className="flex items-center gap-3">
+                <span className="w-24 text-[13px] font-semibold">{t(`plan.${p}`)}</span>
+                <div className="h-2 flex-1 rounded-full bg-[#eef1f4]"><div className="h-2 rounded-full bg-[#0f766e]" style={{ width: `${(n / maxSold) * 100}%` }} /></div>
+                <span className="w-24 text-right text-[12.5px] text-[#5b6675]">{usd0(settings.prices[p])} · {n}</span>
+              </div>
+            ))}
+            <p className="pt-1 text-[12px] text-[#5b6675]">{t("x.pricesFrom")}</p>
+          </div>
+        </Card>
+      </div>
+
+      <PaymentsTable pays={pays} names={name} locale={locale} />
     </>
   );
 }

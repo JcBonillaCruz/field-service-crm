@@ -1,17 +1,4 @@
-import { getTranslations } from "next-intl/server";
-import { requireAdminPage } from "@/lib/admin-guard";
-import { platformSettings } from "@/lib/platform";
-import AdminSettingsForm from "@/components/admin/AdminSettingsForm";
-import { PageTitle } from "@/components/admin/ui";
+import { redirect } from "next/navigation";
 
-export default async function AdminSettings() {
-  await requireAdminPage();
-  const t = await getTranslations("admin");
-  const s = await platformSettings();
-  return (
-    <>
-      <PageTitle title={t("settingsTitle")} sub={t("settingsSub")} />
-      <AdminSettingsForm initial={s} />
-    </>
-  );
-}
+// Paso 6.27: Settings ahora es una ventana flotante (se abre desde el menú). El enlace viejo la abre sobre el Overview.
+export default function AdminSettings() { redirect("/admin?settings=1"); }

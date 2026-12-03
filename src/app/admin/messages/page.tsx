@@ -1,48 +1,84 @@
 import { getLocale, getTranslations } from "next-intl/server";
 import { requireAdminPage } from "@/lib/admin-guard";
-import { AdminCompany, ago } from "@/lib/admin-data";
-import { Card, PageTitle } from "@/components/admin/ui";
+import { AdminCompany, accessOfRow, ago, idleDays } from "@/lib/admin-data";
+import { PageTitle } from "@/components/admin/ui";
 import MessageForm from "@/components/admin/MessageForm";
+import { KIND_STYLE } from "@/lib/notice-kinds";
+import EndNotice from "@/components/admin/EndNotice";
 import AdminIcon from "@/components/admin/AdminIcon";
 
-type N = { id: string; company_id: string | null; title: string; via_app: boolean; via_email: boolean; emailed: number; created_at: string };
+type N = { id: string; batch_id: string | null; company_id: string | null; title: string; kind: string | null; placement: string | null; via_app: boolean; via_email: boolean; emailed: number; expires_at: string | null; created_at: string };
 
+// Paso 6.27 · Messages: redactar a la izquierda (con vista previa) y lo enviado abajo, agrupado por envío
 export default async function AdminMessages() {
   const { db } = await requireAdminPage();
   const t = await getTranslations("admin");
   const locale = await getLocale();
   const [{ data: rows }, { data: hist }, { data: ds }] = await Promise.all([
     db.rpc("admin_companies"),
-    db.from("platform_notices").select("id, company_id, title, via_app, via_email, emailed, created_at").order("created_at", { ascending: false }).limit(60),
+    db.from("platform_notices").select("id, batch_id, company_id, title, kind, placement, via_app, via_email, emailed, expires_at, created_at").order("created_at", { ascending: false }).limit(300),
     db.from("platform_notice_dismissals").select("notice_id"),
   ]);
-  const cos = ((rows ?? []) as AdminCompany[]).filter((c) => !c.is_demo).map((c) => ({ id: c.id, name: c.name }));
+  const all = ((rows ?? []) as AdminCompany[]).filter((c) => !c.is_demo);
+  const acc = all.map((c) => ({ c, a: accessOfRow(c) }));
+  const counts: Record<string, number> = {
+    all: all.length,
+    trial: acc.filter((x) => x.c.plan === "trial" || x.c.plan === "beta").length,
+    paying: acc.filter((x) => ["monthly", "quarterly", "semiannual", "annual"].includes(x.c.plan || "")).length,
+    lifetime: acc.filter((x) => x.c.plan === "courtesy").length,
+    quiet: acc.filter((x) => idleDays(x.c) >= 7).length,
+  };
   const name = new Map(((rows ?? []) as AdminCompany[]).map((c) => [c.id, c.name]));
   const seen = new Map<string, number>();
   ((ds ?? []) as { notice_id: string }[]).forEach((d) => seen.set(d.notice_id, (seen.get(d.notice_id) ?? 0) + 1));
 
+  // Un envío a varias empresas = una sola fila en el historial
+  const groups = new Map<string, { n: N; ids: string[]; emailed: number; closed: number }>();
+  ((hist ?? []) as N[]).forEach((n) => {
+    const k = n.batch_id ?? n.id;
+    const g = groups.get(k) ?? { n, ids: [], emailed: 0, closed: 0 };
+    g.ids.push(n.company_id ?? ""); g.emailed += n.emailed || 0; g.closed += seen.get(n.id) ?? 0;
+    groups.set(k, g);
+  });
+  const sent = Array.from(groups.entries()).slice(0, 40);
+  const nowIso = new Date().toISOString();
+
   return (
     <>
-      <PageTitle title={t("nav.messages")} sub={t("messagesSub")} />
-      <div className="grid gap-5 xl:grid-cols-[1fr_1.1fr]">
-        <Card title={t("newMessage")} icon="send"><div className="p-5"><MessageForm companies={cos} /></div></Card>
-        <Card title={t("sentMessages")} icon="clock">
-          {((hist ?? []) as N[]).length === 0 ? <p className="px-5 py-8 text-center text-[14px] text-slate-500">{t("noMessages")}</p> : (
-            <ul className="divide-y divide-slate-100">
-              {((hist ?? []) as N[]).map((n) => (
-                <li key={n.id} className="flex items-start gap-3 px-5 py-3 text-[14px]">
-                  <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-500"><AdminIcon name={n.via_email && !n.via_app ? "mail" : "bell"} size={16} /></span>
+      <PageTitle title={t("nav.messages")} sub={t("x.messagesSub")} />
+      <MessageForm companies={all.map((c) => ({ id: c.id, name: c.name }))} counts={counts} />
+      <section className="mt-4 overflow-hidden rounded-[14px] border border-[#e6e9ed] bg-white">
+        <h2 className="border-b border-[#eef1f4] px-5 py-3.5 text-[15px] font-bold">{t("sentMessages")}</h2>
+        {sent.length === 0 ? <p className="px-5 py-8 text-center text-[14px] text-[#5b6675]">{t("noMessages")}</p> : (
+          <ul className="divide-y divide-[#f1f3f5]">
+            {sent.map(([k, g]) => {
+              const kind = (g.n.kind || "notice") as keyof typeof KIND_STYLE;
+              const st = KIND_STYLE[kind] ?? KIND_STYLE.notice;
+              const active = g.n.via_app && (!g.n.expires_at || g.n.expires_at > nowIso);
+              const target = g.ids.length > 1 ? t("x.nCompanies", { n: g.ids.length }) : name.get(g.ids[0]) ?? t("allCompanies");
+              return (
+                <li key={k} className="flex flex-wrap items-center gap-3 px-5 py-3 text-[13px] transition-colors hover:bg-[#f7faf9]">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px]" style={{ background: st.tint, color: st.ink }}><AdminIcon name={st.icon} size={17} /></span>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate font-semibold">{n.title}</p>
-                    <p className="text-[12.5px] text-slate-500">{n.company_id ? name.get(n.company_id) ?? "—" : t("allCompanies")}{n.via_email ? ` · ${t("emails", { n: n.emailed })}` : ""}{n.via_app ? ` · ${t("closedBy", { n: seen.get(n.id) ?? 0 })}` : ""}</p>
+                    <p className="truncate font-bold">{g.n.title}</p>
+                    <p className="text-[12px] text-[#5b6675]">
+                      {t(`x.kind.${kind}`)} · {target}
+                      {g.n.via_app ? ` · ${t(`x.place.${g.n.placement || "top"}`)}` : ""}
+                      {g.n.via_email ? ` · ${t("emails", { n: g.emailed })}` : ""}
+                      {g.n.via_app ? ` · ${t("closedBy", { n: g.closed })}` : ""}
+                    </p>
                   </div>
-                  <span className="whitespace-nowrap text-[12.5px] text-slate-400">{ago(n.created_at, locale)}</span>
+                  {g.n.via_app && (active
+                    ? <span className="rounded-full bg-[#e2f3ef] px-2.5 py-1 text-[11.5px] font-bold text-[#0f766e]">{g.n.expires_at ? t("x.showingUntil", { d: new Date(g.n.expires_at).toLocaleDateString(locale, { month: "short", day: "numeric" }) }) : t("x.showing")}</span>
+                    : <span className="rounded-full bg-[#f1f3f5] px-2.5 py-1 text-[11.5px] font-bold text-[#5b6675]">{t("x.ended")}</span>)}
+                  {active && <EndNotice id={k} />}
+                  <span className="whitespace-nowrap text-[12px] text-[#6b7583]">{ago(g.n.created_at, locale)}</span>
                 </li>
-              ))}
-            </ul>
-          )}
-        </Card>
-      </div>
+              );
+            })}
+          </ul>
+        )}
+      </section>
     </>
   );
 }

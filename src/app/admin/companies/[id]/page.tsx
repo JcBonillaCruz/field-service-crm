@@ -25,7 +25,7 @@ export default async function AdminCompanyPage({ params }: { params: { id: strin
     db.rpc("admin_company_users", { p_company: params.id }),
     db.from("billing_payments").select("*").eq("company_id", params.id).order("created_at", { ascending: false }),
     db.from("platform_notices").select("id, title, via_app, via_email, created_at").eq("company_id", params.id).order("created_at", { ascending: false }).limit(5),
-    platformSettings(),
+    platformSettings(db),
   ]);
   const c = ((all ?? []) as AdminCompany[]).find((x) => x.id === params.id);
   if (!c) notFound();

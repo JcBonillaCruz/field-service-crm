@@ -121,6 +121,8 @@ export default function JobForm({ companyId, settings, types, tags, team, templa
         const list = (data ?? []) as Addr[];
         setAddresses(list);
         setAddressId((cur) => (cur && list.some((a) => a.id === cur) ? cur : list[0]?.id ?? ""));
+        // Paso 6.28: cliente sin direcciones → se abre de una vez el campo con sugerencias de Google
+        setNewSite((s) => (list.length === 0 ? s ?? { street: "", unit: "", city: "", state: "TX", zip: "" } : null));
       });
     return () => { alive = false; };
   }, [customerId]);
