@@ -84,16 +84,24 @@ export default function CleaningPricesEditor({ companyId, embedded = false, onSa
           const isOpen = open === id;
           const custom = !isBuiltIn(id);
           return (
-            <div key={id} className={`overflow-hidden rounded-xl border transition-colors ${isOpen ? "border-[#bfe6dc] bg-[#fbfefd]" : "border-slate-200 bg-white"}`}>
-              <button type="button" onClick={() => setOpen(isOpen ? "" : id)} aria-expanded={isOpen} className="flex w-full items-center gap-3 px-4 py-3 text-left">
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[14.5px] font-semibold text-[#0b1f3a]">{nameOf(p, id)}</span>
-                  <span className="block truncate text-[12.5px] text-slate-500">{summary(r)}</span>
+            <div key={id} className={`overflow-hidden rounded-xl border transition-all duration-150 ${isOpen
+              ? "border-[#0f766e] bg-white shadow-[0_8px_24px_rgba(15,118,110,0.14)] ring-1 ring-[#0f766e]/20"
+              : "border-[#dfe5eb] bg-[#f3f6f9] hover:-translate-y-px hover:border-[#b9c6d2] hover:bg-[#eef2f6] hover:shadow-sm"}`}>
+              <button type="button" onClick={() => setOpen(isOpen ? "" : id)} aria-expanded={isOpen}
+                className={`flex w-full items-center gap-3 px-4 py-3 text-left transition-colors ${isOpen ? "bg-[#ecf8f4]" : ""}`}>
+                <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-colors ${isOpen ? "bg-[#0f766e] text-white" : "bg-white text-[#0f766e] ring-1 ring-[#dfe5eb]"}`}>
+                  <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M14.5 3.5l6 6M17.5 6.5 9 15" /><path d="M9 15l-4.5 1.5L3 21l4.5-1.5L9 15zM4.5 9.5l1-2 2-1-2-1-1-2-1 2-2 1 2 1z" /></svg>
                 </span>
-                <svg viewBox="0 0 20 20" className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${isOpen ? "rotate-180 text-[#0f766e]" : ""}`} fill="currentColor" aria-hidden="true"><path d="M5.3 7.3a1 1 0 0 1 1.4 0L10 10.6l3.3-3.3a1 1 0 1 1 1.4 1.4l-4 4a1 1 0 0 1-1.4 0l-4-4a1 1 0 0 1 0-1.4z" /></svg>
+                <span className="min-w-0 flex-1">
+                  <span className={`block truncate text-[14.5px] font-bold ${isOpen ? "text-[#0f766e]" : "text-[#0b1f3a]"}`}>{nameOf(p, id)}</span>
+                  <span className="block truncate text-[12.5px] font-medium text-slate-600">{summary(r)}</span>
+                </span>
+                <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full transition-colors ${isOpen ? "bg-white text-[#0f766e] shadow-sm" : "bg-white/70 text-slate-500"}`}>
+                  <svg viewBox="0 0 20 20" className={`h-4 w-4 transition-transform ${isOpen ? "rotate-180" : ""}`} fill="currentColor" aria-hidden="true"><path d="M5.3 7.3a1 1 0 0 1 1.4 0L10 10.6l3.3-3.3a1 1 0 1 1 1.4 1.4l-4 4a1 1 0 0 1-1.4 0l-4-4a1 1 0 0 1 0-1.4z" /></svg>
+                </span>
               </button>
               {isOpen && (
-                <div className="space-y-3 border-t border-slate-100 px-4 pb-4 pt-3">
+                <div className="space-y-3 border-t border-[#cfeae2] px-4 pb-4 pt-3">
                   {custom && (
                     <label className="block text-[12px] font-semibold text-slate-600">{t("serviceName")}
                       <input autoFocus value={p.custom.find((c) => c.id === id)?.name ?? ""} placeholder={t("serviceNamePh")}
