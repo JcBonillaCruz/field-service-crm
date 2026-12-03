@@ -1,3 +1,4 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { admin } from "@/lib/push";
 import { DEFAULT_PRICES, PlatformSettings } from "@/lib/billing";
 
@@ -9,8 +10,9 @@ export async function isPlatformAdmin(email: string | null | undefined) {
   return Boolean(data);
 }
 
-export async function platformSettings(): Promise<PlatformSettings> {
-  const db = admin();
+// Paso 6.27: el panel puede pasar la base de datos que está viendo (producción o beta)
+export async function platformSettings(from?: SupabaseClient | null): Promise<PlatformSettings> {
+  const db = from ?? admin();
   const fallback: PlatformSettings = { trial_days: 14, prices: DEFAULT_PRICES, pay_phone: "469-349-2651", pay_methods: "Zelle / Cel · Efectivo · Cheque", maintenance: false, maintenance_msg: null, summary_emails: ["admin@brightproapp.com"] };
   if (!db) return fallback;
   const { data } = await db.from("platform_settings").select("*").eq("id", 1).maybeSingle();
