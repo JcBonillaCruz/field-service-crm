@@ -47,7 +47,7 @@ export async function SalesLayout({ module, children }: { module: SalesModule; c
   );
 }
 
-export async function NewDocPage({ kind, searchParams }: { kind: DocKind; searchParams: { clone?: string; customer?: string } }) {
+export async function NewDocPage({ kind, searchParams }: { kind: DocKind; searchParams: { clone?: string; customer?: string; walkthrough?: string } }) {
   const { supabase, current, user } = await guard();
   if (!canManageSales(current.role)) return <NoAccess />;
   const form = await loadFormData(supabase, current.id);
@@ -56,7 +56,22 @@ export async function NewDocPage({ kind, searchParams }: { kind: DocKind; search
     const d = await loadDoc(supabase, current.id, kind, searchParams.clone);
     if (d) { doc = d.doc; lines = d.lines; }
   }
-  return <DocForm kind={kind} companyId={current.id} actor={actorOf(user)} {...form} doc={doc} lines={lines} clone={Boolean(doc)} presetCustomer={searchParams.customer} />;
+  // Paso 7.2: cotización desde una revisión de casa (limpieza): cliente, dirección y renglones sugeridos
+  type Walk = { id: string; customer_id: string | null; address_id: string | null };
+  let walk: Walk | null = null;
+  if (searchParams.walkthrough && kind === "quote" && !doc) {
+    const { data } = await supabase.from("cleaning_walkthroughs").select("id, customer_id, address_id, suggested_lines").eq("company_id", current.id).eq("id", searchParams.walkthrough).maybeSingle();
+    if (data) {
+      walk = data as unknown as Walk;
+      type WL = { name: string; description: string | null; quantity: number; rate: number; discount: number; discount_type: "percent" | "flat"; amount: number };
+      lines = ((data.suggested_lines ?? []) as WL[]).map((l, i) => ({
+        position: i, item_id: null, name: l.name, description: l.description ?? "", quantity: Number(l.quantity) || 1, unit: null,
+        rate: Number(l.rate) || 0, discount: Number(l.discount) || 0, discount_type: l.discount_type === "flat" ? "flat" : "percent", amount: Number(l.amount) || 0, image_url: null,
+      }));
+    }
+  }
+  return <DocForm kind={kind} companyId={current.id} actor={actorOf(user)} {...form} doc={doc} lines={lines} clone={Boolean(doc)}
+    presetCustomer={walk?.customer_id ?? searchParams.customer} presetSite={walk?.address_id ?? undefined} walkthroughId={walk?.id} />;
 }
 
 export async function EditDocPage({ kind, id }: { kind: DocKind; id: string }) {
