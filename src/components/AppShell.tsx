@@ -2,7 +2,8 @@
 
 import { createClient } from "@/lib/supabase/client";
 
-import { useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { moduleOf } from "@/lib/admin-data";
 import { createPortal } from "react-dom";
 import Image from "next/image";
 import Link from "next/link";
@@ -152,6 +153,13 @@ const ACCOUNT = "/dashboard/account";
 
 // Paso 6.3d / 6.17: Settings general en el menú izquierdo, con las mismas opciones de la ventana de Settings
 // (Mi cuenta, Organización, Apps). Solo las opciones que ya funcionan.
+// Paso 7.1: el módulo de la empresa (hvac, cleaning…) cambia algunos nombres del menú
+const ModuleCtx = createContext<string>("general");
+const useNavName = () => {
+  const mod = useContext(ModuleCtx);
+  return (label: string) => (mod === "cleaning" && label === "Maintenance plans" ? "recurringCleanings" : navKey(label));
+};
+
 function SettingsMenu({ role, onNavigate }: { role: Role | null; onNavigate?: () => void }) {
   const t = useTranslations("settingsHub");
   const pathname = usePathname() || "";
@@ -182,6 +190,7 @@ function DesktopNav({ role, onNavigate }: { role: Role | null; onNavigate?: () =
   const t = useTranslations("shell");
   const ta = useTranslations("apps");
   const tn = useTranslations("nav");
+  const navName = useNavName();
   const pathname = usePathname() || "";
   // En Team o Settings generales no se abre ninguna app
   const inSettings = pathname.startsWith(GLOBAL_SETTINGS) || pathname.startsWith(ACCOUNT);
@@ -279,6 +288,7 @@ function DesktopNav({ role, onNavigate }: { role: Role | null; onNavigate?: () =
 function NavList({ role, onNavigate, forApp, embedded = false }: { role: Role | null; onNavigate?: () => void; forApp?: AppId; embedded?: boolean }) {
   const t = useTranslations("shell");
   const tn = useTranslations("nav");
+  const navName = useNavName();
   const ta = useTranslations("navAdd");
   const tc = useTranslations("common");
   const pathname = usePathname();
@@ -335,7 +345,7 @@ function NavList({ role, onNavigate, forApp, embedded = false }: { role: Role | 
       <>
         {!child && caret()}
         {!child && (item.art ? <span className="-my-1 flex shrink-0 transition-transform duration-200 group-hover:scale-110"><DashboardArt size={mobile ? 26 : 24} /></span> : icon(item.icon))}
-        <span className="min-w-0 flex-1 truncate">{tn(navKey(item.label))}</span>
+        <span className="min-w-0 flex-1 truncate">{tn(navName(item.label))}</span>
         {!item.href && <span className="shrink-0 rounded-full bg-slate-200/70 px-1.5 py-0.5 text-[10px] font-medium text-slate-400">{tc("soon")}</span>}
       </>
     );
@@ -380,7 +390,7 @@ function NavList({ role, onNavigate, forApp, embedded = false }: { role: Role | 
                 className={`group flex w-full items-center gap-2.5 rounded-lg px-2.5 text-left ${size} transition-colors hover:bg-[#eef7f4] ${inside ? "font-semibold text-[#0b5e57]" : "text-slate-700 hover:text-[#0b1f3a]"}`}>
                 {caret(isOpen)}
                 {icon(item.icon)}
-                <span className="min-w-0 flex-1 truncate">{tn(navKey(item.label))}</span>
+                <span className="min-w-0 flex-1 truncate">{tn(navName(item.label))}</span>
               </button>
               {isOpen && (
                 <ul className="mt-0.5 space-y-0.5 animate-[bp-fade_0.2s_ease-out]">
@@ -507,6 +517,7 @@ export default function AppShell({
   }, [menuOpen]);
 
   return (
+    <ModuleCtx.Provider value={moduleOf(companies.find((c) => c.id === currentId)?.industry ?? null)}>
     <NotificationsProvider companyId={currentId} userId={user.id} enabled={Boolean(role)} tech={Boolean(role && !canManageSales(role))}>
     <div data-bp-ready className="min-h-screen bg-[#f4f6f8] lg:pl-64">
       {/* Menú fijo en computadora */}
@@ -553,5 +564,6 @@ export default function AppShell({
       <main>{children}</main>
     </div>
     </NotificationsProvider>
+    </ModuleCtx.Provider>
   );
 }

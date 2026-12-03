@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { inputClass } from "@/components/customers/ui";
@@ -69,6 +69,7 @@ export default function JobForm({ companyId, settings, types, tags, team, templa
   const [techNotes, setTechNotes] = useState(initial?.tech_notes ?? "");
   const [officeNotes, setOfficeNotes] = useState(initial?.office_notes ?? "");
   const [checklist, setChecklist] = useState<CheckRow[]>(initial?.checklist ?? []);
+  const autoTpl = useRef<string[] | null>(null);
   const [newCheck, setNewCheck] = useState("");
 
   // Agenda
@@ -131,7 +132,25 @@ export default function JobForm({ companyId, settings, types, tags, team, templa
     setTypeId(id);
     const ty = types.find((x) => x.id === id);
     if (ty && !editing) setEndMin(Math.min(24 * 60 - 15, startMin + ty.default_duration_min));
+    if (!editing) typeChecklist(id);
   }
+  // Paso 7.1: el tipo de trabajo trae su checklist (ej. Deep cleaning → horno, refrigerador, baseboards…).
+  // Si el checklist todavía es el que puso el tipo anterior, se cambia por el del nuevo tipo.
+  function typeChecklist(id: string) {
+    {
+      const tp = templates.find((x) => x.job_type_id === id);
+      setChecklist((l) => {
+        const prev = autoTpl.current;
+        const untouched = !l.length || (prev !== null && l.length === prev.length && l.every((c, i) => c.label === prev[i]));
+        if (!untouched) return l;
+        const next = tp ? tp.items.filter((i) => i.label?.trim()).map((i) => ({ label: i.label, required: i.required !== false })) : [];
+        autoTpl.current = next.map((c) => c.label);
+        return next;
+      });
+    }
+  }
+  // Paso 7.1: si el trabajo nuevo ya viene con un tipo, carga su checklist al abrir
+  useEffect(() => { if (!editing && typeId && !checklist.length) typeChecklist(typeId); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   function pickStart(m: number) { const dur = endMin - startMin; setStartMin(m); setEndMin(Math.min(24 * 60 - 15, m + Math.max(15, dur))); }
   function toggleTech(id: string) { setTechIds((l) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id])); }
   function makeLead(id: string) { setTechIds((l) => [id, ...l.filter((x) => x !== id)]); }

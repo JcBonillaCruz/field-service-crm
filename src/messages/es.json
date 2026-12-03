@@ -139,7 +139,8 @@
     "stockVans": "Stock y camionetas",
     "history": "Historial",
     "purchasing": "Compras",
-    "timeOff": "Días libres"
+    "timeOff": "Días libres",
+    "recurringCleanings": "Limpiezas recurrentes"
   },
   "navAdd": {
     "customers": "Nuevo cliente",

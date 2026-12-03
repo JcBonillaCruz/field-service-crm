@@ -139,7 +139,8 @@
     "stockVans": "Stock & Vans",
     "history": "History",
     "purchasing": "Purchasing",
-    "timeOff": "Time off"
+    "timeOff": "Time off",
+    "recurringCleanings": "Recurring cleanings"
   },
   "navAdd": {
     "customers": "New Customer",
