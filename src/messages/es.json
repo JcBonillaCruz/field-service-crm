@@ -9567,5 +9567,33 @@
     "video": "Ver video",
     "gotIt": "Entendido",
     "close": "Cerrar"
+  },
+  "today": {
+    "title": "Para hoy",
+    "loading": "Revisando…",
+    "sub": "{n, plural, one {# cosa te necesita} other {# cosas te necesitan}}{r, plural, =0 {} other { · # urgentes}}",
+    "allClear": "Todo al día",
+    "nothing": "No hay nada urgente ahora. ¡Buen trabajo!",
+    "more": "Ver {n} más",
+    "less": "Ver menos",
+    "late": "{name} va atrasado",
+    "unassigned": "{name} no tiene a nadie asignado",
+    "toInvoice": "Facturar a {name}",
+    "overdue": "{name} te debe · {n, plural, one {# día tarde} other {# días tarde}}",
+    "dueToday": "{name} · su factura vence hoy",
+    "accepted": "{name} aceptó la cotización",
+    "outOfStock": "Agotado: {item}",
+    "planError": "El plan no pudo crear su próxima visita",
+    "act": {
+      "late": "Revisar",
+      "unassigned": "Asignar",
+      "to_invoice": "Facturar",
+      "overdue": "Cobrar",
+      "due_today": "Recordar",
+      "quote_accepted": "Convertir",
+      "out_of_stock": "Surtir",
+      "low_stock": "Surtir",
+      "plan": "Arreglar"
+    }
   }
 }

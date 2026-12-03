@@ -9572,5 +9572,33 @@
     "video": "Watch video",
     "gotIt": "Got it",
     "close": "Close"
+  },
+  "today": {
+    "title": "For today",
+    "loading": "Checking…",
+    "sub": "{n, plural, one {# thing needs you} other {# things need you}}{r, plural, =0 {} other { · # urgent}}",
+    "allClear": "All caught up",
+    "nothing": "Nothing urgent right now. Great job!",
+    "more": "See {n} more",
+    "less": "Show less",
+    "late": "{name} is running late",
+    "unassigned": "{name} has no one assigned",
+    "toInvoice": "Invoice {name}",
+    "overdue": "{name} owes you · {n, plural, one {# day late} other {# days late}}",
+    "dueToday": "{name} · invoice due today",
+    "accepted": "{name} accepted the quote",
+    "outOfStock": "Out of stock: {item}",
+    "planError": "The plan couldn't create its next visit",
+    "act": {
+      "late": "Check",
+      "unassigned": "Assign",
+      "to_invoice": "Invoice",
+      "overdue": "Collect",
+      "due_today": "Remind",
+      "quote_accepted": "Convert",
+      "out_of_stock": "Restock",
+      "low_stock": "Restock",
+      "plan": "Fix"
+    }
   }
 }

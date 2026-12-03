@@ -5,6 +5,7 @@ import { ConfirmationsStrip } from "@/components/jobs/Confirmations";
 import OffTodayStrip from "@/components/jobs/time-off/OffTodayStrip";
 import { createPortal } from "react-dom";
 import Link from "next/link";
+import TodayCard, { type TodayItem } from "@/components/home/TodayCard";
 import { Listbox, ListboxButton, ListboxOption, ListboxOptions, Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
 import { createClient } from "@/lib/supabase/client";
 import { Check, Chevron, optionClass, panelClass } from "@/components/ui/SearchSelect";
@@ -153,6 +154,7 @@ export default function JobsDashboard({ companyId, team, weekStartsOn, canSeePri
   canDelete?: boolean;           // dueño y manager: papelera en la lista de trabajos
 }) {
   const D = useDash();
+  const TT = useTranslations("today");
   const presenceOf = useTeamTx().presence;
   const jobError = useJobError();
   const { PERIODS, LIST_WHEN, STATUS_OPTS, statusOf, PERSON_STATE, JOB_CATS, usd0, usd2, whenText, agoText, fmtTime } = D;
@@ -316,6 +318,30 @@ export default function JobsDashboard({ companyId, team, weekStartsOn, canSeePri
   const invoices = useMemo(() => alerts.filter((a) => a.app === "finances"), [alerts]);
   const quotes = useMemo(() => alerts.filter((a) => a.app === "quotes"), [alerts]);
 
+  // ---------- Paso 7.0 · "Para hoy": lo urgente de todas las apps, con su botón ----------
+  const today = useMemo(() => {
+    const out: TodayItem[] = [];
+    const tomorrow = addDays(dayStart(new Date(now)), 1).getTime();
+    const money = (n: number) => usd0(n);
+    withGroup.forEach(({ j, g }) => {
+      const name = j.customer_name || j.title || j.number;
+      const what = j.type_name || j.title || D.T("job");
+      if (g === "delayed") out.push({ id: `t-late-${j.id}`, level: "red", kind: "late", title: TT("late", { name }), sub: [j.number, what, firstNames(j)].filter(Boolean).join(" · "), href: `/dashboard/jobs/${j.id}` });
+      else if (g === "unassigned") {
+        const s = j.visit?.starts_at ? new Date(j.visit.starts_at).getTime() : null;
+        if (s !== null && s < tomorrow + 86400000) out.push({ id: `t-un-${j.id}`, level: s < tomorrow ? "red" : "orange", kind: "unassigned", title: TT("unassigned", { name }), sub: [j.number, what, whenText(j)].filter(Boolean).join(" · "), href: assignLink(j) });
+      } else if (g === "to_invoice" && (canQuotes || canSeePrice)) out.push({ id: `t-inv-${j.id}`, level: "orange", kind: "to_invoice", title: TT("toInvoice", { name }), sub: [j.number, what].join(" · "), href: `/dashboard/jobs/${j.id}` });
+    });
+    alerts.forEach((a) => {
+      if (a.app === "finances" && a.days != null && a.days <= 0) out.push({ id: `t-${a.id}`, level: a.days < 0 ? "red" : "orange", kind: a.days < 0 ? "overdue" : "due_today",
+        title: a.days < 0 ? TT("overdue", { name: a.customer ?? "", n: -a.days }) : TT("dueToday", { name: a.customer ?? "" }), sub: `${a.number ?? ""} · ${money(a.amount ?? 0)}`, href: a.href });
+      if (a.app === "quotes" && a.kind === "quote_accepted") out.push({ id: `t-${a.id}`, level: "teal", kind: "quote_accepted", title: TT("accepted", { name: a.customer ?? "" }), sub: `${a.number ?? ""}${canSeePrice ? ` · ${money(a.amount ?? 0)}` : ""}`, href: a.href });
+      if (a.app === "inventory" && a.kind === "out_of_stock") out.push({ id: `t-${a.id}`, level: "red", kind: "out_of_stock", title: TT("outOfStock", { item: a.item ?? "" }), sub: a.location ?? "", href: a.href });
+      if (a.app === "jobs" && a.kind === "plan_error") out.push({ id: `t-${a.id}`, level: "red", kind: "plan", title: a.title, sub: TT("planError"), href: a.href });
+    });
+    return out;
+  }, [withGroup, alerts, now, canQuotes, canSeePrice]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // ---------- Lista de trabajos ----------
   const [q, setQ] = useState("");
   const [status, setStatus] = useState<OpsGroup | "all">("all");
@@ -359,6 +385,8 @@ export default function JobsDashboard({ companyId, team, weekStartsOn, canSeePri
       <div className="w-full px-4 pt-5 lg:px-8 lg:pt-6">
         {error && <p role="alert" className="mb-4 rounded-xl border border-[#fecdd3] bg-[#fff1f2] px-4 py-3 text-[14px] text-[#be123c]">{error}</p>}
 
+        {/* Paso 7.0: "Para hoy" va primero (lo urgente de todas las apps) */}
+        <TodayCard items={today} loading={loading} className="mb-5 lg:mb-6" />
         {/* Paso 5.8b: qué respondieron los clientes de las próximas visitas */}
         <ConfirmationsStrip className="mb-5 lg:mb-6" />
         {/* Paso 6.13b: quién está fuera hoy */}
