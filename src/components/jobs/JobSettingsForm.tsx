@@ -15,6 +15,7 @@ import { TechDot } from "@/components/jobs/EventBar";
 import { ChecklistTemplate, JobSettings, JobTag, JobType, TECH_COLORS, TeamMember, ARRIVAL_WINDOWS, durationLabel, receivesJobs } from "@/lib/jobs";
 
 import { useTranslations } from "next-intl";
+import CleaningPricesEditor from "@/components/jobs/CleaningPricesEditor";
 import { useJobsTx } from "@/i18n/useJobsTx";
 import { useJobError } from "@/i18n/useFmt";
 const card = "rounded-2xl border border-slate-200 bg-white";
@@ -142,6 +143,8 @@ export default function JobSettingsForm({ companyId, settings, types: t0, tags: 
       <p className="mt-0.5 text-[13.5px] text-slate-500">{T("intro")}</p>
 
       <div className="mt-6 grid max-w-[920px] gap-5">
+        {/* Paso 7.1c: precios de limpieza (solo sale en empresas de limpieza) */}
+        <CleaningPricesEditor companyId={companyId} />
         <section className={`${card} divide-y divide-slate-100 px-5`}>
           <Switch on={s.tech_can_see_prices} onChange={(v) => patch({ tech_can_see_prices: v })} label={T("prices")}
             text={T("pricesText")} />

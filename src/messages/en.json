@@ -9614,7 +9614,7 @@
     "beds": "Bedrooms",
     "baths": "Bathrooms",
     "sqft": "Square feet",
-    "needSqft": "This service is priced by square feet",
+    "needSqft": "Type the square feet of the house",
     "extras": "Extras",
     "frequency": "How often",
     "freqHint": "Use Recurring cleanings to schedule the visits.",
@@ -9636,7 +9636,7 @@
       "base": "Base $",
       "bed": "Per bedroom $",
       "bath": "Per bathroom $",
-      "sqft": "Per sq ft $",
+      "sqft": "$ per sq ft",
       "min": "Minimum $"
     },
     "bedsN": "{n} bed",
@@ -9658,6 +9658,15 @@
       "weekly": "Weekly",
       "biweekly": "Every 2 weeks",
       "monthly": "Monthly"
-    }
+    },
+    "method": {
+      "sqft": "Per sq ft",
+      "rooms": "By rooms"
+    },
+    "settingsTitle": "Cleaning prices",
+    "settingsText": "How much you charge for each service. The cleaning calculator in quotes and invoices uses these prices.",
+    "example": "Example: {s} sq ft = {p}",
+    "perSqft": "{p} per sq ft",
+    "minIs": "minimum {p}"
   }
 }

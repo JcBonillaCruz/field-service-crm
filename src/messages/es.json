@@ -9609,7 +9609,7 @@
     "beds": "Recámaras",
     "baths": "Baños",
     "sqft": "Pies cuadrados",
-    "needSqft": "Este servicio se cobra por pies cuadrados",
+    "needSqft": "Escribe los pies cuadrados de la casa",
     "extras": "Extras",
     "frequency": "Cada cuánto",
     "freqHint": "Usa Limpiezas recurrentes para programar las visitas.",
@@ -9631,7 +9631,7 @@
       "base": "Base $",
       "bed": "Por recámara $",
       "bath": "Por baño $",
-      "sqft": "Por pie² $",
+      "sqft": "$ por pie²",
       "min": "Mínimo $"
     },
     "bedsN": "{n} recámaras",
@@ -9653,6 +9653,15 @@
       "weekly": "Semanal",
       "biweekly": "Cada 2 semanas",
       "monthly": "Mensual"
-    }
+    },
+    "method": {
+      "sqft": "Por pie²",
+      "rooms": "Por cuartos"
+    },
+    "settingsTitle": "Precios de limpieza",
+    "settingsText": "Cuánto cobras por cada servicio. La calculadora de limpieza de cotizaciones y facturas usa estos precios.",
+    "example": "Ejemplo: {s} pies² = {p}",
+    "perSqft": "{p} por pie²",
+    "minIs": "mínimo {p}"
   }
 }
