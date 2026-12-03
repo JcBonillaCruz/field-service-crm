@@ -39,7 +39,10 @@ export type BasisSpec =
   | { k: "mix"; groups: { count: number; type: string | null; how: HowSpec; byType: boolean }[] };
 export type FlagSpec =
   | { k: "noRate" } | { k: "over"; min: number } | { k: "noHours" } | { k: "estimated" } | { k: "jobsSql" } | { k: "stale" }
-  | { k: "other"; amount: number; spans: [string, string][] };
+  | { k: "other"; amount: number; spans: [string, string][] } | { k: "crewNoRate" } | { k: "crewNoHours" };
+// Paso 7.4: miembros de cuadrilla SIN app (cobran por la asistencia que marca la encargada)
+export type CrewPayVisit = { visit_id: string; job_id: string; number: string; customer: string; day: string; hours: number | null; revenue: number; invoiced: boolean };
+export type CrewPayEntry = { member_id: string; name: string; crew: string; worker_type: "employee" | "subcontractor"; pay_type: "hourly" | "percent" | "per_job" | null; rate: number | null; visits: CrewPayVisit[] };
 export type PayDay = { key: string; minutes: number };
 export type PayStatus = "paid" | "partial" | "unpaid" | "none";
 export type PayRow = {
@@ -50,6 +53,7 @@ export type PayRow = {
   calculated: number; basis: string; basisSpec: BasisSpec; flagSpecs: FlagSpec[];
   paid: number; payments: PayrollPayment[]; otherPayments: PayrollPayment[]; balance: number; status: PayStatus;
   flags: string[];
+  crew?: string; // Paso 7.4: nombre de la cuadrilla (miembro sin app)
 };
 export type PayGroup = { people: number; calculated: number; paid: number; balance: number };
 export type PayTotals = PayGroup & { minutes: number; unpaidPeople: number; noRate: number; employees: PayGroup; subs: PayGroup };
@@ -65,7 +69,7 @@ const SALARY_PART: Partial<Record<FinPeriod, number>> = { week: 52, "2weeks": 26
 export function buildPayroll(o: {
   team: TeamMember[]; rates: PayRate[]; payments: PayrollPayment[]; entries: TimeEntry[]; raw: RawReport | null;
   from: string; to: string; period: FinPeriod; weekStartsOn: number; dayKey: (iso: string) => string; now: number;
-  typePay?: TypePay | null;
+  typePay?: TypePay | null; crew?: CrewPayEntry[];
 }): Payroll {
   const members = new Map(o.team.map((m) => [m.user_id, m]));
   const rates = new Map(o.rates.map((r) => [r.user_id, r]));
@@ -92,8 +96,49 @@ export function buildPayroll(o: {
   const paysBy = new Map<string, PayrollPayment[]>();
   for (const p of o.payments) paysBy.set(p.user_id, [...(paysBy.get(p.user_id) ?? []), p]);
 
-  const ids = new Set<string>([...Array.from(rates.keys()), ...Array.from(entriesBy.keys()), ...Array.from(jobsBy.keys()), ...Array.from(paysBy.keys())]);
+  const crewIds = new Set((o.crew ?? []).map((c) => c.member_id));
+  const ids = new Set<string>([...Array.from(rates.keys()), ...Array.from(entriesBy.keys()), ...Array.from(jobsBy.keys()), ...Array.from(paysBy.keys())].filter((x) => !crewIds.has(x)));
   const rows: PayRow[] = [];
+  // ---------- Paso 7.4: miembros de cuadrilla sin app ----------
+  for (const c of o.crew ?? []) {
+    const visits = c.visits.filter((v) => inRange(String(v.day).slice(0, 10)));
+    const pays = paysBy.get(c.member_id) ?? [];
+    if (!visits.length && !pays.length) continue;
+    const r = c.rate == null ? null : n(c.rate);
+    const dayMap = new Map<string, number>();
+    visits.forEach((v) => { const k = String(v.day).slice(0, 10); dayMap.set(k, (dayMap.get(k) ?? 0) + Math.round(n(v.hours) * 60)); });
+    const days: PayDay[] = Array.from(dayMap, ([key, minutes]) => ({ key, minutes })).sort((a, b) => a.key.localeCompare(b.key));
+    const minutes = days.reduce((a, d) => a + d.minutes, 0);
+    const jobs: PayJob[] = visits.map((v): PayJob => {
+      const base = { job_id: v.job_id, number: v.number, customer: v.customer, when: String(v.day), revenue: n(v.revenue), cost: 0, estimated: !v.invoiced, type: null, materials: 0, how: "", byType: false };
+      if (c.pay_type === "percent") return { ...base, cost: r2(base.revenue * (n(r) / 100)), how: `${n(r)}% of the job`, howSpec: { k: "pct", pct: n(r) } };
+      if (c.pay_type === "per_job") return { ...base, cost: r2(n(r)), how: `${money(r)} per job`, howSpec: { k: "perJob", rate: n(r) } };
+      return base;
+    });
+    const jobRevenue = r2(jobs.reduce((a, j) => a + j.revenue, 0));
+    const flags: string[] = [], flagSpecs: FlagSpec[] = [];
+    const flag = (f: FlagSpec, en: string) => { flagSpecs.push(f); flags.push(en); };
+    let calculated = 0, basis = "", basisSpec: BasisSpec = { k: "none" };
+    if (!c.pay_type || r == null) { basis = "No pay rate saved"; flag({ k: "crewNoRate" }, "No pay rate: set it in Jobs → Crews."); }
+    else if (c.pay_type === "hourly") {
+      calculated = r2((minutes / 60) * r); basis = `${hoursText(minutes)} × ${money(r)}/h`; basisSpec = { k: "hourly", reg: minutes, rate: r, ot: 0, otRate: 0 };
+      if (visits.some((v) => v.hours == null || n(v.hours) <= 0)) flag({ k: "crewNoHours" }, "Marked present without hours: enter them in the crew attendance.");
+    } else if (c.pay_type === "percent") {
+      calculated = r2(jobs.reduce((a, j) => a + j.cost, 0)); basis = `${n(r)}% of ${money(jobRevenue)} (${jobs.length} jobs)`; basisSpec = { k: "percent", pct: n(r), revenue: jobRevenue, n: jobs.length };
+      if (jobs.some((j) => j.estimated && j.revenue > 0)) flag({ k: "estimated" }, "Some jobs have no invoice yet: their % uses the estimated price.");
+    } else { calculated = r2(jobs.reduce((a, j) => a + j.cost, 0)); basis = `${jobs.length} jobs × ${money(r)}`; basisSpec = { k: "perJob", n: jobs.length, rate: n(r) }; }
+    const payments = pays.filter((p) => p.period_from >= o.from && p.period_to <= o.to);
+    const otherPayments = pays.filter((p) => !(p.period_from >= o.from && p.period_to <= o.to));
+    const paid = r2(payments.reduce((a, p) => a + n(p.amount), 0));
+    const balance = r2(Math.max(0, calculated - paid));
+    rows.push({
+      user_id: c.member_id, name: c.name, member: null, workerType: c.worker_type === "subcontractor" ? "subcontractor" : "employee",
+      payType: (c.pay_type === "per_job" ? "per_job" : c.pay_type) as PayType | null, rate: r, overtimeRate: null,
+      minutes, regMinutes: minutes, otMinutes: 0, overMinutes: 0, days, jobs, jobCount: jobs.length, jobRevenue, typeRules: 0,
+      calculated, basis, basisSpec, flagSpecs, paid, payments, otherPayments, balance,
+      status: paid > 0 && balance < 0.005 ? "paid" : paid > 0 ? "partial" : calculated > 0 ? "unpaid" : "none", flags, crew: c.crew,
+    });
+  }
   ids.forEach((uid) => {
     const m = members.get(uid) ?? null;
     const pays = paysBy.get(uid) ?? [];

@@ -6,7 +6,7 @@ import type { TeamMember } from "@/lib/jobs";
 import type { RawReport } from "@/lib/job-reports";
 import type { TimeEntry } from "@/lib/timesheets";
 import { FinPeriod, addDaysIso, dayKeyIn, safeTz, tzMidnight } from "@/lib/finance-period";
-import { Payroll, PayrollData, buildPayroll, needsPayrollSql, payrollError } from "@/lib/payroll";
+import { CrewPayEntry, Payroll, PayrollData, buildPayroll, needsPayrollSql, payrollError } from "@/lib/payroll";
 
 // Dinero de toda la compañía (Payroll, Finances → Reports): dueño y manager
 export const canSeeCompanyMoney = (role: string | null | undefined) => role === "owner" || role === "manager";
@@ -43,11 +43,13 @@ export type PayrollLoad = { payroll: Payroll | null; team: TeamMember[]; raw: Ra
 
 export async function loadPayroll(supabase: SupabaseClient, companyId: string, range: { from: string; to: string; period: FinPeriod }, tz: string, weekStartsOn: number): Promise<PayrollLoad> {
   const fromIso = tzMidnight(range.from, tz).toISOString(), toIso = tzMidnight(addDaysIso(range.to, 1), tz).toISOString();
-  const [data, team, time, rep] = await Promise.all([
+  const [data, team, time, rep, crew] = await Promise.all([
     supabase.rpc("payroll_data", { p_company: companyId, p_from: range.from, p_to: range.to }),
     supabase.rpc("job_team", { p_company: companyId }),
     loadEntries(supabase, companyId, fromIso, toIso),
     supabase.rpc("job_reports", { p_company: companyId, p_from: fromIso, p_to: toIso }),
+    // Paso 7.4: miembros de cuadrilla sin app (si no existe el SQL, no pasa nada)
+    supabase.rpc("crew_payroll", { p_company: companyId, p_from: range.from, p_to: range.to }).then((r) => r, () => ({ data: null, error: true })),
   ]);
   const members = (team.data ?? []) as TeamMember[];
   // Paso 5.10f: pago por tipo de trabajo (si hay reglas guardadas). La mano de obra del reporte queda con ese pago aplicado.
@@ -59,6 +61,7 @@ export async function loadPayroll(supabase: SupabaseClient, companyId: string, r
   const payroll = buildPayroll({
     team: members, rates: d.rates ?? [], payments: d.payments ?? [], entries: time.entries, raw,
     from: range.from, to: range.to, period: range.period, weekStartsOn, dayKey: dayKeyIn(tz), now: Date.now(), typePay,
+    crew: crew.error ? [] : ((crew.data ?? []) as CrewPayEntry[]),
   });
   return { payroll, team: members, raw, needsSql: false, error: "", timeReady: time.ok };
 }

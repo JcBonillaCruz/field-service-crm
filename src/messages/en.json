@@ -141,7 +141,8 @@
     "purchasing": "Purchasing",
     "timeOff": "Time off",
     "recurringCleanings": "Recurring cleanings",
-    "walkthroughs": "Walkthroughs"
+    "walkthroughs": "Walkthroughs",
+    "crews": "Crews"
   },
   "navAdd": {
     "customers": "New Customer",
@@ -159,7 +160,8 @@
     "template": "New Template",
     "order": "New order",
     "timeOff": "New time off",
-    "walkthrough": "New walkthrough"
+    "walkthrough": "New walkthrough",
+    "crew": "New crew"
   },
   "apps": {
     "allApps": "All apps",
@@ -2091,7 +2093,9 @@
     "sumNoPrice": "No price yet. Tap Calculate.",
     "sumPickType": "Choose the job type and the calculator opens.",
     "sumAlt": "★ {type} · 1 of every {n} visits · {p}",
-    "needSqft": "Type the square feet to save."
+    "needSqft": "Type the square feet to save.",
+    "crew": "Crew",
+    "crewHint": "The same crew goes to every visit. If the crew changes, upcoming visits update."
   },
   "jobSettings": {
     "midnight": "Midnight",
@@ -2465,7 +2469,9 @@
     "tplApplied": "Template \"{name}\" applied.",
     "priceSub": "Price of the job",
     "priceManual": "Manual price: type it in Estimate.",
-    "priceNeedSqft": "Type the square feet to save."
+    "priceNeedSqft": "Type the square feet to save.",
+    "crew": "Crew",
+    "crewHint": "Pick a crew and its members with the app are added below (lead first)."
   },
   "jobDetail": {
     "steps": {
@@ -3568,7 +3574,10 @@
     "subcontractor": "Subcontractor",
     "eSql": "Run paso-5.10c-payroll.sql in Supabase first.",
     "eNoAccess": "You don't have permission to do this.",
-    "eGeneric": "Something went wrong. Try again."
+    "eGeneric": "Something went wrong. Try again.",
+    "crewOf": "Crew · {crew} · no app",
+    "f_crewNoRate": "No pay rate: set it in Jobs → Crews.",
+    "f_crewNoHours": "Marked present without hours: enter them in the crew attendance of the job."
   },
   "payroll": {
     "undoTitle": "Undo the payment of {amt} to {name}?",
@@ -9914,5 +9923,92 @@
     "removed": "Code {c} removed. The discount went back to the price.",
     "hasInvoice": "This job already has an invoice. Change the code in the invoice.",
     "error": "Couldn't remove the code. Try again."
+  },
+  "crews": {
+    "pageTitle": "Crews",
+    "pageSub": "Groups with a lead. Assign a job to the crew instead of one person.",
+    "add": "New crew",
+    "empty": "No crews yet",
+    "emptySub": "Create a crew with a lead and its members. Members without the app can be added by name; the lead marks their attendance.",
+    "countLine": "{n, plural, one {# member} other {# members}} · {a} with the app",
+    "lead": "Lead",
+    "noLead": "No lead yet",
+    "former": "Former member",
+    "noApp": "no app",
+    "edit": "Edit",
+    "editQ": "Edit {name}",
+    "delete": "Delete",
+    "delQ": "Delete the crew {name}?",
+    "delMsg": "This can't be undone. Its attendance history is deleted too; jobs already done keep their collaborators.",
+    "deleted": "Crew deleted",
+    "saved": "Crew saved",
+    "newTitle": "New crew",
+    "editTitle": "Edit crew",
+    "close": "Close",
+    "name": "Crew name",
+    "namePh": "e.g. Crew A",
+    "color": "Color",
+    "appMembers": "Members with the app",
+    "appMembersHint": "They see the crew's jobs, upload photos and use the job chat. They're paid with their rate in Team.",
+    "search": "Search collaborators",
+    "noCollabs": "No collaborators yet. Invite them in Team.",
+    "alsoIn": "Also in {crew}",
+    "pickLead": "Choose the lead",
+    "leadHint": "The lead marks attendance and the hours of everyone in the crew.",
+    "otherMembers": "Members without the app",
+    "otherHint": "Only their name (and phone). The lead marks their attendance on each job.",
+    "otherHintPay": "Only their name (and phone). The lead marks their attendance and hours; they're paid with the rate you set here and show in Payroll.",
+    "memberName": "Name",
+    "phone": "Phone",
+    "remove": "Remove",
+    "workerType": "Worker type",
+    "payHow": "How they're paid",
+    "rate": "Rate",
+    "pay": {
+      "none": "No pay rate",
+      "hourly": "By the hour",
+      "percent": "% of the job",
+      "per_job": "Per job"
+    },
+    "employee": "Employee",
+    "subcontractor": "Subcontractor",
+    "addOther": "Add member without the app",
+    "notes": "Notes",
+    "cancel": "Cancel",
+    "save": "Save crew",
+    "saving": "Saving…",
+    "e": {
+      "sql": "Crews aren't set up in the database yet.",
+      "access": "You don't have permission to do this.",
+      "hours": "Hours must be between 0 and 24.",
+      "save": "Couldn't save. Try again.",
+      "name": "Give the crew a name.",
+      "rate": "Enter the pay rate for each member that has a pay type."
+    },
+    "pick": "Crew",
+    "noCrew": "No crew",
+    "pickHint": "Optional. Choosing a crew fills the collaborators.",
+    "pickedHint": "{n, plural, one {# member} other {# members}} · you can still add or remove collaborators"
+  },
+  "crewAtt": {
+    "title": "Crew · {name}",
+    "leadIs": "Lead: {name}",
+    "noLead": "No lead",
+    "count": "{a} of {b} present",
+    "hint": "Mark who came and their hours. Hours are what members without the app are paid.",
+    "lead": "Lead",
+    "withApp": "With the app",
+    "noApp": "No app",
+    "markedBy": "marked by {name}",
+    "hours": "Hours",
+    "present": "Present",
+    "absent": "Absent",
+    "eHours": "Hours must be between 0 and 24.",
+    "e": {
+      "sql": "Crews aren't set up in the database yet.",
+      "access": "Only the crew lead or the office can mark attendance.",
+      "hours": "Hours must be between 0 and 24.",
+      "save": "Couldn't save. Try again."
+    }
   }
 }

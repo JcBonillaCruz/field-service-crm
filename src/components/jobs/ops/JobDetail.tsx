@@ -1,5 +1,6 @@
 "use client";
 
+import CrewAttendance from "@/components/jobs/crews/CrewAttendance";
 import PdfViewer from "@/components/ui/PdfViewer";
 import type { PdfDoc } from "@/lib/report-pdf";
 import { loadServiceReport } from "@/lib/service-report";
@@ -323,6 +324,9 @@ export default function JobDetail({ companyId, data, docs, photoUrls, isOwner, s
               ))}
             </ul>
           </section>
+
+          {/* Paso 7.4: asistencia de la cuadrilla (solo si la visita tiene cuadrilla) */}
+          <CrewAttendance visitId={cv?.id} readOnly={cancelled} onToast={flash} />
 
           {/* Fases con peso (Paso 5.4) */}
           <JobPhases jobId={j.id} canEdit readOnly={cancelled || j.status === "completed"} onProgress={setPhasePct} onToast={flash} />

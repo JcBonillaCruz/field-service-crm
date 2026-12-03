@@ -114,6 +114,8 @@ const JOBS_NAV: NavItem[] = [
   { label: "Operations", href: "/dashboard/jobs/operations", roles: MANAGE, icon: "M3 12h4l2.5-6 4 12 2.5-6H21" },
   { label: "Schedule", href: "/dashboard/jobs/schedule", addHref: "/dashboard/jobs/new", addLabel: "Job", roles: MANAGE, icon: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M8 14h3M13 14h3M8 17h3" },
   { label: "Assign jobs", href: "/dashboard/jobs/assign", roles: MANAGE, icon: "M8 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2.5 15a5.5 5.5 0 0 1 11 0M14 12h7M18 9l3 3-3 3" },
+  // Paso 7.4: cuadrillas (solo limpieza)
+  { label: "Crews", href: "/dashboard/jobs/crews", addHref: "/dashboard/jobs/crews?new=1", addLabel: "Crew", roles: MANAGE, modules: ["cleaning"], icon: "M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2.5 19a5.5 5.5 0 0 1 11 0M10.5 19a5.5 5.5 0 0 1 11 0" },
   // Paso 6.13b: días libres, permisos y vacaciones del equipo
   { label: "Time off", href: "/dashboard/jobs/time-off", addHref: "/dashboard/jobs/time-off/new", addLabel: "Time off", roles: MANAGE, icon: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M9 14.5l2 2 4-4" },
   // Paso 7.2: revisión de la casa antes de cotizar (solo limpieza)

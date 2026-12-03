@@ -1,5 +1,7 @@
 "use client";
 
+import { CrewPicker, useCrews } from "@/components/jobs/crews/CrewPicker";
+import { crewAppIds } from "@/lib/crews";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -64,6 +66,14 @@ export default function PlanForm({ companyId, actor, settings, types, team, cust
   const [arrival, setArrival] = useState(initial?.arrival_window_min ?? settings.default_arrival_window_min);
   const [skipClosed, setSkipClosed] = useState(initial?.skip_closed_days ?? true);
   const [techIds, setTechIds] = useState<string[]>(initial?.tech_ids ?? []);
+  // Paso 7.4: la misma cuadrilla en cada visita (solo Limpieza). Sus miembros con app quedan como colaboradores.
+  const crews = useCrews(companyId);
+  const [crewId, setCrewId] = useState(initial?.crew_id ?? "");
+  function pickCrew(id: string) {
+    setCrewId(id);
+    const c = crews.find((x) => x.id === id);
+    if (c) setTechIds(crewAppIds(c, new Set(team.filter((m) => receivesJobs(m)).map((m) => m.user_id))));
+  }
   const [endKind, setEndKind] = useState<"never" | "count" | "date">(initial?.end_kind ?? "never");
   const [endCount, setEndCount] = useState(String(initial?.end_count ?? 2));
   const [endDate, setEndDate] = useState(initial?.end_date ?? "");
@@ -211,7 +221,7 @@ export default function PlanForm({ companyId, actor, settings, types, team, cust
       p: {
         name: name.trim(), customer_id: customerId, address_id: addressId || null, job_type_id: typeId || null, description: description.trim(), tech_notes: techNotes.trim(),
         price: Number(price) || 0, services, ...freq, season_months: preset === "seasonal" ? months : [], start_date: startDate, start_min: startMin, duration_min: duration,
-        arrival_window_min: arrival, tech_ids: techIds, skip_closed_days: skipClosed, end_kind: endKind, end_count: endKind === "count" ? Math.round(Number(endCount)) : null,
+        arrival_window_min: arrival, tech_ids: techIds, crew_id: crewId || null, skip_closed_days: skipClosed, end_kind: endKind, end_count: endKind === "count" ? Math.round(Number(endCount)) : null,
         end_date: endKind === "date" ? endDate : null, billing, subscription_id: billing === "subscription" ? subId : null, actor,
         ...(cleaning ? {
           lines: calcRes?.lines ?? [], calc: calcState,
@@ -416,6 +426,11 @@ export default function PlanForm({ companyId, actor, settings, types, team, cust
               {t("closedText")}
             </label>
           </FormRow>
+          {crews.length > 0 && (
+            <FormRow label={t("crew")} hint={t("crewHint")} alignTop width="max-w-[640px]">
+              <CrewPicker crews={crews} value={crewId} onChange={pickCrew} />
+            </FormRow>
+          )}
           <FormRow label={t("collabs")} hint={t("collabsHint")} alignTop width="max-w-[640px]">
             {techs.length === 0 ? <p className="pt-2 text-[13.5px] text-slate-500">{t("noCollabs")}</p> : (
               <div className="flex flex-wrap gap-2">

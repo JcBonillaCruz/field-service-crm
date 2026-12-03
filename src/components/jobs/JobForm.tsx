@@ -10,6 +10,8 @@ import DatePicker from "@/components/ui/DatePicker";
 import PayerPicker from "@/components/expenses/PayerPicker";
 import type { PayerOption } from "@/components/expenses/ExpensesWorkspace";
 import { AfterHoursMoon, TechDot } from "@/components/jobs/EventBar";
+import { CrewPicker, useCrews } from "@/components/jobs/crews/CrewPicker";
+import { crewAppIds } from "@/lib/crews";
 import {
   ARRIVAL_WINDOWS, ChecklistTemplate, JobSettings, JobTag, JobType, Priority, SiteAddress, TeamMember,
   addressLine, afterHoursFee, afterHoursOf, atMinute, dayStart, durationLabel, fromIsoDay, isoDay, minutesOf, receivesJobs, timeToMin,
@@ -109,6 +111,22 @@ export default function JobForm({ companyId, settings, types, tags, team, templa
   const [endMin, setEndMin] = useState(e0 ? (minutesOf(e0) || 24 * 60 - 15) : (s0 ? minutesOf(s0) : fallbackStart) + settings.default_duration_min);
   const [arrival, setArrival] = useState(visit?.arrival_window_min ?? settings.default_arrival_window_min);
   const [techIds, setTechIds] = useState<string[]>(visit?.tech_ids?.length ? [visit.lead_id ?? visit.tech_ids[0], ...visit.tech_ids.filter((x) => x !== (visit.lead_id ?? visit.tech_ids[0]))] : defaults?.tech ? [defaults.tech] : []);
+
+  // Paso 7.4: cuadrilla (solo Limpieza). Al elegirla, sus miembros con app quedan como colaboradores (la encargada primero).
+  const crews = useCrews(companyId);
+  const [crewId, setCrewId] = useState("");
+  const crewTouched = useRef(false);
+  useEffect(() => {
+    if (!visit?.id || !crews.length) return;
+    createClient().from("job_visits").select("crew_id").eq("id", visit.id).maybeSingle()
+      .then(({ data }) => { if (!crewTouched.current && data?.crew_id) setCrewId(data.crew_id as string); }, () => null);
+  }, [visit?.id, crews.length]);
+  function pickCrew(id: string) {
+    crewTouched.current = true;
+    setCrewId(id);
+    const c = crews.find((x) => x.id === id);
+    if (c) setTechIds(crewAppIds(c, new Set(team.filter((m) => receivesJobs(m)).map((m) => m.user_id))));
+  }
 
   const [saving, setSaving] = useState(false);
   // Avisos: técnicos (push + correo) y, si se pide, el cliente
@@ -246,6 +264,7 @@ export default function JobForm({ companyId, settings, types, tags, team, templa
       if (err || !data) { setSaving(false); return setError(jobError(err)); }
       // Paso 7.3c: el código promocional cuenta 1 en cuanto se pone en el trabajo
       if (calcPrice?.coupon) await sb.rpc("coupon_apply", { p_company: companyId, p_code: calcPrice.coupon.code, p_kind: "job", p_ref: data, p_amount: calcPrice.coupon.off }).then(() => null, () => null);
+      if (crewId) await sb.rpc("visit_set_crew", { p_job: data, p_visit: null, p_crew: crewId }).then(() => null, () => null);
       if (techIds.length) await notify({ jobId: data, assignAll: true });
       if (modal) { setSaving(false); modal.onSaved(date, scheduleNow); return; }
       router.push(scheduleNow ? `/dashboard/jobs/schedule?view=day&date=${date}` : "/dashboard/jobs/schedule");
@@ -295,6 +314,7 @@ export default function JobForm({ companyId, settings, types, tags, team, templa
       }
     }
     if (schedErr) { setSaving(false); return setError(jobError(schedErr)); }
+    if (crewTouched.current) await sb.rpc("visit_set_crew", { p_job: job.id, p_visit: visit?.id ?? null, p_crew: crewId || null }).then(() => null, () => null);
     if (!visitLocked) {
       const was = visit?.tech_ids ?? [];
       const moved = scheduleNow && (!visit?.starts_at || new Date(visit.starts_at).getTime() !== starts.getTime() || new Date(visit.ends_at ?? 0).getTime() !== ends.getTime());
@@ -500,6 +520,11 @@ export default function JobForm({ companyId, settings, types, tags, team, templa
                 </div>
                 {scheduleNow && arrival > 0 && <p className="mt-1 text-[12px] text-slate-400">{t("custSees", { a: timeLabel(startMin), b: timeLabel(Math.min(24 * 60 - 15, startMin + arrival)) })}</p>}
               </FormRow>
+              {crews.length > 0 && (
+                <FormRow label={t("crew")} hint={t("crewHint")} alignTop width="max-w-[640px]">
+                  <CrewPicker crews={crews} value={crewId} onChange={pickCrew} />
+                </FormRow>
+              )}
               <FormRow label={t("techs")} hint={t("techsHint")} alignTop width="max-w-[640px]">
                 {techFirst.length === 0 ? <p className="pt-2 text-[13.5px] text-slate-500">{t("noCollabs")}</p> : (
                   <div className="flex flex-wrap gap-2">

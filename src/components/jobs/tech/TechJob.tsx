@@ -1,5 +1,6 @@
 "use client";
 
+import CrewAttendance from "@/components/jobs/crews/CrewAttendance";
 import { useTranslations } from "next-intl";
 import { useFmt, useJobError } from "@/i18n/useFmt";
 import JobChat from "@/components/jobs/JobChat";
@@ -251,6 +252,9 @@ export default function TechJob({ jobId, companyId, userId }: { jobId: string; c
           </button>
         </div>
       )}
+
+      {/* Paso 7.4: la encargada marca la asistencia de su cuadrilla */}
+      <CrewAttendance visitId={visit?.id} readOnly={readOnly} onToast={(m) => flash(m)} />
 
       {/* Fases del trabajo (Paso 5.4): el colaborador las marca y mueve el % en Operations */}
       <JobPhases jobId={jobId} variant="tech" readOnly={readOnly} onToast={(m) => flash(m)} />

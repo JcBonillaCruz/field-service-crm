@@ -93,7 +93,7 @@ export default function PayrollWorkspace({ companyId, range, today, payroll, nee
               : <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-200 text-[11px] font-semibold text-slate-500">—</span>}
             <span className="min-w-0 flex-1">
               <span className="block truncate text-[14px] font-semibold text-[#0b1f3a]">{r.name}</span>
-              <span className="block truncate text-[12px] text-slate-400">{r.member?.job_title || tl(r.workerType)}{r.flagSpecs.length ? <span className="text-[#b45309]"> · {tt("notes", { n: r.flagSpecs.length })}</span> : null}</span>
+              <span className="block truncate text-[12px] text-slate-400">{r.crew ? tl("crewOf", { crew: r.crew }) : r.member?.job_title || tl(r.workerType)}{r.flagSpecs.length ? <span className="text-[#b45309]"> · {tt("notes", { n: r.flagSpecs.length })}</span> : null}</span>
             </span>
             <span className="lg:hidden"><Chevron open={open} /></span>
           </span>
@@ -120,7 +120,7 @@ export default function PayrollWorkspace({ companyId, range, today, payroll, nee
             <p className="text-[13px] text-slate-600"><span className="font-semibold text-[#0b1f3a]">{tt("howCalc")}</span> {basisText(r, L)}{r.calculated > 0 ? ` = ${money(r.calculated)}` : ""}</p>
             {r.flagSpecs.map((x) => flagText(x, L)).map((f) => <p key={f} className="mt-1.5 rounded-lg border border-[#fcd38d] bg-[#fffbf3] px-3 py-1.5 text-[12.5px] text-[#92400e]">{f}</p>)}
             {/* Paso 5.10f: dueño y manager guardan las tarifas (y el pago por tipo de trabajo) en Team → Edit */}
-            <Link prefetch={false} href={`/dashboard/team/${r.user_id}/edit`} className="mt-2 inline-block text-[13px] font-semibold text-[#0f766e] hover:underline">
+            <Link prefetch={false} href={r.crew ? "/dashboard/jobs/crews" : `/dashboard/team/${r.user_id}/edit`} className="mt-2 inline-block text-[13px] font-semibold text-[#0f766e] hover:underline">
               {!r.payType ? tt("setRate") : r.payType === "per_job" || r.payType === "percent" ? tt("changeRateType") : tt("changeRate")}</Link>
 
             <div className="mt-3 grid gap-3 lg:grid-cols-2">

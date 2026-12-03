@@ -16,7 +16,7 @@ export type Plan = {
   id: string; company_id: string; name: string; customer_id: string; customer_name: string; address_id: string | null; job_type_id: string | null;
   description: string | null; tech_notes: string | null; price: number; services: PlanService[];
   freq_kind: FreqKind; every_n: number; season_months: number[]; start_date: string; start_min: number; duration_min: number; arrival_window_min: number;
-  tech_ids: string[]; skip_closed_days: boolean; end_kind: "never" | "count" | "date"; end_count: number | null; end_date: string | null;
+  tech_ids: string[]; crew_id?: string | null; skip_closed_days: boolean; end_kind: "never" | "count" | "date"; end_count: number | null; end_date: string | null;
   billing: PlanBilling; subscription_id: string | null; status: PlanStatus; last_error: string | null; created_by_name: string | null; created_at: string;
   // Paso 7.3 · Limpiezas recurrentes: precio por renglones (calculadora) y visita especial cada N visitas
   lines?: PlanLine[]; calc?: Record<string, unknown> | null;

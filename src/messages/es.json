@@ -141,7 +141,8 @@
     "purchasing": "Compras",
     "timeOff": "Días libres",
     "recurringCleanings": "Limpiezas recurrentes",
-    "walkthroughs": "Revisiones"
+    "walkthroughs": "Revisiones",
+    "crews": "Cuadrillas"
   },
   "navAdd": {
     "customers": "Nuevo cliente",
@@ -159,7 +160,8 @@
     "template": "Nueva plantilla",
     "order": "Nueva orden",
     "timeOff": "Nuevo día libre",
-    "walkthrough": "Nueva revisión"
+    "walkthrough": "Nueva revisión",
+    "crew": "Nueva cuadrilla"
   },
   "apps": {
     "allApps": "Todas las apps",
@@ -2086,7 +2088,9 @@
     "sumNoPrice": "Todavía sin precio. Toca Calcular.",
     "sumPickType": "Elige el tipo de trabajo y se abre la calculadora.",
     "sumAlt": "★ {type} · 1 de cada {n} visitas · {p}",
-    "needSqft": "Escribe los pies cuadrados para guardar."
+    "needSqft": "Escribe los pies cuadrados para guardar.",
+    "crew": "Cuadrilla",
+    "crewHint": "La misma cuadrilla va a cada visita. Si cambia la cuadrilla, las visitas que vienen se actualizan."
   },
   "jobSettings": {
     "midnight": "Medianoche",
@@ -2460,7 +2464,9 @@
     "tplApplied": "Plantilla \"{name}\" aplicada.",
     "priceSub": "Precio del trabajo",
     "priceManual": "Precio a mano: escríbelo en Estimado.",
-    "priceNeedSqft": "Escribe los pies cuadrados para guardar."
+    "priceNeedSqft": "Escribe los pies cuadrados para guardar.",
+    "crew": "Cuadrilla",
+    "crewHint": "Elige una cuadrilla y sus miembros con app se agregan abajo (la encargada primero)."
   },
   "jobDetail": {
     "steps": {
@@ -3563,7 +3569,10 @@
     "subcontractor": "Subcontratista",
     "eSql": "Primero corre paso-5.10c-payroll.sql en Supabase.",
     "eNoAccess": "No tienes permiso para hacer esto.",
-    "eGeneric": "Algo salió mal. Inténtalo de nuevo."
+    "eGeneric": "Algo salió mal. Inténtalo de nuevo.",
+    "crewOf": "Cuadrilla · {crew} · sin app",
+    "f_crewNoRate": "Sin tarifa: ponla en Trabajos → Cuadrillas.",
+    "f_crewNoHours": "Marcado presente sin horas: ponlas en la asistencia de la cuadrilla del trabajo."
   },
   "payroll": {
     "undoTitle": "¿Deshacer el pago de {amt} a {name}?",
@@ -9909,5 +9918,92 @@
     "removed": "Código {c} quitado. El descuento regresó al precio.",
     "hasInvoice": "Este trabajo ya tiene factura. Cambia el código en la factura.",
     "error": "No se pudo quitar el código. Intenta otra vez."
+  },
+  "crews": {
+    "pageTitle": "Cuadrillas",
+    "pageSub": "Grupos con encargada. Asigna el trabajo a la cuadrilla, no a una sola persona.",
+    "add": "Nueva cuadrilla",
+    "empty": "Todavía no hay cuadrillas",
+    "emptySub": "Crea una cuadrilla con su encargada y sus miembros. Los que no tienen app se agregan solo con su nombre; la encargada marca su asistencia.",
+    "countLine": "{n, plural, one {# miembro} other {# miembros}} · {a} con app",
+    "lead": "Encargada",
+    "noLead": "Sin encargada",
+    "former": "Ex miembro",
+    "noApp": "sin app",
+    "edit": "Editar",
+    "editQ": "Editar {name}",
+    "delete": "Eliminar",
+    "delQ": "¿Eliminar la cuadrilla {name}?",
+    "delMsg": "No se puede recuperar. También se borra su historial de asistencia; los trabajos ya hechos conservan a sus colaboradores.",
+    "deleted": "Cuadrilla eliminada",
+    "saved": "Cuadrilla guardada",
+    "newTitle": "Nueva cuadrilla",
+    "editTitle": "Editar cuadrilla",
+    "close": "Cerrar",
+    "name": "Nombre de la cuadrilla",
+    "namePh": "ej. Cuadrilla A",
+    "color": "Color",
+    "appMembers": "Miembros con app",
+    "appMembersHint": "Ven los trabajos de la cuadrilla, suben fotos y usan el chat del trabajo. Cobran con su tarifa de Equipo.",
+    "search": "Buscar colaboradores",
+    "noCollabs": "Todavía no hay colaboradores. Invítalos en Equipo.",
+    "alsoIn": "También en {crew}",
+    "pickLead": "Elige a la encargada",
+    "leadHint": "La encargada marca la asistencia y las horas de toda la cuadrilla.",
+    "otherMembers": "Miembros sin app",
+    "otherHint": "Solo su nombre (y teléfono). La encargada marca su asistencia en cada trabajo.",
+    "otherHintPay": "Solo su nombre (y teléfono). La encargada marca su asistencia y horas; cobran con la tarifa que pongas aquí y salen en Nómina.",
+    "memberName": "Nombre",
+    "phone": "Teléfono",
+    "remove": "Quitar",
+    "workerType": "Tipo de trabajador",
+    "payHow": "Cómo se le paga",
+    "rate": "Tarifa",
+    "pay": {
+      "none": "Sin tarifa",
+      "hourly": "Por hora",
+      "percent": "% del trabajo",
+      "per_job": "Por trabajo"
+    },
+    "employee": "Empleado",
+    "subcontractor": "Subcontratista",
+    "addOther": "Agregar miembro sin app",
+    "notes": "Notas",
+    "cancel": "Cancelar",
+    "save": "Guardar",
+    "saving": "Guardando…",
+    "e": {
+      "sql": "Las cuadrillas todavía no están en la base de datos.",
+      "access": "No tienes permiso para hacer esto.",
+      "hours": "Las horas deben ser entre 0 y 24.",
+      "save": "No se pudo guardar. Intenta otra vez.",
+      "name": "Ponle nombre a la cuadrilla.",
+      "rate": "Escribe la tarifa de cada miembro que tiene forma de pago."
+    },
+    "pick": "Cuadrilla",
+    "noCrew": "Sin cuadrilla",
+    "pickHint": "Opcional. Al elegir una cuadrilla se llenan los colaboradores.",
+    "pickedHint": "{n, plural, one {# miembro} other {# miembros}} · todavía puedes agregar o quitar colaboradores"
+  },
+  "crewAtt": {
+    "title": "Cuadrilla · {name}",
+    "leadIs": "Encargada: {name}",
+    "noLead": "Sin encargada",
+    "count": "{a} de {b} presentes",
+    "hint": "Marca quién vino y sus horas. Con esas horas se les paga a los que no tienen app.",
+    "lead": "Encargada",
+    "withApp": "Con app",
+    "noApp": "Sin app",
+    "markedBy": "lo marcó {name}",
+    "hours": "Horas",
+    "present": "Vino",
+    "absent": "Faltó",
+    "eHours": "Las horas deben ser entre 0 y 24.",
+    "e": {
+      "sql": "Las cuadrillas todavía no están en la base de datos.",
+      "access": "Solo la encargada o la oficina pueden marcar la asistencia.",
+      "hours": "Las horas deben ser entre 0 y 24.",
+      "save": "No se pudo guardar. Intenta otra vez."
+    }
   }
 }
