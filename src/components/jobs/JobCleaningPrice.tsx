@@ -40,14 +40,33 @@ export function serviceForType(typeName: string, p: CleaningPrices): string | nu
 
 // Paso 7.3: en Limpiezas recurrentes la frecuencia la pone el plan (fixedFreq), se puede abrir con lo guardado (initial)
 // y avisa lo escrito (onState) para guardarlo con el plan.
-export default function JobCleaningPrice({ companyId, typeName, onChange, fixedFreq, initial, onState, title, note }: {
+// Precios de limpieza de la empresa (null si la empresa no es de limpieza o todavía carga)
+export function useCleaningPrices(companyId: string) {
+  const [prices, setPrices] = useState<CleaningPrices | null>(null);
+  useEffect(() => {
+    const sb = createClient();
+    let alive = true;
+    (async () => {
+      const { data: c } = await sb.from("companies").select("industry").eq("id", companyId).maybeSingle();
+      if (!alive || moduleOf((c as { industry: string | null } | null)?.industry ?? null) !== "cleaning") return;
+      const p = await loadCleaningPrices(sb, companyId, document.documentElement.lang?.startsWith("es") ?? false);
+      if (alive) setPrices(p);
+    })().catch(() => null);
+    return () => { alive = false; };
+  }, [companyId]);
+  return prices;
+}
+
+export default function JobCleaningPrice({ companyId, typeName, onChange, fixedFreq, initial, onState, title, note, prices: given, embedded }: {
   companyId: string; typeName: string;
   onChange: (v: { total: number; lines: JobPriceLine[] } | null) => void;
   fixedFreq?: Freq; initial?: CalcState | null; onState?: (s: CalcState) => void; title?: string; note?: string;
+  prices?: CleaningPrices | null; embedded?: boolean; // embedded: dentro de la ventana emergente (sin margen ni marco)
 }) {
   const t = useTranslations("cleanCalc");
   const nameOf = useServiceName();
-  const [prices, setPrices] = useState<CleaningPrices | null>(null);
+  const [loaded, setPrices] = useState<CleaningPrices | null>(null);
+  const prices = given ?? loaded;
   const [on, setOn] = useState(initial?.on ?? true);
   const [sqft, setSqft] = useState(initial?.sqft ?? "");
   const [beds, setBeds] = useState(initial?.beds ?? "3");
@@ -63,6 +82,7 @@ export default function JobCleaningPrice({ companyId, typeName, onChange, fixedF
   const [checking, setChecking] = useState(false);
 
   useEffect(() => {
+    if (given !== undefined) return;
     const sb = createClient();
     let alive = true;
     (async () => {
@@ -72,7 +92,7 @@ export default function JobCleaningPrice({ companyId, typeName, onChange, fixedF
       if (alive) setPrices(p);
     })().catch(() => null);
     return () => { alive = false; };
-  }, [companyId]);
+  }, [companyId, given]);
 
   const svc = prices ? serviceForType(typeName, prices) : null;
 
@@ -135,7 +155,7 @@ export default function JobCleaningPrice({ companyId, typeName, onChange, fixedF
   );
 
   return (
-    <div className="max-w-[640px] rounded-2xl lg:ml-[12rem] border border-[#cfeae2] bg-[#f6fbf9] p-4 sm:p-5 animate-[bp-pop-in_0.2s_ease-out]">
+    <div className={embedded ? "" : "max-w-[640px] rounded-2xl lg:ml-[12rem] border border-[#cfeae2] bg-[#f6fbf9] p-4 sm:p-5 animate-[bp-pop-in_0.2s_ease-out]"}>
       <div className="flex items-center gap-3">
         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-[#0f766e] shadow-sm ring-1 ring-[#cfeae2]">
           <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="4" y="2.5" width="16" height="19" rx="2.5" /><path d="M8 6.5h8M8 11h.01M12 11h.01M16 11h.01M8 14.5h.01M12 14.5h.01M16 14.5h.01M8 18h.01M12 18h4" /></svg>

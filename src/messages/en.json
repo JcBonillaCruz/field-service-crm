@@ -2087,7 +2087,11 @@
     "altPriceNote": "Only the special visits use this price.",
     "altPriceManual": "Price of the special visit",
     "priceHintC": "What each regular visit costs. With the calculator on, it fills in by itself.",
-    "fromCalc": "From the calculator"
+    "fromCalc": "From the calculator",
+    "sumNoPrice": "No price yet. Tap Calculate.",
+    "sumPickType": "Choose the job type and the calculator opens.",
+    "sumAlt": "★ {type} · 1 of every {n} visits · {p}",
+    "needSqft": "Type the square feet to save."
   },
   "jobSettings": {
     "midnight": "Midnight",
@@ -2445,7 +2449,10 @@
     "offWarn": "{name} is off ({kind}): {when}",
     "template": "Template",
     "templateHint": "Fills the job type, description, duration, checklist and estimate.",
-    "tplApplied": "Template \"{name}\" applied."
+    "tplApplied": "Template \"{name}\" applied.",
+    "priceSub": "Price of the job",
+    "priceManual": "Manual price: type it in Estimate.",
+    "priceNeedSqft": "Type the square feet to save."
   },
   "jobDetail": {
     "steps": {
@@ -9845,5 +9852,14 @@
     "delMsg": "Its notes and photos will be deleted and can't be recovered. The quote stays.",
     "deleted": "Walkthrough deleted",
     "savedToast": "Walkthrough saved"
+  },
+  "priceModal": {
+    "close": "Close",
+    "cancel": "Cancel",
+    "save": "Save price",
+    "price": "Price",
+    "noPrice": "No price yet",
+    "edit": "Edit price",
+    "calc": "Calculate"
   }
 }

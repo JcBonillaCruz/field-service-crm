@@ -22,7 +22,8 @@ import { useJobError } from "@/i18n/useFmt";
 import { OFF_COLOR, TimeOff, lastDay, overlaps } from "@/lib/time-off";
 import { TemplateButton, TemplatePickerModal, useTemplates } from "@/components/templates/TemplatePicker";
 import { WorkTemplate, tplTotal } from "@/lib/templates";
-import JobCleaningPrice, { JobPriceLine } from "@/components/jobs/JobCleaningPrice";
+import JobCleaningPrice, { CalcState, JobPriceLine, serviceForType, useCleaningPrices } from "@/components/jobs/JobCleaningPrice";
+import { PriceModal, PriceSummary } from "@/components/jobs/PriceModal";
 type Addr = { id: string; label: string | null; street: string | null; unit: string | null; city: string | null; state: string | null; zip: string | null; is_primary: boolean };
 type CheckRow = { id?: string; label: string; required: boolean; done?: boolean };
 export type JobFormInitial = {
@@ -70,6 +71,14 @@ export default function JobForm({ companyId, settings, types, tags, team, templa
   // Paso 7.1e: precio calculado (limpieza) → renglones del trabajo y estimado
   const [calcPrice, setCalcPrice] = useState<{ total: number; lines: JobPriceLine[] } | null>(null);
   useEffect(() => { if (calcPrice) setEstimate(String(calcPrice.total)); }, [calcPrice]);
+  // Paso 7.3b: la calculadora va en una ventana emergente que se abre sola al elegir el tipo (solo Limpieza, trabajo nuevo)
+  const cleanPrices = useCleaningPrices(companyId);
+  const [calcState, setCalcState] = useState<CalcState | null>(null);
+  const [priceOpen, setPriceOpen] = useState(false);
+  const priceSnap = useRef<{ calcPrice: typeof calcPrice; calcState: CalcState | null; estimate: string } | null>(null);
+  const hasCalc = (id: string) => Boolean(cleanPrices && serviceForType(types.find((x) => x.id === id)?.name ?? "", cleanPrices));
+  function openPrice() { priceSnap.current = { calcPrice, calcState, estimate }; setPriceOpen(true); }
+  function cancelPrice() { const s0 = priceSnap.current; if (s0) { setCalcPrice(s0.calcPrice); setCalcState(s0.calcState); setEstimate(s0.estimate); } setPriceOpen(false); }
   const [techNotes, setTechNotes] = useState(initial?.tech_notes ?? "");
   const [officeNotes, setOfficeNotes] = useState(initial?.office_notes ?? "");
   const [checklist, setChecklist] = useState<CheckRow[]>(initial?.checklist ?? []);
@@ -137,6 +146,10 @@ export default function JobForm({ companyId, settings, types, tags, team, templa
     const ty = types.find((x) => x.id === id);
     if (ty && !editing) setEndMin(Math.min(24 * 60 - 15, startMin + ty.default_duration_min));
     if (!editing) typeChecklist(id);
+    if (!editing && id !== typeId) {
+      setCalcPrice(null);
+      if (hasCalc(id)) { priceSnap.current = { calcPrice: null, calcState, estimate: "" }; setPriceOpen(true); }
+    }
   }
   // Paso 7.1: el tipo de trabajo trae su checklist (ej. Deep cleaning → horno, refrigerador, baseboards…).
   // Si el checklist todavía es el que puso el tipo anterior, se cambia por el del nuevo tipo.
@@ -367,8 +380,15 @@ export default function JobForm({ companyId, settings, types, tags, team, templa
             <SelectMenu value={typeId} ariaLabel={t("type")} placeholder={t("chooseType")}
               options={[{ value: "", label: t("noType") }, ...activeTypes.map((x) => ({ value: x.id, label: `${x.name}${x.form_kind === "tune_up" ? t("tuneForm") : ""}` }))]} onChange={pickType} />
           </FormRow>
-          {!editing && (
-            <JobCleaningPrice companyId={companyId} typeName={types.find((x) => x.id === typeId)?.name ?? ""} onChange={setCalcPrice} />
+          {!editing && typeId && hasCalc(typeId) && (
+            <>
+              <PriceSummary total={calcPrice?.total ?? null} lines={calcPrice?.lines ?? []} onEdit={openPrice} emptyText={calcState && !calcState.on ? t("priceManual") : undefined} />
+              <PriceModal open={priceOpen} title={types.find((x) => x.id === typeId)?.name ?? ""} subtitle={t("priceSub")} onClose={cancelPrice} onSave={() => setPriceOpen(false)}
+                canSave={!(calcState?.on && !calcPrice)} saveHint={t("priceNeedSqft")}>
+                <JobCleaningPrice companyId={companyId} typeName={types.find((x) => x.id === typeId)?.name ?? ""} onChange={setCalcPrice}
+                  prices={cleanPrices} embedded initial={calcState} onState={setCalcState} />
+              </PriceModal>
+            </>
           )}
           <FormRow label={t("short")} htmlFor="j-title" hint={t("shortHint")} width="max-w-[560px]">
             <input id="j-title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} placeholder={t("shortPh")} className={inputClass} />

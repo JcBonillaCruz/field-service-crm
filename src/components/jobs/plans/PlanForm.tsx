@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { inputClass } from "@/components/customers/ui";
@@ -14,7 +14,8 @@ import { ARRIVAL_WINDOWS, JobSettings, JobType, TeamMember, addressLine, duratio
 import { askConfirm } from "@/lib/confirm";
 import { CLEANING_PRESETS, FreqPreset, HORIZON_DAYS, Plan, PlanBilling, PlanService, cleaningFreq, freqFromPreset, presetOf } from "@/lib/maintenance";
 import { useCompanyModule } from "@/components/AppShell";
-import JobCleaningPrice, { CalcState, JobPriceLine } from "@/components/jobs/JobCleaningPrice";
+import JobCleaningPrice, { CalcState, JobPriceLine, serviceForType, useCleaningPrices } from "@/components/jobs/JobCleaningPrice";
+import { PriceModal, PriceSummary } from "@/components/jobs/PriceModal";
 
 import { useTranslations } from "next-intl";
 import { useJobsTx } from "@/i18n/useJobsTx";
@@ -76,16 +77,37 @@ export default function PlanForm({ companyId, actor, settings, types, team, cust
   const [priceTouched, setPriceTouched] = useState(editing);
 
   // Calculadora (visita normal) y visita especial
-  const [calcRes, setCalcRes] = useState<{ total: number; lines: JobPriceLine[] } | null>(null);
+  // Al editar, el precio guardado del plan vale aunque no se abra la ventana
+  const [calcRes, setCalcRes] = useState<{ total: number; lines: JobPriceLine[] } | null>(initial?.lines?.length ? { total: Number(initial.price) || 0, lines: initial.lines as JobPriceLine[] } : null);
   const [calcState, setCalcState] = useState<CalcState | null>((initial?.calc as CalcState | null | undefined) ?? null);
   const [altOn, setAltOn] = useState(Boolean(initial?.alt_every));
   const [altEvery, setAltEvery] = useState(String(initial?.alt_every ?? 4));
   const [altFirst, setAltFirst] = useState(initial?.alt_every ? (initial.alt_offset ?? 0) === 0 : true);
   const [altTypeId, setAltTypeId] = useState(initial?.alt_type_id ?? "");
   const [altDuration, setAltDuration] = useState<number | null>(initial?.alt_duration_min ?? null);
-  const [altRes, setAltRes] = useState<{ total: number; lines: JobPriceLine[] } | null>(null);
+  const [altRes, setAltRes] = useState<{ total: number; lines: JobPriceLine[] } | null>(initial?.alt_lines?.length ? { total: Number(initial.alt_price) || 0, lines: initial.alt_lines as JobPriceLine[] } : null);
   const [altState, setAltState] = useState<CalcState | null>((initial?.alt_calc as CalcState | null | undefined) ?? null);
   const [altPrice, setAltPrice] = useState(initial?.alt_price ? String(initial.alt_price) : "");
+
+  // Paso 7.3b · Ventana emergente de precio y cobro: se abre sola al elegir el tipo; Cancelar regresa todo como estaba
+  const cleanPrices = useCleaningPrices(companyId);
+  const [priceOpen, setPriceOpen] = useState(false);
+  type Snap = { calcRes: typeof calcRes; calcState: CalcState | null; altOn: boolean; altEvery: string; altFirst: boolean; altTypeId: string; altDuration: number | null;
+    altRes: typeof altRes; altState: CalcState | null; altPrice: string; price: string; billing: PlanBilling; subId: string };
+  const snap = useRef<Snap | null>(null);
+  const hasCalc = (id: string) => Boolean(cleanPrices && serviceForType(types.find((x) => x.id === id)?.name ?? "", cleanPrices));
+  function takeSnap(over?: Partial<Snap>) {
+    snap.current = { calcRes, calcState, altOn, altEvery, altFirst, altTypeId, altDuration, altRes, altState, altPrice, price, billing, subId, ...over };
+  }
+  function openPrice() { takeSnap(); setPriceOpen(true); }
+  function cancelPrice() {
+    const s0 = snap.current;
+    if (s0) {
+      setCalcRes(s0.calcRes); setCalcState(s0.calcState); setAltOn(s0.altOn); setAltEvery(s0.altEvery); setAltFirst(s0.altFirst); setAltTypeId(s0.altTypeId);
+      setAltDuration(s0.altDuration); setAltRes(s0.altRes); setAltState(s0.altState); setAltPrice(s0.altPrice); setPrice(s0.price); setBilling(s0.billing); setSubId(s0.subId);
+    }
+    setPriceOpen(false);
+  }
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -147,6 +169,10 @@ export default function PlanForm({ companyId, actor, settings, types, team, cust
   }
 
   function pickType(id: string) {
+    if (cleaning && id !== typeId) {
+      setCalcRes(null);
+      if (hasCalc(id)) { takeSnap({ calcRes: null }); setPriceOpen(true); }
+    }
     setTypeId(id);
     const ty = types.find((x) => x.id === id);
     if (ty && !editing) setDuration(ty.default_duration_min);
@@ -191,6 +217,107 @@ export default function PlanForm({ companyId, actor, settings, types, team, cust
   const timeOpts = TIMES.map((m) => ({ value: String(m), label: timeLabel(m) }));
   const durOpts = Array.from(new Set([...DURATIONS, duration])).sort((a, b) => a - b).map((m) => ({ value: String(m), label: durationLabel(m) }));
   const canAdd = catalog.filter((c) => !services.some((s) => s.item_id === c.id));
+
+  // Bloques que se usan en el formulario (HVAC) o dentro de la ventana de precio (Limpieza)
+  const priceInput = (
+    <div className="relative">
+      <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400">$</span>
+      <input id="p-price" inputMode="decimal" value={price} onChange={(e) => { setPrice(e.target.value.replace(/[^\d.]/g, "")); setPriceTouched(true); }} placeholder="0.00" className={`${inputClass} pl-7`} />
+    </div>
+  );
+  const servicesBlock = (<>
+            {services.length > 0 && (
+              <ul className="mb-2.5 divide-y divide-slate-100 rounded-xl border border-slate-200">
+                {services.map((s) => (
+                  <li key={s.item_id} className="flex items-center gap-2 px-3 py-2">
+                    <span className="min-w-0 flex-1 truncate text-[14px] text-[#0b1f3a]">{s.name}</span>
+                    <input inputMode="decimal" aria-label={t("qtyOf", { name: s.name })} value={String(s.qty)} onChange={(e) => { const q = Number(e.target.value.replace(/[^\d.]/g, "")); setServices((l) => l.map((x) => (x.item_id === s.item_id ? { ...x, qty: q || 0 } : x))); }}
+                      onBlur={() => setServices((l) => l.map((x) => (x.item_id === s.item_id && !(x.qty > 0) ? { ...x, qty: 1 } : x)))} className="w-14 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-center text-[13.5px] focus:border-[#0f766e] focus:bg-white focus:outline-none" />
+                    <button type="button" aria-label={t("removeX", { name: s.name })} onClick={() => setServices((l) => l.filter((x) => x.item_id !== s.item_id))} className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-[#fff1f2] hover:text-[#be123c]">
+                      <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M5.5 5.5l9 9M14.5 5.5l-9 9" /></svg>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {catalog.length === 0 ? (services.length === 0 && <p className="pt-2 text-[13.5px] text-slate-500">{t("noCatalog")}</p>)
+              : canAdd.length > 0 && <SelectMenu value="" ariaLabel={t("addService")} placeholder={t("addServicePh")} options={canAdd.slice(0, 300).map((c) => ({ value: c.id, label: c.price != null ? `${c.name} · ${usd(Number(c.price))}` : c.name }))} onChange={addService} />}
+  </>);
+  const billingBlock = (<>
+            <div className="grid gap-2">
+              {BILLING.map((b) => (
+                <label key={b.value} className={`flex cursor-pointer items-start gap-3 rounded-xl border px-3.5 py-3 transition-all ${billing === b.value ? "border-[#0f766e] bg-[#f3fbf8]" : "border-slate-200 hover:border-slate-300"}`}>
+                  <input type="radio" name="billing" checked={billing === b.value} onChange={() => setBilling(b.value)} className="mt-0.5 h-4 w-4 accent-[#0f766e]" />
+                  <span className="min-w-0"><span className="block text-[14px] font-semibold text-[#0b1f3a]">{b.label}</span><span className="block text-[12.5px] text-slate-500">{b.hint}</span></span>
+                </label>
+              ))}
+            </div>
+            {billing === "subscription" && (
+              <div className="mt-2.5 animate-[bp-fade_0.2s_ease-out]">
+                {!customerId ? <p className="text-[13px] text-slate-500">{t("customerFirst")}</p>
+                  : subs.length === 0 ? <p className="rounded-xl border border-[#fcd38d] bg-[#fffbf3] px-3.5 py-2.5 text-[13px] text-[#92400e]">{t("noSub", { name: customer?.display_name ?? t("thisCustomer") })}</p>
+                  : <SelectMenu value={subId} ariaLabel={t("subscription")} placeholder={t("chooseSub")} options={subs.map((s) => ({ value: s.id, label: `${s.number}${s.profile_name ? ` · ${s.profile_name}` : ""}` }))} onChange={setSubId} />}
+              </div>
+            )}
+  </>);
+  const altBlock = (<>
+              <button type="button" onClick={() => setAltOn(!altOn)} aria-pressed={altOn} className="flex w-full items-center gap-3 text-left">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#f3fbf8] text-[#0f766e] ring-1 ring-[#cfeae2]">
+                  <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3l2.3 4.7 5.2.8-3.8 3.6.9 5.2L12 14.9l-4.6 2.4.9-5.2L4.5 8.5l5.2-.8z" /></svg>
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[15px] font-bold text-[#0b1f3a]">{t("altTitle")}</span>
+                  <span className="block text-[12.5px] text-slate-500">{t("altHint")}</span>
+                </span>
+                <span className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${altOn ? "bg-[#0f766e]" : "bg-slate-300"}`}><span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${altOn ? "left-[18px]" : "left-0.5"}`} /></span>
+              </button>
+              {altOn && (
+                <div className="mt-4 space-y-4 animate-[bp-fade_0.2s_ease-out]">
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <p className="mb-1.5 text-[13px] font-semibold text-slate-700">{t("altEvery")}</p>
+                      <SelectMenu value={String(altN)} ariaLabel={t("altEvery")} onChange={setAltEvery}
+                        options={Array.from({ length: 11 }, (_, i) => i + 2).map((n) => ({ value: String(n), label: t("altEveryN", { n }) }))} />
+                    </div>
+                    <div>
+                      <p className="mb-1.5 text-[13px] font-semibold text-slate-700">{t("altType")}</p>
+                      <SelectMenu value={altTypeId} ariaLabel={t("altType")} placeholder={t("chooseType")}
+                        options={activeTypes.filter((x) => x.id !== typeId || x.id === altTypeId).map((x) => ({ value: x.id, label: x.name }))} onChange={pickAltType} />
+                    </div>
+                  </div>
+                  <label className="flex cursor-pointer items-start gap-2.5 text-[14px] text-slate-700">
+                    <input type="checkbox" checked={altFirst} onChange={(e) => setAltFirst(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[#0f766e]" />
+                    {t("altFirst")}
+                  </label>
+                  {altTypeId && (
+                    <div className="max-w-[260px]">
+                      <p className="mb-1.5 text-[13px] font-semibold text-slate-700">{t("duration")}</p>
+                      <SelectMenu value={String(altDuration ?? duration)} ariaLabel={t("duration")}
+                        options={Array.from(new Set([...DURATIONS, altDuration ?? duration])).sort((a, b) => a - b).map((m) => ({ value: String(m), label: durationLabel(m) }))} onChange={(v) => setAltDuration(Number(v))} />
+                    </div>
+                  )}
+                  <p className="rounded-xl bg-slate-50 px-3.5 py-2.5 text-[13px] text-slate-600">
+                    {altTypeName ? t("altExample", { type: altTypeName, n: altN, first: altFirst ? t("altExFirst") : t("altExLast", { n: altN }) }) : t("altPick")}
+                  </p>
+                  {altTypeId && (
+                    <div className="rounded-2xl border border-[#cfeae2] bg-[#f6fbf9] p-4">
+                      <JobCleaningPrice key={altTypeId} companyId={companyId} typeName={altTypeName} onChange={setAltRes} fixedFreq={calcFreq} prices={cleanPrices} embedded
+                        initial={altState} onState={setAltState}
+                        title={t("altPrice", { type: altTypeName })} note={t("altPriceNote")} />
+                    </div>
+                  )}
+                  {altTypeId && !altRes && (
+                    <div className="max-w-[220px]">
+                      <p className="mb-1.5 text-[13px] font-semibold text-slate-700">{t("altPriceManual")}</p>
+                      <div className="relative">
+                        <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400">$</span>
+                        <input inputMode="decimal" value={altPrice} onChange={(e) => setAltPrice(e.target.value.replace(/[^\d.]/g, ""))} placeholder="0.00" className={`${inputClass} pl-7`} />
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+  </>);
 
   return (
     <form onSubmit={submit} noValidate autoComplete="off" className="flex min-h-[calc(100vh-4rem)] min-w-0 flex-col overflow-x-hidden bg-white">
@@ -307,118 +434,51 @@ export default function PlanForm({ companyId, actor, settings, types, team, cust
       <div className="px-5 py-7 sm:px-8">
         <div className="grid max-w-[1000px] grid-cols-[minmax(0,1fr)] gap-6">
           <SectionTitle>{cleaning ? t("priceBill") : t("servBill")}</SectionTitle>
-          {cleaning && (
-            <JobCleaningPrice companyId={companyId} typeName={typeName} onChange={setCalcRes} fixedFreq={calcFreq}
-              initial={(initial?.calc as CalcState | null | undefined) ?? null} onState={setCalcState} title={t("visitPrice")} note={t("visitPriceNote")} />
-          )}
-          {cleaning && (
-            <div className="max-w-[640px] rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 lg:ml-[12rem]">
-              <button type="button" onClick={() => setAltOn(!altOn)} aria-pressed={altOn} className="flex w-full items-center gap-3 text-left">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#f3fbf8] text-[#0f766e] ring-1 ring-[#cfeae2]">
-                  <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3l2.3 4.7 5.2.8-3.8 3.6.9 5.2L12 14.9l-4.6 2.4.9-5.2L4.5 8.5l5.2-.8z" /></svg>
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-[15px] font-bold text-[#0b1f3a]">{t("altTitle")}</span>
-                  <span className="block text-[12.5px] text-slate-500">{t("altHint")}</span>
-                </span>
-                <span className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${altOn ? "bg-[#0f766e]" : "bg-slate-300"}`}><span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${altOn ? "left-[18px]" : "left-0.5"}`} /></span>
-              </button>
-              {altOn && (
-                <div className="mt-4 space-y-4 animate-[bp-fade_0.2s_ease-out]">
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <div>
-                      <p className="mb-1.5 text-[13px] font-semibold text-slate-700">{t("altEvery")}</p>
-                      <SelectMenu value={String(altN)} ariaLabel={t("altEvery")} onChange={setAltEvery}
-                        options={Array.from({ length: 11 }, (_, i) => i + 2).map((n) => ({ value: String(n), label: t("altEveryN", { n }) }))} />
-                    </div>
-                    <div>
-                      <p className="mb-1.5 text-[13px] font-semibold text-slate-700">{t("altType")}</p>
-                      <SelectMenu value={altTypeId} ariaLabel={t("altType")} placeholder={t("chooseType")}
-                        options={activeTypes.filter((x) => x.id !== typeId || x.id === altTypeId).map((x) => ({ value: x.id, label: x.name }))} onChange={pickAltType} />
-                    </div>
+          {cleaning ? (
+            <>
+              {/* Paso 7.3b: en el formulario solo queda la tarjeta; todo el precio y cobro va en la ventana emergente */}
+              <PriceSummary total={calcRes ? calcRes.total : Number(price) > 0 ? Number(price) : null} lines={calcRes?.lines ?? []} onEdit={openPrice}
+                emptyText={typeId ? t("sumNoPrice") : t("sumPickType")}
+                extra={[altOn && altTypeName ? t("sumAlt", { type: altTypeName, n: altN, p: usd(altRes ? altRes.total : Number(altPrice) || 0) }) : "", BILLING.find((b) => b.value === billing)?.label ?? ""]} />
+              <PriceModal open={priceOpen} title={t("priceBill")} subtitle={typeName || undefined} onClose={cancelPrice} onSave={() => setPriceOpen(false)}
+                canSave={!(hasCalc(typeId) && calcState?.on && !calcRes)} saveHint={t("needSqft")}>
+                {hasCalc(typeId) && (
+                  <JobCleaningPrice companyId={companyId} typeName={typeName} onChange={setCalcRes} fixedFreq={calcFreq} prices={cleanPrices} embedded
+                    initial={calcState} onState={setCalcState} title={t("visitPrice")} note={t("visitPriceNote")} />
+                )}
+                {(!hasCalc(typeId) || calcState?.on === false) && (
+                  <div className="max-w-[240px]">
+                    <p className="mb-1.5 text-[13px] font-semibold text-slate-700">{t("price")}</p>
+                    {priceInput}
                   </div>
-                  <label className="flex cursor-pointer items-start gap-2.5 text-[14px] text-slate-700">
-                    <input type="checkbox" checked={altFirst} onChange={(e) => setAltFirst(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[#0f766e]" />
-                    {t("altFirst")}
-                  </label>
-                  {altTypeId && (
-                    <div className="max-w-[260px]">
-                      <p className="mb-1.5 text-[13px] font-semibold text-slate-700">{t("duration")}</p>
-                      <SelectMenu value={String(altDuration ?? duration)} ariaLabel={t("duration")}
-                        options={Array.from(new Set([...DURATIONS, altDuration ?? duration])).sort((a, b) => a - b).map((m) => ({ value: String(m), label: durationLabel(m) }))} onChange={(v) => setAltDuration(Number(v))} />
-                    </div>
-                  )}
-                  <p className="rounded-xl bg-slate-50 px-3.5 py-2.5 text-[13px] text-slate-600">
-                    {altTypeName ? t("altExample", { type: altTypeName, n: altN, first: altFirst ? t("altExFirst") : t("altExLast", { n: altN }) }) : t("altPick")}
-                  </p>
-                  {altTypeId && (
-                    <div className="-mx-1 [&>div]:!ml-0">
-                      <JobCleaningPrice key={altTypeId} companyId={companyId} typeName={altTypeName} onChange={setAltRes} fixedFreq={calcFreq}
-                        initial={altTypeId === initial?.alt_type_id ? ((initial?.alt_calc as CalcState | null | undefined) ?? null) : null} onState={setAltState}
-                        title={t("altPrice", { type: altTypeName })} note={t("altPriceNote")} />
-                    </div>
-                  )}
-                  {altTypeId && !altRes && (
-                    <div className="max-w-[220px]">
-                      <p className="mb-1.5 text-[13px] font-semibold text-slate-700">{t("altPriceManual")}</p>
-                      <div className="relative">
-                        <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400">$</span>
-                        <input inputMode="decimal" value={altPrice} onChange={(e) => setAltPrice(e.target.value.replace(/[^\d.]/g, ""))} placeholder="0.00" className={`${inputClass} pl-7`} />
-                      </div>
-                    </div>
-                  )}
+                )}
+                <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
+                  {altBlock}
                 </div>
-              )}
-            </div>
+                <div>
+                  <p className="mb-2 text-[13px] font-semibold text-slate-700">{t("how")}</p>
+                  {billingBlock}
+                </div>
+              </PriceModal>
+            </>
+          ) : (
+            <>
+              <FormRow label={t("services")} hint={t("servicesHint")} alignTop width="max-w-[560px]">
+                {servicesBlock}
+              </FormRow>
+              <FormRow label={t("price")} htmlFor="p-price" hint={t("priceHint")} width="max-w-[220px]">
+                {priceInput}
+              </FormRow>
+              <FormRow label={t("how")} alignTop width="max-w-[560px]">
+                {billingBlock}
+              </FormRow>
+            </>
           )}
-          {!cleaning && <FormRow label={t("services")} hint={t("servicesHint")} alignTop width="max-w-[560px]">
-            {services.length > 0 && (
-              <ul className="mb-2.5 divide-y divide-slate-100 rounded-xl border border-slate-200">
-                {services.map((s) => (
-                  <li key={s.item_id} className="flex items-center gap-2 px-3 py-2">
-                    <span className="min-w-0 flex-1 truncate text-[14px] text-[#0b1f3a]">{s.name}</span>
-                    <input inputMode="decimal" aria-label={t("qtyOf", { name: s.name })} value={String(s.qty)} onChange={(e) => { const q = Number(e.target.value.replace(/[^\d.]/g, "")); setServices((l) => l.map((x) => (x.item_id === s.item_id ? { ...x, qty: q || 0 } : x))); }}
-                      onBlur={() => setServices((l) => l.map((x) => (x.item_id === s.item_id && !(x.qty > 0) ? { ...x, qty: 1 } : x)))} className="w-14 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-center text-[13.5px] focus:border-[#0f766e] focus:bg-white focus:outline-none" />
-                    <button type="button" aria-label={t("removeX", { name: s.name })} onClick={() => setServices((l) => l.filter((x) => x.item_id !== s.item_id))} className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-[#fff1f2] hover:text-[#be123c]">
-                      <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M5.5 5.5l9 9M14.5 5.5l-9 9" /></svg>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {catalog.length === 0 ? (services.length === 0 && <p className="pt-2 text-[13.5px] text-slate-500">{t("noCatalog")}</p>)
-              : canAdd.length > 0 && <SelectMenu value="" ariaLabel={t("addService")} placeholder={t("addServicePh")} options={canAdd.slice(0, 300).map((c) => ({ value: c.id, label: c.price != null ? `${c.name} · ${usd(Number(c.price))}` : c.name }))} onChange={addService} />}
-          </FormRow>}
-          <FormRow label={t("price")} htmlFor="p-price" hint={cleaning ? t("priceHintC") : t("priceHint")} width="max-w-[220px]">
-            <div className="relative">
-              <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400">$</span>
-              <input id="p-price" inputMode="decimal" value={price} readOnly={Boolean(calcRes)} onChange={(e) => { setPrice(e.target.value.replace(/[^\d.]/g, "")); setPriceTouched(true); }} placeholder="0.00" className={`${inputClass} pl-7 ${calcRes ? "bg-[#f6fbf9] text-[#0f766e]" : ""}`} />
-            </div>
-            {calcRes && <p className="mt-1 text-[12px] text-slate-500">{t("fromCalc")}</p>}
-          </FormRow>
-          <FormRow label={t("how")} alignTop width="max-w-[560px]">
-            <div className="grid gap-2">
-              {BILLING.map((b) => (
-                <label key={b.value} className={`flex cursor-pointer items-start gap-3 rounded-xl border px-3.5 py-3 transition-all ${billing === b.value ? "border-[#0f766e] bg-[#f3fbf8]" : "border-slate-200 hover:border-slate-300"}`}>
-                  <input type="radio" name="billing" checked={billing === b.value} onChange={() => setBilling(b.value)} className="mt-0.5 h-4 w-4 accent-[#0f766e]" />
-                  <span className="min-w-0"><span className="block text-[14px] font-semibold text-[#0b1f3a]">{b.label}</span><span className="block text-[12.5px] text-slate-500">{b.hint}</span></span>
-                </label>
-              ))}
-            </div>
-            {billing === "subscription" && (
-              <div className="mt-2.5 animate-[bp-fade_0.2s_ease-out]">
-                {!customerId ? <p className="text-[13px] text-slate-500">{t("customerFirst")}</p>
-                  : subs.length === 0 ? <p className="rounded-xl border border-[#fcd38d] bg-[#fffbf3] px-3.5 py-2.5 text-[13px] text-[#92400e]">{t("noSub", { name: customer?.display_name ?? t("thisCustomer") })}</p>
-                  : <SelectMenu value={subId} ariaLabel={t("subscription")} placeholder={t("chooseSub")} options={subs.map((s) => ({ value: s.id, label: `${s.number}${s.profile_name ? ` · ${s.profile_name}` : ""}` }))} onChange={setSubId} />}
-              </div>
-            )}
-          </FormRow>
           <p className="max-w-[760px] rounded-xl bg-slate-50 px-4 py-3 text-[13px] leading-relaxed text-slate-600">
             {t("footer", { n: HORIZON_DAYS })}
           </p>
         </div>
       </div>
-
       <SaveBar saving={saving} cancelHref={closeHref} error={error} saveLabel={editing ? t("savePlan") : t("createPlan")} />
     </form>
   );

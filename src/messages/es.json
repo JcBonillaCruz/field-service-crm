@@ -2082,7 +2082,11 @@
     "altPriceNote": "Solo las visitas especiales usan este precio.",
     "altPriceManual": "Precio de la visita especial",
     "priceHintC": "Lo que cuesta cada visita regular. Con la calculadora prendida se llena sola.",
-    "fromCalc": "De la calculadora"
+    "fromCalc": "De la calculadora",
+    "sumNoPrice": "Todavía sin precio. Toca Calcular.",
+    "sumPickType": "Elige el tipo de trabajo y se abre la calculadora.",
+    "sumAlt": "★ {type} · 1 de cada {n} visitas · {p}",
+    "needSqft": "Escribe los pies cuadrados para guardar."
   },
   "jobSettings": {
     "midnight": "Medianoche",
@@ -2440,7 +2444,10 @@
     "offWarn": "{name} está de descanso ({kind}): {when}",
     "template": "Plantilla",
     "templateHint": "Llena el tipo de trabajo, la descripción, la duración, el checklist y el estimado.",
-    "tplApplied": "Plantilla \"{name}\" aplicada."
+    "tplApplied": "Plantilla \"{name}\" aplicada.",
+    "priceSub": "Precio del trabajo",
+    "priceManual": "Precio a mano: escríbelo en Estimado.",
+    "priceNeedSqft": "Escribe los pies cuadrados para guardar."
   },
   "jobDetail": {
     "steps": {
@@ -9840,5 +9847,14 @@
     "delMsg": "Se borran sus notas y fotos y no se pueden recuperar. La cotización se queda.",
     "deleted": "Revisión borrada",
     "savedToast": "Revisión guardada"
+  },
+  "priceModal": {
+    "close": "Cerrar",
+    "cancel": "Cancelar",
+    "save": "Guardar precio",
+    "price": "Precio",
+    "noPrice": "Todavía sin precio",
+    "edit": "Editar precio",
+    "calc": "Calcular"
   }
 }
