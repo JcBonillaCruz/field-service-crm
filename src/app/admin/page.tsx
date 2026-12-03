@@ -100,20 +100,31 @@ export default async function AdminHome() {
             <h2 className="flex-1 text-[15px] font-bold">{t("x.revenueTitle")}</h2>
             <span className="flex gap-4 text-[12px] text-[#5b6675]"><span><b className="text-[#0f766e]">■</b> {t("x.collectedL")}</span><span><b className="text-[#c8d6d3]">■</b> {t("x.expectedL")}</span></span>
           </div>
-          <svg viewBox="0 0 640 210" className="mt-1 h-auto w-full px-3" role="img" aria-label={t("x.revenueTitle")}>
-            {[20, 70, 120, 170].map((y) => <line key={y} x1="48" y1={y} x2="630" y2={y} stroke="#eef1f4" />)}
-            {[0, 1, 2, 3].map((i) => <text key={i} x="4" y={174 - i * 50} fontSize="10" fill="#6b7583">${Math.round((maxBar * i) / 3)}</text>)}
-            {months.map((m, i) => {
-              const x = 76 + i * 92, h = (collected[i] / maxBar) * 150, h2 = (expected[i] / maxBar) * 150;
-              return (
-                <g key={i}>
-                  {h2 > 0 && <rect x={x + 12} y={170 - h2} width="34" height={h2} rx="6" fill="#dbe6e3"><title>{`${t("x.expectedL")}: ${usd0(expected[i])}`}</title></rect>}
-                  {h > 0 && <rect x={x} y={170 - h} width="34" height={h} rx="6" fill="#0f766e"><title>{`${t("x.collectedL")}: ${usd0(collected[i])}`}</title></rect>}
-                  <text x={x + 23} y="196" fontSize="11" fill={i === 4 ? "#0b1f3a" : "#5b6675"} fontWeight={i === 4 ? 700 : 400} textAnchor="middle">{mLabel(m)}</text>
-                </g>
-              );
-            })}
-          </svg>
+          {/* Paso 6.29: gráfica con texto de tamaño normal (antes el SVG agrandaba los números) */}
+          <div className="flex gap-3 px-5 pb-4 pt-3">
+            <div className="flex h-[210px] flex-col justify-between pb-6 text-right text-[11px] tabular-nums text-[#6b7583]">
+              {[3, 2, 1, 0].map((i) => <span key={i}>{usd0(Math.round((maxBar * i) / 3))}</span>)}
+            </div>
+            <div className="relative flex h-[210px] flex-1 items-end gap-2">
+              <div className="pointer-events-none absolute inset-x-0 bottom-6 top-0 flex flex-col justify-between">
+                {[0, 1, 2, 3].map((i) => <span key={i} className="border-t border-[#eef1f4]" />)}
+              </div>
+              {months.map((m, i) => (
+                <div key={i} className="group relative flex h-full flex-1 flex-col items-center justify-end">
+                  <div className="flex h-[calc(100%-24px)] w-full max-w-[64px] items-end justify-center gap-1">
+                    <div className="w-1/2 max-w-[26px] rounded-t-md bg-[#0f766e] transition-all" style={{ height: `${(collected[i] / maxBar) * 100}%` }} title={`${t("x.collectedL")}: ${usd0(collected[i])}`} />
+                    {expected[i] > 0 && <div className="w-1/2 max-w-[26px] rounded-t-md bg-[#dbe6e3]" style={{ height: `${(expected[i] / maxBar) * 100}%` }} title={`${t("x.expectedL")}: ${usd0(expected[i])}`} />}
+                  </div>
+                  <span className={`mt-2 h-4 text-[12px] ${i === 4 ? "font-bold text-[#0b1f3a]" : "text-[#5b6675]"}`}>{mLabel(m)}</span>
+                  {(collected[i] > 0 || expected[i] > 0) && (
+                    <span className="pointer-events-none absolute -top-1 z-10 hidden whitespace-nowrap rounded-lg border border-[#cfe9e2] bg-white px-2 py-1 text-[11.5px] shadow-sm group-hover:block">
+                      {usd0(collected[i])}{expected[i] > 0 ? ` · ${t("x.expectedL")} ${usd0(expected[i])}` : ""}
+                    </span>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
         </Card>
         <Card title={t("x.byStatus")}>
           <div className="flex flex-wrap items-center gap-5 p-5">

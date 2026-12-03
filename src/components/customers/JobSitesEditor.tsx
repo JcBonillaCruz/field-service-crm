@@ -6,6 +6,8 @@ import { cleanPostal, countryName, postalPlaceholder, subdivisions } from "@/lib
 import { CountrySelect, StateSelect } from "@/components/customers/CountrySelect";
 import { useNoFill } from "@/components/customers/noFill";
 import { inputClass } from "@/components/customers/ui";
+import StreetAutocomplete from "@/components/customers/StreetAutocomplete";
+import { fillFromPlace } from "@/lib/places";
 import { confirmDelete } from "@/lib/confirm";
 import RowActions from "@/components/ui/RowActions";
 import { useTranslations } from "next-intl";
@@ -72,7 +74,11 @@ export default function JobSitesEditor({ sites, onChange, defaultCountry = "US",
                 </div>
                 <div className="sm:col-span-3 xl:col-span-3">
                   <label className={lab} htmlFor={`js-${i}-street`}>{t("street")}</label>
-                  <input id={`js-${i}-street`} value={s.street} onChange={(e) => set(i, { street: e.target.value })} {...noFill(`js${i}b`)} placeholder="1200 Elm St" className={small} />
+                  {/* Paso 6.29: sugerencias de Google también en Job Sites (igual que en Address) */}
+                  <StreetAutocomplete id={`js-${i}-street`} value={s.street} country={s.country || defaultCountry}
+                    onChange={(street) => set(i, { street })}
+                    onPick={(p) => onChange(sites.map((x, j) => (j === i ? fillFromPlace(x, p) : x)))}
+                    inputProps={noFill(`js${i}b`)} placeholder="1200 Elm St" className={small} />
                 </div>
                 <div className="sm:col-span-2 xl:col-span-1">
                   <label className={lab} htmlFor={`js-${i}-unit`}>{t("unit")}</label>
