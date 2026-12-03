@@ -17,6 +17,8 @@ import SelectMenu from "@/components/ui/SelectMenu";
 // =====================================================================
 export type JobPriceLine = { kind: "service"; name: string; description: string; quantity: number; rate: number; discount: number; discount_type: "percent" | "flat"; amount: number };
 type Coupon = { code: string; name: string | null; discount_type: string; discount_value: number };
+// Lo que la persona escribió en la calculadora (se guarda en el plan recurrente para poder editarlo después)
+export type CalcState = { on: boolean; sqft: string; beds: string; baths: string; picked: string[]; useDisc: boolean; coupon: Coupon | null };
 
 const money = (v: number) => `$${v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const r2 = (v: number) => Math.round(v * 100) / 100;
@@ -36,22 +38,27 @@ export function serviceForType(typeName: string, p: CleaningPrices): string | nu
   return rules.find(([, re]) => re.test(n))?.[0] ?? null;
 }
 
-export default function JobCleaningPrice({ companyId, typeName, onChange }: {
+// Paso 7.3: en Limpiezas recurrentes la frecuencia la pone el plan (fixedFreq), se puede abrir con lo guardado (initial)
+// y avisa lo escrito (onState) para guardarlo con el plan.
+export default function JobCleaningPrice({ companyId, typeName, onChange, fixedFreq, initial, onState, title, note }: {
   companyId: string; typeName: string;
   onChange: (v: { total: number; lines: JobPriceLine[] } | null) => void;
+  fixedFreq?: Freq; initial?: CalcState | null; onState?: (s: CalcState) => void; title?: string; note?: string;
 }) {
   const t = useTranslations("cleanCalc");
   const nameOf = useServiceName();
   const [prices, setPrices] = useState<CleaningPrices | null>(null);
-  const [on, setOn] = useState(true);
-  const [sqft, setSqft] = useState("");
-  const [beds, setBeds] = useState("3");
-  const [baths, setBaths] = useState("2");
-  const [picked, setPicked] = useState<string[]>([]);
-  const [freq, setFreq] = useState<Freq>("once");
-  const [useDisc, setUseDisc] = useState(true);
+  const [on, setOn] = useState(initial?.on ?? true);
+  const [sqft, setSqft] = useState(initial?.sqft ?? "");
+  const [beds, setBeds] = useState(initial?.beds ?? "3");
+  const [baths, setBaths] = useState(initial?.baths ?? "2");
+  const [picked, setPicked] = useState<string[]>(initial?.picked ?? []);
+  const [ownFreq, setFreq] = useState<Freq>("once");
+  const freq: Freq = fixedFreq ?? ownFreq;
+  const [useDisc, setUseDisc] = useState(initial?.useDisc ?? true);
   const [code, setCode] = useState("");
-  const [coupon, setCoupon] = useState<Coupon | null>(null);
+  const [coupon, setCoupon] = useState<Coupon | null>(initial?.coupon ?? null);
+  useEffect(() => { onState?.({ on, sqft, beds, baths, picked, useDisc, coupon }); }, [on, sqft, beds, baths, picked, useDisc, coupon]); // eslint-disable-line react-hooks/exhaustive-deps
   const [codeMsg, setCodeMsg] = useState("");
   const [checking, setChecking] = useState(false);
 
@@ -134,7 +141,7 @@ export default function JobCleaningPrice({ companyId, typeName, onChange }: {
           <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="4" y="2.5" width="16" height="19" rx="2.5" /><path d="M8 6.5h8M8 11h.01M12 11h.01M16 11h.01M8 14.5h.01M12 14.5h.01M16 14.5h.01M8 18h.01M12 18h4" /></svg>
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-[15px] font-bold text-[#0b1f3a]">{t("jobTitle")}</p>
+          <p className="text-[15px] font-bold text-[#0b1f3a]">{title ?? t("jobTitle")}</p>
           <p className="truncate text-[12.5px] text-slate-500">{nameOf(prices, svc)} · {calc.rate.method === "sqft" ? t("perSqft", { p: `$${calc.rate.sqft}` }) : t("method.rooms")}</p>
         </div>
         <button type="button" onClick={() => setOn(!on)} aria-pressed={on}
@@ -181,8 +188,12 @@ export default function JobCleaningPrice({ companyId, typeName, onChange }: {
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
             <p className="mb-1.5 text-[13px] font-semibold text-slate-700">{t("frequency")}</p>
+            {fixedFreq ? (
+              <span className="flex h-10 items-center rounded-lg border border-slate-200 bg-white px-3 text-[14.5px] text-[#0b1f3a]">{t(`freq.${fixedFreq}`)}{fixedFreq !== "once" ? ` · −${prices.freq[fixedFreq] || 0}%` : ""}</span>
+            ) : (
             <SelectMenu value={freq} onChange={(v) => setFreq(v as Freq)} ariaLabel={t("frequency")}
               options={(["once", "weekly", "biweekly", "monthly"] as Freq[]).map((f) => ({ value: f, label: f === "once" ? t(`freq.${f}`) : `${t(`freq.${f}`)} · −${prices.freq[f as Exclude<Freq, "once">] || 0}%` }))} />
+            )}
             {freq !== "once" && (
               <button type="button" onClick={() => setUseDisc(!useDisc)} aria-pressed={useDisc}
                 className="mt-2 flex items-center gap-2 text-[13px] font-semibold text-slate-600">
@@ -218,7 +229,7 @@ export default function JobCleaningPrice({ companyId, typeName, onChange }: {
           {calc.cpOff > 0 && <div className="flex justify-between gap-3 text-[#e11d48]"><span>{t("codeLine", { c: coupon!.code })}</span><span className="tabular-nums">−{money(calc.cpOff)}</span></div>}
           <div className="flex justify-between border-t border-slate-100 pt-2 text-[16.5px] font-bold text-[#0b1f3a]"><span>{t("total")}</span><span className="tabular-nums">{money(calc.total)}</span></div>
           {calc.needsSqft && <p className="text-[12.5px] font-medium text-[#b45309]">{t("needSqft")}</p>}
-          <p className="text-[12px] text-slate-500">{t("jobNote")}</p>
+          <p className="text-[12px] text-slate-500">{note ?? t("jobNote")}</p>
         </div>
       </div>}
     </div>

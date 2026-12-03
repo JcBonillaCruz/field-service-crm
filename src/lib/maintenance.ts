@@ -18,20 +18,26 @@ export type Plan = {
   freq_kind: FreqKind; every_n: number; season_months: number[]; start_date: string; start_min: number; duration_min: number; arrival_window_min: number;
   tech_ids: string[]; skip_closed_days: boolean; end_kind: "never" | "count" | "date"; end_count: number | null; end_date: string | null;
   billing: PlanBilling; subscription_id: string | null; status: PlanStatus; last_error: string | null; created_by_name: string | null; created_at: string;
+  // Paso 7.3 · Limpiezas recurrentes: precio por renglones (calculadora) y visita especial cada N visitas
+  lines?: PlanLine[]; calc?: Record<string, unknown> | null;
+  alt_every?: number | null; alt_offset?: number; alt_type_id?: string | null; alt_price?: number; alt_lines?: PlanLine[]; alt_calc?: Record<string, unknown> | null; alt_duration_min?: number | null;
   // Cuentas que entrega maintenance_plans_list
   type_name?: string | null; type_color?: string | null; site?: SiteAddress; subscription_number?: string | null;
   visits_total?: number; visits_done?: number; visits_upcoming?: number; next_visit?: string | null; next_due?: string | null;
 };
-export type PlanJob = { job_id: string; number: string; status: string; cancelled: boolean; starts_at: string | null; techs: string[]; due_date: string | null };
+export type PlanLine = { kind: "service"; name: string; description: string; quantity: number; rate: number; discount: number; discount_type: "percent" | "flat"; amount: number };
+export type PlanJob = { job_id: string; number: string; status: string; cancelled: boolean; starts_at: string | null; techs: string[]; due_date: string | null;
+  special?: boolean; skipped?: boolean; moved?: boolean; type_name?: string | null; total?: number | null };
 
 export const HORIZON_DAYS = 60; // con cuánta anticipación se crean las visitas
 export const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 // Cada cuánto: las opciones del formulario y cómo se guardan
-export type FreqPreset = "weekly" | "biweekly" | "monthly" | "n_months" | "seasonal" | "n_days";
+export type FreqPreset = "weekly" | "biweekly" | "four_weeks" | "monthly" | "n_months" | "seasonal" | "n_days";
 export const FREQ_PRESETS: { value: FreqPreset; label: string }[] = [
   { value: "weekly", label: "Every week" },
   { value: "biweekly", label: "Every 2 weeks" },
+  { value: "four_weeks", label: "Every 4 weeks" },
   { value: "monthly", label: "Every month" },
   { value: "n_months", label: "Every few months" },
   { value: "seasonal", label: "By season (pick the months)" },
@@ -40,11 +46,18 @@ export const FREQ_PRESETS: { value: FreqPreset; label: string }[] = [
 export function presetOf(p: Pick<Plan, "freq_kind" | "every_n">): FreqPreset {
   if (p.freq_kind === "seasonal") return "seasonal";
   if (p.freq_kind === "months") return p.every_n === 1 ? "monthly" : "n_months";
-  return p.every_n === 7 ? "weekly" : p.every_n === 14 ? "biweekly" : "n_days";
+  return p.every_n === 7 ? "weekly" : p.every_n === 14 ? "biweekly" : p.every_n === 28 ? "four_weeks" : "n_days";
+}
+// Limpieza: solo las frecuencias que usa una limpieza de casa u oficina
+export const CLEANING_PRESETS: FreqPreset[] = ["weekly", "biweekly", "four_weeks", "monthly", "n_days"];
+// Frecuencia del plan → descuento de la calculadora de limpieza (cada 4 semanas usa el mensual)
+export function cleaningFreq(preset: FreqPreset): "once" | "weekly" | "biweekly" | "monthly" {
+  return preset === "weekly" ? "weekly" : preset === "biweekly" ? "biweekly" : preset === "four_weeks" || preset === "monthly" ? "monthly" : "once";
 }
 export function freqFromPreset(preset: FreqPreset, n: number): { freq_kind: FreqKind; every_n: number } {
   if (preset === "weekly") return { freq_kind: "days", every_n: 7 };
   if (preset === "biweekly") return { freq_kind: "days", every_n: 14 };
+  if (preset === "four_weeks") return { freq_kind: "days", every_n: 28 };
   if (preset === "monthly") return { freq_kind: "months", every_n: 1 };
   if (preset === "n_months") return { freq_kind: "months", every_n: Math.max(2, n) };
   if (preset === "seasonal") return { freq_kind: "seasonal", every_n: 1 };
@@ -53,7 +66,7 @@ export function freqFromPreset(preset: FreqPreset, n: number): { freq_kind: Freq
 export function freqLabel(p: Pick<Plan, "freq_kind" | "every_n" | "season_months">): string {
   if (p.freq_kind === "seasonal") return (p.season_months ?? []).length ? `Each ${[...p.season_months].sort((a, b) => a - b).map((m) => MONTHS[m - 1]).join(" & ")}` : "By season";
   if (p.freq_kind === "months") return p.every_n === 1 ? "Every month" : p.every_n === 12 ? "Every year" : `Every ${p.every_n} months`;
-  return p.every_n === 7 ? "Every week" : p.every_n === 14 ? "Every 2 weeks" : p.every_n === 1 ? "Every day" : `Every ${p.every_n} days`;
+  return p.every_n === 7 ? "Every week" : p.every_n === 14 ? "Every 2 weeks" : p.every_n === 28 ? "Every 4 weeks" : p.every_n === 1 ? "Every day" : `Every ${p.every_n} days`;
 }
 
 export const BILLING: { value: PlanBilling; label: string; hint: string }[] = [
@@ -94,7 +107,7 @@ export function planError(e: { message?: string; hint?: string; code?: string } 
 export async function loadPlans(sb: SupabaseClient, companyId: string): Promise<{ plans: Plan[]; needsSql: boolean }> {
   const { data, error } = await sb.rpc("maintenance_plans_list", { p_company: companyId });
   if (error) return { plans: [], needsSql: !`${error.message}`.includes("NO_ACCESS") };
-  return { plans: ((data ?? []) as Plan[]).map((p) => ({ ...p, price: Number(p.price) || 0, services: Array.isArray(p.services) ? p.services : [], season_months: p.season_months ?? [], tech_ids: p.tech_ids ?? [] })), needsSql: false };
+  return { plans: ((data ?? []) as Plan[]).map((p) => ({ ...p, price: Number(p.price) || 0, alt_price: Number(p.alt_price) || 0, lines: Array.isArray(p.lines) ? p.lines : [], alt_lines: Array.isArray(p.alt_lines) ? p.alt_lines : [], services: Array.isArray(p.services) ? p.services : [], season_months: p.season_months ?? [], tech_ids: p.tech_ids ?? [] })), needsSql: false };
 }
 
 // Trabajos que salieron de un plan (para la etiqueta "Plan" en Operations y Schedule). Sin el SQL nuevo: vacío.

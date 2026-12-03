@@ -3,6 +3,16 @@
 import { useTranslations } from "next-intl";
 import { BILLING, FREQ_PRESETS, Plan } from "@/lib/maintenance";
 import { useJobsTx } from "@/i18n/useJobsTx";
+import { useCompanyModule } from "@/components/AppShell";
+
+// Paso 7.3 · Textos de "plans": en Limpieza usa la versión "…C" de la llave si existe ("Limpiezas recurrentes")
+export function usePlansT() {
+  const t0 = useTranslations("plans");
+  const cleaning = useCompanyModule() === "cleaning";
+  const pick = (k: string) => (cleaning && t0.has(`${k}C` as never) ? `${k}C` : k);
+  const t = ((k: string, v?: never) => t0(pick(k) as never, v)) as unknown as typeof t0;
+  return Object.assign(t, { rich: ((k: string, v?: never) => t0.rich(pick(k) as never, v)) as typeof t0.rich, has: t0.has, raw: t0.raw, markup: t0.markup });
+}
 
 // =====================================================================
 // Paso 6.2a — textos de Maintenance plans (lib/maintenance.ts) en el idioma de la persona
@@ -25,7 +35,7 @@ export function usePlanTx() {
     freqLabel: (p: Pick<Plan, "freq_kind" | "every_n" | "season_months">): string => {
       if (p.freq_kind === "seasonal") return (p.season_months ?? []).length ? t("each", { m: [...p.season_months].sort((a, b) => a - b).map((m) => months[m - 1]).join(t("and")) }) : t("bySeason");
       if (p.freq_kind === "months") return p.every_n === 1 ? t("everyMonth") : p.every_n === 12 ? t("everyYear") : t("everyNMonths", { n: p.every_n });
-      return p.every_n === 7 ? t("everyWeek") : p.every_n === 14 ? t("every2Weeks") : p.every_n === 1 ? t("everyDay") : t("everyNDays", { n: p.every_n });
+      return p.every_n === 7 ? t("everyWeek") : p.every_n === 14 ? t("every2Weeks") : p.every_n === 28 ? t("every4Weeks") : p.every_n === 1 ? t("everyDay") : t("everyNDays", { n: p.every_n });
     },
     billingLabel: (p: Pick<Plan, "billing" | "subscription_number">) =>
       p.billing === "subscription" ? t("subscription", { n: p.subscription_number ?? "" }).trim() : p.billing === "included" ? t("included") : t("billedEach"),
@@ -41,6 +51,8 @@ export function usePlanTx() {
       if (!e) return "";
       const m = `${e.message ?? ""} ${e.hint ?? ""}`;
       if (m.includes("maintenance_") && (m.includes("does not exist") || m.includes("Could not find"))) return "Run paso-5.11-maintenance-plans.sql in Supabase first.";
+      if (m.includes("haven't started")) return t("hints.started");
+      if (m.includes("hasn't passed")) return t("hints.past");
       if ((m.includes("BAD_PLAN") || m.includes("NOT_FOUND")) && e.hint && jt.locale === "en") return e.hint;
       if (m.includes("NO_ACCESS")) return t("noAccess");
       return t("generic");

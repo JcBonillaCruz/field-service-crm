@@ -1813,7 +1813,8 @@
       "monthly": "Every month",
       "n_months": "Every few months",
       "seasonal": "By season (pick the months)",
-      "n_days": "Custom (every N days)"
+      "n_days": "Custom (every N days)",
+      "four_weeks": "Every 4 weeks"
     },
     "bill": {
       "per_visit": {
@@ -1853,7 +1854,12 @@
     "endsOn": "Ends {d}",
     "noEnd": "No end date",
     "noAccess": "You don't have permission to do this.",
-    "generic": "Something went wrong. Try again."
+    "generic": "Something went wrong. Try again.",
+    "every4Weeks": "Every 4 weeks",
+    "hints": {
+      "started": "Only visits that haven't started can be skipped or moved.",
+      "past": "Choose a day and time that hasn't passed."
+    }
   },
   "plans": {
     "pausedMsg": "Paused. ",
@@ -1941,7 +1947,30 @@
     "afterThese": "After these, the next one is for {d}.",
     "history": "History",
     "nDone": "{n} done",
-    "noneDone": "No visits done yet."
+    "noneDone": "No visits done yet.",
+    "titleC": "Recurring cleanings",
+    "introC": "Cleanings that repeat: weekly, every 2 weeks, every 4 weeks or monthly. Save it once and BrightPro books the visits by itself.",
+    "newPlanC": "New cleaning",
+    "noneC": "No recurring cleanings yet",
+    "noneHintC": "Create one for a customer (for example a regular cleaning every 2 weeks with a Deep cleaning every 4 visits). The visits show up on the Schedule on their own, {n} days ahead.",
+    "createFirstC": "Create the first one",
+    "newAriaC": "New recurring cleaning",
+    "savedNoteC": "Saved. Its visits are on the Schedule.",
+    "skip": "Skip",
+    "skipped": "Skipped",
+    "skipQ": "Skip the visit of {d}?",
+    "skipMsg": "Only this visit is cancelled. The next visits stay on the same days, and it doesn't count as a visit of the plan.",
+    "skippedNote": "Visit skipped. The other visits didn't change.",
+    "move": "Move",
+    "moved": "Moved",
+    "moveTo": "New day",
+    "moveSave": "Move visit",
+    "moveHint": "Same time and length. The next visits stay on their days.",
+    "movedNote": "Visit moved. The other visits didn't change.",
+    "special": "Special",
+    "altRowL": "Special visit",
+    "altRow": "{type} · 1 of every {n} visits · {p}",
+    "priceLines": "Each visit"
   },
   "planForm": {
     "suggested": "{type} · {freq}",
@@ -2032,7 +2061,33 @@
     "noSub": "{name} has no subscription yet. Create it in Finances → Subscriptions, then come back and pick it here.",
     "subscription": "Subscription",
     "chooseSub": "Choose the subscription",
-    "footer": "BrightPro creates the visits of the next {n} days by itself and adds the following ones every morning. Each visit is a normal job: you can move it, reassign it or cancel it without affecting the rest of the plan."
+    "footer": "BrightPro creates the visits of the next {n} days by itself and adds the following ones every morning. Each visit is a normal job: you can move it, reassign it or cancel it without affecting the rest of the plan.",
+    "cleaning": "Cleaning",
+    "f4Weeks": "every 4 weeks",
+    "eAltType": "Choose the type of the special visit, or turn it off.",
+    "editTitleC": "Edit recurring cleaning",
+    "newTitleC": "New recurring cleaning",
+    "typeHintC": "The cleaning service for each visit (Regular, Deep…). It also picks the prices in the calculator.",
+    "namePhC": "e.g. Regular cleaning · every 2 weeks",
+    "techNotesPhC": "Gate or door code, pets, where to park, rooms to skip… (optional)",
+    "priceBill": "Price and billing",
+    "visitPrice": "Price of each visit",
+    "visitPriceNote": "Every visit is created with these lines, and they go to its invoice. The frequency discount is optional.",
+    "altTitle": "Special visit",
+    "altHint": "For example: one Deep cleaning every 4 visits, the rest regular.",
+    "altEvery": "How often",
+    "altEveryN": "1 of every {n} visits",
+    "altType": "Type of cleaning",
+    "altFirst": "The first visit is the special one",
+    "altExample": "{type} on {first}, then every {n} visits. The other visits are the regular service.",
+    "altExFirst": "the first visit",
+    "altExLast": "visit {n}",
+    "altPick": "Choose the type of cleaning for the special visit.",
+    "altPrice": "Price · {type}",
+    "altPriceNote": "Only the special visits use this price.",
+    "altPriceManual": "Price of the special visit",
+    "priceHintC": "What each regular visit costs. With the calculator on, it fills in by itself.",
+    "fromCalc": "From the calculator"
   },
   "jobSettings": {
     "midnight": "Midnight",
