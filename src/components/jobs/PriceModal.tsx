@@ -39,15 +39,20 @@ export function PriceModal({ open, title, subtitle, onClose, onSave, canSave = t
           </div>
           <button type="button" onClick={onClose} aria-label={t("close")} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-500 transition-transform hover:rotate-90 hover:bg-red-50 hover:text-red-600">✕</button>
         </div>
+        {/* Aviso de lo que falta para guardar: arriba, a la vista */}
+        {saveHint && !canSave && (
+          <p role="status" className="flex items-center gap-2 border-b border-[#fde7c7] bg-[#fffaf1] px-5 py-2 text-[12.5px] font-medium text-[#b45309]">
+            <svg viewBox="0 0 20 20" className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><circle cx="10" cy="10" r="7.5" /><path d="M10 6.5v4M10 13.5h.01" /></svg>
+            {saveHint}
+          </p>
+        )}
         {/* Enter dentro de la ventana no debe mandar el formulario de atrás */}
         <div className="flex-1 space-y-5 overflow-y-auto overscroll-contain px-5 py-5"
           onKeyDown={(e) => { if (e.key === "Enter" && (e.target as HTMLElement).tagName === "INPUT") e.preventDefault(); }}>{children}</div>
-        <div className="flex items-center gap-3 border-t border-slate-100 bg-white px-5 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))]">
-          {saveHint && !canSave && <p className="min-w-0 flex-1 text-[12.5px] font-medium text-[#b45309]">{saveHint}</p>}
-          <span className="flex-1" />
-          <button type="button" onClick={onClose} className="whitespace-nowrap rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-[14px] font-semibold text-slate-600 hover:border-slate-300">{t("cancel")}</button>
+        <div className="flex items-center justify-end gap-2 border-t border-slate-100 bg-white px-4 py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))]">
+          <button type="button" onClick={onClose} className="h-9 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3.5 text-[13.5px] font-semibold text-slate-600 hover:border-slate-300">{t("cancel")}</button>
           <button type="button" onClick={onSave} disabled={!canSave}
-            className="whitespace-nowrap rounded-xl bg-[#0f766e] px-5 py-2.5 text-[14px] font-semibold text-white shadow-sm transition-all hover:-translate-y-px hover:bg-[#0d6560] disabled:translate-y-0 disabled:opacity-50">{t("save")}</button>
+            className="h-9 whitespace-nowrap rounded-lg bg-[#0f766e] px-4 text-[13.5px] font-semibold text-white shadow-sm transition-all hover:-translate-y-px hover:bg-[#0d6560] disabled:translate-y-0 disabled:opacity-50">{t("save")}</button>
         </div>
       </div>
     </div>
