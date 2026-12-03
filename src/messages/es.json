@@ -2124,7 +2124,8 @@
     "tplName": "Nombre de la lista",
     "tplItems": "Una tarea por línea\n* Empieza una línea con * para que sea opcional",
     "saveTpl": "Guardar lista",
-    "newTpl": "+ Nueva lista"
+    "newTpl": "+ Nueva lista",
+    "typesTextClean": "Cada tipo trae sus fases y su checklist. Elige cuánto dura normalmente cada limpieza."
   },
   "teamTime": {
     "sAll": "Todos",

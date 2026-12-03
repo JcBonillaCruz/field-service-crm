@@ -2129,7 +2129,8 @@
     "tplName": "Checklist name",
     "tplItems": "One task per line\n* Start a line with * to make it optional",
     "saveTpl": "Save checklist",
-    "newTpl": "+ New checklist"
+    "newTpl": "+ New checklist",
+    "typesTextClean": "Each type brings its own phases and checklist. Pick the usual length of each cleaning."
   },
   "teamTime": {
     "sAll": "Everyone",

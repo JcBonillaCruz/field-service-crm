@@ -156,6 +156,8 @@ const ACCOUNT = "/dashboard/account";
 // (Mi cuenta, Organización, Apps). Solo las opciones que ya funcionan.
 // Paso 7.1: el módulo de la empresa (hvac, cleaning…) cambia algunos nombres del menú
 const ModuleCtx = createContext<string>("general");
+// Módulo de la empresa actual ("hvac", "cleaning", "restoration", "general") para cualquier pantalla de la app
+export const useCompanyModule = () => useContext(ModuleCtx);
 const useNavName = () => {
   const mod = useContext(ModuleCtx);
   return (label: string) => (mod === "cleaning" && label === "Maintenance plans" ? "recurringCleanings" : navKey(label));

@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import { inputClass } from "@/components/customers/ui";
 import PhaseTemplates from "@/components/jobs/PhaseTemplates";
 import TuneUpRanges from "@/components/jobs/forms/TuneUpRanges";
+import { useCompanyModule } from "@/components/AppShell";
 import CustomerNoticeSettings from "@/components/jobs/CustomerNoticeSettings";
 import SelectMenu from "@/components/ui/SelectMenu";
 import ColorPicker from "@/components/ui/ColorPicker";
@@ -64,6 +65,9 @@ export default function JobSettingsForm({ companyId, settings, types: t0, tags: 
   companyId: string; settings: JobSettings; types: JobType[]; tags: JobTag[]; team: TeamMember[]; templates: ChecklistTemplate[];
 }) {
   const T = useTranslations("jobSettings");
+  const cleaning = useCompanyModule() === "cleaning"; // Paso 7.2: Limpieza no usa el Tune-Up de HVAC
+  // Duraciones: las de la lista + la que tenga guardada el tipo (ej. 2h 30m)
+  const durOpts = (v: number) => (DURS.some((d) => d.value === String(v)) ? DURS : [...DURS, { value: String(v), label: durationLabel(v) }].sort((a, b) => Number(a.value) - Number(b.value)));
   const tc = useTranslations("common");
   const tr = useTranslations("roles");
   const jt = useJobsTx();
@@ -262,15 +266,20 @@ export default function JobSettingsForm({ companyId, settings, types: t0, tags: 
 
         <section className={`${card} p-5`}>
           <h2 className="text-[16px] font-semibold text-[#0b1f3a]">{T("types")}</h2>
-          <p className="text-[13px] text-slate-500">{T("typesText")}</p>
+          <p className="text-[13px] text-slate-500">{cleaning ? T("typesTextClean") : T("typesText")}</p>
           <div className="mt-4 space-y-2">
             {types.map((t) => (
-              <div key={t.id} className={`flex flex-wrap items-center gap-2 rounded-xl border border-slate-100 px-3 py-2 ${t.is_active ? "" : "opacity-60"}`}>
-                <Swatch value={t.color} onChange={(c) => saveType(t.id, { color: c })} />
-                <input defaultValue={t.name} onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== t.name) saveType(t.id, { name: v }); }} className="min-w-[8rem] flex-1 rounded-lg px-2 py-1.5 text-[14.5px] font-medium text-[#0b1f3a] hover:bg-slate-50 focus:bg-slate-50 focus:outline-none" />
-                <div className="w-28"><SelectMenu value={String(t.default_duration_min)} ariaLabel={T("length")} options={DURS} onChange={(v) => saveType(t.id, { default_duration_min: Number(v) })} /></div>
-                <div className="w-36"><SelectMenu value={t.form_kind} ariaLabel={T("form")} options={[{ value: "work", label: T("workForm") }, { value: "tune_up", label: T("tuneForm") }]} onChange={(v) => saveType(t.id, { form_kind: v as JobType["form_kind"] })} /></div>
-                <button type="button" onClick={() => saveType(t.id, { is_active: !t.is_active })} className="rounded-lg px-2.5 py-1.5 text-[12.5px] font-semibold text-slate-500 hover:bg-slate-100">{t.is_active ? T("hide") : T("show")}</button>
+              // Paso 7.2: nombre con su color arriba; abajo duración y (solo HVAC/General) el formulario
+              <div key={t.id} className={`rounded-xl border border-slate-100 px-3 py-2.5 ${t.is_active ? "" : "opacity-60"}`}>
+                <div className="flex items-center gap-2">
+                  <Swatch value={t.color} onChange={(c) => saveType(t.id, { color: c })} />
+                  <input defaultValue={t.name} onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== t.name) saveType(t.id, { name: v }); }} className="min-w-0 flex-1 rounded-lg px-2 py-1.5 text-[14.5px] font-medium text-[#0b1f3a] hover:bg-slate-50 focus:bg-slate-50 focus:outline-none" />
+                  <button type="button" onClick={() => saveType(t.id, { is_active: !t.is_active })} className="shrink-0 rounded-lg px-2.5 py-1.5 text-[12.5px] font-semibold text-slate-500 hover:bg-slate-100">{t.is_active ? T("hide") : T("show")}</button>
+                </div>
+                <div className="mt-2 flex flex-wrap gap-2 pl-1">
+                  <div className="w-32"><SelectMenu value={String(t.default_duration_min)} ariaLabel={T("length")} options={durOpts(t.default_duration_min)} onChange={(v) => saveType(t.id, { default_duration_min: Number(v) })} /></div>
+                  {!cleaning && <div className="w-40"><SelectMenu value={t.form_kind} ariaLabel={T("form")} options={[{ value: "work", label: T("workForm") }, { value: "tune_up", label: T("tuneForm") }]} onChange={(v) => saveType(t.id, { form_kind: v as JobType["form_kind"] })} /></div>}
+                </div>
               </div>
             ))}
             <div className="flex gap-2 pt-1">
@@ -284,7 +293,7 @@ export default function JobSettingsForm({ companyId, settings, types: t0, tags: 
         <PhaseTemplates types={types} onSaved={(m, err) => say(m, err)} />
 
         {/* Paso 5.5: rangos del Tune-Up (lo que sale en rojo) */}
-        <TuneUpRanges value={s.tuneup_ranges} onSave={(r) => patch({ tuneup_ranges: r })} />
+        {!cleaning && <TuneUpRanges value={s.tuneup_ranges} onSave={(r) => patch({ tuneup_ranges: r })} />}
 
         <section className={`${card} p-5`}>
           <h2 className="text-[16px] font-semibold text-[#0b1f3a]">{T("tags")}</h2>
