@@ -6,7 +6,7 @@ import { Poppins } from "next/font/google";
 const poppins = Poppins({ subsets: ["latin"], weight: ["700"], display: "swap", fallback: ["system-ui", "Segoe UI", "Arial", "sans-serif"] });
 
 // =====================================================================
-// Paso 6.24 · Código del correo en cuadritos (uno por número).
+// Paso 6.24 · Código del correo en cuadritos (uno por número). 6.26b: cuadritos redondeados grises, estilo suave.
 // Se escribe número por número (salta solo al siguiente), o se pega todo de una vez en cualquier cuadro.
 // Al llenar el último cuadro, entra solo (onComplete).
 // =====================================================================
@@ -25,7 +25,7 @@ export default function OtpBoxes({ length, value, onChange, onComplete, autoFocu
   };
 
   return (
-    <div className="grid w-full gap-1.5 sm:gap-2" style={{ gridTemplateColumns: `repeat(${length}, minmax(0, 1fr))` }} role="group" aria-label={label}>
+    <div className="grid w-full gap-2 sm:gap-2.5" style={{ gridTemplateColumns: `repeat(${length}, minmax(0, 1fr))` }} role="group" aria-label={label}>
       {digits.map((d, i) => (
         <input key={i} ref={(el) => { refs.current[i] = el; }} value={d} inputMode="numeric" size={1}
           autoComplete={i === 0 ? "one-time-code" : "off"} aria-label={`${label} ${i + 1}`}
@@ -49,7 +49,7 @@ export default function OtpBoxes({ length, value, onChange, onComplete, autoFocu
             } else if (e.key === "ArrowLeft" && i > 0) refs.current[i - 1]?.focus();
             else if (e.key === "ArrowRight" && i < length - 1) refs.current[i + 1]?.focus();
           }}
-          className={`${poppins.className} h-14 w-full min-w-0 rounded-xl px-0 border-2 bg-white text-center text-[26px] font-bold text-[#0b1f3a] caret-[#0f766e] transition-all duration-150 focus:border-[#0f766e] focus:outline-none focus:ring-4 focus:ring-[#14a39a]/15 sm:h-16 sm:text-[30px] ${d ? "border-[#99e0d2] bg-[#f3fbf8]" : "border-slate-200"}`} />
+          className={`${poppins.className} aspect-square w-full min-w-0 rounded-[18px] border px-0 text-center text-[24px] font-bold text-[#0b1f3a] caret-[#0f766e] shadow-[inset_0_1px_2px_rgba(15,40,60,0.06)] transition-all duration-150 focus:border-[#0f766e] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#14a39a]/15 sm:text-[28px] ${d ? "border-[#b9e6dc] bg-white" : "border-[#d9dde2] bg-[#eceef1]"}`} />
       ))}
     </div>
   );
