@@ -46,7 +46,9 @@ export default function CleaningPricesEditor({ companyId, embedded = false, onSa
   const setRate = (id: string, patch: Partial<Rate>) => { setMsg(null); setP((x) => (x ? { ...x, rates: { ...x.rates, [id]: { ...x.rates[id], ...patch } } } : x)); };
   async function save() {
     if (!p) return;
-    const clean = { ...p, custom: p.custom.filter((c) => c.name.trim()), extras: p.extras.filter((e) => e.name.trim()) };
+    const rates: Record<string, Rate> = {};
+    for (const [id, r] of Object.entries(p.rates)) rates[id] = { ...r, includes: (r.includes ?? []).map((x) => x.trim()).filter(Boolean), extras: (r.extras ?? []).filter((e) => e.name.trim()) };
+    const clean = { ...p, rates, custom: p.custom.filter((c) => c.name.trim()), extras: p.extras.filter((e) => e.name.trim()) };
     setBusy(true); setMsg(null);
     const { error } = await saveCleaningPrices(createClient(), companyId, clean);
     setBusy(false);
@@ -57,7 +59,7 @@ export default function CleaningPricesEditor({ companyId, embedded = false, onSa
   function addService() {
     const id = `c_${Date.now().toString(36)}`;
     setMsg(null);
-    setP((x) => (x ? { ...x, custom: [...x.custom, { id, name: "" }], rates: { ...x.rates, [id]: emptyRate() } } : x));
+    setP((x) => (x ? { ...x, custom: [...x.custom, { id, name: "" }], rates: { ...x.rates, [id]: { ...emptyRate(), includes: [], extras: [] } } } : x));
     setOpen(id);
   }
   function removeService(id: string) {
@@ -121,6 +123,38 @@ export default function CleaningPricesEditor({ companyId, embedded = false, onSa
                          numIn(`${id}-t`, r.bath, (v) => setRate(id, { bath: v }), t("rate.bath")), numIn(`${id}-m2`, r.min, (v) => setRate(id, { min: v }), t("rate.min"))]}
                   </div>
                   {r.method === "sqft" && r.sqft > 0 && <p className="text-[12px] text-slate-500">{t("example", { s: 1200, p: usd(Math.max(r.min, 1200 * r.sqft)) })}</p>}
+
+                  {/* Paso 7.3e · Qué incluye este servicio (sin precio: sale en la cotización y la factura) */}
+                  <div className="rounded-xl border border-[#cfeae2] bg-[#f6fbf9] p-3">
+                    <p className="text-[13px] font-bold text-[#0b1f3a]">{t("includesTitle")}</p>
+                    <p className="mb-2 text-[12px] text-slate-500">{t("includesHint")}</p>
+                    <div className="space-y-1.5">
+                      {(r.includes ?? []).map((x, i) => (
+                        <div key={`${id}-inc-${i}`} className="flex items-center gap-2">
+                          <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#0f766e] text-white"><svg viewBox="0 0 20 20" className="h-3 w-3" fill="currentColor" aria-hidden="true"><path d="M16.7 5.3a1 1 0 0 1 0 1.4l-8 8a1 1 0 0 1-1.4 0l-4-4a1 1 0 1 1 1.4-1.4L8 12.6l7.3-7.3a1 1 0 0 1 1.4 0z" /></svg></span>
+                          <input value={x} onChange={(e) => setRate(id, { includes: (r.includes ?? []).map((y, j) => (j === i ? e.target.value : y)) })} placeholder={t("includePh")} aria-label={t("includePh")} className={`${fld} h-9 bg-white`} />
+                          <button type="button" onClick={() => setRate(id, { includes: (r.includes ?? []).filter((_, j) => j !== i) })} aria-label={t("remove")} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-400 hover:border-red-200 hover:text-red-600">✕</button>
+                        </div>
+                      ))}
+                    </div>
+                    <button type="button" onClick={() => setRate(id, { includes: [...(r.includes ?? []), ""] })} className="mt-2 text-[13.5px] font-semibold text-[#0f766e]">+ {t("addInclude")}</button>
+                  </div>
+
+                  {/* Extras de este servicio (con precio, se cobran aparte) */}
+                  <div className="rounded-xl border border-slate-200 bg-white p-3">
+                    <p className="text-[13px] font-bold text-[#0b1f3a]">{t("extrasTitle")}</p>
+                    <p className="mb-2 text-[12px] text-slate-500">{t("extrasHint")}</p>
+                    <div className="space-y-1.5">
+                      {(r.extras ?? []).map((e, i) => (
+                        <div key={`${id}-ex-${i}`} className="flex gap-2">
+                          <input value={e.name} onChange={(ev) => setRate(id, { extras: (r.extras ?? []).map((y, j) => (j === i ? { ...y, name: ev.target.value } : y)) })} className={`${fld} h-9`} aria-label={t("extraName")} placeholder={t("extraName")} />
+                          <input inputMode="decimal" defaultValue={String(e.price)} onChange={(ev) => setRate(id, { extras: (r.extras ?? []).map((y, j) => (j === i ? { ...y, price: num(ev.target.value) } : y)) })} className={`${fld} h-9 w-24`} aria-label={t("extraPrice")} />
+                          <button type="button" onClick={() => setRate(id, { extras: (r.extras ?? []).filter((_, j) => j !== i) })} aria-label={t("remove")} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 text-slate-400 hover:border-red-200 hover:text-red-600">✕</button>
+                        </div>
+                      ))}
+                    </div>
+                    <button type="button" onClick={() => setRate(id, { extras: [...(r.extras ?? []), { name: "", price: 0 }] })} className="mt-2 text-[13.5px] font-semibold text-[#0f766e]">+ {t("addExtra")}</button>
+                  </div>
                   <div className="flex items-center gap-2">
                     {custom && <button type="button" onClick={() => removeService(id)} className="rounded-lg px-3 py-2 text-[13px] font-semibold text-red-600 hover:bg-red-50">{t("removeService")}</button>}
                     {dirty && <span className="ml-auto">{saveBtn()}</span>}
@@ -133,19 +167,6 @@ export default function CleaningPricesEditor({ companyId, embedded = false, onSa
         <button type="button" onClick={addService} className="w-full rounded-xl border border-dashed border-slate-300 px-4 py-2.5 text-[14px] font-semibold text-[#0f766e] hover:border-[#0f766e] hover:bg-[#f3fbf8]">+ {t("newService")}</button>
       </div>
 
-      <div>
-        <p className="mb-2 text-[13px] font-semibold text-slate-700">{t("extras")}</p>
-        <div className="space-y-2">
-          {p.extras.map((e, i) => (
-            <div key={i} className="flex gap-2">
-              <input value={e.name} onChange={(ev) => { setMsg(null); setP((x) => x ? { ...x, extras: x.extras.map((y, j) => (j === i ? { ...y, name: ev.target.value } : y)) } : x); }} className={fld} aria-label={t("extraName")} placeholder={t("extraName")} />
-              <input inputMode="decimal" defaultValue={String(e.price)} onChange={(ev) => { setMsg(null); setP((x) => x ? { ...x, extras: x.extras.map((y, j) => (j === i ? { ...y, price: num(ev.target.value) } : y)) } : x); }} className={`${fld} w-28`} aria-label={t("extraPrice")} />
-              <button type="button" onClick={() => setP((x) => x ? { ...x, extras: x.extras.filter((_, j) => j !== i) } : x)} aria-label={t("remove")} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-slate-200 text-slate-400 hover:border-red-200 hover:text-red-600">✕</button>
-            </div>
-          ))}
-          <button type="button" onClick={() => setP((x) => x ? { ...x, extras: [...x.extras, { name: "", price: 0 }] } : x)} className="text-[13.5px] font-semibold text-[#0f766e]">+ {t("addExtra")}</button>
-        </div>
-      </div>
       <div>
         <p className="mb-2 text-[13px] font-semibold text-slate-700">{t("freqDiscounts")}</p>
         <div className="grid grid-cols-3 gap-2.5">

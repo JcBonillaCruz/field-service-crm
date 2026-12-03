@@ -9781,7 +9781,16 @@
       "expired": "Expired",
       "inactive": "Inactive",
       "maxed": "Used up"
-    }
+    },
+    "includesTitle": "What this service includes",
+    "includesHint": "No price. It shows on the quote and the invoice so the customer knows what you do for that price.",
+    "includePh": "e.g. Inside the oven",
+    "addInclude": "Add item",
+    "extrasTitle": "Extras for this service",
+    "extrasHint": "Things not included that you charge apart. Only these show when you pick this service.",
+    "includesLine": "Includes:",
+    "includesIn": "{s} includes",
+    "extrasFor": "Extras for {s}"
   },
   "walk": {
     "pageTitle": "Walkthroughs",

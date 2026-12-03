@@ -9776,7 +9776,16 @@
       "expired": "Vencido",
       "inactive": "Inactivo",
       "maxed": "Agotado"
-    }
+    },
+    "includesTitle": "Qué incluye este servicio",
+    "includesHint": "Sin precio. Sale en la cotización y la factura para que el cliente sepa qué haces por ese precio.",
+    "includePh": "ej. Horno por dentro",
+    "addInclude": "Agregar",
+    "extrasTitle": "Extras de este servicio",
+    "extrasHint": "Lo que no va incluido y se cobra aparte. Solo estos salen al elegir este servicio.",
+    "includesLine": "Incluye:",
+    "includesIn": "{s} incluye",
+    "extrasFor": "Extras para {s}"
   },
   "walk": {
     "pageTitle": "Revisiones",

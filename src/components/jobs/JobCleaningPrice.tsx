@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { createClient } from "@/lib/supabase/client";
 import { moduleOf } from "@/lib/admin-data";
-import { CleaningPrices, Freq, emptyRate, loadCleaningPrices, num, serviceIds, servicePrice } from "@/lib/cleaning-prices";
+import { CleaningPrices, Freq, emptyRate, extrasOf, includesOf, loadCleaningPrices, num, serviceIds, servicePrice } from "@/lib/cleaning-prices";
 import CleaningPricesEditor, { useServiceName } from "@/components/jobs/CleaningPricesEditor";
 import SelectMenu from "@/components/ui/SelectMenu";
 
@@ -125,7 +125,7 @@ export default function JobCleaningPrice({ companyId, typeName, onChange, initia
     const rate = prices.rates[svc] ?? emptyRate();
     const needsSqft = rate.method === "sqft" && !num(sqft);
     const service = servicePrice(rate, { sqft: num(sqft), beds: num(beds), baths: num(baths) });
-    const extras = prices.extras.filter((e) => e.name.trim() && picked.includes(e.name));
+    const extras = extrasOf(prices, svc).filter((e) => picked.includes(e.name));
     const extrasSum = extras.reduce((a, e) => a + e.price, 0);
     const pct = freq === "once" || !useDisc ? 0 : prices.freq[freq] || 0;
     const freqOff = r2((service * pct) / 100);
@@ -144,7 +144,10 @@ export default function JobCleaningPrice({ companyId, typeName, onChange, initia
     ].filter(Boolean).join(" · ");
     // El descuento del cupón va en el renglón del servicio, junto con el de frecuencia (en $)
     const off = r2(calc.freqOff + calc.cpOff);
-    const main: JobPriceLine = { kind: "service", name: nameOf(prices, svc), description: notes, quantity: 1, rate: calc.service,
+    // Lo que incluye el servicio va en la descripción (sin precios): así sale en la cotización y la factura
+    const inc = includesOf(prices, svc);
+    const desc = inc.length ? `${notes}\n${t("includesLine")}\n${inc.map((x) => `• ${x}`).join("\n")}` : notes;
+    const main: JobPriceLine = { kind: "service", name: nameOf(prices, svc), description: desc, quantity: 1, rate: calc.service,
       discount: coupon ? off : calc.pct, discount_type: coupon ? "flat" : "percent", amount: r2(calc.service - off) };
     const extras = calc.extras.map((e): JobPriceLine => ({ kind: "service", name: e.name, description: t("extra"), quantity: 1, rate: e.price, discount: 0, discount_type: "percent", amount: e.price }));
     onChange({ total: calc.total, lines: [main, ...extras], svc, coupon: coupon ? { code: coupon.code, off: calc.cpOff } : null });
@@ -235,11 +238,24 @@ export default function JobCleaningPrice({ companyId, typeName, onChange, initia
             </div>
           )}
 
-          {prices.extras.some((e) => e.name.trim()) && (
+          {includesOf(prices, svc).length > 0 && (
+            <div className="rounded-xl border border-[#cfeae2] bg-white p-3">
+              <p className="mb-1.5 text-[13px] font-bold text-[#0b1f3a]">{t("includesIn", { s: nameOf(prices, svc) })}</p>
+              <ul className="grid gap-x-4 gap-y-1 sm:grid-cols-2">
+                {includesOf(prices, svc).map((x) => (
+                  <li key={x} className="flex items-start gap-2 text-[13px] text-slate-700">
+                    <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#e7f6f1] text-[#0f766e]"><svg viewBox="0 0 20 20" className="h-2.5 w-2.5" fill="currentColor" aria-hidden="true"><path d="M16.7 5.3a1 1 0 0 1 0 1.4l-8 8a1 1 0 0 1-1.4 0l-4-4a1 1 0 1 1 1.4-1.4L8 12.6l7.3-7.3a1 1 0 0 1 1.4 0z" /></svg></span>
+                    <span className="min-w-0">{x}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {extrasOf(prices, svc).length > 0 && (
             <div>
-              <p className="mb-2 text-[13px] font-semibold text-slate-700">{t("extras")}</p>
+              <p className="mb-2 text-[13px] font-semibold text-slate-700">{t("extrasFor", { s: nameOf(prices, svc) })}</p>
               <div className="grid grid-cols-2 gap-2">
-                {prices.extras.filter((e) => e.name.trim()).map((e) => {
+                {extrasOf(prices, svc).map((e) => {
                   const sel = picked.includes(e.name);
                   return (
                     <label key={e.name} className={`flex min-w-0 cursor-pointer items-center gap-2 rounded-xl border px-2.5 py-2 transition-colors ${sel ? "border-[#0f766e] bg-white" : "border-slate-200 bg-white hover:border-slate-300"}`}>

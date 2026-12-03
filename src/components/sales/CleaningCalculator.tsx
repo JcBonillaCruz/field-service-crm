@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import { moduleOf } from "@/lib/admin-data";
 import type { SalesLine } from "@/lib/sales";
 import { blankLine } from "@/components/sales/LineItems";
-import { CleaningPrices, Freq, emptyRate, loadCleaningPrices, num, serviceIds, servicePrice } from "@/lib/cleaning-prices";
+import { CleaningPrices, Freq, emptyRate, loadCleaningPrices, num, serviceIds, servicePrice, extrasOf, includesOf } from "@/lib/cleaning-prices";
 import CleaningPricesEditor, { useServiceName } from "@/components/jobs/CleaningPricesEditor";
 import SelectMenu from "@/components/ui/SelectMenu";
 
@@ -50,7 +50,7 @@ export default function CleaningCalculator({ companyId, onAdd }: { companyId: st
     if (!prices) return null;
     const rate = prices.rates[svc] ?? emptyRate();
     const service = servicePrice(rate, { sqft: num(sqft), beds: num(beds), baths: num(baths) });
-    const extras = prices.extras.filter((e) => picked.includes(e.name));
+    const extras = extrasOf(prices, svc).filter((e) => picked.includes(e.name));
     const pct = freq === "once" || !useDisc ? 0 : prices.freq[freq] || 0;
     const disc = Math.round(service * pct) / 100;
     return { rate, service, extras, pct, disc, total: service + extras.reduce((a, e) => a + e.price, 0) - disc, needsSqft: rate.method === "sqft" && !num(sqft) };
@@ -62,7 +62,9 @@ export default function CleaningCalculator({ companyId, onAdd }: { companyId: st
     if (!calc) return;
     const size = calc.rate.method === "sqft" ? t("sqftN", { n: num(sqft) }) : [t("bedsN", { n: num(beds) }), t("bathsN", { n: num(baths) })].join(" · ");
     const details = [size, freq !== "once" ? (calc.pct ? t("freqNote", { f: t(`freq.${freq}`), p: calc.pct }) : t(`freq.${freq}`)) : ""].filter(Boolean).join(" · ");
-    const main: SalesLine = { ...blankLine(), name: nameOf(prices!, svc), description: details, quantity: 1, rate: calc.service,
+    const inc = includesOf(prices!, svc);
+    const desc = inc.length ? `${details}\n${t("includesLine")}\n${inc.map((x) => `• ${x}`).join("\n")}` : details;
+    const main: SalesLine = { ...blankLine(), name: nameOf(prices!, svc), description: desc, quantity: 1, rate: calc.service,
       discount: calc.pct, discount_type: "percent", amount: Math.round((calc.service - calc.disc) * 100) / 100 };
     const extra = calc.extras.map((e): SalesLine => ({ ...blankLine(), name: e.name, description: t("extra"), quantity: 1, rate: e.price, amount: e.price }));
     onAdd([main, ...extra]);
@@ -119,10 +121,18 @@ export default function CleaningCalculator({ companyId, onAdd }: { companyId: st
                     {stepper(t("baths"), baths, setBaths, 0.5)}
                   </div>
                 )}
+                {includesOf(prices, svc).length > 0 && (
+                  <div className="rounded-xl border border-[#cfeae2] bg-[#f6fbf9] p-3">
+                    <p className="mb-1.5 text-[13px] font-bold text-[#0b1f3a]">{t("includesIn", { s: nameOf(prices, svc) })}</p>
+                    <ul className="grid gap-x-4 gap-y-1 sm:grid-cols-2">
+                      {includesOf(prices, svc).map((x) => <li key={x} className="flex items-start gap-2 text-[13px] text-slate-700"><span className="text-[#0f766e]">✓</span><span className="min-w-0">{x}</span></li>)}
+                    </ul>
+                  </div>
+                )}
                 <div>
-                  <p className="mb-2 text-[13px] font-semibold text-slate-700">{t("extras")}</p>
+                  <p className="mb-2 text-[13px] font-semibold text-slate-700">{t("extrasFor", { s: nameOf(prices, svc) })}</p>
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    {prices.extras.filter((e) => e.name.trim()).map((e) => {
+                    {extrasOf(prices, svc).map((e) => {
                       const on = picked.includes(e.name);
                       return (
                         <label key={e.name} className={`flex cursor-pointer items-center gap-3 rounded-xl border px-3 py-2.5 transition-colors ${on ? "border-[#0f766e] bg-[#f3fbf8]" : "border-slate-200 bg-white hover:border-slate-300"}`}>

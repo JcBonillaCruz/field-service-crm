@@ -8,7 +8,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 export const SVCS = ["regular", "deep", "office", "move_in", "move_out", "post", "new", "turnover"] as const;
 export type BuiltIn = (typeof SVCS)[number];
 export type Method = "sqft" | "rooms";
-export type Rate = { method: Method; sqft: number; base: number; bed: number; bath: number; min: number };
+// Paso 7.3e: cada servicio tiene lo que INCLUYE (sin precio, sale en la cotización) y sus propios EXTRAS con precio
+export type Rate = { method: Method; sqft: number; base: number; bed: number; bath: number; min: number; includes?: string[]; extras?: Extra[] };
 export type Extra = { name: string; price: number };
 export type Freq = "once" | "weekly" | "biweekly" | "monthly";
 export type Custom = { id: string; name: string };
@@ -31,6 +32,52 @@ export function defaultPrices(es: boolean): CleaningPrices {
     freq: { weekly: 15, biweekly: 10, monthly: 5 },
   };
 }
+// ---- Qué incluye cada servicio y sus extras (de fábrica; cada empresa los cambia en Configuración) ----
+const L = <T,>(es: boolean, en: T, sp: T): T => (es ? sp : en);
+const X = (list: [string, number][]) => list.map(([name, price]) => ({ name, price }));
+export function defaultIncludes(id: string, es: boolean): string[] {
+  const regular = L(es,
+    ["Dust all reachable surfaces", "Kitchen counters, sink and outside of appliances", "Clean and disinfect bathrooms (toilet, tub/shower, sinks, mirrors)", "Vacuum and mop floors", "Empty trash", "Make beds"],
+    ["Sacudir todas las superficies al alcance", "Cubiertas, fregadero y exterior de aparatos de cocina", "Limpiar y desinfectar baños (inodoro, tina/regadera, lavabos, espejos)", "Aspirar y trapear pisos", "Sacar la basura", "Tender camas"]);
+  const deepAdds = L(es,
+    ["Inside and outside of cabinets", "Inside the oven and microwave", "Inside the fridge", "Baseboards and door frames", "Interior windows and sills", "Blinds and light fixtures", "Spot clean walls"],
+    ["Gabinetes por dentro y por fuera", "Horno y microondas por dentro", "Refrigerador por dentro", "Baseboards y marcos de puertas", "Ventanas por dentro y repisas", "Persianas y lámparas", "Manchas en paredes"]);
+  const move = L(es,
+    ["Inside all cabinets and drawers", "Inside closets and shelves", "Inside oven, fridge and dishwasher", "Baseboards, doors and frames", "Interior windows, sills and tracks", "Light switches and outlets", "Clean and disinfect bathrooms", "Vacuum and mop all floors"],
+    ["Todos los gabinetes y cajones por dentro", "Closets y repisas por dentro", "Horno, refrigerador y lavaplatos por dentro", "Baseboards, puertas y marcos", "Ventanas por dentro, repisas y rieles", "Apagadores y contactos", "Limpiar y desinfectar baños", "Aspirar y trapear todos los pisos"]);
+  const map: Record<string, string[]> = {
+    regular, deep: [...regular, ...deepAdds], move_in: move, move_out: move,
+    office: L(es, ["Empty trash and recycling", "Dust desks and surfaces", "Break room and kitchen", "Clean and disinfect restrooms", "Vacuum and mop floors", "Glass doors and entry"],
+      ["Sacar basura y reciclaje", "Sacudir escritorios y superficies", "Cocineta y área de descanso", "Limpiar y desinfectar baños", "Aspirar y trapear pisos", "Puertas de vidrio y entrada"]),
+    post: L(es, ["Remove construction dust from all surfaces", "Inside cabinets and drawers", "Windows, sills and tracks", "Remove stickers and paint spots", "Fixtures, outlets and switches", "Baseboards and door frames", "Vacuum and mop floors"],
+      ["Quitar el polvo de obra de todas las superficies", "Gabinetes y cajones por dentro", "Ventanas, repisas y rieles", "Quitar etiquetas y manchas de pintura", "Accesorios, contactos y apagadores", "Baseboards y marcos de puertas", "Aspirar y trapear pisos"]),
+    turnover: L(es, ["Change sheets and towels", "Kitchen and dishes", "Clean and disinfect bathrooms", "Restock basics (toilet paper, soap)", "Vacuum and mop", "Take out trash", "Check for damage or missing items"],
+      ["Cambiar sábanas y toallas", "Cocina y trastes", "Limpiar y desinfectar baños", "Reponer lo básico (papel, jabón)", "Aspirar y trapear", "Sacar la basura", "Revisar daños o cosas faltantes"]),
+  };
+  map.new = map.post;
+  return map[id] ?? [];
+}
+export function defaultExtras(id: string, es: boolean, general: Extra[]): Extra[] {
+  const ext = X(L(es, [["Exterior windows", 50], ["Garage", 60], ["Move furniture", 40], ["Inside the dishwasher", 20], ["Laundry (1 load)", 20], ["Pet hair", 20]] as [string, number][],
+    [["Ventanas por fuera", 50], ["Garage", 60], ["Mover muebles", 40], ["Lavaplatos por dentro", 20], ["Lavar y doblar ropa (1 carga)", 20], ["Pelo de mascotas", 20]] as [string, number][]));
+  const map: Record<string, Extra[]> = {
+    regular: general, deep: ext,
+    move_in: X(L(es, [["Exterior windows", 50], ["Garage", 60], ["Wash walls", 60], ["Patio or balcony", 40], ["Carpet shampoo (per room)", 45]] as [string, number][],
+      [["Ventanas por fuera", 50], ["Garage", 60], ["Lavar paredes", 60], ["Patio o balcón", 40], ["Lavar alfombra (por cuarto)", 45]] as [string, number][])),
+    office: X(L(es, [["Inside the fridge", 35], ["Interior windows", 40], ["Carpet spot cleaning", 40], ["Restock supplies", 15]] as [string, number][],
+      [["Refrigerador por dentro", 35], ["Ventanas por dentro", 40], ["Manchas en alfombra", 40], ["Reponer insumos", 15]] as [string, number][])),
+    post: X(L(es, [["Exterior windows", 50], ["Garage", 60], ["Pressure wash patio", 80]] as [string, number][],
+      [["Ventanas por fuera", 50], ["Garage", 60], ["Lavar patio a presión", 80]] as [string, number][])),
+    turnover: X(L(es, [["Laundry (1 load)", 20], ["Inside the fridge", 35], ["Restock supplies", 15]] as [string, number][],
+      [["Lavar y doblar ropa (1 carga)", 20], ["Refrigerador por dentro", 35], ["Reponer insumos", 15]] as [string, number][])),
+  };
+  map.move_out = map.move_in; map.new = map.post;
+  return map[id] ?? general;
+}
+// Lo que incluye y los extras de un servicio (con lo de fábrica si la empresa no los ha cambiado)
+export const includesOf = (p: CleaningPrices, id: string) => (p.rates[id]?.includes ?? []).filter((x) => x.trim());
+export const extrasOf = (p: CleaningPrices, id: string) => (p.rates[id]?.extras ?? p.extras).filter((e) => e.name.trim());
+
 // Todos los servicios en orden: los de fábrica y luego los propios
 export const serviceIds = (p: CleaningPrices) => [...SVCS, ...p.custom.map((c) => c.id)];
 export const isBuiltIn = (id: string): id is BuiltIn => (SVCS as readonly string[]).includes(id);
@@ -41,8 +88,12 @@ export async function loadCleaningPrices(sb: SupabaseClient, companyId: string, 
   const saved = ((data as { data: Partial<CleaningPrices> } | null)?.data ?? {}) as Partial<CleaningPrices>;
   const custom = (saved.custom ?? []).filter((c) => c?.id && c?.name);
   const rates: Record<string, Rate> = {};
-  for (const id of [...SVCS, ...custom.map((c) => c.id)]) rates[id] = { ...(base.rates[id] ?? emptyRate()), ...((saved.rates?.[id] as Partial<Rate>) ?? {}) };
-  return { rates, custom, extras: saved.extras?.length ? saved.extras : base.extras, freq: { ...base.freq, ...(saved.freq ?? {}) } };
+  const general = saved.extras?.length ? saved.extras : base.extras;
+  for (const id of [...SVCS, ...custom.map((c) => c.id)]) {
+    const own = (saved.rates?.[id] as Partial<Rate>) ?? {};
+    rates[id] = { ...(base.rates[id] ?? emptyRate()), ...own, includes: own.includes ?? defaultIncludes(id, es), extras: own.extras ?? defaultExtras(id, es, general) };
+  }
+  return { rates, custom, extras: general, freq: { ...base.freq, ...(saved.freq ?? {}) } };
 }
 
 export async function saveCleaningPrices(sb: SupabaseClient, companyId: string, p: CleaningPrices, by?: string) {
