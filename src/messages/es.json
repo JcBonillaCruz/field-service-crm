@@ -9674,6 +9674,18 @@
     "bedShort": "recámara",
     "bathShort": "baño",
     "withDisc": "Con descuento −{p}%",
-    "noDisc": "Sin descuento"
+    "noDisc": "Sin descuento",
+    "jobTitle": "Precio",
+    "useCalc": "Calculadora",
+    "manual": "Manual",
+    "promo": "Código promocional",
+    "promoPh": "CÓDIGO",
+    "apply": "Aplicar",
+    "codeBad": "Ese código no existe",
+    "codeOld": "Ese código está apagado o vencido",
+    "codeUsed": "Ese código ya llegó a su límite",
+    "codeNote": "Código {c} −{v}",
+    "codeLine": "Código {c}",
+    "jobNote": "Se guarda en el trabajo como servicios; luego los puedes cambiar y pasan a la factura."
   }
 }

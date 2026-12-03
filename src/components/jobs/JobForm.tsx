@@ -22,6 +22,7 @@ import { useJobError } from "@/i18n/useFmt";
 import { OFF_COLOR, TimeOff, lastDay, overlaps } from "@/lib/time-off";
 import { TemplateButton, TemplatePickerModal, useTemplates } from "@/components/templates/TemplatePicker";
 import { WorkTemplate, tplTotal } from "@/lib/templates";
+import JobCleaningPrice, { JobPriceLine } from "@/components/jobs/JobCleaningPrice";
 type Addr = { id: string; label: string | null; street: string | null; unit: string | null; city: string | null; state: string | null; zip: string | null; is_primary: boolean };
 type CheckRow = { id?: string; label: string; required: boolean; done?: boolean };
 export type JobFormInitial = {
@@ -66,6 +67,9 @@ export default function JobForm({ companyId, settings, types, tags, team, templa
   const [priority, setPriority] = useState<Priority>(initial?.priority ?? "normal");
   const [tagIds, setTagIds] = useState<string[]>(initial?.tag_ids ?? []);
   const [estimate, setEstimate] = useState(initial ? String(initial.estimated_total || "") : "");
+  // Paso 7.1e: precio calculado (limpieza) → renglones del trabajo y estimado
+  const [calcPrice, setCalcPrice] = useState<{ total: number; lines: JobPriceLine[] } | null>(null);
+  useEffect(() => { if (calcPrice) setEstimate(String(calcPrice.total)); }, [calcPrice]);
   const [techNotes, setTechNotes] = useState(initial?.tech_notes ?? "");
   const [officeNotes, setOfficeNotes] = useState(initial?.office_notes ?? "");
   const [checklist, setChecklist] = useState<CheckRow[]>(initial?.checklist ?? []);
@@ -205,7 +209,8 @@ export default function JobForm({ companyId, settings, types, tags, team, templa
         p_company: companyId,
         p: {
           customer_id: customerId, address_id: siteId, job_type_id: typeId || null, title: title.trim(), description: description.trim(),
-          office_notes: officeNotes.trim(), tech_notes: techNotes.trim(), priority, estimated_total: Number(estimate) || 0, tag_ids: tagIds,
+          office_notes: officeNotes.trim(), tech_notes: techNotes.trim(), priority, estimated_total: calcPrice ? calcPrice.total : Number(estimate) || 0, tag_ids: tagIds,
+          lines: calcPrice ? calcPrice.lines : [],
           checklist: checklist.map((c) => ({ label: c.label, required: c.required })),
           visit: { starts_at: scheduleNow ? starts.toISOString() : null, ends_at: scheduleNow ? ends.toISOString() : null, arrival_window_min: arrival, tech_ids: techIds, lead_id: techIds[0] ?? null },
         },
@@ -362,6 +367,9 @@ export default function JobForm({ companyId, settings, types, tags, team, templa
             <SelectMenu value={typeId} ariaLabel={t("type")} placeholder={t("chooseType")}
               options={[{ value: "", label: t("noType") }, ...activeTypes.map((x) => ({ value: x.id, label: `${x.name}${x.form_kind === "tune_up" ? t("tuneForm") : ""}` }))]} onChange={pickType} />
           </FormRow>
+          {!editing && (
+            <JobCleaningPrice companyId={companyId} typeName={types.find((x) => x.id === typeId)?.name ?? ""} onChange={setCalcPrice} />
+          )}
           <FormRow label={t("short")} htmlFor="j-title" hint={t("shortHint")} width="max-w-[560px]">
             <input id="j-title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} placeholder={t("shortPh")} className={inputClass} />
           </FormRow>
@@ -397,7 +405,7 @@ export default function JobForm({ companyId, settings, types, tags, team, templa
           <FormRow label={t("estimate")} htmlFor="j-est" hint={t("estimateHint")} width="max-w-[220px]">
             <div className="relative">
               <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400">$</span>
-              <input id="j-est" inputMode="decimal" value={estimate} onChange={(e) => setEstimate(e.target.value.replace(/[^\d.]/g, ""))} placeholder="0.00" className={`${inputClass} pl-7`} />
+              <input id="j-est" inputMode="decimal" value={estimate} readOnly={Boolean(calcPrice)} onChange={(e) => setEstimate(e.target.value.replace(/[^\d.]/g, ""))} placeholder="0.00" className={`${inputClass} pl-7 ${calcPrice ? "bg-[#f6fbf9] font-semibold text-[#0f766e]" : ""}`} />
             </div>
           </FormRow>
         </div>

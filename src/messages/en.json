@@ -9679,6 +9679,18 @@
     "bedShort": "bed",
     "bathShort": "bath",
     "withDisc": "With discount −{p}%",
-    "noDisc": "No discount"
+    "noDisc": "No discount",
+    "jobTitle": "Price",
+    "useCalc": "Calculator",
+    "manual": "Manual",
+    "promo": "Promo code",
+    "promoPh": "CODE",
+    "apply": "Apply",
+    "codeBad": "That code doesn't exist",
+    "codeOld": "That code is inactive or expired",
+    "codeUsed": "That code reached its limit",
+    "codeNote": "Code {c} −{v}",
+    "codeLine": "Code {c}",
+    "jobNote": "Saved on the job as services; you can change them later and they go to the invoice."
   }
 }
