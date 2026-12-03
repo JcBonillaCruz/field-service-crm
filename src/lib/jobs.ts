@@ -209,7 +209,7 @@ export type ColorBy = "status" | "tech" | "type" | "priority"; // Paso 6.4: "sta
 export function jobError(e: { message?: string; code?: string; hint?: string } | null | undefined): string {
   if (!e) return "";
   const m = `${e.message ?? ""} ${e.hint ?? ""}`;
-  const hinted = ["VISIT_CLOSED", "BAD_TIME", "JOB_CANCELLED", "VISIT_STARTED", "BAD_TECH", "BAD_ADDRESS", "REASON_REQUIRED", "NOTE_REQUIRED", "QUOTE_NOT_ACCEPTED", "CHECKLIST_REQUIRED", "GPS_REQUIRED", "OTHER_JOB_OPEN", "NO_VAN", "BAD_STEP", "BAD_TYPE", "BAD_RATE", "JOB_PAID", "VISIT_CLOSED", "NO_SITE", "NO_LINES", "INVOICE_SENT", "SCAN_LINE", "SCAN_PART", "JOB_CLOSED", "NO_CUSTOMER"];
+  const hinted = ["VISIT_CLOSED", "BAD_TIME", "JOB_CANCELLED", "VISIT_STARTED", "BAD_TECH", "BAD_ADDRESS", "REASON_REQUIRED", "NOTE_REQUIRED", "QUOTE_NOT_ACCEPTED", "CHECKLIST_REQUIRED", "GPS_REQUIRED", "OTHER_JOB_OPEN", "NO_VAN", "BAD_STEP", "BAD_TYPE", "BAD_RATE", "JOB_PAID", "VISIT_CLOSED", "NO_SITE", "NO_LINES", "INVOICE_SENT", "SCAN_LINE", "SCAN_PART", "JOB_CLOSED", "NO_CUSTOMER", "ARRIVAL_REQUIRED", "FINAL_REQUIRED", "NAME_REQUIRED"];
   if (hinted.some((k) => m.includes(k)) && e.hint) return e.hint;
   if (m.includes("NO_ACCESS")) return e.hint || "You don't have permission to do this.";
   if (m.includes("NOT_FOUND")) return "This job no longer exists. Refresh the page.";

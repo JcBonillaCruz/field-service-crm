@@ -1,6 +1,7 @@
 "use client";
 
 import CrewAttendance from "@/components/jobs/crews/CrewAttendance";
+import { ArrivalCard, FinalCard, RoomChecklist, useCleanReview } from "@/components/jobs/cleaning/CleanChecks";
 import PdfViewer from "@/components/ui/PdfViewer";
 import type { PdfDoc } from "@/lib/report-pdf";
 import { loadServiceReport } from "@/lib/service-report";
@@ -106,6 +107,7 @@ export default function JobDetail({ companyId, data, docs, photoUrls, isOwner, s
   }, [j.id, companyId, router]);
 
   const cv = useMemo(() => currentVisit(data.visits), [data.visits]);
+  const clean = useCleanReview(j.id, cv?.id); // Paso 7.5
   // Paso 5.13: vista previa del reporte de servicio para el cliente
   const [sr, setSr] = useState<PdfDoc | null>(null);
   const [srBusy, setSrBusy] = useState(false);
@@ -331,8 +333,18 @@ export default function JobDetail({ companyId, data, docs, photoUrls, isOwner, s
           {/* Fases con peso (Paso 5.4) */}
           <JobPhases jobId={j.id} canEdit readOnly={cancelled || j.status === "completed"} onProgress={setPhasePct} onToast={flash} />
 
+          {/* Paso 7.5 · Limpieza: revisión al llegar, checklist por cuarto, revisión final y firma (la oficina también puede hacerlas) */}
+          {clean.data?.enabled && (
+            <div className="space-y-4 [&>section]:!mt-0">
+              <ArrivalCard variant="office" jobId={j.id} companyId={j.company_id} visitId={cv?.id} data={clean.data} reload={clean.reload} readOnly={cancelled} onToast={flash} />
+              <RoomChecklist variant="office" items={data.checklist} readOnly />
+              <FinalCard variant="office" jobId={j.id} companyId={j.company_id} visitId={cv?.id} data={clean.data} reload={clean.reload}
+                missing={data.checklist.filter((c) => c.is_required && !c.done).length} readOnly={cancelled} onToast={flash} />
+            </div>
+          )}
+
           {/* Checklist */}
-          {data.checklist.length > 0 && (
+          {!clean.data?.enabled && data.checklist.length > 0 && (
             <section className={`${card} p-5`}>
               <h2 className="text-[16px] font-semibold text-[#0b1f3a]">{T("checklist")} <span className="font-normal text-slate-400">{ops.checklist_done}/{ops.checklist_total}</span></h2>
               <ul className="mt-3 divide-y divide-slate-100">

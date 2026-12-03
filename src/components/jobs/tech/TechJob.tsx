@@ -1,6 +1,7 @@
 "use client";
 
 import CrewAttendance from "@/components/jobs/crews/CrewAttendance";
+import { ArrivalCard, FinalCard, RoomChecklist, useCleanReview } from "@/components/jobs/cleaning/CleanChecks";
 import { useTranslations } from "next-intl";
 import { useFmt, useJobError } from "@/i18n/useFmt";
 import JobChat from "@/components/jobs/JobChat";
@@ -26,7 +27,7 @@ import { NavArt } from "@/components/jobs/tech/TechArt";
 
 type Visit = { id: string; visit_no: number; status: VisitStatus; starts_at: string | null; ends_at: string | null; arrival_window_min: number; techs: TechChip[]; started_at: string | null };
 type Line = { id: string; name: string; description: string | null; quantity: number; unit: string | null; kind: string; source: string; rate?: number; amount?: number };
-type Check = { id: string; label: string; is_required: boolean; done: boolean; done_by_name: string | null };
+type Check = { id: string; label: string; is_required: boolean; done: boolean; done_by_name: string | null; done_at?: string | null };
 type Part = { movement_id: string; name: string; sku: string | null; qty: number; at: string; by: string | null };
 type Ev = { id: string; kind: string; message: string; detail: string | null; actor_name: string | null; created_at: string };
 type Data = {
@@ -50,6 +51,7 @@ export default function TechJob({ jobId, companyId, userId }: { jobId: string; c
   const t = useTranslations("techJob");
   const ts = useTranslations("status");
   const tc = useTranslations("common");
+  const tcc = useTranslations("cleanChecks");
   const fmt = useFmt();
   const jobErr = useJobError();
   const [d, setD] = useState<Data | null>(null);
@@ -82,6 +84,9 @@ export default function TechJob({ jobId, companyId, userId }: { jobId: string; c
     return mine.find((v) => ["on_my_way", "in_progress", "paused"].includes(v.status)) ?? mine.find((v) => v.status === "scheduled")
       ?? mine.find((v) => v.status === "unscheduled") ?? mine[mine.length - 1] ?? null;
   }, [d, userId]);
+
+  // Paso 7.5: revisiones de limpieza (al llegar, final de la encargada, firma). Fuera de Limpieza no hay nada.
+  const clean = useCleanReview(jobId, visit?.id);
 
   // Tune-Up sin enviar: se avisa al terminar (no bloquea)
   const tuneUpPending = d?.type?.form_kind === "tune_up" && formsState !== null && !formsState.tuneUpSubmitted;
@@ -145,7 +150,8 @@ export default function TechJob({ jobId, companyId, userId }: { jobId: string; c
   async function toggle(c: Check) {
     setD((x) => x && ({ ...x, checklist: x.checklist.map((k) => (k.id === c.id ? { ...k, done: !k.done } : k)) }));
     const { error: e } = await createClient().rpc("tech_check", { p_item: c.id, p_done: !c.done, p_visit: visit?.id ?? null });
-    if (e) { setError(jobErr(e)); load(); }
+    if (e) { setError(jobErr(e)); load(); return; }
+    if (clean.data?.enabled) { load(); clean.reload(); }
   }
   // Quitar un servicio que el colaborador agregó en el sitio (Paso 5.6)
   async function removeLine(l: Line) {
@@ -259,8 +265,17 @@ export default function TechJob({ jobId, companyId, userId }: { jobId: string; c
       {/* Fases del trabajo (Paso 5.4): el colaborador las marca y mueve el % en Operations */}
       <JobPhases jobId={jobId} variant="tech" readOnly={readOnly} onToast={(m) => flash(m)} />
 
+      {/* Paso 7.5 · Limpieza: revisión al llegar → checklist por cuarto → revisión final → firma */}
+      {clean.data?.enabled && (
+        <>
+          <ArrivalCard jobId={jobId} companyId={j.company_id} visitId={visit?.id} data={clean.data} reload={clean.reload} readOnly={readOnly} onToast={flash} />
+          <RoomChecklist items={d.checklist} readOnly={readOnly} onToggle={toggle} />
+          <FinalCard jobId={jobId} companyId={j.company_id} visitId={visit?.id} data={clean.data} reload={clean.reload} missing={missing} readOnly={readOnly} onToast={flash} />
+        </>
+      )}
+
       {/* Checklist */}
-      {d.checklist.length > 0 && (
+      {!clean.data?.enabled && d.checklist.length > 0 && (
         <div className={`${card} mt-3 px-4 py-3`}>
           <div className="flex items-center justify-between"><p className="text-[15px] font-semibold text-[#0b1f3a]">{t("checklist")}</p>
             {missing > 0 ? <span className="text-[12px] font-semibold text-[#be123c]">{t("requiredLeft", { count: missing })}</span> : <span className="text-[12px] font-semibold text-[#0f766e]">{t("allDone")}</span>}</div>
@@ -340,6 +355,9 @@ export default function TechJob({ jobId, companyId, userId }: { jobId: string; c
         <div className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur lg:left-64">
           {(st === "in_progress" || st === "paused") && missing > 0 && (
             <p className="mx-auto mb-2 max-w-2xl text-center text-[12.5px] font-medium text-[#b45309]">{t("checklistLeft", { count: missing })}</p>
+          )}
+          {(st === "in_progress" || st === "paused") && missing === 0 && clean.data?.enabled && !clean.data.review?.final_at && (
+            <p className="mx-auto mb-2 max-w-2xl text-center text-[12.5px] font-medium text-[#b45309]">{tcc(clean.data.review?.arrival_status ? "finalTitle" : "arrivalTitle")} · {tcc("pending")}</p>
           )}
           <div className={`mx-auto flex max-w-2xl items-stretch gap-1.5 ${hasActions ? "" : "justify-end"}`}>
             {/* Chat a la izquierda · botones del trabajo a la derecha, del ancho de su texto */}
