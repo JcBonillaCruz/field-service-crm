@@ -3,6 +3,7 @@ import { getRequestConfig } from "next-intl/server";
 import { LOCALE_COOKIE, fromAcceptLanguage, isLocale } from "@/i18n/config";
 import en from "@/messages/en.json";
 import es from "@/messages/es.json";
+import { MODULE_COOKIE, forModule } from "@/i18n/module-words";
 
 type Tree = { [k: string]: string | Tree };
 // Español encima del inglés: si a una frase le falta su traducción, se ve en inglés (nunca una llave rara)
@@ -24,7 +25,8 @@ export default getRequestConfig(async () => {
   const locale = isLocale(saved) ? saved : fromAcceptLanguage(headers().get("accept-language"));
   return {
     locale,
-    messages: locale === "es" ? ES : en,
+    // Paso 7.2: en empresas de limpieza "técnico/van" se dicen "colaborador/carro"
+    messages: forModule((locale === "es" ? ES : en) as Tree, locale, cookies().get(MODULE_COOKIE)?.value),
     timeZone: "America/Chicago",
   };
 });

@@ -7,7 +7,8 @@ import { moduleOf } from "@/lib/admin-data";
 import { createPortal } from "react-dom";
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { MODULE_COOKIE } from "@/i18n/module-words";
 import { useTranslations } from "next-intl";
 import AppHeader from "@/components/AppHeader";
 import type { Access } from "@/lib/billing";
@@ -490,6 +491,17 @@ export default function AppShell({
     if (!pathname || pathname.startsWith(GLOBAL_SETTINGS) || pathname.startsWith(ACCOUNT)) return;
     try { sessionStorage.setItem(LAST_APP_KEY, pathname); } catch { /* sin almacenamiento */ }
   }, [pathname]);
+
+  // Paso 7.2: el módulo de la empresa actual viaja en una cookie para que los textos usen sus palabras
+  // (Limpieza: colaborador/carro en vez de técnico/van). Si cambió, se repinta una vez.
+  const router = useRouter();
+  const mod = moduleOf(companies.find((c) => c.id === currentId)?.industry ?? null);
+  useEffect(() => {
+    const now = document.cookie.match(new RegExp(`(?:^|; )${MODULE_COOKIE}=([^;]*)`))?.[1] ?? "";
+    if (now === mod) return;
+    document.cookie = `${MODULE_COOKIE}=${mod}; path=/; max-age=31536000; samesite=lax`;
+    if (now || mod === "cleaning") router.refresh(); // la primera vez en HVAC/General no hace falta repintar
+  }, [mod]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Presencia: cada minuto avisa que la app está abierta y si la persona la está usando (para Team: verde / naranja / rojo)
   useEffect(() => {
