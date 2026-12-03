@@ -1,5 +1,5 @@
 -- Paso 7.1b · Precios de la calculadora de limpieza (por empresa). Mismos permisos que el catálogo.
--- PENDIENTE: se intentó aplicar en brightpro-beta el 2 dic 2026 de noche; Supabase pidió confirmación y no hubo respuesta.
+-- Aplicado en brightpro-beta el 2 dic 2026.
 create table if not exists public.cleaning_prices (
   company_id uuid primary key references public.companies(id) on delete cascade,
   data jsonb not null default '{}'::jsonb,

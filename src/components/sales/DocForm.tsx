@@ -19,6 +19,7 @@ import SelectMenu from "@/components/ui/SelectMenu";
 import DatePicker from "@/components/ui/DatePicker";
 import { FormRow, Tip, InfoIcon } from "@/components/catalog/FormBits";
 import LineItems, { blankLine } from "@/components/sales/LineItems";
+import CleaningCalculator from "@/components/sales/CleaningCalculator";
 import CustomerDrawer from "@/components/sales/CustomerDrawer";
 import CustomerSelect from "@/components/sales/CustomerSelect";
 import { Modal, btnGhost, btnPrimary } from "@/components/sales/SalesBits";
@@ -430,6 +431,8 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
               <TemplateButton onClick={() => setTplOpen(true)} count={tpls.list?.length || undefined} />
               {tplMsg && <span role="status" className="text-[13px] font-medium text-[#0f766e] animate-[bp-fade_0.2s_ease-out]">{tplMsg}</span>}
             </div>
+            {/* Paso 7.1b: calculadora de limpieza (solo sale en empresas con el módulo Limpieza) */}
+            <CleaningCalculator companyId={companyId} onAdd={(add) => setLines((prev) => [...prev.filter((l) => l.item_id || l.name.trim()), ...add].map((l, i) => ({ ...l, position: i })))} />
             <LineItems lines={lines} setLines={setLines} items={items} />
             <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
               <div>

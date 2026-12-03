@@ -9596,5 +9596,63 @@
       "low_stock": "Surtir",
       "plan": "Arreglar"
     }
+  },
+  "cleanCalc": {
+    "open": "Calculadora de limpieza",
+    "title": "Calculadora de limpieza",
+    "tab": {
+      "calc": "Calcular",
+      "prices": "Precios"
+    },
+    "close": "Cerrar",
+    "service": "Servicio",
+    "beds": "Recámaras",
+    "baths": "Baños",
+    "sqft": "Pies cuadrados",
+    "needSqft": "Este servicio se cobra por pies cuadrados",
+    "extras": "Extras",
+    "frequency": "Cada cuánto",
+    "freqHint": "Usa Limpiezas recurrentes para programar las visitas.",
+    "discount": "Descuento por frecuencia {p}%",
+    "total": "Total",
+    "taxNote": "El impuesto se suma en los totales si lo cobras.",
+    "add": "Agregar al documento",
+    "savePrices": "Guardar precios",
+    "saved": "Precios guardados",
+    "saveError": "No se pudo guardar. Solo dueño, manager u oficina pueden cambiar precios.",
+    "extra": "Extra",
+    "extraName": "Nombre del extra",
+    "extraPrice": "Precio",
+    "remove": "Quitar",
+    "addExtra": "Agregar extra",
+    "freqDiscounts": "Descuento por frecuencia",
+    "rateHint": "Precio = base + recámaras × $ + baños × $ + pies² × $, nunca menos que el mínimo. Cada servicio tiene sus precios: elígelo arriba.",
+    "rate": {
+      "base": "Base $",
+      "bed": "Por recámara $",
+      "bath": "Por baño $",
+      "sqft": "Por pie² $",
+      "min": "Mínimo $"
+    },
+    "bedsN": "{n} recámaras",
+    "bathsN": "{n} baños",
+    "sqftN": "{n} pies²",
+    "freqNote": "{f} · {p}% de descuento",
+    "svc": {
+      "regular": "Limpieza regular",
+      "deep": "Limpieza profunda (Deep)",
+      "office": "Limpieza de oficina",
+      "move_in": "Limpieza Move-in",
+      "move_out": "Limpieza Move-out",
+      "post": "Limpieza Post-construction",
+      "new": "Limpieza New construction",
+      "turnover": "Airbnb / cambio de huésped"
+    },
+    "freq": {
+      "once": "Una vez",
+      "weekly": "Semanal",
+      "biweekly": "Cada 2 semanas",
+      "monthly": "Mensual"
+    }
   }
 }

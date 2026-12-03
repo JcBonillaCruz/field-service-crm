@@ -9601,5 +9601,63 @@
       "low_stock": "Restock",
       "plan": "Fix"
     }
+  },
+  "cleanCalc": {
+    "open": "Cleaning calculator",
+    "title": "Cleaning calculator",
+    "tab": {
+      "calc": "Calculate",
+      "prices": "Prices"
+    },
+    "close": "Close",
+    "service": "Service",
+    "beds": "Bedrooms",
+    "baths": "Bathrooms",
+    "sqft": "Square feet",
+    "needSqft": "This service is priced by square feet",
+    "extras": "Extras",
+    "frequency": "How often",
+    "freqHint": "Use Recurring cleanings to schedule the visits.",
+    "discount": "Frequency discount {p}%",
+    "total": "Total",
+    "taxNote": "Tax is added in the totals if you charge it.",
+    "add": "Add to document",
+    "savePrices": "Save prices",
+    "saved": "Prices saved",
+    "saveError": "Couldn't save. Only owner, manager or office can change prices.",
+    "extra": "Extra",
+    "extraName": "Extra name",
+    "extraPrice": "Price",
+    "remove": "Remove",
+    "addExtra": "Add extra",
+    "freqDiscounts": "Discount by frequency",
+    "rateHint": "Price = base + bedrooms × $ + bathrooms × $ + sq ft × $, never less than the minimum. Each service has its own prices: pick it above.",
+    "rate": {
+      "base": "Base $",
+      "bed": "Per bedroom $",
+      "bath": "Per bathroom $",
+      "sqft": "Per sq ft $",
+      "min": "Minimum $"
+    },
+    "bedsN": "{n} bed",
+    "bathsN": "{n} bath",
+    "sqftN": "{n} sq ft",
+    "freqNote": "{f} · {p}% off",
+    "svc": {
+      "regular": "Regular cleaning",
+      "deep": "Deep cleaning",
+      "office": "Office cleaning",
+      "move_in": "Move-in cleaning",
+      "move_out": "Move-out cleaning",
+      "post": "Post-construction cleaning",
+      "new": "New construction cleaning",
+      "turnover": "Airbnb / turnover"
+    },
+    "freq": {
+      "once": "One time",
+      "weekly": "Weekly",
+      "biweekly": "Every 2 weeks",
+      "monthly": "Monthly"
+    }
   }
 }
