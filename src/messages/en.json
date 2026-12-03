@@ -2193,7 +2193,20 @@
     "tplItems": "One task per line\n* Start a line with * to make it optional",
     "saveTpl": "Save checklist",
     "newTpl": "+ New checklist",
-    "typesTextClean": "Each type brings its own phases and checklist. Pick the usual length of each cleaning."
+    "typesTextClean": "Each type brings its own phases and checklist. Pick the usual length of each cleaning.",
+    "menuSub": "How your jobs work",
+    "sec": {
+      "prices": "Cleaning prices",
+      "general": "General",
+      "notifications": "Notifications",
+      "customers": "Customer notices",
+      "hours": "Business hours",
+      "calendar": "Calendar",
+      "colors": "Team colors",
+      "types": "Job types",
+      "tags": "Tags",
+      "checklists": "Checklists"
+    }
   },
   "teamTime": {
     "sAll": "Everyone",

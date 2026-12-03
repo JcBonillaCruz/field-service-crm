@@ -13,7 +13,7 @@ export function Kpi({ art, title, value, hint, tone = "text-[#0b1f3a]" }: { art:
   return (
     <div className="group flex min-w-0 items-center gap-3 rounded-2xl border border-slate-200 bg-white px-3.5 py-3 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_8px_24px_rgba(15,40,60,0.08)]">
       {/* Celular: sin ícono, para que la cifra se lea completa */}
-      <span className="hidden shrink-0 transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-110 sm:inline-flex"><ReportArt kind={art} size={44} /></span>
+      <span className="hidden shrink-0 transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-110 sm:inline-flex"><ReportArt kind={art} size={34} /></span>
       <span className="min-w-0">
         <span className="block truncate text-[12px] font-medium text-slate-500">{title}</span>
         <span className={`block text-[17px] font-semibold leading-tight tabular-nums sm:text-[20px] ${tone}`}>{value}</span>

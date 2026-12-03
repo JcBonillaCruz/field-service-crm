@@ -303,7 +303,7 @@ export default function JobReports({ companyId, team, weekStartsOn, initialTab =
         <div className="group mr-auto flex min-w-0 items-center gap-3">
           <span className="hidden shrink-0 sm:inline-flex"><ReportArt kind="title" size={44} /></span>
           <div className="min-w-0">
-            <h1 className="text-[22px] font-semibold tracking-tight text-[#0b1f3a]">{t("title")}</h1>
+            <h1 className="text-[19px] lg:text-[21px] font-semibold tracking-tight text-[#0b1f3a]">{t("title")}</h1>
             <p className="text-[13px] text-slate-500">{t("intro")}</p>
           </div>
         </div>

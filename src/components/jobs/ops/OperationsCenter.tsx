@@ -374,7 +374,7 @@ export default function OperationsCenter({ companyId, team, weekStartsOn, canDel
       {/* Encabezado */}
       <div className="flex flex-wrap items-center gap-3">
         <div className="mr-auto min-w-0">
-          <h1 className="text-[22px] font-semibold tracking-tight text-[#0b1f3a]">{T("title")}</h1>
+          <h1 className="text-[19px] lg:text-[21px] font-semibold tracking-tight text-[#0b1f3a]">{T("title")}</h1>
           <p className="text-[13px] text-slate-500">{T("intro")}{updatedAt ? T("updated", { t: new Date(updatedAt).toLocaleTimeString(ow.tag, { hour: "numeric", minute: "2-digit" }) }) : ""}.</p>
         </div>
         {/* Computadora */}

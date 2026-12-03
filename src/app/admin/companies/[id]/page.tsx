@@ -57,7 +57,7 @@ export default async function AdminCompanyPage({ params }: { params: { id: strin
           <Card title={t("access")} icon="calendar">
             <div className="p-5">
               <div className="mb-5 flex flex-wrap items-end gap-x-6 gap-y-2">
-                <p className="text-[30px] font-semibold leading-none tabular-nums">{a.state === "courtesy" ? <AdminIcon name="infinity" size={34} className="text-[#0f766e]" /> : t("daysLeft", { n: a.daysLeft })}</p>
+                <p className="text-[22px] font-semibold leading-none tabular-nums">{a.state === "courtesy" ? <AdminIcon name="infinity" size={34} className="text-[#0f766e]" /> : t("daysLeft", { n: a.daysLeft })}</p>
                 {a.until && a.state !== "courtesy" && <p className="text-[13.5px] text-slate-500">{t("lastDay")} {lastDay(a.until, locale)} · {t("blocksMidnight")}</p>}
               </div>
               <AccessActions id={c.id} lifetime={a.state === "courtesy"} prices={settings.prices} />

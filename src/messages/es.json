@@ -2188,7 +2188,20 @@
     "tplItems": "Una tarea por línea\n* Empieza una línea con * para que sea opcional",
     "saveTpl": "Guardar lista",
     "newTpl": "+ Nueva lista",
-    "typesTextClean": "Cada tipo trae sus fases y su checklist. Elige cuánto dura normalmente cada limpieza."
+    "typesTextClean": "Cada tipo trae sus fases y su checklist. Elige cuánto dura normalmente cada limpieza.",
+    "menuSub": "Cómo funcionan tus trabajos",
+    "sec": {
+      "prices": "Precios de limpieza",
+      "general": "General",
+      "notifications": "Notificaciones",
+      "customers": "Avisos al cliente",
+      "hours": "Horario",
+      "calendar": "Agenda",
+      "colors": "Colores del equipo",
+      "types": "Tipos de trabajo",
+      "tags": "Etiquetas",
+      "checklists": "Checklists"
+    }
   },
   "teamTime": {
     "sAll": "Todos",

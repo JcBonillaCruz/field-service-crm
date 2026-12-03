@@ -35,7 +35,7 @@ export default function TechScan({ companyId }: { companyId: string }) {
 
   return (
     <div className="mx-auto max-w-xl px-4 pb-24 pt-5 lg:pt-8">
-      <h1 className="text-[22px] font-semibold tracking-tight text-[#0b1f3a]">{t("scanTitle")}</h1>
+      <h1 className="text-[19px] lg:text-[21px] font-semibold tracking-tight text-[#0b1f3a]">{t("scanTitle")}</h1>
       <p className="text-[13.5px] text-slate-500">{t("scanHint")}</p>
       <button type="button" onClick={() => setOpen(true)} disabled={busy}
         className="relative mt-6 flex w-full flex-col items-center overflow-hidden rounded-3xl bg-[radial-gradient(120%_140%_at_50%_120%,#2bb3a4_0%,#1a8f84_45%,#0f766e_100%)] px-6 py-10 text-white shadow-[0_18px_40px_rgba(15,118,110,0.28)] active:scale-[0.99] disabled:opacity-70">

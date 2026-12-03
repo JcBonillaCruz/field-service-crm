@@ -107,7 +107,7 @@ export default function TimeGrid({ cols, visits, visStart, visEnd, workStart, wo
               ) : (
                 <span className={`flex min-w-[3.25rem] flex-col items-center rounded-xl px-3 py-1 transition-colors lg:min-w-[4rem] lg:py-1.5 ${c.today ? "bg-[#e9f7f4]" : ""}`}>
                   <span className={`text-[11.5px] font-medium leading-tight lg:text-[12.5px] ${c.today ? "text-[#0f766e]" : "text-slate-400"}`}>{c.label}</span>
-                  <span className={`text-[18px] font-bold leading-tight tracking-tight lg:text-[22px] ${c.today ? "text-[#0f766e]" : "text-[#0b1f3a]"}`}>{c.sub}</span>
+                  <span className={`text-[15px] font-semibold leading-tight lg:text-[16px] ${c.today ? "text-[#0f766e]" : "text-[#0b1f3a]"}`}>{c.sub}</span>
                 </span>
               )}
               {!dispatch && offs.length > 0 && (

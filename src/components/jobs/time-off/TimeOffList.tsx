@@ -50,7 +50,7 @@ export default function TimeOffList({ team, rows, needsSql, saved }: { team: Tea
         <div className="flex min-w-0 items-center gap-3">
           <OffArt size={44} />
           <div className="min-w-0">
-            <h1 className="truncate text-[22px] font-semibold tracking-tight text-[#0b1f3a] lg:text-2xl">{t("pageTitle")}</h1>
+            <h1 className="truncate text-[19px] font-semibold tracking-tight text-[#0b1f3a] lg:text-2xl">{t("pageTitle")}</h1>
             <p className="text-[13.5px] text-slate-500">{t("pageSub")}</p>
           </div>
         </div>

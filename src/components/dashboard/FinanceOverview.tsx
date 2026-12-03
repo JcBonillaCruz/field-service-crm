@@ -56,7 +56,7 @@ function Kpi({ label, value, sub, color, tone, series, theme, tip, delay = 0 }: 
             <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={theme.icon} /></svg>
           </span>
         </div>
-        <p className="relative mt-3 text-[30px] font-bold leading-none tracking-tight tabular-nums text-[#0b1f3a]">{value < 0 ? "-" : ""}{$(Math.abs(v))}</p>
+        <p className="relative mt-3 text-[22px] font-bold leading-none tracking-tight tabular-nums text-[#0b1f3a]">{value < 0 ? "-" : ""}{$(Math.abs(v))}</p>
         <p className="relative mt-1.5 text-[12.5px] font-medium text-slate-500">{sub}</p>
         <div className="relative mt-2 opacity-80 transition-opacity group-hover:opacity-100"><Spark values={series} color={color} /></div>
       </div>

@@ -51,7 +51,7 @@ export function ProfitSummary({ p, currency = "USD", period }: { p: Profit; curr
       {/* Total Cobrado */}
       <Card delay={0} label={t("collected")} icon="M12 19V5M5 12l7-7 7 7" tone={{ bg: "linear-gradient(135deg,#e6f6f2,#f3fbf9)", fg: "#0f766e", blob: "#c9ece3" }}
         tip={t("collectedTip")}>
-        <p className="mt-2 text-[26px] font-bold leading-none tracking-tight tabular-nums text-[#0b1f3a]">{f$(col)}</p>
+        <p className="mt-2 text-[21px] font-bold leading-none tracking-tight tabular-nums text-[#0b1f3a]">{f$(col)}</p>
         <div className="mt-3 space-y-1 text-[12.5px]">
           <p className="flex justify-between gap-2"><span className="text-slate-500">{t("paidInvoices")}</span><span className="font-semibold tabular-nums text-[#0b1f3a]">{f$(p.fromInvoices)}</span></p>
           <p className="flex justify-between gap-2"><span className="text-slate-500">{t("moneyIn")}</span><span className="font-semibold tabular-nums text-[#0b1f3a]">{f$(p.fromMoneyIn)}</span></p>
@@ -61,7 +61,7 @@ export function ProfitSummary({ p, currency = "USD", period }: { p: Profit; curr
       {/* Total de Gastos */}
       <Card delay={80} label={t("costs")} icon="M12 5v14M5 12l7 7 7-7" tone={{ bg: "linear-gradient(135deg,#fdecee,#fff6f6)", fg: "#e11d48", blob: "#f8d3d8" }}
         tip={t("costsTip")}>
-        <p className="mt-2 text-[26px] font-bold leading-none tracking-tight tabular-nums text-[#0b1f3a]">{f$(cost)}</p>
+        <p className="mt-2 text-[21px] font-bold leading-none tracking-tight tabular-nums text-[#0b1f3a]">{f$(cost)}</p>
         {/* barra apilada Material / Mano de obra / Otros */}
         <div className="mt-3 flex h-2.5 overflow-hidden rounded-full bg-white/80 ring-1 ring-slate-200/60">
           {parts.filter((x) => x.v > 0).map((x, i) => (
@@ -82,7 +82,7 @@ export function ProfitSummary({ p, currency = "USD", period }: { p: Profit; curr
       <Card delay={160} label={t("net")} icon="M3 17l6-6 4 4 8-8M15 7h6v6"
         tone={pos ? { bg: "linear-gradient(135deg,#e8edfb,#f5f7fe)", fg: "#3b5bdb", blob: "#d3dcf6" } : { bg: "linear-gradient(135deg,#fdecee,#fff6f6)", fg: "#e11d48", blob: "#f8d3d8" }}
         tip={t("netTip")}>
-        <p className="mt-2 text-[26px] font-bold leading-none tracking-tight tabular-nums" style={{ color: pos ? "#047857" : "#e11d48" }}>{p.profit < 0 ? "-" : ""}{f$(prof)}</p>
+        <p className="mt-2 text-[21px] font-bold leading-none tracking-tight tabular-nums" style={{ color: pos ? "#047857" : "#e11d48" }}>{p.profit < 0 ? "-" : ""}{f$(prof)}</p>
         <div className="mt-3 flex items-center gap-3">
           <MarginRing pct={pct} pos={pos} />
           <p className="min-w-0 text-[12.5px] leading-snug text-slate-500">

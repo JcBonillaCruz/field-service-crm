@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { createClient } from "@/lib/supabase/client";
 import { moduleOf } from "@/lib/admin-data";
@@ -25,6 +25,25 @@ export default function CleaningPricesEditor({ companyId, embedded = false, onSa
   const [p, setP] = useState<CleaningPrices | null>(null);
   const [saved, setSaved] = useState("");
   const [open, setOpen] = useState<string>(initialOpen ?? "regular");
+  // Al abrir otra tarjeta, la de arriba se cierra: se corrige el scroll para que la tarjeta tocada
+  // se quede donde estaba y se abra hacia abajo (no "brinque" hacia arriba).
+  const heads = useRef<Record<string, HTMLButtonElement | null>>({});
+  const anchor = useRef<{ id: string; top: number } | null>(null);
+  function toggle(id: string, isOpen: boolean) {
+    const el = heads.current[id];
+    anchor.current = el ? { id, top: el.getBoundingClientRect().top } : null;
+    setOpen(isOpen ? "" : id);
+  }
+  useLayoutEffect(() => {
+    const a = anchor.current; anchor.current = null;
+    const el = a && heads.current[a.id];
+    if (!a || !el) return;
+    const diff = el.getBoundingClientRect().top - a.top;
+    if (Math.abs(diff) < 1) return;
+    let box: HTMLElement | null = el.parentElement;
+    while (box && !(box.scrollHeight > box.clientHeight && /(auto|scroll)/.test(getComputedStyle(box).overflowY))) box = box.parentElement;
+    if (box) box.scrollTop += diff; else window.scrollBy(0, diff);
+  }, [open]);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -89,7 +108,7 @@ export default function CleaningPricesEditor({ companyId, embedded = false, onSa
             <div key={id} className={`overflow-hidden rounded-xl border transition-all duration-150 ${isOpen
               ? "border-[#0f766e] bg-white shadow-[0_8px_24px_rgba(15,118,110,0.14)] ring-1 ring-[#0f766e]/20"
               : "border-[#dfe5eb] bg-[#f3f6f9] hover:-translate-y-px hover:border-[#b9c6d2] hover:bg-[#eef2f6] hover:shadow-sm"}`}>
-              <button type="button" onClick={() => setOpen(isOpen ? "" : id)} aria-expanded={isOpen}
+              <button type="button" ref={(el) => { heads.current[id] = el; }} onClick={() => toggle(id, isOpen)} aria-expanded={isOpen}
                 className={`flex w-full items-center gap-3 px-4 py-3 text-left transition-colors ${isOpen ? "bg-[#ecf8f4]" : ""}`}>
                 <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-colors ${isOpen ? "bg-[#0f766e] text-white" : "bg-white text-[#0f766e] ring-1 ring-[#dfe5eb]"}`}>
                   <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M14.5 3.5l6 6M17.5 6.5 9 15" /><path d="M9 15l-4.5 1.5L3 21l4.5-1.5L9 15zM4.5 9.5l1-2 2-1-2-1-1-2-1 2-2 1 2 1z" /></svg>

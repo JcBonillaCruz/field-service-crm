@@ -60,7 +60,7 @@ export default function WalkthroughList({ rows, needsSql, saved, serviceNames }:
         <div className="flex min-w-0 items-center gap-3">
           <WalkArt />
           <div className="min-w-0">
-            <h1 className="truncate text-[22px] font-semibold tracking-tight text-[#0b1f3a] lg:text-2xl">{t("pageTitle")}</h1>
+            <h1 className="truncate text-[19px] font-semibold tracking-tight text-[#0b1f3a] lg:text-2xl">{t("pageTitle")}</h1>
             <p className="text-[13.5px] text-slate-500">{t("pageSub")}</p>
           </div>
         </div>

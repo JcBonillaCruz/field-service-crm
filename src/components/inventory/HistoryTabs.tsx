@@ -10,7 +10,7 @@ export default function HistoryTabs({ active }: { active: HistTab }) {
   return (
     <div className="border-b border-slate-200 bg-white px-4 lg:px-8">
       <div className="flex items-end justify-between gap-4 pt-4">
-        <h1 className="pb-2 text-[20px] font-semibold tracking-tight text-[#0b1f3a] lg:text-[22px]">{t("title")}</h1>
+        <h1 className="pb-2 text-[20px] font-semibold tracking-tight text-[#0b1f3a] lg:text-[21px]">{t("title")}</h1>
       </div>
       <div role="tablist" className="-mb-px flex gap-6 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {(["movements", "transfers", "counts"] as const).map((k) => (

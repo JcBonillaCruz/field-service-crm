@@ -81,7 +81,7 @@ export default function StatusColorsForm({ companyId, stored }: { companyId: str
         <div className="flex items-center gap-3.5">
           <PaletteArt />
           <div>
-            <h1 className="text-[22px] font-semibold tracking-tight text-[#0b1f3a] lg:text-2xl">{t("title")}</h1>
+            <h1 className="text-[19px] font-semibold tracking-tight text-[#0b1f3a] lg:text-2xl">{t("title")}</h1>
             <p className="mt-0.5 text-[14px] text-slate-500">{t("subtitle")}</p>
           </div>
         </div>

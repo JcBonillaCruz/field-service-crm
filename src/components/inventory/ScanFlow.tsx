@@ -63,7 +63,7 @@ export default function ScanFlow({ companyId, locations, needsSql, initialCode }
           <svg viewBox="0 0 20 20" className="h-5 w-5" fill="currentColor"><path d="M12.7 4.3a1 1 0 0 1 0 1.4L8.4 10l4.3 4.3a1 1 0 1 1-1.4 1.4l-5-5a1 1 0 0 1 0-1.4l5-5a1 1 0 0 1 1.4 0z" /></svg>
         </Link>
         <div>
-          <h1 className="text-[22px] font-semibold tracking-tight text-[#0b1f3a]">{t("title")}</h1>
+          <h1 className="text-[19px] lg:text-[21px] font-semibold tracking-tight text-[#0b1f3a]">{t("title")}</h1>
           <p className="text-[13.5px] text-slate-500">{t("subtitle")}</p>
         </div>
       </div>

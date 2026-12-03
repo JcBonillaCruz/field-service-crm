@@ -394,7 +394,7 @@ export default function DocDetail({ data, actor }: { data: DocData; actor: strin
       </div>
       <div className="bg-white px-4 pb-4 pt-4 lg:hidden">
         <StatusPill s={status} />
-        <p className="mt-2 text-[28px] font-semibold tabular-nums text-[#0b1f3a]">{money(isQuote ? doc.total : bal)}</p>
+        <p className="mt-2 text-[22px] font-semibold tabular-nums text-[#0b1f3a]">{money(isQuote ? doc.total : bal)}</p>
         {!isQuote && bal !== Number(doc.total) && <p className="text-sm text-slate-500">{t("of", { amount: money(doc.total) })}</p>}
         <p className="mt-1 text-[15px] text-slate-700">{doc.customer_name}</p>
         <p className="text-[13px] text-slate-500">{fmtD(doc.doc_date)}{isQuote ? (doc.expiry_date ? ` · ${t("expires", { date: fmtD(doc.expiry_date) })}` : "") : doc.due_date ? ` · ${t("due", { date: fmtD(doc.due_date) })}` : ""}</p>
@@ -411,7 +411,7 @@ export default function DocDetail({ data, actor }: { data: DocData; actor: strin
 
       {/* ====== Computadora: número + clip, comentarios, X ====== */}
       <div className="hidden items-center justify-between gap-3 bg-white px-5 pb-3 pt-4 sm:px-7 lg:flex">
-        <h1 className="truncate text-[22px] font-semibold tracking-tight text-[#0b1f3a]">{doc.number}</h1>
+        <h1 className="truncate text-[19px] lg:text-[21px] font-semibold tracking-tight text-[#0b1f3a]">{doc.number}</h1>
         <div className="flex items-center gap-2">
           <AttachmentsButton entity={doc.kind} entityId={doc.id} companyId={doc.company_id} files={data.files} />
           <button type="button" onClick={() => setModal("comments")} aria-label={t("comments")} title={t("comments")}

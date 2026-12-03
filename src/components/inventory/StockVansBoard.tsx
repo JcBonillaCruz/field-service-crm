@@ -68,7 +68,7 @@ export default function StockVansBoard({ items, stock, locations, members, kit, 
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
           {compact ? <h2 className="text-[18px] font-semibold tracking-tight text-[#0b1f3a]">{t("title")}</h2>
-            : <h1 className="text-[22px] font-semibold tracking-tight text-[#0b1f3a] lg:text-2xl">{t("title")}</h1>}
+            : <h1 className="text-[19px] font-semibold tracking-tight text-[#0b1f3a] lg:text-2xl">{t("title")}</h1>}
           <p className="mt-0.5 text-[13.5px] text-slate-500 lg:text-sm">{t("subtitle")}</p>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2">
@@ -245,7 +245,7 @@ function Mini({ label, value, Art, hint, warn, onClick, href, active }: { label:
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0"><p className="truncate text-[12.5px] font-medium text-slate-500 lg:text-[13px]">{label}</p>
           <p className={`mt-1 truncate text-[16px] font-semibold tabular-nums sm:text-[22px] lg:text-[24px] ${warn ? "text-[#b45309]" : "text-[#0b1f3a]"}`}>{value}</p></div>
-        <span className="shrink-0 transition-transform duration-200 group-hover:scale-110"><Art size={44} /></span>
+        <span className="shrink-0 transition-transform duration-200 group-hover:scale-110"><Art size={34} /></span>
       </div>
       <p className="mt-0.5 flex items-center justify-between gap-2 text-[12.5px] text-slate-500"><span className="truncate">{hint}</span>{(onClick || href) && <span className="hidden shrink-0 font-semibold text-[#0f766e] group-hover:inline">→</span>}</p>
     </>

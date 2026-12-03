@@ -144,7 +144,7 @@ export default function MyJobs({ companyId, userId, firstName = "" }: { companyI
       {/* Saludo */}
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="truncate text-[20px] font-semibold tracking-tight text-[#0b1f3a] lg:text-[22px]" suppressHydrationWarning>{hello}{firstName ? `, ${firstName}` : ""}</h1>
+          <h1 className="truncate text-[20px] font-semibold tracking-tight text-[#0b1f3a] lg:text-[21px]" suppressHydrationWarning>{hello}{firstName ? `, ${firstName}` : ""}</h1>
           <p className="text-[13px] text-slate-500" suppressHydrationWarning>{fmt.dayLong(today)} · {t("title")}</p>
         </div>
         <SharingBadge className="mt-1 shrink-0" />

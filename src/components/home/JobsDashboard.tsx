@@ -401,17 +401,17 @@ export default function JobsDashboard({ companyId, team, weekStartsOn, canSeePri
           <Pick value={period} options={PERIODS} onChange={(v) => setPeriod(v as Period)} ariaLabel={D.T("periodCards")} />
         </div>
         <div className="grid grid-cols-2 gap-3.5 md:grid-cols-3 lg:gap-4 2xl:grid-cols-6">
-          <Kpi label={D.T("k.total")} value={kpi.total} art={<JobsArt size={46} />} loading={loading} href={opsHref()}
+          <Kpi label={D.T("k.total")} value={kpi.total} art={<JobsArt size={32} />} loading={loading} href={opsHref()}
             delta={kpi.total - kpi.prevTotal} deltaText={periodInfo.prev} hint={D.T("overallPct", { n: kpi.pct })} action={D.T("openOps")} bar={kpi.pct} barColor="#14a39a" />
-          <Kpi label={D.T("k.pending")} value={kpi.unassigned} art={<GroupArt g="unassigned" size={46} />} loading={loading} href="/dashboard/jobs/assign"
+          <Kpi label={D.T("k.pending")} value={kpi.unassigned} art={<GroupArt g="unassigned" size={32} />} loading={loading} href="/dashboard/jobs/assign"
             hint={kpi.unassigned ? D.T("needCollab") : D.T("everyoneJob")} action={D.T("assignThem")} />
-          <Kpi label={D.T("k.ongoing")} value={kpi.working} art={<GroupArt g="in_progress" size={46} />} loading={loading} href={opsHref("in_progress")}
+          <Kpi label={D.T("k.ongoing")} value={kpi.working} art={<GroupArt g="in_progress" size={32} />} loading={loading} href={opsHref("in_progress")}
             hint={D.T("onWayOrWorking")} action={D.T("seeWho")} />
-          <Kpi label={D.T("k.delayed")} value={kpi.late} art={<GroupArt g="delayed" size={46} />} loading={loading} href={opsHref("delayed")}
+          <Kpi label={D.T("k.delayed")} value={kpi.late} art={<GroupArt g="delayed" size={32} />} loading={loading} href={opsHref("delayed")}
             hint={kpi.late ? D.T("needAttention") : D.T("nothingLate")} tone={kpi.late ? "red" : undefined} action={D.T("seeLate")} />
-          <Kpi label={D.T("k.completed")} value={kpi.done} art={<GroupArt g="done" size={46} />} loading={loading} href={opsHref("done")}
+          <Kpi label={D.T("k.completed")} value={kpi.done} art={<GroupArt g="done" size={32} />} loading={loading} href={opsHref("done")}
             delta={kpi.done - kpi.prevDone} deltaText={periodInfo.prev} hint={periodInfo.label} action={D.T("seeFinished")} tone={kpi.done ? "green" : undefined} />
-          <Kpi label={D.T("k.avail")} value={freeNow} suffix={people.length ? ` / ${people.length}` : ""} art={<TeamArt size={46} />} loading={loading || !members} href="/dashboard/jobs/assign"
+          <Kpi label={D.T("k.avail")} value={freeNow} suffix={people.length ? ` / ${people.length}` : ""} art={<TeamArt size={32} />} loading={loading || !members} href="/dashboard/jobs/assign"
             hint={people.length ? (freeNow ? D.T("onlineFree") : D.T("nobodyFree")) : D.T("noCollabs")} tone={freeNow ? "green" : undefined} action={D.T("assignJobs")} />
         </div>
 
@@ -513,13 +513,13 @@ function Kpi({ label, value, suffix = "", art, hint, delta, deltaText, tone, act
   const { PERIODS, LIST_WHEN, STATUS_OPTS, statusOf, PERSON_STATE, JOB_CATS, usd0, usd2, whenText, agoText, fmtTime } = D;
   return (
     <Link prefetch={false} href={href}
-      className="group relative flex min-h-[9rem] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white p-3.5 transition-all duration-200 ease-out hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-[0_14px_30px_rgba(15,40,60,0.10)] lg:p-4">
+      className="group relative flex min-h-[7rem] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white p-3.5 transition-all duration-200 ease-out hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-[0_14px_30px_rgba(15,40,60,0.10)] lg:p-4">
       <div className="flex items-start justify-between gap-2">
         <p className="text-[12.5px] font-medium text-slate-500 lg:text-[13.5px]">{label}</p>
         <span className="-mr-1 -mt-1 shrink-0 scale-90 lg:scale-100">{art}</span>
       </div>
       {loading ? <span className="mt-1 block h-8 w-14 animate-pulse rounded-md bg-slate-100" /> : (
-        <p className={`mt-0.5 text-[30px] font-semibold leading-none tracking-tight tabular-nums lg:text-[36px] ${tone === "red" ? "text-[#be123c]" : tone === "green" ? "text-[#15803d]" : "text-[#0b1f3a]"}`}>
+        <p className={`mt-0.5 text-[22px] font-semibold leading-none tracking-tight tabular-nums lg:text-[24px] ${tone === "red" ? "text-[#be123c]" : tone === "green" ? "text-[#15803d]" : "text-[#0b1f3a]"}`}>
           {value}<span className="text-[16px] font-medium text-slate-400 lg:text-[18px]">{suffix}</span>
         </p>
       )}
@@ -1308,11 +1308,11 @@ function JobsHub({ companyId, header, error, loading, membersLoading, now, withG
 
         {/* 1. Resumen de hoy por estado */}
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:gap-4 xl:grid-cols-5">
-          <Kpi label={D.T("k.unassigned")} value={kpiGroups.unassigned} art={<GroupArt g="unassigned" size={46} />} loading={loading} href="/dashboard/jobs/assign" hint={D.T("needCollab")} action={D.T("assignThem")} />
-          <Kpi label={D.T("k.assigned")} value={kpiGroups.assigned} art={<GroupArt g="assigned" size={46} />} loading={loading} href={ops("assigned")} hint={D.T("readyStart")} action={D.T("seeJobs")} />
-          <Kpi label={D.T("k.inProgress")} value={kpiGroups.in_progress} art={<GroupArt g="in_progress" size={46} />} loading={loading} href={ops("in_progress")} hint={D.T("activeJobs")} action={D.T("seeWho")} />
-          <Kpi label={D.T("k.delayed")} value={kpiGroups.delayed} art={<GroupArt g="delayed" size={46} />} loading={loading} href={ops("delayed")} hint={kpiGroups.delayed ? D.T("needAttention") : D.T("nothingLate2")} tone={kpiGroups.delayed ? "red" : undefined} action={D.T("seeLate")} />
-          <Kpi label={D.T("k.completed")} value={kpiGroups.done} art={<GroupArt g="done" size={46} />} loading={loading} href={ops("done")} hint={D.T("finishedToday")} tone={kpiGroups.done ? "green" : undefined} action={D.T("seeFinished")} />
+          <Kpi label={D.T("k.unassigned")} value={kpiGroups.unassigned} art={<GroupArt g="unassigned" size={32} />} loading={loading} href="/dashboard/jobs/assign" hint={D.T("needCollab")} action={D.T("assignThem")} />
+          <Kpi label={D.T("k.assigned")} value={kpiGroups.assigned} art={<GroupArt g="assigned" size={32} />} loading={loading} href={ops("assigned")} hint={D.T("readyStart")} action={D.T("seeJobs")} />
+          <Kpi label={D.T("k.inProgress")} value={kpiGroups.in_progress} art={<GroupArt g="in_progress" size={32} />} loading={loading} href={ops("in_progress")} hint={D.T("activeJobs")} action={D.T("seeWho")} />
+          <Kpi label={D.T("k.delayed")} value={kpiGroups.delayed} art={<GroupArt g="delayed" size={32} />} loading={loading} href={ops("delayed")} hint={kpiGroups.delayed ? D.T("needAttention") : D.T("nothingLate2")} tone={kpiGroups.delayed ? "red" : undefined} action={D.T("seeLate")} />
+          <Kpi label={D.T("k.completed")} value={kpiGroups.done} art={<GroupArt g="done" size={32} />} loading={loading} href={ops("done")} hint={D.T("finishedToday")} tone={kpiGroups.done ? "green" : undefined} action={D.T("seeFinished")} />
         </div>
 
         {/* Paso 5.8b: qué respondieron los clientes de las próximas visitas */}

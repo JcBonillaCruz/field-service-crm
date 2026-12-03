@@ -41,7 +41,7 @@ export default function TemplatesView({ base, list, needsSql, typeNames }: { bas
     <div className="min-h-[calc(100vh-4rem)] bg-[#f4f6f8] px-4 pb-24 pt-5 lg:px-8 lg:pb-10 lg:pt-7">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="text-[22px] font-semibold tracking-tight text-[#0b1f3a] lg:text-2xl">{t("title")}</h1>
+          <h1 className="text-[19px] font-semibold tracking-tight text-[#0b1f3a] lg:text-2xl">{t("title")}</h1>
           <p className="mt-0.5 max-w-2xl text-[13.5px] text-slate-500 lg:text-sm">{t("subtitle")}</p>
         </div>
         <Link prefetch={false} href={`${base}/new`}

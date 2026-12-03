@@ -112,7 +112,7 @@ export default function InventoryItemDetail({ companyId, item, stock, locations,
           <div className="min-w-0">
             <p className="text-[12px] font-semibold uppercase tracking-wide text-slate-400">{t("onHand")}</p>
             <p className="mt-1 flex items-baseline gap-2">
-              <span className={`text-[40px] font-semibold leading-none tabular-nums ${total <= 0 ? "text-[#be123c]" : "text-[#0b1f3a]"}`}>{qtyFmt(total)}</span>
+              <span className={`text-[26px] font-semibold leading-none tabular-nums ${total <= 0 ? "text-[#be123c]" : "text-[#0b1f3a]"}`}>{qtyFmt(total)}</span>
               <span className="text-[16px] text-slate-500">{item.unit ?? ""}</span>
             </p>
             <p className="mt-2 text-[13px] text-slate-500">{t("stockLine", { value: usd(total * item.cost_price), n: rows.filter((r) => Number(r.qty) > 0).length })}</p>
@@ -193,7 +193,7 @@ export default function InventoryItemDetail({ companyId, item, stock, locations,
     <div className="flex min-h-full flex-col bg-white">
       <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 pb-2 pt-4 sm:px-7">
         <div className="min-w-0">
-          <h1 className="truncate text-[20px] font-semibold tracking-tight text-[#0b1f3a] lg:text-[22px]">{item.name}</h1>
+          <h1 className="truncate text-[20px] font-semibold tracking-tight text-[#0b1f3a] lg:text-[21px]">{item.name}</h1>
           <p className="truncate font-mono text-[12.5px] text-slate-400">{item.sku}</p>
         </div>
         <div className="flex shrink-0 items-center gap-2">

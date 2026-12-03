@@ -17,7 +17,7 @@ export function PageHead({ title, subtitle, children, back }: { title: string; s
           </Link>
         )}
         <div className="min-w-0">
-          <h1 className="truncate text-[22px] font-semibold tracking-tight text-[#0b1f3a] lg:text-2xl">{title}</h1>
+          <h1 className="truncate text-[19px] font-semibold tracking-tight text-[#0b1f3a] lg:text-2xl">{title}</h1>
           {subtitle && <p className="mt-0.5 text-[13.5px] text-slate-500 lg:text-sm">{subtitle}</p>}
         </div>
       </div>

@@ -71,7 +71,7 @@ export default function HomeTabs({ firstName, companyId, companyName, companyInd
               <CompanyBadge id={companyId} name={companyName} index={companyIndex} size={42} />
             </span>
             <div className="min-w-0">
-              <h1 className="truncate text-[22px] font-semibold leading-tight text-[#0b1f3a]">{hello}, {firstName}</h1>
+              <h1 className="truncate text-[19px] lg:text-[21px] font-semibold leading-tight text-[#0b1f3a]">{hello}, {firstName}</h1>
               <p className="mt-0.5 truncate text-[15px] text-slate-600">{companyName}</p>
             </div>
           </div>

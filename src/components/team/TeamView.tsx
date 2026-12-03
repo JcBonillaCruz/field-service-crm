@@ -97,7 +97,7 @@ export default function TeamView({ companyId, members, invites, vanOf, me, myRol
     <div className="px-4 pb-24 pt-5 lg:px-8 lg:pb-10 lg:pt-7">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-[22px] font-semibold tracking-tight text-[#0b1f3a] lg:text-2xl">{t("title")}</h1>
+          <h1 className="text-[19px] font-semibold tracking-tight text-[#0b1f3a] lg:text-2xl">{t("title")}</h1>
           <p className="mt-0.5 text-[13.5px] text-slate-500 lg:text-sm">{t("subtitle")}</p>
         </div>
         <div className="flex items-center gap-2">
@@ -231,8 +231,8 @@ function Kpi({ label, value, Art, hint, onClick }: { label: string; value: numbe
     <>
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0"><p className="truncate text-[12.5px] font-medium text-slate-500 lg:text-[13px]">{label}</p>
-          <p className="mt-1 text-[22px] font-semibold tabular-nums tracking-tight text-[#0b1f3a] lg:text-[26px]">{value}</p></div>
-        <span className="shrink-0"><Art size={44} /></span>
+          <p className="mt-1 text-[22px] font-semibold tabular-nums tracking-tight text-[#0b1f3a] lg:text-[21px]">{value}</p></div>
+        <span className="shrink-0"><Art size={34} /></span>
       </div>
       <p className="mt-0.5 truncate text-[12.5px] text-slate-500">{hint}</p>
     </>

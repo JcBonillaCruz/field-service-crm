@@ -83,7 +83,7 @@ export default function InvDashboard({ companyId, items, stock, locations, membe
     <div className={`${pageWrap} min-h-[calc(100vh-4rem)] bg-[#f4f6f8]`}>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="text-[22px] font-semibold tracking-tight text-[#0b1f3a] lg:text-2xl">{t("title")}</h1>
+          <h1 className="text-[19px] font-semibold tracking-tight text-[#0b1f3a] lg:text-2xl">{t("title")}</h1>
           <p className="mt-0.5 text-[13.5px] text-slate-500 lg:text-sm">{t("subtitle")}</p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
@@ -228,9 +228,9 @@ function Kpi({ label, value, Art, hint, href, action, warn }: {
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="truncate text-[12.5px] font-medium text-slate-500 lg:text-[13px]">{label}</p>
-          <p className={`mt-1 truncate text-[16px] font-semibold tabular-nums tracking-tight sm:text-[22px] lg:text-[26px] ${warn === "red" ? "text-[#be123c]" : "text-[#0b1f3a]"}`}>{value}</p>
+          <p className={`mt-1 truncate text-[16px] font-semibold tabular-nums tracking-tight sm:text-[22px] lg:text-[21px] ${warn === "red" ? "text-[#be123c]" : "text-[#0b1f3a]"}`}>{value}</p>
         </div>
-        <span className="shrink-0"><Art size={44} /></span>
+        <span className="shrink-0"><Art size={34} /></span>
       </div>
       <p className="mt-0.5 flex items-center justify-between gap-2 text-[12.5px] text-slate-500">
         <span className="truncate">{hint}</span>

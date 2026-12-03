@@ -72,7 +72,7 @@ export default function InvSettingsModal({ companyId, company, canEdit, needsSql
         {/* Menú */}
         <aside className="shrink-0 border-b border-slate-200 bg-white lg:w-64 lg:border-b-0 lg:border-r">
           <div className="flex items-center justify-between gap-3 px-5 pb-3 pt-5">
-            <div className="min-w-0"><h1 className="truncate text-[19px] font-semibold text-[#0b1f3a]">{t("title")}</h1><p className="truncate text-[12.5px] text-slate-500">{company}</p></div>
+            <div className="min-w-0"><h1 className="truncate text-[19px] lg:text-[21px] font-semibold text-[#0b1f3a]">{t("title")}</h1><p className="truncate text-[12.5px] text-slate-500">{company}</p></div>
             <button type="button" onClick={close} aria-label={tc("close")} className="group/x flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-500 hover:bg-red-50 hover:text-red-600 lg:hidden">
               <svg viewBox="0 0 20 20" className="h-5 w-5 transition-transform duration-300 group-hover/x:rotate-90" fill="currentColor"><path d="M5.3 5.3a1 1 0 0 1 1.4 0L10 8.6l3.3-3.3a1 1 0 1 1 1.4 1.4L11.4 10l3.3 3.3a1 1 0 0 1-1.4 1.4L10 11.4l-3.3 3.3a1 1 0 0 1-1.4-1.4L8.6 10 5.3 6.7a1 1 0 0 1 0-1.4z" /></svg>
             </button>

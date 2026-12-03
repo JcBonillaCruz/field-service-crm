@@ -189,7 +189,7 @@ export default function TechJob({ jobId, companyId, userId }: { jobId: string; c
       <div className="mt-2 flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-[12.5px] font-semibold text-slate-500">#{j.number}{visit && d.visits.length > 1 ? ` · ${t("visitOf", { n: visit.visit_no, total: d.visits.length })}` : ""}</p>
-          <h1 className="truncate text-[22px] font-semibold tracking-tight text-[#0b1f3a]">{j.customer_name || t("job")}</h1>
+          <h1 className="truncate text-[19px] lg:text-[21px] font-semibold tracking-tight text-[#0b1f3a]">{j.customer_name || t("job")}</h1>
           <p className="text-[14px] text-slate-600">{[d.type?.name, j.title].filter(Boolean).join(" · ")}</p>
         </div>
         <span className="mt-1 shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-[12px] font-semibold text-slate-700">{ts(st)}</span>

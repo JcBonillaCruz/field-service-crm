@@ -213,7 +213,7 @@ export default function JobDetail({ companyId, data, docs, photoUrls, isOwner, s
               {(j.priority === "urgent" || j.priority === "high") && <span className={`rounded-full px-2 py-0.5 text-[10.5px] font-bold uppercase ${j.priority === "urgent" ? "bg-[#ffe4e6] text-[#be123c]" : "bg-[#fff4e0] text-[#b45309]"}`}>{jt.priority(j.priority)}</span>}
               {data.tags.map((t) => <span key={t.id} className="rounded-full px-2 py-0.5 text-[11px]" style={{ background: `${t.color}18`, color: t.color }}>{t.name}</span>)}
             </p>
-            <h1 className="mt-0.5 truncate text-[22px] font-semibold tracking-tight text-[#0b1f3a]">{j.customer_name || j.title || T("job")}</h1>
+            <h1 className="mt-0.5 truncate text-[19px] lg:text-[21px] font-semibold tracking-tight text-[#0b1f3a]">{j.customer_name || j.title || T("job")}</h1>
             {j.title && j.customer_name && <p className="truncate text-[14px] text-slate-500">{j.title}</p>}
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <JobStatusBadge s={j.status} />

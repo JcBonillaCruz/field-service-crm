@@ -62,7 +62,7 @@ export default function CouponDetailView({ coupon, history }: { coupon: CouponRo
   return (
     <div className="flex min-h-full flex-col bg-[#f7f9fa]">
       <div className="flex items-center justify-between gap-3 bg-white px-5 pt-4 pb-3 sm:px-7">
-        <h1 className="truncate text-[22px] font-semibold tracking-tight text-[#0b1f3a]">{coupon.name}</h1>
+        <h1 className="truncate text-[19px] lg:text-[21px] font-semibold tracking-tight text-[#0b1f3a]">{coupon.name}</h1>
         <CloseButton href="/dashboard/coupons" red />
       </div>
       <div className="flex flex-wrap items-center gap-2 border-y border-slate-200 bg-white px-5 py-2 sm:px-7">
