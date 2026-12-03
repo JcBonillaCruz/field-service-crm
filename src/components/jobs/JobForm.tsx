@@ -22,7 +22,7 @@ import { useJobError } from "@/i18n/useFmt";
 import { OFF_COLOR, TimeOff, lastDay, overlaps } from "@/lib/time-off";
 import { TemplateButton, TemplatePickerModal, useTemplates } from "@/components/templates/TemplatePicker";
 import { WorkTemplate, tplTotal } from "@/lib/templates";
-import JobCleaningPrice, { CalcState, JobPriceLine, serviceForType, useCleaningPrices } from "@/components/jobs/JobCleaningPrice";
+import JobCleaningPrice, { CalcState, PriceResult, serviceForType, useCleaningPrices } from "@/components/jobs/JobCleaningPrice";
 import { PriceModal, PriceSummary } from "@/components/jobs/PriceModal";
 type Addr = { id: string; label: string | null; street: string | null; unit: string | null; city: string | null; state: string | null; zip: string | null; is_primary: boolean };
 type CheckRow = { id?: string; label: string; required: boolean; done?: boolean };
@@ -69,14 +69,26 @@ export default function JobForm({ companyId, settings, types, tags, team, templa
   const [tagIds, setTagIds] = useState<string[]>(initial?.tag_ids ?? []);
   const [estimate, setEstimate] = useState(initial ? String(initial.estimated_total || "") : "");
   // Paso 7.1e: precio calculado (limpieza) → renglones del trabajo y estimado
-  const [calcPrice, setCalcPrice] = useState<{ total: number; lines: JobPriceLine[] } | null>(null);
+  const [calcPrice, setCalcPrice] = useState<PriceResult | null>(null);
   useEffect(() => { if (calcPrice) setEstimate(String(calcPrice.total)); }, [calcPrice]);
   // Paso 7.3b: la calculadora va en una ventana emergente que se abre sola al elegir el tipo (solo Limpieza, trabajo nuevo)
-  const cleanPrices = useCleaningPrices(companyId);
+  const [cleanPrices, setCleanPrices] = useCleaningPrices(companyId);
   const [calcState, setCalcState] = useState<CalcState | null>(null);
   const [priceOpen, setPriceOpen] = useState(false);
+  const activeTypesAll = types.filter((x) => x.is_active);
   const priceSnap = useRef<{ calcPrice: typeof calcPrice; calcState: CalcState | null; estimate: string } | null>(null);
-  const hasCalc = (id: string) => Boolean(cleanPrices && serviceForType(types.find((x) => x.id === id)?.name ?? "", cleanPrices));
+  // Toda empresa de limpieza: al elegir cualquier tipo se abre la calculadora (el servicio se puede cambiar dentro)
+  const hasCalc = (id: string) => Boolean(cleanPrices && id);
+  // Guardar precio: si se eligió otro servicio, el tipo de trabajo del formulario cambia al que le corresponde
+  function savePrice() {
+    setPriceOpen(false);
+    const svc = calcPrice?.svc;
+    if (!svc || !cleanPrices) return;
+    const cur = types.find((x) => x.id === typeId);
+    if (cur && serviceForType(cur.name, cleanPrices) === svc) return;
+    const match = activeTypesAll.find((x) => serviceForType(x.name, cleanPrices) === svc);
+    if (match) applyType(match.id);
+  }
   function openPrice() { priceSnap.current = { calcPrice, calcState, estimate }; setPriceOpen(true); }
   function cancelPrice() { const s0 = priceSnap.current; if (s0) { setCalcPrice(s0.calcPrice); setCalcState(s0.calcState); setEstimate(s0.estimate); } setPriceOpen(false); }
   const [techNotes, setTechNotes] = useState(initial?.tech_notes ?? "");
@@ -141,11 +153,14 @@ export default function JobForm({ companyId, settings, types, tags, team, templa
     return () => { alive = false; };
   }, [customerId]);
 
-  function pickType(id: string) {
+  function applyType(id: string) {
     setTypeId(id);
     const ty = types.find((x) => x.id === id);
     if (ty && !editing) setEndMin(Math.min(24 * 60 - 15, startMin + ty.default_duration_min));
     if (!editing) typeChecklist(id);
+  }
+  function pickType(id: string) {
+    applyType(id);
     if (!editing && id !== typeId) {
       setCalcPrice(null);
       if (hasCalc(id)) { priceSnap.current = { calcPrice: null, calcState, estimate: "" }; setPriceOpen(true); }
@@ -229,6 +244,8 @@ export default function JobForm({ companyId, settings, types, tags, team, templa
         },
       });
       if (err || !data) { setSaving(false); return setError(jobError(err)); }
+      // Paso 7.3c: el código promocional cuenta 1 en cuanto se pone en el trabajo
+      if (calcPrice?.coupon) await sb.rpc("coupon_apply", { p_company: companyId, p_code: calcPrice.coupon.code, p_kind: "job", p_ref: data, p_amount: calcPrice.coupon.off }).then(() => null, () => null);
       if (techIds.length) await notify({ jobId: data, assignAll: true });
       if (modal) { setSaving(false); modal.onSaved(date, scheduleNow); return; }
       router.push(scheduleNow ? `/dashboard/jobs/schedule?view=day&date=${date}` : "/dashboard/jobs/schedule");
@@ -380,13 +397,13 @@ export default function JobForm({ companyId, settings, types, tags, team, templa
             <SelectMenu value={typeId} ariaLabel={t("type")} placeholder={t("chooseType")}
               options={[{ value: "", label: t("noType") }, ...activeTypes.map((x) => ({ value: x.id, label: `${x.name}${x.form_kind === "tune_up" ? t("tuneForm") : ""}` }))]} onChange={pickType} />
           </FormRow>
-          {!editing && typeId && hasCalc(typeId) && (
+          {!editing && typeId && hasCalc(typeId) && cleanPrices && (
             <>
               <PriceSummary total={calcPrice?.total ?? null} lines={calcPrice?.lines ?? []} onEdit={openPrice} emptyText={calcState && !calcState.on ? t("priceManual") : undefined} />
-              <PriceModal open={priceOpen} title={types.find((x) => x.id === typeId)?.name ?? ""} subtitle={t("priceSub")} onClose={cancelPrice} onSave={() => setPriceOpen(false)}
+              <PriceModal open={priceOpen} title={types.find((x) => x.id === typeId)?.name ?? ""} subtitle={t("priceSub")} onClose={cancelPrice} onSave={savePrice}
                 canSave={!(calcState?.on && !calcPrice)} saveHint={t("priceNeedSqft")}>
                 <JobCleaningPrice companyId={companyId} typeName={types.find((x) => x.id === typeId)?.name ?? ""} onChange={setCalcPrice}
-                  prices={cleanPrices} embedded initial={calcState} onState={setCalcState} />
+                  prices={cleanPrices} onPrices={setCleanPrices} embedded initial={calcState} onState={setCalcState} />
               </PriceModal>
             </>
           )}

@@ -14,7 +14,7 @@ import { ARRIVAL_WINDOWS, JobSettings, JobType, TeamMember, addressLine, duratio
 import { askConfirm } from "@/lib/confirm";
 import { CLEANING_PRESETS, FreqPreset, HORIZON_DAYS, Plan, PlanBilling, PlanService, cleaningFreq, freqFromPreset, presetOf } from "@/lib/maintenance";
 import { useCompanyModule } from "@/components/AppShell";
-import JobCleaningPrice, { CalcState, JobPriceLine, serviceForType, useCleaningPrices } from "@/components/jobs/JobCleaningPrice";
+import JobCleaningPrice, { CalcState, FreqOption, JobPriceLine, PriceResult, serviceForType, useCleaningPrices } from "@/components/jobs/JobCleaningPrice";
 import { PriceModal, PriceSummary } from "@/components/jobs/PriceModal";
 
 import { useTranslations } from "next-intl";
@@ -78,33 +78,44 @@ export default function PlanForm({ companyId, actor, settings, types, team, cust
 
   // Calculadora (visita normal) y visita especial
   // Al editar, el precio guardado del plan vale aunque no se abra la ventana
-  const [calcRes, setCalcRes] = useState<{ total: number; lines: JobPriceLine[] } | null>(initial?.lines?.length ? { total: Number(initial.price) || 0, lines: initial.lines as JobPriceLine[] } : null);
+  const [calcRes, setCalcRes] = useState<PriceResult | null>(initial?.lines?.length ? { total: Number(initial.price) || 0, lines: initial.lines as JobPriceLine[], svc: "", coupon: null } : null);
   const [calcState, setCalcState] = useState<CalcState | null>((initial?.calc as CalcState | null | undefined) ?? null);
   const [altOn, setAltOn] = useState(Boolean(initial?.alt_every));
   const [altEvery, setAltEvery] = useState(String(initial?.alt_every ?? 4));
   const [altFirst, setAltFirst] = useState(initial?.alt_every ? (initial.alt_offset ?? 0) === 0 : true);
   const [altTypeId, setAltTypeId] = useState(initial?.alt_type_id ?? "");
   const [altDuration, setAltDuration] = useState<number | null>(initial?.alt_duration_min ?? null);
-  const [altRes, setAltRes] = useState<{ total: number; lines: JobPriceLine[] } | null>(initial?.alt_lines?.length ? { total: Number(initial.alt_price) || 0, lines: initial.alt_lines as JobPriceLine[] } : null);
+  const [altRes, setAltRes] = useState<PriceResult | null>(initial?.alt_lines?.length ? { total: Number(initial.alt_price) || 0, lines: initial.alt_lines as JobPriceLine[], svc: "", coupon: null } : null);
   const [altState, setAltState] = useState<CalcState | null>((initial?.alt_calc as CalcState | null | undefined) ?? null);
   const [altPrice, setAltPrice] = useState(initial?.alt_price ? String(initial.alt_price) : "");
 
   // Paso 7.3b · Ventana emergente de precio y cobro: se abre sola al elegir el tipo; Cancelar regresa todo como estaba
-  const cleanPrices = useCleaningPrices(companyId);
+  const [cleanPrices, setCleanPrices] = useCleaningPrices(companyId);
   const [priceOpen, setPriceOpen] = useState(false);
   type Snap = { calcRes: typeof calcRes; calcState: CalcState | null; altOn: boolean; altEvery: string; altFirst: boolean; altTypeId: string; altDuration: number | null;
-    altRes: typeof altRes; altState: CalcState | null; altPrice: string; price: string; billing: PlanBilling; subId: string };
+    altRes: typeof altRes; altState: CalcState | null; altPrice: string; price: string; billing: PlanBilling; subId: string; preset: FreqPreset; everyN: string };
   const snap = useRef<Snap | null>(null);
-  const hasCalc = (id: string) => Boolean(cleanPrices && serviceForType(types.find((x) => x.id === id)?.name ?? "", cleanPrices));
+  // Toda empresa de limpieza: al elegir cualquier tipo se abre la ventana (el servicio se puede cambiar dentro)
+  const hasCalc = (id: string) => Boolean(cleanPrices && id);
   function takeSnap(over?: Partial<Snap>) {
-    snap.current = { calcRes, calcState, altOn, altEvery, altFirst, altTypeId, altDuration, altRes, altState, altPrice, price, billing, subId, ...over };
+    snap.current = { calcRes, calcState, altOn, altEvery, altFirst, altTypeId, altDuration, altRes, altState, altPrice, price, billing, subId, preset, everyN, ...over };
   }
   function openPrice() { takeSnap(); setPriceOpen(true); }
+  // Guardar precio: si se eligió otro servicio, el tipo de trabajo del plan cambia al que le corresponde
+  function savePrice() {
+    setPriceOpen(false);
+    const svc = calcRes?.svc;
+    if (!svc || !cleanPrices) return;
+    const cur = types.find((x) => x.id === typeId);
+    if (cur && serviceForType(cur.name, cleanPrices) === svc) return;
+    const match = types.filter((x) => x.is_active).find((x) => serviceForType(x.name, cleanPrices) === svc);
+    if (match) { setTypeId(match.id); if (!editing) setDuration(match.default_duration_min); }
+  }
   function cancelPrice() {
     const s0 = snap.current;
     if (s0) {
       setCalcRes(s0.calcRes); setCalcState(s0.calcState); setAltOn(s0.altOn); setAltEvery(s0.altEvery); setAltFirst(s0.altFirst); setAltTypeId(s0.altTypeId);
-      setAltDuration(s0.altDuration); setAltRes(s0.altRes); setAltState(s0.altState); setAltPrice(s0.altPrice); setPrice(s0.price); setBilling(s0.billing); setSubId(s0.subId);
+      setAltDuration(s0.altDuration); setAltRes(s0.altRes); setAltState(s0.altState); setAltPrice(s0.altPrice); setPrice(s0.price); setBilling(s0.billing); setSubId(s0.subId); setPreset(s0.preset); setEveryN(s0.everyN);
     }
     setPriceOpen(false);
   }
@@ -160,7 +171,9 @@ export default function PlanForm({ companyId, actor, settings, types, team, cust
   // La calculadora manda el precio de cada visita
   useEffect(() => { if (calcRes) setPrice(calcRes.total.toFixed(2)); }, [calcRes]);
   useEffect(() => { if (altRes) setAltPrice(altRes.total.toFixed(2)); }, [altRes]);
-  const calcFreq = cleaningFreq(preset);
+  // Frecuencias de la ventana de precio = las del plan (al cambiarla ahí, cambia "Se repite" del formulario)
+  const freqOpts: FreqOption[] = FREQ_PRESETS.map((o) => ({ value: o.value, label: o.label, disc: cleaningFreq(o.value) }));
+  function pickFreq(v: string) { const p = v as FreqPreset; setPreset(p); if (p === "n_days" && !(Number(everyN) > 0)) setEveryN("10"); }
   const altN = Math.min(52, Math.max(2, Math.round(Number(altEvery) || 4)));
   function pickAltType(id: string) {
     setAltTypeId(id);
@@ -209,6 +222,13 @@ export default function PlanForm({ companyId, actor, settings, types, team, cust
       },
     });
     if (err || !data) { setSaving(false); return setError(planError(err)); }
+    // Paso 7.3c: el código de la limpieza recurrente cuenta UNA vez (todas sus visitas son el mismo uso)
+    if (cleaning) {
+      const sb = createClient();
+      const code = calcState?.on !== false ? calcState?.coupon?.code : null;
+      if (code && calcRes) await sb.rpc("coupon_apply", { p_company: companyId, p_code: code, p_kind: "plan", p_ref: data, p_amount: calcRes.coupon?.off ?? 0 }).then(() => null, () => null);
+      else await sb.rpc("coupon_release", { p_company: companyId, p_kind: "plan", p_ref: data }).then(() => null, () => null);
+    }
     router.push(`/dashboard/jobs/plans/${data}?saved=1`);
     router.refresh();
   }
@@ -301,7 +321,7 @@ export default function PlanForm({ companyId, actor, settings, types, team, cust
                   </p>
                   {altTypeId && (
                     <div className="rounded-2xl border border-[#cfeae2] bg-[#f6fbf9] p-4">
-                      <JobCleaningPrice key={altTypeId} companyId={companyId} typeName={altTypeName} onChange={setAltRes} fixedFreq={calcFreq} prices={cleanPrices} embedded
+                      <JobCleaningPrice key={altTypeId} companyId={companyId} typeName={altTypeName} onChange={setAltRes} hidePromo freqOptions={freqOpts} freqValue={preset} onFreq={pickFreq} prices={cleanPrices} onPrices={setCleanPrices} embedded
                         initial={altState} onState={setAltState}
                         title={t("altPrice", { type: altTypeName })} note={t("altPriceNote")} />
                     </div>
@@ -440,10 +460,10 @@ export default function PlanForm({ companyId, actor, settings, types, team, cust
               <PriceSummary total={calcRes ? calcRes.total : Number(price) > 0 ? Number(price) : null} lines={calcRes?.lines ?? []} onEdit={openPrice}
                 emptyText={typeId ? t("sumNoPrice") : t("sumPickType")}
                 extra={[altOn && altTypeName ? t("sumAlt", { type: altTypeName, n: altN, p: usd(altRes ? altRes.total : Number(altPrice) || 0) }) : "", BILLING.find((b) => b.value === billing)?.label ?? ""]} />
-              <PriceModal open={priceOpen} title={t("priceBill")} subtitle={typeName || undefined} onClose={cancelPrice} onSave={() => setPriceOpen(false)}
+              <PriceModal open={priceOpen} title={t("priceBill")} subtitle={typeName || undefined} onClose={cancelPrice} onSave={savePrice}
                 canSave={!(hasCalc(typeId) && calcState?.on && !calcRes)} saveHint={t("needSqft")}>
                 {hasCalc(typeId) && (
-                  <JobCleaningPrice companyId={companyId} typeName={typeName} onChange={setCalcRes} fixedFreq={calcFreq} prices={cleanPrices} embedded
+                  <JobCleaningPrice companyId={companyId} typeName={typeName} onChange={setCalcRes} couponRef={initial ? { kind: "plan", ref: initial.id } : null} freqOptions={freqOpts} freqValue={preset} onFreq={pickFreq} prices={cleanPrices} onPrices={setCleanPrices} embedded
                     initial={calcState} onState={setCalcState} title={t("visitPrice")} note={t("visitPriceNote")} />
                 )}
                 {(!hasCalc(typeId) || calcState?.on === false) && (

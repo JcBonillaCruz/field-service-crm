@@ -5291,7 +5291,13 @@
     "logAdded": "Cupón {code} agregado.",
     "logImported": "Cupón {code} importado.",
     "logUpdated": "Cupón {code} actualizado.",
-    "logUpdatedF": "Cupón {code} actualizado ({fields})."
+    "logUpdatedF": "Cupón {code} actualizado ({fields}).",
+    "useKind": {
+      "job": "Trabajo",
+      "plan": "Recurrente",
+      "quote": "Cotización",
+      "invoice": "Factura"
+    }
   },
   "itemForm": {
     "eImgType": "Usa una imagen PNG, JPG o WEBP.",
@@ -9754,7 +9760,23 @@
     "codeUsed": "Ese código ya llegó a su límite",
     "codeNote": "Código {c} −{v}",
     "codeLine": "Código {c}",
-    "jobNote": "Se guarda en el trabajo como servicios; luego los puedes cambiar y pasan a la factura."
+    "jobNote": "Se guarda en el trabajo como servicios; luego los puedes cambiar y pasan a la factura.",
+    "pickService": "Elige un servicio",
+    "pickServiceHint": "Elige el servicio para calcular el precio.",
+    "editPrices": "Editar precios",
+    "loading": "Cargando…",
+    "noCodes": "Todavía no tienes códigos. Créalos en Catálogo → Cupones.",
+    "noCodeMatch": "Ningún código coincide.",
+    "usedOf": "usado {n} de {max}",
+    "usedN": "usado {n}",
+    "expiresOn": "vence {d}",
+    "noExpiry": "sin vencimiento",
+    "cState": {
+      "active": "Activo",
+      "expired": "Vencido",
+      "inactive": "Inactivo",
+      "maxed": "Agotado"
+    }
   },
   "walk": {
     "pageTitle": "Revisiones",
@@ -9856,5 +9878,14 @@
     "noPrice": "Todavía sin precio",
     "edit": "Editar precio",
     "calc": "Calcular"
+  },
+  "jobCoupon": {
+    "code": "Código {c}",
+    "remove": "Quitar",
+    "removeQ": "¿Quitar el código {c}?",
+    "removeMsg": "El descuento regresa al precio del trabajo y el código se puede volver a usar.",
+    "removed": "Código {c} quitado. El descuento regresó al precio.",
+    "hasInvoice": "Este trabajo ya tiene factura. Cambia el código en la factura.",
+    "error": "No se pudo quitar el código. Intenta otra vez."
   }
 }

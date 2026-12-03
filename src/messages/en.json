@@ -5296,7 +5296,13 @@
     "logAdded": "Coupon {code} added.",
     "logImported": "Coupon {code} imported.",
     "logUpdated": "Coupon {code} updated.",
-    "logUpdatedF": "Coupon {code} updated ({fields})."
+    "logUpdatedF": "Coupon {code} updated ({fields}).",
+    "useKind": {
+      "job": "Job",
+      "plan": "Recurring",
+      "quote": "Quote",
+      "invoice": "Invoice"
+    }
   },
   "itemForm": {
     "eImgType": "Use a PNG, JPG or WEBP image.",
@@ -9759,7 +9765,23 @@
     "codeUsed": "That code reached its limit",
     "codeNote": "Code {c} −{v}",
     "codeLine": "Code {c}",
-    "jobNote": "Saved on the job as services; you can change them later and they go to the invoice."
+    "jobNote": "Saved on the job as services; you can change them later and they go to the invoice.",
+    "pickService": "Choose a service",
+    "pickServiceHint": "Choose the service to calculate the price.",
+    "editPrices": "Edit prices",
+    "loading": "Loading…",
+    "noCodes": "You have no promo codes yet. Create them in Catalog → Coupons.",
+    "noCodeMatch": "No code matches.",
+    "usedOf": "used {n} of {max}",
+    "usedN": "used {n}",
+    "expiresOn": "expires {d}",
+    "noExpiry": "no expiration",
+    "cState": {
+      "active": "Active",
+      "expired": "Expired",
+      "inactive": "Inactive",
+      "maxed": "Used up"
+    }
   },
   "walk": {
     "pageTitle": "Walkthroughs",
@@ -9861,5 +9883,14 @@
     "noPrice": "No price yet",
     "edit": "Edit price",
     "calc": "Calculate"
+  },
+  "jobCoupon": {
+    "code": "Code {c}",
+    "remove": "Remove",
+    "removeQ": "Remove the code {c}?",
+    "removeMsg": "The discount goes back to the price of the job and the code can be used again.",
+    "removed": "Code {c} removed. The discount went back to the price.",
+    "hasInvoice": "This job already has an invoice. Change the code in the invoice.",
+    "error": "Couldn't remove the code. Try again."
   }
 }

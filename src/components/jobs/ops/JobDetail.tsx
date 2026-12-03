@@ -23,6 +23,7 @@ import JobPhases from "@/components/jobs/JobPhases";
 import JobFiles from "@/components/jobs/JobFiles";
 import JobForms from "@/components/jobs/forms/JobForms";
 import SiteEquipment from "@/components/jobs/forms/SiteEquipment";
+import JobCoupon from "@/components/jobs/JobCoupon";
 import JobInvoice, { AddServiceSheet, InvoiceNudge } from "@/components/jobs/JobInvoice";
 import CustomerNotices, { RescheduleBanner, useCustomerNotices } from "@/components/jobs/CustomerNotices";
 import JobProfit from "@/components/jobs/JobProfit";
@@ -442,6 +443,7 @@ export default function JobDetail({ companyId, data, docs, photoUrls, isOwner, s
           <section className={`${card} p-5`}>
             <h2 className="text-[13px] font-semibold uppercase tracking-wide text-slate-400">{T("quoteInv")}</h2>
             {data.prices_visible && Number(j.estimated_total ?? 0) > 0 && <p className="mt-1 text-[14px] text-slate-600">{T.rich("estimated", { v: usd(Number(j.estimated_total)), b: (c) => <b className="text-[#0b1f3a]">{c}</b> })}</p>}
+            {data.prices_visible && <JobCoupon jobId={j.id} canRemove={!cancelled && !j.invoice_id} onToast={flash} onChanged={() => { setInvKey((k) => k + 1); router.refresh(); }} />}
             <div className="mt-2 space-y-2">
               {quote ? <DocLink href={`/dashboard/quotes/${quote.id}`} label={T("quoteN", { n: quote.number })} status={quote.status} total={quote.total} /> : <p className="text-[13.5px] text-slate-400">{T("noQuote")}</p>}
               {invoice ? <DocLink href={`/dashboard/invoices/${invoice.id}`} label={T("invoiceN", { n: invoice.number })} status={invoice.status} total={invoice.total} paid={invoice.amount_paid} /> : <p className="text-[13.5px] text-slate-400">{T("noInvoice")}</p>}

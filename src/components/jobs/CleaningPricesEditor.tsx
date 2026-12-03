@@ -18,13 +18,13 @@ export function useServiceName() {
 // Paso 7.1d · "Precios de limpieza" en Configuración de Trabajos (solo empresas de limpieza).
 // Tarjetas que se abren una a la vez; el botón Guardar sale en cuanto cambias algo.
 // `embedded` = dentro de la calculadora · onSaved avisa los precios nuevos.
-export default function CleaningPricesEditor({ companyId, embedded = false, onSaved }: { companyId: string; embedded?: boolean; onSaved?: (p: CleaningPrices) => void }) {
+export default function CleaningPricesEditor({ companyId, embedded = false, onSaved, initialOpen }: { companyId: string; embedded?: boolean; onSaved?: (p: CleaningPrices) => void; initialOpen?: string }) {
   const t = useTranslations("cleanCalc");
   const nameOf = useServiceName();
   const [ok, setOk] = useState(false);
   const [p, setP] = useState<CleaningPrices | null>(null);
   const [saved, setSaved] = useState("");
-  const [open, setOpen] = useState<string>("regular");
+  const [open, setOpen] = useState<string>(initialOpen ?? "regular");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
