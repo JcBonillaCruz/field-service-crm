@@ -15,7 +15,7 @@ import { jobError, usd } from "@/lib/jobs";
 //   · Los precios solo llegan si "Technicians can see prices" está encendido (lo decide la base).
 // =====================================================================
 export type InvoiceState = {
-  prices_visible: boolean; can_open: boolean; line_count: number; lines_total: number | null;
+  prices_visible: boolean; can_open: boolean; line_count: number; lines_total: number | null; from_estimate?: boolean;
   started: boolean; cancelled: boolean; has_customer: boolean; pending: number;
   completed?: boolean; no_invoice?: { at: string; by: string | null } | null; // Paso 5.6b
   invoice: { id: string; number: string; status: string; is_draft: boolean; total: number | null; created_by_name: string | null; created_at: string } | null;
@@ -315,7 +315,7 @@ export function InvoiceNudge({ jobId, refreshKey = 0, onToast, onChanged }: { jo
         <p className="text-[13px] text-[#9a3412]">
           {draft
             ? <>{ti("draftHas")}{s.prices_visible && draft.total != null ? <> (<b>{fmt.usd(Number(draft.total))}</b>)</> : null}{ti("reviewSend")}{s.pending > 0 ? ti("pendingItems", { n: s.pending }) : ""}</>
-            : s.line_count > 0 ? ti("readyCreate") : ti("addServicesFirst")}
+            : s.line_count > 0 ? (s.from_estimate ? ti("fromEstimate", { v: s.prices_visible && s.lines_total != null ? fmt.usd(Number(s.lines_total)) : ti("theEstimate") }) : ti("readyCreate")) : ti("addServicesFirst")}
         </p>
       </div>
       <span className="flex flex-wrap items-center gap-2">

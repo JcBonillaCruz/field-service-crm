@@ -1,0 +1,6 @@
+-- Paso 7.2b · Un trabajo terminado sin servicios cargados se puede facturar igual.
+-- job_seed_lines(): si el trabajo no tiene renglones, crea uno con el tipo de trabajo y el precio estimado.
+-- Se llama en job_draft_invoice() y job_invoice_make(). job_invoice_state() cuenta el estimado como servicio
+-- (from_estimate = true) para que el botón "Create draft" se habilite.
+-- Aplicado en la base BETA con la migración paso_7_2b_facturar_sin_renglones (mismo contenido).
+-- Para producción: copiar las 4 funciones desde la beta (Supabase → Database → Functions) o pedir a Claude que lo aplique.

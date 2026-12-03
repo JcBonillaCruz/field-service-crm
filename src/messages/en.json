@@ -756,7 +756,9 @@
     "reviewSendBtn": "Review & send",
     "creating": "Creating...",
     "addServicesFirst": "Add the services to the job, then create the invoice.",
-    "createDraftInv": "Create draft"
+    "createDraftInv": "Create draft",
+    "fromEstimate": "No services were added, so the estimated price ({v}) goes in as the service. You can change it in the draft.",
+    "theEstimate": "the estimate"
   },
   "forms": {
     "sec": {
@@ -9603,7 +9605,9 @@
       "out_of_stock": "Restock",
       "low_stock": "Restock",
       "plan": "Fix"
-    }
+    },
+    "invBusy": "Creating…",
+    "invErr": "Couldn't create the invoice. Open the job to check it."
   },
   "cleanCalc": {
     "open": "Cleaning calculator",

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
+import { createClient } from "@/lib/supabase/client";
 
 // Paso 7.0 · "Para hoy": lo más urgente de todas las apps en una sola tarjeta, cada cosa con su botón.
 // Sin IA: son reglas fijas (trabajos atrasados o sin asignar, por facturar, facturas vencidas,
@@ -11,6 +12,7 @@ export type TodayItem = {
   id: string; level: "red" | "orange" | "teal" | "blue";
   kind: "late" | "unassigned" | "to_invoice" | "overdue" | "due_today" | "quote_accepted" | "out_of_stock" | "low_stock" | "plan";
   title: string; sub: string; href: string;
+  jobId?: string; // Paso 7.2b: trabajo terminado → botón Facturar crea el borrador ahí mismo
 };
 const DOT: Record<TodayItem["level"], string> = { red: "bg-[#dc2626]", orange: "bg-[#e8713a]", teal: "bg-[#0f766e]", blue: "bg-[#2563eb]" };
 const ICON: Record<TodayItem["kind"], string> = {
@@ -29,6 +31,17 @@ const TINT: Record<TodayItem["level"], string> = { red: "bg-[#fdecec] text-[#c03
 export default function TodayCard({ items, loading, className = "" }: { items: TodayItem[]; loading: boolean; className?: string }) {
   const t = useTranslations("today");
   const [all, setAll] = useState(false);
+  const [busy, setBusy] = useState("");
+  const [err, setErr] = useState("");
+  // Paso 7.2b: crea (o abre) el borrador de la factura del trabajo y lo abre para revisarlo y enviarlo
+  async function invoice(i: TodayItem) {
+    if (!i.jobId || busy) return;
+    setBusy(i.id); setErr("");
+    const { data, error } = await createClient().rpc("job_invoice_make", { p_job: i.jobId });
+    const inv = (data as { invoice?: { id: string } | null } | null)?.invoice;
+    if (error || !inv) { setBusy(""); setErr(t("invErr")); return; }
+    window.location.assign(`/dashboard/invoices/${inv.id}`);
+  }
   const order = { red: 0, orange: 1, teal: 2, blue: 3 } as const;
   const list = [...items].sort((a, b) => order[a.level] - order[b.level]);
   const shown = all ? list : list.slice(0, 6);
@@ -64,14 +77,22 @@ export default function TodayCard({ items, loading, className = "" }: { items: T
                   <span className="block truncate text-[14px] font-semibold text-[#0b1f3a]">{i.title}</span>
                   <span className="block truncate text-[12.5px] text-slate-500">{i.sub}</span>
                 </span>
+                {i.kind === "to_invoice" && i.jobId ? (
+                  <button type="button" disabled={Boolean(busy)} onClick={(e) => { e.preventDefault(); e.stopPropagation(); void invoice(i); }}
+                    className="shrink-0 whitespace-nowrap rounded-lg bg-[#e8713a] px-2.5 py-1.5 text-[12.5px] font-semibold text-white transition-colors hover:bg-[#d4602b] disabled:opacity-60">
+                    {busy === i.id ? t("invBusy") : t("act.to_invoice")}
+                  </button>
+                ) : (
                 <span className="shrink-0 whitespace-nowrap rounded-lg bg-[#e9f7f4] px-2.5 py-1.5 text-[12.5px] font-semibold text-[#0f766e] transition-colors group-hover:bg-[#0f766e] group-hover:text-white">
                   {t(`act.${i.kind}`)}
                 </span>
+                )}
               </Link>
             </li>
           ))}
         </ul>
       )}
+      {err && <p role="alert" className="border-t border-slate-100 px-5 py-2.5 text-[13px] font-medium text-[#be123c]">{err}</p>}
       {list.length > 6 && (
         <button type="button" onClick={() => setAll(!all)} className="w-full border-t border-slate-100 py-2.5 text-[13.5px] font-semibold text-[#0f766e] hover:bg-[#f7faf9]">
           {all ? t("less") : t("more", { n: list.length - 6 })}

@@ -330,7 +330,7 @@ export default function JobsDashboard({ companyId, team, weekStartsOn, canSeePri
       else if (g === "unassigned") {
         const s = j.visit?.starts_at ? new Date(j.visit.starts_at).getTime() : null;
         if (s !== null && s < tomorrow + 86400000) out.push({ id: `t-un-${j.id}`, level: s < tomorrow ? "red" : "orange", kind: "unassigned", title: TT("unassigned", { name }), sub: [j.number, what, whenText(j)].filter(Boolean).join(" · "), href: assignLink(j) });
-      } else if (g === "to_invoice" && (canQuotes || canSeePrice)) out.push({ id: `t-inv-${j.id}`, level: "orange", kind: "to_invoice", title: TT("toInvoice", { name }), sub: [j.number, what].join(" · "), href: `/dashboard/jobs/${j.id}` });
+      } else if (g === "to_invoice" && (canQuotes || canSeePrice)) out.push({ id: `t-inv-${j.id}`, level: "orange", kind: "to_invoice", title: TT("toInvoice", { name }), sub: [j.number, what].join(" · "), href: `/dashboard/jobs/${j.id}`, jobId: j.id });
     });
     alerts.forEach((a) => {
       if (a.app === "finances" && a.days != null && a.days <= 0) out.push({ id: `t-${a.id}`, level: a.days < 0 ? "red" : "orange", kind: a.days < 0 ? "overdue" : "due_today",

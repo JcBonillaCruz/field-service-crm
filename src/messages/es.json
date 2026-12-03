@@ -756,7 +756,9 @@
     "reviewSendBtn": "Revisar y enviar",
     "creating": "Creando...",
     "addServicesFirst": "Agrega los servicios al trabajo y luego crea la factura.",
-    "createDraftInv": "Crear borrador"
+    "createDraftInv": "Crear borrador",
+    "fromEstimate": "No se agregaron servicios: el precio estimado ({v}) entra como el servicio. Lo puedes cambiar en el borrador.",
+    "theEstimate": "el estimado"
   },
   "forms": {
     "sec": {
@@ -9598,7 +9600,9 @@
       "out_of_stock": "Surtir",
       "low_stock": "Surtir",
       "plan": "Arreglar"
-    }
+    },
+    "invBusy": "Creando…",
+    "invErr": "No se pudo crear la factura. Abre el trabajo para revisarlo."
   },
   "cleanCalc": {
     "open": "Calculadora de limpieza",
