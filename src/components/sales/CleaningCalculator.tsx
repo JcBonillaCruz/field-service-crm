@@ -6,8 +6,9 @@ import { createClient } from "@/lib/supabase/client";
 import { moduleOf } from "@/lib/admin-data";
 import type { SalesLine } from "@/lib/sales";
 import { blankLine } from "@/components/sales/LineItems";
-import { CleaningPrices, Freq, SVCS, Svc, loadCleaningPrices, num, servicePrice } from "@/lib/cleaning-prices";
-import CleaningPricesEditor from "@/components/jobs/CleaningPricesEditor";
+import { CleaningPrices, Freq, emptyRate, loadCleaningPrices, num, serviceIds, servicePrice } from "@/lib/cleaning-prices";
+import CleaningPricesEditor, { useServiceName } from "@/components/jobs/CleaningPricesEditor";
+import SelectMenu from "@/components/ui/SelectMenu";
 
 // =====================================================================
 // Paso 7.1b/c · Calculadora de limpieza (solo empresas con el módulo Limpieza).
@@ -23,7 +24,9 @@ export default function CleaningCalculator({ companyId, onAdd }: { companyId: st
   const [prices, setPrices] = useState<CleaningPrices | null>(null);
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<"calc" | "prices">("calc");
-  const [svc, setSvc] = useState<Svc>("regular");
+  const nameOf = useServiceName();
+  const [svc, setSvc] = useState<string>("regular");
+  const [useDisc, setUseDisc] = useState(false);
   const [beds, setBeds] = useState("3");
   const [baths, setBaths] = useState("2");
   const [sqft, setSqft] = useState("");
@@ -45,27 +48,26 @@ export default function CleaningCalculator({ companyId, onAdd }: { companyId: st
 
   const calc = useMemo(() => {
     if (!prices) return null;
-    const rate = prices.rates[svc];
+    const rate = prices.rates[svc] ?? emptyRate();
     const service = servicePrice(rate, { sqft: num(sqft), beds: num(beds), baths: num(baths) });
     const extras = prices.extras.filter((e) => picked.includes(e.name));
-    const pct = freq === "once" ? 0 : prices.freq[freq] || 0;
+    const pct = freq === "once" || !useDisc ? 0 : prices.freq[freq] || 0;
     const disc = Math.round(service * pct) / 100;
     return { rate, service, extras, pct, disc, total: service + extras.reduce((a, e) => a + e.price, 0) - disc, needsSqft: rate.method === "sqft" && !num(sqft) };
-  }, [prices, svc, beds, baths, sqft, picked, freq]);
+  }, [prices, svc, beds, baths, sqft, picked, freq, useDisc]);
 
   if (!isCleaning || !prices) return null;
 
   function add() {
     if (!calc) return;
     const size = calc.rate.method === "sqft" ? t("sqftN", { n: num(sqft) }) : [t("bedsN", { n: num(beds) }), t("bathsN", { n: num(baths) })].join(" · ");
-    const details = [size, calc.pct ? t("freqNote", { f: t(`freq.${freq}`), p: calc.pct }) : ""].filter(Boolean).join(" · ");
-    const main: SalesLine = { ...blankLine(), name: t(`svc.${svc}`), description: details, quantity: 1, rate: calc.service,
+    const details = [size, freq !== "once" ? (calc.pct ? t("freqNote", { f: t(`freq.${freq}`), p: calc.pct }) : t(`freq.${freq}`)) : ""].filter(Boolean).join(" · ");
+    const main: SalesLine = { ...blankLine(), name: nameOf(prices!, svc), description: details, quantity: 1, rate: calc.service,
       discount: calc.pct, discount_type: "percent", amount: Math.round((calc.service - calc.disc) * 100) / 100 };
     const extra = calc.extras.map((e): SalesLine => ({ ...blankLine(), name: e.name, description: t("extra"), quantity: 1, rate: e.price, amount: e.price }));
     onAdd([main, ...extra]);
     setOpen(false); setPicked([]);
   }
-  const pill = (on: boolean) => `whitespace-nowrap rounded-full border px-3 py-1.5 text-[13px] font-semibold transition-colors ${on ? "border-[#0f766e] bg-[#e9f7f4] text-[#0f766e]" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"}`;
   // función (no componente) para que el campo no pierda el foco al escribir
   const stepper = (label: string, value: string, set: (v: string) => void, step = 1) => (
     <label className="block text-[13px] font-semibold text-slate-700">{label}
@@ -101,11 +103,10 @@ export default function CleaningCalculator({ companyId, onAdd }: { companyId: st
               {tab === "prices" ? (
                 <CleaningPricesEditor companyId={companyId} embedded onSaved={(p) => { setPrices(p); setTab("calc"); }} />
               ) : <>
-                <div>
-                  <p className="mb-2 text-[13px] font-semibold text-slate-700">{t("service")}</p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {SVCS.map((k) => <button key={k} type="button" onClick={() => setSvc(k)} className={pill(svc === k)}>{t(`svc.${k}`)}</button>)}
-                  </div>
+                <div className="max-w-sm">
+                  <p className="mb-1.5 text-[13px] font-semibold text-slate-700">{t("service")}</p>
+                  <SelectMenu value={svc} onChange={setSvc} ariaLabel={t("service")}
+                    options={serviceIds(prices).map((id) => ({ value: id, label: nameOf(prices, id) }))} />
                 </div>
                 {calc.rate.method === "sqft" ? (
                   <label className="block max-w-xs text-[13px] font-semibold text-slate-700">{t("sqft")}
@@ -120,23 +121,38 @@ export default function CleaningCalculator({ companyId, onAdd }: { companyId: st
                 )}
                 <div>
                   <p className="mb-2 text-[13px] font-semibold text-slate-700">{t("extras")}</p>
-                  <div className="flex flex-wrap gap-1.5">
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                     {prices.extras.filter((e) => e.name.trim()).map((e) => {
                       const on = picked.includes(e.name);
-                      return <button key={e.name} type="button" onClick={() => setPicked((l) => (on ? l.filter((x) => x !== e.name) : [...l, e.name]))} className={pill(on)}>{on ? "✓ " : "+ "}{e.name} · {money(e.price)}</button>;
+                      return (
+                        <label key={e.name} className={`flex cursor-pointer items-center gap-3 rounded-xl border px-3 py-2.5 transition-colors ${on ? "border-[#0f766e] bg-[#f3fbf8]" : "border-slate-200 bg-white hover:border-slate-300"}`}>
+                          <input type="checkbox" checked={on} onChange={() => setPicked((l) => (on ? l.filter((x) => x !== e.name) : [...l, e.name]))} className="sr-only" />
+                          <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border-2 transition-colors ${on ? "border-[#0f766e] bg-[#0f766e] text-white" : "border-slate-300 bg-white"}`}>
+                            {on && <svg viewBox="0 0 20 20" className="h-3.5 w-3.5" fill="currentColor" aria-hidden="true"><path d="M16.7 5.3a1 1 0 0 1 0 1.4l-8 8a1 1 0 0 1-1.4 0l-4-4a1 1 0 1 1 1.4-1.4L8 12.6l7.3-7.3a1 1 0 0 1 1.4 0z" /></svg>}
+                          </span>
+                          <span className="min-w-0 flex-1 truncate text-[14px] text-[#0b1f3a]">{e.name}</span>
+                          <span className="text-[13.5px] font-semibold tabular-nums text-slate-600">{money(e.price)}</span>
+                        </label>
+                      );
                     })}
                   </div>
                 </div>
-                <div>
-                  <p className="mb-2 text-[13px] font-semibold text-slate-700">{t("frequency")}</p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {(["once", "weekly", "biweekly", "monthly"] as Freq[]).map((f) => (
-                      <button key={f} type="button" onClick={() => setFreq(f)} className={pill(freq === f)}>{t(`freq.${f}`)}{f !== "once" && prices.freq[f] ? ` · −${prices.freq[f]}%` : ""}</button>
-                    ))}
+                <div className="flex flex-wrap items-end gap-3">
+                  <div className="w-full max-w-[16rem]">
+                    <p className="mb-1.5 text-[13px] font-semibold text-slate-700">{t("frequency")}</p>
+                    <SelectMenu value={freq} onChange={(v) => setFreq(v as Freq)} ariaLabel={t("frequency")}
+                      options={(["once", "weekly", "biweekly", "monthly"] as Freq[]).map((f) => ({ value: f, label: t(`freq.${f}`) }))} />
                   </div>
+                  {freq !== "once" && (
+                    <button type="button" onClick={() => setUseDisc(!useDisc)} aria-pressed={useDisc}
+                      className={`flex items-center gap-2.5 rounded-xl border px-3 py-2.5 text-[13.5px] font-semibold transition-colors ${useDisc ? "border-[#0f766e] bg-[#f3fbf8] text-[#0f766e]" : "border-slate-200 bg-white text-slate-600"}`}>
+                      <span className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${useDisc ? "bg-[#0f766e]" : "bg-slate-300"}`}><span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${useDisc ? "left-[18px]" : "left-0.5"}`} /></span>
+                      {useDisc ? t("withDisc", { p: prices.freq[freq] || 0 }) : t("noDisc")}
+                    </button>
+                  )}
                 </div>
                 <div className="space-y-2 rounded-xl bg-[#f7f9fa] p-4 text-[14.5px]">
-                  <div className="flex justify-between"><span>{t(`svc.${svc}`)}</span><span className="tabular-nums">{money(calc.service)}</span></div>
+                  <div className="flex justify-between"><span>{nameOf(prices, svc)}</span><span className="tabular-nums">{money(calc.service)}</span></div>
                   {calc.extras.map((e) => <div key={e.name} className="flex justify-between text-slate-600"><span>{e.name}</span><span className="tabular-nums">{money(e.price)}</span></div>)}
                   {calc.disc > 0 && <div className="flex justify-between text-[#e11d48]"><span>{t("discount", { p: calc.pct })}</span><span className="tabular-nums">−{money(calc.disc)}</span></div>}
                   <div className="flex justify-between border-t border-slate-200 pt-2 text-[17px] font-bold text-[#0b1f3a]"><span>{t("total")}</span><span className="tabular-nums">{money(calc.total)}</span></div>

@@ -1,20 +1,30 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { createClient } from "@/lib/supabase/client";
 import { moduleOf } from "@/lib/admin-data";
-import { CleaningPrices, Method, Rate, SVCS, Svc, loadCleaningPrices, num, saveCleaningPrices } from "@/lib/cleaning-prices";
+import { CleaningPrices, Method, Rate, emptyRate, isBuiltIn, loadCleaningPrices, num, saveCleaningPrices, serviceIds } from "@/lib/cleaning-prices";
 
 const fld = "h-10 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 text-[15px] text-[#0b1f3a] outline-none focus:border-[#0f766e] focus:bg-white focus:ring-4 focus:ring-[#14a39a]/15";
+const usd = (v: number) => `$${v.toFixed(v < 1 ? 2 : 2)}`;
 
-// Paso 7.1c · "Precios de limpieza" en Configuración de Trabajos (solo empresas de limpieza).
-// Cada servicio: por pie cuadrado o por cuartos, y su mínimo. Más los extras y el descuento por frecuencia.
-// `embedded` = dentro de la calculadora (sin título ni tarjeta) · onSaved avisa los precios nuevos.
+// Hook: nombre visible de un servicio (los de fábrica traducidos, los propios con su nombre)
+export function useServiceName() {
+  const t = useTranslations("cleanCalc");
+  return (p: CleaningPrices, id: string) => (isBuiltIn(id) ? t(`svc.${id}`) : p.custom.find((c) => c.id === id)?.name || t("newService"));
+}
+
+// Paso 7.1d · "Precios de limpieza" en Configuración de Trabajos (solo empresas de limpieza).
+// Tarjetas que se abren una a la vez; el botón Guardar sale en cuanto cambias algo.
+// `embedded` = dentro de la calculadora · onSaved avisa los precios nuevos.
 export default function CleaningPricesEditor({ companyId, embedded = false, onSaved }: { companyId: string; embedded?: boolean; onSaved?: (p: CleaningPrices) => void }) {
   const t = useTranslations("cleanCalc");
+  const nameOf = useServiceName();
   const [ok, setOk] = useState(false);
   const [p, setP] = useState<CleaningPrices | null>(null);
+  const [saved, setSaved] = useState("");
+  const [open, setOpen] = useState<string>("regular");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -25,62 +35,103 @@ export default function CleaningPricesEditor({ companyId, embedded = false, onSa
       const { data: c } = await sb.from("companies").select("industry").eq("id", companyId).maybeSingle();
       if (!alive || moduleOf((c as { industry: string | null } | null)?.industry ?? null) !== "cleaning") return;
       setOk(true);
-      const es = document.documentElement.lang?.startsWith("es") ?? false;
-      const prices = await loadCleaningPrices(sb, companyId, es);
-      if (alive) setP(prices);
+      const prices = await loadCleaningPrices(sb, companyId, document.documentElement.lang?.startsWith("es") ?? false);
+      if (alive) { setP(prices); setSaved(JSON.stringify(prices)); }
     })().catch(() => null);
     return () => { alive = false; };
   }, [companyId]);
+  const dirty = useMemo(() => Boolean(p) && JSON.stringify(p) !== saved, [p, saved]);
 
   if (!ok || !p) return null;
-  const setRate = (k: Svc, patch: Partial<Rate>) => setP((x) => (x ? { ...x, rates: { ...x.rates, [k]: { ...x.rates[k], ...patch } } } : x));
+  const setRate = (id: string, patch: Partial<Rate>) => { setMsg(null); setP((x) => (x ? { ...x, rates: { ...x.rates, [id]: { ...x.rates[id], ...patch } } } : x)); };
   async function save() {
     if (!p) return;
+    const clean = { ...p, custom: p.custom.filter((c) => c.name.trim()), extras: p.extras.filter((e) => e.name.trim()) };
     setBusy(true); setMsg(null);
-    const { error } = await saveCleaningPrices(createClient(), companyId, p);
+    const { error } = await saveCleaningPrices(createClient(), companyId, clean);
     setBusy(false);
-    setMsg(error ? { ok: false, text: t("saveError") } : { ok: true, text: t("saved") });
-    if (!error) onSaved?.(p);
+    if (error) { setMsg({ ok: false, text: t("saveError") }); return; }
+    setP(clean); setSaved(JSON.stringify(clean)); setMsg({ ok: true, text: t("saved") });
+    onSaved?.(clean);
   }
-  const numIn = (value: number, onChange: (v: number) => void, label: string) => (
-    <label className="block text-[12px] font-semibold text-slate-600">{label}
-      <input inputMode="decimal" defaultValue={String(value)} onChange={(e) => onChange(num(e.target.value))} className={`${fld} mt-1`} />
+  function addService() {
+    const id = `c_${Date.now().toString(36)}`;
+    setMsg(null);
+    setP((x) => (x ? { ...x, custom: [...x.custom, { id, name: "" }], rates: { ...x.rates, [id]: emptyRate() } } : x));
+    setOpen(id);
+  }
+  function removeService(id: string) {
+    setP((x) => { if (!x) return x; const rates = { ...x.rates }; delete rates[id]; return { ...x, custom: x.custom.filter((c) => c.id !== id), rates }; });
+    setOpen("regular");
+  }
+  const numIn = (key: string, value: number, onChange: (v: number) => void, label: string) => (
+    <label key={key} className="block text-[12px] font-semibold text-slate-600">{label}
+      <input inputMode="decimal" defaultValue={value ? String(value) : ""} placeholder="0" onChange={(e) => onChange(num(e.target.value))} className={`${fld} mt-1`} />
     </label>
+  );
+  const summary = (r: Rate) => r.method === "sqft"
+    ? `${t("perSqft", { p: usd(r.sqft) })}${r.min ? ` · ${t("minIs", { p: usd(r.min) })}` : ""}`
+    : `${t("rate.base")} ${usd(r.base)} · ${usd(r.bed)}/${t("bedShort")} · ${usd(r.bath)}/${t("bathShort")}`;
+  const saveBtn = (cls = "") => (
+    <button type="button" onClick={save} disabled={busy} className={`rounded-lg bg-[#0f766e] px-4 py-2 text-[13.5px] font-semibold text-white transition-all hover:bg-[#0c5f59] disabled:opacity-50 ${cls}`}>{busy ? t("saving") : t("savePrices")}</button>
   );
 
   const body = (
     <div className="space-y-5">
-      <div className="space-y-2.5">
-        {SVCS.map((k) => {
-          const r = p.rates[k];
+      <div className="space-y-2">
+        {serviceIds(p).map((id) => {
+          const r = p.rates[id] ?? emptyRate();
+          const isOpen = open === id;
+          const custom = !isBuiltIn(id);
           return (
-            <div key={k} className="rounded-xl border border-slate-200 p-3.5">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <p className="min-w-[150px] flex-1 text-[14.5px] font-semibold text-[#0b1f3a]">{t(`svc.${k}`)}</p>
-                <div className="flex rounded-lg bg-slate-100 p-0.5 text-[12.5px] font-semibold">
-                  {(["sqft", "rooms"] as Method[]).map((m) => (
-                    <button key={m} type="button" onClick={() => setRate(k, { method: m })}
-                      className={`whitespace-nowrap rounded-md px-3 py-1.5 transition-colors ${r.method === m ? "bg-white text-[#0f766e] shadow-sm" : "text-slate-500"}`}>{t(`method.${m}`)}</button>
-                  ))}
+            <div key={id} className={`overflow-hidden rounded-xl border transition-colors ${isOpen ? "border-[#bfe6dc] bg-[#fbfefd]" : "border-slate-200 bg-white"}`}>
+              <button type="button" onClick={() => setOpen(isOpen ? "" : id)} aria-expanded={isOpen} className="flex w-full items-center gap-3 px-4 py-3 text-left">
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[14.5px] font-semibold text-[#0b1f3a]">{nameOf(p, id)}</span>
+                  <span className="block truncate text-[12.5px] text-slate-500">{summary(r)}</span>
+                </span>
+                <svg viewBox="0 0 20 20" className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${isOpen ? "rotate-180 text-[#0f766e]" : ""}`} fill="currentColor" aria-hidden="true"><path d="M5.3 7.3a1 1 0 0 1 1.4 0L10 10.6l3.3-3.3a1 1 0 1 1 1.4 1.4l-4 4a1 1 0 0 1-1.4 0l-4-4a1 1 0 0 1 0-1.4z" /></svg>
+              </button>
+              {isOpen && (
+                <div className="space-y-3 border-t border-slate-100 px-4 pb-4 pt-3">
+                  {custom && (
+                    <label className="block text-[12px] font-semibold text-slate-600">{t("serviceName")}
+                      <input autoFocus value={p.custom.find((c) => c.id === id)?.name ?? ""} placeholder={t("serviceNamePh")}
+                        onChange={(e) => { const v = e.target.value; setMsg(null); setP((x) => x ? { ...x, custom: x.custom.map((c) => (c.id === id ? { ...c, name: v } : c)) } : x); }} className={`${fld} mt-1`} />
+                    </label>
+                  )}
+                  <div className="flex rounded-lg bg-slate-100 p-0.5 text-[13px] font-semibold sm:w-fit">
+                    {(["sqft", "rooms"] as Method[]).map((m) => (
+                      <button key={m} type="button" onClick={() => setRate(id, { method: m })}
+                        className={`flex-1 whitespace-nowrap rounded-md px-4 py-1.5 transition-colors ${r.method === m ? "bg-white text-[#0f766e] shadow-sm" : "text-slate-500"}`}>{t(`method.${m}`)}</button>
+                    ))}
+                  </div>
+                  <div className={`grid gap-2.5 ${r.method === "sqft" ? "grid-cols-2" : "grid-cols-2 sm:grid-cols-4"}`}>
+                    {r.method === "sqft"
+                      ? [numIn(`${id}-s`, r.sqft, (v) => setRate(id, { sqft: v }), t("rate.sqft")), numIn(`${id}-m`, r.min, (v) => setRate(id, { min: v }), t("rate.min"))]
+                      : [numIn(`${id}-b`, r.base, (v) => setRate(id, { base: v }), t("rate.base")), numIn(`${id}-r`, r.bed, (v) => setRate(id, { bed: v }), t("rate.bed")),
+                         numIn(`${id}-t`, r.bath, (v) => setRate(id, { bath: v }), t("rate.bath")), numIn(`${id}-m2`, r.min, (v) => setRate(id, { min: v }), t("rate.min"))]}
+                  </div>
+                  {r.method === "sqft" && r.sqft > 0 && <p className="text-[12px] text-slate-500">{t("example", { s: 1200, p: usd(Math.max(r.min, 1200 * r.sqft)) })}</p>}
+                  <div className="flex items-center gap-2">
+                    {custom && <button type="button" onClick={() => removeService(id)} className="rounded-lg px-3 py-2 text-[13px] font-semibold text-red-600 hover:bg-red-50">{t("removeService")}</button>}
+                    {dirty && <span className="ml-auto">{saveBtn()}</span>}
+                  </div>
                 </div>
-              </div>
-              <div className={`mt-3 grid gap-2.5 ${r.method === "sqft" ? "grid-cols-2" : "grid-cols-2 sm:grid-cols-4"}`}>
-                {r.method === "sqft"
-                  ? <>{numIn(r.sqft, (v) => setRate(k, { sqft: v }), t("rate.sqft"))}{numIn(r.min, (v) => setRate(k, { min: v }), t("rate.min"))}</>
-                  : <>{numIn(r.base, (v) => setRate(k, { base: v }), t("rate.base"))}{numIn(r.bed, (v) => setRate(k, { bed: v }), t("rate.bed"))}{numIn(r.bath, (v) => setRate(k, { bath: v }), t("rate.bath"))}{numIn(r.min, (v) => setRate(k, { min: v }), t("rate.min"))}</>}
-              </div>
-              {r.method === "sqft" && r.sqft > 0 && <p className="mt-2 text-[12px] text-slate-500">{t("example", { s: 1200, p: `$${Math.max(r.min, 1200 * r.sqft).toFixed(2)}` })}</p>}
+              )}
             </div>
           );
         })}
+        <button type="button" onClick={addService} className="w-full rounded-xl border border-dashed border-slate-300 px-4 py-2.5 text-[14px] font-semibold text-[#0f766e] hover:border-[#0f766e] hover:bg-[#f3fbf8]">+ {t("newService")}</button>
       </div>
+
       <div>
         <p className="mb-2 text-[13px] font-semibold text-slate-700">{t("extras")}</p>
         <div className="space-y-2">
           {p.extras.map((e, i) => (
             <div key={i} className="flex gap-2">
-              <input value={e.name} onChange={(ev) => setP((x) => x ? { ...x, extras: x.extras.map((y, j) => (j === i ? { ...y, name: ev.target.value } : y)) } : x)} className={fld} aria-label={t("extraName")} />
-              <input inputMode="decimal" defaultValue={String(e.price)} onChange={(ev) => setP((x) => x ? { ...x, extras: x.extras.map((y, j) => (j === i ? { ...y, price: num(ev.target.value) } : y)) } : x)} className={`${fld} w-28`} aria-label={t("extraPrice")} />
+              <input value={e.name} onChange={(ev) => { setMsg(null); setP((x) => x ? { ...x, extras: x.extras.map((y, j) => (j === i ? { ...y, name: ev.target.value } : y)) } : x); }} className={fld} aria-label={t("extraName")} placeholder={t("extraName")} />
+              <input inputMode="decimal" defaultValue={String(e.price)} onChange={(ev) => { setMsg(null); setP((x) => x ? { ...x, extras: x.extras.map((y, j) => (j === i ? { ...y, price: num(ev.target.value) } : y)) } : x); }} className={`${fld} w-28`} aria-label={t("extraPrice")} />
               <button type="button" onClick={() => setP((x) => x ? { ...x, extras: x.extras.filter((_, j) => j !== i) } : x)} aria-label={t("remove")} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-slate-200 text-slate-400 hover:border-red-200 hover:text-red-600">✕</button>
             </div>
           ))}
@@ -92,15 +143,19 @@ export default function CleaningPricesEditor({ companyId, embedded = false, onSa
         <div className="grid grid-cols-3 gap-2.5">
           {(["weekly", "biweekly", "monthly"] as const).map((f) => (
             <label key={f} className="block text-[12px] font-semibold text-slate-600">{t(`freq.${f}`)} (%)
-              <input inputMode="decimal" defaultValue={String(p.freq[f])} onChange={(e) => setP((x) => x ? { ...x, freq: { ...x.freq, [f]: num(e.target.value) } } : x)} className={`${fld} mt-1`} />
+              <input inputMode="decimal" defaultValue={String(p.freq[f])} onChange={(e) => { setMsg(null); setP((x) => x ? { ...x, freq: { ...x.freq, [f]: num(e.target.value) } } : x); }} className={`${fld} mt-1`} />
             </label>
           ))}
         </div>
+        <p className="mt-1.5 text-[12px] text-slate-500">{t("freqOptional")}</p>
       </div>
-      <div className="flex items-center justify-end gap-3">
-        {msg && <span className={`mr-auto text-[13.5px] font-semibold ${msg.ok ? "text-[#0f766e]" : "text-red-600"}`}>{msg.text}</span>}
-        <button type="button" onClick={save} disabled={busy} className="rounded-lg bg-[#0f766e] px-5 py-2.5 text-[14px] font-semibold text-white hover:bg-[#0c5f59] disabled:opacity-50">{t("savePrices")}</button>
-      </div>
+
+      {(dirty || msg) && (
+        <div className="sticky bottom-0 z-10 -mx-1 flex items-center gap-3 rounded-xl border border-[#bfe6dc] bg-white/95 px-4 py-3 shadow-[0_-6px_20px_rgba(11,31,58,0.08)] backdrop-blur">
+          <span className={`flex-1 text-[13.5px] font-semibold ${msg ? (msg.ok ? "text-[#0f766e]" : "text-red-600") : "text-slate-600"}`}>{msg ? msg.text : t("unsaved")}</span>
+          {dirty && saveBtn()}
+        </div>
+      )}
     </div>
   );
   if (embedded) return body;

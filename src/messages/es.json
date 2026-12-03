@@ -9662,6 +9662,17 @@
     "settingsText": "Cuánto cobras por cada servicio. La calculadora de limpieza de cotizaciones y facturas usa estos precios.",
     "example": "Ejemplo: {s} pies² = {p}",
     "perSqft": "{p} por pie²",
-    "minIs": "mínimo {p}"
+    "minIs": "mínimo {p}",
+    "newService": "Nuevo servicio",
+    "serviceName": "Nombre del servicio",
+    "serviceNamePh": "Ej. Limpieza de alfombra",
+    "removeService": "Borrar servicio",
+    "saving": "Guardando…",
+    "unsaved": "Tienes cambios sin guardar",
+    "freqOptional": "En cada cotización eliges si das el descuento o no.",
+    "bedShort": "recámara",
+    "bathShort": "baño",
+    "withDisc": "Con descuento −{p}%",
+    "noDisc": "Sin descuento"
   }
 }

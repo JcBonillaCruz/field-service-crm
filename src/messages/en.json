@@ -9667,6 +9667,17 @@
     "settingsText": "How much you charge for each service. The cleaning calculator in quotes and invoices uses these prices.",
     "example": "Example: {s} sq ft = {p}",
     "perSqft": "{p} per sq ft",
-    "minIs": "minimum {p}"
+    "minIs": "minimum {p}",
+    "newService": "New service",
+    "serviceName": "Service name",
+    "serviceNamePh": "e.g. Carpet cleaning",
+    "removeService": "Delete service",
+    "saving": "Saving…",
+    "unsaved": "You have unsaved changes",
+    "freqOptional": "You choose in each quote whether to give the discount.",
+    "bedShort": "bed",
+    "bathShort": "bath",
+    "withDisc": "With discount −{p}%",
+    "noDisc": "No discount"
   }
 }
