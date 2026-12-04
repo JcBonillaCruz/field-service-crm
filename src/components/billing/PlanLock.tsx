@@ -38,7 +38,7 @@ export default async function PlanLock({ access, settings, companyName, isOwner,
                     <div key={k} className={`relative rounded-xl border p-4 ${best ? "border-[#14a39a] bg-[#f3fbf8] ring-2 ring-[#14a39a]/20" : "border-slate-200"}`}>
                       {best && <span className="absolute -top-2.5 left-4 rounded-full bg-[#0f766e] px-2 py-0.5 text-[11px] font-semibold text-white">{t("best")}</span>}
                       <p className="text-[14px] font-semibold text-[#0b1f3a]">{t(`plan.${k}`)}</p>
-                      <p className="mt-2 text-[26px] font-semibold tabular-nums text-[#0b1f3a]">{usd0(p[k])}</p>
+                      <p className="mt-2 text-[21px] font-semibold tabular-nums text-[#0b1f3a]">{usd0(p[k])}</p>
                       <p className="text-[13px] text-slate-500">{PLAN_MONTHS[k] > 1 ? t("perMonth", { v: usd0(Math.round(perMonth(p, k))) }) : t("everyMonth")}</p>
                       {save > 0 && <p className="mt-1.5 text-[12.5px] font-semibold text-[#0f766e]">{t("save", { n: save })}</p>}
                     </div>

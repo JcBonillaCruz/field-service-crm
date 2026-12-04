@@ -1,6 +1,8 @@
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/session";
 import MyTimesheet from "@/components/jobs/time/MyTimesheet";
+import TimeTabs from "@/components/jobs/time/TimeTabs";
+import { canManageJobs } from "@/lib/jobs";
 
 export const dynamic = "force-dynamic";
 
@@ -9,5 +11,6 @@ export default async function MyTimesheetPage() {
   const { supabase, current, user } = await getSession();
   if (!current) redirect("/dashboard");
   const { data } = await supabase.from("job_settings").select("week_starts_on").eq("company_id", current.id).maybeSingle();
-  return <MyTimesheet companyId={current.id} userId={user.id} weekStartsOn={Number(data?.week_starts_on ?? 0)} />;
+  // Paso 7.6c: dueño, manager y oficina lo ven como pestaña de "Tiempo y pagos"
+  return <><TimeTabs tab="mine" canManage={canManageJobs(current.role)} canPay={current.role === "owner" || current.role === "manager"} /><MyTimesheet companyId={current.id} userId={user.id} weekStartsOn={Number(data?.week_starts_on ?? 0)} /></>;
 }

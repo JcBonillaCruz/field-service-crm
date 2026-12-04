@@ -20,7 +20,8 @@ export default async function PlanPage({ params, searchParams }: { params: { id:
   ]);
   const plan = plans.find((p) => p.id === params.id);
   if (!plan) notFound();
+  const altType = plan.alt_type_id ? (await supabase.from("job_types").select("name").eq("id", plan.alt_type_id).maybeSingle()).data as { name: string } | null : null;
   const names: Record<string, string> = {};
   ((team.data ?? []) as { user_id: string; full_name: string }[]).forEach((m) => { names[m.user_id] = m.full_name; });
-  return <PlanDetail plan={plan} jobs={(jobs.error ? [] : jobs.data ?? []) as PlanJob[]} techNames={plan.tech_ids.map((id) => names[id]).filter(Boolean)} justSaved={searchParams.saved === "1"} />;
+  return <PlanDetail plan={plan} jobs={(jobs.error ? [] : jobs.data ?? []) as PlanJob[]} techNames={plan.tech_ids.map((id) => names[id]).filter(Boolean)} justSaved={searchParams.saved === "1"} altTypeName={altType?.name ?? null} />;
 }

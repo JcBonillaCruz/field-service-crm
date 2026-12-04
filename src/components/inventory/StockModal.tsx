@@ -223,7 +223,7 @@ export default function StockModal({ open, onClose, companyId, item, photo, loca
             <input value={qty} inputMode="decimal" aria-label={t("howMany")} onFocus={(e) => e.target.select()}
               onChange={(e) => { setQty(e.target.value.replace(/[^0-9.]/g, "")); setErr(""); }}
               onKeyDown={(e) => { if (e.key === "Enter") apply(); }}
-              className="h-14 min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50 text-center text-[26px] font-semibold tabular-nums text-[#0b1f3a] focus:border-[#0f766e] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#14a39a]/15" />
+              className="h-14 min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50 text-center text-[21px] font-semibold tabular-nums text-[#0b1f3a] focus:border-[#0f766e] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#14a39a]/15" />
             <button type="button" onClick={() => step(1)} aria-label="+"
               className="h-14 w-14 shrink-0 rounded-xl border border-slate-200 text-2xl text-slate-600 transition-all duration-150 hover:border-[#99e0d2] hover:bg-[#e9f7f4] hover:text-[#0f766e] active:scale-90">+</button>
           </div>

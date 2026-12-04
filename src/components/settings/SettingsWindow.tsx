@@ -58,7 +58,7 @@ export default function SettingsWindow({ role, company, children }: { role: Role
         {/* Menú (computadora) · encabezado + selector (celular) */}
         <aside className="shrink-0 border-b border-slate-200 bg-white lg:flex lg:w-72 lg:flex-col lg:border-b-0 lg:border-r">
           <div className="flex items-center justify-between gap-3 px-5 pb-3 pt-5">
-            <div className="min-w-0"><h1 className="truncate text-[19px] font-semibold text-[#0b1f3a]">{t("title")}</h1><p className="truncate text-[12.5px] text-slate-500">{company}</p></div>
+            <div className="min-w-0"><h1 className="truncate text-[19px] lg:text-[21px] font-semibold text-[#0b1f3a]">{t("title")}</h1><p className="truncate text-[12.5px] text-slate-500">{company}</p></div>
             <X cls="flex h-9 w-9 lg:hidden" />
           </div>
           <div className="px-4 pb-3 lg:hidden">

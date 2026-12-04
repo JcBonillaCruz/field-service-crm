@@ -144,14 +144,15 @@ export function XButton({ onClick, className = "" }: { onClick: () => void; clas
 }
 
 // Pop-up centrado
-export function Modal({ open, onClose, title, children, footer, width = "max-w-lg" }: {
+export function Modal({ open, onClose, title, children, footer, width = "max-w-lg", layer = "z-[90]" }: {
   open: boolean; onClose: () => void; title: string; children: React.ReactNode; footer?: React.ReactNode; width?: string;
+  layer?: string; // Paso 7.5c: capa más alta cuando se abre encima de otra ventana (ej. plantillas desde "Nuevo")
 }) {
   const shown = useEsc(open, onClose);
   if (!open || typeof document === "undefined") return null;
   // Portal: siempre por encima de todo (barras fijas, vista del QR, paneles)
   return createPortal(
-    <div className={`fixed inset-0 z-[90] overflow-y-auto overflow-x-hidden overscroll-contain bg-slate-900/40 transition-opacity duration-200 ${shown ? "opacity-100" : "opacity-0"}`}>
+    <div className={`fixed inset-0 ${layer} overflow-y-auto overflow-x-hidden overscroll-contain bg-slate-900/40 transition-opacity duration-200 ${shown ? "opacity-100" : "opacity-0"}`}>
       {/* Siempre centrado en la pantalla; si es muy alto, se desliza */}
       <div className="flex min-h-full items-center justify-center p-4 sm:p-8" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
         <div className={`w-full min-w-0 ${width} rounded-2xl bg-white shadow-2xl transition-transform duration-200 ${shown ? "translate-y-0 scale-100" : "translate-y-2 scale-[0.98]"}`}>

@@ -14,5 +14,5 @@ export default async function PayrollPage({ searchParams }: { searchParams?: { p
   if (!canSeeCompanyMoney(current.role)) return <NoAccess />;
   const range = finRange(pickPeriod(searchParams?.p, PAYROLL_PERIODS, "week"), searchParams?.d ?? today, weekStartsOn, today);
   const r = await loadPayroll(supabase, current.id, range, tz, weekStartsOn);
-  return <PayrollWorkspace companyId={current.id} isOwner={current.role === "owner"} range={range} today={today} payroll={r.payroll} needsSql={r.needsSql} error={r.error} timeReady={r.timeReady} companyName={current.name} preparedBy={user.fullName || user.email || ""} />;
+  return <PayrollWorkspace companyId={current.id} isOwner={current.role === "owner"} range={range} today={today} payroll={r.payroll} needsSql={r.needsSql} error={r.error} timeReady={r.timeReady} companyName={current.name} preparedBy={user.fullName || user.email || ""} deductions={r.deductions} charges={r.charges} />;
 }

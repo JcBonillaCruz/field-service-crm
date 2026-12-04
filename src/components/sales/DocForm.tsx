@@ -19,6 +19,7 @@ import SelectMenu from "@/components/ui/SelectMenu";
 import DatePicker from "@/components/ui/DatePicker";
 import { FormRow, Tip, InfoIcon } from "@/components/catalog/FormBits";
 import LineItems, { blankLine } from "@/components/sales/LineItems";
+import CleaningCalculator from "@/components/sales/CleaningCalculator";
 import CustomerDrawer from "@/components/sales/CustomerDrawer";
 import CustomerSelect from "@/components/sales/CustomerSelect";
 import { Modal, btnGhost, btnPrimary } from "@/components/sales/SalesBits";
@@ -33,9 +34,10 @@ type Addr = { id: string; label: string | null; street: string; unit: string | n
 const snap = (a?: Addr | null): AddressSnap => (a ? { label: a.label, street: a.street, unit: a.unit, city: a.city, state: a.state, zip: a.zip, country: a.country } : null);
 const addrLabel = (a: Addr, billingL: string, siteL: string) => `${a.label || (a.is_primary ? billingL : siteL)} · ${[a.street, a.city].filter(Boolean).join(", ")}`;
 
-export default function DocForm({ kind, companyId, actor, customers, items, coupons, salespeople, prefs, doc, lines: initLines, clone, presetCustomer, taxRates: ratesIn = [], taxSql = false, surchargePresets = [] }: {
+export default function DocForm({ kind, companyId, actor, customers, items, coupons, salespeople, prefs, doc, lines: initLines, clone, presetCustomer, presetSite, walkthroughId, presetCoupon, taxRates: ratesIn = [], taxSql = false, surchargePresets = [] }: {
   kind: DocKind; companyId: string; actor: string; customers: CustomerOption[]; items: ItemOption[]; coupons: CouponOption[]; salespeople: string[];
   prefs: SalesPrefs; doc?: SalesDoc | null; lines?: SalesLine[]; clone?: boolean; presetCustomer?: string;
+  presetSite?: string; walkthroughId?: string; presetCoupon?: string; // Paso 7.6d: cupón puesto en la revisión // Paso 7.2: cotización armada desde una revisión de casa
   taxRates?: TaxRate[]; taxSql?: boolean; surchargePresets?: SurchargePreset[]; // Paso 6.9
 }) {
   const tx = useTranslations("tax");
@@ -71,7 +73,7 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
   const [lines, setLines] = useState<SalesLine[]>(initLines?.length ? initLines.map((l) => ({ ...l, id: undefined })) : [blankLine()]);
   const [discValue, setDiscValue] = useState(String(src?.discount_value ?? 0));
   const [discType, setDiscType] = useState<DiscType>(src?.discount_type ?? "percent");
-  const [coupon, setCoupon] = useState(src?.coupon_code ?? "");
+  const [coupon, setCoupon] = useState(src?.coupon_code ?? presetCoupon ?? "");
   const [taxName, setTaxName] = useState(src?.tax_name ?? "");
   const [taxRate, setTaxRate] = useState(String(src?.tax_rate ?? 0));
   // Paso 6.9: impuesto del documento (tasa / exento / sin impuesto) y de dónde salió
@@ -138,7 +140,7 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
       setEmailOpts(opts);
       if (!src || src.customer_id !== customerId) {
         setEmails(opts.slice(0, 1));
-        setSiteId("");
+        setSiteId(presetSite && customerId === presetCustomer ? presetSite : "");
         if (!isQuote && c?.payment_terms) { setTerms(c.payment_terms); setDue(dueFromTerms(date, c.payment_terms)); }
       }
     })();
@@ -278,6 +280,8 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
       if (noDep(e)) ({ data, error: e } = await supabase.from("sales_docs").insert(strip(ins)).select("id").single());
       if (e || !data) { setSaving(""); return setError(e?.code === "23505" ? t("eDup", { kind, num }) : t("eSaveSql", { kind })); }
       id = data.id;
+      // Paso 7.2: la revisión de casa queda ligada a su cotización
+      if (walkthroughId && isQuote) await supabase.from("cleaning_walkthroughs").update({ quote_id: id }).eq("id", walkthroughId);
     }
     const le = await saveLines(companyId, { doc_id: id }, real);
     if (le) { setSaving(""); return setError(t("eLines")); }
@@ -430,6 +434,8 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
               <TemplateButton onClick={() => setTplOpen(true)} count={tpls.list?.length || undefined} />
               {tplMsg && <span role="status" className="text-[13px] font-medium text-[#0f766e] animate-[bp-fade_0.2s_ease-out]">{tplMsg}</span>}
             </div>
+            {/* Paso 7.1b: calculadora de limpieza (solo sale en empresas con el módulo Limpieza) */}
+            <CleaningCalculator companyId={companyId} onAdd={(add) => setLines((prev) => [...prev.filter((l) => l.item_id || l.name.trim()), ...add].map((l, i) => ({ ...l, position: i })))} />
             <LineItems lines={lines} setLines={setLines} items={items} />
             <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
               <div>

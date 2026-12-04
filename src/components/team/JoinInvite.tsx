@@ -56,7 +56,7 @@ export default function JoinInvite({ token, state, info, userEmail }: { token: s
             <img src={info.logo} alt="" className="mb-5 max-h-14 w-auto" />
           )}
           <p className="text-[13px] font-semibold uppercase tracking-wide text-[#0f766e]">{t("invited")}</p>
-          <h1 className="mt-1 text-[26px] font-semibold leading-tight text-[#0b1f3a]">{t("join", { company: info.company })}</h1>
+          <h1 className="mt-1 text-[19px] lg:text-[21px] font-semibold leading-tight text-[#0b1f3a]">{t("join", { company: info.company })}</h1>
           <p className="mt-2 text-[15px] text-slate-600">{info.inviter ? t("invitedBy", { by: info.inviter, company: info.company }) : t("wereInvited", { company: info.company })}</p>
           {role && (
             <div className="mt-5 rounded-xl border border-slate-200 bg-[#fafbfc] p-4">

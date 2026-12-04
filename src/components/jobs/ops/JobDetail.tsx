@@ -1,8 +1,8 @@
 "use client";
 
-import PdfViewer from "@/components/ui/PdfViewer";
-import type { PdfDoc } from "@/lib/report-pdf";
-import { loadServiceReport } from "@/lib/service-report";
+import CrewAttendance from "@/components/jobs/crews/CrewAttendance";
+import { ArrivalCard, FinalCard, RoomChecklist, useCleanReview } from "@/components/jobs/cleaning/CleanChecks";
+import ServiceReportStudio from "@/components/jobs/report/ServiceReportStudio";
 import { PlanTag } from "@/components/jobs/plans/PlanArt";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -23,6 +23,7 @@ import JobPhases from "@/components/jobs/JobPhases";
 import JobFiles from "@/components/jobs/JobFiles";
 import JobForms from "@/components/jobs/forms/JobForms";
 import SiteEquipment from "@/components/jobs/forms/SiteEquipment";
+import JobCoupon from "@/components/jobs/JobCoupon";
 import JobInvoice, { AddServiceSheet, InvoiceNudge } from "@/components/jobs/JobInvoice";
 import CustomerNotices, { RescheduleBanner, useCustomerNotices } from "@/components/jobs/CustomerNotices";
 import JobProfit from "@/components/jobs/JobProfit";
@@ -104,17 +105,11 @@ export default function JobDetail({ companyId, data, docs, photoUrls, isOwner, s
   }, [j.id, companyId, router]);
 
   const cv = useMemo(() => currentVisit(data.visits), [data.visits]);
-  // Paso 5.13: vista previa del reporte de servicio para el cliente
-  const [sr, setSr] = useState<PdfDoc | null>(null);
-  const [srBusy, setSrBusy] = useState(false);
-  async function openReport() {
-    setSrBusy(true);
-    const { data: co } = await createClient().from("companies").select("name").eq("id", companyId).maybeSingle();
-    const r = await loadServiceReport(j.id, (co?.name as string | undefined) ?? "");
-    setSrBusy(false);
-    if ("error" in r) return flash(r.error, true);
-    setSr(r.doc);
-  }
+  const clean = useCleanReview(j.id, cv?.id); // Paso 7.5
+  // Paso 5.13 → 7.5b: estudio del reporte de servicio (plantilla, qué incluir, historial)
+  const [sr, setSr] = useState(false);
+  const srBusy = false;
+  const openReport = () => setSr(true);
   // Paso 5.8: avisos al cliente (se vuelve a leer cuando cambia el historial, la fecha o el estado)
   const notices = useCustomerNotices(j.id, `${data.events.length}-${cv?.starts_at ?? ""}-${j.status}`);
   const ops: OpsJob = useMemo(() => ({
@@ -212,7 +207,7 @@ export default function JobDetail({ companyId, data, docs, photoUrls, isOwner, s
               {(j.priority === "urgent" || j.priority === "high") && <span className={`rounded-full px-2 py-0.5 text-[10.5px] font-bold uppercase ${j.priority === "urgent" ? "bg-[#ffe4e6] text-[#be123c]" : "bg-[#fff4e0] text-[#b45309]"}`}>{jt.priority(j.priority)}</span>}
               {data.tags.map((t) => <span key={t.id} className="rounded-full px-2 py-0.5 text-[11px]" style={{ background: `${t.color}18`, color: t.color }}>{t.name}</span>)}
             </p>
-            <h1 className="mt-0.5 truncate text-[22px] font-semibold tracking-tight text-[#0b1f3a]">{j.customer_name || j.title || T("job")}</h1>
+            <h1 className="mt-0.5 truncate text-[19px] lg:text-[21px] font-semibold tracking-tight text-[#0b1f3a]">{j.customer_name || j.title || T("job")}</h1>
             {j.title && j.customer_name && <p className="truncate text-[14px] text-slate-500">{j.title}</p>}
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <JobStatusBadge s={j.status} />
@@ -323,11 +318,24 @@ export default function JobDetail({ companyId, data, docs, photoUrls, isOwner, s
             </ul>
           </section>
 
+          {/* Paso 7.4: asistencia de la cuadrilla (solo si la visita tiene cuadrilla) */}
+          <CrewAttendance visitId={cv?.id} readOnly={cancelled} onToast={flash} />
+
           {/* Fases con peso (Paso 5.4) */}
           <JobPhases jobId={j.id} canEdit readOnly={cancelled || j.status === "completed"} onProgress={setPhasePct} onToast={flash} />
 
+          {/* Paso 7.5 · Limpieza: revisión al llegar, checklist por cuarto, revisión final y firma (la oficina también puede hacerlas) */}
+          {clean.data?.enabled && (
+            <div className="space-y-4 [&>section]:!mt-0">
+              <ArrivalCard variant="office" jobId={j.id} companyId={j.company_id} visitId={cv?.id} data={clean.data} reload={clean.reload} readOnly={cancelled} onToast={flash} />
+              <RoomChecklist variant="office" items={data.checklist} readOnly />
+              <FinalCard variant="office" jobId={j.id} companyId={j.company_id} visitId={cv?.id} data={clean.data} reload={clean.reload}
+                missing={data.checklist.filter((c) => c.is_required && !c.done).length} readOnly={cancelled} onToast={flash} />
+            </div>
+          )}
+
           {/* Checklist */}
-          {data.checklist.length > 0 && (
+          {!clean.data?.enabled && data.checklist.length > 0 && (
             <section className={`${card} p-5`}>
               <h2 className="text-[16px] font-semibold text-[#0b1f3a]">{T("checklist")} <span className="font-normal text-slate-400">{ops.checklist_done}/{ops.checklist_total}</span></h2>
               <ul className="mt-3 divide-y divide-slate-100">
@@ -442,6 +450,7 @@ export default function JobDetail({ companyId, data, docs, photoUrls, isOwner, s
           <section className={`${card} p-5`}>
             <h2 className="text-[13px] font-semibold uppercase tracking-wide text-slate-400">{T("quoteInv")}</h2>
             {data.prices_visible && Number(j.estimated_total ?? 0) > 0 && <p className="mt-1 text-[14px] text-slate-600">{T.rich("estimated", { v: usd(Number(j.estimated_total)), b: (c) => <b className="text-[#0b1f3a]">{c}</b> })}</p>}
+            {data.prices_visible && <JobCoupon jobId={j.id} canRemove={!cancelled && !j.invoice_id} onToast={flash} onChanged={() => { setInvKey((k) => k + 1); router.refresh(); }} />}
             <div className="mt-2 space-y-2">
               {quote ? <DocLink href={`/dashboard/quotes/${quote.id}`} label={T("quoteN", { n: quote.number })} status={quote.status} total={quote.total} /> : <p className="text-[13.5px] text-slate-400">{T("noQuote")}</p>}
               {invoice ? <DocLink href={`/dashboard/invoices/${invoice.id}`} label={T("invoiceN", { n: invoice.number })} status={invoice.status} total={invoice.total} paid={invoice.amount_paid} /> : <p className="text-[13.5px] text-slate-400">{T("noInvoice")}</p>}
@@ -467,7 +476,7 @@ export default function JobDetail({ companyId, data, docs, photoUrls, isOwner, s
         </div>
       )}
       {serviceOpen && <AddServiceSheet companyId={companyId} jobId={j.id} onClose={() => setServiceOpen(false)} onDone={(m) => { setServiceOpen(false); flash(m); setInvKey((k) => k + 1); router.refresh(); }} />}
-      {sr && <PdfViewer doc={sr} onClose={() => setSr(null)} />}
+      {sr && <ServiceReportStudio jobId={j.id} onClose={() => setSr(false)} onSaved={(m) => flash(m)} />}
       <JobChat jobId={j.id} companyId={companyId} title={`${j.customer_name || T("job")} · ${j.number}`} />
       {toast && <div role="status" className={`fixed bottom-5 left-1/2 z-[95] max-w-[92vw] -translate-x-1/2 rounded-xl px-4 py-2.5 text-[13.5px] font-medium text-white shadow-lg animate-[bp-pop-in_0.2s_ease-out] ${toast.err ? "bg-[#be123c]" : "bg-[#0b1f3a]"}`}>{toast.m}</div>}
     </div>

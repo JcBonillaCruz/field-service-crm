@@ -10,14 +10,15 @@ import { JobStatusBadge } from "@/components/StatusColors";
 import { HORIZON_DAYS, Plan, PlanJob } from "@/lib/maintenance";
 import { card, ghostBtn, tealBtn } from "@/components/finances/FinBits";
 import PlanArt from "@/components/jobs/plans/PlanArt";
+import DatePicker from "@/components/ui/DatePicker";
 
 
 import { useTranslations } from "next-intl";
 import { useJobsTx } from "@/i18n/useJobsTx";
-import { usePlanTx } from "@/i18n/usePlanTx";
+import { usePlanTx, usePlansT } from "@/i18n/usePlanTx";
 // Ficha de un plan de mantenimiento: resumen a la izquierda, visitas a la derecha
-export default function PlanDetail({ plan: p, jobs, techNames, justSaved }: { plan: Plan; jobs: PlanJob[]; techNames: string[]; justSaved: boolean }) {
-  const t = useTranslations("plans");
+export default function PlanDetail({ plan: p, jobs, techNames, justSaved, altTypeName }: { plan: Plan; jobs: PlanJob[]; techNames: string[]; justSaved: boolean; altTypeName?: string | null }) {
+  const t = usePlansT();
   const tc = useTranslations("common");
   const jt = useJobsTx();
   const { usd, arrival: arrivalLabel } = jt;
@@ -46,6 +47,29 @@ export default function PlanDetail({ plan: p, jobs, techNames, justSaved }: { pl
     setNote(action === "resume" ? t("activeAgain") + (r.created ? t("created", { n: r.created }) : "") : (action === "pause" ? t("pausedDot") : t("cancelledDot")) + (r.removed ? t("removedCal", { n: r.removed }) : ""));
     start(() => router.refresh());
   }
+  // Paso 7.3 · Saltar o mover una sola visita sin romper el ciclo
+  const [moving, setMoving] = useState<string | null>(null);
+  const [moveDay, setMoveDay] = useState("");
+  const todayIso = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  async function skip(j: PlanJob) {
+    if (!(await askConfirm({ title: t("skipQ", { d: j.starts_at ? whenText(j.starts_at) : "" }), message: t("skipMsg"), confirmLabel: t("skip"), cancelLabel: t("keep"), tone: "danger" }))) return;
+    setBusy(true);
+    const { data, error } = await createClient().rpc("maintenance_visit_skip", { p_job: j.job_id, p_reason: null });
+    setBusy(false);
+    if (error) return setFail(planError(error));
+    const made = (data as { created?: number } | null)?.created ?? 0;
+    setFail(""); setNote(t("skippedNote") + (made ? t("created", { n: made }) : ""));
+    start(() => router.refresh());
+  }
+  async function move(j: PlanJob) {
+    if (!moveDay) return;
+    setBusy(true);
+    const { error } = await createClient().rpc("maintenance_visit_move", { p_job: j.job_id, p_day: moveDay, p_start_min: null });
+    setBusy(false);
+    if (error) return setFail(planError(error));
+    setFail(""); setMoving(null); setMoveDay(""); setNote(t("movedNote"));
+    start(() => router.refresh());
+  }
   async function remove() {
     if (!(await confirmDelete({ title: t("deleteQ", { name: p.name }), message: t("deleteMsg"), download: { filename: `maintenance-plan-${p.customer_name || p.name}`, data: { plan: p, visits: jobs } } }))) return;
     setBusy(true);
@@ -55,18 +79,38 @@ export default function PlanDetail({ plan: p, jobs, techNames, justSaved }: { pl
   }
 
   const row = (label: string, value: React.ReactNode) => (<><dt className="text-slate-500">{label}</dt><dd className="min-w-0 text-slate-800">{value}</dd></>);
-  const visit = (j: PlanJob) => {
+  const smallBtn = "rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[12.5px] font-semibold text-slate-600 transition-colors hover:border-[#0f766e] hover:text-[#0f766e] disabled:opacity-50";
+  const visit = (j: PlanJob, canChange = false) => {
     const sk: JobStatus = j.cancelled ? "cancelled" : STATUS_META[j.status as JobStatus] ? (j.status as JobStatus) : "scheduled";
     return (
-      <li key={j.job_id}>
-        <Link prefetch={false} href={`/dashboard/jobs/${j.job_id}`} className="flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-[#f6fbfa]">
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-[14px] font-medium text-[#0b1f3a]">{j.starts_at ? whenText(j.starts_at) : t("notScheduled")}</span>
-            <span className="block truncate text-[12px] text-slate-400">#{j.number} · {j.techs.length ? j.techs.join(", ") : t("unassigned")}</span>
-          </span>
-          <JobStatusBadge s={sk} size="sm" />
-          <svg viewBox="0 0 20 20" className="h-4 w-4 shrink-0 text-slate-300" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M7.5 4.5 13 10l-5.5 5.5" /></svg>
-        </Link>
+      <li key={j.job_id} className={j.skipped ? "opacity-70" : ""}>
+        <div className="flex items-center gap-2 pr-3 transition-colors hover:bg-[#f6fbfa]">
+          <Link prefetch={false} href={`/dashboard/jobs/${j.job_id}`} className="flex min-w-0 flex-1 items-center gap-3 py-2.5 pl-4">
+            <span className="min-w-0 flex-1">
+              <span className="flex min-w-0 items-center gap-1.5">
+                <span className={`truncate text-[14px] font-medium ${j.skipped ? "text-slate-400 line-through" : "text-[#0b1f3a]"}`}>{j.starts_at ? whenText(j.starts_at) : t("notScheduled")}</span>
+                {j.special && <span className="shrink-0 rounded-full bg-[#fff4ec] px-2 py-0.5 text-[11px] font-semibold text-[#c2410c]">★ {j.type_name ?? t("special")}</span>}
+                {j.moved && !j.cancelled && <span className="shrink-0 rounded-full bg-[#eef4ff] px-2 py-0.5 text-[11px] font-semibold text-[#2563eb]">{t("moved")}</span>}
+              </span>
+              <span className="block truncate text-[12px] text-slate-400">#{j.number} · {j.techs.length ? j.techs.join(", ") : t("unassigned")}{j.total ? ` · ${usd(Number(j.total))}` : ""}</span>
+            </span>
+            {j.skipped ? <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[11.5px] font-semibold text-slate-500">{t("skipped")}</span> : <JobStatusBadge s={sk} size="sm" />}
+          </Link>
+          {canChange && (
+            <span className="flex shrink-0 items-center gap-1.5">
+              <button type="button" disabled={busy} onClick={() => { setMoving(moving === j.job_id ? null : j.job_id); setMoveDay(j.starts_at ? j.starts_at.slice(0, 10) : ""); }} className={smallBtn}>{t("move")}</button>
+              <button type="button" disabled={busy} onClick={() => skip(j)} className={`${smallBtn} hover:!border-[#be123c] hover:!text-[#be123c]`}>{t("skip")}</button>
+            </span>
+          )}
+        </div>
+        {moving === j.job_id && (
+          <div className="flex flex-wrap items-end gap-2 border-t border-slate-100 bg-[#f8fbfa] px-4 py-3 animate-[bp-fade_0.2s_ease-out]">
+            <div className="w-[220px]"><p className="mb-1 text-[12.5px] font-semibold text-slate-600">{t("moveTo")}</p><DatePicker value={moveDay} onChange={setMoveDay} minDate={todayIso} /></div>
+            <button type="button" disabled={busy || !moveDay} onClick={() => move(j)} className={tealBtn}>{t("moveSave")}</button>
+            <button type="button" onClick={() => setMoving(null)} className={ghostBtn}>{tc("cancel")}</button>
+            <p className="w-full text-[12px] text-slate-500">{t("moveHint")}</p>
+          </div>
+        )}
       </li>
     );
   };
@@ -110,6 +154,8 @@ export default function PlanDetail({ plan: p, jobs, techNames, justSaved }: { pl
             {row(t("ends"), endLabel(p))}
             {row(t("hCharged"), billingLabel(p))}
             {row(t("pricePer"), Number(p.price) > 0 ? usd(Number(p.price)) : "—")}
+            {p.alt_every ? row(t("altRowL"), t("altRow", { type: altTypeName ?? t("special"), n: p.alt_every, p: usd(Number(p.alt_price) || 0) })) : null}
+            {(p.lines ?? []).length > 0 && row(t("priceLines"), <ul className="space-y-0.5">{(p.lines ?? []).map((l, i) => <li key={i} className="flex justify-between gap-3"><span className="truncate">{l.name}</span><span className="shrink-0 tabular-nums">{usd(Number(l.amount) || 0)}</span></li>)}</ul>)}
             {p.services.length > 0 && row(t("services"), <ul className="space-y-0.5">{p.services.map((s) => <li key={s.item_id} className="truncate">{s.qty} × {s.name}</li>)}</ul>)}
             {p.description && row(t("includedL"), <span className="whitespace-pre-line">{p.description}</span>)}
             {p.tech_notes && row(t("techNotes"), <span className="whitespace-pre-line">{p.tech_notes}</span>)}
@@ -123,14 +169,14 @@ export default function PlanDetail({ plan: p, jobs, techNames, justSaved }: { pl
         <div className="grid gap-4">
           <section className={`${card} overflow-hidden`}>
             <div className="flex items-baseline gap-2 px-4 pb-1 pt-4"><h2 className="text-[13px] font-semibold uppercase tracking-wide text-slate-500">{t("comingUp")}</h2><span className="text-[12px] text-slate-400">{t("nBooked", { n: upcoming.length })}</span></div>
-            {upcoming.length ? <ul className="divide-y divide-slate-100">{upcoming.map(visit)}</ul> : (
+            {upcoming.length ? <ul className="divide-y divide-slate-100">{upcoming.map((j) => visit(j, p.status === "active"))}</ul> : (
               <p className="px-4 pb-4 pt-1 text-[13.5px] text-slate-500">{p.status === "active" ? (p.next_due ? t("nothingNext", { n: HORIZON_DAYS, d: dayText(p.next_due) }) : t("nothingBooked")) : t("offNothing")}</p>
             )}
             {p.status === "active" && upcoming.length > 0 && p.next_due && <p className="border-t border-slate-100 px-4 py-2.5 text-[12px] text-slate-400">{t("afterThese", { d: dayText(p.next_due) })}</p>}
           </section>
           <section className={`${card} overflow-hidden`}>
             <div className="flex items-baseline gap-2 px-4 pb-1 pt-4"><h2 className="text-[13px] font-semibold uppercase tracking-wide text-slate-500">{t("history")}</h2><span className="text-[12px] text-slate-400">{t("nDone", { n: p.visits_done ?? 0 })}</span></div>
-            {past.length ? <ul className="divide-y divide-slate-100">{past.slice(0, 60).map(visit)}</ul> : <p className="px-4 pb-4 pt-1 text-[13.5px] text-slate-500">{t("noneDone")}</p>}
+            {past.length ? <ul className="divide-y divide-slate-100">{past.slice(0, 60).map((j) => visit(j))}</ul> : <p className="px-4 pb-4 pt-1 text-[13.5px] text-slate-500">{t("noneDone")}</p>}
           </section>
         </div>
       </div>

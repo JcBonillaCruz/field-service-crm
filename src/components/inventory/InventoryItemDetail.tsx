@@ -15,7 +15,7 @@ import ExtraCodes from "@/components/inventory/ExtraCodes";
 import ItemBuying from "@/components/inventory/purchasing/ItemBuying";
 import {
   InvCategory, InvItem, InvLocation, InvMovement, InvPhoto, InvStock, STATUS_META,
-  invError, pingAlerts, qtyFmt, statusOf,
+  invError, pingAlerts, qtyFmt, statusOf, stockSpot,
 } from "@/lib/inventory";
 import { useTranslations } from "next-intl";
 import { useInvTx } from "@/i18n/useInvTx";
@@ -42,6 +42,9 @@ export default function InventoryItemDetail({ companyId, item, stock, locations,
   const [copied, setCopied] = useState(false);
   const [editMin, setEditMin] = useState<string | null>(null);
   const [minVal, setMinVal] = useState("");
+  // Paso 7.6h: lugar exacto (pasillo · anaquel · casilla) de la parte en cada bodega/van
+  const [editSpot, setEditSpot] = useState<string | null>(null);
+  const [spot, setSpot] = useState({ a: "", s: "", b: "" });
   const [msg, setMsg] = useState("");
   const [toast, setToast] = useState("");
   const [version, setVersion] = useState(0);
@@ -53,6 +56,7 @@ export default function InventoryItemDetail({ companyId, item, stock, locations,
   const locName = (id: string | null) => locations.find((l) => l.id === id)?.name ?? "—";
   const qtyAt = (id: string) => Number(rows.find((r) => r.location_id === id)?.qty ?? 0);
   const minAt = (id: string) => Number(rows.find((r) => r.location_id === id)?.min_qty ?? 0);
+  const rowAt = (id: string) => rows.find((r) => r.location_id === id);
   useEffect(() => { if (main >= pics.length) setMain(0); }, [pics.length, main]);
 
   // Historial: se vuelve a leer cada vez que cambia el stock
@@ -76,6 +80,13 @@ export default function InventoryItemDetail({ companyId, item, stock, locations,
     if (error) return setMsg(ix.err(invError(error)));
     setEditMin(null); setMsg(""); pingAlerts();
     onChanged(t("minUpdated"), true);
+  }
+
+  async function saveSpot(loc: string) {
+    const { error } = await createClient().rpc("inv_set_spot", { p_company: companyId, p_item: item.id, p_location: loc, p_aisle: spot.a, p_shelf: spot.s, p_bin: spot.b });
+    if (error) return setMsg(/inv_set_spot|function/i.test(error.message) ? t("eSpotSql") : t("eSpot"));
+    setEditSpot(null); setMsg("");
+    onChanged(t("spotSaved"), true);
   }
 
   async function remove() {
@@ -112,7 +123,7 @@ export default function InventoryItemDetail({ companyId, item, stock, locations,
           <div className="min-w-0">
             <p className="text-[12px] font-semibold uppercase tracking-wide text-slate-400">{t("onHand")}</p>
             <p className="mt-1 flex items-baseline gap-2">
-              <span className={`text-[40px] font-semibold leading-none tabular-nums ${total <= 0 ? "text-[#be123c]" : "text-[#0b1f3a]"}`}>{qtyFmt(total)}</span>
+              <span className={`text-[26px] font-semibold leading-none tabular-nums ${total <= 0 ? "text-[#be123c]" : "text-[#0b1f3a]"}`}>{qtyFmt(total)}</span>
               <span className="text-[16px] text-slate-500">{item.unit ?? ""}</span>
             </p>
             <p className="mt-2 text-[13px] text-slate-500">{t("stockLine", { value: usd(total * item.cost_price), n: rows.filter((r) => Number(r.qty) > 0).length })}</p>
@@ -165,6 +176,24 @@ export default function InventoryItemDetail({ companyId, item, stock, locations,
                       <svg viewBox="0 0 20 20" className="h-3.5 w-3.5 transition-transform group-hover/min:-rotate-12 group-hover/min:scale-110" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M13.5 3.5l3 3L7 16H4v-3z" /></svg>
                     </button>
                   )}
+                  {editSpot === l.id ? (
+                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                      {(["a", "s", "b"] as const).map((k) => (
+                        <input key={k} autoFocus={k === "a"} value={spot[k]} maxLength={40} placeholder={t(k === "a" ? "spotAisle" : k === "s" ? "spotShelf" : "spotBin")}
+                          onChange={(e) => setSpot((p) => ({ ...p, [k]: e.target.value }))}
+                          onKeyDown={(e) => { if (e.key === "Enter") saveSpot(l.id); if (e.key === "Escape") setEditSpot(null); }}
+                          className="h-7 w-[5.5rem] rounded-md border border-slate-200 px-2 text-[13px] focus:border-[#0f766e] focus:outline-none" />
+                      ))}
+                      <button type="button" onClick={() => saveSpot(l.id)} className="rounded-md bg-[#0f766e] px-2 py-1 text-[12px] font-semibold text-white hover:bg-[#0c5f59]">{tc("save")}</button>
+                      <button type="button" onClick={() => setEditSpot(null)} className="px-1 text-[12px] text-slate-500 hover:text-slate-700">{tc("cancel")}</button>
+                    </div>
+                  ) : (
+                    <button type="button" onClick={() => { const r = rowAt(l.id); setEditSpot(l.id); setSpot({ a: r?.spot_aisle ?? "", s: r?.spot_shelf ?? "", b: r?.spot_bin ?? "" }); }}
+                      className="group/sp mt-0.5 flex items-center gap-1 text-[12.5px] text-slate-500 hover:text-[#0f766e]">
+                      <svg viewBox="0 0 20 20" className="h-3.5 w-3.5 transition-transform group-hover/sp:scale-110" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M10 17.5s5.5-4.6 5.5-9a5.5 5.5 0 0 0-11 0c0 4.4 5.5 9 5.5 9z" /><circle cx="10" cy="8.5" r="1.9" /></svg>
+                      {stockSpot(rowAt(l.id)) ? <span className="font-medium text-slate-600">{stockSpot(rowAt(l.id))}</span> : t("setSpot")}
+                    </button>
+                  )}
                 </div>
                 {/* Tocar la cantidad abre el ajuste de ESA ubicación */}
                 <button type="button" onClick={() => setAdj({ mode: l.kind === "van" ? "set" : "add", loc: l.id })} title={t("adjustHere")}
@@ -193,7 +222,7 @@ export default function InventoryItemDetail({ companyId, item, stock, locations,
     <div className="flex min-h-full flex-col bg-white">
       <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 pb-2 pt-4 sm:px-7">
         <div className="min-w-0">
-          <h1 className="truncate text-[20px] font-semibold tracking-tight text-[#0b1f3a] lg:text-[22px]">{item.name}</h1>
+          <h1 className="truncate text-[20px] font-semibold tracking-tight text-[#0b1f3a] lg:text-[21px]">{item.name}</h1>
           <p className="truncate font-mono text-[12.5px] text-slate-400">{item.sku}</p>
         </div>
         <div className="flex shrink-0 items-center gap-2">

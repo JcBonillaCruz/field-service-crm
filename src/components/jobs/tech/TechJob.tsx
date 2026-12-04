@@ -1,5 +1,7 @@
 "use client";
 
+import CrewAttendance from "@/components/jobs/crews/CrewAttendance";
+import { ArrivalCard, FinalCard, RoomChecklist, useCleanReview } from "@/components/jobs/cleaning/CleanChecks";
 import { useTranslations } from "next-intl";
 import { useFmt, useJobError } from "@/i18n/useFmt";
 import JobChat from "@/components/jobs/JobChat";
@@ -25,7 +27,7 @@ import { NavArt } from "@/components/jobs/tech/TechArt";
 
 type Visit = { id: string; visit_no: number; status: VisitStatus; starts_at: string | null; ends_at: string | null; arrival_window_min: number; techs: TechChip[]; started_at: string | null };
 type Line = { id: string; name: string; description: string | null; quantity: number; unit: string | null; kind: string; source: string; rate?: number; amount?: number };
-type Check = { id: string; label: string; is_required: boolean; done: boolean; done_by_name: string | null };
+type Check = { id: string; label: string; is_required: boolean; done: boolean; done_by_name: string | null; done_at?: string | null };
 type Part = { movement_id: string; name: string; sku: string | null; qty: number; at: string; by: string | null };
 type Ev = { id: string; kind: string; message: string; detail: string | null; actor_name: string | null; created_at: string };
 type Data = {
@@ -49,6 +51,7 @@ export default function TechJob({ jobId, companyId, userId }: { jobId: string; c
   const t = useTranslations("techJob");
   const ts = useTranslations("status");
   const tc = useTranslations("common");
+  const tcc = useTranslations("cleanChecks");
   const fmt = useFmt();
   const jobErr = useJobError();
   const [d, setD] = useState<Data | null>(null);
@@ -81,6 +84,9 @@ export default function TechJob({ jobId, companyId, userId }: { jobId: string; c
     return mine.find((v) => ["on_my_way", "in_progress", "paused"].includes(v.status)) ?? mine.find((v) => v.status === "scheduled")
       ?? mine.find((v) => v.status === "unscheduled") ?? mine[mine.length - 1] ?? null;
   }, [d, userId]);
+
+  // Paso 7.5: revisiones de limpieza (al llegar, final de la encargada, firma). Fuera de Limpieza no hay nada.
+  const clean = useCleanReview(jobId, visit?.id);
 
   // Tune-Up sin enviar: se avisa al terminar (no bloquea)
   const tuneUpPending = d?.type?.form_kind === "tune_up" && formsState !== null && !formsState.tuneUpSubmitted;
@@ -144,7 +150,8 @@ export default function TechJob({ jobId, companyId, userId }: { jobId: string; c
   async function toggle(c: Check) {
     setD((x) => x && ({ ...x, checklist: x.checklist.map((k) => (k.id === c.id ? { ...k, done: !k.done } : k)) }));
     const { error: e } = await createClient().rpc("tech_check", { p_item: c.id, p_done: !c.done, p_visit: visit?.id ?? null });
-    if (e) { setError(jobErr(e)); load(); }
+    if (e) { setError(jobErr(e)); load(); return; }
+    if (clean.data?.enabled) { load(); clean.reload(); }
   }
   // Quitar un servicio que el colaborador agregó en el sitio (Paso 5.6)
   async function removeLine(l: Line) {
@@ -189,7 +196,7 @@ export default function TechJob({ jobId, companyId, userId }: { jobId: string; c
       <div className="mt-2 flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-[12.5px] font-semibold text-slate-500">#{j.number}{visit && d.visits.length > 1 ? ` · ${t("visitOf", { n: visit.visit_no, total: d.visits.length })}` : ""}</p>
-          <h1 className="truncate text-[22px] font-semibold tracking-tight text-[#0b1f3a]">{j.customer_name || t("job")}</h1>
+          <h1 className="truncate text-[19px] lg:text-[21px] font-semibold tracking-tight text-[#0b1f3a]">{j.customer_name || t("job")}</h1>
           <p className="text-[14px] text-slate-600">{[d.type?.name, j.title].filter(Boolean).join(" · ")}</p>
         </div>
         <span className="mt-1 shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-[12px] font-semibold text-slate-700">{ts(st)}</span>
@@ -252,11 +259,23 @@ export default function TechJob({ jobId, companyId, userId }: { jobId: string; c
         </div>
       )}
 
+      {/* Paso 7.4: la encargada marca la asistencia de su cuadrilla */}
+      <CrewAttendance visitId={visit?.id} readOnly={readOnly} onToast={(m) => flash(m)} />
+
       {/* Fases del trabajo (Paso 5.4): el colaborador las marca y mueve el % en Operations */}
       <JobPhases jobId={jobId} variant="tech" readOnly={readOnly} onToast={(m) => flash(m)} />
 
+      {/* Paso 7.5 · Limpieza: revisión al llegar → checklist por cuarto → revisión final → firma */}
+      {clean.data?.enabled && (
+        <>
+          <ArrivalCard jobId={jobId} companyId={j.company_id} visitId={visit?.id} data={clean.data} reload={clean.reload} readOnly={readOnly} onToast={flash} />
+          <RoomChecklist items={d.checklist} readOnly={readOnly} onToggle={toggle} />
+          <FinalCard jobId={jobId} companyId={j.company_id} visitId={visit?.id} data={clean.data} reload={clean.reload} missing={missing} readOnly={readOnly} onToast={flash} />
+        </>
+      )}
+
       {/* Checklist */}
-      {d.checklist.length > 0 && (
+      {!clean.data?.enabled && d.checklist.length > 0 && (
         <div className={`${card} mt-3 px-4 py-3`}>
           <div className="flex items-center justify-between"><p className="text-[15px] font-semibold text-[#0b1f3a]">{t("checklist")}</p>
             {missing > 0 ? <span className="text-[12px] font-semibold text-[#be123c]">{t("requiredLeft", { count: missing })}</span> : <span className="text-[12px] font-semibold text-[#0f766e]">{t("allDone")}</span>}</div>
@@ -337,6 +356,9 @@ export default function TechJob({ jobId, companyId, userId }: { jobId: string; c
           {(st === "in_progress" || st === "paused") && missing > 0 && (
             <p className="mx-auto mb-2 max-w-2xl text-center text-[12.5px] font-medium text-[#b45309]">{t("checklistLeft", { count: missing })}</p>
           )}
+          {(st === "in_progress" || st === "paused") && missing === 0 && clean.data?.enabled && !clean.data.review?.final_at && (
+            <p className="mx-auto mb-2 max-w-2xl text-center text-[12.5px] font-medium text-[#b45309]">{tcc(clean.data.review?.arrival_status ? "finalTitle" : "arrivalTitle")} · {tcc("pending")}</p>
+          )}
           <div className={`mx-auto flex max-w-2xl items-stretch gap-1.5 ${hasActions ? "" : "justify-end"}`}>
             {/* Chat a la izquierda · botones del trabajo a la derecha, del ancho de su texto */}
             {/* Chat del trabajo: dentro de la barra, ya no flota encima del contenido */}
@@ -405,17 +427,19 @@ export default function TechJob({ jobId, companyId, userId }: { jobId: string; c
 function Big({ children, onClick, busy, tone, icon }: { children: React.ReactNode; onClick: () => void; busy: boolean; tone: "teal" | "violet" | "light"; icon: string }) {
   const cls = tone === "teal" ? "bg-[#0f766e] text-white" : tone === "violet" ? "bg-[#6d28d9] text-white" : "border border-slate-200 bg-white text-[#0b1f3a]";
   return (
-    <button type="button" onClick={onClick} disabled={busy} className={`flex h-10 min-w-0 shrink items-center justify-center gap-1.5 rounded-xl px-4 text-[14px] font-semibold transition-transform active:scale-[0.98] disabled:opacity-60 ${cls}`}>
-      {busy ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" /> : <Icon d={icon} className="h-4 w-4 shrink-0" />}<span className="truncate">{children}</span>
+    <button type="button" onClick={onClick} disabled={busy} className={`flex h-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-4 text-[14px] font-semibold transition-transform active:scale-[0.98] disabled:opacity-60 ${cls}`}>
+      {busy ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" /> : <Icon d={icon} className="h-4 w-4 shrink-0" />}<span>{children}</span>
     </button>
   );
 }
 // Botón secundario (Pause · Can't finish), compacto y del mismo alto que el principal, para que nada quede encima
-function Small({ children, onClick, disabled, icon, danger = false }: { children: React.ReactNode; onClick: () => void; disabled?: boolean; icon: string; danger?: boolean }) {
+// Paso 7.5b: "No puedo terminar" en el celular es solo el ícono rojo (con su nombre al tocarlo/leerlo), para que el
+// botón principal (Terminar, Empezar…) siempre se vea completo.
+function Small({ children, onClick, disabled, icon, danger = false }: { children: string; onClick: () => void; disabled?: boolean; icon: string; danger?: boolean }) {
   return (
-    <button type="button" onClick={onClick} disabled={disabled}
-      className={`flex h-10 shrink-0 items-center justify-center gap-1 rounded-xl border px-2.5 text-[12.5px] font-semibold transition-transform active:scale-[0.98] disabled:opacity-60 ${danger ? "border-[#fecdd3] bg-[#fff1f2] text-[#be123c]" : "border-slate-200 bg-white text-slate-700"}`}>
-      <Icon d={icon} className="h-4 w-4 shrink-0" />{children}
+    <button type="button" onClick={onClick} disabled={disabled} aria-label={children} title={children}
+      className={`flex h-10 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-xl border text-[12.5px] font-semibold transition-transform active:scale-[0.98] disabled:opacity-60 ${danger ? "w-10 border-[#fecdd3] bg-[#fff1f2] text-[#be123c] sm:w-auto sm:px-2.5" : "border-slate-200 bg-white px-2.5 text-slate-700"}`}>
+      <Icon d={icon} className={`shrink-0 ${danger ? "h-[18px] w-[18px] sm:h-4 sm:w-4" : "h-4 w-4"}`} /><span className={danger ? "hidden sm:inline" : ""}>{children}</span>
     </button>
   );
 }

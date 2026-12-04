@@ -130,7 +130,7 @@ export default function MyTimesheet({ companyId, userId, weekStartsOn }: { compa
             <div className="flex items-end justify-between gap-3">
               <div>
                 <p className="text-[12.5px] font-medium text-slate-500">{t("hoursWeek")}</p>
-                <p className="text-[30px] font-semibold leading-tight tracking-tight text-[#0b1f3a] tabular-nums">{hm(total.worked, "0h")}</p>
+                <p className="text-[22px] font-semibold leading-tight tracking-tight text-[#0b1f3a] tabular-nums">{hm(total.worked, "0h")}</p>
               </div>
               <p className="pb-1 text-right text-[12.5px] leading-snug text-slate-500">{t("daysWorked", { count: total.days })}<br />{t("jobs", { count: total.jobs })}</p>
             </div>

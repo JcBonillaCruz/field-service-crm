@@ -538,7 +538,7 @@ export default function ScheduleBoard({ companyId, settings, types, team, canSee
         <div className="group flex min-w-0 items-center gap-3">
           <ScheduleArt />
           <div className="min-w-0">
-            <h1 className="text-[24px] font-semibold leading-tight tracking-tight text-[#0b1f3a]">{T("title")}</h1>
+            <h1 className="text-[19px] lg:text-[21px] font-semibold leading-tight tracking-tight text-[#0b1f3a]">{T("title")}</h1>
             <p className="mt-0.5 truncate text-[14px] text-slate-500">{T("subtitle")}</p>
           </div>
         </div>
@@ -743,7 +743,7 @@ function ViewSwitch({ value, onChange }: { value: CalView; onChange: (v: CalView
 // Ícono ilustrado del calendario (mismo estilo que los íconos a color de las apps)
 function ScheduleArt() {
   return (
-    <svg viewBox="0 0 48 48" width={48} height={48} aria-hidden="true" className="shrink-0 transition-transform duration-300 ease-out group-hover:-rotate-6 group-hover:scale-105">
+    <svg viewBox="0 0 48 48" width={40} height={40} aria-hidden="true" className="shrink-0 transition-transform duration-300 ease-out group-hover:-rotate-6 group-hover:scale-105">
       <rect x="5" y="9" width="38" height="34" rx="9" fill="#e9f7f4" stroke="#bfe6de" strokeWidth="1.5" />
       <path d="M5 18a9 9 0 0 1 9-9h20a9 9 0 0 1 9 9v2H5z" fill="#14a39a" />
       <rect x="14" y="4" width="4" height="10" rx="2" fill="#0f766e" /><rect x="30" y="4" width="4" height="10" rx="2" fill="#0f766e" />
@@ -783,7 +783,7 @@ function DaySummary({ day, isToday, data, loading, compact, techF, onTech, onDet
             </span>
             <span className="min-w-0 flex-1 truncate text-[14px] text-slate-600">{r.label}</span>
             {loading ? <span className="h-5 w-5 animate-pulse rounded bg-slate-100" />
-              : <span className="text-[18px] font-bold leading-none tracking-tight tabular-nums" style={{ color: r.n ? r.color : "#cbd5e1" }}>{r.n}</span>}
+              : <span className="text-[16px] font-semibold leading-none tracking-tight tabular-nums" style={{ color: r.n ? r.color : "#cbd5e1" }}>{r.n}</span>}
           </li>
         ))}
       </ul>

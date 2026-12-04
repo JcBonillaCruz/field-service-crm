@@ -110,7 +110,7 @@ export default function Confirmations({ companyId, rows, autoOn, days, initialSh
         <div className="group flex items-center gap-3">
           <ConfirmArt size={46} />
           <div>
-            <h1 className="text-[22px] font-semibold tracking-tight text-[#0b1f3a] lg:text-2xl">{t("title")}</h1>
+            <h1 className="text-[19px] font-semibold tracking-tight text-[#0b1f3a] lg:text-2xl">{t("title")}</h1>
             <p className="text-[13.5px] text-slate-500">{t("intro")}</p>
           </div>
         </div>

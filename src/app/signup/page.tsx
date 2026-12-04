@@ -6,6 +6,7 @@ import Link from "next/link";
 import AuthShell from "@/components/AuthShell";
 import { createClient } from "@/lib/supabase/client";
 import { useTranslations } from "next-intl";
+import EyeToggle from "@/components/auth/EyeToggle";
 
 const inputClass =
   "w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-[15px] placeholder:text-slate-400 focus:bg-white focus:border-[#0f766e] focus:outline-none focus:ring-4 focus:ring-[#14a39a]/15";
@@ -23,6 +24,7 @@ export default function SignUpPage() {
     if (p.get("name")) setFullName(p.get("name") as string);
   }, []);
   const [password, setPassword] = useState("");
+  const [showPw, setShowPw] = useState(false);
   const [agree, setAgree] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -94,10 +96,11 @@ export default function SignUpPage() {
               <input id="email" type="email" autoComplete="email" placeholder={t("email")} value={email}
                 onChange={(e) => { setEmail(e.target.value); setError(""); }} className={inputClass} />
             </div>
-            <div>
+            <div className="relative">
               <label htmlFor="password" className="sr-only">{t("password")}</label>
-              <input id="password" type="password" autoComplete="new-password" placeholder={t("passwordNew")} value={password}
-                onChange={(e) => { setPassword(e.target.value); setError(""); }} className={inputClass} />
+              <input id="password" type={showPw ? "text" : "password"} autoComplete="new-password" placeholder={t("passwordNew")} value={password}
+                onChange={(e) => { setPassword(e.target.value); setError(""); }} className={`${inputClass} pr-12`} />
+              <EyeToggle shown={showPw} onToggle={() => setShowPw((v) => !v)} label={showPw ? t("hide") : t("show")} />
             </div>
 
             <label className="flex items-start gap-3 text-sm text-slate-600">

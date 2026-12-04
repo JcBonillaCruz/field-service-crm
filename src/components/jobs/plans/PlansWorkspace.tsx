@@ -13,14 +13,14 @@ import PlanArt from "@/components/jobs/plans/PlanArt";
 
 import { useTranslations } from "next-intl";
 import { useJobsTx } from "@/i18n/useJobsTx";
-import { usePlanTx } from "@/i18n/usePlanTx";
+import { usePlanTx, usePlansT } from "@/i18n/usePlanTx";
 type Show = "all" | "active" | "paused" | "ended";
 const COLS = "lg:grid-cols-[minmax(0,2.3fr)_minmax(0,1.1fr)_minmax(0,1.3fr)_minmax(0,1.1fr)_auto]";
 const iconBtn = "flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition-colors";
 
 // Jobs → Maintenance plans (Paso 5.11): planes que crean sus visitas solos
 export default function PlansWorkspace({ plans, needsSql }: { plans: Plan[]; needsSql: boolean }) {
-  const t = useTranslations("plans");
+  const t = usePlansT();
   const tc = useTranslations("common");
   const { usd } = useJobsTx();
   const { billingLabel, dayText, freqLabel, planError, planState, whenText } = usePlanTx();
@@ -71,7 +71,7 @@ export default function PlansWorkspace({ plans, needsSql }: { plans: Plan[]; nee
     <div className="min-h-[calc(100dvh-4rem)] bg-[#f4f6f8] px-3 pb-24 pt-4 lg:px-6 lg:pb-8 lg:pt-5">
       <div className="flex flex-wrap items-center gap-3">
         <div className="mr-auto min-w-0">
-          <h1 className="text-[22px] font-semibold tracking-tight text-[#0b1f3a]">{t("title")}</h1>
+          <h1 className="text-[19px] lg:text-[21px] font-semibold tracking-tight text-[#0b1f3a]">{t("title")}</h1>
           <p className="text-[13px] text-slate-500">{t("intro")}</p>
         </div>
         {!needsSql && <Link prefetch={false} href="/dashboard/jobs/plans/new" className={`${tealBtn} hidden lg:inline-flex`}>

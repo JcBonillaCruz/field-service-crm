@@ -31,7 +31,7 @@ type Row = InvItem & { rows: InvStock[]; total: number; status: StockStatus; val
 
 const BASE = "/dashboard/inventory";
 // Pantallas propias (solo menú + esa pantalla): no son productos
-const RESERVED = new Set(["new", "team", "scan", "settings", "locations", "transfers", "movements", "counts", "reports", "van", "usage", "labels", "dashboard", "history"]);
+const RESERVED = new Set(["new", "team", "scan", "settings", "locations", "transfers", "movements", "counts", "reports", "van", "usage", "labels", "dashboard", "history", "supplies", "tools"]);
 const ICON = {
   box: "M12 3 20 7.5v9L12 21l-8-4.5v-9zM4 7.5 12 12l8-4.5M12 12v9",
   value: "M12 2.5v19M16.6 6.6c-.6-1.6-2.4-2.6-4.6-2.6-2.6 0-4.6 1.3-4.6 3.4 0 4.8 9.4 2.5 9.4 7.4 0 2.1-2.1 3.5-4.8 3.5-2.4 0-4.4-1.1-5-2.9",
@@ -188,7 +188,7 @@ export default function InventoryWorkspace({ companyId, needsSql, items, stock, 
             {/* Encabezado */}
             <div className="flex items-start justify-between gap-4">
               <div className="min-w-0">
-                <h1 className="text-[22px] font-semibold tracking-tight text-[#0b1f3a] lg:text-2xl">{t("title")}</h1>
+                <h1 className="text-[19px] font-semibold tracking-tight text-[#0b1f3a] lg:text-2xl">{t("title")}</h1>
                 <p className="mt-0.5 text-[13.5px] text-slate-500 lg:text-sm">{t("subtitle")}</p>
               </div>
               <div className="flex shrink-0 items-center gap-2">
@@ -415,9 +415,9 @@ function Kpi({ label, value, Art, hint, action, active, onClick, warn }: {
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="truncate text-[12.5px] font-medium text-slate-500 lg:text-[13px]">{label}</p>
-          <p className={`mt-1 truncate text-[22px] font-semibold tabular-nums tracking-tight lg:text-[26px] ${warn === "amber" ? "text-[#b45309]" : warn === "red" ? "text-[#be123c]" : "text-[#0b1f3a]"}`}>{value}</p>
+          <p className={`mt-1 truncate text-[22px] font-semibold tabular-nums tracking-tight lg:text-[21px] ${warn === "amber" ? "text-[#b45309]" : warn === "red" ? "text-[#be123c]" : "text-[#0b1f3a]"}`}>{value}</p>
         </div>
-        <span className="shrink-0"><Art size={44} /></span>
+        <span className="shrink-0"><Art size={34} /></span>
       </div>
       <p className="mt-0.5 flex items-center justify-between gap-2 text-[12.5px] text-slate-500">
         <span className="truncate">{hint}</span>

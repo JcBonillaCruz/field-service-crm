@@ -5,6 +5,7 @@ import { ConfirmationsStrip } from "@/components/jobs/Confirmations";
 import OffTodayStrip from "@/components/jobs/time-off/OffTodayStrip";
 import { createPortal } from "react-dom";
 import Link from "next/link";
+import TodayCard, { type TodayItem } from "@/components/home/TodayCard";
 import { Listbox, ListboxButton, ListboxOption, ListboxOptions, Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
 import { createClient } from "@/lib/supabase/client";
 import { Check, Chevron, optionClass, panelClass } from "@/components/ui/SearchSelect";
@@ -153,6 +154,7 @@ export default function JobsDashboard({ companyId, team, weekStartsOn, canSeePri
   canDelete?: boolean;           // dueño y manager: papelera en la lista de trabajos
 }) {
   const D = useDash();
+  const TT = useTranslations("today");
   const presenceOf = useTeamTx().presence;
   const jobError = useJobError();
   const { PERIODS, LIST_WHEN, STATUS_OPTS, statusOf, PERSON_STATE, JOB_CATS, usd0, usd2, whenText, agoText, fmtTime } = D;
@@ -316,6 +318,30 @@ export default function JobsDashboard({ companyId, team, weekStartsOn, canSeePri
   const invoices = useMemo(() => alerts.filter((a) => a.app === "finances"), [alerts]);
   const quotes = useMemo(() => alerts.filter((a) => a.app === "quotes"), [alerts]);
 
+  // ---------- Paso 7.0 · "Para hoy": lo urgente de todas las apps, con su botón ----------
+  const today = useMemo(() => {
+    const out: TodayItem[] = [];
+    const tomorrow = addDays(dayStart(new Date(now)), 1).getTime();
+    const money = (n: number) => usd0(n);
+    withGroup.forEach(({ j, g }) => {
+      const name = j.customer_name || j.title || j.number;
+      const what = j.type_name || j.title || D.T("job");
+      if (g === "delayed") out.push({ id: `t-late-${j.id}`, level: "red", kind: "late", title: TT("late", { name }), sub: [j.number, what, firstNames(j)].filter(Boolean).join(" · "), href: `/dashboard/jobs/${j.id}` });
+      else if (g === "unassigned") {
+        const s = j.visit?.starts_at ? new Date(j.visit.starts_at).getTime() : null;
+        if (s !== null && s < tomorrow + 86400000) out.push({ id: `t-un-${j.id}`, level: s < tomorrow ? "red" : "orange", kind: "unassigned", title: TT("unassigned", { name }), sub: [j.number, what, whenText(j)].filter(Boolean).join(" · "), href: assignLink(j) });
+      } else if (g === "to_invoice" && (canQuotes || canSeePrice)) out.push({ id: `t-inv-${j.id}`, level: "orange", kind: "to_invoice", title: TT("toInvoice", { name }), sub: [j.number, what].join(" · "), href: `/dashboard/jobs/${j.id}`, jobId: j.id });
+    });
+    alerts.forEach((a) => {
+      if (a.app === "finances" && a.days != null && a.days <= 0) out.push({ id: `t-${a.id}`, level: a.days < 0 ? "red" : "orange", kind: a.days < 0 ? "overdue" : "due_today",
+        title: a.days < 0 ? TT("overdue", { name: a.customer ?? "", n: -a.days }) : TT("dueToday", { name: a.customer ?? "" }), sub: `${a.number ?? ""} · ${money(a.amount ?? 0)}`, href: a.href });
+      if (a.app === "quotes" && a.kind === "quote_accepted") out.push({ id: `t-${a.id}`, level: "teal", kind: "quote_accepted", title: TT("accepted", { name: a.customer ?? "" }), sub: `${a.number ?? ""}${canSeePrice ? ` · ${money(a.amount ?? 0)}` : ""}`, href: a.href });
+      if (a.app === "inventory" && a.kind === "out_of_stock") out.push({ id: `t-${a.id}`, level: "red", kind: "out_of_stock", title: TT("outOfStock", { item: a.item ?? "" }), sub: a.location ?? "", href: a.href });
+      if (a.app === "jobs" && a.kind === "plan_error") out.push({ id: `t-${a.id}`, level: "red", kind: "plan", title: a.title, sub: TT("planError"), href: a.href });
+    });
+    return out;
+  }, [withGroup, alerts, now, canQuotes, canSeePrice]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // ---------- Lista de trabajos ----------
   const [q, setQ] = useState("");
   const [status, setStatus] = useState<OpsGroup | "all">("all");
@@ -359,6 +385,8 @@ export default function JobsDashboard({ companyId, team, weekStartsOn, canSeePri
       <div className="w-full px-4 pt-5 lg:px-8 lg:pt-6">
         {error && <p role="alert" className="mb-4 rounded-xl border border-[#fecdd3] bg-[#fff1f2] px-4 py-3 text-[14px] text-[#be123c]">{error}</p>}
 
+        {/* Paso 7.0: "Para hoy" va primero (lo urgente de todas las apps) */}
+        <TodayCard items={today} loading={loading} className="mb-5 lg:mb-6" />
         {/* Paso 5.8b: qué respondieron los clientes de las próximas visitas */}
         <ConfirmationsStrip className="mb-5 lg:mb-6" />
         {/* Paso 6.13b: quién está fuera hoy */}
@@ -373,17 +401,17 @@ export default function JobsDashboard({ companyId, team, weekStartsOn, canSeePri
           <Pick value={period} options={PERIODS} onChange={(v) => setPeriod(v as Period)} ariaLabel={D.T("periodCards")} />
         </div>
         <div className="grid grid-cols-2 gap-3.5 md:grid-cols-3 lg:gap-4 2xl:grid-cols-6">
-          <Kpi label={D.T("k.total")} value={kpi.total} art={<JobsArt size={46} />} loading={loading} href={opsHref()}
+          <Kpi label={D.T("k.total")} value={kpi.total} art={<JobsArt size={32} />} loading={loading} href={opsHref()}
             delta={kpi.total - kpi.prevTotal} deltaText={periodInfo.prev} hint={D.T("overallPct", { n: kpi.pct })} action={D.T("openOps")} bar={kpi.pct} barColor="#14a39a" />
-          <Kpi label={D.T("k.pending")} value={kpi.unassigned} art={<GroupArt g="unassigned" size={46} />} loading={loading} href="/dashboard/jobs/assign"
+          <Kpi label={D.T("k.pending")} value={kpi.unassigned} art={<GroupArt g="unassigned" size={32} />} loading={loading} href="/dashboard/jobs/assign"
             hint={kpi.unassigned ? D.T("needCollab") : D.T("everyoneJob")} action={D.T("assignThem")} />
-          <Kpi label={D.T("k.ongoing")} value={kpi.working} art={<GroupArt g="in_progress" size={46} />} loading={loading} href={opsHref("in_progress")}
+          <Kpi label={D.T("k.ongoing")} value={kpi.working} art={<GroupArt g="in_progress" size={32} />} loading={loading} href={opsHref("in_progress")}
             hint={D.T("onWayOrWorking")} action={D.T("seeWho")} />
-          <Kpi label={D.T("k.delayed")} value={kpi.late} art={<GroupArt g="delayed" size={46} />} loading={loading} href={opsHref("delayed")}
+          <Kpi label={D.T("k.delayed")} value={kpi.late} art={<GroupArt g="delayed" size={32} />} loading={loading} href={opsHref("delayed")}
             hint={kpi.late ? D.T("needAttention") : D.T("nothingLate")} tone={kpi.late ? "red" : undefined} action={D.T("seeLate")} />
-          <Kpi label={D.T("k.completed")} value={kpi.done} art={<GroupArt g="done" size={46} />} loading={loading} href={opsHref("done")}
+          <Kpi label={D.T("k.completed")} value={kpi.done} art={<GroupArt g="done" size={32} />} loading={loading} href={opsHref("done")}
             delta={kpi.done - kpi.prevDone} deltaText={periodInfo.prev} hint={periodInfo.label} action={D.T("seeFinished")} tone={kpi.done ? "green" : undefined} />
-          <Kpi label={D.T("k.avail")} value={freeNow} suffix={people.length ? ` / ${people.length}` : ""} art={<TeamArt size={46} />} loading={loading || !members} href="/dashboard/jobs/assign"
+          <Kpi label={D.T("k.avail")} value={freeNow} suffix={people.length ? ` / ${people.length}` : ""} art={<TeamArt size={32} />} loading={loading || !members} href="/dashboard/jobs/assign"
             hint={people.length ? (freeNow ? D.T("onlineFree") : D.T("nobodyFree")) : D.T("noCollabs")} tone={freeNow ? "green" : undefined} action={D.T("assignJobs")} />
         </div>
 
@@ -485,13 +513,13 @@ function Kpi({ label, value, suffix = "", art, hint, delta, deltaText, tone, act
   const { PERIODS, LIST_WHEN, STATUS_OPTS, statusOf, PERSON_STATE, JOB_CATS, usd0, usd2, whenText, agoText, fmtTime } = D;
   return (
     <Link prefetch={false} href={href}
-      className="group relative flex min-h-[9rem] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white p-3.5 transition-all duration-200 ease-out hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-[0_14px_30px_rgba(15,40,60,0.10)] lg:p-4">
+      className="group relative flex min-h-[7rem] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white p-3.5 transition-all duration-200 ease-out hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-[0_14px_30px_rgba(15,40,60,0.10)] lg:p-4">
       <div className="flex items-start justify-between gap-2">
         <p className="text-[12.5px] font-medium text-slate-500 lg:text-[13.5px]">{label}</p>
         <span className="-mr-1 -mt-1 shrink-0 scale-90 lg:scale-100">{art}</span>
       </div>
       {loading ? <span className="mt-1 block h-8 w-14 animate-pulse rounded-md bg-slate-100" /> : (
-        <p className={`mt-0.5 text-[30px] font-semibold leading-none tracking-tight tabular-nums lg:text-[36px] ${tone === "red" ? "text-[#be123c]" : tone === "green" ? "text-[#15803d]" : "text-[#0b1f3a]"}`}>
+        <p className={`mt-0.5 text-[22px] font-semibold leading-none tracking-tight tabular-nums lg:text-[24px] ${tone === "red" ? "text-[#be123c]" : tone === "green" ? "text-[#15803d]" : "text-[#0b1f3a]"}`}>
           {value}<span className="text-[16px] font-medium text-slate-400 lg:text-[18px]">{suffix}</span>
         </p>
       )}
@@ -1280,11 +1308,11 @@ function JobsHub({ companyId, header, error, loading, membersLoading, now, withG
 
         {/* 1. Resumen de hoy por estado */}
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:gap-4 xl:grid-cols-5">
-          <Kpi label={D.T("k.unassigned")} value={kpiGroups.unassigned} art={<GroupArt g="unassigned" size={46} />} loading={loading} href="/dashboard/jobs/assign" hint={D.T("needCollab")} action={D.T("assignThem")} />
-          <Kpi label={D.T("k.assigned")} value={kpiGroups.assigned} art={<GroupArt g="assigned" size={46} />} loading={loading} href={ops("assigned")} hint={D.T("readyStart")} action={D.T("seeJobs")} />
-          <Kpi label={D.T("k.inProgress")} value={kpiGroups.in_progress} art={<GroupArt g="in_progress" size={46} />} loading={loading} href={ops("in_progress")} hint={D.T("activeJobs")} action={D.T("seeWho")} />
-          <Kpi label={D.T("k.delayed")} value={kpiGroups.delayed} art={<GroupArt g="delayed" size={46} />} loading={loading} href={ops("delayed")} hint={kpiGroups.delayed ? D.T("needAttention") : D.T("nothingLate2")} tone={kpiGroups.delayed ? "red" : undefined} action={D.T("seeLate")} />
-          <Kpi label={D.T("k.completed")} value={kpiGroups.done} art={<GroupArt g="done" size={46} />} loading={loading} href={ops("done")} hint={D.T("finishedToday")} tone={kpiGroups.done ? "green" : undefined} action={D.T("seeFinished")} />
+          <Kpi label={D.T("k.unassigned")} value={kpiGroups.unassigned} art={<GroupArt g="unassigned" size={32} />} loading={loading} href="/dashboard/jobs/assign" hint={D.T("needCollab")} action={D.T("assignThem")} />
+          <Kpi label={D.T("k.assigned")} value={kpiGroups.assigned} art={<GroupArt g="assigned" size={32} />} loading={loading} href={ops("assigned")} hint={D.T("readyStart")} action={D.T("seeJobs")} />
+          <Kpi label={D.T("k.inProgress")} value={kpiGroups.in_progress} art={<GroupArt g="in_progress" size={32} />} loading={loading} href={ops("in_progress")} hint={D.T("activeJobs")} action={D.T("seeWho")} />
+          <Kpi label={D.T("k.delayed")} value={kpiGroups.delayed} art={<GroupArt g="delayed" size={32} />} loading={loading} href={ops("delayed")} hint={kpiGroups.delayed ? D.T("needAttention") : D.T("nothingLate2")} tone={kpiGroups.delayed ? "red" : undefined} action={D.T("seeLate")} />
+          <Kpi label={D.T("k.completed")} value={kpiGroups.done} art={<GroupArt g="done" size={32} />} loading={loading} href={ops("done")} hint={D.T("finishedToday")} tone={kpiGroups.done ? "green" : undefined} action={D.T("seeFinished")} />
         </div>
 
         {/* Paso 5.8b: qué respondieron los clientes de las próximas visitas */}

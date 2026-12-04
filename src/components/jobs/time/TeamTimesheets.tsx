@@ -178,7 +178,7 @@ export default function TeamTimesheets({ companyId, team, weekStartsOn, canDelet
   const kpi = (kind: KpiKind, title: string, value: string, hint: string, onClick?: () => void, on = false) => (
     <button type="button" onClick={onClick} disabled={!onClick}
       className={`group flex items-center gap-3 rounded-2xl border bg-white px-3.5 py-3 text-left transition-all duration-200 enabled:hover:-translate-y-0.5 enabled:hover:shadow-[0_8px_24px_rgba(15,40,60,0.08)] disabled:cursor-default ${on ? "border-[#14a39a] ring-2 ring-[#14a39a]/15" : "border-slate-200"}`}>
-      <KpiArt kind={kind} />
+      <KpiArt kind={kind} size={34} />
       <span className="min-w-0">
         <span className="block text-[12px] font-medium text-slate-500">{title}</span>
         <span className="block text-[20px] font-semibold leading-tight tabular-nums text-[#0b1f3a]">{value}</span>
@@ -193,7 +193,7 @@ export default function TeamTimesheets({ companyId, team, weekStartsOn, canDelet
         <div className="mr-auto flex min-w-0 items-center gap-3">
           <span className="hidden shrink-0 sm:inline-flex"><TimesheetArt size={44} /></span>
           <div className="min-w-0">
-            <h1 className="text-[22px] font-semibold tracking-tight text-[#0b1f3a]">{t("title")}</h1>
+            <h1 className="text-[19px] lg:text-[21px] font-semibold tracking-tight text-[#0b1f3a]">{t("title")}</h1>
             <p className="text-[13px] text-slate-500">{t("intro")}</p>
           </div>
         </div>

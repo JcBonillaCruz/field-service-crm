@@ -20,7 +20,7 @@ export default function UsageView({ moves, userId }: { moves: MoveRow[]; userId:
   const missing = useMemo(() => sum((m) => m.kind === "count" && m.reason === "Missing"), [moves]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className={`${pageWrap} mx-auto max-w-2xl`}>
-      <h1 className="text-[22px] font-semibold tracking-tight text-[#0b1f3a]">{t("usageTitle")}</h1>
+      <h1 className="text-[19px] lg:text-[21px] font-semibold tracking-tight text-[#0b1f3a]">{t("usageTitle")}</h1>
       <p className="text-[13.5px] text-slate-500">{t("usageSub")}</p>
       <div className="mt-5 grid grid-cols-3 gap-3">
         {[[t("usedK"), used, "text-[#0b1f3a]"], [t("restocked"), restocked, "text-[#0b1f3a]"], [t("missing"), missing, missing > 0 ? "text-[#be123c]" : "text-[#0b1f3a]"]].map(([k, v, c]) => (

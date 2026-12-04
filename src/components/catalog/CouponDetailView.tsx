@@ -3,7 +3,7 @@
 import { confirmDelete } from "@/lib/confirm";
 import { bustCache } from "@/lib/cache-client";
 import { useSwipe } from "@/components/ui/useSwipe";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -62,7 +62,7 @@ export default function CouponDetailView({ coupon, history }: { coupon: CouponRo
   return (
     <div className="flex min-h-full flex-col bg-[#f7f9fa]">
       <div className="flex items-center justify-between gap-3 bg-white px-5 pt-4 pb-3 sm:px-7">
-        <h1 className="truncate text-[22px] font-semibold tracking-tight text-[#0b1f3a]">{coupon.name}</h1>
+        <h1 className="truncate text-[19px] lg:text-[21px] font-semibold tracking-tight text-[#0b1f3a]">{coupon.name}</h1>
         <CloseButton href="/dashboard/coupons" red />
       </div>
       <div className="flex flex-wrap items-center gap-2 border-y border-slate-200 bg-white px-5 py-2 sm:px-7">
@@ -139,7 +139,7 @@ export default function CouponDetailView({ coupon, history }: { coupon: CouponRo
               <Row label={t("createdOn")}>{vx.date(coupon.created_at)}</Row>
             </dl>
           )}
-          {tab === "transactions" && <NoTransactions />}
+          {tab === "transactions" && <CouponUses couponId={coupon.id} />}
           {tab === "logs" && (
             <ul className="px-7 py-2">
               {logs.map((l) => (
@@ -177,7 +177,7 @@ export default function CouponDetailView({ coupon, history }: { coupon: CouponRo
           </section>
           <section className="rounded-xl border border-slate-200 bg-white px-4 py-4">
             <h2 className="text-[15px] font-semibold text-[#0b1f3a]">{t("tab.transactions")}</h2>
-            <p className="mt-2 text-sm text-slate-500">{t("notUsed")}</p>
+            <div className="-mx-4"><CouponUses couponId={coupon.id} compact /></div>
           </section>
           <section className="rounded-xl border border-slate-200 bg-white px-4 py-4">
             <h2 className="mb-4 text-[15px] font-semibold text-[#0b1f3a]">{t("activity")}</h2>
@@ -233,3 +233,36 @@ function Row({ label, tip, children }: { label: string; tip?: string; children: 
     </div>
   );
 }
+
+// Paso 7.3c · Dónde se usó el código (trabajos, limpiezas recurrentes, cotizaciones y facturas)
+type UseRow = { id: string; kind: "job" | "plan" | "quote" | "invoice"; ref_id: string; ref_number: string | null; customer_name: string | null; amount: number; created_at: string; created_by_name: string | null };
+const USE_HREF: Record<UseRow["kind"], string> = { job: "/dashboard/jobs/", plan: "/dashboard/jobs/plans/", quote: "/dashboard/quotes/", invoice: "/dashboard/invoices/" };
+function CouponUses({ couponId, compact = false }: { couponId: string; compact?: boolean }) {
+  const t = useTranslations("couponDetail");
+  const [rows, setRows] = useState<UseRow[] | null>(null);
+  useEffect(() => {
+    let alive = true;
+    createClient().from("coupon_uses").select("id, kind, ref_id, ref_number, customer_name, amount, created_at, created_by_name").eq("coupon_id", couponId).order("created_at", { ascending: false })
+      .then(({ data }) => { if (alive) setRows((data ?? []) as UseRow[]); }, () => alive && setRows([]));
+    return () => { alive = false; };
+  }, [couponId]);
+  if (!rows) return <p className="px-7 py-10 text-center text-[13.5px] text-slate-400">…</p>;
+  if (!rows.length) return compact ? <p className="px-4 pt-2 text-sm text-slate-500">{t("notUsed")}</p> : <NoTransactions />;
+  return (
+    <ul className={compact ? "divide-y divide-slate-100" : "divide-y divide-slate-100 px-4 py-2"}>
+      {rows.map((r) => (
+        <li key={r.id}>
+          <Link prefetch={false} href={`${USE_HREF[r.kind]}${r.ref_id}`} className="flex items-center gap-3 rounded-lg px-3 py-3 transition-colors hover:bg-[#f6fbfa]">
+            <span className="shrink-0 rounded-full bg-[#eef4ff] px-2 py-0.5 text-[11.5px] font-semibold text-[#2563eb]">{t(`useKind.${r.kind}`)}</span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[14px] font-medium text-[#0b1f3a]">{r.ref_number ?? "—"}{r.customer_name ? ` · ${r.customer_name}` : ""}</span>
+              <span className="block truncate text-[12px] text-slate-400">{new Date(r.created_at).toLocaleString()}{r.created_by_name ? ` · ${r.created_by_name}` : ""}</span>
+            </span>
+            {Number(r.amount) > 0 && <span className="shrink-0 text-[13.5px] font-semibold tabular-nums text-[#e11d48]">−${Number(r.amount).toFixed(2)}</span>}
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+

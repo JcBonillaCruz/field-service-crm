@@ -54,7 +54,7 @@ export default function ItemDetailView({ item, history, companyId }: { item: Ite
     <div className="hidden min-h-full flex-col bg-white lg:flex">
       <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 pb-1 pt-4 sm:px-7">
         <div className="min-w-0">
-          <h1 className="truncate text-[22px] font-semibold tracking-tight text-[#0b1f3a]">{item.name}</h1>
+          <h1 className="truncate text-[19px] lg:text-[21px] font-semibold tracking-tight text-[#0b1f3a]">{item.name}</h1>
           {!item.is_active && <span className="mt-1 inline-flex rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-500">{t("inactive")}</span>}
         </div>
         <div className="flex shrink-0 items-center gap-2">
@@ -279,12 +279,12 @@ function ItemMobile({ item, history, companyId, actions, msg }: { item: Item; hi
           <MoreMenu actions={actions} />
           <CloseButton href="/dashboard/items" />
         </div>
-        <h1 className="mt-2 text-[22px] font-semibold leading-tight text-[#0b1f3a]">{item.name}</h1>
+        <h1 className="mt-2 text-[19px] lg:text-[21px] font-semibold leading-tight text-[#0b1f3a]">{item.name}</h1>
         {!item.is_active && <span className="mt-1 inline-flex rounded-full bg-white px-2.5 py-0.5 text-xs font-medium text-slate-500">{t("inactive")}</span>}
         <div className="mt-4 flex items-end justify-between gap-4">
           <div>
             <p className="text-sm text-slate-500">{t("price")}</p>
-            <p className="text-[26px] font-semibold tabular-nums text-[#0b1f3a]">{vx.money(item.selling_price)}</p>
+            <p className="text-[21px] font-semibold tabular-nums text-[#0b1f3a]">{vx.money(item.selling_price)}</p>
           </div>
           <button type="button" onClick={() => img.fileRef.current?.click()}
             className="flex h-28 w-28 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white bg-white text-center text-[15px] font-medium text-slate-600 shadow-sm active:scale-95">

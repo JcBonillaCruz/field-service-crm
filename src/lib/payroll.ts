@@ -4,7 +4,7 @@ import type { RawReport } from "@/lib/job-reports";
 import { TimeEntry, byDay, isStale } from "@/lib/timesheets";
 import { FinPeriod, money, r2, spanLabel, weekStartIso } from "@/lib/finance-period";
 import { PdfBlock, PdfDoc, PdfRow, pdfFileName } from "@/lib/report-pdf";
-import { TypePay, ruleFinder, typeCost, typeRuleText } from "@/lib/type-pay";
+import { TypePay, crewGeneral, ruleFinder, typeCost, typeRuleText } from "@/lib/type-pay";
 
 // =====================================================================
 // Payroll por trabajador (Paso 5.10c) — Finances → Payroll, dueño y manager
@@ -29,6 +29,7 @@ export type PayJob = {
   type: string | null; materials: number;
   how: string;       // cómo se pagó este trabajo: "$400.00 fixed", "30% of the job"… (vacío si no cobra por trabajo)
   byType: boolean;   // se pagó con una regla de su tipo de trabajo
+  crew?: boolean;    // Paso 7.6c: se pagó con la tarifa de cuadrilla (lo hicieron 2 o más personas)
   howSpec?: HowSpec; // Paso 6.2b: lo mismo como datos, para escribirlo en el idioma de quien lo ve
 };
 // Paso 6.2b: cómo se calculó cada cosa, como datos (las pantallas lo escriben en el idioma con basisText / flagText / howText)
@@ -39,7 +40,12 @@ export type BasisSpec =
   | { k: "mix"; groups: { count: number; type: string | null; how: HowSpec; byType: boolean }[] };
 export type FlagSpec =
   | { k: "noRate" } | { k: "over"; min: number } | { k: "noHours" } | { k: "estimated" } | { k: "jobsSql" } | { k: "stale" }
-  | { k: "other"; amount: number; spans: [string, string][] };
+  | { k: "other"; amount: number; spans: [string, string][] } | { k: "crewNoRate" } | { k: "crewNoHours" };
+// Paso 7.4: miembros de cuadrilla SIN app (cobran por la asistencia que marca la encargada)
+export type CrewPayVisit = { visit_id: string; job_id: string; number: string; customer: string; day: string; hours: number | null; revenue: number; invoiced: boolean; job_type_id?: string | null; type?: string | null };
+export type CrewPayEntry = { member_id: string; name: string; crew: string; worker_type: "employee" | "subcontractor"; pay_type: "hourly" | "percent" | "per_job" | null; rate: number | null; visits: CrewPayVisit[];
+  type_rates?: Record<string, number>; // Paso 7.6c: $ por trabajo según el tipo (si no hay, su tarifa general)
+};
 export type PayDay = { key: string; minutes: number };
 export type PayStatus = "paid" | "partial" | "unpaid" | "none";
 export type PayRow = {
@@ -50,6 +56,7 @@ export type PayRow = {
   calculated: number; basis: string; basisSpec: BasisSpec; flagSpecs: FlagSpec[];
   paid: number; payments: PayrollPayment[]; otherPayments: PayrollPayment[]; balance: number; status: PayStatus;
   flags: string[];
+  crew?: string; // Paso 7.4: nombre de la cuadrilla (miembro sin app)
 };
 export type PayGroup = { people: number; calculated: number; paid: number; balance: number };
 export type PayTotals = PayGroup & { minutes: number; unpaidPeople: number; noRate: number; employees: PayGroup; subs: PayGroup };
@@ -65,13 +72,14 @@ const SALARY_PART: Partial<Record<FinPeriod, number>> = { week: 52, "2weeks": 26
 export function buildPayroll(o: {
   team: TeamMember[]; rates: PayRate[]; payments: PayrollPayment[]; entries: TimeEntry[]; raw: RawReport | null;
   from: string; to: string; period: FinPeriod; weekStartsOn: number; dayKey: (iso: string) => string; now: number;
-  typePay?: TypePay | null;
+  typePay?: TypePay | null; crew?: CrewPayEntry[];
 }): Payroll {
   const members = new Map(o.team.map((m) => [m.user_id, m]));
   const rates = new Map(o.rates.map((r) => [r.user_id, r]));
   const inRange = (k: string) => k >= o.from && k <= o.to;
   const jobsReady = Boolean(o.raw && o.raw.money);
   const findRule = ruleFinder(o.typePay ?? null);
+  const crewGen = (uid: string, jobId: string) => crewGeneral(o.typePay ?? null, uid, jobId);
   const rulesOf = new Map<string, number>();
   for (const t of o.typePay?.rates ?? []) rulesOf.set(t.user_id, (rulesOf.get(t.user_id) ?? 0) + 1);
 
@@ -92,8 +100,61 @@ export function buildPayroll(o: {
   const paysBy = new Map<string, PayrollPayment[]>();
   for (const p of o.payments) paysBy.set(p.user_id, [...(paysBy.get(p.user_id) ?? []), p]);
 
-  const ids = new Set<string>([...Array.from(rates.keys()), ...Array.from(entriesBy.keys()), ...Array.from(jobsBy.keys()), ...Array.from(paysBy.keys())]);
+  const crewIds = new Set((o.crew ?? []).map((c) => c.member_id));
+  const ids = new Set<string>([...Array.from(rates.keys()), ...Array.from(entriesBy.keys()), ...Array.from(jobsBy.keys()), ...Array.from(paysBy.keys())].filter((x) => !crewIds.has(x)));
   const rows: PayRow[] = [];
+  // ---------- Paso 7.4: miembros de cuadrilla sin app ----------
+  for (const c of o.crew ?? []) {
+    const visits = c.visits.filter((v) => inRange(String(v.day).slice(0, 10)));
+    const pays = paysBy.get(c.member_id) ?? [];
+    if (!visits.length && !pays.length) continue;
+    const r = c.rate == null ? null : n(c.rate);
+    const dayMap = new Map<string, number>();
+    visits.forEach((v) => { const k = String(v.day).slice(0, 10); dayMap.set(k, (dayMap.get(k) ?? 0) + Math.round(n(v.hours) * 60)); });
+    const days: PayDay[] = Array.from(dayMap, ([key, minutes]) => ({ key, minutes })).sort((a, b) => a.key.localeCompare(b.key));
+    const minutes = days.reduce((a, d) => a + d.minutes, 0);
+    const jobs: PayJob[] = visits.map((v): PayJob => {
+      const base = { job_id: v.job_id, number: v.number, customer: v.customer, when: String(v.day), revenue: n(v.revenue), cost: 0, estimated: !v.invoiced, type: null, materials: 0, how: "", byType: false };
+      if (c.pay_type === "percent") return { ...base, cost: r2(base.revenue * (n(r) / 100)), how: `${n(r)}% of the job`, howSpec: { k: "pct", pct: n(r) } };
+      if (c.pay_type === "per_job") {
+        const tr = v.job_type_id ? c.type_rates?.[v.job_type_id] : undefined;
+        if (tr != null) return { ...base, type: v.type ?? null, cost: r2(n(tr)), how: `${money(tr)} fixed`, byType: true, crew: true, howSpec: { k: "rule", kind: "fixed", amount: n(tr), base: null } };
+        return { ...base, type: v.type ?? null, cost: r2(n(r)), how: `${money(r)} per job`, crew: true, howSpec: { k: "perJob", rate: n(r) } };
+      }
+      return base;
+    });
+    const jobRevenue = r2(jobs.reduce((a, j) => a + j.revenue, 0));
+    const flags: string[] = [], flagSpecs: FlagSpec[] = [];
+    const flag = (f: FlagSpec, en: string) => { flagSpecs.push(f); flags.push(en); };
+    let calculated = 0, basis = "", basisSpec: BasisSpec = { k: "none" };
+    if (!c.pay_type || r == null) { basis = "No pay rate saved"; flag({ k: "crewNoRate" }, "No pay rate: set it in Jobs → Crews."); }
+    else if (c.pay_type === "hourly") {
+      calculated = r2((minutes / 60) * r); basis = `${hoursText(minutes)} × ${money(r)}/h`; basisSpec = { k: "hourly", reg: minutes, rate: r, ot: 0, otRate: 0 };
+      if (visits.some((v) => v.hours == null || n(v.hours) <= 0)) flag({ k: "crewNoHours" }, "Marked present without hours: enter them in the crew attendance.");
+    } else if (c.pay_type === "percent") {
+      calculated = r2(jobs.reduce((a, j) => a + j.cost, 0)); basis = `${n(r)}% of ${money(jobRevenue)} (${jobs.length} jobs)`; basisSpec = { k: "percent", pct: n(r), revenue: jobRevenue, n: jobs.length };
+      if (jobs.some((j) => j.estimated && j.revenue > 0)) flag({ k: "estimated" }, "Some jobs have no invoice yet: their % uses the estimated price.");
+    } else {
+      calculated = r2(jobs.reduce((a, j) => a + j.cost, 0));
+      const typed = jobs.filter((j) => j.byType);
+      if (typed.length) {
+        const g = new Map<string, { count: number; type: string | null; how: HowSpec; byType: boolean }>();
+        jobs.forEach((j) => { const k = j.byType ? `${j.type}|${j.how}` : `gen|${j.how}`; const x = g.get(k); if (x) x.count++; else if (j.howSpec) g.set(k, { count: 1, type: j.type, how: j.howSpec, byType: j.byType }); });
+        basisSpec = { k: "mix", groups: Array.from(g.values()) }; basis = `${jobs.length} jobs`;
+      } else { basis = `${jobs.length} jobs × ${money(r)}`; basisSpec = { k: "perJob", n: jobs.length, rate: n(r) }; }
+    }
+    const payments = pays.filter((p) => p.period_from >= o.from && p.period_to <= o.to);
+    const otherPayments = pays.filter((p) => !(p.period_from >= o.from && p.period_to <= o.to));
+    const paid = r2(payments.reduce((a, p) => a + n(p.amount), 0));
+    const balance = r2(Math.max(0, calculated - paid));
+    rows.push({
+      user_id: c.member_id, name: c.name, member: null, workerType: c.worker_type === "subcontractor" ? "subcontractor" : "employee",
+      payType: (c.pay_type === "per_job" ? "per_job" : c.pay_type) as PayType | null, rate: r, overtimeRate: null,
+      minutes, regMinutes: minutes, otMinutes: 0, overMinutes: 0, days, jobs, jobCount: jobs.length, jobRevenue, typeRules: 0,
+      calculated, basis, basisSpec, flagSpecs, paid, payments, otherPayments, balance,
+      status: paid > 0 && balance < 0.005 ? "paid" : paid > 0 ? "partial" : calculated > 0 ? "unpaid" : "none", flags, crew: c.crew,
+    });
+  }
   ids.forEach((uid) => {
     const m = members.get(uid) ?? null;
     const pays = paysBy.get(uid) ?? [];
@@ -111,11 +172,16 @@ export function buildPayroll(o: {
     const perJob = payType === "per_job" || payType === "percent";
     const jobs = (jobsBy.get(uid) ?? []).map((j): PayJob => {
       const rule = perJob ? findRule(uid, j.job_id) : null;
-      if (rule) return { ...j, cost: typeCost(rule, j.revenue, j.materials), how: typeRuleText(rule), byType: true, howSpec: { k: "rule", kind: rule.pay_kind, amount: n(rule.amount), base: rule.percent_base ?? null } };
+      if (rule) return { ...j, cost: typeCost(rule, j.revenue, j.materials), how: typeRuleText(rule), byType: true, crew: Boolean(rule.crew), howSpec: { k: "rule", kind: rule.pay_kind, amount: n(rule.amount), base: rule.percent_base ?? null } };
+      // Paso 7.6c: tarifa general en cuadrilla
+      const cg = perJob ? crewGen(uid, j.job_id) : null;
+      if (cg != null) return payType === "percent"
+        ? { ...j, cost: r2(j.revenue * (cg / 100)), how: `${cg}% of the job`, crew: true, howSpec: { k: "pct", pct: cg } }
+        : { ...j, cost: r2(cg), how: `${money(cg)} per job`, crew: true, howSpec: { k: "perJob", rate: cg } };
       return payType === "per_job" ? { ...j, cost: r2(n(r)), how: `${money(r)} per job`, howSpec: { k: "perJob", rate: n(r) } }
         : payType === "percent" ? { ...j, cost: r2(j.revenue * (n(r) / 100)), how: `${n(r)}% of the job`, howSpec: { k: "pct", pct: n(r) } } : j;
     }).sort((a, b) => (a.when ?? "").localeCompare(b.when ?? ""));
-    const someByType = jobs.some((j) => j.byType);
+    const someByType = jobs.some((j) => j.byType || j.crew);
     // "2 Installation ($400.00 fixed) + 3 Service call (30% of the job) + 1 at $80.00 per job"
     const mixBasis = () => {
       const groups = new Map<string, number>();

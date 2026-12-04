@@ -66,7 +66,7 @@ export default function CompanyReportView({ range, today, report: r, extras: x, 
     <div className="min-h-[calc(100dvh-4rem)] bg-[#f4f6f8] px-3 pb-24 pt-4 lg:px-6 lg:pb-8 lg:pt-5">
       <div className="flex flex-wrap items-center gap-3">
         <div className="mr-auto min-w-0">
-          <h1 className="text-[22px] font-semibold tracking-tight text-[#0b1f3a]">{t("title")}</h1>
+          <h1 className="text-[19px] lg:text-[21px] font-semibold tracking-tight text-[#0b1f3a]">{t("title")}</h1>
           <p className="text-[13px] text-slate-500">{t("subtitle")}</p>
         </div>
         <button type="button" onClick={() => setExportOpen(true)} className={ghostBtn}><ExportIcon />{t("export")}</button>

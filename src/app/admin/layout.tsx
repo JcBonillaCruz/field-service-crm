@@ -16,7 +16,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     db.from("companies").select("id").eq("is_demo", false),
     admin()!.from("platform_admins").select("email"),
   ]);
-  const version = process.env.NEXT_PUBLIC_APP_VERSION || "1.1";
+  const version = process.env.NEXT_PUBLIC_APP_VERSION || "1.2";
   const envInfo = { env, betaReady: betaReady(), betaDeploy: isBetaDeploy(), version };
   return (
     <div className="min-h-screen bg-[#f6f7f9] text-[#0b1f3a]">

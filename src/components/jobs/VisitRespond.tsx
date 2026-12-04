@@ -73,7 +73,7 @@ export default function VisitRespond(p: {
 
           <div className="mt-6 text-center">
             <Art kind={state === "cancelled" ? "off" : state === "closed" ? "calendar" : reply === "confirmed" && !changing ? "ok" : reply === "reschedule" && !changing ? "change" : "calendar"} />
-            <h1 className="mt-4 text-[22px] font-semibold tracking-tight text-[#0b1f3a]">
+            <h1 className="mt-4 text-[19px] lg:text-[21px] font-semibold tracking-tight text-[#0b1f3a]">
               {state === "cancelled" ? t.cancelled : state === "closed" ? t.closed : changing ? t.change : reply === "confirmed" ? t.okTitle : reply === "reschedule" ? t.chTitle : t.title}
             </h1>
             <p className="mt-1.5 text-[15px] leading-relaxed text-slate-600">

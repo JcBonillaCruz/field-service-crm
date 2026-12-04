@@ -15,9 +15,9 @@ export default function JobsDashHeader() {
   return (
     <div className="flex items-center justify-between gap-3 border-b border-slate-200 bg-[#f7fbfa] px-4 py-4 lg:px-8 lg:py-5">
       <div className="group flex min-w-0 items-center gap-3">
-        <span className="hidden shrink-0 sm:flex"><DashboardArt size={48} /></span>
+        <span className="hidden shrink-0 sm:flex"><DashboardArt size={40} /></span>
         <div className="min-w-0">
-        <h1 className="text-[22px] font-semibold leading-tight tracking-tight text-[#0b1f3a] lg:text-[24px]">{t("title")}</h1>
+        <h1 className="text-[19px] font-semibold leading-tight tracking-tight text-[#0b1f3a] lg:text-[21px]">{t("title")}</h1>
         <p className="mt-0.5 truncate text-[13.5px] text-slate-500 lg:text-[14.5px]">{day ? `${day} · ` : ""}{t("sub")}</p>
         </div>
       </div>

@@ -2,11 +2,13 @@
 
 import { createClient } from "@/lib/supabase/client";
 
-import { useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { moduleOf } from "@/lib/admin-data";
 import { createPortal } from "react-dom";
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { MODULE_COOKIE } from "@/i18n/module-words";
 import { useTranslations } from "next-intl";
 import AppHeader from "@/components/AppHeader";
 import type { Access } from "@/lib/billing";
@@ -34,6 +36,7 @@ type NavItem = {
   also?: string[]; // otras rutas que también lo marcan como activo (Paso 6.12: History = movimientos, transferencias y conteos)
   children?: NavItem[]; // grupo plegable (ej. Product Catalog → Items, Coupons)
   art?: "dashboard"; // ícono a color (el mismo de la pestaña Dashboard del inicio)
+  modules?: string[]; // Paso 7.2: solo para esos módulos (ej. Revisiones de casa → solo limpieza)
 };
 
 // Íconos de línea (24 px). "roles": quién ve cada opción. Sin "roles", la ven todos.
@@ -92,12 +95,17 @@ const MANAGE: Role[] = ["owner", "manager", "office"];
 const INV = "/dashboard/inventory";
 const INVENTORY_NAV: NavItem[] = [
   { label: "Dashboard", href: `${INV}/dashboard`, roles: MANAGE, icon: "M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z", art: "dashboard" },
-  { label: "Items", href: INV, exclude: ["dashboard", "labels", "settings", "locations", "transfers", "movements", "counts", "history", "reports", "team", "purchasing", "van-history"].map((x) => `${INV}/${x}`), addHref: `${INV}/new`, roles: MANAGE, icon: "M12 3 20 7.5v9L12 21l-8-4.5v-9zM4 7.5 12 12l8-4.5M12 12v9" },
+  { label: "Items", href: INV, exclude: ["dashboard", "labels", "settings", "locations", "transfers", "movements", "counts", "history", "reports", "team", "purchasing", "van-history", "supplies", "tools"].map((x) => `${INV}/${x}`), addHref: `${INV}/new`, roles: MANAGE, icon: "M12 3 20 7.5v9L12 21l-8-4.5v-9zM4 7.5 12 12l8-4.5M12 12v9" },
   { label: "My Van", href: `${INV}/van`, roles: ["technician"], icon: "M3 7h11v9H3zM14 10h4l3 3v3h-7zM7 19a1.8 1.8 0 1 0 0-3.6A1.8 1.8 0 0 0 7 19zM17 19a1.8 1.8 0 1 0 0-3.6 1.8 1.8 0 0 0 0 3.6z" },
   { label: "Scan", href: `${INV}/scan`, roles: ["technician"], icon: "M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 8v8M10 8v8M13 8v8M16.5 8v8" },
   { label: "Stock & Vans", href: `${INV}/locations`, addHref: `${INV}/locations?new=1`, addLabel: "Location", roles: MANAGE, icon: "M3 10.5 12 4l9 6.5V20H3zM8 20v-6h8v6M8 17h8", also: [`${INV}/transfers/new`, `${INV}/counts/new`] },
   // Paso 6.14: compras (órdenes, por comprar, proveedores)
   { label: "Purchasing", href: `${INV}/purchasing`, addHref: `${INV}/purchasing/new`, addLabel: "Order", roles: MANAGE, icon: "M3 4h2l2.4 10.2a1 1 0 0 0 1 .8h8.9a1 1 0 0 0 1-.7L21 8H6.2M9 20a1 1 0 1 0 0-2 1 1 0 0 0 0 2zM17 20a1 1 0 1 0 0-2 1 1 0 0 0 0 2z" },
+  // Paso 7.6: suministros que se le prestan cada día al equipo de trabajo (solo limpieza)
+  { label: "Crew supplies", href: `${INV}/supplies`, roles: MANAGE, modules: ["cleaning"], icon: "M8 3h8l-1 4H9zM7 7h10l1.5 13a1 1 0 0 1-1 1.1h-11a1 1 0 0 1-1-1.1zM9.5 12h5M9.5 16h5" },
+  // Paso 7.6g: herramientas de trabajo (todos los módulos): quién la tiene, dónde está guardada y en qué condición
+  { label: "Tools", href: `${INV}/tools`, addHref: `${INV}/tools?new=1`, addLabel: "Tool", roles: MANAGE, icon: "M14.5 6.5a4 4 0 0 0 5 5l-8.8 8.8a2.1 2.1 0 0 1-3-3zM14.5 6.5 17 4l3 3-2.5 2.5" },
+  { label: "My Tools", href: `${INV}/tools`, roles: ["technician"], icon: "M14.5 6.5a4 4 0 0 0 5 5l-8.8 8.8a2.1 2.1 0 0 1-3-3zM14.5 6.5 17 4l3 3-2.5 2.5" },
   { label: "Labels", href: `${INV}/labels`, roles: MANAGE, icon: "M7 8V3h10v5M6 17H4V9h16v8h-2M7 14h10v7H7z" },
   { label: "History", href: `${INV}/history`, roles: MANAGE, icon: "M12 8v4l2.5 2.5M3.5 12a8.5 8.5 0 1 0 2.5-6M3 4v4h4", also: [`${INV}/movements`, `${INV}/transfers`, `${INV}/counts`], exclude: [`${INV}/transfers/new`, `${INV}/counts/new`] },
   { label: "Reports", href: `${INV}/reports`, roles: MANAGE, icon: "M4 4v16h16M8.5 16v-4M12.5 16V8M16.5 16v-6" },
@@ -111,19 +119,22 @@ const JOBS_NAV: NavItem[] = [
   { label: "Operations", href: "/dashboard/jobs/operations", roles: MANAGE, icon: "M3 12h4l2.5-6 4 12 2.5-6H21" },
   { label: "Schedule", href: "/dashboard/jobs/schedule", addHref: "/dashboard/jobs/new", addLabel: "Job", roles: MANAGE, icon: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M8 14h3M13 14h3M8 17h3" },
   { label: "Assign jobs", href: "/dashboard/jobs/assign", roles: MANAGE, icon: "M8 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2.5 15a5.5 5.5 0 0 1 11 0M14 12h7M18 9l3 3-3 3" },
+  // Paso 7.4: cuadrillas (solo limpieza)
+  { label: "Crews", href: "/dashboard/jobs/crews", addHref: "/dashboard/jobs/crews?new=1", addLabel: "Crew", roles: MANAGE, modules: ["cleaning"], icon: "M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2.5 19a5.5 5.5 0 0 1 11 0M10.5 19a5.5 5.5 0 0 1 11 0" },
   // Paso 6.13b: días libres, permisos y vacaciones del equipo
   { label: "Time off", href: "/dashboard/jobs/time-off", addHref: "/dashboard/jobs/time-off/new", addLabel: "Time off", roles: MANAGE, icon: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M9 14.5l2 2 4-4" },
+  // Paso 7.2: revisión de la casa antes de cotizar (solo limpieza)
+  { label: "Walkthroughs", href: "/dashboard/jobs/walkthroughs", addHref: "/dashboard/jobs/walkthroughs/new", addLabel: "Walkthrough", roles: MANAGE, modules: ["cleaning"], icon: "M3 10.5 12 4l9 6.5V20H3zM9 14l2 2 4-4" },
   // Paso 5.11: planes de mantenimiento (visitas que se repiten y se crean solas)
   { label: "Maintenance plans", href: "/dashboard/jobs/plans", addHref: "/dashboard/jobs/plans/new", addLabel: "Plan", roles: MANAGE, icon: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M9 15a3 3 0 0 1 5.2-2M15 15a3 3 0 0 1-5.2 2M14.5 11.5V13H13M9.5 18.5V17H11" },
-  // Paso 6.10: plantillas de trabajo y cotización (Tune-up, cambio de capacitor…)
-  { label: "Templates", href: "/dashboard/jobs/templates", addHref: "/dashboard/jobs/templates/new", addLabel: "Template", roles: MANAGE, icon: "M7 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM9 8h6M9 12h6M9 16h3" },
+  // Paso 7.6c: Plantillas ya no va en este menú: vive en Configuración → Plantillas de cotización y trabajo
   { label: "Confirmations", href: "/dashboard/jobs/confirmations", roles: MANAGE, icon: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M9 15l2.2 2.2L15.5 13" },
-  { label: "Timesheets", href: "/dashboard/jobs/timesheets", roles: MANAGE, icon: "M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 9v4l2.5 1.5M9.5 2.5h5" },
-  { label: "Reports", href: "/dashboard/jobs/reports", roles: MANAGE, icon: "M4 4v16h16M8.5 16v-4M12.5 16V8M16.5 16v-6" },
+  // Paso 7.6c: Horas, Pagos, Reportes y Mi tiempo en una sola pantalla con pestañas
+  { label: "Time & pay", href: "/dashboard/jobs/timesheets", roles: MANAGE, icon: "M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 9v4l2.5 1.5M9.5 2.5h5" },
   { label: "Cancelled", href: "/dashboard/jobs/cancelled", roles: MANAGE, icon: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM5.6 5.6l12.8 12.8" },
   // My Jobs: el técnico y cualquiera que reciba trabajos (el dueño también puede ser colaborador)
   { label: "My Jobs", href: "/dashboard/jobs/mine", icon: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M8 14h3M8 17h6" },
-  { label: "My Timesheet", href: "/dashboard/jobs/my-timesheet", icon: "M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 9v4l2.5 1.5M9.5 2.5h5" },
+  { label: "My Timesheet", href: "/dashboard/jobs/my-timesheet", roles: ["technician"], icon: "M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 9v4l2.5 1.5M9.5 2.5h5" },
   { label: "Team", href: "/dashboard/jobs/team", addHref: "/dashboard/jobs/team/invite", addLabel: "Member", roles: ["owner", "manager"], icon: "M9.5 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3 20a6.5 6.5 0 0 1 13 0M19 8v6M16 11h6" },
   { label: "Settings", href: "/dashboard/jobs/settings", roles: ["owner", "manager"], icon: "M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1M15 5v4M9 10v4M17 15v4" },
 ];
@@ -152,6 +163,15 @@ const ACCOUNT = "/dashboard/account";
 
 // Paso 6.3d / 6.17: Settings general en el menú izquierdo, con las mismas opciones de la ventana de Settings
 // (Mi cuenta, Organización, Apps). Solo las opciones que ya funcionan.
+// Paso 7.1: el módulo de la empresa (hvac, cleaning…) cambia algunos nombres del menú
+const ModuleCtx = createContext<string>("general");
+// Módulo de la empresa actual ("hvac", "cleaning", "restoration", "general") para cualquier pantalla de la app
+export const useCompanyModule = () => useContext(ModuleCtx);
+const useNavName = () => {
+  const mod = useContext(ModuleCtx);
+  return (label: string) => (mod === "cleaning" && label === "Maintenance plans" ? "recurringCleanings" : navKey(label));
+};
+
 function SettingsMenu({ role, onNavigate }: { role: Role | null; onNavigate?: () => void }) {
   const t = useTranslations("settingsHub");
   const pathname = usePathname() || "";
@@ -182,6 +202,7 @@ function DesktopNav({ role, onNavigate }: { role: Role | null; onNavigate?: () =
   const t = useTranslations("shell");
   const ta = useTranslations("apps");
   const tn = useTranslations("nav");
+  const navName = useNavName();
   const pathname = usePathname() || "";
   // En Team o Settings generales no se abre ninguna app
   const inSettings = pathname.startsWith(GLOBAL_SETTINGS) || pathname.startsWith(ACCOUNT);
@@ -279,12 +300,14 @@ function DesktopNav({ role, onNavigate }: { role: Role | null; onNavigate?: () =
 function NavList({ role, onNavigate, forApp, embedded = false }: { role: Role | null; onNavigate?: () => void; forApp?: AppId; embedded?: boolean }) {
   const t = useTranslations("shell");
   const tn = useTranslations("nav");
+  const navName = useNavName();
   const ta = useTranslations("navAdd");
   const tc = useTranslations("common");
   const pathname = usePathname();
   const app = forApp ?? appOf(pathname);
   const NAV = NAV_BY_APP[app];
-  const allowed = (i: NavItem) => !i.roles || Boolean(role && i.roles.includes(role));
+  const mod = useCompanyModule();
+  const allowed = (i: NavItem) => (!i.roles || Boolean(role && i.roles.includes(role))) && (!i.modules || i.modules.includes(mod));
   // Los hijos de un grupo también respetan "roles" (Payroll y Reports de Finances: dueño y manager)
   // En la computadora, "Settings" de toda la app tiene su propia fila (no repetido dentro de Finances / QR)
   // y "Team" también tiene su propia fila (paso 6.3c)
@@ -335,7 +358,7 @@ function NavList({ role, onNavigate, forApp, embedded = false }: { role: Role | 
       <>
         {!child && caret()}
         {!child && (item.art ? <span className="-my-1 flex shrink-0 transition-transform duration-200 group-hover:scale-110"><DashboardArt size={mobile ? 26 : 24} /></span> : icon(item.icon))}
-        <span className="min-w-0 flex-1 truncate">{tn(navKey(item.label))}</span>
+        <span className="min-w-0 flex-1 truncate">{tn(navName(item.label))}</span>
         {!item.href && <span className="shrink-0 rounded-full bg-slate-200/70 px-1.5 py-0.5 text-[10px] font-medium text-slate-400">{tc("soon")}</span>}
       </>
     );
@@ -380,7 +403,7 @@ function NavList({ role, onNavigate, forApp, embedded = false }: { role: Role | 
                 className={`group flex w-full items-center gap-2.5 rounded-lg px-2.5 text-left ${size} transition-colors hover:bg-[#eef7f4] ${inside ? "font-semibold text-[#0b5e57]" : "text-slate-700 hover:text-[#0b1f3a]"}`}>
                 {caret(isOpen)}
                 {icon(item.icon)}
-                <span className="min-w-0 flex-1 truncate">{tn(navKey(item.label))}</span>
+                <span className="min-w-0 flex-1 truncate">{tn(navName(item.label))}</span>
               </button>
               {isOpen && (
                 <ul className="mt-0.5 space-y-0.5 animate-[bp-fade_0.2s_ease-out]">
@@ -481,6 +504,17 @@ export default function AppShell({
     try { sessionStorage.setItem(LAST_APP_KEY, pathname); } catch { /* sin almacenamiento */ }
   }, [pathname]);
 
+  // Paso 7.2: el módulo de la empresa actual viaja en una cookie para que los textos usen sus palabras
+  // (Limpieza: colaborador/carro en vez de técnico/van). Si cambió, se repinta una vez.
+  const router = useRouter();
+  const mod = moduleOf(companies.find((c) => c.id === currentId)?.industry ?? null);
+  useEffect(() => {
+    const now = document.cookie.match(new RegExp(`(?:^|; )${MODULE_COOKIE}=([^;]*)`))?.[1] ?? "";
+    if (now === mod) return;
+    document.cookie = `${MODULE_COOKIE}=${mod}; path=/; max-age=31536000; samesite=lax`;
+    if (now || mod === "cleaning") router.refresh(); // la primera vez en HVAC/General no hace falta repintar
+  }, [mod]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Presencia: cada minuto avisa que la app está abierta y si la persona la está usando (para Team: verde / naranja / rojo)
   useEffect(() => {
     if (!currentId) return;
@@ -507,6 +541,7 @@ export default function AppShell({
   }, [menuOpen]);
 
   return (
+    <ModuleCtx.Provider value={moduleOf(companies.find((c) => c.id === currentId)?.industry ?? null)}>
     <NotificationsProvider companyId={currentId} userId={user.id} enabled={Boolean(role)} tech={Boolean(role && !canManageSales(role))}>
     <div data-bp-ready className="min-h-screen bg-[#f4f6f8] lg:pl-64">
       {/* Menú fijo en computadora */}
@@ -553,5 +588,6 @@ export default function AppShell({
       <main>{children}</main>
     </div>
     </NotificationsProvider>
+    </ModuleCtx.Provider>
   );
 }

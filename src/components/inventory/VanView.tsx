@@ -38,7 +38,7 @@ export default function VanView({ companyId, userName = "", canRequest = true, a
       <div className="flex items-center gap-3">
         <LocIcon kind="van" size="lg" />
         <div className="min-w-0">
-          <h1 className="truncate text-[22px] font-semibold tracking-tight text-[#0b1f3a]">{vans[0]?.name ?? t("myVan")}</h1>
+          <h1 className="truncate text-[19px] lg:text-[21px] font-semibold tracking-tight text-[#0b1f3a]">{vans[0]?.name ?? t("myVan")}</h1>
           <p className="text-[13.5px] text-slate-500">{vans.length ? `${t("onBoard", { count: stock.filter((s) => s.qty > 0).length })}${low ? ` · ${t("runningLow", { count: low })}` : ""}` : t("noVanYet")}</p>
         </div>
       </div>

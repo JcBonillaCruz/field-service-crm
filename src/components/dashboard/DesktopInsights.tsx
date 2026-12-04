@@ -37,7 +37,7 @@ function Stat({ x }: { x: Row }) {
   const text = x.statKind === "pct" ? `${Math.round(v * 100)}%` : `${(x.stat ?? 0) < 0 ? "-" : ""}${$(v)}`;
   return (
     <div className="mt-4 inline-flex items-end gap-3 rounded-2xl border bg-white/80 px-4 py-3 shadow-sm backdrop-blur" style={{ borderColor: t.ring }}>
-      <span className="text-[30px] font-bold leading-none tracking-tight tabular-nums" style={{ color: t.fg }}>{text}</span>
+      <span className="text-[22px] font-bold leading-none tracking-tight tabular-nums" style={{ color: t.fg }}>{text}</span>
       {x.statLabel && <span className="pb-0.5 text-[12px] font-medium text-slate-500">{x.statLabel}</span>}
     </div>
   );

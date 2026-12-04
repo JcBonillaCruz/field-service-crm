@@ -7,7 +7,9 @@ import { PencilButton } from "@/components/catalog/DetailBits";
 import SelectMenu from "@/components/ui/SelectMenu";
 import ExportModal from "@/components/customers/ExportModal";
 import { InvLocation, STATUS_META, qtyFmt } from "@/lib/inventory";
-import { useTranslations } from "next-intl";
+import { LocLead, WorkTool, spotText } from "@/lib/work-tools";
+import { ConditionChip } from "@/components/inventory/tools/ToolBits";
+import { useLocale, useTranslations } from "next-intl";
 import { useInvTx } from "@/i18n/useInvTx";
 import type { MoveRow } from "@/lib/inventory-server";
 import { HIST_PERIODS, HistPeriod, VanHistory, VanTab, histRange } from "@/lib/van-history";
@@ -20,9 +22,9 @@ type Row = { item_id: string; qty: number; min_qty: number; items: { name: strin
 
 // Paso 6.13 · Ficha de una van o almacén: Stock now · Used · Received · Counts · Not scanned
 //   filtros (periodo + buscar) y Exportar; el técnico (su propia van) la ve sin costos
-export default function LocationDetail({ companyId = "", location, locations, rows, moves, techName, canEdit, extra = {}, manager = true, tab = "stock", period = "30", hist }: {
+export default function LocationDetail({ companyId = "", location, locations, rows, moves, techName, canEdit, extra = {}, manager = true, tab = "stock", period = "30", hist, leads = [], tools = [] }: {
   companyId?: string; location: InvLocation & { is_active: boolean }; locations: InvLocation[]; rows: Row[]; moves: MoveRow[]; techName: string | null; canEdit: boolean;
-  extra?: LocExtra; manager?: boolean; tab?: VanTab; period?: HistPeriod; hist?: VanHistory;
+  extra?: LocExtra; manager?: boolean; tab?: VanTab; period?: HistPeriod; hist?: VanHistory; leads?: LocLead[]; tools?: WorkTool[];
 }) {
   const t = useTranslations("invLocDetail");
   const tv = useTranslations("vanFicha");
@@ -111,6 +113,9 @@ export default function LocationDetail({ companyId = "", location, locations, ro
           </div>
         );
       })()}
+
+      {/* Paso 7.6g: quién ha sido el jefe de esta van y las herramientas guardadas aquí */}
+      {manager && (leads.length > 0 || tools.length > 0) && <LeadsAndTools leads={leads} tools={tools} isVan={isVan} />}
 
       <div className={`mt-5 grid grid-cols-2 gap-3 ${kpis.length >= 5 ? "lg:grid-cols-5" : "lg:grid-cols-4"}`}>
         {kpis.map(([k, v, tone]) => (
@@ -329,5 +334,51 @@ function Prod({ name, sku, tag }: { name: string; sku: string | null; tag?: stri
       <span className="block truncate font-medium text-[#0b1f3a]">{name}{tag && <span className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">{tag}</span>}</span>
       {sku && <span className="block truncate font-mono text-[12px] text-slate-400">{sku}</span>}
     </span>
+  );
+}
+
+// Paso 7.6g · Jefe de la van (con historial) y herramientas guardadas en esta ubicación
+function LeadsAndTools({ leads, tools, isVan }: { leads: LocLead[]; tools: WorkTool[]; isVan: boolean }) {
+  const tt = useTranslations("tools");
+  const locale = useLocale();
+  const d = (iso: string) => new Date(iso).toLocaleDateString(locale, { month: "short", day: "numeric", year: "numeric" });
+  return (
+    <div className={`mt-5 grid gap-5 ${isVan && leads.length > 0 && tools.length > 0 ? "lg:grid-cols-2" : ""}`}>
+      {isVan && leads.length > 0 && (
+        <section className={`${card} overflow-hidden`}>
+          <p className="border-b border-slate-100 px-4 py-3 text-[15px] font-semibold text-[#0b1f3a]">{tt("leadHistory")}</p>
+          <ul className="divide-y divide-slate-100">
+            {leads.slice(0, 8).map((l) => (
+              <li key={l.id} className="flex items-center justify-between gap-3 px-4 py-2.5">
+                <span className="min-w-0">
+                  <span className="block truncate text-[14px] font-semibold text-[#0b1f3a]">{l.user_name ?? "—"}</span>
+                  <span className="block truncate text-[12.5px] text-slate-500">{tt("leadRange", { from: d(l.started_at), to: l.ended_at ? d(l.ended_at) : tt("now") })}{l.changed_by_name ? ` · ${tt("byX", { x: l.changed_by_name })}` : ""}</span>
+                </span>
+                {!l.ended_at && <span className="shrink-0 rounded-full bg-[#e7f8ee] px-2.5 py-0.5 text-[12px] font-semibold text-[#15803d]">{tt("current")}</span>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {tools.length > 0 && (
+        <section className={`${card} overflow-hidden`}>
+          <p className="border-b border-slate-100 px-4 py-3 text-[15px] font-semibold text-[#0b1f3a]">{tt("toolsHere", { n: tools.length })}</p>
+          <ul className="divide-y divide-slate-100">
+            {tools.slice(0, 12).map((x) => (
+              <li key={x.id}>
+                <Link prefetch={false} href={`/dashboard/inventory/tools/${x.id}`} className="flex items-center justify-between gap-3 px-4 py-2.5 hover:bg-[#f0faf7]">
+                  <span className="min-w-0">
+                    <span className="block truncate text-[14px] font-semibold text-[#0b1f3a]">{x.name}</span>
+                    {spotText(x) && <span className="block truncate text-[12.5px] text-slate-500">{spotText(x)}</span>}
+                  </span>
+                  <ConditionChip c={x.condition} small />
+                </Link>
+              </li>
+            ))}
+          </ul>
+          {tools.length > 12 && <Link prefetch={false} href="/dashboard/inventory/tools" className="block border-t border-slate-100 px-4 py-2.5 text-center text-[13.5px] font-medium text-[#0f766e] hover:bg-[#f0faf7]">{tt("seeAll")}</Link>}
+        </section>
+      )}
+    </div>
   );
 }

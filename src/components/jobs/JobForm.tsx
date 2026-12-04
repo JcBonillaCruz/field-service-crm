@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { inputClass } from "@/components/customers/ui";
@@ -10,6 +10,8 @@ import DatePicker from "@/components/ui/DatePicker";
 import PayerPicker from "@/components/expenses/PayerPicker";
 import type { PayerOption } from "@/components/expenses/ExpensesWorkspace";
 import { AfterHoursMoon, TechDot } from "@/components/jobs/EventBar";
+import { CrewPicker, useCrews } from "@/components/jobs/crews/CrewPicker";
+import { crewAppIds } from "@/lib/crews";
 import {
   ARRIVAL_WINDOWS, ChecklistTemplate, JobSettings, JobTag, JobType, Priority, SiteAddress, TeamMember,
   addressLine, afterHoursFee, afterHoursOf, atMinute, dayStart, durationLabel, fromIsoDay, isoDay, minutesOf, receivesJobs, timeToMin,
@@ -22,6 +24,8 @@ import { useJobError } from "@/i18n/useFmt";
 import { OFF_COLOR, TimeOff, lastDay, overlaps } from "@/lib/time-off";
 import { TemplateButton, TemplatePickerModal, useTemplates } from "@/components/templates/TemplatePicker";
 import { WorkTemplate, tplTotal } from "@/lib/templates";
+import JobCleaningPrice, { CalcState, PriceResult, serviceForType, useCleaningPrices } from "@/components/jobs/JobCleaningPrice";
+import { PriceModal, PriceSummary } from "@/components/jobs/PriceModal";
 type Addr = { id: string; label: string | null; street: string | null; unit: string | null; city: string | null; state: string | null; zip: string | null; is_primary: boolean };
 type CheckRow = { id?: string; label: string; required: boolean; done?: boolean };
 export type JobFormInitial = {
@@ -66,9 +70,33 @@ export default function JobForm({ companyId, settings, types, tags, team, templa
   const [priority, setPriority] = useState<Priority>(initial?.priority ?? "normal");
   const [tagIds, setTagIds] = useState<string[]>(initial?.tag_ids ?? []);
   const [estimate, setEstimate] = useState(initial ? String(initial.estimated_total || "") : "");
+  // Paso 7.1e: precio calculado (limpieza) → renglones del trabajo y estimado
+  const [calcPrice, setCalcPrice] = useState<PriceResult | null>(null);
+  useEffect(() => { if (calcPrice) setEstimate(String(calcPrice.total)); }, [calcPrice]);
+  // Paso 7.3b: la calculadora va en una ventana emergente que se abre sola al elegir el tipo (solo Limpieza, trabajo nuevo)
+  const [cleanPrices, setCleanPrices] = useCleaningPrices(companyId);
+  const [calcState, setCalcState] = useState<CalcState | null>(null);
+  const [priceOpen, setPriceOpen] = useState(false);
+  const activeTypesAll = types.filter((x) => x.is_active);
+  const priceSnap = useRef<{ calcPrice: typeof calcPrice; calcState: CalcState | null; estimate: string } | null>(null);
+  // Toda empresa de limpieza: al elegir cualquier tipo se abre la calculadora (el servicio se puede cambiar dentro)
+  const hasCalc = (id: string) => Boolean(cleanPrices && id);
+  // Guardar precio: si se eligió otro servicio, el tipo de trabajo del formulario cambia al que le corresponde
+  function savePrice() {
+    setPriceOpen(false);
+    const svc = calcPrice?.svc;
+    if (!svc || !cleanPrices) return;
+    const cur = types.find((x) => x.id === typeId);
+    if (cur && serviceForType(cur.name, cleanPrices) === svc) return;
+    const match = activeTypesAll.find((x) => serviceForType(x.name, cleanPrices) === svc);
+    if (match) applyType(match.id);
+  }
+  function openPrice() { priceSnap.current = { calcPrice, calcState, estimate }; setPriceOpen(true); }
+  function cancelPrice() { const s0 = priceSnap.current; if (s0) { setCalcPrice(s0.calcPrice); setCalcState(s0.calcState); setEstimate(s0.estimate); } setPriceOpen(false); }
   const [techNotes, setTechNotes] = useState(initial?.tech_notes ?? "");
   const [officeNotes, setOfficeNotes] = useState(initial?.office_notes ?? "");
   const [checklist, setChecklist] = useState<CheckRow[]>(initial?.checklist ?? []);
+  const autoTpl = useRef<string[] | null>(null);
   const [newCheck, setNewCheck] = useState("");
 
   // Agenda
@@ -83,6 +111,22 @@ export default function JobForm({ companyId, settings, types, tags, team, templa
   const [endMin, setEndMin] = useState(e0 ? (minutesOf(e0) || 24 * 60 - 15) : (s0 ? minutesOf(s0) : fallbackStart) + settings.default_duration_min);
   const [arrival, setArrival] = useState(visit?.arrival_window_min ?? settings.default_arrival_window_min);
   const [techIds, setTechIds] = useState<string[]>(visit?.tech_ids?.length ? [visit.lead_id ?? visit.tech_ids[0], ...visit.tech_ids.filter((x) => x !== (visit.lead_id ?? visit.tech_ids[0]))] : defaults?.tech ? [defaults.tech] : []);
+
+  // Paso 7.4: cuadrilla (solo Limpieza). Al elegirla, sus miembros con app quedan como colaboradores (la encargada primero).
+  const crews = useCrews(companyId);
+  const [crewId, setCrewId] = useState("");
+  const crewTouched = useRef(false);
+  useEffect(() => {
+    if (!visit?.id || !crews.length) return;
+    createClient().from("job_visits").select("crew_id").eq("id", visit.id).maybeSingle()
+      .then(({ data }) => { if (!crewTouched.current && data?.crew_id) setCrewId(data.crew_id as string); }, () => null);
+  }, [visit?.id, crews.length]);
+  function pickCrew(id: string) {
+    crewTouched.current = true;
+    setCrewId(id);
+    const c = crews.find((x) => x.id === id);
+    if (c) setTechIds(crewAppIds(c, new Set(team.filter((m) => receivesJobs(m)).map((m) => m.user_id))));
+  }
 
   const [saving, setSaving] = useState(false);
   // Avisos: técnicos (push + correo) y, si se pide, el cliente
@@ -127,11 +171,36 @@ export default function JobForm({ companyId, settings, types, tags, team, templa
     return () => { alive = false; };
   }, [customerId]);
 
-  function pickType(id: string) {
+  function applyType(id: string) {
     setTypeId(id);
     const ty = types.find((x) => x.id === id);
     if (ty && !editing) setEndMin(Math.min(24 * 60 - 15, startMin + ty.default_duration_min));
+    if (!editing) typeChecklist(id);
   }
+  function pickType(id: string) {
+    applyType(id);
+    if (!editing && id !== typeId) {
+      setCalcPrice(null);
+      if (hasCalc(id)) { priceSnap.current = { calcPrice: null, calcState, estimate: "" }; setPriceOpen(true); }
+    }
+  }
+  // Paso 7.1: el tipo de trabajo trae su checklist (ej. Deep cleaning → horno, refrigerador, baseboards…).
+  // Si el checklist todavía es el que puso el tipo anterior, se cambia por el del nuevo tipo.
+  function typeChecklist(id: string) {
+    {
+      const tp = templates.find((x) => x.job_type_id === id);
+      setChecklist((l) => {
+        const prev = autoTpl.current;
+        const untouched = !l.length || (prev !== null && l.length === prev.length && l.every((c, i) => c.label === prev[i]));
+        if (!untouched) return l;
+        const next = tp ? tp.items.filter((i) => i.label?.trim()).map((i) => ({ label: i.label, required: i.required !== false })) : [];
+        autoTpl.current = next.map((c) => c.label);
+        return next;
+      });
+    }
+  }
+  // Paso 7.1: si el trabajo nuevo ya viene con un tipo, carga su checklist al abrir
+  useEffect(() => { if (!editing && typeId && !checklist.length) typeChecklist(typeId); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   function pickStart(m: number) { const dur = endMin - startMin; setStartMin(m); setEndMin(Math.min(24 * 60 - 15, m + Math.max(15, dur))); }
   function toggleTech(id: string) { setTechIds((l) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id])); }
   function makeLead(id: string) { setTechIds((l) => [id, ...l.filter((x) => x !== id)]); }
@@ -186,12 +255,16 @@ export default function JobForm({ companyId, settings, types, tags, team, templa
         p_company: companyId,
         p: {
           customer_id: customerId, address_id: siteId, job_type_id: typeId || null, title: title.trim(), description: description.trim(),
-          office_notes: officeNotes.trim(), tech_notes: techNotes.trim(), priority, estimated_total: Number(estimate) || 0, tag_ids: tagIds,
+          office_notes: officeNotes.trim(), tech_notes: techNotes.trim(), priority, estimated_total: calcPrice ? calcPrice.total : Number(estimate) || 0, tag_ids: tagIds,
+          lines: calcPrice ? calcPrice.lines : [],
           checklist: checklist.map((c) => ({ label: c.label, required: c.required })),
           visit: { starts_at: scheduleNow ? starts.toISOString() : null, ends_at: scheduleNow ? ends.toISOString() : null, arrival_window_min: arrival, tech_ids: techIds, lead_id: techIds[0] ?? null },
         },
       });
       if (err || !data) { setSaving(false); return setError(jobError(err)); }
+      // Paso 7.3c: el código promocional cuenta 1 en cuanto se pone en el trabajo
+      if (calcPrice?.coupon) await sb.rpc("coupon_apply", { p_company: companyId, p_code: calcPrice.coupon.code, p_kind: "job", p_ref: data, p_amount: calcPrice.coupon.off }).then(() => null, () => null);
+      if (crewId) await sb.rpc("visit_set_crew", { p_job: data, p_visit: null, p_crew: crewId }).then(() => null, () => null);
       if (techIds.length) await notify({ jobId: data, assignAll: true });
       if (modal) { setSaving(false); modal.onSaved(date, scheduleNow); return; }
       router.push(scheduleNow ? `/dashboard/jobs/schedule?view=day&date=${date}` : "/dashboard/jobs/schedule");
@@ -241,6 +314,7 @@ export default function JobForm({ companyId, settings, types, tags, team, templa
       }
     }
     if (schedErr) { setSaving(false); return setError(jobError(schedErr)); }
+    if (crewTouched.current) await sb.rpc("visit_set_crew", { p_job: job.id, p_visit: visit?.id ?? null, p_crew: crewId || null }).then(() => null, () => null);
     if (!visitLocked) {
       const was = visit?.tech_ids ?? [];
       const moved = scheduleNow && (!visit?.starts_at || new Date(visit.starts_at).getTime() !== starts.getTime() || new Date(visit.ends_at ?? 0).getTime() !== ends.getTime());
@@ -343,6 +417,16 @@ export default function JobForm({ companyId, settings, types, tags, team, templa
             <SelectMenu value={typeId} ariaLabel={t("type")} placeholder={t("chooseType")}
               options={[{ value: "", label: t("noType") }, ...activeTypes.map((x) => ({ value: x.id, label: `${x.name}${x.form_kind === "tune_up" ? t("tuneForm") : ""}` }))]} onChange={pickType} />
           </FormRow>
+          {!editing && typeId && hasCalc(typeId) && cleanPrices && (
+            <>
+              <PriceSummary total={calcPrice?.total ?? null} lines={calcPrice?.lines ?? []} onEdit={openPrice} emptyText={calcState && !calcState.on ? t("priceManual") : undefined} />
+              <PriceModal open={priceOpen} title={types.find((x) => x.id === typeId)?.name ?? ""} subtitle={t("priceSub")} onClose={cancelPrice} onSave={savePrice}
+                canSave={!(calcState?.on && !calcPrice)} saveHint={t("priceNeedSqft")}>
+                <JobCleaningPrice companyId={companyId} typeName={types.find((x) => x.id === typeId)?.name ?? ""} onChange={setCalcPrice}
+                  prices={cleanPrices} onPrices={setCleanPrices} embedded initial={calcState} onState={setCalcState} />
+              </PriceModal>
+            </>
+          )}
           <FormRow label={t("short")} htmlFor="j-title" hint={t("shortHint")} width="max-w-[560px]">
             <input id="j-title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} placeholder={t("shortPh")} className={inputClass} />
           </FormRow>
@@ -378,7 +462,7 @@ export default function JobForm({ companyId, settings, types, tags, team, templa
           <FormRow label={t("estimate")} htmlFor="j-est" hint={t("estimateHint")} width="max-w-[220px]">
             <div className="relative">
               <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400">$</span>
-              <input id="j-est" inputMode="decimal" value={estimate} onChange={(e) => setEstimate(e.target.value.replace(/[^\d.]/g, ""))} placeholder="0.00" className={`${inputClass} pl-7`} />
+              <input id="j-est" inputMode="decimal" value={estimate} readOnly={Boolean(calcPrice)} onChange={(e) => setEstimate(e.target.value.replace(/[^\d.]/g, ""))} placeholder="0.00" className={`${inputClass} pl-7 ${calcPrice ? "bg-[#f6fbf9] font-semibold text-[#0f766e]" : ""}`} />
             </div>
           </FormRow>
         </div>
@@ -436,6 +520,11 @@ export default function JobForm({ companyId, settings, types, tags, team, templa
                 </div>
                 {scheduleNow && arrival > 0 && <p className="mt-1 text-[12px] text-slate-400">{t("custSees", { a: timeLabel(startMin), b: timeLabel(Math.min(24 * 60 - 15, startMin + arrival)) })}</p>}
               </FormRow>
+              {crews.length > 0 && (
+                <FormRow label={t("crew")} hint={t("crewHint")} alignTop width="max-w-[640px]">
+                  <CrewPicker crews={crews} value={crewId} onChange={pickCrew} />
+                </FormRow>
+              )}
               <FormRow label={t("techs")} hint={t("techsHint")} alignTop width="max-w-[640px]">
                 {techFirst.length === 0 ? <p className="pt-2 text-[13.5px] text-slate-500">{t("noCollabs")}</p> : (
                   <div className="flex flex-wrap gap-2">

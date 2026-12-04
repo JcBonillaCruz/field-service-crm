@@ -73,7 +73,7 @@ export default function DesktopDashboard({ firstName, companyId, companyName, co
               <CompanyBadge id={companyId} name={companyName} index={companyIndex} size={44} />
             </span>
             <div className="min-w-0">
-              <h1 className="truncate text-[22px] font-semibold leading-tight text-[#0b1f3a]">Hello, {firstName}</h1>
+              <h1 className="truncate text-[19px] lg:text-[21px] font-semibold leading-tight text-[#0b1f3a]">Hello, {firstName}</h1>
               <p className="mt-0.5 truncate text-[15px] text-slate-600">{companyName}</p>
             </div>
           </div>
@@ -185,7 +185,7 @@ function Cards({ now, data, money, per, pick }: {
           <div className="flex h-[88px] items-start justify-between gap-6">
             <div>
               <p className="text-[15px] text-slate-500">{t("totalRecv")}</p>
-              <p className="mt-2 text-[28px] font-semibold leading-none tracking-tight tabular-nums text-[#0b1f3a]">{money(recvTotal)}</p>
+              <p className="mt-2 text-[22px] font-semibold leading-none tracking-tight tabular-nums text-[#0b1f3a]">{money(recvTotal)}</p>
             </div>
             <dl className="grid grid-cols-[auto_auto] items-center gap-x-4 gap-y-2.5 text-[15px]">
               <dt className="flex items-center gap-2 text-slate-600"><Swatch c={C.teal} />{t("current")}</dt>
@@ -288,7 +288,7 @@ function Mini({ title, period, onPeriod, value, note, change, has, last }: {
   return (
     <Card mini title={title} period={period} onPeriod={onPeriod} bodyClass="flex flex-col p-5">
       <p className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-        <span className="text-[26px] font-semibold leading-none tracking-tight tabular-nums text-[#0b1f3a]">{value}</span>
+        <span className="text-[21px] font-semibold leading-none tracking-tight tabular-nums text-[#0b1f3a]">{value}</span>
         {note && <span className="text-sm text-slate-500">{note}</span>}
       </p>
       <p className="mt-3.5 flex items-center gap-2 text-sm text-slate-500"><Change v={change} />{t("yoy")}</p>
@@ -301,7 +301,7 @@ function Stat({ value, change }: { value: string; change: number }) {
   const t = useTranslations("dashFin");
   return (
     <div className="h-[88px]">
-      <p className="text-[28px] font-semibold leading-none tracking-tight tabular-nums text-[#0b1f3a]">{value}</p>
+      <p className="text-[22px] font-semibold leading-none tracking-tight tabular-nums text-[#0b1f3a]">{value}</p>
       <p className="mt-3.5 flex items-center gap-2 text-sm text-slate-500"><Change v={change} />{t("yoy")}</p>
     </div>
   );

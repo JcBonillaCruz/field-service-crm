@@ -1,0 +1,4 @@
+-- Paso 7.3e · Al quitar el cupón de un trabajo solo se borra "Código X −$30" de su línea;
+-- la lista "Incluye:" que va en la descripción del servicio se queda. (Aplicado en beta.)
+-- Ver la función completa job_coupon_remove en paso-7.3c; el cambio es la expresión:
+--   description = regexp_replace(description, '[ \t]*·?[ \t]*[^·\n]*' || u.code || '[^·\n]*', '', 'i')

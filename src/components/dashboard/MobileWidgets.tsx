@@ -81,7 +81,7 @@ export function MobileHero({ st }: { st: MobileStats }) {
         {tab !== "pending" ? (
           <>
             <p className="text-[13px] font-medium text-slate-500">{tab === "earned" ? tx("totalEarned", { year }) : tx("totalSpent", { year })}</p>
-            <p className="mt-0.5 text-[34px] font-bold leading-none tracking-tight tabular-nums" style={{ color: T.color }}>{tab === "spent" && total > 0 ? "−" : ""}{$(total)}</p>
+            <p className="mt-0.5 text-[24px] font-bold leading-none tracking-tight tabular-nums" style={{ color: T.color }}>{tab === "spent" && total > 0 ? "−" : ""}{$(total)}</p>
             {/* Por mes: se toca una barra para ver ese mes */}
             <div className="mt-4 flex items-center justify-between text-[12px]">
               <span className="font-semibold text-[#0b1f3a]">{months[sel]}: {$(series[sel] ?? 0)}</span>
@@ -107,7 +107,7 @@ export function MobileHero({ st }: { st: MobileStats }) {
         ) : (
           <>
             <p className="text-[13px] font-medium text-slate-500">{tx("owe")}</p>
-            <p className="mt-0.5 text-[34px] font-bold leading-none tracking-tight tabular-nums text-[#0b1f3a]">{$(st.total)}</p>
+            <p className="mt-0.5 text-[24px] font-bold leading-none tracking-tight tabular-nums text-[#0b1f3a]">{$(st.total)}</p>
             <div className="mt-3 divide-y divide-slate-100 rounded-2xl border border-slate-100">
               <div className="flex items-center gap-2 px-3 py-2.5"><span className="h-2 w-2 rounded-full bg-[#10b981]" /><span className="flex-1 text-[13.5px] text-slate-600">{tx("notDue")}</span><span className="text-[15px] font-semibold tabular-nums text-[#0b1f3a]">{$(st.current)}</span></div>
               <Link prefetch={false} href="/dashboard/invoices?view=overdue" className="flex items-center gap-2 px-3 py-2.5 active:bg-[#fff1f2]">
@@ -158,7 +158,7 @@ function HeroDetail({ st, detail, onClose }: { st: MobileStats; detail: Exclude<
   return (
     <div className="mt-4 border-t border-slate-100 pt-4">
       <div className="flex items-end justify-between">
-        <div><p className="text-[13px] text-slate-500">{title} · {new Date().getFullYear()}</p><p className={`text-[26px] font-bold leading-tight tabular-nums ${detail === "spent" || total < 0 ? "text-[#e11d48]" : "text-[#0b1f3a]"}`}>{detail === "spent" ? "-" : ""}{$(Math.abs(total))}</p></div>
+        <div><p className="text-[13px] text-slate-500">{title} · {new Date().getFullYear()}</p><p className={`text-[21px] font-bold leading-tight tabular-nums ${detail === "spent" || total < 0 ? "text-[#e11d48]" : "text-[#0b1f3a]"}`}>{detail === "spent" ? "-" : ""}{$(Math.abs(total))}</p></div>
         <p className="pb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-400">{tx("last12")}</p>
       </div>
       <div className="mt-3 flex h-28 items-end gap-1.5">

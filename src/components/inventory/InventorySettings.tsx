@@ -71,7 +71,7 @@ export default function InventorySettings({ companyId, categories, counts, needs
 
   return (
     <div className="mx-auto max-w-2xl px-4 pb-24 pt-5 lg:px-8 lg:pt-7">
-      <h1 className="text-[22px] font-semibold tracking-tight text-[#0b1f3a] lg:text-2xl">{t("title")}</h1>
+      <h1 className="text-[19px] font-semibold tracking-tight text-[#0b1f3a] lg:text-2xl">{t("title")}</h1>
       <p className="mt-0.5 text-sm text-slate-500">{t("subtitle")}</p>
       {needsSql && <p role="alert" className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">{t.rich("needsSql", { b: (c) => <b>{c}</b> })}</p>}
 

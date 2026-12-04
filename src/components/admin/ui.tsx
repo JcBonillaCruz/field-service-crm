@@ -23,7 +23,7 @@ export function Stat({ icon, label, value, tone = "navy", hint, spark, valueTone
         <span className={`flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-[10px] ${c[0]} ${c[1]}`}><AdminIcon name={icon} size={18} /></span>
         <p className="text-[12.5px] font-semibold leading-tight text-[#5b6675]">{label}</p>
       </div>
-      <p className={`text-[26px] font-extrabold tabular-nums leading-none ${valueTone ? c[1] : "text-[#0b1f3a]"}`}>{value}</p>
+      <p className={`text-[21px] font-extrabold tabular-nums leading-none ${valueTone ? c[1] : "text-[#0b1f3a]"}`}>{value}</p>
       <div className="flex items-center justify-between gap-2">
         <span className="truncate text-[12px] text-[#5b6675]">{hint ?? ""}</span>
         {spark && <Spark data={spark} color={c[2]} />}
@@ -51,7 +51,7 @@ export function PageTitle({ title, sub, action }: { title: string; sub?: string;
   return (
     <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
       <div className="min-w-[240px] flex-1">
-        <h1 className="text-[26px] font-extrabold tracking-tight text-[#0b1f3a]">{title}</h1>
+        <h1 className="text-[19px] lg:text-[21px] font-extrabold tracking-tight text-[#0b1f3a]">{title}</h1>
         {sub && <p className="mt-1 text-[14px] text-[#5b6675]">{sub}</p>}
       </div>
       {action && <div className="flex flex-wrap items-center gap-2">{action}</div>}

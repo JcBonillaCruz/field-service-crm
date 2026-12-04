@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import { inputClass } from "@/components/customers/ui";
 import PhaseTemplates from "@/components/jobs/PhaseTemplates";
 import TuneUpRanges from "@/components/jobs/forms/TuneUpRanges";
+import { useCompanyModule } from "@/components/AppShell";
 import CustomerNoticeSettings from "@/components/jobs/CustomerNoticeSettings";
 import SelectMenu from "@/components/ui/SelectMenu";
 import ColorPicker from "@/components/ui/ColorPicker";
@@ -15,6 +16,8 @@ import { TechDot } from "@/components/jobs/EventBar";
 import { ChecklistTemplate, JobSettings, JobTag, JobType, TECH_COLORS, TeamMember, ARRIVAL_WINDOWS, durationLabel, receivesJobs } from "@/lib/jobs";
 
 import { useTranslations } from "next-intl";
+import CleaningPricesEditor from "@/components/jobs/CleaningPricesEditor";
+import ReportDefaultsSettings from "@/components/jobs/report/ReportDefaultsSettings";
 import { useJobsTx } from "@/i18n/useJobsTx";
 import { useJobError } from "@/i18n/useFmt";
 const card = "rounded-2xl border border-slate-200 bg-white";
@@ -63,6 +66,9 @@ export default function JobSettingsForm({ companyId, settings, types: t0, tags: 
   companyId: string; settings: JobSettings; types: JobType[]; tags: JobTag[]; team: TeamMember[]; templates: ChecklistTemplate[];
 }) {
   const T = useTranslations("jobSettings");
+  const cleaning = useCompanyModule() === "cleaning"; // Paso 7.2: Limpieza no usa el Tune-Up de HVAC
+  // Duraciones: las de la lista + la que tenga guardada el tipo (ej. 2h 30m)
+  const durOpts = (v: number) => (DURS.some((d) => d.value === String(v)) ? DURS : [...DURS, { value: String(v), label: durationLabel(v) }].sort((a, b) => Number(a.value) - Number(b.value)));
   const tc = useTranslations("common");
   const tr = useTranslations("roles");
   const jt = useJobsTx();
@@ -77,6 +83,26 @@ export default function JobSettingsForm({ companyId, settings, types: t0, tags: 
   const [team, setTeam] = useState(m0);
   const [templates, setTemplates] = useState(c0);
   const [msg, setMsg] = useState<{ text: string; error?: boolean } | null>(null);
+  // Secciones del menú (Precios de limpieza solo en empresas de limpieza)
+  type Sec = "prices" | "general" | "notifications" | "customers" | "report" | "hours" | "calendar" | "colors" | "types" | "tags" | "checklists";
+  const secs: { k: Sec; d: string }[] = [
+    ...(cleaning ? [{ k: "prices" as Sec, d: "M4 6.5h16M4 12h16M4 17.5h9M17 15.5v4M15 17.5h4" }] : []),
+    { k: "general", d: "M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM4 12h2M18 12h2M12 4v2M12 18v2M6.3 6.3l1.4 1.4M16.3 16.3l1.4 1.4M6.3 17.7l1.4-1.4M16.3 7.7l1.4-1.4" },
+    { k: "notifications", d: "M6 16.5V11a6 6 0 1 1 12 0v5.5l1.5 1.5h-15L6 16.5zM10 20.5h4" },
+    { k: "customers", d: "M4 6h16v10H8l-4 3.5V6zM8 10h8M8 13h5" },
+    { k: "report", d: "M7 3h7l5 5v13H7zM14 3v5h5M9.5 14l2 2 3.5-4" },
+    { k: "hours", d: "M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM12 7.5V12l3 2" },
+    { k: "calendar", d: "M4.5 6.5h15v13h-15zM4.5 10.5h15M8.5 3.5v4M15.5 3.5v4" },
+    { k: "colors", d: "M12 3.5c4.7 0 8.5 3.4 8.5 7.5 0 2.5-2 3.5-3.5 3.5h-1.6c-1 0-1.6 1.1-1.1 2 .8 1.5-.3 4-2.3 4-4.7 0-8.5-3.8-8.5-8.5S7.3 3.5 12 3.5zM8 10.5h.01M11 7.5h.01M15 8.5h.01" },
+    { k: "types", d: "M4 7h16M4 12h16M4 17h10" },
+    { k: "tags", d: "M3.5 8.5V5A1.5 1.5 0 0 1 5 3.5h3.5l11 11-5 5-11-11zM7.5 7.5h.01" },
+    { k: "checklists", d: "M9 6.5h11M9 12h11M9 17.5h11M4 6.5l1 1 2-2M4 12l1 1 2-2M4 17.5l1 1 2-2" },
+  ];
+  const [sec, setSec] = useState<Sec>(cleaning ? "prices" : "general");
+  const scrollBox = useRef<HTMLDivElement>(null);
+  useEffect(() => { scrollBox.current?.scrollTo({ top: 0 }); document.querySelector(`[data-sec="${sec}"]`)?.scrollIntoView({ inline: "center", block: "nearest" }); }, [sec]);
+  const close = () => router.push("/dashboard/jobs/dashboard");
+  useEffect(() => { const on = (e: KeyboardEvent) => { if (e.key === "Escape") close(); }; window.addEventListener("keydown", on); return () => window.removeEventListener("keydown", on); }); // eslint-disable-line react-hooks/exhaustive-deps
   const [newType, setNewType] = useState("");
   const [newTag, setNewTag] = useState("");
   const [tplDraft, setTplDraft] = useState<{ id?: string; name: string; items: string } | null>(null);
@@ -137,11 +163,40 @@ export default function JobSettingsForm({ companyId, settings, types: t0, tags: 
   }
 
   return (
-    <div className="px-4 pb-24 pt-5 lg:px-8 lg:pb-10 lg:pt-7">
-      <h1 className="text-[22px] font-semibold tracking-tight text-[#0b1f3a] lg:text-2xl">{T("title")}</h1>
-      <p className="mt-0.5 text-[13.5px] text-slate-500">{T("intro")}</p>
-
-      <div className="mt-6 grid max-w-[920px] gap-5">
+    <div className="fixed inset-0 z-[70] flex items-stretch justify-center bg-slate-900/45 p-0 backdrop-blur-[2px] sm:p-6 lg:p-10" onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
+      <div className="flex w-full max-w-[1180px] flex-col overflow-hidden bg-[#f6f8f9] shadow-2xl animate-[bp-pop-in_0.2s_ease-out] sm:rounded-3xl lg:flex-row">
+        {/* Paso 7.3f · Configuración de Trabajos en ventana emergente: menú a la izquierda, contenido a la derecha */}
+        <aside className="shrink-0 border-b border-slate-200 bg-white lg:w-64 lg:border-b-0 lg:border-r">
+          <div className="flex items-center justify-between gap-3 px-5 pb-3 pt-5">
+            <div className="min-w-0"><h1 className="truncate text-[19px] font-semibold text-[#0b1f3a]">{T("title")}</h1><p className="truncate text-[12.5px] text-slate-500">{T("menuSub")}</p></div>
+            <button type="button" onClick={close} aria-label={tc("close")} className="group/x flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-500 hover:bg-red-50 hover:text-red-600 lg:hidden">
+              <svg viewBox="0 0 20 20" className="h-5 w-5 transition-transform duration-300 group-hover/x:rotate-90" fill="currentColor"><path d="M5.3 5.3a1 1 0 0 1 1.4 0L10 8.6l3.3-3.3a1 1 0 1 1 1.4 1.4L11.4 10l3.3 3.3a1 1 0 0 1-1.4 1.4L10 11.4l-3.3 3.3a1 1 0 0 1-1.4-1.4L8.6 10 5.3 6.7a1 1 0 0 1 0-1.4z" /></svg>
+            </button>
+          </div>
+          <nav className="flex gap-1 overflow-x-auto px-3 pb-3 [scrollbar-width:none] lg:flex-col lg:overflow-visible">
+            {secs.map((x) => (
+              <button key={x.k} data-sec={x.k} type="button" onClick={() => setSec(x.k)} aria-current={sec === x.k}
+                className={`group flex shrink-0 items-center gap-3 whitespace-nowrap rounded-xl px-3 py-2.5 text-left text-[14px] transition-colors ${sec === x.k ? "bg-[#dcf2ec] font-semibold text-[#0b5e57]" : "text-slate-700 hover:bg-[#eef7f4]"}`}>
+                <svg viewBox="0 0 24 24" className="h-[19px] w-[19px] shrink-0 transition-transform duration-200 group-hover:scale-110" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={x.d} /></svg>
+                {T(`sec.${x.k}` as never)}
+              </button>
+            ))}
+          </nav>
+        </aside>
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          <div className="hidden items-center justify-between border-b border-slate-200 bg-white px-7 py-4 lg:flex">
+            <div><h2 className="text-[18px] font-semibold text-[#0b1f3a]">{T(`sec.${sec}` as never)}</h2><p className="text-[13px] text-slate-500">{T("intro")}</p></div>
+            <button type="button" onClick={close} aria-label={tc("close")} className="group/x flex h-10 w-10 items-center justify-center rounded-full text-slate-500 hover:bg-red-50 hover:text-red-600">
+              <svg viewBox="0 0 20 20" className="h-5 w-5 transition-transform duration-300 group-hover/x:rotate-90" fill="currentColor"><path d="M5.3 5.3a1 1 0 0 1 1.4 0L10 8.6l3.3-3.3a1 1 0 1 1 1.4 1.4L11.4 10l3.3 3.3a1 1 0 0 1-1.4 1.4L10 11.4l-3.3 3.3a1 1 0 0 1-1.4-1.4L8.6 10 5.3 6.7a1 1 0 0 1 0-1.4z" /></svg>
+            </button>
+          </div>
+          <div ref={scrollBox} className="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-7 sm:py-6">
+          <div className="grid max-w-[920px] gap-5">
+            {sec === "prices" && (<>
+        {/* Paso 7.1c: precios de limpieza (solo sale en empresas de limpieza) */}
+        <CleaningPricesEditor companyId={companyId} />
+            </>)}
+            {sec === "general" && (<>
         <section className={`${card} divide-y divide-slate-100 px-5`}>
           <Switch on={s.tech_can_see_prices} onChange={(v) => patch({ tech_can_see_prices: v })} label={T("prices")}
             text={T("pricesText")} />
@@ -153,6 +208,8 @@ export default function JobSettingsForm({ companyId, settings, types: t0, tags: 
             text={T("autoClockText")} />
         </section>
 
+            </>)}
+            {sec === "notifications" && (<>
         <section className={`${card} px-5 pt-4`}>
           <h2 className="text-[16px] font-semibold text-[#0b1f3a]">{T("notifications")}</h2>
           <div className="divide-y divide-slate-100">
@@ -175,9 +232,17 @@ export default function JobSettingsForm({ companyId, settings, types: t0, tags: 
           </div>
         </section>
 
+            </>)}
+            {sec === "customers" && (<>
         {/* Paso 5.8: avisos al cliente (va en camino, recordatorio, reseña en Google) */}
         <CustomerNoticeSettings s={s} patch={patch} />
 
+            </>)}
+            {sec === "report" && (<>
+        {/* Paso 7.7: reporte para el cliente (lo de fábrica de la empresa) */}
+        <ReportDefaultsSettings s={s} patch={patch} cleaning={cleaning} />
+            </>)}
+            {sec === "hours" && (<>
         <section className={`${card} p-5`}>
           <div className="flex items-start gap-3">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#eef0ff] text-[#4f46e5]">
@@ -225,6 +290,8 @@ export default function JobSettingsForm({ companyId, settings, types: t0, tags: 
           </div>
         </section>
 
+            </>)}
+            {sec === "calendar" && (<>
         <section className={`${card} p-5`}>
           <h2 className="text-[16px] font-semibold text-[#0b1f3a]">{T("calendar")}</h2>
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
@@ -242,6 +309,8 @@ export default function JobSettingsForm({ companyId, settings, types: t0, tags: 
           </div>
         </section>
 
+            </>)}
+            {sec === "colors" && (<>
         <section className={`${card} p-5`}>
           <h2 className="text-[16px] font-semibold text-[#0b1f3a]">{T("techColors")}</h2>
           <p className="text-[13px] text-slate-500">{T("techColorsText")}</p>
@@ -257,17 +326,24 @@ export default function JobSettingsForm({ companyId, settings, types: t0, tags: 
           </div>
         </section>
 
+            </>)}
+            {sec === "types" && (<>
         <section className={`${card} p-5`}>
           <h2 className="text-[16px] font-semibold text-[#0b1f3a]">{T("types")}</h2>
-          <p className="text-[13px] text-slate-500">{T("typesText")}</p>
+          <p className="text-[13px] text-slate-500">{cleaning ? T("typesTextClean") : T("typesText")}</p>
           <div className="mt-4 space-y-2">
             {types.map((t) => (
-              <div key={t.id} className={`flex flex-wrap items-center gap-2 rounded-xl border border-slate-100 px-3 py-2 ${t.is_active ? "" : "opacity-60"}`}>
-                <Swatch value={t.color} onChange={(c) => saveType(t.id, { color: c })} />
-                <input defaultValue={t.name} onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== t.name) saveType(t.id, { name: v }); }} className="min-w-[8rem] flex-1 rounded-lg px-2 py-1.5 text-[14.5px] font-medium text-[#0b1f3a] hover:bg-slate-50 focus:bg-slate-50 focus:outline-none" />
-                <div className="w-28"><SelectMenu value={String(t.default_duration_min)} ariaLabel={T("length")} options={DURS} onChange={(v) => saveType(t.id, { default_duration_min: Number(v) })} /></div>
-                <div className="w-36"><SelectMenu value={t.form_kind} ariaLabel={T("form")} options={[{ value: "work", label: T("workForm") }, { value: "tune_up", label: T("tuneForm") }]} onChange={(v) => saveType(t.id, { form_kind: v as JobType["form_kind"] })} /></div>
-                <button type="button" onClick={() => saveType(t.id, { is_active: !t.is_active })} className="rounded-lg px-2.5 py-1.5 text-[12.5px] font-semibold text-slate-500 hover:bg-slate-100">{t.is_active ? T("hide") : T("show")}</button>
+              // Paso 7.2: nombre con su color arriba; abajo duración y (solo HVAC/General) el formulario
+              <div key={t.id} className={`rounded-xl border border-slate-100 px-3 py-2.5 ${t.is_active ? "" : "opacity-60"}`}>
+                <div className="flex items-center gap-2">
+                  <Swatch value={t.color} onChange={(c) => saveType(t.id, { color: c })} />
+                  <input defaultValue={t.name} onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== t.name) saveType(t.id, { name: v }); }} className="min-w-0 flex-1 rounded-lg px-2 py-1.5 text-[14.5px] font-medium text-[#0b1f3a] hover:bg-slate-50 focus:bg-slate-50 focus:outline-none" />
+                  <button type="button" onClick={() => saveType(t.id, { is_active: !t.is_active })} className="shrink-0 rounded-lg px-2.5 py-1.5 text-[12.5px] font-semibold text-slate-500 hover:bg-slate-100">{t.is_active ? T("hide") : T("show")}</button>
+                </div>
+                <div className="mt-2 flex flex-wrap gap-2 pl-1">
+                  <div className="w-32"><SelectMenu value={String(t.default_duration_min)} ariaLabel={T("length")} options={durOpts(t.default_duration_min)} onChange={(v) => saveType(t.id, { default_duration_min: Number(v) })} /></div>
+                  {!cleaning && <div className="w-40"><SelectMenu value={t.form_kind} ariaLabel={T("form")} options={[{ value: "work", label: T("workForm") }, { value: "tune_up", label: T("tuneForm") }]} onChange={(v) => saveType(t.id, { form_kind: v as JobType["form_kind"] })} /></div>}
+                </div>
               </div>
             ))}
             <div className="flex gap-2 pt-1">
@@ -281,8 +357,10 @@ export default function JobSettingsForm({ companyId, settings, types: t0, tags: 
         <PhaseTemplates types={types} onSaved={(m, err) => say(m, err)} />
 
         {/* Paso 5.5: rangos del Tune-Up (lo que sale en rojo) */}
-        <TuneUpRanges value={s.tuneup_ranges} onSave={(r) => patch({ tuneup_ranges: r })} />
+        {!cleaning && <TuneUpRanges value={s.tuneup_ranges} onSave={(r) => patch({ tuneup_ranges: r })} />}
 
+            </>)}
+            {sec === "tags" && (<>
         <section className={`${card} p-5`}>
           <h2 className="text-[16px] font-semibold text-[#0b1f3a]">{T("tags")}</h2>
           <div className="mt-3 flex flex-wrap gap-2">
@@ -302,6 +380,8 @@ export default function JobSettingsForm({ companyId, settings, types: t0, tags: 
           </div>
         </section>
 
+            </>)}
+            {sec === "checklists" && (<>
         <section className={`${card} p-5`}>
           <h2 className="text-[16px] font-semibold text-[#0b1f3a]">{T("checklists")}</h2>
           <p className="text-[13px] text-slate-500">{T("checklistsText")}</p>
@@ -327,6 +407,10 @@ export default function JobSettingsForm({ companyId, settings, types: t0, tags: 
             )}
           </div>
         </section>
+            </>)}
+          </div>
+          </div>
+        </div>
       </div>
 
       {msg && <div role="status" className={`fixed bottom-5 left-1/2 z-[95] -translate-x-1/2 rounded-xl px-4 py-2.5 text-[13.5px] font-medium text-white shadow-lg animate-[bp-pop-in_0.2s_ease-out] ${msg.error ? "bg-[#be123c]" : "bg-[#0b1f3a]"}`}>{msg.text}</div>}

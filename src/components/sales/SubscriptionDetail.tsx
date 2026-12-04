@@ -93,7 +93,7 @@ export default function SubscriptionDetail({ data, prefs, actor }: {
 
       {/* Computadora */}
       <div className="hidden items-center justify-between gap-3 bg-white px-5 pb-3 pt-4 sm:px-7 lg:flex">
-        <div className="flex min-w-0 items-center gap-3"><h1 className="truncate text-[22px] font-semibold tracking-tight text-[#0b1f3a]">{sub.number}</h1><StatusPill s={s} /></div>
+        <div className="flex min-w-0 items-center gap-3"><h1 className="truncate text-[19px] lg:text-[21px] font-semibold tracking-tight text-[#0b1f3a]">{sub.number}</h1><StatusPill s={s} /></div>
         <div className="flex items-center gap-2">
           <button type="button" onClick={() => setPanel("comments")} aria-label={t("comments")} className="relative flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-all hover:-translate-y-0.5 hover:border-[#14a39a] hover:text-[#0f766e]">
             <Ico d={I.comment} className="h-[18px] w-[18px]" />
@@ -114,7 +114,7 @@ export default function SubscriptionDetail({ data, prefs, actor }: {
       <div className="flex-1 space-y-4 p-3 sm:p-5">
         <div className="rounded-2xl bg-white p-4 lg:hidden">
           <StatusPill s={s} />
-          <p className="mt-2 text-[28px] font-semibold tabular-nums text-[#0b1f3a]">{money(sub.total)}</p>
+          <p className="mt-2 text-[22px] font-semibold tabular-nums text-[#0b1f3a]">{money(sub.total)}</p>
           <p className="text-sm text-slate-500">{FREQ_LABEL(sub.bill_every, sub.bill_unit)}</p>
           <p className="mt-1 text-[15px] text-slate-700">{sub.customer_name}</p>
           <button type="button" onClick={createInvoice} disabled={busy || !active} className="mt-4 w-full rounded-xl bg-[#0f766e] py-3 text-[15px] font-semibold text-white disabled:opacity-50">{t("createNow")}</button>

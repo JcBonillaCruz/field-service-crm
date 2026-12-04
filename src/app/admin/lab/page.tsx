@@ -17,8 +17,8 @@ export default async function AdminLab() {
       <section className="mt-6 rounded-[14px] border border-[#e6e9ed] bg-white p-5">
         <h2 className="mb-3 text-[15px] font-bold">{t("x.versions")}</h2>
         <div className="grid gap-3 md:grid-cols-2">
-          <div className="rounded-xl border border-[#e6e9ed] p-4"><b className="text-[14px]">Production · 1.1</b><p className="mt-1 text-[12.5px] leading-relaxed text-[#5b6675]">{t("x.prodInfo")}</p></div>
-          <div className="rounded-xl border border-[#e6e9ed] p-4"><b className="text-[14px]">Beta · 1.2</b><p className="mt-1 text-[12.5px] leading-relaxed text-[#5b6675]">{t("x.betaInfo")}</p></div>
+          <div className="rounded-xl border border-[#e6e9ed] p-4"><b className="text-[14px]">Production · 1.2</b><p className="mt-1 text-[12.5px] leading-relaxed text-[#5b6675]">{t("x.prodInfo")}</p></div>
+          <div className="rounded-xl border border-[#e6e9ed] p-4"><b className="text-[14px]">Beta · 1.3</b><p className="mt-1 text-[12.5px] leading-relaxed text-[#5b6675]">{t("x.betaInfo")}</p></div>
         </div>
         {isBetaDeploy() && <p className="mt-3 text-[12.5px] font-semibold text-[#b4501f]">{t("x.youAreOnBeta")}</p>}
       </section>

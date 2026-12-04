@@ -25,7 +25,7 @@ export function useFmt() {
 
 // Errores de la base: en inglés se deja el mensaje de siempre; en español se traducen los códigos conocidos
 const CODES = ["OTHER_JOB_OPEN", "GPS_REQUIRED", "CHECKLIST_REQUIRED", "VISIT_CLOSED", "NOTE_REQUIRED", "REASON_REQUIRED", "NO_VAN", "JOB_CLOSED",
-  "INVOICE_SENT", "NO_LINES", "VISIT_STARTED", "JOB_CANCELLED", "SCAN_PART", "SCAN_LINE", "NO_ACCESS", "NOT_FOUND"] as const;
+  "INVOICE_SENT", "NO_LINES", "VISIT_STARTED", "JOB_CANCELLED", "SCAN_PART", "SCAN_LINE", "ARRIVAL_REQUIRED", "FINAL_REQUIRED", "NAME_REQUIRED", "NO_ACCESS", "NOT_FOUND"] as const;
 export function useJobError() {
   const locale = useLocale();
   const t = useTranslations("errors");

@@ -98,7 +98,7 @@ export function LedgerTracker({ kind, rows, range, total, realTotal, color, sign
       <div className="relative mt-4 grid grid-cols-[minmax(0,230px)_minmax(0,1fr)] items-end gap-6">
         {/* Número grande */}
         <div className="pb-2">
-          <p className="text-[42px] font-bold leading-none tracking-tight tabular-nums" style={{ color }}>{sign}{money(total)}</p>
+          <p className="text-[26px] font-bold leading-none tracking-tight tabular-nums" style={{ color }}>{sign}{money(total)}</p>
           <p className="mt-2 text-[13px] leading-snug text-slate-500">{t("countIn", { n: rows.length, used, unit })}</p>
           <div className="mt-4 space-y-1.5 text-[12.5px]">
             <p className="flex justify-between gap-2"><span className="text-slate-500">{t("avgPer", { unit })}</span><span className="font-semibold tabular-nums text-[#0b1f3a]">{money(avg)}</span></p>
@@ -227,7 +227,7 @@ export function LedgerMobileHero({ kind, rows, range, total, realTotal, color, s
             <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d={th.icon} /></svg>
           </span>
         </div>
-        <p className="mt-1.5 text-[34px] font-bold leading-none tracking-tight tabular-nums" style={{ color }}>{sign}{money(total)}</p>
+        <p className="mt-1.5 text-[24px] font-bold leading-none tracking-tight tabular-nums" style={{ color }}>{sign}{money(total)}</p>
 
         {/* Lo que tocaste (o la mejor semana) */}
         <div key={hi} className="mt-3 inline-flex max-w-full items-center gap-2 rounded-full bg-[#0b1f3a] py-1 pl-1 pr-3 text-[12.5px] text-white shadow-md animate-[bp-pop-in_0.25s_ease-out]">

@@ -36,7 +36,7 @@ export default function PurchasingView(p: Props) {
       <div className="border-b border-slate-200 bg-white px-4 lg:px-8">
         <div className="flex flex-wrap items-end justify-between gap-3 pt-4">
           <div className="pb-2">
-            <h1 className="text-[20px] font-semibold tracking-tight text-[#0b1f3a] lg:text-[22px]">{t("title")}</h1>
+            <h1 className="text-[20px] font-semibold tracking-tight text-[#0b1f3a] lg:text-[21px]">{t("title")}</h1>
             <p className="text-[13.5px] text-slate-500">{t("subtitle")}</p>
           </div>
           <div className="flex items-center gap-2 pb-2">
