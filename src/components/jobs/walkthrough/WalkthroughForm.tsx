@@ -24,31 +24,42 @@ type Addr = { id: string; label: string | null; street: string | null; unit: str
 const BUCKET = "job-photos";
 const money = (v: number) => `$${v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 // 5 niveles (Paso 7.6a): Ligero · Poco sucio · Medio · Sucio · Muy sucio
-const LEVEL_STYLE: Record<Level, { on: string; dot: string }> = {
-  light: { on: "border-[#14a39a] bg-[#e9f7f4] text-[#0f766e]", dot: "#14a39a" },
-  fair: { on: "border-[#84cc16] bg-[#f4fbe6] text-[#4d7c0f]", dot: "#84cc16" },
-  medium: { on: "border-[#f2b84b] bg-[#fff7e6] text-[#a16207]", dot: "#f2b84b" },
-  heavy: { on: "border-[#f59e6b] bg-[#fff1e8] text-[#c2410c]", dot: "#f08a4b" },
-  very_heavy: { on: "border-[#f08a8a] bg-[#fff1f1] text-[#be123c]", dot: "#e85d5d" },
+// Paso 7.6d: se eligen en una lista con palomita (no botones) y el cuarto toma el color del nivel
+const LEVEL_STYLE: Record<Level, { c: string; soft: string; text: string; n: number }> = {
+  light: { c: "#14a39a", soft: "#e9f7f4", text: "#0f766e", n: 1 },
+  fair: { c: "#7cbf1e", soft: "#f2fae4", text: "#4d7c0f", n: 2 },
+  medium: { c: "#f2b84b", soft: "#fff7e6", text: "#a16207", n: 3 },
+  heavy: { c: "#f08a4b", soft: "#fff1e8", text: "#c2410c", n: 4 },
+  very_heavy: { c: "#e85d5d", soft: "#fff1f1", text: "#be123c", n: 5 },
 };
-// Íconos de cada cuarto (ilustrados en dos tonos, estilo de la app)
-const ROOM_ART: Record<RoomKind, { bg: string; fg: string; d: string }> = {
-  kitchen: { bg: "#fff1e6", fg: "#e8713a", d: "M5 10h14v9H5zM5 10V6h14v4M9 6V4M15 6V4M9 14h6" },
-  bathroom: { bg: "#e8f4fd", fg: "#2f6db0", d: "M4 12h16v2a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM6 12V6a2 2 0 0 1 4 0M8 19l-1 2M16 19l1 2" },
-  bedroom: { bg: "#f1ecfd", fg: "#6d4bb8", d: "M3 18V8M3 14h18v4M21 18v-4a3 3 0 0 0-3-3H10v3M6.5 12a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z" },
-  living: { bg: "#e9f7f4", fg: "#0f766e", d: "M4 11V8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v3M3 11h18v6H3zM5 17v2M19 17v2M8 11v3h8v-3" },
-  dining: { bg: "#fdf2e9", fg: "#c25a26", d: "M4 10h16M6 10v9M18 10v9M8 10V7M12 10V5M16 10V7" },
-  laundry: { bg: "#e6f6fb", fg: "#0e8fb8", d: "M5 3h14v18H5zM5 7h14M12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM8 5h.01" },
-  office: { bg: "#eef2ff", fg: "#4f46e5", d: "M3 9h18v3H3zM5 12v8M19 12v8M9 9V6h6v3" },
-  garage: { bg: "#f1f5f9", fg: "#475569", d: "M3 10 12 4l9 6v10H3zM7 20v-7h10v7M7 16h10" },
-  hallway: { bg: "#ecfdf3", fg: "#15803d", d: "M7 21V3h10v18M14 12h.01M4 21h16" },
-  other: { bg: "#f8fafc", fg: "#64748b", d: "M4 4h16v16H4zM9 9h6v6H9z" },
+// Barritas de "qué tan sucio": se llenan con el color del nivel
+function DirtMeter({ n, color, size = 14 }: { n: number; color: string; size?: number }) {
+  return (
+    <span className="flex items-end gap-[2px]" aria-hidden="true" style={{ height: size }}>
+      {[1, 2, 3, 4, 5].map((i) => (
+        <span key={i} className="w-[4px] rounded-full" style={{ height: `${30 + i * 14}%`, background: i <= n ? color : "#e2e8f0" }} />
+      ))}
+    </span>
+  );
+}
+// Íconos ilustrados de cada cuarto (relleno suave + trazo, estilo de la app)
+const ROOM_ART: Record<RoomKind, { bg: string; fg: string; fill: string; art: JSX.Element }> = {
+  kitchen: { bg: "#fff1e6", fg: "#e8713a", fill: "#ffd7bd", art: <><rect x="4" y="9" width="16" height="11" rx="2" fill="#ffd7bd" /><path d="M4 9h16v11H4zM4 13h16M9 16h2" /><path d="M7 9V6.5a1.5 1.5 0 0 1 3 0V9M14 9V5M17 9V5" /><circle cx="16" cy="16.5" r="1.3" fill="#e8713a" stroke="none" /></> },
+  bathroom: { bg: "#e8f4fd", fg: "#2f6db0", fill: "#cfe6fb", art: <><path d="M3.5 12h17v1.5a5.5 5.5 0 0 1-5.5 5.5H9a5.5 5.5 0 0 1-5.5-5.5z" fill="#cfe6fb" /><path d="M3.5 12h17v1.5a5.5 5.5 0 0 1-5.5 5.5H9a5.5 5.5 0 0 1-5.5-5.5zM6 12V6a2 2 0 0 1 3.6-1.2M8 19l-1 2M16 19l1 2" /><circle cx="14" cy="7" r="1" fill="#2f6db0" stroke="none" /><circle cx="17" cy="9" r=".8" fill="#2f6db0" stroke="none" /></> },
+  bedroom: { bg: "#f1ecfd", fg: "#6d4bb8", fill: "#ddd2fa", art: <><rect x="3" y="12" width="18" height="5" rx="1.5" fill="#ddd2fa" /><path d="M3 19V7M21 19v-5a3 3 0 0 0-3-3h-7v3M3 12h18v5H3" /><rect x="5" y="9" width="4.5" height="3" rx="1.2" fill="#fff" /></> },
+  living: { bg: "#e9f7f4", fg: "#0f766e", fill: "#c7ece3", art: <><rect x="5" y="9" width="14" height="6" rx="2" fill="#c7ece3" /><path d="M5 11V8a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v3M3 11a2 2 0 0 1 2 2v2h14v-2a2 2 0 1 1 2 2v2H3v-2a2 2 0 0 1 0-4zM6 17v2M18 17v2" /></> },
+  dining: { bg: "#fdf2e9", fg: "#c25a26", fill: "#fbd9c2", art: <><ellipse cx="12" cy="10" rx="8" ry="2.5" fill="#fbd9c2" /><path d="M4 10c0 1.4 3.6 2.5 8 2.5s8-1.1 8-2.5-3.6-2.5-8-2.5S4 8.6 4 10zM7 12v8M17 12v8M12 12.5V20" /><path d="M10 4.5v1.5M12 3.5V6M14 4.5v1.5" /></> },
+  laundry: { bg: "#e6f6fb", fg: "#0e8fb8", fill: "#c6ebf6", art: <><rect x="5" y="3" width="14" height="18" rx="2.5" fill="#fff" /><path d="M5 3h14v18H5zM5 7h14" /><circle cx="12" cy="14" r="4" fill="#c6ebf6" /><path d="M9.5 14.5c1-.8 2-.8 3 0s2 .8 3 0" /><circle cx="8" cy="5" r=".7" fill="#0e8fb8" stroke="none" /></> },
+  office: { bg: "#eef2ff", fg: "#4f46e5", fill: "#dadcfd", art: <><rect x="6" y="4" width="12" height="8" rx="1.5" fill="#dadcfd" /><path d="M6 4h12v8H6zM10 12v2h4v-2M3 14h18M5 14v6M19 14v6" /></> },
+  garage: { bg: "#f1f5f9", fg: "#475569", fill: "#dbe3ec", art: <><path d="M7 20v-7h10v7" fill="#dbe3ec" /><path d="M3 10 12 4l9 6v10H3zM7 20v-7h10v7M7 15.5h10M7 18h10" /></> },
+  hallway: { bg: "#ecfdf3", fg: "#15803d", fill: "#c9f1d8", art: <><path d="M7 21V3h10v18" fill="#c9f1d8" /><path d="M7 21V3h10v18M4 21h16" /><circle cx="14.2" cy="12" r="1" fill="#15803d" stroke="none" /></> },
+  other: { bg: "#f8fafc", fg: "#64748b", fill: "#e2e8f0", art: <><rect x="4" y="4" width="16" height="16" rx="3" fill="#e2e8f0" /><path d="M4 4h16v16H4zM9 12h6M12 9v6" /></> },
 };
 function RoomArt({ kind, size = 36 }: { kind: RoomKind; size?: number }) {
   const a = ROOM_ART[kind];
   return (
-    <span className="flex shrink-0 items-center justify-center rounded-xl" style={{ width: size, height: size, background: a.bg }}>
-      <svg viewBox="0 0 24 24" width={size * 0.58} height={size * 0.58} fill="none" stroke={a.fg} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={a.d} /></svg>
+    <span className="flex shrink-0 items-center justify-center rounded-xl ring-1 ring-black/[0.03]" style={{ width: size, height: size, background: a.bg }}>
+      <svg viewBox="0 0 24 24" width={size * 0.64} height={size * 0.64} fill="none" stroke={a.fg} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{a.art}</svg>
     </span>
   );
 }
@@ -335,9 +346,11 @@ export default function WalkthroughForm({ companyId, actor, customers: initialCu
                   {rooms.map((r) => {
                     const isOpen = open === r.id;
                     return (
-                      <div key={r.id} className={`rounded-xl border bg-white p-3 transition-colors ${r.level ? "border-slate-200" : "border-dashed border-slate-300"}`}>
+                      <div key={r.id} className={`relative overflow-hidden rounded-2xl border bg-white p-3 pl-4 transition-all ${r.level ? "shadow-sm" : "border-dashed border-slate-300"}`}
+                        style={r.level ? { borderColor: `${LEVEL_STYLE[r.level].c}66`, background: `linear-gradient(180deg, ${LEVEL_STYLE[r.level].soft} 0%, #fff 55%)` } : undefined}>
+                        {r.level && <span className="absolute inset-y-0 left-0 w-1.5" style={{ background: LEVEL_STYLE[r.level].c }} aria-hidden="true" />}
                         <div className="flex items-center gap-2.5">
-                          <RoomArt kind={r.kind} size={32} />
+                          <RoomArt kind={r.kind} size={38} />
                           <input value={r.name} onChange={(e) => patch(r.id, { name: e.target.value })} aria-label={t("roomName")}
                             className="min-w-0 flex-1 rounded-md border border-transparent bg-transparent px-1 py-0.5 text-[14.5px] font-semibold text-[#0b1f3a] outline-none hover:border-slate-200 focus:border-[#0f766e] focus:bg-white" />
                           <button type="button" onClick={() => setOpen(isOpen ? null : r.id)} aria-expanded={isOpen}
@@ -349,14 +362,28 @@ export default function WalkthroughForm({ companyId, actor, customers: initialCu
                             <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 7h12M10 7V5h4v2M8 7l.7 12h6.6L16 7" /></svg>
                           </button>
                         </div>
-                        <div className="mt-2.5 grid grid-cols-5 gap-1" role="radiogroup" aria-label={t("howDirty")}>
-                          {LEVELS.map((lv) => (
-                            <button key={lv} type="button" role="radio" aria-checked={r.level === lv} onClick={() => patch(r.id, { level: r.level === lv ? null : lv })}
-                              className={`flex min-w-0 flex-col items-center gap-1 rounded-lg border px-1 py-1.5 text-[11.5px] font-semibold leading-tight transition-all ${r.level === lv ? LEVEL_STYLE[lv].on : "border-slate-200 text-slate-500 hover:border-slate-300"}`}>
-                              <span className="h-2 w-2 rounded-full" style={{ background: LEVEL_STYLE[lv].dot }} /><span className="text-center">{t(`level.${lv}`)}</span>
-                            </button>
-                          ))}
-                        </div>
+                        {/* Lista con palomita: uno por cuarto; tocar el mismo otra vez lo quita */}
+                        <ul className="mt-2.5 space-y-1" role="radiogroup" aria-label={t("howDirty")}>
+                          {LEVELS.map((lv) => {
+                            const on = r.level === lv; const st = LEVEL_STYLE[lv];
+                            return (
+                              <li key={lv}>
+                                <button type="button" role="radio" aria-checked={on} onClick={() => patch(r.id, { level: on ? null : lv })}
+                                  className={`group flex h-9 w-full items-center gap-2.5 rounded-lg border px-2.5 text-left text-[13.5px] transition-all ${on ? "font-semibold shadow-sm" : "border-transparent text-slate-600 hover:border-slate-200 hover:bg-slate-50"}`}
+                                  style={on ? { background: st.soft, borderColor: st.c, color: st.text } : undefined}>
+                                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-all"
+                                    style={{ borderColor: on ? st.c : "#cbd5e1", background: on ? st.c : "#fff" }}>
+                                    {on
+                                      ? <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="#fff" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+                                      : <span className="h-2 w-2 rounded-full opacity-0 transition-opacity group-hover:opacity-100" style={{ background: st.c }} />}
+                                  </span>
+                                  <span className="min-w-0 flex-1 truncate">{t(`level.${lv}`)}</span>
+                                  <DirtMeter n={st.n} color={on ? st.c : `${st.c}88`} />
+                                </button>
+                              </li>
+                            );
+                          })}
+                        </ul>
                         {isOpen && (
                           <div className="mt-3 space-y-3 border-t border-slate-100 pt-3">
                             <textarea value={r.note} onChange={(e) => patch(r.id, { note: e.target.value })} rows={2} placeholder={t("notePh")} className={`${inputClass} resize-y`} />
