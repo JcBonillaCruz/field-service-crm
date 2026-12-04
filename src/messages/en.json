@@ -3579,7 +3579,7 @@
     "eSql": "Run paso-5.10c-payroll.sql in Supabase first.",
     "eNoAccess": "You don't have permission to do this.",
     "eGeneric": "Something went wrong. Try again.",
-    "crewOf": "Work team · {work team} · no app",
+    "crewOf": "Work team · {crew} · no app",
     "f_crewNoRate": "No pay rate: set it in Jobs → Work teams.",
     "f_crewNoHours": "Marked present without hours: enter them in the work team attendance of the job."
   },
@@ -10007,7 +10007,7 @@
     "appMembersHint": "They see the work team's jobs, upload photos and use the job chat. They're paid with their rate in Team.",
     "search": "Search collaborators",
     "noCollabs": "No collaborators yet. Invite them in Team.",
-    "alsoIn": "Also in {work team}",
+    "alsoIn": "Also in {crew}",
     "pickLead": "Choose the lead",
     "leadHint": "The lead marks attendance and the hours of everyone in the work team.",
     "otherMembers": "Members without the app",
@@ -10235,7 +10235,7 @@
     "title": "Work team members without the app",
     "hint": "People added in Work teams. Set how much you pay each one here.",
     "manage": "Manage work teams",
-    "crewOf": "Work team {work team}",
+    "crewOf": "Work team {crew}",
     "wt": {
       "employee": "Employee",
       "subcontractor": "Subcontractor (W-9)"
@@ -10247,7 +10247,7 @@
     "nTypes": "{n, plural, one {# job type} other {# job types}}",
     "editPay": "Edit pay",
     "payOf": "Pay for {name}",
-    "dialogHint": "Works in work team {work team}. This is what you pay them per job when the work team goes together.",
+    "dialogHint": "Works in work team {crew}. This is what you pay them per job when the work team goes together.",
     "type": "Type",
     "how": "How you pay",
     "pt": {
