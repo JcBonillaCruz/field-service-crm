@@ -9,16 +9,16 @@ import { Toast } from "@/components/sales/SalesBits";
 import { PageHead, card, pageWrap } from "@/components/inventory/PageBits";
 import { ToolEvent, ToolLoc, ToolPerson, WorkTool, toolError, usdOrDash } from "@/lib/work-tools";
 import { ConditionChip, ToolsArt, WhereIcon, useWhere } from "./ToolBits";
-import { ArchiveModal, ConditionModal, MoveModal, ToolFormModal } from "./ToolModals";
+import { ArchiveModal, ConditionModal, ConfirmModal, MoveModal, ToolFormModal } from "./ToolModals";
 
 // =====================================================================
 // Paso 7.6g · Ficha de la herramienta: fotos, datos, quién la tiene ahora,
 // dónde está guardada (pasillo · anaquel · casilla) y la línea de tiempo de todo lo que le pasó.
 // =====================================================================
-type Open = "edit" | "move" | "cond" | "archive" | null;
+type Open = "edit" | "move" | "cond" | "archive" | "dispute" | null;
 
-export default function ToolDetail({ companyId, tool, events, locations, team, categories }: {
-  companyId: string; tool: WorkTool; events: ToolEvent[]; locations: ToolLoc[]; team: ToolPerson[]; categories: string[];
+export default function ToolDetail({ companyId, userId, tool, events, locations, team, categories }: {
+  companyId: string; userId: string; tool: WorkTool; events: ToolEvent[]; locations: ToolLoc[]; team: ToolPerson[]; categories: string[];
 }) {
   const t = useTranslations("tools");
   const locale = useLocale();
@@ -35,6 +35,13 @@ export default function ToolDetail({ companyId, tool, events, locations, team, c
   const when = (iso: string) => new Date(iso).toLocaleString(locale, { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
   const day = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString(locale, { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
   const done = (m: string) => { setOpen(null); setToast(m); router.refresh(); };
+
+  async function confirmMine() {
+    if (!pendingEv) return;
+    const { error } = await createClient().rpc("tool_confirm", { p_event: pendingEv.id, p_ok: true, p_condition: null, p_note: "" });
+    if (error) return setToast(t(`e.${toolError(error).key}`, { hint: "" }));
+    done(t("confirmedOk"));
+  }
 
   async function restore() {
     if (!(await askConfirm({ title: t("restoreQ"), confirmLabel: t("restore") }))) return;
@@ -54,7 +61,7 @@ export default function ToolDetail({ companyId, tool, events, locations, team, c
       <PageHead back="/dashboard/inventory/tools" title={tool.name} subtitle={tool.is_active ? t("detailSub") : t("archivedSub", { reason: tool.archived_reason ?? "" })}>
         {tool.is_active ? (
           <>
-            <button type="button" onClick={() => setOpen("move")} className={`${btn} border-[#0f766e] bg-[#0f766e] text-white hover:bg-[#0c5f59] hover:text-white`}>
+            <button type="button" onClick={() => setOpen("move")} className="inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#0f766e] px-3.5 text-[14px] font-semibold text-white shadow-sm shadow-[#0f766e]/30 transition-all hover:-translate-y-0.5 hover:bg-[#0c5f59]">
               <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 8h13l-3-3M20 16H7l3 3" /></svg>{t("handOver")}
             </button>
             <button type="button" onClick={() => setOpen("cond")} className={btn} aria-label={t("changeCond")}>
@@ -89,7 +96,17 @@ export default function ToolDetail({ companyId, tool, events, locations, team, c
                 {w.sub && <p className="truncate text-[13.5px] text-slate-500">{w.sub}</p>}
               </div>
             </div>
-            {pendingEv && <p className="mt-3 rounded-lg bg-[#fff7ed] px-3 py-2 text-[13.5px] font-medium text-[#b45309]">{t("pendingDetail", { name: tool.holder_name ?? "—" })}</p>}
+            {pendingEv && pendingEv.to_user_id !== userId && <p className="mt-3 rounded-lg bg-[#fff7ed] px-3 py-2 text-[13.5px] font-medium text-[#b45309]">{t("pendingDetail", { name: tool.holder_name ?? "—" })}</p>}
+            {/* Paso 7.6g2: me la entregaron a mí → confirmo aquí mismo */}
+            {pendingEv && pendingEv.to_user_id === userId && (
+              <div className="mt-3 rounded-lg bg-[#fff7ed] px-3 py-2.5">
+                <p className="text-[13.5px] font-semibold text-[#b45309]">{t("youMustConfirm")}</p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <button type="button" onClick={confirmMine} className="h-9 whitespace-nowrap rounded-lg bg-[#0f766e] px-3.5 text-[13.5px] font-semibold text-white">{t("yesReceived")}</button>
+                  <button type="button" onClick={() => setOpen("dispute")} className="h-9 whitespace-nowrap rounded-lg border border-red-200 bg-white px-3.5 text-[13.5px] font-semibold text-red-600">{t("notAsSaid")}</button>
+                </div>
+              </div>
+            )}
             {!pendingEv && lastHand?.confirm_status === "ok" && lastHand.to_user_id === tool.holder_user_id && (
               <p className="mt-3 text-[13px] font-medium text-[#15803d]">{t("confirmedLine", { name: lastHand.confirmed_by_name ?? "", d: when(lastHand.confirmed_at ?? lastHand.created_at) })}</p>
             )}
@@ -145,6 +162,7 @@ export default function ToolDetail({ companyId, tool, events, locations, team, c
       {open === "edit" && <ToolFormModal companyId={companyId} tool={tool} locations={locations} categories={categories} onClose={() => setOpen(null)} onFail={setToast} onDone={(m) => done(m)} />}
       {open === "move" && <MoveModal companyId={companyId} tool={tool} locations={locations} team={team} onClose={() => setOpen(null)} onFail={setToast} onDone={done} />}
       {open === "cond" && <ConditionModal companyId={companyId} tool={tool} onClose={() => setOpen(null)} onFail={setToast} onDone={done} />}
+      {open === "dispute" && pendingEv && <ConfirmModal event={pendingEv} toolName={tool.name} onClose={() => setOpen(null)} onFail={setToast} onDone={done} />}
       {open === "archive" && <ArchiveModal tool={tool} onClose={() => setOpen(null)} onFail={setToast} onDone={done} />}
       <Toast text={toast} />
     </div>

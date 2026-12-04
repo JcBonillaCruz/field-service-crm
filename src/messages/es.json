@@ -10663,6 +10663,13 @@
       "ARCHIVED": "Esta herramienta está archivada.",
       "BAD_CONDITION": "Elige una condición.",
       "NO_ACCESS": "No tienes permiso para hacer esto."
-    }
+    },
+    "returnTitle": "Regresar {name}",
+    "toReturn": "Regresarla a bodega",
+    "giveBack": "Regresar",
+    "allTools": "Todas",
+    "youHave": "{n, plural, =0 {Tienes herramientas por recibir} one {Tienes # herramienta contigo} other {Tienes # herramientas contigo}}",
+    "youConfirm": "{n, plural, one {# por confirmar} other {# por confirmar}}",
+    "youMustConfirm": "Te la entregaron a ti: confirma cómo la recibiste."
   }
 }

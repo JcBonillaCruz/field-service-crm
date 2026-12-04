@@ -17,7 +17,7 @@ import { MoveModal, ToolFormModal } from "./ToolModals";
 // =====================================================================
 type Quick = "all" | "stored" | "out" | "attention" | "confirm";
 
-export default function ToolsWorkspace({ companyId, data, openNew = false }: { companyId: string; data: ToolsData; openNew?: boolean }) {
+export default function ToolsWorkspace({ companyId, userId, data, openNew = false }: { companyId: string; userId: string; data: ToolsData; openNew?: boolean }) {
   const t = useTranslations("tools");
   const locale = useLocale();
   const router = useRouter();
@@ -137,6 +137,23 @@ export default function ToolsWorkspace({ companyId, data, openNew = false }: { c
           </button>
         ))}
       </div>
+
+      {/* Paso 7.6g2: si se la entregaron a quien está viendo (dueño/manager/oficina), aquí la confirma o la regresa */}
+      {(() => {
+        const mineN = active.filter((x) => x.holder_kind === "member" && x.holder_user_id === userId).length;
+        const myPending = pending.filter((e) => e.confirm_status === "pending" && e.to_user_id === userId).length;
+        if (!mineN && !myPending) return null;
+        return (
+          <Link prefetch={false} href="/dashboard/inventory/tools?mine=1"
+            className={`mt-4 flex items-center justify-between gap-3 rounded-xl border bg-white px-4 py-3 transition-all hover:-translate-y-0.5 hover:shadow-[0_8px_24px_rgba(11,31,58,0.07)] ${myPending ? "border-[#fcdca4]" : "border-slate-200"}`}>
+            <span className="min-w-0">
+              <span className="block text-[14.5px] font-semibold text-[#0b1f3a]">{t("youHave", { n: mineN })}</span>
+              {myPending > 0 && <span className="block text-[13px] font-semibold text-[#b45309]">{t("youConfirm", { n: myPending })}</span>}
+            </span>
+            <span className="shrink-0 whitespace-nowrap rounded-lg bg-[#0f766e] px-3 py-2 text-[13.5px] font-semibold text-white">{t("myTitle")}</span>
+          </Link>
+        );
+      })()}
 
       {disputes.length > 0 && (
         <div className="mt-4 rounded-xl border border-red-100 bg-white">

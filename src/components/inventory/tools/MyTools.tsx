@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { createClient } from "@/lib/supabase/client";
@@ -15,14 +16,14 @@ import { TimelineItem } from "./ToolDetail";
 //   Confirma en qué condición recibió cada herramienta (o avisa que no llegó así),
 //   la pasa a otra persona de la app y reporta si falla. Nunca ve costos.
 // =====================================================================
-export default function MyTools({ companyId, userId, data }: { companyId: string; userId: string; data: MyToolsData }) {
+export default function MyTools({ companyId, userId, data, manager = false }: { companyId: string; userId: string; data: MyToolsData; manager?: boolean }) {
   const t = useTranslations("tools");
   const locale = useLocale();
   const router = useRouter();
   const [toast, setToast] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [dispute, setDispute] = useState<{ e: ToolEvent; name: string } | null>(null);
-  const [pass, setPass] = useState<WorkTool | null>(null);
+  const [pass, setPass] = useState<{ tool: WorkTool; to: "location" | "member" } | null>(null);
   const [report, setReport] = useState<WorkTool | null>(null);
   const [openHist, setOpenHist] = useState<string | null>(null);
   useEffect(() => { if (toast) { const tm = setTimeout(() => setToast(""), 3200); return () => clearTimeout(tm); } }, [toast]);
@@ -43,10 +44,12 @@ export default function MyTools({ companyId, userId, data }: { companyId: string
     <div className="min-h-[calc(100dvh-4rem)] w-full max-w-[100vw] overflow-x-hidden bg-[#f4f6f8] px-3 pb-24 pt-4 sm:px-4 lg:px-6 lg:pt-6">
       <div className="flex items-center gap-3">
         <ToolsArt size={38} />
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <h1 className="truncate text-[18px] font-semibold text-[#0b1f3a]">{t("myTitle")}</h1>
           <p className="text-[13px] text-slate-500">{t("mySub")}</p>
         </div>
+        {/* Dueño / manager / oficina: también tienen la lista de toda la compañía */}
+        {manager && <Link prefetch={false} href="/dashboard/inventory/tools" className="shrink-0 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 py-2 text-[13.5px] font-semibold text-[#0f766e] hover:border-[#0f766e]">{t("allTools")}</Link>}
       </div>
       {data.needsSql && <p className="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-[14px] text-amber-800 ring-1 ring-amber-200">{t("e.sql")}</p>}
 
@@ -103,10 +106,12 @@ export default function MyTools({ companyId, userId, data }: { companyId: string
                     <ConditionChip c={x.condition} small />
                   </div>
                   <div className="mt-3 flex gap-2">
-                    <button type="button" onClick={() => setPass(x)}
+                    <button type="button" onClick={() => setPass({ tool: x, to: "location" })}
+                      className="h-9 flex-1 whitespace-nowrap rounded-lg bg-[#0f766e] text-[13.5px] font-semibold text-white shadow-sm active:scale-[0.98]">{t("giveBack")}</button>
+                    <button type="button" onClick={() => setPass({ tool: x, to: "member" })}
                       className="h-9 flex-1 whitespace-nowrap rounded-lg border border-[#9ad9cd] bg-[#f4fbf9] text-[13.5px] font-semibold text-[#0f766e] active:scale-[0.98]">{t("pass")}</button>
                     <button type="button" onClick={() => setReport(x)}
-                      className="h-9 flex-1 whitespace-nowrap rounded-lg border border-slate-200 bg-white text-[13.5px] font-semibold text-slate-600 active:scale-[0.98]">{t("report")}</button>
+                      className="h-9 flex-1 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-2 text-[13.5px] font-semibold text-slate-600 active:scale-[0.98]">{t("report")}</button>
                     {hist.length > 0 && (
                       <button type="button" onClick={() => setOpenHist(openHist === x.id ? null : x.id)} aria-expanded={openHist === x.id} aria-label={t("timeline")}
                         className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500">
@@ -127,7 +132,7 @@ export default function MyTools({ companyId, userId, data }: { companyId: string
       </section>
 
       {dispute && <ConfirmModal event={dispute.e} toolName={dispute.name} onClose={() => setDispute(null)} onFail={setToast} onDone={done} />}
-      {pass && <MoveModal companyId={companyId} tool={pass} locations={[]} team={data.team} onlyMembers meId={userId} onClose={() => setPass(null)} onFail={setToast} onDone={done} />}
+      {pass && <MoveModal companyId={companyId} tool={pass.tool} locations={data.locations} team={data.team} holder meId={userId} startWith={pass.to} onClose={() => setPass(null)} onFail={setToast} onDone={done} />}
       {report && <ConditionModal companyId={companyId} tool={report} onClose={() => setReport(null)} onFail={setToast} onDone={done} />}
       <Toast text={toast} />
     </div>

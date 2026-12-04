@@ -10668,6 +10668,13 @@
       "ARCHIVED": "This tool is archived.",
       "BAD_CONDITION": "Choose a condition.",
       "NO_ACCESS": "You don't have permission to do this."
-    }
+    },
+    "returnTitle": "Return {name}",
+    "toReturn": "Return it to storage",
+    "giveBack": "Return",
+    "allTools": "All tools",
+    "youHave": "{n, plural, =0 {You have tools to receive} one {You have # tool with you} other {You have # tools with you}}",
+    "youConfirm": "{n, plural, one {# to confirm} other {# to confirm}}",
+    "youMustConfirm": "They handed it to you: confirm how you received it."
   }
 }

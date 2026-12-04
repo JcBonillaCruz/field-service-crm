@@ -288,7 +288,7 @@ export default function MyJobs({ companyId, userId, firstName = "", supplies = n
             {/* Paso 7.6g: herramientas que tiene (y las que falta confirmar) */}
             {tools != null && (
               <span className="relative block">
-                <Shortcut href="/dashboard/inventory/tools" label={t("myTools")} art={<ToolsArt size={40} />} />
+                <Shortcut href="/dashboard/inventory/tools?mine=1" label={t("myTools")} art={<ToolsArt size={40} />} />
                 {tools > 0 && <span className="absolute right-1.5 top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#e8713a] px-1 text-[11px] font-bold text-white">{tools}</span>}
               </span>
             )}

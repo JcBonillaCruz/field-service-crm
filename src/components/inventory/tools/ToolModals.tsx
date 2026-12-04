@@ -151,18 +151,18 @@ export function ToolFormModal({ companyId, tool, locations, categories, initialB
 
 // ---------------------------------------------------------------------
 // Prestar · pasar · guardar en bodega/van
-//   Oficina: las tres opciones. Colaborador (onlyMembers): solo a otra persona de la app.
+//   Oficina: las tres opciones. Quien la tiene (holder): regresarla a la bodega/van o pasarla a otra persona de la app.
 // ---------------------------------------------------------------------
 type Target = "location" | "member" | "person";
-export function MoveModal({ companyId, tool, locations, team, onlyMembers = false, meId, startWith, onClose, onDone, onFail }: {
-  companyId: string; tool: WorkTool; locations: ToolLoc[]; team: ToolPerson[]; onlyMembers?: boolean; meId?: string; startWith?: Target;
+export function MoveModal({ companyId, tool, locations, team, holder = false, meId, startWith, onClose, onDone, onFail }: {
+  companyId: string; tool: WorkTool; locations: ToolLoc[]; team: ToolPerson[]; holder?: boolean; meId?: string; startWith?: Target;
   onClose: () => void; onDone: Done; onFail: Fail;
 }) {
   const t = useTranslations("tools");
   const err = useErr();
   const condOptions = useCondOptions();
   const locOptions = useLocOptions(locations);
-  const [target, setTarget] = useState<Target>(onlyMembers ? "member" : startWith ?? (tool.holder_kind === "location" ? "member" : "location"));
+  const [target, setTarget] = useState<Target>(startWith ?? (tool.holder_kind === "location" ? "member" : "location"));
   const [loc, setLoc] = useState(tool.location_id ?? locations[0]?.id ?? "");
   const [spot, setSpot] = useState({ aisle: tool.spot_aisle ?? "", shelf: tool.spot_shelf ?? "", bin: tool.spot_bin ?? "" });
   const [user, setUser] = useState("");
@@ -172,8 +172,8 @@ export function MoveModal({ companyId, tool, locations, team, onlyMembers = fals
   const [photo, setPhoto] = useState<ToolPhoto | null>(null);
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
-  const people = useMemo(() => team.filter((p) => p.user_id !== tool.holder_user_id && p.user_id !== (onlyMembers ? meId : undefined))
-    .map((p) => ({ value: p.user_id, label: p.full_name })), [team, tool.holder_user_id, onlyMembers, meId]);
+  const people = useMemo(() => team.filter((p) => p.user_id !== tool.holder_user_id && p.user_id !== (holder ? meId : undefined))
+    .map((p) => ({ value: p.user_id, label: p.full_name })), [team, tool.holder_user_id, holder, meId]);
 
   const ready = target === "location" ? Boolean(loc) : target === "member" ? Boolean(user) : person.name.trim().length > 0;
 
@@ -192,10 +192,10 @@ export function MoveModal({ companyId, tool, locations, team, onlyMembers = fals
     onDone(target === "location" ? t("storedOk") : t("handedOk"));
   }
 
-  const tabs: Target[] = onlyMembers ? ["member"] : ["location", "member", "person"];
+  const tabs: Target[] = holder ? ["location", "member"] : ["location", "member", "person"];
   return (
-    <Modal title={onlyMembers ? t("passTitle", { name: tool.name }) : t("moveTitle", { name: tool.name })} onClose={onClose}
-      footer={<><Btn tone="ghost" onClick={onClose}>{t("cancel")}</Btn><Btn onClick={save} disabled={busy || uploading || !ready}>{busy ? t("saving") : target === "location" ? t("store") : t("handOver")}</Btn></>}>
+    <Modal title={holder ? (target === "location" ? t("returnTitle", { name: tool.name }) : t("passTitle", { name: tool.name })) : t("moveTitle", { name: tool.name })} onClose={onClose}
+      footer={<><Btn tone="ghost" onClick={onClose}>{t("cancel")}</Btn><Btn onClick={save} disabled={busy || uploading || !ready}>{busy ? t("saving") : target === "location" ? (holder ? t("giveBack") : t("store")) : t("handOver")}</Btn></>}>
       <div className="mb-4 flex items-center gap-3 rounded-xl bg-[#f7faf9] p-3 ring-1 ring-slate-100">
         <ToolThumb tool={tool} size={40} />
         <div className="min-w-0"><p className="truncate text-[14.5px] font-semibold text-[#0b1f3a]">{tool.name}</p><ConditionChip c={tool.condition} small /></div>
@@ -205,7 +205,7 @@ export function MoveModal({ companyId, tool, locations, team, onlyMembers = fals
         <>
           <p className="mb-2 text-[13px] font-semibold text-slate-600">{t("whereTo")}</p>
           <CheckCircles value={target} onChange={setTarget} options={[
-            { value: "location", label: t("toStorage"), color: "#0f766e" },
+            { value: "location", label: holder ? t("toReturn") : t("toStorage"), color: "#0f766e" },
             { value: "member", label: t("toMember"), color: "#2563eb" },
             { value: "person", label: t("toPerson"), color: "#b45309" },
           ]} />

@@ -72,13 +72,15 @@ export async function loadTool(sb: SupabaseClient, companyId: string, id: string
 }
 
 // Colaborador: lo que tiene él y las entregas que le falta confirmar (sin costos)
-export type MyTools = { tools: WorkTool[]; pending: ToolEvent[]; events: ToolEvent[]; team: ToolPerson[]; needsSql: boolean };
+export type MyTools = { tools: WorkTool[]; pending: ToolEvent[]; events: ToolEvent[]; team: ToolPerson[]; locations: ToolLoc[]; needsSql: boolean };
 export async function loadMyTools(sb: SupabaseClient, companyId: string, userId: string): Promise<MyTools> {
-  const [w, tm] = await Promise.all([
+  const [w, tm, pl] = await Promise.all([
     sb.from("work_tools").select("*").eq("company_id", companyId).eq("holder_user_id", userId).eq("is_active", true).order("name"),
     sb.rpc("tool_team", { p_company: companyId }),
+    // Paso 7.6g2: bodegas y vans para regresar la herramienta (el colaborador no lee inventory_locations)
+    sb.rpc("tool_places", { p_company: companyId }),
   ]);
-  if (w.error) return { tools: [], pending: [], events: [], team: [], needsSql: toolError(w.error).key === "sql" };
+  if (w.error) return { tools: [], pending: [], events: [], team: [], locations: [], needsSql: toolError(w.error).key === "sql" };
   const tools = ((w.data ?? []) as WorkTool[]).map((x) => ({ ...normTool(x), purchase_cost: null }));
   // La historia de lo que tiene él (para ver de dónde vino y cómo llegó)
   const ev = tools.length
@@ -86,7 +88,7 @@ export async function loadMyTools(sb: SupabaseClient, companyId: string, userId:
     : { data: [] };
   const events = (ev.data ?? []) as ToolEvent[];
   return {
-    tools, events, team: (tm.error ? [] : tm.data ?? []) as ToolPerson[], needsSql: false,
+    tools, events, team: (tm.error ? [] : tm.data ?? []) as ToolPerson[], locations: (pl.error ? [] : pl.data ?? []) as ToolLoc[], needsSql: false,
     pending: events.filter((e) => e.confirm_status === "pending" && e.to_user_id === userId),
   };
 }
