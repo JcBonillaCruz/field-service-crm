@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { SuppliesArt } from "@/components/inventory/supplies/SupplyBits";
+import { ToolsArt } from "@/components/inventory/tools/ToolBits";
 import { useFmt, useJobError } from "@/i18n/useFmt";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
@@ -34,7 +35,7 @@ const span = (min: number) => { const m = Math.max(0, Math.round(min)); return m
 
 // Inicio del técnico o colaborador: saludo, reloj del día, resumen, el próximo trabajo, la semana y su lista.
 // La lógica es la de siempre (misma consulta tech_my_visits, mismo Clock in / out); aquí solo cambia cómo se ve.
-export default function MyJobs({ companyId, userId, firstName = "", supplies = null }: { companyId: string; userId: string; firstName?: string; supplies?: number | null }) {
+export default function MyJobs({ companyId, userId, firstName = "", supplies = null, tools = null }: { companyId: string; userId: string; firstName?: string; supplies?: number | null; tools?: number | null }) {
   const [day, setDay] = useState(() => dayStart(new Date()));
   const t = useTranslations("myJobs");
   const ts = useTranslations("status");
@@ -276,12 +277,19 @@ export default function MyJobs({ companyId, userId, firstName = "", supplies = n
         {/* ===== Accesos rápidos ===== */}
         <div className="min-w-0 lg:col-start-2 lg:row-start-2">
           <p className="mb-1.5 mt-2 text-[12.5px] font-semibold text-slate-500 lg:mt-0">{t("shortcuts")}</p>
-          <div className={`grid gap-2 ${supplies != null ? "grid-cols-4" : "grid-cols-3"}`}>
+          <div className={`grid gap-2 ${["grid-cols-3", "grid-cols-4", "grid-cols-3 sm:grid-cols-5"][(supplies != null ? 1 : 0) + (tools != null ? 1 : 0)]}`}>
             {/* Paso 7.6f: la encargada de un equipo de trabajo (limpieza) recibe y regresa los suministros */}
             {supplies != null && (
               <span className="relative block">
                 <Shortcut href="/dashboard/jobs/supplies" label={t("teamSupplies")} art={<SuppliesArt size={40} />} />
                 {supplies > 0 && <span className="absolute right-1.5 top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#e8713a] px-1 text-[11px] font-bold text-white">{supplies}</span>}
+              </span>
+            )}
+            {/* Paso 7.6g: herramientas que tiene (y las que falta confirmar) */}
+            {tools != null && (
+              <span className="relative block">
+                <Shortcut href="/dashboard/inventory/tools" label={t("myTools")} art={<ToolsArt size={40} />} />
+                {tools > 0 && <span className="absolute right-1.5 top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#e8713a] px-1 text-[11px] font-bold text-white">{tools}</span>}
               </span>
             )}
             <Shortcut href="/dashboard/jobs/my-timesheet" label={t("myTimesheet")} art={<TimesheetArt size={40} />} />
