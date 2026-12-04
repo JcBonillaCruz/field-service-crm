@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Nickname from "@/components/customers/Nickname";
 import { notFound, redirect } from "next/navigation";
 import { getSession } from "@/lib/session";
 import { Address, CURRENCIES, Customer, canDeleteCustomers, canManageCustomers, phoneDisplay, phoneHref } from "@/lib/customers";
@@ -109,6 +110,7 @@ export default async function CustomerPage({
             <p className="truncate text-xs text-slate-500">
               {typeLabel}{c.customer_type === "commercial" && contact ? ` · ${contact}` : ""}
             </p>
+            {c.nickname && <Nickname text={c.nickname} className="mt-1" />}
           </div>
         </div>
         <CustomerDetailActions customerId={c.id} />

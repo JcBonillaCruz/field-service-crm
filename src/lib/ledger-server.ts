@@ -46,7 +46,7 @@ export async function loadLedger(kind: LedgerKind, sp?: { range?: string; from?:
     lead_source_id: (r.lead_source_id as string | null | undefined) ?? null,
   }));
   // Clientes (la MISMA base de datos de Customers): buscador del formulario y filtro de la lista
-  const { data: cs } = await supabase.from("customers").select("id, display_name, company_name, email, phone").eq("company_id", current.id).order("display_name").limit(5000);
+  const { data: cs } = await supabase.from("customers").select("id, display_name, nickname, company_name, email, phone").eq("company_id", current.id).order("display_name").limit(5000);
   const customers = (cs ?? []) as PayerOption[];
   // Filtrado por un cliente: resumen de rentabilidad de ese cliente en el mismo periodo
   const filterCustomer = customerId && linkReady ? customers.find((c) => c.id === customerId) ?? null : null;

@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import { formatPhone, initials, softColor } from "@/lib/types";
 import { inputClass } from "@/components/customers/ui";
 import type { PayerOption } from "@/components/expenses/ExpensesWorkspace";
+import Nickname from "@/components/customers/Nickname";
 
 // =====================================================================
 // "Received from" de Money In: busca en tus CUSTOMERS (la misma base de datos).
@@ -43,7 +44,7 @@ export default function PayerPicker({ companyId, people, customerId, name, onPic
     const q = fold(query.trim());
     if (!q) return people.slice(0, 50);
     const terms = q.split(/\s+/);
-    return people.filter((p) => { const blob = fold(`${p.display_name} ${p.company_name ?? ""} ${p.email ?? ""} ${p.phone ?? ""}`); return terms.every((w) => blob.includes(w)); }).slice(0, 50);
+    return people.filter((p) => { const blob = fold(`${p.display_name} ${p.nickname ?? ""} ${p.company_name ?? ""} ${p.email ?? ""} ${p.phone ?? ""}`); return terms.every((w) => blob.includes(w)); }).slice(0, 50);
   }, [people, query]);
   const exact = list.some((p) => fold(p.display_name) === fold(query.trim()));
 
@@ -58,7 +59,7 @@ export default function PayerPicker({ companyId, people, customerId, name, onPic
       <div className="flex items-center gap-3 rounded-lg border border-[#bfe7de] bg-[#f3fbf8] px-3 py-2 animate-[bp-fade_0.2s_ease-out]">
         <Dot name={current.display_name} seed={current.id} size={34} />
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[15px] font-semibold text-[#0b1f3a]">{current.display_name}</span>
+          <span className="flex min-w-0 items-center gap-2"><span className="truncate text-[15px] font-semibold text-[#0b1f3a]">{current.display_name}</span><Nickname text={current.nickname} className="shrink-0" /></span>
           <span className="block truncate text-[12px] text-slate-500">{[current.company_name !== current.display_name ? current.company_name : null, current.phone, current.email].filter(Boolean).join(" · ") || t("customer")}</span>
         </span>
         <span className="hidden rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold text-[#0f766e] sm:inline">{t("linked")}</span>
@@ -116,6 +117,7 @@ export default function PayerPicker({ companyId, people, customerId, name, onPic
                     <Dot name={p.display_name} seed={p.id} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[14.5px] text-[#0b1f3a]">{p.display_name}</span>
+                      {p.nickname && <Nickname text={p.nickname} className="mb-0.5" />}
                       {(p.company_name && p.company_name !== p.display_name) || p.phone || p.email ? (
                         <span className="block truncate text-[12px] text-slate-500">{[p.company_name !== p.display_name ? p.company_name : null, p.phone, p.email].filter(Boolean).join(" · ")}</span>
                       ) : null}
