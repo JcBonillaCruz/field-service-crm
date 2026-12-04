@@ -110,7 +110,7 @@ export default async function CustomerPage({
             <p className="truncate text-xs text-slate-500">
               {typeLabel}{c.customer_type === "commercial" && contact ? ` · ${contact}` : ""}
             </p>
-            {c.nickname && <Nickname text={c.nickname} className="mt-1" />}
+            <Nickname text={c.nickname} />
           </div>
         </div>
         <CustomerDetailActions customerId={c.id} />
@@ -149,7 +149,10 @@ export default async function CustomerPage({
           <div className="min-w-0 self-start overflow-hidden rounded-xl border border-slate-200 bg-white">
             <div className="bg-[#f8fafb] px-5 py-5">
               <div className="flex items-start justify-between gap-3">
-                <p className="pt-1 text-[15px] font-medium text-[#0b1f3a]">{contact || c.display_name}</p>
+                <div className="min-w-0 pt-1">
+                  <p className="text-[15px] font-medium text-[#0b1f3a]">{contact || c.display_name}</p>
+                  <Nickname text={c.nickname} className="mt-0.5" />
+                </div>
                 <PencilLink href={editHref} />
               </div>
               <div className="hidden lg:block">
@@ -184,9 +187,12 @@ export default async function CustomerPage({
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-400">
                     <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.7"><circle cx="12" cy="8" r="4" /><path d="M4 20a8 8 0 0 1 16 0" strokeLinecap="round" /></svg>
                   </span>
-                  <div className="flex min-w-0 flex-wrap items-center gap-2">
-                    <span className="truncate text-[16px] font-semibold text-[#0b1f3a]">{contact || c.display_name}</span>
-                    <span className="rounded border border-slate-300 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-slate-500">USD</span>
+                  <div className="min-w-0">
+                    <div className="flex min-w-0 flex-wrap items-center gap-2">
+                      <span className="truncate text-[16px] font-semibold text-[#0b1f3a]">{contact || c.display_name}</span>
+                      <span className="rounded border border-slate-300 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-slate-500">USD</span>
+                    </div>
+                    <Nickname text={c.nickname} />
                   </div>
                 </div>
                 <div className="mt-3 min-w-0 space-y-2 pl-1 text-[14px]">

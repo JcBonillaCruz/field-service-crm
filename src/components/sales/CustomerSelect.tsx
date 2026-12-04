@@ -68,7 +68,7 @@ export default function CustomerSelect({ id, value, customers, onChange }: { id?
                     <Initials name={c.display_name} seed={c.id} size={32} />
                     <span className="min-w-0 flex-1">
                       <span className={`block truncate text-[15px] text-[#0b1f3a] ${on ? "font-semibold" : ""}`}>{c.display_name}</span>
-                      {c.nickname && <Nickname text={c.nickname} className="mb-0.5" />}
+                      <Nickname text={c.nickname} />
                       {(c.email || (c.company_name && c.company_name !== c.display_name)) && <span className="block truncate text-[12px] text-slate-500">{[c.company_name !== c.display_name ? c.company_name : null, c.email].filter(Boolean).join(" · ")}</span>}
                     </span>
                     {on && <svg viewBox="0 0 20 20" className="h-4 w-4 shrink-0 text-[#0f766e]" fill="currentColor"><path d="M16.7 5.3a1 1 0 0 1 0 1.4l-8 8a1 1 0 0 1-1.4 0l-4-4a1 1 0 1 1 1.4-1.4L8 12.6l7.3-7.3a1 1 0 0 1 1.4 0z" /></svg>}

@@ -281,7 +281,7 @@ function MobileRow({ c, m, color }: { c: ListRow; m?: { receivable: number; cred
           <Avatar name={name} url={null} seed={c.id} size={40} color={color} />
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[15.5px] font-semibold text-[#0b1f3a]">{name}</span>
-            {c.nickname && <Nickname text={c.nickname} className="my-0.5" />}
+            <Nickname text={c.nickname} />
             <span className="block truncate text-[13.5px] text-slate-500">{c.email || t("noEmail")}</span>
           </span>
           <svg viewBox="0 0 20 20" className="h-4 w-4 shrink-0 text-slate-300" fill="currentColor"><path d="M7.3 5.3a1 1 0 0 1 1.4 0l4 4a1 1 0 0 1 0 1.4l-4 4a1 1 0 0 1-1.4-1.4L10.6 10 7.3 6.7a1 1 0 0 1 0-1.4z" /></svg>
@@ -310,9 +310,8 @@ function CompactRow({ c, active, color }: { c: ListRow; active: boolean; color?:
         <Avatar name={c.display_name} url={null} seed={c.id} size={38} color={color} />
         <span className="min-w-0 flex-1 pr-8">
           <span className={`block truncate font-medium ${active ? "text-[#0f766e]" : "text-[#0b1f3a]"}`}>{c.display_name}</span>
-          {c.nickname
-            ? <Nickname text={c.nickname} className="mt-0.5" />
-            : <span className="block truncate text-xs text-slate-500">{subtitle(c, cx.type)}</span>}
+          <span className="block truncate text-xs text-slate-500">{subtitle(c, cx.type)}</span>
+          <Nickname text={c.nickname} />
         </span>
       </Link>
       <QuickEdit id={c.id} name={c.display_name} className="right-2" compact />
@@ -333,7 +332,8 @@ function WideRow({ c, color }: { c: ListRow; color?: string }) {
           <Avatar name={c.display_name} url={null} seed={c.id} size={36} color={color} />
           <span className="min-w-0">
             <span className="block truncate font-medium text-[#0f766e]">{c.customer_type === "commercial" && person ? person : c.display_name}</span>
-            <span className="flex min-w-0 items-center gap-1.5 text-xs text-slate-500"><span className="shrink-0">{cx.type(c.customer_type)}</span><Nickname text={c.nickname} className="min-w-0" /></span>
+            <span className="block text-xs text-slate-500">{cx.type(c.customer_type)}</span>
+            <Nickname text={c.nickname} />
           </span>
         </span>
         <span className="truncate pl-12 text-sm text-slate-700 md:pl-0">{c.company_name || <span className="hidden md:inline">{dash}</span>}</span>
