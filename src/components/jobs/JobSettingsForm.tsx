@@ -17,6 +17,7 @@ import { ChecklistTemplate, JobSettings, JobTag, JobType, TECH_COLORS, TeamMembe
 
 import { useTranslations } from "next-intl";
 import CleaningPricesEditor from "@/components/jobs/CleaningPricesEditor";
+import ReportDefaultsSettings from "@/components/jobs/report/ReportDefaultsSettings";
 import { useJobsTx } from "@/i18n/useJobsTx";
 import { useJobError } from "@/i18n/useFmt";
 const card = "rounded-2xl border border-slate-200 bg-white";
@@ -83,12 +84,13 @@ export default function JobSettingsForm({ companyId, settings, types: t0, tags: 
   const [templates, setTemplates] = useState(c0);
   const [msg, setMsg] = useState<{ text: string; error?: boolean } | null>(null);
   // Secciones del menú (Precios de limpieza solo en empresas de limpieza)
-  type Sec = "prices" | "general" | "notifications" | "customers" | "hours" | "calendar" | "colors" | "types" | "tags" | "checklists";
+  type Sec = "prices" | "general" | "notifications" | "customers" | "report" | "hours" | "calendar" | "colors" | "types" | "tags" | "checklists";
   const secs: { k: Sec; d: string }[] = [
     ...(cleaning ? [{ k: "prices" as Sec, d: "M4 6.5h16M4 12h16M4 17.5h9M17 15.5v4M15 17.5h4" }] : []),
     { k: "general", d: "M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM4 12h2M18 12h2M12 4v2M12 18v2M6.3 6.3l1.4 1.4M16.3 16.3l1.4 1.4M6.3 17.7l1.4-1.4M16.3 7.7l1.4-1.4" },
     { k: "notifications", d: "M6 16.5V11a6 6 0 1 1 12 0v5.5l1.5 1.5h-15L6 16.5zM10 20.5h4" },
     { k: "customers", d: "M4 6h16v10H8l-4 3.5V6zM8 10h8M8 13h5" },
+    { k: "report", d: "M7 3h7l5 5v13H7zM14 3v5h5M9.5 14l2 2 3.5-4" },
     { k: "hours", d: "M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM12 7.5V12l3 2" },
     { k: "calendar", d: "M4.5 6.5h15v13h-15zM4.5 10.5h15M8.5 3.5v4M15.5 3.5v4" },
     { k: "colors", d: "M12 3.5c4.7 0 8.5 3.4 8.5 7.5 0 2.5-2 3.5-3.5 3.5h-1.6c-1 0-1.6 1.1-1.1 2 .8 1.5-.3 4-2.3 4-4.7 0-8.5-3.8-8.5-8.5S7.3 3.5 12 3.5zM8 10.5h.01M11 7.5h.01M15 8.5h.01" },
@@ -235,6 +237,10 @@ export default function JobSettingsForm({ companyId, settings, types: t0, tags: 
         {/* Paso 5.8: avisos al cliente (va en camino, recordatorio, reseña en Google) */}
         <CustomerNoticeSettings s={s} patch={patch} />
 
+            </>)}
+            {sec === "report" && (<>
+        {/* Paso 7.7: reporte para el cliente (lo de fábrica de la empresa) */}
+        <ReportDefaultsSettings s={s} patch={patch} cleaning={cleaning} />
             </>)}
             {sec === "hours" && (<>
         <section className={`${card} p-5`}>

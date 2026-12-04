@@ -2,7 +2,7 @@
 
 import PdfViewer from "@/components/ui/PdfViewer";
 import ServiceReportStudio from "@/components/jobs/report/ServiceReportStudio";
-import { ServiceReport, jobOfInvoice, loadServiceReport, logServiceReport, serviceReportAttachment } from "@/lib/service-report";
+import { ServiceReport, jobOfInvoice, loadServiceReport, logServiceReport, publishServiceReport, serviceReportAttachment } from "@/lib/service-report";
 import { confirmDelete, askConfirm } from "@/lib/confirm";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -120,9 +120,17 @@ export function SendEmailModal({ open, onClose, doc, companyName, actor, reminde
     if (!open || doc.kind !== "invoice" || reminder) return;
     void lang; // el reporte se vuelve a armar si cambia el idioma
     let alive = true;
-    jobOfInvoice(doc.id).then((j) => { if (alive) setJob(j); }, () => undefined);
+    jobOfInvoice(doc.id).then(async (j) => {
+      if (!alive) return;
+      setJob(j);
+      // Paso 7.7: la empresa decide si la casilla sale marcada (Ajustes de Trabajos → Reporte para el cliente)
+      if (j) {
+        const { data } = await db().from("job_settings").select("report_with_invoice").eq("company_id", doc.company_id).maybeSingle();
+        if (alive && (data as { report_with_invoice?: boolean } | null)?.report_with_invoice) setWithReport(true);
+      }
+    }, () => undefined);
     return () => { alive = false; };
-  }, [open, doc.id, doc.kind, reminder, lang]);
+  }, [open, doc.id, doc.kind, doc.company_id, reminder, lang]);
   async function getReport(): Promise<ServiceReport | null> {
     if (report) return report;
     if (!job) return null;
@@ -175,10 +183,11 @@ export function SendEmailModal({ open, onClose, doc, companyName, actor, reminde
     if ([...to, ...cc, ...bcc].some((e) => !/^\S+@\S+\.\S+$/.test(e))) return setError(t("eEmail"));
     setBusy(true); setError(""); setFallback(false);
     let extra: { filename: string; content: string }[] | undefined;
+    let sentReport: ServiceReport | null = null;
     if (withReport && job) {
       const r = await getReport();
       if (!r) { setBusy(false); return setError(t("eReport")); }
-      try { extra = [await serviceReportAttachment(r)]; } catch { setBusy(false); return setError(t("eReport")); }
+      try { extra = [await serviceReportAttachment(r)]; sentReport = r; } catch { setBusy(false); return setError(t("eReport")); }
     }
     const res = await fetch("/api/sales/send", { method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id: doc.id, to, cc, bcc, subject, body, attachPdf, fileIds, reminder, extra, lang }) });
@@ -186,7 +195,11 @@ export function SendEmailModal({ open, onClose, doc, companyName, actor, reminde
     setBusy(false);
     if (!res.ok) { setError(j.error || t("eSend")); if (j.code === "not_configured") setFallback(true); return; }
     // Paso 7.5b: el reporte mandado queda en el historial del trabajo (con lo que se eligió incluir)
-    if (extra && report) await logServiceReport(report, "sent", { invoiceId: doc.id, sentTo: to.join(", ") });
+    // Paso 7.7: además se guarda con su enlace, así el cliente también lo abre desde el enlace de la factura
+    if (extra && sentReport) {
+      try { await publishServiceReport(sentReport, { channel: "invoice", action: "sent", invoiceId: doc.id, sentTo: to.join(", ") }); }
+      catch { await logServiceReport(sentReport, "sent", { invoiceId: doc.id, sentTo: to.join(", ") }); }
+    }
     router.refresh(); onClose();
   }
   async function openMailApp() {

@@ -2214,7 +2214,8 @@
       "colors": "Colores del equipo",
       "types": "Tipos de trabajo",
       "tags": "Etiquetas",
-      "checklists": "Checklists"
+      "checklists": "Checklists",
+      "report": "Reporte para el cliente"
     }
   },
   "teamTime": {
@@ -10199,7 +10200,8 @@
       "saved": "Guardado",
       "sent": "Enviado",
       "downloaded": "Descargado",
-      "printed": "Impreso"
+      "printed": "Impreso",
+      "shared": "Compartido"
     },
     "never": "El reporte nunca lleva precios, costos ni notas de la oficina.",
     "updating": "Actualizando",
@@ -10208,7 +10210,23 @@
     "colorHint": "Usa el color de tu empresa o el de la plantilla.",
     "colorAuto": "Color de la plantilla",
     "colorMine": "Mi marca",
-    "colorCustom": "Color a la medida"
+    "colorCustom": "Color a la medida",
+    "send": "Enviar",
+    "makeDefault": "Usar como predeterminado",
+    "defaultSaved": "Guardado como predeterminado de la empresa",
+    "eDefault": "Solo el dueño o un manager puede cambiar lo predeterminado.",
+    "viewed": "Visto {when}{n, plural, =1 {} other { · # veces}}",
+    "notViewed": "Aún no lo abre",
+    "link": "Enlace",
+    "linkCopied": "Enlace copiado",
+    "ch": {
+      "email": "Correo",
+      "sms": "Mensaje",
+      "whatsapp": "WhatsApp",
+      "link": "Enlace",
+      "native": "Compartido",
+      "invoice": "Con la factura"
+    }
   },
   "deductions": {
     "title": "Descuentos",
@@ -10756,5 +10774,45 @@
       "linkTitle": "Reportes de herramientas",
       "linkSub": "Por persona, camioneta, bodega o compañía · hoja de conteo · mantenimiento"
     }
+  },
+  "srSend": {
+    "title": "Enviar el reporte",
+    "close": "Cerrar",
+    "hint": "El cliente recibe el reporte tal como se ve en la vista previa, con un enlace para verlo o descargarlo. En el historial verás cuándo lo abre.",
+    "byEmail": "Por correo",
+    "otherEmail": "Otro correo",
+    "emailPh": "cliente@correo.com",
+    "subject": "Asunto",
+    "message": "Mensaje",
+    "linkTag": "'{link}' es donde va el botón para ver el reporte.",
+    "sendEmail": "Mandar correo",
+    "byText": "Por mensaje o WhatsApp",
+    "phonePh": "Número de teléfono",
+    "text": "Mensaje de texto",
+    "share": "Otras apps",
+    "link": "Enlace",
+    "linkHint": "Quien tenga el enlace puede ver el reporte.",
+    "copy": "Copiar enlace",
+    "copied": "Copiado",
+    "open": "Abrir",
+    "eTo": "Elige o escribe al menos un correo.",
+    "eEmail": "Revisa los correos.",
+    "eSubject": "Escribe un asunto.",
+    "eSend": "No se pudo mandar el correo. Intenta de nuevo.",
+    "eLarge": "El reporte pesa mucho para mandarlo por correo. Elige menos fotos o manda el enlace.",
+    "eNoEmail": "El envío de correos aún no está listo. Mándalo por mensaje, WhatsApp o enlace.",
+    "eLink": "No se pudo crear el enlace. Intenta de nuevo.",
+    "sentEmail": "Reporte enviado a {to}",
+    "sentBy": "Reporte compartido por {how}"
+  },
+  "srDefaults": {
+    "withInvoice": "Incluir el reporte al mandar la factura",
+    "withInvoiceText": "La casilla \"Incluir el reporte de servicio\" sale marcada en las facturas que vienen de un trabajo. Puedes quitarla en cada envío.",
+    "look": "Apariencia",
+    "lookText": "Plantilla y color de cada reporte nuevo. Cada trabajo puede cambiarlo en su propio reporte.",
+    "includeText": "Lo que sale encendido en el reporte de cada trabajo. Cada sección aparece solo si el trabajo tiene esa información.",
+    "messageText": "Un mensaje fijo arriba de cada reporte.",
+    "note": "Para ver cómo se ve, abre un trabajo terminado → Reporte de servicio.",
+    "reset": "Restablecer"
   }
 }

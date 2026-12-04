@@ -274,13 +274,23 @@ export async function buildServiceReportDoc(src: ReportSource, opts: SROptions, 
 }
 
 // ---------- Para las pantallas que ya lo usaban ----------
-export type ServiceReport = { title: string; fileName: string; build: () => Promise<Uint8Array>; photos: number; photosLeftOut: number; hasForm: boolean; options: SROptions; lang: DocLang; jobId: string };
+export type ServiceReport = { title: string; fileName: string; build: () => Promise<Uint8Array>; photos: number; photosLeftOut: number; hasForm: boolean; options: SROptions; lang: DocLang; jobId: string; companyId: string };
 
-// Opciones de la última vez (historial); si no hay, las de fábrica
+// Paso 7.7: lo de fábrica de la empresa (Ajustes de Trabajos → Reporte para el cliente). Sin fotos ni notas elegidas.
+export async function companySROptions(companyId: string): Promise<SROptions> {
+  const { data } = await createClient().from("job_settings").select("report_defaults").eq("company_id", companyId).maybeSingle();
+  const d = (data as { report_defaults?: Partial<SROptions> | null } | null)?.report_defaults;
+  return d ? { ...normalizeSROptions(d), photoPaths: null, noteIds: null } : defaultSROptions();
+}
+
+// Opciones de la última vez (historial); si no hay, las de la empresa; si no, las de fábrica
 export async function lastSROptions(jobId: string): Promise<SROptions> {
-  const { data } = await createClient().from("job_service_reports").select("options, template").eq("job_id", jobId).order("created_at", { ascending: false }).limit(1);
+  const sb = createClient();
+  const { data } = await sb.from("job_service_reports").select("options, template").eq("job_id", jobId).order("created_at", { ascending: false }).limit(1);
   const row = (data ?? [])[0] as { options?: Partial<SROptions>; template?: SRTemplate } | undefined;
-  return row ? normalizeSROptions({ ...row.options, template: row.template ?? row.options?.template }) : defaultSROptions();
+  if (row) return normalizeSROptions({ ...row.options, template: row.template ?? row.options?.template });
+  const { data: j } = await sb.from("jobs").select("company_id").eq("id", jobId).maybeSingle();
+  return j?.company_id ? companySROptions(j.company_id as string) : defaultSROptions();
 }
 
 export async function makeServiceReport(src: ReportSource, opts: SROptions, lang: DocLang): Promise<ServiceReport> {
@@ -290,7 +300,7 @@ export async function makeServiceReport(src: ReportSource, opts: SROptions, lang
   const n = shown && shown.kind === "photos" ? shown.items.length : 0;
   let bytes: Uint8Array | null = null;
   return { title: doc.title, fileName: doc.fileName, photos: n, photosLeftOut: opts.show.photos ? Math.max(0, total - n) : total, hasForm: (src.raw.forms ?? []).length > 0,
-    options: opts, lang, jobId: src.raw.job.id, build: async () => (bytes ??= await buildServiceReportPdf(doc)) };
+    options: opts, lang, jobId: src.raw.job.id, companyId: src.raw.job.company_id, build: async () => (bytes ??= await buildServiceReportPdf(doc)) };
 }
 
 export async function loadServiceReport(jobId: string, _companyName: string, langIn?: DocLang, optsIn?: SROptions): Promise<ServiceReport | { error: string }> {
@@ -310,4 +320,28 @@ export async function serviceReportAttachment(report: ServiceReport): Promise<{ 
   let bin = "";
   for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...Array.from(bytes.subarray(i, i + 0x8000)));
   return { filename: report.fileName, content: btoa(bin) };
+}
+
+// ---------- Paso 7.7 · Enlace público del reporte (/report/<token>) ----------
+export const reportUrl = (token: string, origin = typeof window !== "undefined" ? window.location.origin : "") => `${origin}/report/${token}`;
+
+// Sube el PDF a la carpeta privada y crea el renglón del historial con su enlace. Regresa el token.
+export async function publishServiceReport(report: ServiceReport, o: { channel: "email" | "sms" | "whatsapp" | "link" | "native" | "invoice"; action?: "shared" | "sent"; invoiceId?: string; sentTo?: string }): Promise<string> {
+  const sb = createClient();
+  const bytes = await report.build();
+  const path = `${report.companyId}/${report.jobId}/${crypto.randomUUID()}.pdf`;
+  const up = await sb.storage.from("service-reports").upload(path, new Blob([bytes as BlobPart], { type: "application/pdf" }), { contentType: "application/pdf", upsert: false });
+  if (up.error) throw new Error(up.error.message);
+  const { data, error } = await sb.rpc("service_report_publish", { p_job: report.jobId, p_path: path, p_template: report.options.template, p_lang: report.lang,
+    p_options: report.options, p_channel: o.channel, p_invoice: o.invoiceId ?? null, p_sent_to: o.sentTo ?? null, p_action: o.action ?? "shared" });
+  if (error || !data) { await sb.storage.from("service-reports").remove([path]); throw new Error(error?.message ?? "publish"); }
+  return data as string;
+}
+
+// Texto para mandarlo por mensaje o WhatsApp, en el idioma del reporte
+export function reportTextMessage(lang: DocLang, v: { customer: string; company: string; number: string; url: string }) {
+  const first = v.customer.split(/\s+/)[0] || v.customer;
+  return lang === "es"
+    ? `Hola ${first}, aquí está el reporte de su servicio (${v.number}) de ${v.company}: ${v.url}`
+    : `Hi ${first}, here is your service report (${v.number}) from ${v.company}: ${v.url}`;
 }

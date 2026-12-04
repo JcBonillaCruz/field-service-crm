@@ -11,6 +11,8 @@ import {
   loadReportSource, logServiceReport, makeServiceReport, normalizeSROptions,
 } from "@/lib/service-report";
 import PdfPages from "@/components/ui/PdfPages";
+import ReportSendPanel from "@/components/jobs/report/ReportSendPanel";
+import { reportUrl } from "@/lib/service-report";
 import { useSwipe } from "@/components/ui/useSwipe";
 
 // =====================================================================
@@ -19,14 +21,15 @@ import { useSwipe } from "@/components/ui/useSwipe";
 // mensaje propio) y lo ve al momento como hojas de papel. Lo guardado queda en el historial del trabajo y es
 // lo que se usa la próxima vez (también al mandarlo con la factura). Nunca lleva precios ni notas de oficina.
 // =====================================================================
-type Hist = { id: string; action: "saved" | "sent" | "downloaded" | "printed"; template: SRTemplate; lang: DocLang; options: Partial<SROptions>; sent_to: string | null; created_by_name: string | null; created_at: string };
+type Hist = { id: string; action: "saved" | "sent" | "downloaded" | "printed" | "shared"; template: SRTemplate; lang: DocLang; options: Partial<SROptions>; sent_to: string | null; created_by_name: string | null; created_at: string;
+  share_token?: string | null; channel?: string | null; viewed_at?: string | null; view_count?: number }; // Paso 7.7
 
 const Icon = ({ d, className = "h-4 w-4" }: { d: string; className?: string }) => (
   <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
 );
 const I = {
   down: "M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19h14", print: "M7 8V4h10v4M7 17H5.5A1.5 1.5 0 0 1 4 15.5v-5A1.5 1.5 0 0 1 5.5 9h13a1.5 1.5 0 0 1 1.5 1.5v5a1.5 1.5 0 0 1-1.5 1.5H17M7 14h10v6H7z",
-  x: "M6 6l12 12M18 6 6 18", check: "m5 12.5 4.5 4.5L19 7", save: "M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6",
+  x: "M6 6l12 12M18 6 6 18", send: "M4 12 20 4l-4 16-4-6.5zM12 13.5 20 4", check: "m5 12.5 4.5 4.5L19 7", save: "M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6",
 };
 
 // Mini dibujo de cada plantilla (con el color de marca si se eligió)
@@ -85,12 +88,13 @@ export default function ServiceReportStudio({ jobId, onClose, mode = "view", ini
   const [tab, setTab] = useState<"options" | "preview">("options");
   const [toast, setToast] = useState("");
   const [busy, setBusy] = useState("");
+  const [sending, setSending] = useState(false); // Paso 7.7: mandar el reporte solo
   const printFrame = useRef<HTMLIFrameElement | null>(null);
   const swipe = useSwipe(() => setTab("options"), () => setTab("preview"));
   const flash = (m: string) => { setToast(m); setTimeout(() => setToast((x) => (x === m ? "" : x)), 2600); };
 
   const loadHist = useCallback(async () => {
-    const { data } = await createClient().from("job_service_reports").select("id, action, template, lang, options, sent_to, created_by_name, created_at")
+    const { data } = await createClient().from("job_service_reports").select("id, action, template, lang, options, sent_to, created_by_name, created_at, share_token, channel, viewed_at, view_count")
       .eq("job_id", jobId).order("created_at", { ascending: false }).limit(30);
     setHist((data ?? []) as Hist[]);
   }, [jobId]);
@@ -182,6 +186,15 @@ export default function ServiceReportStudio({ jobId, onClose, mode = "view", ini
     onUse?.(report);
   }
   void invoiceId;
+  // Paso 7.7: lo elegido aquí (plantilla, color, qué incluir y el mensaje) queda como lo de fábrica de la empresa
+  async function makeDefault() {
+    if (!src) return;
+    setBusy("default");
+    const { template, brand, show, message } = opts;
+    const { error } = await createClient().from("job_settings").update({ report_defaults: { template, brand, show, message }, updated_at: new Date().toISOString() }).eq("company_id", src.raw.job.company_id).select("company_id").single();
+    setBusy("");
+    flash(error ? t("eDefault") : t("defaultSaved"));
+  }
 
   const rv = src?.clean.review;
   const avail = src ? {
@@ -348,8 +361,15 @@ export default function ServiceReportStudio({ jobId, onClose, mode = "view", ini
                 <span className={`h-2 w-2 shrink-0 rounded-full ${h.action === "sent" ? "bg-[#0f766e]" : h.action === "saved" ? "bg-[#e8713a]" : "bg-slate-300"}`} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[13px] font-medium text-[#0b1f3a]">{t(`act.${h.action}`)} · {t(`tpl.${h.template}`)} · {h.lang.toUpperCase()}</span>
-                  <span className="block truncate text-[11.5px] text-slate-400">{[h.created_by_name, new Date(h.created_at).toLocaleString(lang === "es" ? "es-US" : "en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }), h.sent_to].filter(Boolean).join(" · ")}</span>
+                  <span className="block truncate text-[11.5px] text-slate-400">{[h.created_by_name, new Date(h.created_at).toLocaleString(lang === "es" ? "es-US" : "en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }), h.channel && h.channel !== "invoice" ? t(`ch.${h.channel}` as never) : null, h.sent_to].filter(Boolean).join(" · ")}</span>
+                  {h.share_token && (h.viewed_at
+                    ? <span className="mt-0.5 inline-flex items-center gap-1 rounded-full bg-[#e9f7f4] px-2 py-0.5 text-[11px] font-semibold text-[#0f766e]"><Icon d={I.check} className="h-3 w-3" />{t("viewed", { when: new Date(h.viewed_at).toLocaleString(lang === "es" ? "es-US" : "en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }), n: h.view_count ?? 1 })}</span>
+                    : <span className="mt-0.5 inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-500">{t("notViewed")}</span>)}
                 </span>
+                {h.share_token && (
+                  <button type="button" onClick={async () => { try { await navigator.clipboard.writeText(reportUrl(h.share_token!)); flash(t("linkCopied")); } catch { /* sin permiso */ } }}
+                    className="shrink-0 rounded-lg px-2 py-1 text-[12.5px] font-semibold text-slate-500 hover:bg-slate-100">{t("link")}</button>
+                )}
                 <button type="button" onClick={() => { setOpts(normalizeSROptions({ ...h.options, template: h.template })); setLang(h.lang); flash(t("loaded")); }}
                   className="shrink-0 rounded-lg px-2 py-1 text-[12.5px] font-semibold text-[#0f766e] hover:bg-[#e9f7f4]">{t("useThis")}</button>
               </li>
@@ -357,6 +377,10 @@ export default function ServiceReportStudio({ jobId, onClose, mode = "view", ini
           </ul>
         )}
       </section>
+      {mode === "view" && (
+        <button type="button" onClick={makeDefault} disabled={busy === "default"} className="w-full rounded-xl border border-dashed border-slate-300 bg-white px-3 py-2.5 text-[13px] font-semibold text-[#0f766e] hover:border-[#0f766e] disabled:opacity-50">
+          {t("makeDefault")}</button>
+      )}
       <p className="px-1 pb-2 text-[11.5px] text-slate-400">{t("never")}</p>
     </div>
   );
@@ -389,7 +413,10 @@ export default function ServiceReportStudio({ jobId, onClose, mode = "view", ini
           <button type="button" onClick={print} disabled={!bytes} aria-label={t("print")} className={`${btn} border border-slate-200 bg-white text-slate-700 hover:bg-slate-50`}><Icon d={I.print} /><span className="hidden md:inline">{t("print")}</span></button>
           {mode === "send"
             ? <button type="button" onClick={use} disabled={!report || building} className={`${btn} bg-[#0f766e] text-white hover:bg-[#0d6560]`}><Icon d={I.check} />{t("use")}</button>
-            : <button type="button" onClick={save} disabled={!report || busy === "save"} className={`${btn} bg-[#0f766e] text-white hover:bg-[#0d6560]`}><Icon d={I.save} />{t("save")}</button>}
+            : <>
+              <button type="button" onClick={save} disabled={!report || busy === "save"} aria-label={t("save")} className={`${btn} border border-slate-200 bg-white text-slate-700 hover:bg-slate-50`}><Icon d={I.save} /><span className="hidden md:inline">{t("save")}</span></button>
+              <button type="button" onClick={() => setSending(true)} disabled={!report || building} className={`${btn} bg-[#0f766e] text-white hover:bg-[#0d6560]`}><Icon d={I.send} />{t("send")}</button>
+            </>}
           <button type="button" onClick={onClose} aria-label={t("close")} className="group flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-[#fff1f2] hover:text-[#e11d48]">
             <Icon d={I.x} className="h-5 w-5 transition-transform duration-200 group-hover:rotate-90" /></button>
         </div>
@@ -412,7 +439,11 @@ export default function ServiceReportStudio({ jobId, onClose, mode = "view", ini
             <main className={`min-h-0 flex-1 overflow-y-auto bg-[#e9edf2] p-3 lg:block lg:p-8 ${tab === "preview" ? "block" : "hidden"}`}>{preview}</main>
           </div>
         </>}
-        {toast && <div className="pointer-events-none fixed bottom-6 left-1/2 z-[97] -translate-x-1/2 rounded-full bg-[#0b1f3a] px-4 py-2 text-[13px] font-medium text-white shadow-lg">{toast}</div>}
+        {sending && report && job && (
+          <ReportSendPanel report={report} jobId={jobId} customer={job.customer_name} company={src?.companyName ?? ""} number={job.number} lang={lang}
+            onClose={() => setSending(false)} onDone={(m) => { setSending(false); flash(m); loadHist(); }} />
+        )}
+        {toast && <div className="pointer-events-none fixed bottom-6 left-1/2 z-[99] -translate-x-1/2 rounded-full bg-[#0b1f3a] px-4 py-2 text-[13px] font-medium text-white shadow-lg">{toast}</div>}
       </div>
     </div>
   );

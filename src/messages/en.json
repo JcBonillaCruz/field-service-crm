@@ -2219,7 +2219,8 @@
       "colors": "Team colors",
       "types": "Job types",
       "tags": "Tags",
-      "checklists": "Checklists"
+      "checklists": "Checklists",
+      "report": "Customer report"
     }
   },
   "teamTime": {
@@ -10204,7 +10205,8 @@
       "saved": "Saved",
       "sent": "Sent",
       "downloaded": "Downloaded",
-      "printed": "Printed"
+      "printed": "Printed",
+      "shared": "Shared"
     },
     "never": "The report never includes prices, costs or office notes.",
     "updating": "Updating",
@@ -10213,7 +10215,23 @@
     "colorHint": "Use your company color or the template's.",
     "colorAuto": "Template color",
     "colorMine": "My brand",
-    "colorCustom": "Custom color"
+    "colorCustom": "Custom color",
+    "send": "Send",
+    "makeDefault": "Use as company default",
+    "defaultSaved": "Saved as the company default",
+    "eDefault": "Only the owner or a manager can change the company default.",
+    "viewed": "Viewed {when}{n, plural, =1 {} other { · # times}}",
+    "notViewed": "Not opened yet",
+    "link": "Link",
+    "linkCopied": "Link copied",
+    "ch": {
+      "email": "Email",
+      "sms": "Text",
+      "whatsapp": "WhatsApp",
+      "link": "Link",
+      "native": "Shared",
+      "invoice": "With invoice"
+    }
   },
   "deductions": {
     "title": "Deductions",
@@ -10761,5 +10779,45 @@
       "linkTitle": "Tool reports",
       "linkSub": "By person, van, warehouse or company · count sheet · maintenance"
     }
+  },
+  "srSend": {
+    "title": "Send the report",
+    "close": "Close",
+    "hint": "The customer gets the report exactly as it looks in the preview, with a link to view or download it. You'll see in the history when they open it.",
+    "byEmail": "By email",
+    "otherEmail": "Another email",
+    "emailPh": "customer@email.com",
+    "subject": "Subject",
+    "message": "Message",
+    "linkTag": "'{link}' is where the button to view the report goes.",
+    "sendEmail": "Send email",
+    "byText": "By text or WhatsApp",
+    "phonePh": "Phone number",
+    "text": "Text message",
+    "share": "Other apps",
+    "link": "Link",
+    "linkHint": "Anyone with the link can view the report.",
+    "copy": "Copy link",
+    "copied": "Copied",
+    "open": "Open",
+    "eTo": "Choose or type at least one email.",
+    "eEmail": "Check the email addresses.",
+    "eSubject": "Enter a subject.",
+    "eSend": "The email couldn't be sent. Try again.",
+    "eLarge": "The report is too large to email. Choose fewer photos or send the link.",
+    "eNoEmail": "Email sending isn't set up yet. Send it by text, WhatsApp or link.",
+    "eLink": "The link couldn't be created. Try again.",
+    "sentEmail": "Report emailed to {to}",
+    "sentBy": "Report shared by {how}"
+  },
+  "srDefaults": {
+    "withInvoice": "Include the report when emailing the invoice",
+    "withInvoiceText": "The \"Include the service report\" box starts checked on invoices that came from a job. You can uncheck it on each send.",
+    "look": "Look",
+    "lookText": "Template and color for every new report. Each job can change it in its own report.",
+    "includeText": "What starts turned on in every job's report. Sections only show when the job has that information.",
+    "messageText": "A fixed message at the top of every report.",
+    "note": "To see how it looks, open a finished job → Service report.",
+    "reset": "Reset"
   }
 }

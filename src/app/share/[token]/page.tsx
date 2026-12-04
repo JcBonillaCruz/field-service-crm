@@ -45,6 +45,8 @@ export default async function SharePage({ params, searchParams }: { params: { to
   };
   const canRespond = doc.kind === "quote" && prefs.quote_settings.allow_customer_respond !== false && ["draft", "sent", "viewed"].includes(doc.status) && status.key !== "expired";
   const company = p.company?.name ?? "";
+  // Paso 7.7: si con esta factura se mandó el reporte de servicio, el cliente lo abre desde aquí
+  const reportTok = doc.kind === "invoice" ? ((await supabase.rpc("public_report_of_doc", { tok: params.token })).data as string | null) : null;
   return (
     <main lang={lang} className="min-h-screen bg-[#eef1f4] print:bg-white">
       <div className="border-b border-slate-200 bg-white print:hidden">
@@ -59,7 +61,15 @@ export default async function SharePage({ params, searchParams }: { params: { to
               {doc.kind === "invoice" && doc.due_date && <span className="ml-2 text-sm font-normal text-slate-500">{L.share.due(docDate(doc.due_date, lang))}</span>}
             </p>
           </div>
-          <ShareActions token={params.token} canRespond={canRespond} defaultName={doc.customer_name} lang={lang} />
+          <div className="flex flex-wrap items-center gap-2">
+            {reportTok && (
+              <a href={`/report/${reportTok}`} className="inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3.5 text-sm font-semibold text-[#0f766e] transition-all hover:-translate-y-0.5 hover:border-[#0f766e]">
+                <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7 3h7l5 5v13H7zM14 3v5h5M9.5 14l2 2 3.5-4" /></svg>
+                {lang === "es" ? "Reporte de servicio" : "Service report"}
+              </a>
+            )}
+            <ShareActions token={params.token} canRespond={canRespond} defaultName={doc.customer_name} lang={lang} />
+          </div>
         </div>
       </div>
       <div className="px-2 py-6 sm:px-6 print:p-0">
