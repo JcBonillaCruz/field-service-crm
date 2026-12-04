@@ -17,6 +17,8 @@ import PdfViewer from "@/components/ui/PdfViewer";
 import type { PdfDoc } from "@/lib/report-pdf";
 import { Chevron, ExportIcon, Kpi, PeriodBar, PrintIcon, card, ghostBtn, tealBtn } from "@/components/finances/FinBits";
 import DeductionsBox from "@/components/finances/DeductionsBox";
+import SupplyChargesBox from "@/components/finances/SupplyChargesBox";
+import type { SupplyCharge } from "@/lib/crew-supplies";
 import { DeductionMap, dedTotal } from "@/lib/deductions";
 
 const COLS = "lg:grid-cols-[minmax(0,2.1fr)_minmax(0,1.2fr)_minmax(0,0.8fr)_minmax(0,0.7fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.5fr)_1.25rem]";
@@ -43,9 +45,10 @@ function usePayTx() {
 
 // Finances → Payroll (Paso 5.10c): una fila por persona con lo que ganó en el periodo y lo que ya se le pagó.
 // "Mark as paid" guarda el pago y crea solo el gasto en Expenses. Dueño y manager.
-export default function PayrollWorkspace({ companyId, range, today, payroll, needsSql, error, timeReady, companyName = "", preparedBy = "", deductions: initialDed = {}, basePath = "/dashboard/payroll", embedded = false }: {
+export default function PayrollWorkspace({ companyId, range, today, payroll, needsSql, error, timeReady, companyName = "", preparedBy = "", deductions: initialDed = {}, charges = {}, basePath = "/dashboard/payroll", embedded = false }: {
   companyName?: string; preparedBy?: string; companyId: string; isOwner: boolean; range: FinRange; today: string; payroll: Payroll | null; needsSql: boolean; error: string; timeReady: boolean;
   deductions?: DeductionMap; // Paso 7.6b: descuentos de cada empleado
+  charges?: Record<string, SupplyCharge[]>; // Paso 7.6: daños de suministros que se descuentan del pago
   basePath?: string;         // Paso 7.6b: también vive dentro de Trabajos → Hojas de tiempo (pestaña Pagos)
   embedded?: boolean;
 }) {
@@ -61,7 +64,11 @@ export default function PayrollWorkspace({ companyId, range, today, payroll, nee
   const [fail, setFail] = useState("");
 
   const [ded, setDed] = useState<DeductionMap>(initialDed);
-  const netOf = (r: PayRow) => (r.workerType === "employee" ? dedTotal(ded[r.user_id], r.calculated) : { total: 0, net: r.calculated });
+  const netOf = (r: PayRow) => {
+    const base = r.workerType === "employee" ? dedTotal(ded[r.user_id], r.calculated) : { total: 0, net: r.calculated };
+    const ch = Math.round((charges[r.user_id] ?? []).reduce((a, c) => a + c.amount, 0) * 100) / 100;
+    return ch ? { total: Math.round((base.total + ch) * 100) / 100, net: Math.max(0, Math.round((base.net - ch) * 100) / 100) } : base;
+  };
   const go = (p: FinPeriod, d: string) => start(() => router.push(`${basePath}${basePath.includes("?") ? "&" : "?"}p=${p}&d=${d}`));
   const refresh = (msg: string) => { setPay(null); setNote(msg); setFail(""); start(() => router.refresh()); };
   useEffect(() => { if (!note) return; const t = setTimeout(() => setNote(""), 4000); return () => clearTimeout(t); }, [note]);
@@ -170,6 +177,8 @@ export default function PayrollWorkspace({ companyId, range, today, payroll, nee
             ) : r.workerType === "subcontractor" ? (
               <p className="mt-3 rounded-lg bg-white px-3 py-2 text-[12.5px] text-slate-500 ring-1 ring-slate-200">{tt("subNoDed")}</p>
             ) : null}
+
+            {(charges[r.user_id] ?? []).length > 0 && <SupplyChargesBox list={charges[r.user_id]} money={money} />}
 
             {r.payments.length > 0 && (
               <div className="mt-3 rounded-xl border border-slate-200 bg-white">

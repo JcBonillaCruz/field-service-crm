@@ -27,7 +27,7 @@ export default async function TimesheetsPage({ searchParams }: { searchParams?: 
       <>
         <TimeTabs tab="pay" canPay />
         <PayrollWorkspace companyId={current.id} isOwner={current.role === "owner"} range={range} today={ctx.today} payroll={r.payroll} needsSql={r.needsSql} error={r.error}
-          timeReady={r.timeReady} companyName={current.name} preparedBy={user.fullName || user.email || ""} deductions={r.deductions} basePath="/dashboard/jobs/timesheets?tab=pay" embedded />
+          timeReady={r.timeReady} companyName={current.name} preparedBy={user.fullName || user.email || ""} deductions={r.deductions} charges={r.charges} basePath="/dashboard/jobs/timesheets?tab=pay" embedded />
       </>
     );
   }

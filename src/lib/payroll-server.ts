@@ -8,6 +8,7 @@ import type { TimeEntry } from "@/lib/timesheets";
 import { FinPeriod, addDaysIso, dayKeyIn, safeTz, tzMidnight } from "@/lib/finance-period";
 import { CrewPayEntry, Payroll, PayrollData, buildPayroll, needsPayrollSql, payrollError } from "@/lib/payroll";
 import type { Deduction, DeductionMap } from "@/lib/deductions";
+import { SupplyCharge, loadSupplyCharges } from "@/lib/crew-supplies";
 
 // Dinero de toda la compañía (Payroll, Finances → Reports): dueño y manager
 export const canSeeCompanyMoney = (role: string | null | undefined) => role === "owner" || role === "manager";
@@ -40,11 +41,11 @@ async function loadEntries(supabase: SupabaseClient, companyId: string, fromIso:
   return { entries: list, ok: true };
 }
 
-export type PayrollLoad = { payroll: Payroll | null; team: TeamMember[]; raw: RawReport | null; needsSql: boolean; error: string; timeReady: boolean; deductions: DeductionMap };
+export type PayrollLoad = { payroll: Payroll | null; team: TeamMember[]; raw: RawReport | null; needsSql: boolean; error: string; timeReady: boolean; deductions: DeductionMap; charges: Record<string, SupplyCharge[]> };
 
 export async function loadPayroll(supabase: SupabaseClient, companyId: string, range: { from: string; to: string; period: FinPeriod }, tz: string, weekStartsOn: number): Promise<PayrollLoad> {
   const fromIso = tzMidnight(range.from, tz).toISOString(), toIso = tzMidnight(addDaysIso(range.to, 1), tz).toISOString();
-  const [data, team, time, rep, crew, ded] = await Promise.all([
+  const [data, team, time, rep, crew, ded, charges] = await Promise.all([
     supabase.rpc("payroll_data", { p_company: companyId, p_from: range.from, p_to: range.to }),
     supabase.rpc("job_team", { p_company: companyId }),
     loadEntries(supabase, companyId, fromIso, toIso),
@@ -53,6 +54,8 @@ export async function loadPayroll(supabase: SupabaseClient, companyId: string, r
     supabase.rpc("crew_payroll", { p_company: companyId, p_from: range.from, p_to: range.to }).then((r) => r, () => ({ data: null, error: true })),
     // Paso 7.6b: descuentos de cada empleado (sin el SQL, ninguno)
     supabase.from("member_deductions").select("user_id, name, kind, amount, position").eq("company_id", companyId).order("position").then((r) => r, () => ({ data: null, error: true })),
+    // Paso 7.6: daños de suministros que se descuentan del pago (sin el SQL, ninguno)
+    loadSupplyCharges(supabase, companyId, range.from, range.to).catch(() => ({} as Record<string, SupplyCharge[]>)),
   ]);
   const deductions: DeductionMap = {};
   for (const d of ((ded.error ? [] : ded.data) ?? []) as (Deduction & { user_id: string })[]) (deductions[d.user_id] ??= []).push({ name: d.name, kind: d.kind, amount: Number(d.amount) || 0 });
@@ -61,12 +64,12 @@ export async function loadPayroll(supabase: SupabaseClient, companyId: string, r
   const raw0 = rep.error ? null : (rep.data as RawReport);
   const typePay = raw0 ? await loadTypePay(supabase, companyId, (raw0.jobs ?? []).filter((j) => j.is_done).map((j) => j.job_id)).catch(() => null) : null;
   const raw = raw0 ? applyTypePay(raw0, typePay) : null;
-  if (data.error) return { payroll: null, team: members, raw, needsSql: needsPayrollSql(data.error), error: payrollError(data.error), timeReady: time.ok, deductions };
+  if (data.error) return { payroll: null, team: members, raw, needsSql: needsPayrollSql(data.error), error: payrollError(data.error), timeReady: time.ok, deductions, charges };
   const d = (data.data ?? { rates: [], payments: [] }) as PayrollData;
   const payroll = buildPayroll({
     team: members, rates: d.rates ?? [], payments: d.payments ?? [], entries: time.entries, raw,
     from: range.from, to: range.to, period: range.period, weekStartsOn, dayKey: dayKeyIn(tz), now: Date.now(), typePay,
     crew: crew.error ? [] : ((crew.data ?? []) as CrewPayEntry[]),
   });
-  return { payroll, team: members, raw, needsSql: false, error: "", timeReady: time.ok, deductions };
+  return { payroll, team: members, raw, needsSql: false, error: "", timeReady: time.ok, deductions, charges };
 }
