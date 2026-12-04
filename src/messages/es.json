@@ -542,7 +542,8 @@
       "normal": "Normal",
       "high": "Alta",
       "urgent": "Urgente"
-    }
+    },
+    "teamSupplies": "Suministros"
   },
   "eta": {
     "less": "Menos tiempo",
@@ -10454,6 +10455,26 @@
       "REOPEN_DECIDED": "No se puede corregir: ya se decidió un daño de ese día.",
       "BAD_QTY": "Revisa la cantidad.",
       "NO_ACCESS": "No tienes permiso para hacer esto."
-    }
+    },
+    "ackWaiting": "Falta que la encargada confirme",
+    "ackOk": "Confirmado {time} · {name}",
+    "ackBad": "{name} dice que no está completo: {note}",
+    "byLead": "lo hizo la encargada",
+    "leadTitle": "Suministros de mi equipo",
+    "leadSub": "Confirma lo que te entregaron y regrésalo en la tarde.",
+    "notLead": "Solo la encargada de un equipo de trabajo ve esta pantalla.",
+    "notHandedYet": "La oficina todavía no te ha entregado los suministros de hoy.",
+    "yourKit": "Lo que se lleva normalmente",
+    "lateReturn": "Todavía no se ha regresado",
+    "ackYes": "Sí, lo recibí",
+    "ackNo": "No está completo",
+    "ackNoPh": "¿Qué falta o qué está mal?",
+    "ackSend": "Avisar a la oficina",
+    "ackBadMine": "Avisaste: {note}",
+    "ackNowOk": "Ya está bien, lo recibí",
+    "returnBtn": "Regresar suministros",
+    "leadIssues": "Hubo daños o faltantes; la oficina decide.",
+    "ackSaved": "Listo, confirmado",
+    "ackSentBad": "La oficina ya sabe que no está completo"
   }
 }

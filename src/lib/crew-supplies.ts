@@ -20,7 +20,10 @@ export type SupplyLine = {
 export type SupplyDay = {
   id: string; crew_id: string; day: string; status: "out" | "closed"; out_note: string | null; in_note: string | null;
   out_by_name: string | null; out_at: string | null; in_by_name: string | null; in_at: string | null; lines: SupplyLine[];
+  // Paso 7.6f: la encargada confirma lo que recibió y puede hacer el regreso ella misma
+  ack_ok?: boolean | null; ack_note?: string | null; ack_by_name?: string | null; ack_at?: string | null; in_by_lead?: boolean;
 };
+export type LeadView = { crew: SupplyCrew; days: SupplyDay[] }[];
 export type Decision = "pending" | "replace" | "deduct" | "absorb";
 export type Incident = {
   id: string; day_id: string | null; crew_id: string | null; supply_id: string | null; supply_name: string; kind: "damaged" | "missing";
@@ -93,4 +96,29 @@ export function supplyError(e: { message?: string; code?: string; hint?: string 
   for (const k of ["NOT_ENOUGH", "BAD_SUM", "DAY_CLOSED", "REASON_REQUIRED", "NAME_REQUIRED", "PERSON_REQUIRED", "ALREADY_DECIDED", "REOPEN_DECIDED", "BAD_QTY", "NO_ACCESS"])
     if (m.includes(k)) return { key: k, hint };
   return { key: "save", hint };
+}
+
+// Paso 7.6f: lo que ve la encargada (sus equipos, la hoja de hoy y días anteriores sin regresar). Sin costos.
+export async function loadLeadSupplies(sb: SupabaseClient, companyId: string, today: string): Promise<{ view: LeadView; supplies: Supply[]; needsSql: boolean }> {
+  const [v, s] = await Promise.all([
+    sb.rpc("crew_supply_lead_view", { p_company: companyId, p_day: today }),
+    sb.rpc("crew_supply_lead_supplies", { p_company: companyId }),
+  ]);
+  if (v.error || s.error) return { view: [], supplies: [], needsSql: Boolean(supplyError(v.error ?? s.error).key === "sql") };
+  type Raw = { crew: { id: string; name: string; color: string; lead_id: string | null; supply_kit: unknown; members: { key: string; name: string }[] }; days: SupplyDay[] };
+  const view = ((v.data ?? []) as Raw[]).map((x) => ({
+    crew: {
+      id: x.crew.id, name: x.crew.name, color: x.crew.color, lead_id: x.crew.lead_id, members: x.crew.members ?? [],
+      supply_kit: (Array.isArray(x.crew.supply_kit) ? x.crew.supply_kit : []).map((k: { supply_id: string; qty: unknown }) => ({ supply_id: k.supply_id, qty: n(k.qty) })),
+    },
+    days: (x.days ?? []).map((d) => ({ ...d, lines: (d.lines ?? []).map((l) => ({ ...l, qty_out: n(l.qty_out) })) })),
+  }));
+  return { view, supplies: (s.data ?? []) as Supply[], needsSql: false };
+}
+
+// Paso 7.6f: ¿cuántas hojas le esperan a la encargada? (para el atajo en Mis trabajos). null = no es encargada.
+export async function leadSuppliesBadge(sb: SupabaseClient, companyId: string, today: string): Promise<number | null> {
+  const { data, error } = await sb.rpc("crew_supply_lead_view", { p_company: companyId, p_day: today });
+  if (error || !Array.isArray(data) || data.length === 0) return null;
+  return (data as { days: SupplyDay[] }[]).reduce((a, x) => a + (x.days ?? []).filter((d) => d.status === "out").length, 0);
 }

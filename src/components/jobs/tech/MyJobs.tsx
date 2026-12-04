@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import { SuppliesArt } from "@/components/inventory/supplies/SupplyBits";
 import { useFmt, useJobError } from "@/i18n/useFmt";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
@@ -33,7 +34,7 @@ const span = (min: number) => { const m = Math.max(0, Math.round(min)); return m
 
 // Inicio del técnico o colaborador: saludo, reloj del día, resumen, el próximo trabajo, la semana y su lista.
 // La lógica es la de siempre (misma consulta tech_my_visits, mismo Clock in / out); aquí solo cambia cómo se ve.
-export default function MyJobs({ companyId, userId, firstName = "" }: { companyId: string; userId: string; firstName?: string }) {
+export default function MyJobs({ companyId, userId, firstName = "", supplies = null }: { companyId: string; userId: string; firstName?: string; supplies?: number | null }) {
   const [day, setDay] = useState(() => dayStart(new Date()));
   const t = useTranslations("myJobs");
   const ts = useTranslations("status");
@@ -275,7 +276,14 @@ export default function MyJobs({ companyId, userId, firstName = "" }: { companyI
         {/* ===== Accesos rápidos ===== */}
         <div className="min-w-0 lg:col-start-2 lg:row-start-2">
           <p className="mb-1.5 mt-2 text-[12.5px] font-semibold text-slate-500 lg:mt-0">{t("shortcuts")}</p>
-          <div className="grid grid-cols-3 gap-2">
+          <div className={`grid gap-2 ${supplies != null ? "grid-cols-4" : "grid-cols-3"}`}>
+            {/* Paso 7.6f: la encargada de un equipo de trabajo (limpieza) recibe y regresa los suministros */}
+            {supplies != null && (
+              <span className="relative block">
+                <Shortcut href="/dashboard/jobs/supplies" label={t("teamSupplies")} art={<SuppliesArt size={40} />} />
+                {supplies > 0 && <span className="absolute right-1.5 top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#e8713a] px-1 text-[11px] font-bold text-white">{supplies}</span>}
+              </span>
+            )}
             <Shortcut href="/dashboard/jobs/my-timesheet" label={t("myTimesheet")} art={<TimesheetArt size={40} />} />
             <Shortcut href="/dashboard/inventory/van" label={t("myVan")} art={<VanArt size={40} />} />
             <Shortcut href="/dashboard/inventory/scan" label={t("scanPart")} art={<ScanArt size={40} />} />

@@ -174,7 +174,11 @@ export default function SuppliesWorkspace({ companyId, data, day, today, canPay,
                           <p className="truncate text-[12.5px] text-slate-500">
                             {d?.out_at ? t("handedBy", { time: time(d.out_at), name: d.out_by_name ?? "" }) : c.supply_kit.length ? t("kitCount", { n: c.supply_kit.length }) : t("noKit")}
                           </p>
-                          {d?.in_at && <p className="truncate text-[12.5px] text-slate-500">{t("receivedBy", { time: time(d.in_at), name: d.in_by_name ?? "" })}</p>}
+                          {d?.status === "out" && (d.ack_ok == null
+                            ? <p className="truncate text-[12.5px] text-slate-400">{t("ackWaiting")}</p>
+                            : d.ack_ok ? <p className="truncate text-[12.5px] font-medium text-[#15803d]">{t("ackOk", { time: time(d.ack_at ?? null), name: d.ack_by_name ?? "" })}</p>
+                            : <p className="text-[12.5px] font-semibold text-red-600">{t("ackBad", { name: d.ack_by_name ?? "", note: d.ack_note ?? "" })}</p>)}
+                          {d?.in_at && <p className="truncate text-[12.5px] text-slate-500">{t("receivedBy", { time: time(d.in_at), name: d.in_by_name ?? "" })}{d.in_by_lead ? ` · ${t("byLead")}` : ""}</p>}
                         </div>
                         <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-[12px] font-semibold ${chip.cls}`}>{chip.text}</span>
                       </div>

@@ -542,7 +542,8 @@
       "normal": "Normal",
       "high": "High",
       "urgent": "Urgent"
-    }
+    },
+    "teamSupplies": "Supplies"
   },
   "eta": {
     "less": "Less time",
@@ -10459,6 +10460,26 @@
       "REOPEN_DECIDED": "Can't fix it: a damage from that day was already decided.",
       "BAD_QTY": "Check the quantity.",
       "NO_ACCESS": "You don't have permission to do this."
-    }
+    },
+    "ackWaiting": "Waiting for the team lead to confirm",
+    "ackOk": "Confirmed {time} · {name}",
+    "ackBad": "{name} says it isn't complete: {note}",
+    "byLead": "done by the team lead",
+    "leadTitle": "My team's supplies",
+    "leadSub": "Confirm what you were given and return it in the afternoon.",
+    "notLead": "Only a work team lead sees this screen.",
+    "notHandedYet": "The office hasn't handed out today's supplies yet.",
+    "yourKit": "What you normally take",
+    "lateReturn": "Not returned yet",
+    "ackYes": "Yes, I got it",
+    "ackNo": "Not complete",
+    "ackNoPh": "What's missing or wrong?",
+    "ackSend": "Tell the office",
+    "ackBadMine": "You reported: {note}",
+    "ackNowOk": "It's fine now, I got it",
+    "returnBtn": "Return supplies",
+    "leadIssues": "There were damages or missing items; the office decides.",
+    "ackSaved": "Done, confirmed",
+    "ackSentBad": "The office knows it isn't complete"
   }
 }
