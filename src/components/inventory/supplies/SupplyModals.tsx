@@ -91,8 +91,9 @@ export function HandoutModal({ crew, day, existing, supplies, onClose, onDone, o
 // Tarde: recibir. Cada renglón tiene que sumar lo que salió.
 // ---------------------------------------------------------------------
 type RetRow = { back: string; laundry: string; used: string; damaged: string; missing: string; note: string; person: string };
-export function ReturnModal({ crew, day, supplies, onClose, onDone, onFail }: {
+export function ReturnModal({ crew, day, supplies, onClose, onDone, onFail, lead = false }: {
   crew: SupplyCrew; day: SupplyDay; supplies: Supply[]; onClose: () => void; onDone: Done; onFail: Fail;
+  lead?: boolean; // Paso 7.6f: la encargada no "recibe": ella entrega a la oficina
 }) {
   const t = useTranslations("supplies");
   const err = useErr();
@@ -120,12 +121,12 @@ export function ReturnModal({ crew, day, supplies, onClose, onDone, onFail }: {
     setBusy(false);
     if (error) return onFail(err(error));
     const bad = lines.some((l) => l.damaged > 0 || l.missing > 0);
-    onDone(bad ? t("receivedWithIssues") : t("received", { crew: crew.name }));
+    onDone(lead ? (bad ? t("leadDeliveredIssues") : t("leadDelivered")) : bad ? t("receivedWithIssues") : t("received", { crew: crew.name }));
   }
 
   return (
-    <Modal wide title={t("returnTitle", { crew: crew.name })} onClose={onClose}
-      footer={<><Btn tone="ghost" onClick={onClose}>{t("cancel")}</Btn><Btn onClick={save} disabled={busy || !okAll}>{busy ? t("saving") : t("receive")}</Btn></>}>
+    <Modal wide title={lead ? t("leadReturnTitle") : t("returnTitle", { crew: crew.name })} onClose={onClose}
+      footer={<><Btn tone="ghost" onClick={onClose}>{t("cancel")}</Btn><Btn onClick={save} disabled={busy || !okAll}>{busy ? t("saving") : lead ? t("deliver") : t("receive")}</Btn></>}>
       <p className="mb-3 text-[13px] text-slate-500">{t("returnHint")}</p>
       <div className="space-y-2.5">
         {day.lines.map((l) => {

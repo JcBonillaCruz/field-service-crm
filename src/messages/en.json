@@ -10477,9 +10477,13 @@
     "ackSend": "Tell the office",
     "ackBadMine": "You reported: {note}",
     "ackNowOk": "It's fine now, I got it",
-    "returnBtn": "Return supplies",
+    "returnBtn": "Hand back to the office",
     "leadIssues": "There were damages or missing items; the office decides.",
     "ackSaved": "Done, confirmed",
-    "ackSentBad": "The office knows it isn't complete"
+    "ackSentBad": "The office knows it isn't complete",
+    "leadReturnTitle": "Hand back to the office",
+    "deliver": "Hand back",
+    "leadDelivered": "Done, handed back to the office",
+    "leadDeliveredIssues": "Handed back. The office can see the damages or missing items."
   }
 }

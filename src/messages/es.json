@@ -10472,9 +10472,13 @@
     "ackSend": "Avisar a la oficina",
     "ackBadMine": "Avisaste: {note}",
     "ackNowOk": "Ya está bien, lo recibí",
-    "returnBtn": "Regresar suministros",
+    "returnBtn": "Entregar a la oficina",
     "leadIssues": "Hubo daños o faltantes; la oficina decide.",
     "ackSaved": "Listo, confirmado",
-    "ackSentBad": "La oficina ya sabe que no está completo"
+    "ackSentBad": "La oficina ya sabe que no está completo",
+    "leadReturnTitle": "Entregar a la oficina",
+    "deliver": "Entregar",
+    "leadDelivered": "Listo, entregado a la oficina",
+    "leadDeliveredIssues": "Entregado. La oficina ya ve los daños o faltantes."
   }
 }

@@ -142,7 +142,7 @@ export default function LeadSupplies({ view, supplies, today, needsSql }: { view
         );
       })}
 
-      {ret && <ReturnModal crew={ret.crew} day={ret.day} supplies={supplies} onClose={() => setRet(null)}
+      {ret && <ReturnModal lead crew={ret.crew} day={ret.day} supplies={supplies} onClose={() => setRet(null)}
         onDone={(m) => { setRet(null); setToast(m); router.refresh(); }} onFail={setToast} />}
       <Toast text={toast} />
     </div>
