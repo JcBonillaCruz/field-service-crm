@@ -20,7 +20,7 @@ begin
   end if;
 
   update customers set
-    display_name = coalesce(nullif(trim(p_extras->>'display_name'), ''), display_name),
+    -- display_name es columna calculada (nombre/empresa): no se escribe aquí (antes hacía fallar toda la función)
     language = coalesce(nullif(p_extras->>'language', ''), language),
     currency = coalesce(nullif(p_extras->>'currency', ''), currency),
     payment_terms = coalesce(nullif(p_extras->>'payment_terms', ''), payment_terms),
