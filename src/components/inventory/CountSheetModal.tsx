@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Modal, btnPrimary } from "@/components/sales/SalesBits";
 import SelectMenu from "@/components/ui/SelectMenu";
-import { InvItem, InvLocation, InvStock, qtyFmt } from "@/lib/inventory";
+import { InvItem, InvLocation, InvStock, qtyFmt, stockSpot } from "@/lib/inventory";
 import { countList } from "@/lib/inventory-insights";
 import { buildCountPdf, loadPdfBrand, openPdf } from "@/lib/count-pdf";
 import { useFmt } from "@/components/inventory/PageBits";
@@ -36,7 +36,11 @@ export default function CountSheetModal({ open, onClose, items, stock, locations
   const [error, setError] = useState("");
   useEffect(() => { if (open) { setLoc(initialLocation && locations.some((l) => l.id === initialLocation) ? initialLocation : locations[0]?.id ?? ""); setError(""); } }, [open, initialLocation, locations]);
   const location = locations.find((l) => l.id === loc);
-  const list = countList(items, stock, loc);
+  // Paso 7.6h: con lugar exacto, la hoja sigue el orden del pasillo/anaquel (se cuenta caminando)
+  const spotAt = (id: string) => stockSpot(stock.find((s) => s.item_id === id && s.location_id === loc));
+  const list = countList(items, stock, loc).map((it) => ({ it, sp: spotAt(it.id) }))
+    .sort((a, b) => (a.sp ? 0 : 1) - (b.sp ? 0 : 1) || a.sp.localeCompare(b.sp, undefined, { numeric: true }) || a.it.name.localeCompare(b.it.name)).map((x) => x.it);
+  const withSpot = list.some((it) => spotAt(it.id));
   const at = (id: string) => Number(stock.find((s) => s.item_id === id && s.location_id === loc)?.qty ?? 0);
 
   async function pdf() {
@@ -50,11 +54,11 @@ export default function CountSheetModal({ open, onClose, items, stock, locations
         company, title: t("pdfTitle"), subtitle: expected ? t("pdfSubExp") : t("pdfSubBlind"), orientation: "landscape",
         meta: [[t("mLoc"), location.name], [t("mDate"), fmtDay(new Date().toISOString())], [t("mItems"), String(list.length)], [t("mType"), expected ? t("withExpected") : t("blind")]],
         columns: [
-          { label: "#", w: 3, align: "center" }, { label: t("cItem"), w: wide ? 26 : 22 }, { label: "SKU", w: wide ? 12 : 11 }, { label: t("cUnit"), w: 5, align: "center" },
+          { label: "#", w: 3, align: "center" }, { label: t("cItem"), w: wide ? 26 : 22 }, { label: "SKU", w: wide ? 12 : 11 }, ...(withSpot ? [{ label: t("cSpot"), w: 12 }] : []), { label: t("cUnit"), w: 5, align: "center" as const },
           ...(expected ? [{ label: t("cExpected"), w: 6, align: "right" as const }] : []),
           { label: t("cCounted"), w: 8, box: true }, { label: t("cNotes"), w: wide ? 18 : 10, box: true },
         ],
-        rows: list.map((it, i) => ({ cells: [String(i + 1), it.name, it.sku ?? "", it.unit ?? "", ...(expected ? [qtyFmt(at(it.id))] : []), "", ""] })),
+        rows: list.map((it, i) => ({ cells: [String(i + 1), it.name, it.sku ?? "", ...(withSpot ? [spotAt(it.id)] : []), it.unit ?? "", ...(expected ? [qtyFmt(at(it.id))] : []), "", ""] })),
         note: t("pdfNote"), sign: [t("sCounted"), t("sChecked"), t("sDate")],
         footer: `BrightPro · ${company}`, page: (n, total) => t("page", { n, total }),
       });

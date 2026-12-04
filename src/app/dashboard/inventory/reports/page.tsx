@@ -7,6 +7,7 @@ import ReportsView from "@/components/inventory/ReportsView";
 import InvReportAlerts from "@/components/inventory/InvReportAlerts";
 import ReportPresets from "@/components/inventory/ReportPresets";
 import { presetsOf } from "@/lib/inventory-report";
+import ToolReportsLink from "@/components/inventory/tools/ToolReportsLink";
 
 export const dynamic = "force-dynamic";
 
@@ -28,6 +29,7 @@ export default async function InventoryReportsPage({ searchParams }: { searchPar
   return (
     <ReportsView locations={locations} moves={moves.rows.filter((m) => !(m.kind === "count" && m.batch_id && gone.has(m.batch_id)))} days={days}>
       <ReportPresets presets={presets} companyId={current.id} company={current.name} items={b.items} stock={b.stock} locations={b.locations} members={b.members} kit={kitOf(b.kit)} />
+      <ToolReportsLink />
       <InvReportAlerts items={b.items} stock={b.stock} locations={b.locations} members={b.members} kit={kitOf(b.kit)} moves={b.moves} company={current.name} companyId={current.id} />
     </ReportsView>
   );

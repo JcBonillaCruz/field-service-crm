@@ -6,7 +6,7 @@ export async function loadInventory(supabase: SupabaseClient, companyId: string)
   const [items, stock, locs, cats, photos, codes] = await Promise.all([
     supabase.from("items").select("id, name, sku, unit, image_url, selling_price, cost_price, category_id, description, is_active, created_at")
       .eq("company_id", companyId).eq("track_inventory", true).order("name").limit(10000),
-    supabase.from("inventory_stock").select("item_id, location_id, qty, min_qty").eq("company_id", companyId).limit(50000),
+    supabase.from("inventory_stock").select("item_id, location_id, qty, min_qty, spot_aisle, spot_shelf, spot_bin").eq("company_id", companyId).limit(50000),
     supabase.from("inventory_locations").select("id, name, kind, is_default, assigned_user_id").eq("company_id", companyId).eq("is_active", true)
       .order("is_default", { ascending: false }).order("name"),
     supabase.from("item_categories").select("id, name").eq("company_id", companyId).order("name"),
@@ -39,7 +39,7 @@ export async function loadInventoryItem(supabase: SupabaseClient, companyId: str
   const [item, stock, locs, cats, photos, codes, buy] = await Promise.all([
     supabase.from("items").select("id, name, sku, unit, image_url, selling_price, cost_price, category_id, description, is_active, created_at")
       .eq("company_id", companyId).eq("id", id).eq("track_inventory", true).maybeSingle(),
-    supabase.from("inventory_stock").select("item_id, location_id, qty, min_qty").eq("item_id", id),
+    supabase.from("inventory_stock").select("item_id, location_id, qty, min_qty, spot_aisle, spot_shelf, spot_bin").eq("item_id", id),
     supabase.from("inventory_locations").select("id, name, kind, is_default, assigned_user_id").eq("company_id", companyId).eq("is_active", true)
       .order("is_default", { ascending: false }).order("name"),
     supabase.from("item_categories").select("id, name").eq("company_id", companyId).order("name"),

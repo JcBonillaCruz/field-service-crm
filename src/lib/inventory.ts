@@ -11,7 +11,9 @@ export type InvItem = {
   is_active: boolean; created_at: string;
 };
 export type InvLocation = { id: string; name: string; kind: "warehouse" | "van"; is_default: boolean; assigned_user_id: string | null };
-export type InvStock = { item_id: string; location_id: string; qty: number; min_qty: number };
+export type InvStock = { item_id: string; location_id: string; qty: number; min_qty: number; spot_aisle?: string | null; spot_shelf?: string | null; spot_bin?: string | null };
+// Paso 7.6h: lugar exacto de la parte en esa bodega/van (pasillo · anaquel · casilla)
+export const stockSpot = (s?: Pick<InvStock, "spot_aisle" | "spot_shelf" | "spot_bin"> | null) => (s ? [s.spot_aisle, s.spot_shelf, s.spot_bin].filter(Boolean).join(" · ") : "");
 export type InvCategory = { id: string; name: string };
 export type InvPhoto = { id: string; item_id: string; url: string; path: string; position: number };
 export type InvMovement = {

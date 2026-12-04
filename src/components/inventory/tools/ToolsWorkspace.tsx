@@ -10,6 +10,7 @@ import { Toast } from "@/components/sales/SalesBits";
 import { CONDITIONS, NEEDS_ATTENTION, ToolsData, WorkTool } from "@/lib/work-tools";
 import { ConditionChip, ToolThumb, ToolsArt, WhereIcon, useWhere } from "./ToolBits";
 import { MoveModal, ToolFormModal } from "./ToolModals";
+import ToolReportsModal from "./ToolReportsModal";
 
 // =====================================================================
 // Paso 7.6g · Inventario → Herramientas (dueño, manager y oficina)
@@ -17,7 +18,7 @@ import { MoveModal, ToolFormModal } from "./ToolModals";
 // =====================================================================
 type Quick = "all" | "stored" | "out" | "attention" | "confirm";
 
-export default function ToolsWorkspace({ companyId, userId, data, openNew = false }: { companyId: string; userId: string; data: ToolsData; openNew?: boolean }) {
+export default function ToolsWorkspace({ companyId, company = "", userId, data, openNew = false, openReports = false }: { companyId: string; company?: string; userId: string; data: ToolsData; openNew?: boolean; openReports?: boolean }) {
   const t = useTranslations("tools");
   const locale = useLocale();
   const router = useRouter();
@@ -32,6 +33,7 @@ export default function ToolsWorkspace({ companyId, userId, data, openNew = fals
   const [form, setForm] = useState<{ tool: WorkTool | null; barcode?: string } | null>(openNew ? { tool: null } : null);
   const [move, setMove] = useState<WorkTool | null>(null);
   const [scan, setScan] = useState(false);
+  const [reports, setReports] = useState(openReports); // Paso 7.6h
   const [toast, setToast] = useState("");
   useEffect(() => { if (toast) { const tm = setTimeout(() => setToast(""), 3200); return () => clearTimeout(tm); } }, [toast]);
 
@@ -116,6 +118,12 @@ export default function ToolsWorkspace({ companyId, userId, data, openNew = fals
             className="inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3.5 text-[14.5px] font-semibold text-[#0f766e] transition-all hover:-translate-y-0.5 hover:border-[#0f766e]">
             <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 8v8M10 8v8M13 8v8M16.5 8v8" /></svg>{t("scan")}
           </button>
+          {tools.some((x) => x.is_active) && (
+            <button type="button" onClick={() => setReports(true)}
+              className="group/r inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3.5 text-[14.5px] font-semibold text-[#0b1f3a] transition-all hover:-translate-y-0.5 hover:border-[#0f766e] hover:text-[#0f766e]">
+              <svg viewBox="0 0 24 24" className="h-5 w-5 transition-transform group-hover/r:-rotate-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h4" /></svg>{t("rep.btn")}
+            </button>
+          )}
           <button type="button" onClick={() => setForm({ tool: null })}
             className="group/n inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#0f766e] px-4 text-[15px] font-semibold text-white shadow-sm shadow-[#0f766e]/30 transition-all hover:-translate-y-0.5 hover:bg-[#0c5f59]">
             <svg viewBox="0 0 20 20" className="h-5 w-5 transition-transform duration-200 group-hover/n:rotate-90" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M10 4.5v11M4.5 10h11" /></svg>{t("newBtn")}
@@ -255,6 +263,8 @@ export default function ToolsWorkspace({ companyId, userId, data, openNew = fals
         onDone={(m, id) => { const isNew = !form.tool; setForm(null); setToast(m); if (isNew) router.push(`/dashboard/inventory/tools/${id}`); else router.refresh(); }} />}
       {move && <MoveModal companyId={companyId} tool={move} locations={locations} team={team} onClose={() => setMove(null)} onFail={setToast}
         onDone={(m) => { setMove(null); setToast(m); router.refresh(); }} />}
+      {reports && <ToolReportsModal companyId={companyId} company={company} tools={tools} locations={locations} team={team} waiting={waiting}
+        initial={{ place, cond, cat }} onClose={() => setReports(false)} />}
       <BarcodeScanner open={scan} onClose={() => setScan(false)} onCode={onCode} />
       <Toast text={toast} />
     </div>
