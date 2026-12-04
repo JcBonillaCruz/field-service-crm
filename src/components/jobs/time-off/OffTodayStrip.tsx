@@ -47,17 +47,22 @@ export default function OffTodayStrip({ companyId, team, className = "" }: { com
 
   return (
     <section className={`rounded-2xl border border-slate-200 bg-white ${className}`} aria-label={t("title")}>
-      <div className="flex flex-wrap items-center gap-3 px-4 pt-4 lg:px-5">
-        <OffArt />
-        <div className="min-w-0 flex-1">
-          <h2 className="text-[16px] font-semibold text-[#0b1f3a]">{t("title")}</h2>
-          <p className="text-[12.5px] text-slate-500">{today.length ? t("nOut", { n: new Set(today.map((o) => o.user_id)).size }) : t("allIn")}</p>
+      {/* Móvil: título y texto en una línea arriba; "See all" y el botón en su propia fila debajo. Escritorio: todo en una fila. */}
+      <div className="flex flex-col gap-3 px-4 pt-4 sm:flex-row sm:items-center lg:px-5">
+        <div className="flex min-w-0 flex-1 items-center gap-3">
+          <OffArt />
+          <div className="min-w-0 flex-1">
+            <h2 className="truncate text-[16px] font-semibold text-[#0b1f3a]">{t("title")}</h2>
+            <p className="truncate text-[12.5px] text-slate-500">{today.length ? t("nOut", { n: new Set(today.map((o) => o.user_id)).size }) : t("allIn")}</p>
+          </div>
         </div>
-        <Link prefetch={false} href="/dashboard/jobs/time-off" className="text-[13.5px] font-medium text-[#0f766e] hover:underline">{t("seeAll")}</Link>
+        <div className="flex shrink-0 items-center justify-between gap-3 sm:justify-end">
+        <Link prefetch={false} href="/dashboard/jobs/time-off" className="whitespace-nowrap text-[13.5px] font-medium text-[#0f766e] hover:underline">{t("seeAll")}</Link>
         <Link prefetch={false} href="/dashboard/jobs/time-off/new"
-          className="group/n inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#0f766e] px-3 text-[13.5px] font-semibold text-white transition-all hover:-translate-y-0.5 hover:bg-[#0c5f59]">
+          className="group/n inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#0f766e] px-3 text-[13.5px] font-semibold text-white transition-all hover:-translate-y-0.5 hover:bg-[#0c5f59]">
           <svg viewBox="0 0 20 20" className="h-4 w-4 transition-transform duration-200 group-hover/n:rotate-90" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M10 4.5v11M4.5 10h11" /></svg>{t("add")}
         </Link>
+        </div>
       </div>
       <div className="grid gap-4 px-4 pb-4 pt-3 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:px-5">
         <div>
