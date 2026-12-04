@@ -11,7 +11,7 @@ export function GET(req: NextRequest) {
   return NextResponse.json({
     resource: resourceUrl(origin),
     authorization_servers: [AUTH_SERVER],
-    scopes_supported: ["openid", "email", "profile"],
+    scopes_supported: ["email", "profile"],
     bearer_methods_supported: ["header"],
     resource_name: "BrightPro",
     resource_documentation: `${origin}/dashboard/settings/ai`,
