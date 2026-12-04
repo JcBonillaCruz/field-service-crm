@@ -142,7 +142,7 @@
     "timeOff": "Días libres",
     "recurringCleanings": "Limpiezas recurrentes",
     "walkthroughs": "Revisiones",
-    "crews": "Cuadrillas",
+    "crews": "Equipos de trabajo",
     "timePay": "Tiempo y pagos"
   },
   "navAdd": {
@@ -162,7 +162,7 @@
     "order": "Nueva orden",
     "timeOff": "Nuevo día libre",
     "walkthrough": "Nueva revisión",
-    "crew": "Nueva cuadrilla"
+    "crew": "Nuevo equipo de trabajo"
   },
   "apps": {
     "allApps": "Todas las apps",
@@ -2093,8 +2093,8 @@
     "sumPickType": "Elige el tipo de trabajo y se abre la calculadora.",
     "sumAlt": "★ {type} · 1 de cada {n} visitas · {p}",
     "needSqft": "Escribe los pies cuadrados para guardar.",
-    "crew": "Cuadrilla",
-    "crewHint": "La misma cuadrilla va a cada visita. Si cambia la cuadrilla, las visitas que vienen se actualizan."
+    "crew": "Equipo de trabajo",
+    "crewHint": "El mismo equipo de trabajo va a cada visita. Si cambia el equipo de trabajo, las visitas que vienen se actualizan."
   },
   "jobSettings": {
     "midnight": "Medianoche",
@@ -2469,8 +2469,8 @@
     "priceSub": "Precio del trabajo",
     "priceManual": "Precio a mano: escríbelo en Estimado.",
     "priceNeedSqft": "Escribe los pies cuadrados para guardar.",
-    "crew": "Cuadrilla",
-    "crewHint": "Elige una cuadrilla y sus miembros con app se agregan abajo (la encargada primero)."
+    "crew": "Equipo de trabajo",
+    "crewHint": "Elige un equipo de trabajo y sus miembros con app se agregan abajo (la encargada primero)."
   },
   "jobDetail": {
     "steps": {
@@ -3574,9 +3574,9 @@
     "eSql": "Primero corre paso-5.10c-payroll.sql en Supabase.",
     "eNoAccess": "No tienes permiso para hacer esto.",
     "eGeneric": "Algo salió mal. Inténtalo de nuevo.",
-    "crewOf": "Cuadrilla · {crew} · sin app",
-    "f_crewNoRate": "Sin tarifa: ponla en Trabajos → Cuadrillas.",
-    "f_crewNoHours": "Marcado presente sin horas: ponlas en la asistencia de la cuadrilla del trabajo."
+    "crewOf": "Equipo de trabajo · {crew} · sin app",
+    "f_crewNoRate": "Sin tarifa: ponla en Trabajos → Equipos de trabajo.",
+    "f_crewNoHours": "Marcado presente sin horas: ponlas en la asistencia del equipo de trabajo en ese trabajo."
   },
   "payroll": {
     "undoTitle": "¿Deshacer el pago de {amt} a {name}?",
@@ -3657,7 +3657,7 @@
     "subNoDed": "Subcontratista: sin descuentos. Declara sus propios impuestos (W-9 / 1099).",
     "netNote": "Neto pagado {net} · descuentos {ded}",
     "netHint": "El empleado recibe {net} después de {ded} de descuentos. El gasto se anota por el total (lo que le cuesta a la empresa).",
-    "inCrew": "En cuadrilla"
+    "inCrew": "En equipo"
   },
   "finExport": {
     "eDates": "La fecha de inicio debe ser antes de la fecha final.",
@@ -7338,11 +7338,20 @@
     "role": "Rol",
     "onlyOwner": "Solo el dueño puede cambiar a esta persona.",
     "remove": "Quitar del equipo",
-    "crewRate": "Pago cuando trabaja en cuadrilla",
+    "crewRate": "Pago cuando trabaja en equipo de trabajo",
     "crewRateHint": "Cuando 2 o más personas hacen el trabajo juntas, se usa este monto en lugar del pago cuando va solo.",
     "sameAsAlone": "Vacío = igual que solo",
-    "crewFor": "En cuadrilla · {name}",
-    "same": "Igual"
+    "crewFor": "En equipo de trabajo · {name}",
+    "same": "Igual",
+    "details": "Datos",
+    "soloCol": "Solo",
+    "teamCol": "Equipo de trabajo",
+    "typeCol": "Tipo de trabajo",
+    "howCol": "Cómo",
+    "close": "Cerrar",
+    "cancel": "Cancelar",
+    "save": "Guardar",
+    "saving": "Guardando…"
   },
   "teamJoin": {
     "bMissing": "Este enlace de invitación no es válido.",
@@ -9473,7 +9482,7 @@
     },
     "modHint": {
       "hvac": "Trabajos, planes de mantenimiento, equipos, inventario de van",
-      "cleaning": "Visitas recurrentes, checklist por cuarto, cuadrillas",
+      "cleaning": "Visitas recurrentes, checklist por cuarto, equipos de trabajo",
       "restoration": "Agua y moho, bitácora de secado, fotos",
       "general": "App base para cualquier negocio de servicio"
     },
@@ -9966,11 +9975,11 @@
     "error": "No se pudo quitar el código. Intenta otra vez."
   },
   "crews": {
-    "pageTitle": "Cuadrillas",
-    "pageSub": "Grupos con encargada. Asigna el trabajo a la cuadrilla, no a una sola persona.",
-    "add": "Nueva cuadrilla",
-    "empty": "Todavía no hay cuadrillas",
-    "emptySub": "Crea una cuadrilla con su encargada y sus miembros. Los que no tienen app se agregan solo con su nombre; la encargada marca su asistencia.",
+    "pageTitle": "Equipos de trabajo",
+    "pageSub": "Grupos con encargada. Asigna el trabajo a todo el equipo, no a una sola persona.",
+    "add": "Nuevo equipo de trabajo",
+    "empty": "Todavía no hay equipos de trabajo",
+    "emptySub": "Crea un equipo de trabajo con su encargada y sus miembros. Los que no tienen app se agregan solo con su nombre; la encargada marca su asistencia.",
     "countLine": "{n, plural, one {# miembro} other {# miembros}} · {a} con app",
     "lead": "Encargada",
     "noLead": "Sin encargada",
@@ -9979,23 +9988,23 @@
     "edit": "Editar",
     "editQ": "Editar {name}",
     "delete": "Eliminar",
-    "delQ": "¿Eliminar la cuadrilla {name}?",
+    "delQ": "¿Eliminar el equipo de trabajo {name}?",
     "delMsg": "No se puede recuperar. También se borra su historial de asistencia; los trabajos ya hechos conservan a sus colaboradores.",
-    "deleted": "Cuadrilla eliminada",
-    "saved": "Cuadrilla guardada",
-    "newTitle": "Nueva cuadrilla",
-    "editTitle": "Editar cuadrilla",
+    "deleted": "Equipo de trabajo eliminado",
+    "saved": "Equipo de trabajo guardado",
+    "newTitle": "Nuevo equipo de trabajo",
+    "editTitle": "Editar equipo de trabajo",
     "close": "Cerrar",
-    "name": "Nombre de la cuadrilla",
-    "namePh": "ej. Cuadrilla A",
+    "name": "Nombre del equipo de trabajo",
+    "namePh": "ej. Equipo A",
     "color": "Color",
     "appMembers": "Miembros con app",
-    "appMembersHint": "Ven los trabajos de la cuadrilla, suben fotos y usan el chat del trabajo. Cobran con su tarifa de Equipo.",
+    "appMembersHint": "Ven los trabajos del equipo de trabajo, suben fotos y usan el chat del trabajo. Cobran con su tarifa de Equipo.",
     "search": "Buscar colaboradores",
     "noCollabs": "Todavía no hay colaboradores. Invítalos en Equipo.",
     "alsoIn": "También en {crew}",
     "pickLead": "Elige a la encargada",
-    "leadHint": "La encargada marca la asistencia y las horas de toda la cuadrilla.",
+    "leadHint": "La encargada marca la asistencia y las horas de todo el equipo de trabajo.",
     "otherMembers": "Miembros sin app",
     "otherHint": "Solo su nombre (y teléfono). La encargada marca su asistencia en cada trabajo.",
     "otherHintPay": "Solo su nombre (y teléfono). La encargada marca su asistencia y horas; cobran con la tarifa que pongas aquí y salen en Nómina.",
@@ -10019,20 +10028,20 @@
     "save": "Guardar",
     "saving": "Guardando…",
     "e": {
-      "sql": "Las cuadrillas todavía no están en la base de datos.",
+      "sql": "Los equipos de trabajo todavía no están en la base de datos.",
       "access": "No tienes permiso para hacer esto.",
       "hours": "Las horas deben ser entre 0 y 24.",
       "save": "No se pudo guardar. Intenta otra vez.",
-      "name": "Ponle nombre a la cuadrilla.",
+      "name": "Ponle nombre al equipo de trabajo.",
       "rate": "Escribe la tarifa de cada miembro que tiene forma de pago."
     },
-    "pick": "Cuadrilla",
-    "noCrew": "Sin cuadrilla",
-    "pickHint": "Opcional. Al elegir una cuadrilla se llenan los colaboradores.",
+    "pick": "Equipo de trabajo",
+    "noCrew": "Sin equipo de trabajo",
+    "pickHint": "Opcional. Al elegir un equipo de trabajo se llenan los colaboradores.",
     "pickedHint": "{n, plural, one {# miembro} other {# miembros}} · todavía puedes agregar o quitar colaboradores"
   },
   "crewAtt": {
-    "title": "Cuadrilla · {name}",
+    "title": "Equipo de trabajo · {name}",
     "leadIs": "Encargada: {name}",
     "noLead": "Sin encargada",
     "count": "{a} de {b} presentes",
@@ -10046,7 +10055,7 @@
     "absent": "Faltó",
     "eHours": "Las horas deben ser entre 0 y 24.",
     "e": {
-      "sql": "Las cuadrillas todavía no están en la base de datos.",
+      "sql": "Los equipos de trabajo todavía no están en la base de datos.",
       "access": "Solo la encargada o la oficina pueden marcar la asistencia.",
       "hours": "Las horas deben ser entre 0 y 24.",
       "save": "No se pudo guardar. Intenta otra vez."
@@ -10218,10 +10227,10 @@
     "mine": "Mi tiempo"
   },
   "crewPeople": {
-    "title": "Colaboradores de cuadrilla sin la app",
-    "hint": "Personas que agregaste en Cuadrillas. Aquí pones cuánto le pagas a cada una.",
-    "manage": "Ver cuadrillas",
-    "crewOf": "Cuadrilla {crew}",
+    "title": "Colaboradores sin la app",
+    "hint": "Personas que agregaste en Equipos de trabajo. Aquí pones cuánto le pagas a cada una.",
+    "manage": "Ver equipos de trabajo",
+    "crewOf": "Equipo {crew}",
     "wt": {
       "employee": "Empleado",
       "subcontractor": "Subcontratista (W-9)"
@@ -10233,7 +10242,7 @@
     "nTypes": "{n, plural, one {# tipo de trabajo} other {# tipos de trabajo}}",
     "editPay": "Editar pago",
     "payOf": "Pago de {name}",
-    "dialogHint": "Trabaja en la cuadrilla {crew}. Esto es lo que le pagas por trabajo cuando van en cuadrilla.",
+    "dialogHint": "Trabaja en el equipo {crew}. Esto es lo que le pagas por trabajo cuando van en equipo.",
     "type": "Tipo",
     "how": "Cómo le pagas",
     "pt": {

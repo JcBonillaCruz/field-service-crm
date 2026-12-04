@@ -356,45 +356,41 @@ export default function WalkthroughForm({ companyId, actor, customers: initialCu
                   <h2 className="flex-1 text-[15px] font-semibold text-[#0b1f3a]">{t("rooms")}</h2>
                   <span className="text-[12.5px] text-slate-500">{t("roomsHint")}</span>
                 </div>
-                <div className="grid gap-2.5 xl:grid-cols-2">
+                <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
                   {rooms.map((r) => {
                     const isOpen = open === r.id;
                     const lvl = normLevel(r.level);
                     return (
-                      <div key={r.id} className="relative overflow-hidden rounded-xl border border-slate-200 bg-white px-3 pb-2.5 pl-4 pt-2.5">
-                        <span className="absolute inset-y-0 left-0 w-1 transition-colors" style={{ background: lvl ? LEVEL_STYLE[lvl].c : "#e2e8f0" }} aria-hidden="true" />
+                      <div key={r.id} className="rounded-xl border-[1.5px] bg-white px-3 py-2.5 transition-colors" style={{ borderColor: lvl ? LEVEL_STYLE[lvl].c : "#e2e8f0" }}>
                         <div className="flex items-center gap-2">
                           <RoomArt kind={r.kind} size={30} />
                           <input value={r.name} onChange={(e) => patch(r.id, { name: e.target.value })} aria-label={t("roomName")}
                             className="min-w-0 flex-1 rounded-md border border-transparent bg-transparent px-1 py-0.5 text-[14px] font-semibold text-[#0b1f3a] outline-none hover:border-slate-200 focus:border-[#0f766e] focus:bg-white" />
-                          <button type="button" onClick={() => setOpen(isOpen ? null : r.id)} aria-expanded={isOpen}
-                            className={`flex h-7 items-center gap-1 whitespace-nowrap rounded-lg px-2 text-[12px] font-semibold transition-colors ${isOpen || r.note || r.photos.length ? "bg-[#e9f7f4] text-[#0f766e]" : "text-slate-500 hover:bg-slate-100"}`}>
-                            <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z" /></svg>
-                            {t("notePhotos")}{r.photos.length ? ` · ${r.photos.length}` : ""}
+                          <button type="button" onClick={() => setOpen(isOpen ? null : r.id)} aria-expanded={isOpen} title={t("notePhotos")}
+                            className={`flex h-7 items-center gap-1 whitespace-nowrap rounded-lg px-1.5 text-[12px] font-semibold transition-colors ${isOpen || r.note || r.photos.length ? "bg-[#e9f7f4] text-[#0f766e]" : "text-slate-500 hover:bg-slate-100"}`}>
+                            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z" /></svg>
+                            <span className="sr-only">{t("notePhotos")}</span>{r.photos.length ? <span className="text-[11.5px]">{r.photos.length}</span> : null}
                           </button>
                           <button type="button" onClick={() => removeRoom(r)} aria-label={t("removeRoom")} className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-600">
                             <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 7h12M10 7V5h4v2M8 7l.7 12h6.6L16 7" /></svg>
                           </button>
                         </div>
                         {/* Uno por cuarto, en una fila: palomita con el color del nivel; tocar otra vez lo quita */}
-                        <div className="mt-2 flex items-center gap-1" role="radiogroup" aria-label={t("howDirty")}>
+                        {/* Paso 7.6e: solo el circulito lleva el color y la palabra va en negrita del mismo color; sin fondo de botón */}
+                        <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1" role="radiogroup" aria-label={t("howDirty")}>
                           {LEVELS.map((lv) => {
                             const on = lvl === lv; const st = LEVEL_STYLE[lv];
                             return (
                               <button key={lv} type="button" role="radio" aria-checked={on} onClick={() => patch(r.id, { level: on ? null : lv })}
-                                className={`flex h-8 min-w-0 flex-1 items-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-[13px] transition-colors ${on ? "font-semibold" : "text-slate-600 hover:bg-slate-50"}`}
-                                style={on ? { background: st.soft, color: st.text } : undefined}>
-                                <span className="flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border-2 transition-all" style={{ borderColor: on ? st.c : "#cbd5e1", background: on ? st.c : "#fff" }}>
+                                className={`flex h-7 items-center gap-1.5 whitespace-nowrap text-[13.5px] transition-colors ${on ? "font-bold" : "text-slate-600 hover:text-[#0b1f3a]"}`}
+                                style={on ? { color: st.text } : undefined}>
+                                <span className="flex h-[17px] w-[17px] shrink-0 items-center justify-center rounded-full border-[1.5px] transition-all" style={{ borderColor: on ? st.c : "#cbd5e1", background: on ? st.c : "#fff" }}>
                                   {on && <svg viewBox="0 0 24 24" className="h-3 w-3" fill="none" stroke="#fff" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>}
                                 </span>
-                                <span className="truncate">{t(`level.${lv}`)}</span>
+                                {t(`level.${lv}`)}
                               </button>
                             );
                           })}
-                        </div>
-                        {/* Línea que se llena: ligero un tercio (verde), medio a la mitad+ (ámbar), muy sucio completa (roja) */}
-                        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100" aria-hidden="true">
-                          <div className="h-full rounded-full transition-all duration-500 ease-out" style={{ width: lvl ? `${LEVEL_STYLE[lvl].fill}%` : "0%", background: lvl ? LEVEL_STYLE[lvl].c : "transparent" }} />
                         </div>
                         {!isOpen && r.note.trim() && (
                           <p className="mt-2 flex items-start gap-1.5 rounded-lg bg-[#f6f8fa] px-2.5 py-1.5 text-[12.5px] text-slate-600">

@@ -142,7 +142,7 @@
     "timeOff": "Time off",
     "recurringCleanings": "Recurring cleanings",
     "walkthroughs": "Walkthroughs",
-    "crews": "Crews",
+    "crews": "Work teams",
     "timePay": "Time & pay"
   },
   "navAdd": {
@@ -162,7 +162,7 @@
     "order": "New order",
     "timeOff": "New time off",
     "walkthrough": "New walkthrough",
-    "crew": "New crew"
+    "crew": "New work team"
   },
   "apps": {
     "allApps": "All apps",
@@ -384,7 +384,7 @@
     "NO_ACCESS": "You don't have permission to do this.",
     "NOT_FOUND": "This job no longer exists. Refresh the page.",
     "ARRIVAL_REQUIRED": "Do the arrival check first.",
-    "FINAL_REQUIRED": "The crew lead must approve the final check before finishing.",
+    "FINAL_REQUIRED": "The work team lead must approve the final check before finishing.",
     "NAME_REQUIRED": "Write the customer's name."
   },
   "techJob": {
@@ -2098,8 +2098,8 @@
     "sumPickType": "Choose the job type and the calculator opens.",
     "sumAlt": "★ {type} · 1 of every {n} visits · {p}",
     "needSqft": "Type the square feet to save.",
-    "crew": "Crew",
-    "crewHint": "The same crew goes to every visit. If the crew changes, upcoming visits update."
+    "crew": "Work team",
+    "crewHint": "The same work team goes to every visit. If the work team changes, upcoming visits update."
   },
   "jobSettings": {
     "midnight": "Midnight",
@@ -2474,8 +2474,8 @@
     "priceSub": "Price of the job",
     "priceManual": "Manual price: type it in Estimate.",
     "priceNeedSqft": "Type the square feet to save.",
-    "crew": "Crew",
-    "crewHint": "Pick a crew and its members with the app are added below (lead first)."
+    "crew": "Work team",
+    "crewHint": "Pick a work team and its members with the app are added below (lead first)."
   },
   "jobDetail": {
     "steps": {
@@ -3579,9 +3579,9 @@
     "eSql": "Run paso-5.10c-payroll.sql in Supabase first.",
     "eNoAccess": "You don't have permission to do this.",
     "eGeneric": "Something went wrong. Try again.",
-    "crewOf": "Crew · {crew} · no app",
-    "f_crewNoRate": "No pay rate: set it in Jobs → Crews.",
-    "f_crewNoHours": "Marked present without hours: enter them in the crew attendance of the job."
+    "crewOf": "Work team · {work team} · no app",
+    "f_crewNoRate": "No pay rate: set it in Jobs → Work teams.",
+    "f_crewNoHours": "Marked present without hours: enter them in the work team attendance of the job."
   },
   "payroll": {
     "undoTitle": "Undo the payment of {amt} to {name}?",
@@ -3662,7 +3662,7 @@
     "subNoDed": "Subcontractor: no deductions. They report their own taxes (W-9 / 1099).",
     "netNote": "Net paid {net} · deductions {ded}",
     "netHint": "The employee receives {net} after {ded} in deductions. The expense is recorded for the full amount (cost to the company).",
-    "inCrew": "In crew"
+    "inCrew": "In work team"
   },
   "finExport": {
     "eDates": "The start date must be before the end date.",
@@ -7343,11 +7343,20 @@
     "role": "Role",
     "onlyOwner": "Only the owner can change this person.",
     "remove": "Remove from team",
-    "crewRate": "Pay when working in a crew",
+    "crewRate": "Pay when working in a work team",
     "crewRateHint": "When 2 or more people do the job together, this amount is used instead of the solo pay.",
     "sameAsAlone": "Leave empty = same as solo",
-    "crewFor": "In a crew · {name}",
-    "same": "Same"
+    "crewFor": "In a work team · {name}",
+    "same": "Same",
+    "details": "Details",
+    "soloCol": "Solo",
+    "teamCol": "Work team",
+    "typeCol": "Job type",
+    "howCol": "How",
+    "close": "Close",
+    "cancel": "Cancel",
+    "save": "Save",
+    "saving": "Saving…"
   },
   "teamJoin": {
     "bMissing": "This invitation link isn't valid.",
@@ -7804,7 +7813,7 @@
         "text": "Parts used on a job come off the van's stock automatically, and you get an alert before anything runs out."
       },
       "dispatch": {
-        "title": "Dispatch your crew in one tap",
+        "title": "Dispatch your work team in one tap",
         "text": "Assign jobs on the calendar and follow each technician from on the way to job done."
       }
     },
@@ -9478,7 +9487,7 @@
     },
     "modHint": {
       "hvac": "Jobs, maintenance plans, equipment, van stock",
-      "cleaning": "Recurring visits, room checklists, crews",
+      "cleaning": "Recurring visits, room checklists, work teams",
       "restoration": "Water and mold jobs, drying logs, photos",
       "general": "Base app for any service business"
     },
@@ -9971,11 +9980,11 @@
     "error": "Couldn't remove the code. Try again."
   },
   "crews": {
-    "pageTitle": "Crews",
-    "pageSub": "Groups with a lead. Assign a job to the crew instead of one person.",
-    "add": "New crew",
-    "empty": "No crews yet",
-    "emptySub": "Create a crew with a lead and its members. Members without the app can be added by name; the lead marks their attendance.",
+    "pageTitle": "Work teams",
+    "pageSub": "Groups with a lead. Assign a job to the work team instead of one person.",
+    "add": "New work team",
+    "empty": "No work teams yet",
+    "emptySub": "Create a work team with a lead and its members. Members without the app can be added by name; the lead marks their attendance.",
     "countLine": "{n, plural, one {# member} other {# members}} · {a} with the app",
     "lead": "Lead",
     "noLead": "No lead yet",
@@ -9984,23 +9993,23 @@
     "edit": "Edit",
     "editQ": "Edit {name}",
     "delete": "Delete",
-    "delQ": "Delete the crew {name}?",
+    "delQ": "Delete the work team {name}?",
     "delMsg": "This can't be undone. Its attendance history is deleted too; jobs already done keep their collaborators.",
-    "deleted": "Crew deleted",
-    "saved": "Crew saved",
-    "newTitle": "New crew",
-    "editTitle": "Edit crew",
+    "deleted": "Work team deleted",
+    "saved": "Work team saved",
+    "newTitle": "New work team",
+    "editTitle": "Edit work team",
     "close": "Close",
-    "name": "Crew name",
-    "namePh": "e.g. Crew A",
+    "name": "Work team name",
+    "namePh": "e.g. Work team A",
     "color": "Color",
     "appMembers": "Members with the app",
-    "appMembersHint": "They see the crew's jobs, upload photos and use the job chat. They're paid with their rate in Team.",
+    "appMembersHint": "They see the work team's jobs, upload photos and use the job chat. They're paid with their rate in Team.",
     "search": "Search collaborators",
     "noCollabs": "No collaborators yet. Invite them in Team.",
-    "alsoIn": "Also in {crew}",
+    "alsoIn": "Also in {work team}",
     "pickLead": "Choose the lead",
-    "leadHint": "The lead marks attendance and the hours of everyone in the crew.",
+    "leadHint": "The lead marks attendance and the hours of everyone in the work team.",
     "otherMembers": "Members without the app",
     "otherHint": "Only their name (and phone). The lead marks their attendance on each job.",
     "otherHintPay": "Only their name (and phone). The lead marks their attendance and hours; they're paid with the rate you set here and show in Payroll.",
@@ -10021,23 +10030,23 @@
     "addOther": "Add member without the app",
     "notes": "Notes",
     "cancel": "Cancel",
-    "save": "Save crew",
+    "save": "Save work team",
     "saving": "Saving…",
     "e": {
-      "sql": "Crews aren't set up in the database yet.",
+      "sql": "Work teams aren't set up in the database yet.",
       "access": "You don't have permission to do this.",
       "hours": "Hours must be between 0 and 24.",
       "save": "Couldn't save. Try again.",
-      "name": "Give the crew a name.",
+      "name": "Give the work team a name.",
       "rate": "Enter the pay rate for each member that has a pay type."
     },
-    "pick": "Crew",
-    "noCrew": "No crew",
-    "pickHint": "Optional. Choosing a crew fills the collaborators.",
+    "pick": "Work team",
+    "noCrew": "No work team",
+    "pickHint": "Optional. Choosing a work team fills the collaborators.",
     "pickedHint": "{n, plural, one {# member} other {# members}} · you can still add or remove collaborators"
   },
   "crewAtt": {
-    "title": "Crew · {name}",
+    "title": "Work team · {name}",
     "leadIs": "Lead: {name}",
     "noLead": "No lead",
     "count": "{a} of {b} present",
@@ -10051,8 +10060,8 @@
     "absent": "Absent",
     "eHours": "Hours must be between 0 and 24.",
     "e": {
-      "sql": "Crews aren't set up in the database yet.",
-      "access": "Only the crew lead or the office can mark attendance.",
+      "sql": "Work teams aren't set up in the database yet.",
+      "access": "Only the work team lead or the office can mark attendance.",
       "hours": "Hours must be between 0 and 24.",
       "save": "Couldn't save. Try again."
     }
@@ -10101,7 +10110,7 @@
     "finalNeedArrival": "Do the arrival check first.",
     "finalNeedItems": "{count, plural, one {# required item left} other {# required items left}} in the checklist.",
     "finalReady": "Walk the house and approve before the customer reviews.",
-    "finalWaitLead": "Waiting for the crew lead to approve.",
+    "finalWaitLead": "Waiting for the work team lead to approve.",
     "finalNotePh": "Note (optional)",
     "approve": "Approve",
     "finalSaved": "Final check approved",
@@ -10223,10 +10232,10 @@
     "mine": "My time"
   },
   "crewPeople": {
-    "title": "Crew members without the app",
-    "hint": "People added in Crews. Set how much you pay each one here.",
-    "manage": "Manage crews",
-    "crewOf": "Crew {crew}",
+    "title": "Work team members without the app",
+    "hint": "People added in Work teams. Set how much you pay each one here.",
+    "manage": "Manage work teams",
+    "crewOf": "Work team {work team}",
     "wt": {
       "employee": "Employee",
       "subcontractor": "Subcontractor (W-9)"
@@ -10238,7 +10247,7 @@
     "nTypes": "{n, plural, one {# job type} other {# job types}}",
     "editPay": "Edit pay",
     "payOf": "Pay for {name}",
-    "dialogHint": "Works in crew {crew}. This is what you pay them per job when the crew goes together.",
+    "dialogHint": "Works in work team {work team}. This is what you pay them per job when the work team goes together.",
     "type": "Type",
     "how": "How you pay",
     "pt": {
