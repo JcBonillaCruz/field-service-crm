@@ -76,7 +76,6 @@ export default function AiConnector({ url, role, companyId, companyName, initial
   }
 
   const claude = [t("c1"), t("c2"), t("c3", { url }), t("c4"), t("c5")];
-  const gpt = [t("g1"), t("g2"), t("g3", { url }), t("g4"), t("g5")];
   const asks = office ? [t("q1"), t("q2"), t("q3"), t("q4"), t("q5"), t("q6")] : [t("qt1"), t("qt2"), t("qt3")];
   const can = office ? [t("can1"), t("can2"), t("can3"), t("can4")] : [t("canT1"), t("canT2")];
   const fmt = (v: string) => new Date(v).toLocaleDateString(locale === "es" ? "es-MX" : "en-US", { month: "short", day: "numeric", year: "numeric" });
@@ -115,10 +114,7 @@ export default function AiConnector({ url, role, companyId, companyName, initial
         <p className="mt-2 text-[12.5px] text-slate-500">{t("free")}</p>
       </Card>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Card><H>{t("claudeTitle")}</H><Steps list={claude} /><p className="mt-3 text-[12.5px] text-slate-500">{t("claudeNote")}</p></Card>
-        <Card><H>{t("gptTitle")}</H><Steps list={gpt} /><p className="mt-3 text-[12.5px] text-slate-500">{t("gptNote")}</p></Card>
-      </div>
+      <Card><H>{t("claudeTitle")}</H><Steps list={claude} /><p className="mt-3 text-[12.5px] text-slate-500">{t("claudeNote")}</p></Card>
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>

@@ -7534,7 +7534,7 @@
       "subscriptions": "Preferencias de suscripciones.",
       "jobs": "Horario, tipos de trabajo, fases, formularios y avisos al cliente.",
       "inventory": "Categorías, avisos, mínimos, camionetas y diseño del PDF.",
-      "ai": "Conecta BrightPro a tu propio Claude o ChatGPT y pregúntale por tu negocio."
+      "ai": "Conecta BrightPro a tu propio Claude y pregúntale por tu negocio."
     }
   },
   "branding": {
@@ -10842,12 +10842,12 @@
     "switch": "Usar otra cuenta",
     "version": "Versión {v}",
     "refusedTitle": "Conexión bloqueada",
-    "refused": "Una app de {host} intentó conectarse a tu cuenta de BrightPro. BrightPro solo se conecta con Claude, ChatGPT y Gemini, así que se bloqueó. No se compartió nada.",
+    "refused": "Una app de {host} intentó conectarse a tu cuenta de BrightPro. BrightPro solo se conecta con Claude, así que se bloqueó. No se compartió nada.",
     "from": "Solicitud desde {host}"
   },
   "aiConnect": {
     "title": "Asistente IA",
-    "intro": "Conecta BrightPro a tu propio Claude o ChatGPT y pregúntale con tus palabras: qué urge hoy, quién te debe, cómo va el mes, o pídele que te arme una cotización. La IA trabaja en tu propia cuenta.",
+    "intro": "Conecta BrightPro a tu propio Claude y pregúntale con tus palabras: qué urge hoy, quién te debe, cómo va el mes, o pídele que te arme una cotización. Claude trabaja en tu propia cuenta.",
     "urlLabel": "Dirección del conector",
     "copy": "Copiar",
     "copied": "Copiado",
@@ -10906,7 +10906,7 @@
     "saved": "Guardado",
     "saveErr": "No se pudo guardar. Intenta de nuevo.",
     "safeTitle": "Cómo está protegido",
-    "safe1": "Solo se pueden conectar Claude, ChatGPT y Gemini; cualquier otra app se bloquea.",
+    "safe1": "Solo se puede conectar Claude; cualquier otra app se bloquea.",
     "safe2": "La IA entra en modo de solo lectura. Solo puede crear borradores y mandar lo que la persona confirma.",
     "safe3": "No puede borrar, editar registros, subir archivos ni cambiar ajustes, precios o tu equipo.",
     "safe4": "Cada persona ve solo lo que su puesto permite, y puedes quitarle el acceso a una app cuando quieras."

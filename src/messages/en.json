@@ -7539,7 +7539,7 @@
       "subscriptions": "Subscription preferences.",
       "jobs": "Business hours, job types, phases, forms and customer notices.",
       "inventory": "Categories, alerts, minimums, vans and PDF design.",
-      "ai": "Connect BrightPro to your own Claude or ChatGPT and ask about your business."
+      "ai": "Connect BrightPro to your own Claude and ask about your business."
     }
   },
   "branding": {
@@ -10847,12 +10847,12 @@
     "switch": "Use another account",
     "version": "Version {v}",
     "refusedTitle": "Connection blocked",
-    "refused": "An app from {host} tried to connect to your BrightPro account. BrightPro only connects with Claude, ChatGPT and Gemini, so it was blocked. Nothing was shared.",
+    "refused": "An app from {host} tried to connect to your BrightPro account. BrightPro only connects with Claude, so it was blocked. Nothing was shared.",
     "from": "Request from {host}"
   },
   "aiConnect": {
     "title": "AI assistant",
-    "intro": "Connect BrightPro to your own Claude or ChatGPT and ask in plain words: what's urgent today, who owes you, how the month is going, or have it draft a quote. The AI runs in your own account.",
+    "intro": "Connect BrightPro to your own Claude and ask in plain words: what's urgent today, who owes you, how the month is going, or have it draft a quote. Claude runs in your own account.",
     "urlLabel": "Connector address",
     "copy": "Copy",
     "copied": "Copied",
@@ -10911,7 +10911,7 @@
     "saved": "Saved",
     "saveErr": "It couldn't be saved. Try again.",
     "safeTitle": "How it's protected",
-    "safe1": "Only Claude, ChatGPT and Gemini can connect; any other app is blocked.",
+    "safe1": "Only Claude can connect; any other app is blocked.",
     "safe2": "The AI's access is read-only. It can only create drafts and send what the person confirms.",
     "safe3": "It can't delete, edit records, upload files or change settings, prices or your team.",
     "safe4": "Each person sees only what their role allows, and you can remove an app's access any time."
