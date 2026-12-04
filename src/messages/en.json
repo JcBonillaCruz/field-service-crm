@@ -10845,7 +10845,10 @@
     "allow": "Allow",
     "wait": "One moment…",
     "switch": "Use another account",
-    "version": "Version {v}"
+    "version": "Version {v}",
+    "refusedTitle": "Connection blocked",
+    "refused": "An app from {host} tried to connect to your BrightPro account. BrightPro only connects with Claude and ChatGPT, so it was blocked. Nothing was shared.",
+    "from": "Request from {host}"
   },
   "aiConnect": {
     "title": "AI assistant",
@@ -10896,6 +10899,21 @@
     "revokeQ": "Remove {app}'s access?",
     "revokeMsg": "It will stop seeing your BrightPro data right away. You can connect it again later.",
     "anAi": "AI app",
-    "wait": "Removing…"
+    "wait": "Removing…",
+    "ownerTitle": "Control for your company",
+    "ownerSub": "Applies to everyone in {company}. Only the owner or a manager can change it.",
+    "optOn": "Allow the AI connector",
+    "optOnSub": "Off: nobody in the company can use it, even if they already connected.",
+    "optTech": "Technicians can use it",
+    "optTechSub": "They only see their own jobs and never money.",
+    "optSend": "Allow sending emails from the AI",
+    "optSendSub": "Quotes and invoices go out only after the person confirms in the chat. Limit: 20 per hour.",
+    "saved": "Saved",
+    "saveErr": "It couldn't be saved. Try again.",
+    "safeTitle": "How it's protected",
+    "safe1": "Only Claude and ChatGPT can connect; any other app is blocked.",
+    "safe2": "The AI's access is read-only. It can only create drafts and send what the person confirms.",
+    "safe3": "It can't delete, edit records, upload files or change settings, prices or your team.",
+    "safe4": "Each person sees only what their role allows, and you can remove an app's access any time."
   }
 }

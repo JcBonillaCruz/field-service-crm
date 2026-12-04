@@ -6,7 +6,9 @@ import type { Role } from "@/lib/types";
 // El cliente de Supabase va CON EL TOKEN DEL USUARIO, así que las mismas reglas (RLS) de la app
 // deciden qué puede ver: el técnico no ve dinero, cada quien solo su compañía, etc.
 // =====================================================================
-export type McpCompany = { id: string; name: string; industry: string | null; role: Role; blocked: boolean };
+export type McpCompany = { id: string; name: string; industry: string | null; role: Role; blocked: boolean;
+  aiOff: boolean; // Paso 8b: el dueño apagó el conector (o no deja a los técnicos)
+  allowSend: boolean; };
 export type McpCtx = {
   supabase: SupabaseClient;
   user: { id: string; email: string; name: string };
@@ -25,13 +27,16 @@ export function pickCompany(ctx: McpCtx, wanted?: unknown): McpCompany {
   if (!ctx.companies.length) throw new ToolError("This BrightPro account doesn't belong to any company yet.");
   const w = typeof wanted === "string" ? wanted.trim().toLowerCase() : "";
   if (!w) {
-    const open = ctx.companies.find((c) => !c.blocked);
-    if (!open) throw new ToolError("This BrightPro account's access is paused (trial ended or plan expired). Renew it in the BrightPro app to use the AI connector again.");
+    const open = ctx.companies.find((c) => !c.blocked && !c.aiOff);
+    if (!open) throw new ToolError(ctx.companies.some((c) => !c.aiOff)
+      ? "This BrightPro account's access is paused (trial ended or plan expired). Renew it in the BrightPro app to use the AI connector again."
+      : "The AI connector is turned off for your companies. The owner can turn it on in BrightPro → Settings → AI assistant.");
     return open;
   }
   const hit = ctx.companies.find((c) => c.id === w) ?? ctx.companies.find((c) => c.name.toLowerCase() === w)
     ?? ctx.companies.find((c) => c.name.toLowerCase().includes(w));
   if (!hit) throw new ToolError(`No company called "${wanted}". Your companies: ${ctx.companies.map((c) => c.name).join(", ")}.`);
+  if (hit.aiOff) throw new ToolError(`The AI connector is turned off for your role in ${hit.name}. The owner can change it in BrightPro → Settings → AI assistant.`);
   if (hit.blocked) throw new ToolError(`${hit.name}'s BrightPro access is paused (trial ended or plan expired). Renew it in the BrightPro app to use the AI connector again.`);
   return hit;
 }

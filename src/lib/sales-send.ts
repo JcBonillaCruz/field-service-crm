@@ -14,6 +14,8 @@ export type SendInput = {
   id: string; to: string[]; cc?: string[]; bcc?: string[]; subject: string; body: string; attachPdf?: boolean; fileIds?: string[]; reminder?: boolean;
   lang?: string; extra?: { filename: string; content: string }[]; origin: string;
   via?: string; // Paso 8: "AI assistant" → queda anotado en la actividad
+  // Paso 8b: el token de una app de IA es de solo lectura; el enlace y el "enviado" se guardan con funciones de la base (mcp_*)
+  rpc?: boolean;
 };
 export type SendResult = { ok: true; to: string[] } | { ok: false; status: number; error: string; code?: string };
 
@@ -34,7 +36,12 @@ export async function sendSalesDoc(i: SendInput): Promise<SendResult> {
   if (!row) return { ok: false, status: 404, error: "Not found" };
   const d = await loadDoc(supabase, companyId, row.kind, i.id);
   if (!d) return { ok: false, status: 404, error: "Not found" };
-  const token = await ensureToken(supabase, d.doc);
+  const token = i.rpc
+    ? await supabase.rpc("mcp_share_token", { p_doc: d.doc.id }).then((r) => {
+        if (r.error) throw new Error(r.error.hint || r.error.message);
+        return r.data as string;
+      })
+    : await ensureToken(supabase, d.doc);
   if (!token) return { ok: false, status: 500, error: "The link couldn't be created. Did you run the SQL for Paso 3.31?" };
 
   const lang = isDocLang(i.lang) ? i.lang : d.lang;
@@ -70,15 +77,17 @@ export async function sendSalesDoc(i: SendInput): Promise<SendResult> {
     const j = await res.json().catch(() => ({}));
     return { ok: false, status: 502, error: `The email couldn't be sent: ${(j as { message?: string }).message ?? res.statusText}` };
   }
-  const now = new Date().toISOString();
-  await supabase.from("sales_docs").update({
-    emails: to, last_email_at: now, sent_at: d.doc.sent_at ?? now, updated_at: now, ...(d.doc.status === "draft" ? { status: "sent" } : {}),
-  }).eq("id", d.doc.id);
   const noun = d.doc.kind === "quote" ? "Quote" : "Invoice";
-  await supabase.from("sales_activity").insert({
-    company_id: companyId, entity: d.doc.kind, entity_id: d.doc.id, actor_name: i.actor.name,
-    message: `${i.reminder ? `Payment reminder emailed to ${to.join(", ")}` : `${noun} emailed to ${to.join(", ")}`}${i.via ? ` (${i.via})` : ""}`,
-    detail: attachments.length ? `Attachments: ${attachments.map((a) => a.filename).join(", ")}` : null,
-  });
+  const message = `${i.reminder ? `Payment reminder emailed to ${to.join(", ")}` : `${noun} emailed to ${to.join(", ")}`}${i.via ? ` (${i.via})` : ""}`;
+  const detail = attachments.length ? `Attachments: ${attachments.map((a) => a.filename).join(", ")}` : null;
+  if (i.rpc) {
+    await supabase.rpc("mcp_mark_sent", { p_doc: d.doc.id, p_to: to, p_message: message, p_detail: detail });
+  } else {
+    const now = new Date().toISOString();
+    await supabase.from("sales_docs").update({
+      emails: to, last_email_at: now, sent_at: d.doc.sent_at ?? now, updated_at: now, ...(d.doc.status === "draft" ? { status: "sent" } : {}),
+    }).eq("id", d.doc.id);
+    await supabase.from("sales_activity").insert({ company_id: companyId, entity: d.doc.kind, entity_id: d.doc.id, actor_name: i.actor.name, message, detail });
+  }
   return { ok: true, to };
 }

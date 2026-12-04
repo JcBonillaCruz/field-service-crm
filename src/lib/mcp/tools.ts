@@ -12,6 +12,7 @@ import {
 // Escribir: solo borradores. Enviar: solo con confirm=true después de mostrarle al usuario lo que sale.
 // =====================================================================
 type Args = Record<string, unknown>;
+const SEND_LIMIT = 20; // correos por hora por empresa desde la IA
 export type Tool = {
   name: string; title: string; description: string;
   inputSchema: Record<string, unknown>;
@@ -157,7 +158,7 @@ export const TOOLS: Tool[] = [
     inputSchema: obj({}), annotations: { readOnlyHint: true, openWorldHint: false },
     run: async (ctx) => ({
       user: { name: ctx.user.name, email: ctx.user.email },
-      companies: ctx.companies.map((c) => ({ name: c.name, role: c.role, industry: c.industry, main: c.id === ctx.companies.find((x) => !x.blocked)?.id, ...(c.blocked ? { access: "paused (plan expired)" } : {}) })),
+      companies: ctx.companies.map((c) => ({ name: c.name, role: c.role, industry: c.industry, main: c.id === ctx.companies.find((x) => !x.blocked && !x.aiOff)?.id, ...(c.blocked ? { access: "paused (plan expired)" } : {}), ...(c.aiOff ? { ai_connector: "turned off by the owner" } : {}) })),
       time_zone_today: todayISO(),
     }),
   },
@@ -500,8 +501,6 @@ export const TOOLS: Tool[] = [
         lines.push({ item_id: item?.id ?? null, name: item?.name ?? name, description: str(l.description) || item?.description || null, unit: item?.unit ?? null,
           image_url: item?.image_url ?? null, account: item?.account ?? null, ...base, amount: lineAmount(base) });
       }
-      const { data: number, error: nErr } = await ctx.supabase.rpc("next_sales_number", { cid: c.id, k: kind });
-      if (nErr || !number) throw new ToolError(`Couldn't get the next ${kind} number: ${nErr?.message ?? "unknown"}`);
       const [{ data: prefsRow }, { data: addrs }, emails] = await Promise.all([
         ctx.supabase.from("sales_prefs").select("quote_settings, invoice_settings").eq("company_id", c.id).maybeSingle(),
         ctx.supabase.from("customer_addresses").select("id, label, street, unit, city, state, zip, country, is_primary").eq("customer_id", cust.id),
@@ -516,21 +515,15 @@ export const TOOLS: Tool[] = [
       const terms = kind === "invoice" ? (str(a.payment_terms) || cust.payment_terms || "Due on Receipt") : null;
       const subtotal = round2(lines.reduce((s, l) => s + l.amount, 0));
       const settings = kind === "quote" ? qs : is;
-      const ins = await ctx.supabase.from("sales_docs").insert({
-        company_id: c.id, kind, number, customer_id: cust.id, customer_name: cust.display_name, emails: emails.pick,
-        billing_address: snap, site_address: null, address_id: null, doc_date: date,
-        ...(kind === "invoice" ? { payment_terms: terms, due_date: dueFromTerms(date, terms!) } : {}),
-        subject: str(a.subject) || null, status: "draft", discount_value: 0, discount_type: "percent", subtotal, total: subtotal,
-        notes: str(a.notes) || settings.default_notes || null, terms: settings.default_terms || null,
-        created_by: ctx.user.id, created_by_name: ctx.user.name,
-      }).select("id").single();
-      if (ins.error || !ins.data) throw new ToolError(`The draft couldn't be saved: ${ins.error?.message ?? "unknown"}`);
-      const id = ins.data.id as string;
-      const lr = await ctx.supabase.from("sales_lines").insert(lines.map((l, i) => ({ company_id: c.id, doc_id: id, position: i, ...l })));
-      if (lr.error) { await ctx.supabase.from("sales_docs").delete().eq("id", id); throw new ToolError(`The lines couldn't be saved: ${lr.error.message}`); }
-      await ctx.supabase.rpc("sales_doc_apply_tax", { p_doc: id });
-      const noun = kind === "quote" ? "Quote" : "Invoice";
-      await ctx.supabase.from("sales_activity").insert({ company_id: c.id, entity: kind, entity_id: id, actor_name: ctx.user.name, message: `${noun} draft created (AI assistant)` });
+      // Paso 8b: el token de la IA es de solo lectura; el borrador se crea con una función de la base que revisa puesto y empresa
+      const { data: made, error: mErr } = await ctx.supabase.rpc("mcp_create_draft", {
+        p_company: c.id, p_kind: kind, p_customer: cust.id, p_emails: emails.pick, p_billing: snap, p_doc_date: date,
+        p_terms: terms, p_due: terms ? dueFromTerms(date, terms) : null, p_subject: str(a.subject) || null,
+        p_notes: str(a.notes) || settings.default_notes || null, p_doc_terms: settings.default_terms || null,
+        p_lines: lines.map((l) => ({ item_id: l.item_id, name: l.name, description: l.description, quantity: l.quantity, unit: l.unit, rate: l.rate, image_url: l.image_url, account: l.account })),
+      });
+      if (mErr || !made) throw new ToolError(`The draft couldn't be saved: ${mErr?.hint || mErr?.message || "unknown"}`);
+      const { id, number } = made as { id: string; number: string };
       const { data: doc } = await ctx.supabase.from("sales_docs").select("subtotal, tax_amount, tax_name, total").eq("id", id).maybeSingle();
       return {
         created: true, kind, number, status: "draft", customer: cust.display_name,
@@ -599,6 +592,7 @@ export const TOOLS: Tool[] = [
       let body = str(a.message) || docEmailBody(lang, v);
       if (!body.includes("{link}")) body = `${body}\n\n{link}`;
       const outside = to.filter((e) => !emails.all.includes(e));
+      if (!c.allowSend) throw new ToolError(`Sending from the AI assistant is turned off for ${c.name}. Send it from the BrightPro app.`);
       if (a.confirm !== true) {
         return {
           preview: true, sent: false, document: `${d.kind} ${d.number}`, customer: d.customer_name, amount: v.amount, status_now: d.status,
@@ -607,7 +601,9 @@ export const TOOLS: Tool[] = [
           next: "Ask the user to confirm. If they say yes, call send_document again with confirm=true and the same values.",
         };
       }
-      const r = await sendSalesDoc({ supabase: ctx.supabase, companyId: c.id, actor: { name: ctx.user.name, email: ctx.user.email }, origin: ctx.origin,
+      const { data: recent } = await ctx.supabase.rpc("mcp_sends_last_hour", { p_company: c.id });
+      if (Number(recent) >= SEND_LIMIT) throw new ToolError(`For safety, the AI assistant can send up to ${SEND_LIMIT} emails per hour per company. Try again later or send it from the BrightPro app.`);
+      const r = await sendSalesDoc({ rpc: true, supabase: ctx.supabase, companyId: c.id, actor: { name: ctx.user.name, email: ctx.user.email }, origin: ctx.origin,
         id: d.id, to, subject, body, attachPdf: true, reminder, lang, via: "AI assistant" });
       if (!r.ok) throw new ToolError(r.error);
       return { sent: true, document: `${d.kind} ${d.number}`, to: r.to, at: localTime(new Date().toISOString()), link: link(ctx, `/dashboard/${d.kind === "quote" ? "quotes" : "invoices"}/${d.id}`) };

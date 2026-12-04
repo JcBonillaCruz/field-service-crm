@@ -18,7 +18,24 @@ const Card = ({ children, className = "" }: { children: React.ReactNode; classNa
 );
 const H = ({ children }: { children: React.ReactNode }) => <h3 className="text-[15px] font-semibold text-[#0b1f3a]">{children}</h3>;
 
-export default function AiConnector({ url, role }: { url: string; role: Role | null }) {
+type AiSet = { enabled: boolean; allow_technicians: boolean; allow_send: boolean };
+
+function Toggle({ on, onChange, disabled, label, sub }: { on: boolean; onChange: (v: boolean) => void; disabled?: boolean; label: string; sub: string }) {
+  return (
+    <div className="flex items-start gap-3 py-3">
+      <div className="min-w-0 flex-1">
+        <p className="text-[14.5px] font-medium text-[#0b1f3a]">{label}</p>
+        <p className="text-[12.5px] leading-snug text-slate-500">{sub}</p>
+      </div>
+      <button type="button" role="switch" aria-checked={on} aria-label={label} disabled={disabled} onClick={() => onChange(!on)}
+        className={`relative mt-0.5 h-6 w-11 shrink-0 rounded-full transition-colors duration-200 disabled:opacity-50 ${on ? "bg-[#0f766e]" : "bg-slate-300"}`}>
+        <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all duration-200 ${on ? "left-[22px]" : "left-0.5"}`} />
+      </button>
+    </div>
+  );
+}
+
+export default function AiConnector({ url, role, companyId, companyName, initial }: { url: string; role: Role | null; companyId: string | null; companyName: string; initial: AiSet }) {
   const t = useTranslations("aiConnect");
   const locale = useLocale();
   const [copied, setCopied] = useState(false);
@@ -26,6 +43,17 @@ export default function AiConnector({ url, role }: { url: string; role: Role | n
   const [gErr, setGErr] = useState(false);
   const [busy, setBusy] = useState("");
   const office = role === "owner" || role === "manager" || role === "office";
+  const boss = role === "owner" || role === "manager";
+  const [set, setSet] = useState<AiSet>(initial);
+  const [note, setNote] = useState("");
+  async function save(patch: Partial<AiSet>) {
+    if (!companyId || !boss) return;
+    const next = { ...set, ...patch };
+    setSet(next); setNote("");
+    const { error } = await createClient().from("company_ai_settings").upsert({ company_id: companyId, ...next, updated_at: new Date().toISOString() });
+    if (error) { setSet(set); setNote(t("saveErr")); return; }
+    setNote(t("saved")); setTimeout(() => setNote(""), 1600);
+  }
 
   async function load() {
     const { data, error } = await createClient().auth.oauth.listGrants();
@@ -114,6 +142,29 @@ export default function AiConnector({ url, role }: { url: string; role: Role | n
           <p className="mt-3 text-[12.5px] text-slate-500">{t("privacy")}</p>
         </Card>
       </div>
+
+      {boss && companyId && (
+        <Card>
+          <div className="flex items-center justify-between gap-3"><H>{t("ownerTitle")}</H>{note && <span className="text-[12.5px] text-slate-500">{note}</span>}</div>
+          <p className="mt-0.5 text-[12.5px] text-slate-500">{t("ownerSub", { company: companyName })}</p>
+          <div className="mt-2 divide-y divide-slate-100">
+            <Toggle on={set.enabled} onChange={(v) => save({ enabled: v })} label={t("optOn")} sub={t("optOnSub")} />
+            <Toggle on={set.allow_technicians} disabled={!set.enabled} onChange={(v) => save({ allow_technicians: v })} label={t("optTech")} sub={t("optTechSub")} />
+            <Toggle on={set.allow_send} disabled={!set.enabled} onChange={(v) => save({ allow_send: v })} label={t("optSend")} sub={t("optSendSub")} />
+          </div>
+        </Card>
+      )}
+
+      <Card>
+        <H>{t("safeTitle")}</H>
+        <ul className="mt-3 space-y-2">
+          {[t("safe1"), t("safe2"), t("safe3"), t("safe4")].map((x) => (
+            <li key={x} className="flex gap-2.5 text-[14px] leading-snug text-slate-700">
+              <svg viewBox="0 0 20 20" className="mt-0.5 h-4 w-4 shrink-0 text-[#0f766e]" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10 2.5 4 5v4.5c0 4 2.6 6.6 6 7.5 3.4-.9 6-3.5 6-7.5V5zM7.5 10l2 2 3.5-4" /></svg>{x}
+            </li>
+          ))}
+        </ul>
+      </Card>
 
       <Card>
         <H>{t("connectedTitle")}</H>
