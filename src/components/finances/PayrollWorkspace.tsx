@@ -16,6 +16,8 @@ import { TechDot } from "@/components/jobs/EventBar";
 import PdfViewer from "@/components/ui/PdfViewer";
 import type { PdfDoc } from "@/lib/report-pdf";
 import { Chevron, ExportIcon, Kpi, PeriodBar, PrintIcon, card, ghostBtn, tealBtn } from "@/components/finances/FinBits";
+import DeductionsBox from "@/components/finances/DeductionsBox";
+import { DeductionMap, dedTotal } from "@/lib/deductions";
 
 const COLS = "lg:grid-cols-[minmax(0,2.1fr)_minmax(0,1.2fr)_minmax(0,0.8fr)_minmax(0,0.7fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.5fr)_1.25rem]";
 const inputClass = "w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-[15px] placeholder:text-slate-400 focus:border-[#0f766e] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#14a39a]/15";
@@ -41,8 +43,11 @@ function usePayTx() {
 
 // Finances → Payroll (Paso 5.10c): una fila por persona con lo que ganó en el periodo y lo que ya se le pagó.
 // "Mark as paid" guarda el pago y crea solo el gasto en Expenses. Dueño y manager.
-export default function PayrollWorkspace({ companyId, range, today, payroll, needsSql, error, timeReady, companyName = "", preparedBy = "" }: {
+export default function PayrollWorkspace({ companyId, range, today, payroll, needsSql, error, timeReady, companyName = "", preparedBy = "", deductions: initialDed = {}, basePath = "/dashboard/payroll", embedded = false }: {
   companyName?: string; preparedBy?: string; companyId: string; isOwner: boolean; range: FinRange; today: string; payroll: Payroll | null; needsSql: boolean; error: string; timeReady: boolean;
+  deductions?: DeductionMap; // Paso 7.6b: descuentos de cada empleado
+  basePath?: string;         // Paso 7.6b: también vive dentro de Trabajos → Hojas de tiempo (pestaña Pagos)
+  embedded?: boolean;
 }) {
   const { t: tt, tl, fx, L, money, dayText, shortDate, err } = usePayTx();
   const rangeLabel = fx.span(range.from, range.to);
@@ -55,7 +60,9 @@ export default function PayrollWorkspace({ companyId, range, today, payroll, nee
   const [note, setNote] = useState("");
   const [fail, setFail] = useState("");
 
-  const go = (p: FinPeriod, d: string) => start(() => router.push(`/dashboard/payroll?p=${p}&d=${d}`));
+  const [ded, setDed] = useState<DeductionMap>(initialDed);
+  const netOf = (r: PayRow) => (r.workerType === "employee" ? dedTotal(ded[r.user_id], r.calculated) : { total: 0, net: r.calculated });
+  const go = (p: FinPeriod, d: string) => start(() => router.push(`${basePath}${basePath.includes("?") ? "&" : "?"}p=${p}&d=${d}`));
   const refresh = (msg: string) => { setPay(null); setNote(msg); setFail(""); start(() => router.refresh()); };
   useEffect(() => { if (!note) return; const t = setTimeout(() => setNote(""), 4000); return () => clearTimeout(t); }, [note]);
   const toggle = (id: string) => setOpenIds((o) => (o.includes(id) ? o.filter((x) => x !== id) : [...o, id]));
@@ -100,7 +107,7 @@ export default function PayrollWorkspace({ companyId, range, today, payroll, nee
           {cell(tt("payRate"), <span className={r.payType ? "font-medium text-slate-600" : "font-medium text-[#b45309]"}>{rateText(r, L)}</span>, "col-span-3 lg:col-span-1")}
           {cell(tl("hours"), r.minutes > 0 ? hoursOf(r.minutes) : "—")}
           {cell(tl("jobs"), r.jobCount || "—")}
-          {cell(tl("earned"), money(r.calculated))}
+          {cell(tl("earned"), <>{money(r.calculated)}{netOf(r).total > 0 && <span className="block text-[11.5px] font-medium text-slate-400">{tt("netShort", { amt: money(netOf(r).net) })}</span>}</>)}
           {cell(tl("paid"), <span className={r.paid > 0 ? "text-[#15803d]" : "text-slate-400"}>{money(r.paid)}</span>)}
           <span className="col-span-2 flex min-w-0 items-center gap-2 lg:col-span-1">
             {pill(r)}
@@ -153,6 +160,16 @@ export default function PayrollWorkspace({ companyId, range, today, payroll, nee
                 </div>
               )}
             </div>
+
+            {/* Paso 7.6b: descuentos y neto (empleados) · subcontratistas sin descuentos */}
+            {r.workerType === "employee" && !r.crew ? (
+              <div className="mt-3 lg:max-w-[calc(50%-0.375rem)]">
+                <DeductionsBox companyId={companyId} userId={r.user_id} gross={r.calculated} items={ded[r.user_id] ?? []} money={(v) => money(v)}
+                  onSaved={(list) => setDed((m) => ({ ...m, [r.user_id]: list }))} />
+              </div>
+            ) : r.workerType === "subcontractor" ? (
+              <p className="mt-3 rounded-lg bg-white px-3 py-2 text-[12.5px] text-slate-500 ring-1 ring-slate-200">{tt("subNoDed")}</p>
+            ) : null}
 
             {r.payments.length > 0 && (
               <div className="mt-3 rounded-xl border border-slate-200 bg-white">
@@ -244,7 +261,8 @@ export default function PayrollWorkspace({ companyId, range, today, payroll, nee
         </div>
       )}
 
-      {pay && <PayDialog companyId={companyId} range={range} today={today} target={pay === "all" ? unpaid : [pay]} all={pay === "all"} onClose={() => setPay(null)} onDone={refresh} />}
+      {pay && <PayDialog companyId={companyId} range={range} today={today} target={pay === "all" ? unpaid : [pay]} all={pay === "all"} onClose={() => setPay(null)} onDone={refresh}
+        net={pay !== "all" ? netOf(pay) : null} />}
       {pdf && <PdfViewer doc={pdf} onClose={() => setPdf(null)} />}
       <ExportModal open={exportOpen} onClose={() => setExportOpen(false)} initialModule="Payroll" defaultScope="view"
         view={{ module: "Payroll", label: fx.finTitle(range), ids: rows.map((r) => r.user_id), columns: [], range: { from: range.from, to: range.to } }} />
@@ -253,8 +271,9 @@ export default function PayrollWorkspace({ companyId, range, today, payroll, nee
 }
 
 // Mark as paid: una persona (se puede cambiar el monto) o todas las que faltan
-function PayDialog({ companyId, range, today, target, all, onClose, onDone }: {
+function PayDialog({ companyId, range, today, target, all, onClose, onDone, net }: {
   companyId: string; range: FinRange; today: string; target: PayRow[]; all: boolean; onClose: () => void; onDone: (msg: string) => void;
+  net?: { total: number; net: number } | null; // Paso 7.6b: lo que recibe el empleado después de descuentos
 }) {
   const { t: tt, fx, L, money, err } = usePayTx();
   const one = target[0];
@@ -263,7 +282,7 @@ function PayDialog({ companyId, range, today, target, all, onClose, onDone }: {
   const [date, setDate] = useState(today);
   const [mode, setMode] = useState("Check");
   const [ref, setRef] = useState("");
-  const [notes, setNotes] = useState("");
+  const [notes, setNotes] = useState(net && net.total > 0 ? tt("netNote", { net: fx.money(net.net), ded: fx.money(net.total) }) : "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   useEffect(() => {
@@ -303,6 +322,7 @@ function PayDialog({ companyId, range, today, target, all, onClose, onDone }: {
               <div className="relative"><span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">$</span>
                 <input inputMode="decimal" autoFocus value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0.00" aria-label={tt("amountPaid")} className={`${inputClass} pl-7`} /></div>
               {one.calculated > 0 && <p className="mt-1 text-[12px] text-slate-400">{tt("earnedHint", { amt: money(one.calculated), paid: one.paid > 0 ? money(one.paid) : "none" })}</p>}
+              {net && net.total > 0 && <p className="mt-1.5 rounded-lg bg-[#f0fbf4] px-3 py-1.5 text-[12.5px] text-[#15803d]">{tt("netHint", { net: money(net.net), ded: money(net.total) })}</p>}
             </div>
           )}
           <div className="grid grid-cols-2 gap-3">

@@ -3651,7 +3651,11 @@
     "addsAll": "Se agrega un gasto por persona en Gastos, para que no lo anotes dos veces.",
     "addsOne": "Esto agrega el gasto en Gastos como {cat}, para que no lo anotes dos veces.",
     "cancel": "Cancelar",
-    "saving": "Guardando…"
+    "saving": "Guardando…",
+    "netShort": "Neto {amt}",
+    "subNoDed": "Subcontratista: sin descuentos. Declara sus propios impuestos (W-9 / 1099).",
+    "netNote": "Neto pagado {net} · descuentos {ded}",
+    "netHint": "El empleado recibe {net} después de {ded} de descuentos. El gasto se anota por el total (lo que le cuesta a la empresa)."
   },
   "finExport": {
     "eDates": "La fecha de inicio debe ser antes de la fecha final.",
@@ -9845,8 +9849,10 @@
     "howDirty": "¿Qué tan sucio está?",
     "level": {
       "light": "Ligero",
+      "fair": "Poco sucio",
       "medium": "Medio",
-      "heavy": "Pesado"
+      "heavy": "Sucio",
+      "very_heavy": "Muy sucio"
     },
     "needs": "Necesita",
     "note": "Nota",
@@ -9903,7 +9909,18 @@
     "delQ": "¿Borrar la revisión de {name}?",
     "delMsg": "Se borran sus notas y fotos y no se pueden recuperar. La cotización se queda.",
     "deleted": "Revisión borrada",
-    "savedToast": "Revisión guardada"
+    "savedToast": "Revisión guardada",
+    "popupSub": "Revisa la casa cuarto por cuarto antes de cotizar",
+    "roomsHint": "¿Qué tan sucio está cada cuarto?",
+    "notePhotos": "Nota y fotos",
+    "houseExtras": "Extras de la casa",
+    "houseExtrasHint": "Lo que el cliente quiere aparte de {s}. Toca para agregar y pon cuántos.",
+    "extraName": "Nombre del extra",
+    "saveExtra": "Guardarlo también en los extras de {s}",
+    "addExtraBtn": "Agregar",
+    "addExtra": "+ Agregar otro extra",
+    "eExtraName": "Escribe el nombre del extra",
+    "eExtraSave": "El extra se agregó, pero no se pudo guardar en tus precios."
   },
   "priceModal": {
     "close": "Cerrar",
@@ -10143,5 +10160,34 @@
     "colorAuto": "Color de la plantilla",
     "colorMine": "Mi marca",
     "colorCustom": "Color a la medida"
+  },
+  "deductions": {
+    "title": "Descuentos",
+    "edit": "Editar",
+    "add": "+ Agregar descuentos",
+    "none": "Sin descuentos. El empleado recibe el monto completo.",
+    "name": "Nombre",
+    "kind": "Tipo",
+    "amount": "Cantidad",
+    "remove": "Quitar",
+    "preset": {
+      "ss": "Seguro Social",
+      "medicare": "Medicare",
+      "federal": "Retención federal",
+      "other": "Otro"
+    },
+    "hint": "Tú pones los porcentajes (revísalos con tu contador). Se aplican en todos los periodos de esta persona.",
+    "cancel": "Cancelar",
+    "save": "Guardar",
+    "gross": "Ganó (bruto)",
+    "withheld": "Descuentos",
+    "net": "Neto a pagar",
+    "eRate": "Un porcentaje no puede pasar de 100.",
+    "eSql": "Los descuentos todavía no están en la base de datos.",
+    "eSave": "No se pudo guardar. Intenta otra vez."
+  },
+  "timeTabs": {
+    "hours": "Horas",
+    "pay": "Pagos"
   }
 }

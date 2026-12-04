@@ -3656,7 +3656,11 @@
     "addsAll": "One expense per person is added to Expenses, so you don't write it twice.",
     "addsOne": "This adds the expense to Expenses as {cat}, so you don't write it twice.",
     "cancel": "Cancel",
-    "saving": "Saving…"
+    "saving": "Saving…",
+    "netShort": "Net {amt}",
+    "subNoDed": "Subcontractor: no deductions. They report their own taxes (W-9 / 1099).",
+    "netNote": "Net paid {net} · deductions {ded}",
+    "netHint": "The employee receives {net} after {ded} in deductions. The expense is recorded for the full amount (cost to the company)."
   },
   "finExport": {
     "eDates": "The start date must be before the end date.",
@@ -9850,8 +9854,10 @@
     "howDirty": "How dirty is it?",
     "level": {
       "light": "Light",
+      "fair": "A little dirty",
       "medium": "Medium",
-      "heavy": "Heavy"
+      "heavy": "Dirty",
+      "very_heavy": "Very dirty"
     },
     "needs": "Needs",
     "note": "Note",
@@ -9908,7 +9914,18 @@
     "delQ": "Delete the walkthrough for {name}?",
     "delMsg": "Its notes and photos will be deleted and can't be recovered. The quote stays.",
     "deleted": "Walkthrough deleted",
-    "savedToast": "Walkthrough saved"
+    "savedToast": "Walkthrough saved",
+    "popupSub": "Walk the house room by room before quoting",
+    "roomsHint": "How dirty is each room?",
+    "notePhotos": "Note and photos",
+    "houseExtras": "Extras for the house",
+    "houseExtrasHint": "What the customer wants added to {s}. Tap to add and set how many.",
+    "extraName": "Extra name",
+    "saveExtra": "Also save it in the extras of {s}",
+    "addExtraBtn": "Add",
+    "addExtra": "+ Add another extra",
+    "eExtraName": "Write the name of the extra",
+    "eExtraSave": "The extra was added, but it couldn't be saved in your prices."
   },
   "priceModal": {
     "close": "Close",
@@ -10148,5 +10165,34 @@
     "colorAuto": "Template color",
     "colorMine": "My brand",
     "colorCustom": "Custom color"
+  },
+  "deductions": {
+    "title": "Deductions",
+    "edit": "Edit",
+    "add": "+ Add deductions",
+    "none": "No deductions. The employee receives the full amount.",
+    "name": "Name",
+    "kind": "Type",
+    "amount": "Amount",
+    "remove": "Remove",
+    "preset": {
+      "ss": "Social Security",
+      "medicare": "Medicare",
+      "federal": "Federal withholding",
+      "other": "Other"
+    },
+    "hint": "You set the percentages (check them with your accountant). Applied to every pay period of this person.",
+    "cancel": "Cancel",
+    "save": "Save",
+    "gross": "Earned (gross)",
+    "withheld": "Deductions",
+    "net": "Net to pay",
+    "eRate": "A percentage can't be more than 100.",
+    "eSql": "Deductions aren't set up in the database yet.",
+    "eSave": "It couldn't be saved. Try again."
+  },
+  "timeTabs": {
+    "hours": "Hours",
+    "pay": "Pay"
   }
 }

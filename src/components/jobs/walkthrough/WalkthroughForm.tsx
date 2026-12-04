@@ -6,17 +6,16 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { createClient } from "@/lib/supabase/client";
 import { inputClass } from "@/components/customers/ui";
-import { FormHeader } from "@/components/catalog/FormBits";
 import SelectMenu from "@/components/ui/SelectMenu";
 import PayerPicker from "@/components/expenses/PayerPicker";
 import type { PayerOption } from "@/components/expenses/ExpensesWorkspace";
 import StreetAutocomplete from "@/components/customers/StreetAutocomplete";
 import { useServiceName } from "@/components/jobs/CleaningPricesEditor";
-import { CleaningPrices, num, serviceIds } from "@/lib/cleaning-prices";
+import { CleaningPrices, extrasOf, num, saveCleaningPrices, serviceIds } from "@/lib/cleaning-prices";
 import { addressLine } from "@/lib/jobs";
 import { compressPhoto, fileId, uploadReason } from "@/lib/photo-compress";
 import { askConfirm } from "@/lib/confirm";
-import { Level, ROOM_KINDS, Room, RoomKind, Walkthrough, blankRoom, suggestService, syncRooms, walkLines } from "@/lib/walkthrough";
+import { HouseExtra, LEVELS, Level, ROOM_KINDS, Room, RoomKind, Walkthrough, blankRoom, isHeavy, suggestService, syncRooms, walkLines } from "@/lib/walkthrough";
 
 // =====================================================================
 // Paso 7.2 · Revisión de la casa antes de cotizar (walkthrough), pensada para hacerse en el celular.
@@ -24,10 +23,13 @@ import { Level, ROOM_KINDS, Room, RoomKind, Walkthrough, blankRoom, suggestServi
 type Addr = { id: string; label: string | null; street: string | null; unit: string | null; city: string | null; state: string | null; zip: string | null; is_primary: boolean };
 const BUCKET = "job-photos";
 const money = (v: number) => `$${v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+// 5 niveles (Paso 7.6a): Ligero · Poco sucio · Medio · Sucio · Muy sucio
 const LEVEL_STYLE: Record<Level, { on: string; dot: string }> = {
   light: { on: "border-[#14a39a] bg-[#e9f7f4] text-[#0f766e]", dot: "#14a39a" },
+  fair: { on: "border-[#84cc16] bg-[#f4fbe6] text-[#4d7c0f]", dot: "#84cc16" },
   medium: { on: "border-[#f2b84b] bg-[#fff7e6] text-[#a16207]", dot: "#f2b84b" },
-  heavy: { on: "border-[#f08a8a] bg-[#fff1f1] text-[#be123c]", dot: "#e85d5d" },
+  heavy: { on: "border-[#f59e6b] bg-[#fff1e8] text-[#c2410c]", dot: "#f08a4b" },
+  very_heavy: { on: "border-[#f08a8a] bg-[#fff1f1] text-[#be123c]", dot: "#e85d5d" },
 };
 // Íconos de cada cuarto (ilustrados en dos tonos, estilo de la app)
 const ROOM_ART: Record<RoomKind, { bg: string; fg: string; d: string }> = {
@@ -51,7 +53,7 @@ function RoomArt({ kind, size = 36 }: { kind: RoomKind; size?: number }) {
   );
 }
 
-export default function WalkthroughForm({ companyId, actor, customers: initialCustomers, prices, initial, presetCustomer }: {
+export default function WalkthroughForm({ companyId, actor, customers: initialCustomers, prices: initialPrices, initial, presetCustomer }: {
   companyId: string; actor: string; customers: PayerOption[]; prices: CleaningPrices; initial?: Walkthrough | null; presetCustomer?: string;
 }) {
   const t = useTranslations("walk");
@@ -59,6 +61,10 @@ export default function WalkthroughForm({ companyId, actor, customers: initialCu
   const nameOf = useServiceName();
   const router = useRouter();
   const editing = Boolean(initial);
+  const [prices, setPrices] = useState(initialPrices);
+  // Paso 7.6a: extras de toda la casa (no por cuarto), con su precio y cantidad; se pueden agregar a mano
+  const [houseExtras, setHouseExtras] = useState<HouseExtra[]>(initial?.house_extras ?? []);
+  const [newX, setNewX] = useState<{ name: string; price: string; save: boolean } | null>(null);
   const [id] = useState(() => initial?.id ?? crypto.randomUUID());
   const [customers, setCustomers] = useState(initialCustomers);
   const [customerId, setCustomerId] = useState<string | null>(initial?.customer_id ?? presetCustomer ?? null);
@@ -155,10 +161,10 @@ export default function WalkthroughForm({ companyId, actor, customers: initialCu
   const suggested = suggestService(rooms);
   const rate = prices.rates[service];
   const needsSqft = rate?.method === "sqft" && !num(sqft);
-  const counts = { heavy: rooms.filter((r) => r.level === "heavy").length, medium: rooms.filter((r) => r.level === "medium").length, done: rooms.filter((r) => r.level).length };
+  const counts = { heavy: rooms.filter((r) => isHeavy(r.level)).length, medium: rooms.filter((r) => r.level === "medium").length, done: rooms.filter((r) => r.level).length };
   const size = rate?.method === "sqft" ? tc("sqftN", { n: num(sqft) }) : [tc("bedsN", { n: num(beds) }), tc("bathsN", { n: num(baths) })].join(" · ");
   const summary = [counts.heavy ? t("nHeavy", { n: counts.heavy }) : "", counts.medium ? t("nMedium", { n: counts.medium }) : ""].filter(Boolean).join(", ");
-  const calc = walkLines(prices, { service, sqft: num(sqft), beds: num(beds), baths: num(baths), rooms }, {
+  const calc = walkLines(prices, { service, sqft: num(sqft), beds: num(beds), baths: num(baths), rooms, houseExtras }, {
     service: nameOf(prices, service), size, summary: summary ? t("walkNote", { s: summary }) : "", extraDesc: (r) => r,
   });
 
@@ -184,7 +190,7 @@ export default function WalkthroughForm({ companyId, actor, customers: initialCu
     const row = {
       id, company_id: companyId, customer_id: customerId, address_id: siteId, customer_name: cust?.display_name ?? "",
       site_label: site ? addressLine(site) : newSite ? [newSite.street, newSite.city].filter(Boolean).join(", ") : null,
-      service, sqft: num(sqft), beds: num(beds), baths: num(baths), rooms, notes: notes.trim() || null,
+      service, sqft: num(sqft), beds: num(beds), baths: num(baths), rooms, notes: notes.trim() || null, house_extras: houseExtras,
       suggested_lines: calc.lines, suggested_total: calc.total, updated_at: new Date().toISOString(),
       ...(editing ? {} : { created_by_name: actor }),
     };
@@ -192,6 +198,32 @@ export default function WalkthroughForm({ companyId, actor, customers: initialCu
     if (e) { setBusy(""); return setError(/does not exist|schema cache/i.test(e.message) ? t("eSql") : t("eSave")); }
     if (then === "quote") { router.push(`/dashboard/quotes/new?walkthrough=${id}`); return; }
     router.push(`/dashboard/jobs/walkthroughs?saved=1`); router.refresh();
+  }
+
+  // Extras del servicio + los agregados a mano en esta revisión
+  const offered = useMemo(() => {
+    const list = extrasOf(prices, service).map((e) => ({ name: e.name, price: e.price }));
+    for (const h of houseExtras) if (!list.some((e) => e.name === h.name)) list.push({ name: h.name, price: h.price });
+    return list;
+  }, [prices, service, houseExtras]);
+  const qtyOf = (name: string) => houseExtras.find((h) => h.name === name)?.qty ?? 0;
+  const setQty = (name: string, price: number, qty: number) => setHouseExtras((l) => {
+    const rest = l.filter((h) => h.name !== name);
+    return qty > 0 ? [...rest, { name, price, qty }].sort((a, b) => offered.findIndex((o) => o.name === a.name) - offered.findIndex((o) => o.name === b.name)) : rest;
+  });
+  async function addExtra() {
+    if (!newX) return;
+    const name = newX.name.trim(), price = num(newX.price);
+    if (!name) return setError(t("eExtraName"));
+    setHouseExtras((l) => [...l.filter((h) => h.name !== name), { name, price, qty: 1 }]);
+    if (newX.save) {
+      const rate = prices.rates[service];
+      const cur = extrasOf(prices, service);
+      const next: CleaningPrices = { ...prices, rates: { ...prices.rates, [service]: { ...(rate ?? { method: "sqft", sqft: 0, base: 0, bed: 0, bath: 0, min: 0 }), extras: [...cur.filter((e) => e.name !== name), { name, price }] } } };
+      const { error: e } = await saveCleaningPrices(createClient(), companyId, next, actor);
+      if (e) setError(t("eExtraSave")); else setPrices(next);
+    }
+    setNewX(null);
   }
 
   const stepper = (label: string, value: string, set: (v: string) => void, step = 1) => (
@@ -205,16 +237,34 @@ export default function WalkthroughForm({ companyId, actor, customers: initialCu
   );
   const card = "rounded-2xl border border-slate-200 bg-white p-4 sm:p-5";
 
-  return (
-    <div className="flex min-h-[calc(100vh-4rem)] flex-col bg-[#f4f6f8]">
-      <div className="bg-white"><FormHeader title={editing ? t("editTitle") : t("newTitle")} closeHref="/dashboard/jobs/walkthroughs" /></div>
-      <input ref={camRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => addPhotos(e.target.files)} />
-      <input ref={galRef} type="file" accept="image/*" multiple className="hidden" onChange={(e) => addPhotos(e.target.files)} />
+  const close = () => router.push("/dashboard/jobs/walkthroughs");
+  const extrasTotal = houseExtras.reduce((a, h) => a + h.price * h.qty, 0);
 
-      <div className="mx-auto w-full max-w-[760px] flex-1 space-y-4 px-4 pb-6 pt-5 sm:px-6">
-        {/* Cliente y casa */}
-        <section className={card}>
-          <h2 className="mb-3 text-[16px] font-bold text-[#0b1f3a]">{t("home")}</h2>
+  // Paso 7.6a: ventana emergente ancha (no una página centrada). Izquierda: casa y cuartos. Derecha: extras, notas y precio.
+  return (
+    <div className="fixed inset-0 z-[70] flex bg-slate-900/45 backdrop-blur-[2px] lg:p-5" onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
+      <div role="dialog" aria-modal="true" aria-label={editing ? t("editTitle") : t("newTitle")}
+        className="mx-auto flex min-h-0 w-full max-w-[1320px] flex-1 flex-col overflow-hidden bg-[#f4f6f8] shadow-2xl lg:rounded-2xl">
+        <div className="flex items-center gap-3 border-b border-slate-200 bg-white px-4 py-3 lg:px-6">
+          <RoomArt kind="living" size={36} />
+          <div className="min-w-0 flex-1">
+            <h1 className="truncate text-[17px] font-semibold text-[#0b1f3a]">{editing ? t("editTitle") : t("newTitle")}</h1>
+            <p className="truncate text-[12.5px] text-slate-500">{t("popupSub")}</p>
+          </div>
+          <span className="hidden rounded-full bg-[#e9f7f4] px-2.5 py-1 text-[12.5px] font-semibold text-[#0f766e] sm:inline">{t("reviewed", { a: counts.done, b: rooms.length })}</span>
+          <button type="button" onClick={close} aria-label={t("cancel")} className="group flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-[#fff1f2] hover:text-[#e11d48]">
+            <svg viewBox="0 0 20 20" className="h-5 w-5 transition-transform duration-200 group-hover:rotate-90" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round"><path d="M5 5l10 10M15 5 5 15" /></svg>
+          </button>
+        </div>
+        <input ref={camRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => addPhotos(e.target.files)} />
+        <input ref={galRef} type="file" accept="image/*" multiple className="hidden" onChange={(e) => addPhotos(e.target.files)} />
+
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <div className="grid gap-4 p-4 lg:grid-cols-[minmax(0,1fr)_400px] lg:p-6">
+            <div className="min-w-0 space-y-4">
+              {/* Cliente y casa */}
+              <section className={card}>
+                <h2 className="mb-3 text-[15px] font-semibold text-[#0b1f3a]">{t("home")}</h2>
           <div className="space-y-3">
             <div>
               <p className="mb-1.5 text-[13px] font-semibold text-slate-700">{t("customer")}</p>
@@ -273,135 +323,162 @@ export default function WalkthroughForm({ companyId, actor, customers: initialCu
               {stepper(tc("baths"), baths, setBathsN, 0.5)}
             </div>
           </div>
-        </section>
+              </section>
 
-        {/* Cuartos */}
-        <section className={card}>
-          <div className="mb-3 flex items-center gap-2">
-            <h2 className="flex-1 text-[16px] font-bold text-[#0b1f3a]">{t("rooms")}</h2>
-            <span className="rounded-full bg-[#e9f7f4] px-2.5 py-0.5 text-[12.5px] font-semibold text-[#0f766e]">{t("reviewed", { a: counts.done, b: rooms.length })}</span>
-          </div>
-          <div className="space-y-2">
-            {rooms.map((r) => {
-              const isOpen = open === r.id;
-              return (
-                <div key={r.id} className={`overflow-hidden rounded-xl border transition-colors ${isOpen ? "border-[#0f766e]/40 bg-[#fbfefd]" : "border-slate-200 bg-white"}`}>
-                  <button type="button" onClick={() => setOpen(isOpen ? null : r.id)} aria-expanded={isOpen} className="flex w-full items-center gap-3 px-3 py-2.5 text-left">
-                    <RoomArt kind={r.kind} />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[15px] font-semibold text-[#0b1f3a]">{r.name}</span>
-                      <span className="flex flex-wrap items-center gap-x-2 text-[12.5px] text-slate-500">
-                        {r.level ? <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full" style={{ background: LEVEL_STYLE[r.level].dot }} />{t(`level.${r.level}`)}</span> : <span>{t("notReviewed")}</span>}
-                        {r.extras.length > 0 && <span>· {t("nExtras", { n: r.extras.length })}</span>}
-                        {r.photos.length > 0 && <span>· {t("nPhotos", { n: r.photos.length })}</span>}
-                      </span>
-                    </span>
-                    <svg viewBox="0 0 20 20" className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${isOpen ? "rotate-180" : ""}`} fill="currentColor" aria-hidden="true"><path d="M5.3 7.3a1 1 0 0 1 1.4 0L10 10.6l3.3-3.3a1 1 0 1 1 1.4 1.4l-4 4a1 1 0 0 1-1.4 0l-4-4a1 1 0 0 1 0-1.4z" /></svg>
-                  </button>
-                  {isOpen && (
-                    <div className="space-y-3.5 border-t border-slate-100 px-3 pb-3.5 pt-3">
-                      <div>
-                        <p className="mb-1.5 text-[13px] font-semibold text-slate-700">{t("howDirty")}</p>
-                        <div className="grid grid-cols-3 gap-2">
-                          {(["light", "medium", "heavy"] as Level[]).map((lv) => (
-                            <button key={lv} type="button" onClick={() => patch(r.id, { level: r.level === lv ? null : lv })} aria-pressed={r.level === lv}
-                              className={`flex items-center justify-center gap-1.5 rounded-lg border px-2 py-2 text-[13.5px] font-semibold transition-all ${r.level === lv ? LEVEL_STYLE[lv].on : "border-slate-200 text-slate-600 hover:border-slate-300"}`}>
-                              <span className="h-2 w-2 rounded-full" style={{ background: LEVEL_STYLE[lv].dot }} />{t(`level.${lv}`)}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                      {prices.extras.some((e) => e.name.trim()) && (
-                        <div>
-                          <p className="mb-1.5 text-[13px] font-semibold text-slate-700">{t("needs")}</p>
-                          <div className="grid grid-cols-2 gap-2">
-                            {prices.extras.filter((e) => e.name.trim()).map((e) => {
-                              const sel = r.extras.includes(e.name);
-                              return (
-                                <button key={e.name} type="button" aria-pressed={sel} onClick={() => patch(r.id, { extras: sel ? r.extras.filter((x) => x !== e.name) : [...r.extras, e.name] })}
-                                  className={`flex min-w-0 items-center gap-2 rounded-lg border px-2.5 py-2 text-left transition-colors ${sel ? "border-[#0f766e] bg-[#f3fbf8]" : "border-slate-200 bg-white hover:border-slate-300"}`}>
-                                  <span className={`flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-md border-2 ${sel ? "border-[#0f766e] bg-[#0f766e] text-white" : "border-slate-300"}`}>
-                                    {sel && <svg viewBox="0 0 20 20" className="h-3 w-3" fill="currentColor" aria-hidden="true"><path d="M16.7 5.3a1 1 0 0 1 0 1.4l-8 8a1 1 0 0 1-1.4 0l-4-4a1 1 0 1 1 1.4-1.4L8 12.6l7.3-7.3a1 1 0 0 1 1.4 0z" /></svg>}
-                                  </span>
-                                  <span className="min-w-0 flex-1 truncate text-[13.5px] text-[#0b1f3a]">{e.name}</span>
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      )}
-                      <label className="block text-[13px] font-semibold text-slate-700">{t("note")}
-                        <textarea value={r.note} onChange={(e) => patch(r.id, { note: e.target.value })} rows={2} placeholder={t("notePh")} className={`${inputClass} mt-1.5 resize-y`} />
-                      </label>
-                      <div>
-                        <p className="mb-1.5 text-[13px] font-semibold text-slate-700">{t("photos")}</p>
-                        <div className="flex flex-wrap items-center gap-2">
-                          {r.photos.map((p) => (
-                            <span key={p} className="relative h-16 w-16 overflow-hidden rounded-lg bg-slate-100 ring-1 ring-slate-200">
-                              {urls[p] && /* eslint-disable-next-line @next/next/no-img-element */ <img src={urls[p]} alt="" className="h-full w-full object-cover" />}
-                              <button type="button" onClick={() => removePhoto(r.id, p)} aria-label={t("delete")}
-                                className="absolute right-0.5 top-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-white/95 text-[11px] text-slate-600 shadow hover:text-red-600">✕</button>
-                            </span>
-                          ))}
-                          {(["cam", "gal"] as const).map((k) => (
-                            <button key={k} type="button" disabled={uploading === r.id} onClick={() => { photoRoom.current = r.id; (k === "cam" ? camRef : galRef).current?.click(); }}
-                              aria-label={k === "cam" ? t("camera") : t("gallery")}
-                              className="flex h-16 w-16 flex-col items-center justify-center gap-0.5 rounded-lg border border-dashed border-[#0f766e]/40 bg-[#f6fbf9] text-[11px] font-semibold text-[#0f766e] transition-all hover:-translate-y-px disabled:opacity-50">
-                              {k === "cam"
-                                ? <svg viewBox="0 0 24 24" className="h-6 w-6" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="3" fill="#cdeee6" /><path d="M8.5 7l1.5-2.5h4L15.5 7" fill="none" stroke="#0f766e" strokeWidth="1.6" strokeLinejoin="round" /><circle cx="12" cy="13.5" r="3.6" fill="#fff" stroke="#0f766e" strokeWidth="1.6" /><circle cx="17.6" cy="10" r=".9" fill="#e8713a" /></svg>
-                                : <svg viewBox="0 0 24 24" className="h-6 w-6" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3" fill="#cdeee6" /><path d="M3.5 17l5-5 4 4 2.5-2.5 5.5 5" fill="none" stroke="#0f766e" strokeWidth="1.6" strokeLinejoin="round" /><circle cx="16" cy="8.5" r="1.7" fill="#e8713a" /></svg>}
-                              {uploading === r.id ? "…" : k === "cam" ? t("camera") : t("gallery")}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-2 border-t border-slate-100 pt-3">
-                        <input value={r.name} onChange={(e) => patch(r.id, { name: e.target.value })} aria-label={t("roomName")} className={`${inputClass} h-9 min-w-0 flex-1 text-[14px]`} />
-                        <button type="button" onClick={() => removeRoom(r)} className="shrink-0 rounded-lg px-2.5 py-2 text-[13px] font-semibold text-slate-500 hover:bg-red-50 hover:text-red-600">{t("removeRoom")}</button>
-                      </div>
-                    </div>
-                  )}
+              {/* Cuartos: solo qué tan sucio está, nota y fotos */}
+              <section className={card}>
+                <div className="mb-3 flex items-center gap-2">
+                  <h2 className="flex-1 text-[15px] font-semibold text-[#0b1f3a]">{t("rooms")}</h2>
+                  <span className="text-[12.5px] text-slate-500">{t("roomsHint")}</span>
                 </div>
-              );
-            })}
-          </div>
-          <div className="mt-3 flex gap-2">
-            <div className="min-w-0 flex-1">
-              <SelectMenu value={addKind} onChange={(v) => setAddKind(v as RoomKind)} ariaLabel={t("addRoom")}
-                options={ROOM_KINDS.map((k) => ({ value: k, label: t(`room.${k}`) }))} />
+                <div className="grid gap-2.5 xl:grid-cols-2">
+                  {rooms.map((r) => {
+                    const isOpen = open === r.id;
+                    return (
+                      <div key={r.id} className={`rounded-xl border bg-white p-3 transition-colors ${r.level ? "border-slate-200" : "border-dashed border-slate-300"}`}>
+                        <div className="flex items-center gap-2.5">
+                          <RoomArt kind={r.kind} size={32} />
+                          <input value={r.name} onChange={(e) => patch(r.id, { name: e.target.value })} aria-label={t("roomName")}
+                            className="min-w-0 flex-1 rounded-md border border-transparent bg-transparent px-1 py-0.5 text-[14.5px] font-semibold text-[#0b1f3a] outline-none hover:border-slate-200 focus:border-[#0f766e] focus:bg-white" />
+                          <button type="button" onClick={() => setOpen(isOpen ? null : r.id)} aria-expanded={isOpen}
+                            className={`flex h-8 items-center gap-1 whitespace-nowrap rounded-lg px-2 text-[12.5px] font-semibold transition-colors ${isOpen || r.note || r.photos.length ? "bg-[#e9f7f4] text-[#0f766e]" : "text-slate-500 hover:bg-slate-100"}`}>
+                            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z" /></svg>
+                            {t("notePhotos")}{r.photos.length ? ` · ${r.photos.length}` : ""}
+                          </button>
+                          <button type="button" onClick={() => removeRoom(r)} aria-label={t("removeRoom")} className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-600">
+                            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 7h12M10 7V5h4v2M8 7l.7 12h6.6L16 7" /></svg>
+                          </button>
+                        </div>
+                        <div className="mt-2.5 grid grid-cols-5 gap-1" role="radiogroup" aria-label={t("howDirty")}>
+                          {LEVELS.map((lv) => (
+                            <button key={lv} type="button" role="radio" aria-checked={r.level === lv} onClick={() => patch(r.id, { level: r.level === lv ? null : lv })}
+                              className={`flex min-w-0 flex-col items-center gap-1 rounded-lg border px-1 py-1.5 text-[11.5px] font-semibold leading-tight transition-all ${r.level === lv ? LEVEL_STYLE[lv].on : "border-slate-200 text-slate-500 hover:border-slate-300"}`}>
+                              <span className="h-2 w-2 rounded-full" style={{ background: LEVEL_STYLE[lv].dot }} /><span className="text-center">{t(`level.${lv}`)}</span>
+                            </button>
+                          ))}
+                        </div>
+                        {isOpen && (
+                          <div className="mt-3 space-y-3 border-t border-slate-100 pt-3">
+                            <textarea value={r.note} onChange={(e) => patch(r.id, { note: e.target.value })} rows={2} placeholder={t("notePh")} className={`${inputClass} resize-y`} />
+                            <div className="flex flex-wrap items-center gap-2">
+                              {r.photos.map((p) => (
+                                <span key={p} className="relative h-14 w-14 overflow-hidden rounded-lg bg-slate-100 ring-1 ring-slate-200">
+                                  {urls[p] && /* eslint-disable-next-line @next/next/no-img-element */ <img src={urls[p]} alt="" className="h-full w-full object-cover" />}
+                                  <button type="button" onClick={() => removePhoto(r.id, p)} aria-label={t("delete")}
+                                    className="absolute right-0.5 top-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-white/95 text-[11px] text-slate-600 shadow hover:text-red-600">✕</button>
+                                </span>
+                              ))}
+                              {(["cam", "gal"] as const).map((k) => (
+                                <button key={k} type="button" disabled={uploading === r.id} onClick={() => { photoRoom.current = r.id; (k === "cam" ? camRef : galRef).current?.click(); }}
+                                  className="flex h-14 w-14 flex-col items-center justify-center gap-0.5 rounded-lg border border-dashed border-[#0f766e]/40 bg-[#f6fbf9] text-[10.5px] font-semibold text-[#0f766e] transition-all hover:-translate-y-px disabled:opacity-50">
+                                  {k === "cam"
+                                    ? <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="3" fill="#cdeee6" /><path d="M8.5 7l1.5-2.5h4L15.5 7" fill="none" stroke="#0f766e" strokeWidth="1.6" strokeLinejoin="round" /><circle cx="12" cy="13.5" r="3.6" fill="#fff" stroke="#0f766e" strokeWidth="1.6" /><circle cx="17.6" cy="10" r=".9" fill="#e8713a" /></svg>
+                                    : <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3" fill="#cdeee6" /><path d="M3.5 17l5-5 4 4 2.5-2.5 5.5 5" fill="none" stroke="#0f766e" strokeWidth="1.6" strokeLinejoin="round" /><circle cx="16" cy="8.5" r="1.7" fill="#e8713a" /></svg>}
+                                  {uploading === r.id ? "…" : k === "cam" ? t("camera") : t("gallery")}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+                <div className="mt-3 flex gap-2">
+                  <div className="min-w-0 flex-1">
+                    <SelectMenu value={addKind} onChange={(v) => setAddKind(v as RoomKind)} ariaLabel={t("addRoom")}
+                      options={ROOM_KINDS.map((k) => ({ value: k, label: t(`room.${k}`) }))} />
+                  </div>
+                  <button type="button" onClick={addRoom} className="shrink-0 whitespace-nowrap rounded-lg border border-[#0f766e]/30 bg-[#e9f7f4] px-3 text-[13.5px] font-semibold text-[#0f766e] hover:border-[#0f766e]">{t("addRoom")}</button>
+                </div>
+              </section>
             </div>
-            <button type="button" onClick={addRoom} className="shrink-0 rounded-lg border border-[#0f766e]/30 bg-[#e9f7f4] px-3 text-[13.5px] font-semibold text-[#0f766e] hover:border-[#0f766e]">{t("addRoom")}</button>
-          </div>
-        </section>
 
-        {/* Notas y precio sugerido */}
-        <section className={card}>
-          <label className="block text-[13px] font-semibold text-slate-700">{t("generalNotes")}
-            <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} placeholder={t("generalPh")} className={`${inputClass} mt-1.5 resize-y`} />
-          </label>
-          <div className="mt-4 space-y-1.5 rounded-xl bg-[#f7f9fa] p-4 text-[14px]">
-            <p className="mb-1 text-[13px] font-semibold text-slate-700">{t("suggestedQuote")}</p>
-            {calc.lines.map((l, i) => (
-              <div key={i} className={`flex justify-between gap-3 ${i ? "text-slate-600" : ""}`}>
-                <span className="min-w-0 truncate">{l.quantity > 1 ? `${l.name} × ${l.quantity}` : l.name}</span><span className="tabular-nums">{money(l.amount)}</span>
-              </div>
-            ))}
-            <div className="flex justify-between border-t border-slate-200 pt-2 text-[16.5px] font-bold text-[#0b1f3a]"><span>{tc("total")}</span><span className="tabular-nums">{money(calc.total)}</span></div>
-            {needsSqft && <p className="text-[12.5px] font-medium text-[#b45309]">{tc("needSqft")}</p>}
-            <p className="text-[12px] text-slate-500">{t("quoteNote")}</p>
-          </div>
-        </section>
-        {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-[14px] font-medium text-red-700 ring-1 ring-red-200">{error}</p>}
-      </div>
+            {/* Derecha: extras de la casa, notas y precio sugerido */}
+            <div className="min-w-0 space-y-4 lg:sticky lg:top-0 lg:self-start">
+              <section className={card}>
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="text-[15px] font-semibold text-[#0b1f3a]">{t("houseExtras")}</h2>
+                  {extrasTotal > 0 && <span className="text-[13px] font-semibold tabular-nums text-[#0f766e]">{money(extrasTotal)}</span>}
+                </div>
+                <p className="text-[12px] text-slate-500">{t("houseExtrasHint", { s: nameOf(prices, service) })}</p>
+                <ul className="mt-2.5 space-y-1.5">
+                  {offered.map((e) => {
+                    const q = qtyOf(e.name), on = q > 0;
+                    return (
+                      <li key={e.name} className={`flex items-center gap-2 rounded-lg border px-2.5 py-1.5 transition-colors ${on ? "border-[#0f766e] bg-[#f3fbf8]" : "border-slate-200 bg-white"}`}>
+                        <button type="button" onClick={() => setQty(e.name, e.price, on ? 0 : 1)} aria-pressed={on} className="flex min-w-0 flex-1 items-center gap-2 text-left">
+                          <span className={`flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-md border-2 ${on ? "border-[#0f766e] bg-[#0f766e] text-white" : "border-slate-300"}`}>
+                            {on && <svg viewBox="0 0 20 20" className="h-3 w-3" fill="currentColor" aria-hidden="true"><path d="M16.7 5.3a1 1 0 0 1 0 1.4l-8 8a1 1 0 0 1-1.4 0l-4-4a1 1 0 1 1 1.4-1.4L8 12.6l7.3-7.3a1 1 0 0 1 1.4 0z" /></svg>}
+                          </span>
+                          <span className="min-w-0 flex-1 truncate text-[13.5px] text-[#0b1f3a]">{e.name}</span>
+                          <span className="shrink-0 text-[12.5px] tabular-nums text-slate-500">{money(e.price)}</span>
+                        </button>
+                        {on && (
+                          <span className="flex shrink-0 items-center gap-1">
+                            <button type="button" onClick={() => setQty(e.name, e.price, q - 1)} className="flex h-7 w-7 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-600" aria-label="−">−</button>
+                            <span className="w-5 text-center text-[13px] font-semibold tabular-nums">{q}</span>
+                            <button type="button" onClick={() => setQty(e.name, e.price, q + 1)} className="flex h-7 w-7 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-600" aria-label="+">+</button>
+                          </span>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+                {newX ? (
+                  <div className="mt-2.5 space-y-2 rounded-xl border border-[#bfe7de] bg-[#f6fbfa] p-2.5">
+                    <div className="flex gap-2">
+                      <input value={newX.name} onChange={(e) => setNewX({ ...newX, name: e.target.value })} placeholder={t("extraName")} className={`${inputClass} h-9 min-w-0 flex-1 text-[13.5px]`} autoFocus />
+                      <span className="relative w-24 shrink-0">
+                        <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[13px] text-slate-400">$</span>
+                        <input value={newX.price} onChange={(e) => setNewX({ ...newX, price: e.target.value.replace(/[^0-9.]/g, "") })} inputMode="decimal" placeholder="0" className={`${inputClass} h-9 pl-5 text-[13.5px]`} />
+                      </span>
+                    </div>
+                    <label className="flex cursor-pointer items-center gap-2 text-[12.5px] text-slate-600">
+                      <input type="checkbox" checked={newX.save} onChange={(e) => setNewX({ ...newX, save: e.target.checked })} className="h-3.5 w-3.5 accent-[#0f766e]" />
+                      {t("saveExtra", { s: nameOf(prices, service) })}
+                    </label>
+                    <div className="flex justify-end gap-2">
+                      <button type="button" onClick={() => setNewX(null)} className="h-8 whitespace-nowrap rounded-lg px-3 text-[13px] font-semibold text-slate-500 hover:bg-white">{t("cancel")}</button>
+                      <button type="button" onClick={addExtra} className="h-8 whitespace-nowrap rounded-lg bg-[#0f766e] px-3 text-[13px] font-semibold text-white hover:bg-[#0d6560]">{t("addExtraBtn")}</button>
+                    </div>
+                  </div>
+                ) : (
+                  <button type="button" onClick={() => setNewX({ name: "", price: "", save: true })} className="mt-2.5 text-[13px] font-semibold text-[#0f766e] hover:underline">{t("addExtra")}</button>
+                )}
+              </section>
 
-      {/* Barra de abajo */}
-      <div className="sticky bottom-0 z-30 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur">
-        <div className="mx-auto flex max-w-[760px] items-center justify-end gap-2">
-          {initial?.quote_id
-            ? <Link prefetch={false} href={`/dashboard/quotes/${initial.quote_id}`} className="mr-auto whitespace-nowrap text-[14px] font-semibold text-[#0f766e] hover:underline">{t("seeQuote")}</Link>
-            : null}
-          <button type="button" onClick={() => save("stay")} disabled={Boolean(busy)} className="whitespace-nowrap rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-[14.5px] font-semibold text-[#0b1f3a] hover:border-slate-300 disabled:opacity-50">{busy === "save" ? t("saving") : t("save")}</button>
-          <button type="button" onClick={() => save("quote")} disabled={Boolean(busy)} className="whitespace-nowrap rounded-xl bg-[#0f766e] px-4 py-2.5 text-[14.5px] font-bold text-white hover:bg-[#0c5f59] disabled:opacity-50">{busy === "quote" ? t("saving") : initial?.quote_id ? t("newQuote") : t("makeQuote")}</button>
+              <section className={card}>
+                <label className="block text-[13px] font-semibold text-slate-700">{t("generalNotes")}
+                  <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} placeholder={t("generalPh")} className={`${inputClass} mt-1.5 resize-y`} />
+                </label>
+                <div className="mt-4 space-y-1.5 rounded-xl bg-[#f7f9fa] p-3.5 text-[13.5px]">
+                  <p className="mb-1 text-[13px] font-semibold text-slate-700">{t("suggestedQuote")}</p>
+                  {calc.lines.map((l, i) => (
+                    <div key={i} className={`flex justify-between gap-3 ${i ? "text-slate-600" : ""}`}>
+                      <span className="min-w-0 truncate">{l.quantity > 1 ? `${l.name} × ${l.quantity}` : l.name}</span><span className="tabular-nums">{money(l.amount)}</span>
+                    </div>
+                  ))}
+                  <div className="flex justify-between border-t border-slate-200 pt-2 text-[15.5px] font-semibold text-[#0b1f3a]"><span>{tc("total")}</span><span className="tabular-nums">{money(calc.total)}</span></div>
+                  {needsSqft && <p className="text-[12.5px] font-medium text-[#b45309]">{tc("needSqft")}</p>}
+                  <p className="text-[11.5px] text-slate-500">{t("quoteNote")}</p>
+                </div>
+              </section>
+              {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-[13.5px] font-medium text-red-700 ring-1 ring-red-200">{error}</p>}
+            </div>
+          </div>
+        </div>
+
+        {/* Barra de abajo */}
+        <div className="border-t border-slate-200 bg-white px-4 py-3 lg:px-6">
+          <div className="flex items-center justify-end gap-2">
+            {initial?.quote_id
+              ? <Link prefetch={false} href={`/dashboard/quotes/${initial.quote_id}`} className="mr-auto whitespace-nowrap text-[14px] font-semibold text-[#0f766e] hover:underline">{t("seeQuote")}</Link>
+              : null}
+            <button type="button" onClick={close} className="whitespace-nowrap rounded-xl px-4 py-2.5 text-[14px] font-semibold text-slate-500 hover:bg-slate-100">{t("cancel")}</button>
+            <button type="button" onClick={() => save("stay")} disabled={Boolean(busy)} className="whitespace-nowrap rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-[14px] font-semibold text-[#0b1f3a] hover:border-slate-300 disabled:opacity-50">{busy === "save" ? t("saving") : t("save")}</button>
+            <button type="button" onClick={() => save("quote")} disabled={Boolean(busy)} className="whitespace-nowrap rounded-xl bg-[#0f766e] px-4 py-2.5 text-[14px] font-semibold text-white hover:bg-[#0c5f59] disabled:opacity-50">{busy === "quote" ? t("saving") : initial?.quote_id ? t("newQuote") : t("makeQuote")}</button>
+          </div>
         </div>
       </div>
     </div>
