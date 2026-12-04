@@ -1,0 +1,79 @@
+import { APP_VERSION } from "@/lib/version";
+import { McpCtx, ToolError } from "@/lib/mcp/context";
+import { TOOLS } from "@/lib/mcp/tools";
+
+// =====================================================================
+// Paso 8 · Protocolo MCP (JSON-RPC 2.0, "Streamable HTTP" sin sesión).
+// Cada POST trae un mensaje (o un lote) y se contesta en JSON. Sin estado entre peticiones:
+// funciona igual en Vercel (cada petición puede caer en otro servidor).
+// =====================================================================
+const SUPPORTED = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
+export const LATEST = SUPPORTED[0];
+
+type Msg = { jsonrpc?: string; id?: string | number | null; method?: string; params?: Record<string, unknown> };
+type Reply = { jsonrpc: "2.0"; id: string | number | null; result?: unknown; error?: { code: number; message: string; data?: unknown } };
+
+const INSTRUCTIONS = [
+  "BrightPro is a field-service CRM (customers, quotes, invoices, jobs/schedule, crews, inventory, expenses).",
+  "Start with today_summary when the user asks what needs attention. Amounts are USD; dates use the business time zone.",
+  "Every tool respects the user's role: technicians only see their own jobs and no money.",
+  "Writing is limited to DRAFTS (create_draft, create_invoice_from_job). send_document emails the customer: always preview first (confirm=false), show the preview, and only send with confirm=true after the user clearly says yes.",
+  "Answer in the user's language. Each record includes a link to open it in BrightPro.",
+].join(" ");
+
+const ok = (id: Msg["id"], result: unknown): Reply => ({ jsonrpc: "2.0", id: id ?? null, result });
+const fail = (id: Msg["id"], code: number, message: string): Reply => ({ jsonrpc: "2.0", id: id ?? null, error: { code, message } });
+
+async function handleOne(ctx: McpCtx, m: Msg): Promise<Reply | null> {
+  if (!m || typeof m !== "object" || m.jsonrpc !== "2.0" || typeof m.method !== "string") return fail(m?.id, -32600, "Invalid request");
+  const isNotice = m.id === undefined || m.id === null;
+  const p = m.params ?? {};
+  try {
+    switch (m.method) {
+      case "initialize": {
+        const asked = String(p.protocolVersion ?? "");
+        return ok(m.id, {
+          protocolVersion: SUPPORTED.includes(asked) ? asked : LATEST,
+          capabilities: { tools: { listChanged: false } },
+          serverInfo: { name: "brightpro", title: "BrightPro", version: APP_VERSION, websiteUrl: "https://brightproapp.com" },
+          instructions: INSTRUCTIONS,
+        });
+      }
+      case "ping": return isNotice ? null : ok(m.id, {});
+      case "tools/list":
+        return ok(m.id, { tools: TOOLS.map(({ name, title, description, inputSchema, annotations }) => ({ name, title, description, inputSchema, annotations: { title, ...annotations } })) });
+      case "tools/call": {
+        const tool = TOOLS.find((t) => t.name === p.name);
+        if (!tool) return fail(m.id, -32602, `Unknown tool: ${String(p.name)}`);
+        const args = (p.arguments && typeof p.arguments === "object" ? p.arguments : {}) as Record<string, unknown>;
+        try {
+          const out = await tool.run(ctx, args);
+          return ok(m.id, { content: [{ type: "text", text: JSON.stringify(out) }], structuredContent: out as Record<string, unknown>, isError: false });
+        } catch (e) {
+          // Los errores de la herramienta van como resultado (la IA los lee y le explica al usuario)
+          const msg = e instanceof ToolError ? e.message : `Something went wrong in BrightPro: ${(e as Error)?.message ?? "unknown error"}`;
+          if (!(e instanceof ToolError)) console.error("[mcp] tool", tool.name, e);
+          return ok(m.id, { content: [{ type: "text", text: msg }], isError: true });
+        }
+      }
+      case "resources/list": return ok(m.id, { resources: [] });
+      case "resources/templates/list": return ok(m.id, { resourceTemplates: [] });
+      case "prompts/list": return ok(m.id, { prompts: [] });
+      default:
+        if (m.method.startsWith("notifications/")) return null;
+        return isNotice ? null : fail(m.id, -32601, `Method not found: ${m.method}`);
+    }
+  } catch (e) {
+    console.error("[mcp]", m.method, e);
+    return isNotice ? null : fail(m.id, -32603, "Internal error");
+  }
+}
+
+// Un mensaje o un lote → respuesta(s). null = no hay nada que contestar (solo avisos): 202.
+export async function handleRpc(ctx: McpCtx, body: unknown): Promise<Reply | Reply[] | null> {
+  if (Array.isArray(body)) {
+    const out = (await Promise.all(body.map((m) => handleOne(ctx, m as Msg)))).filter(Boolean) as Reply[];
+    return out.length ? out : null;
+  }
+  return handleOne(ctx, body as Msg);
+}

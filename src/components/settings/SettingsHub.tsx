@@ -32,11 +32,13 @@ const ic = {
   repeat: "M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3M18 3v4h-4M6 21v-4h4",
   jobs: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M8 14h3M8 17h6",
   box: "M12 3 20 7.5v9L12 21l-8-4.5v-9zM4 7.5 12 12l8-4.5M12 12v9",
+  ai: "M12 3l1.8 4.6L18.5 9l-4.7 1.4L12 15l-1.8-4.6L5.5 9l4.7-1.4zM18.5 15l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z",
 };
 const S = "/dashboard/settings";
 export const SETTINGS_GROUPS: SetGroup[] = [
   { key: "account", items: [
     { key: "account", href: `${S}/account`, icon: ic.user },
+    { key: "ai", href: `${S}/ai`, icon: ic.ai }, // Paso 8: conector MCP (Claude, ChatGPT)
   ] },
   { key: "org", items: [
     { key: "branding", href: `${S}/branding`, icon: ic.org, roles: MANAGE },
