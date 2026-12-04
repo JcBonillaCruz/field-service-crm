@@ -2,11 +2,15 @@
 // Se aplica a TODOS los textos traducidos cuando la empresa actual es de limpieza (cookie bp_module).
 type Tree = { [k: string]: string | Tree };
 const EN: [RegExp, string][] = [
+  // Paso 7.6c: ejemplos de Plantillas para limpieza
+  [/Seasonal AC tune-up/g, "Move-out deep cleaning"], [/AC Tune-up/g, "Deep cleaning 3 bedrooms"], [/Check refrigerant/g, "Clean inside the oven"],
   [/\bTechnicians\b/g, "Cleaners"], [/\btechnicians\b/g, "cleaners"], [/\bTechnician\b/g, "Cleaner"], [/\btechnician\b/g, "cleaner"],
   [/\bTechs\b/g, "Cleaners"], [/\btechs\b/g, "cleaners"], [/\bTech\b/g, "Cleaner"], [/\btech\b/g, "cleaner"],
   [/\bVans\b/g, "Cars"], [/\bvans\b/g, "cars"], [/\bVan\b/g, "Car"], [/\bvan\b/g, "car"],
 ];
 const ES: [RegExp, string][] = [
+  // Paso 7.6c: ejemplos de Plantillas para limpieza
+  [/Tune-up de AC de temporada/g, "Limpieza profunda de mudanza"], [/Tune-up de AC/g, "Limpieza profunda 3 recámaras"], [/Revisar refrigerante/g, "Limpiar adentro del horno"],
   [/\bTécnicos\b/g, "Colaboradores"], [/\btécnicos\b/g, "colaboradores"], [/\bTécnico\b/g, "Colaborador"], [/\btécnico\b/g, "colaborador"],
   // la camioneta → el carro (con su artículo para que concuerde)
   [/\bde la camioneta\b/g, "del carro"], [/\ba la camioneta\b/g, "al carro"],

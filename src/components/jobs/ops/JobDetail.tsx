@@ -476,7 +476,7 @@ export default function JobDetail({ companyId, data, docs, photoUrls, isOwner, s
         </div>
       )}
       {serviceOpen && <AddServiceSheet companyId={companyId} jobId={j.id} onClose={() => setServiceOpen(false)} onDone={(m) => { setServiceOpen(false); flash(m); setInvKey((k) => k + 1); router.refresh(); }} />}
-      {sr && <ServiceReportStudio jobId={j.id} onClose={() => setSr(false)} />}
+      {sr && <ServiceReportStudio jobId={j.id} onClose={() => setSr(false)} onSaved={(m) => flash(m)} />}
       <JobChat jobId={j.id} companyId={companyId} title={`${j.customer_name || T("job")} · ${j.number}`} />
       {toast && <div role="status" className={`fixed bottom-5 left-1/2 z-[95] max-w-[92vw] -translate-x-1/2 rounded-xl px-4 py-2.5 text-[13.5px] font-medium text-white shadow-lg animate-[bp-pop-in_0.2s_ease-out] ${toast.err ? "bg-[#be123c]" : "bg-[#0b1f3a]"}`}>{toast.m}</div>}
     </div>

@@ -19,9 +19,9 @@ import { PAY_TYPES, PayType, WorkerType, defaultReceives } from "@/lib/operation
 import { TYPE_BASES, TYPE_KINDS, TypeBase, TypeKind } from "@/lib/type-pay";
 
 export type WorkProfile = { worker_type: WorkerType; can_receive_jobs: boolean | null; business_name: string | null } | null;
-export type MemberTypeRate = { job_type_id: string; pay_kind: TypeKind; amount: number; percent_base: TypeBase };
-type TypeRow = { kind: "general" | TypeKind; amount: string; base: TypeBase };
-export type PayRate = { pay_type: PayType; rate: number; overtime_rate: number | null; notes: string | null; updated_at?: string; updated_by_name?: string | null } | null;
+export type MemberTypeRate = { job_type_id: string; pay_kind: TypeKind; amount: number; percent_base: TypeBase; crew_amount?: number | null };
+type TypeRow = { kind: "general" | TypeKind; amount: string; base: TypeBase; crew?: string };
+export type PayRate = { pay_type: PayType; rate: number; overtime_rate: number | null; notes: string | null; updated_at?: string; updated_by_name?: string | null; crew_rate?: number | null } | null;
 
 // Editar a un miembro: rol, puesto, teléfono, activo. Pantalla completa (menú + formulario).
 export default function MemberForm({ companyId, member, myRole, isMe, work = null, pay = null, workReady = true, typeReady = false, jobTypes = [], typeRates = [] }: {
@@ -45,7 +45,9 @@ export default function MemberForm({ companyId, member, myRole, isMe, work = nul
   // Paso 5.10f: las tarifas las ven y guardan dueño y manager (el manager no la suya ni la de otro manager o del dueño)
   const canPay = isOwner || (typeReady && myRole === "manager" && !isMe && member.role !== "owner" && member.role !== "manager");
   const [typeRows, setTypeRows] = useState<Record<string, TypeRow>>(() =>
-    Object.fromEntries(typeRates.map((t) => [t.job_type_id, { kind: t.pay_kind, amount: String(Number(t.amount)), base: t.percent_base }])));
+    Object.fromEntries(typeRates.map((t) => [t.job_type_id, { kind: t.pay_kind, amount: String(Number(t.amount)), base: t.percent_base, crew: t.crew_amount == null ? "" : String(Number(t.crew_amount)) }])));
+  // Paso 7.6c: lo que se paga cuando el trabajo lo hacen 2 o más personas (cuadrilla)
+  const [crewRate, setCrewRate] = useState(pay?.crew_rate != null ? String(pay.crew_rate) : "");
   const setType = (id: string, patch: Partial<TypeRow>) => setTypeRows((m) => ({ ...m, [id]: { ...(m[id] ?? { kind: "general", amount: "", base: "job" }), ...patch } }));
   // Se muestran los tipos activos y cualquiera que ya tenga un pago guardado
   const shownTypes = jobTypes.filter((t) => t.active || typeRows[t.id]);
@@ -86,6 +88,16 @@ export default function MemberForm({ companyId, member, myRole, isMe, work = nul
           ? await sb.rpc("team_save_pay_rates", { ...base, p_types: types.map(({ job_type_id, pay_kind, amount, percent_base }) => ({ job_type_id, pay_kind, amount, percent_base })) })
           : await sb.rpc("team_save_pay", base);
         if (pr.error) { setSaving(false); return setError(pr.error.hint || teamError(pr.error)); }
+        // Paso 7.6c: tarifa en cuadrilla (general y por tipo). Sin el SQL 7.6c no pasa nada.
+        if (typeReady && byType) {
+          const cr = crewRate.trim() === "" ? null : Number(crewRate);
+          if (cr !== null && (!Number.isFinite(cr) || cr < 0 || (payType === "percent" && cr > 100))) { setSaving(false); return setError(tm("eRates")); }
+          await sb.rpc("team_save_crew_rate", { p_company: companyId, p_user: member.user_id, p_crew_rate: cr }).then(() => null, () => null);
+          const crewTypes = shownTypes.map((t) => ({ job_type_id: t.id, crew_amount: (typeRows[t.id]?.crew ?? "").trim() })).filter((x) => x.crew_amount !== "")
+            .map((x) => ({ job_type_id: x.job_type_id, crew_amount: Number(x.crew_amount) }));
+          const ca = await sb.rpc("team_save_crew_amounts", { p_company: companyId, p_user: member.user_id, p_types: crewTypes });
+          if (ca.error && !/Could not find|does not exist/.test(ca.error.message)) { setSaving(false); return setError(ca.error.hint || teamError(ca.error)); }
+        }
       }
     }
     router.push(base); router.refresh();
@@ -190,6 +202,18 @@ export default function MemberForm({ companyId, member, myRole, isMe, work = nul
                 <div className="mt-4 border-t border-slate-200 pt-4">
                   <p className="text-[14px] font-semibold text-[#0b1f3a]">{tm("byType")}</p>
                   <p className="mt-0.5 text-[12.5px] leading-relaxed text-slate-500">{payType === "percent" ? tm("byTypeHintPct") : tm("byTypeHintAmt")}</p>
+                  {/* Paso 7.6c: en cuadrilla (2 o más personas en el trabajo) se paga distinto */}
+                  {typeReady && (
+                    <div className="mt-3 grid items-center gap-2 rounded-xl border border-[#c7d2fe] bg-[#f5f7ff] p-3 sm:grid-cols-[minmax(0,1fr)_9rem]">
+                      <div><p className="text-[13.5px] font-semibold text-[#3730a3]">{tm("crewRate")}</p><p className="text-[12px] text-slate-500">{tm("crewRateHint")}</p></div>
+                      <div className="relative">
+                        {payType !== "percent" && <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">$</span>}
+                        <input inputMode="decimal" value={crewRate} onChange={(e) => setCrewRate(e.target.value.replace(/[^\d.]/g, ""))} placeholder={tm("sameAsAlone")} aria-label={tm("crewRate")}
+                          className={`${inputClass} ${payType !== "percent" ? "pl-7" : "pr-8"}`} />
+                        {payType === "percent" && <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400">%</span>}
+                      </div>
+                    </div>
+                  )}
                   {!typeReady ? <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-[13px] text-amber-800">{tm.rich("needs510f", { b: (c) => <b>{c}</b> })}</p>
                     : !shownTypes.length ? <p className="mt-3 text-[13px] text-slate-500">{tm("noTypes")}</p>
                     : (
@@ -211,6 +235,15 @@ export default function MemberForm({ companyId, member, myRole, isMe, work = nul
                                       {row.kind === "percent" && <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400">%</span>}
                                     </div>
                                   )}
+                              </div>
+                              <div className="mt-2.5 grid items-center gap-2 sm:grid-cols-[minmax(0,1fr)_7.5rem]">
+                                <p className="text-[12.5px] text-[#4f46e5]">{tm("crewFor", { name: t.name })}</p>
+                                <div className="relative">
+                                  {(row.kind === "general" ? payType !== "percent" : row.kind === "fixed") && <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">$</span>}
+                                  <input inputMode="decimal" value={row.crew ?? ""} onChange={(e) => setType(t.id, { crew: e.target.value.replace(/[^\d.]/g, "") })} placeholder={tm("same")}
+                                    aria-label={tm("crewFor", { name: t.name })} className={`${inputClass} ${(row.kind === "general" ? payType !== "percent" : row.kind === "fixed") ? "pl-7" : "pr-8"}`} />
+                                  {(row.kind === "general" ? payType === "percent" : row.kind === "percent") && <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400">%</span>}
+                                </div>
                               </div>
                               {row.kind === "percent" && (
                                 <div className="mt-2.5 grid items-center gap-2 sm:grid-cols-[minmax(0,1fr)_18.5rem]">

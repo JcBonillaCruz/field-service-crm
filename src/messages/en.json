@@ -142,7 +142,8 @@
     "timeOff": "Time off",
     "recurringCleanings": "Recurring cleanings",
     "walkthroughs": "Walkthroughs",
-    "crews": "Crews"
+    "crews": "Crews",
+    "timePay": "Time & pay"
   },
   "navAdd": {
     "customers": "New Customer",
@@ -3660,7 +3661,8 @@
     "netShort": "Net {amt}",
     "subNoDed": "Subcontractor: no deductions. They report their own taxes (W-9 / 1099).",
     "netNote": "Net paid {net} · deductions {ded}",
-    "netHint": "The employee receives {net} after {ded} in deductions. The expense is recorded for the full amount (cost to the company)."
+    "netHint": "The employee receives {net} after {ded} in deductions. The expense is recorded for the full amount (cost to the company).",
+    "inCrew": "In crew"
   },
   "finExport": {
     "eDates": "The start date must be before the end date.",
@@ -7340,7 +7342,12 @@
     "changedBy": "Last changed {d} by {by}",
     "role": "Role",
     "onlyOwner": "Only the owner can change this person.",
-    "remove": "Remove from team"
+    "remove": "Remove from team",
+    "crewRate": "Pay when working in a crew",
+    "crewRateHint": "When 2 or more people do the job together, this amount is used instead of the solo pay.",
+    "sameAsAlone": "Leave empty = same as solo",
+    "crewFor": "In a crew · {name}",
+    "same": "Same"
   },
   "teamJoin": {
     "bMissing": "This invitation link isn't valid.",
@@ -10193,6 +10200,42 @@
   },
   "timeTabs": {
     "hours": "Hours",
-    "pay": "Pay"
+    "pay": "Pay",
+    "reports": "Reports",
+    "mine": "My time"
+  },
+  "crewPeople": {
+    "title": "Crew members without the app",
+    "hint": "People added in Crews. Set how much you pay each one here.",
+    "manage": "Manage crews",
+    "crewOf": "Crew {crew}",
+    "wt": {
+      "employee": "Employee",
+      "subcontractor": "Subcontractor (W-9)"
+    },
+    "noPay": "Pay not set",
+    "perHour": "{amt}/h",
+    "pct": "{n}% of the job",
+    "perJob": "{amt} per job",
+    "nTypes": "{n, plural, one {# job type} other {# job types}}",
+    "editPay": "Edit pay",
+    "payOf": "Pay for {name}",
+    "dialogHint": "Works in crew {crew}. This is what you pay them per job when the crew goes together.",
+    "type": "Type",
+    "how": "How you pay",
+    "pt": {
+      "per_job": "Per job",
+      "hourly": "Per hour",
+      "percent": "% of the job"
+    },
+    "generalPerJob": "General amount per job",
+    "perHourLabel": "Amount per hour",
+    "pctLabel": "Percent of the job",
+    "byType": "Amount by job type",
+    "byTypeHint": "Example: Regular cleaning $15, Deep cleaning $25. Empty = general amount.",
+    "eRate": "Check the amount.",
+    "eSave": "Couldn't save. Try again.",
+    "cancel": "Cancel",
+    "save": "Save"
   }
 }

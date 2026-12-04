@@ -150,7 +150,7 @@ export default function PayrollWorkspace({ companyId, range, today, payroll, nee
                           <span className="min-w-0">
                             <span className="block truncate text-slate-600">{shortDate(j.when)} · {j.number} · {j.customer || tt("noCustomer")}{j.estimated ? ` · ${tt("noInvoiceYet")}` : ""}</span>
                             {/* Paso 5.10f: tipo de trabajo y cómo se pagó (fijo, % o su tarifa general) */}
-                            {j.how && <span className="block truncate text-[11.5px] text-slate-400">{j.type ?? tt("noJobType")} · {howText(j.howSpec, L) || j.how}{j.byType ? "" : ` ${tt("generalRate")}`}</span>}
+                            {j.how && <span className="block truncate text-[11.5px] text-slate-400">{j.type ?? tt("noJobType")} · {howText(j.howSpec, L) || j.how}{j.byType ? "" : ` ${tt("generalRate")}`}{j.crew && <span className="ml-1 rounded-full bg-[#eef2ff] px-1.5 py-px text-[10.5px] font-semibold text-[#4f46e5]">{tt("inCrew")}</span>}</span>}
                           </span>
                           {(r.payType === "per_job" || r.payType === "percent") && <span className="shrink-0 font-semibold tabular-nums text-[#0b1f3a]">{money(j.cost)}</span>}
                         </Link>

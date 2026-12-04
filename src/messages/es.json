@@ -142,7 +142,8 @@
     "timeOff": "Días libres",
     "recurringCleanings": "Limpiezas recurrentes",
     "walkthroughs": "Revisiones",
-    "crews": "Cuadrillas"
+    "crews": "Cuadrillas",
+    "timePay": "Tiempo y pagos"
   },
   "navAdd": {
     "customers": "Nuevo cliente",
@@ -3655,7 +3656,8 @@
     "netShort": "Neto {amt}",
     "subNoDed": "Subcontratista: sin descuentos. Declara sus propios impuestos (W-9 / 1099).",
     "netNote": "Neto pagado {net} · descuentos {ded}",
-    "netHint": "El empleado recibe {net} después de {ded} de descuentos. El gasto se anota por el total (lo que le cuesta a la empresa)."
+    "netHint": "El empleado recibe {net} después de {ded} de descuentos. El gasto se anota por el total (lo que le cuesta a la empresa).",
+    "inCrew": "En cuadrilla"
   },
   "finExport": {
     "eDates": "La fecha de inicio debe ser antes de la fecha final.",
@@ -7335,7 +7337,12 @@
     "changedBy": "Último cambio {d} por {by}",
     "role": "Rol",
     "onlyOwner": "Solo el dueño puede cambiar a esta persona.",
-    "remove": "Quitar del equipo"
+    "remove": "Quitar del equipo",
+    "crewRate": "Pago cuando trabaja en cuadrilla",
+    "crewRateHint": "Cuando 2 o más personas hacen el trabajo juntas, se usa este monto en lugar del pago cuando va solo.",
+    "sameAsAlone": "Vacío = igual que solo",
+    "crewFor": "En cuadrilla · {name}",
+    "same": "Igual"
   },
   "teamJoin": {
     "bMissing": "Este enlace de invitación no es válido.",
@@ -10188,6 +10195,42 @@
   },
   "timeTabs": {
     "hours": "Horas",
-    "pay": "Pagos"
+    "pay": "Pagos",
+    "reports": "Reportes",
+    "mine": "Mi tiempo"
+  },
+  "crewPeople": {
+    "title": "Colaboradores de cuadrilla sin la app",
+    "hint": "Personas que agregaste en Cuadrillas. Aquí pones cuánto le pagas a cada una.",
+    "manage": "Ver cuadrillas",
+    "crewOf": "Cuadrilla {crew}",
+    "wt": {
+      "employee": "Empleado",
+      "subcontractor": "Subcontratista (W-9)"
+    },
+    "noPay": "Falta poner el pago",
+    "perHour": "{amt}/h",
+    "pct": "{n}% del trabajo",
+    "perJob": "{amt} por trabajo",
+    "nTypes": "{n, plural, one {# tipo de trabajo} other {# tipos de trabajo}}",
+    "editPay": "Editar pago",
+    "payOf": "Pago de {name}",
+    "dialogHint": "Trabaja en la cuadrilla {crew}. Esto es lo que le pagas por trabajo cuando van en cuadrilla.",
+    "type": "Tipo",
+    "how": "Cómo le pagas",
+    "pt": {
+      "per_job": "Por trabajo",
+      "hourly": "Por hora",
+      "percent": "% del trabajo"
+    },
+    "generalPerJob": "Monto general por trabajo",
+    "perHourLabel": "Monto por hora",
+    "pctLabel": "Porcentaje del trabajo",
+    "byType": "Monto por tipo de trabajo",
+    "byTypeHint": "Ejemplo: Limpieza regular $15, Limpieza profunda $25. Vacío = monto general.",
+    "eRate": "Revisa el monto.",
+    "eSave": "No se pudo guardar. Intenta otra vez.",
+    "cancel": "Cancelar",
+    "save": "Guardar"
   }
 }

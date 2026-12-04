@@ -68,8 +68,9 @@ function Switch({ on, onChange, disabled, label }: { on: boolean; onChange: (v: 
   );
 }
 
-export default function ServiceReportStudio({ jobId, onClose, mode = "view", initialLang, invoiceId, onUse }: {
+export default function ServiceReportStudio({ jobId, onClose, mode = "view", initialLang, invoiceId, onUse, onSaved }: {
   jobId: string; onClose: () => void; mode?: "view" | "send"; initialLang?: DocLang; invoiceId?: string;
+  onSaved?: (msg: string) => void; // Paso 7.6c: al guardar se cierra y avisa afuera
   onUse?: (r: ServiceReport) => void; // modo "send": regresa el reporte listo para adjuntarlo al correo
 }) {
   const t = useTranslations("srStudio");
@@ -172,7 +173,9 @@ export default function ServiceReportStudio({ jobId, onClose, mode = "view", ini
     if (!report) return;
     setBusy("save");
     await logServiceReport(report, "saved");
-    setBusy(""); flash(t("saved")); loadHist();
+    setBusy("");
+    onSaved?.(t("saved"));
+    onClose();
   }
   function use() {
     if (!report) return;
