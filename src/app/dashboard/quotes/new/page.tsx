@@ -1,5 +1,5 @@
 import { NewDocPage } from "@/components/sales/SalesPages";
 
-export default function Page({ searchParams }: { searchParams: { clone?: string; customer?: string; walkthrough?: string } }) {
+export default function Page({ searchParams }: { searchParams: { clone?: string; customer?: string; walkthrough?: string; coupon?: string } }) {
   return <NewDocPage kind="quote" searchParams={searchParams} />;
 }

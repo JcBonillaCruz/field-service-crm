@@ -9827,7 +9827,11 @@
     "extrasHint": "Things not included that you charge apart. Only these show when you pick this service.",
     "includesLine": "Includes:",
     "includesIn": "{s} includes",
-    "extrasFor": "Extras for {s}"
+    "extrasFor": "Extras for {s}",
+    "roomPrices": "Other rooms",
+    "roomPricesHint": "Price for each kitchen, living room, dining room… The house walkthrough counts them automatically. Empty = $0.",
+    "dirtTitle": "Charge by dirt level",
+    "dirtHint": "Extra % per room when it's medium or very dirty. Shows as its own line on the quote so the customer sees it."
   },
   "walk": {
     "pageTitle": "Walkthroughs",
@@ -9932,7 +9936,21 @@
     "addExtraBtn": "Add",
     "addExtra": "+ Add another extra",
     "eExtraName": "Write the name of the extra",
-    "eExtraSave": "The extra was added, but it couldn't be saved in your prices."
+    "eExtraSave": "The extra was added, but it couldn't be saved in your prices.",
+    "dirtLine": "Extra time for dirt level",
+    "promoTitle": "Promo code",
+    "promoHint": "First cleaning, newsletter sign-up… the customer sees it as a discount on the quote.",
+    "promoPh": "e.g. FIRST20",
+    "promoApply": "Apply",
+    "promoSee": "See active coupons",
+    "promoHide": "Hide coupons",
+    "promoNone": "No active coupons.",
+    "promoCreate": "Create one",
+    "promoBad": "That code doesn't exist.",
+    "promoUsed": "That code was already used up.",
+    "promoOld": "That code is expired or inactive.",
+    "promoRemove": "Remove code",
+    "promoLine": "Code {c}"
   },
   "priceModal": {
     "close": "Close",

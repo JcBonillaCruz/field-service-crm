@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { createClient } from "@/lib/supabase/client";
 import { moduleOf } from "@/lib/admin-data";
-import { CleaningPrices, Method, Rate, emptyRate, isBuiltIn, loadCleaningPrices, num, saveCleaningPrices, serviceIds } from "@/lib/cleaning-prices";
+import { CleaningPrices, Method, OTHER_ROOMS, Rate, emptyRate, isBuiltIn, loadCleaningPrices, num, saveCleaningPrices, serviceIds } from "@/lib/cleaning-prices";
 
 // Renglones de "Qué incluye" y "Extras": compactos (texto de párrafo) y la X roja chiquita de las cotizaciones
 const fldSm = "h-8 w-full min-w-0 rounded-lg border border-slate-200 bg-white px-2.5 text-[13px] text-[#0b1f3a] outline-none focus:border-[#0f766e] focus:ring-2 focus:ring-[#14a39a]/15";
@@ -24,6 +24,7 @@ export function useServiceName() {
 // `embedded` = dentro de la calculadora · onSaved avisa los precios nuevos.
 export default function CleaningPricesEditor({ companyId, embedded = false, onSaved, initialOpen }: { companyId: string; embedded?: boolean; onSaved?: (p: CleaningPrices) => void; initialOpen?: string }) {
   const t = useTranslations("cleanCalc");
+  const tw = useTranslations("walk");
   const nameOf = useServiceName();
   const [ok, setOk] = useState(false);
   const [p, setP] = useState<CleaningPrices | null>(null);
@@ -145,6 +146,22 @@ export default function CleaningPricesEditor({ companyId, embedded = false, onSa
                       : [numIn(`${id}-b`, r.base, (v) => setRate(id, { base: v }), t("rate.base")), numIn(`${id}-r`, r.bed, (v) => setRate(id, { bed: v }), t("rate.bed")),
                          numIn(`${id}-t`, r.bath, (v) => setRate(id, { bath: v }), t("rate.bath")), numIn(`${id}-m2`, r.min, (v) => setRate(id, { min: v }), t("rate.min"))]}
                   </div>
+                  {/* Paso 7.6d · Por cuartos: también cocina, sala, comedor… (la revisión de la casa los cuenta solos) */}
+                  {r.method === "rooms" && (
+                    <div className="rounded-xl border border-slate-200 bg-[#f8fafb] p-3">
+                      <p className="text-[13px] font-bold text-[#0b1f3a]">{t("roomPrices")}</p>
+                      <p className="mb-2 text-[12px] text-slate-500">{t("roomPricesHint")}</p>
+                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                        {OTHER_ROOMS.map((k) => (
+                          <label key={`${id}-room-${k}`} className="block text-[12px] font-semibold text-slate-600">{tw(`room.${k}`)}
+                            <span className="relative mt-1 block"><span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[12px] text-slate-400">$</span>
+                              <input inputMode="decimal" defaultValue={r.room?.[k] ? String(r.room[k]) : ""} placeholder="0"
+                                onChange={(e) => setRate(id, { room: { ...(r.room ?? {}), [k]: num(e.target.value) } })} className={`${fldSm} pl-5 text-right tabular-nums`} /></span>
+                          </label>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                   {r.method === "sqft" && r.sqft > 0 && <p className="text-[12px] text-slate-500">{t("example", { s: 1200, p: usd(Math.max(r.min, 1200 * r.sqft)) })}</p>}
 
                   {/* Paso 7.3e · Qué incluye este servicio (sin precio: sale en la cotización y la factura) */}
@@ -191,6 +208,21 @@ export default function CleaningPricesEditor({ companyId, embedded = false, onSa
           );
         })}
         <button type="button" onClick={addService} className="w-full rounded-xl border border-dashed border-slate-300 px-4 py-2.5 text-[14px] font-semibold text-[#0f766e] hover:border-[#0f766e] hover:bg-[#f3fbf8]">+ {t("newService")}</button>
+      </div>
+
+      {/* Paso 7.6d · Cuánto más se cobra por cuarto según qué tan sucio esté (sale aparte en la cotización) */}
+      <div>
+        <p className="text-[13px] font-semibold text-slate-700">{t("dirtTitle")}</p>
+        <p className="mb-2 text-[12px] text-slate-500">{t("dirtHint")}</p>
+        <div className="grid grid-cols-3 gap-2.5">
+          <label className="block text-[12px] font-semibold text-slate-600">{tw("level.light")} (%)
+            <input value="0" disabled className={`${fld} mt-1 opacity-60`} /></label>
+          {(["medium", "very_heavy"] as const).map((k) => (
+            <label key={k} className="block text-[12px] font-semibold text-slate-600">{tw(`level.${k}`)} (%)
+              <input inputMode="decimal" defaultValue={String(p.dirt?.[k] ?? 0)} onChange={(e) => { setMsg(null); setP((x) => x ? { ...x, dirt: { ...x.dirt, [k]: num(e.target.value) } } : x); }} className={`${fld} mt-1`} />
+            </label>
+          ))}
+        </div>
       </div>
 
       <div>

@@ -9822,7 +9822,11 @@
     "extrasHint": "Lo que no va incluido y se cobra aparte. Solo estos salen al elegir este servicio.",
     "includesLine": "Incluye:",
     "includesIn": "{s} incluye",
-    "extrasFor": "Extras para {s}"
+    "extrasFor": "Extras para {s}",
+    "roomPrices": "Otros cuartos",
+    "roomPricesHint": "Precio por cada cocina, sala, comedor… La revisión de la casa los cuenta sola. Vacío = $0.",
+    "dirtTitle": "Cobro por suciedad",
+    "dirtHint": "% extra por cuarto cuando está medio o muy sucio. Sale como renglón aparte en la cotización para que el cliente lo vea."
   },
   "walk": {
     "pageTitle": "Revisiones",
@@ -9927,7 +9931,21 @@
     "addExtraBtn": "Agregar",
     "addExtra": "+ Agregar otro extra",
     "eExtraName": "Escribe el nombre del extra",
-    "eExtraSave": "El extra se agregó, pero no se pudo guardar en tus precios."
+    "eExtraSave": "El extra se agregó, pero no se pudo guardar en tus precios.",
+    "dirtLine": "Tiempo extra por suciedad",
+    "promoTitle": "Código promocional",
+    "promoHint": "Primera limpieza, suscripción al newsletter… el cliente lo ve como descuento en la cotización.",
+    "promoPh": "ej. PRIMERA20",
+    "promoApply": "Aplicar",
+    "promoSee": "Ver cupones activos",
+    "promoHide": "Ocultar cupones",
+    "promoNone": "No hay cupones activos.",
+    "promoCreate": "Crear uno",
+    "promoBad": "Ese código no existe.",
+    "promoUsed": "Ese código ya se terminó.",
+    "promoOld": "Ese código ya venció o está apagado.",
+    "promoRemove": "Quitar código",
+    "promoLine": "Código {c}"
   },
   "priceModal": {
     "close": "Cerrar",

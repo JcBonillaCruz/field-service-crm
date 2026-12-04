@@ -34,10 +34,10 @@ type Addr = { id: string; label: string | null; street: string; unit: string | n
 const snap = (a?: Addr | null): AddressSnap => (a ? { label: a.label, street: a.street, unit: a.unit, city: a.city, state: a.state, zip: a.zip, country: a.country } : null);
 const addrLabel = (a: Addr, billingL: string, siteL: string) => `${a.label || (a.is_primary ? billingL : siteL)} · ${[a.street, a.city].filter(Boolean).join(", ")}`;
 
-export default function DocForm({ kind, companyId, actor, customers, items, coupons, salespeople, prefs, doc, lines: initLines, clone, presetCustomer, presetSite, walkthroughId, taxRates: ratesIn = [], taxSql = false, surchargePresets = [] }: {
+export default function DocForm({ kind, companyId, actor, customers, items, coupons, salespeople, prefs, doc, lines: initLines, clone, presetCustomer, presetSite, walkthroughId, presetCoupon, taxRates: ratesIn = [], taxSql = false, surchargePresets = [] }: {
   kind: DocKind; companyId: string; actor: string; customers: CustomerOption[]; items: ItemOption[]; coupons: CouponOption[]; salespeople: string[];
   prefs: SalesPrefs; doc?: SalesDoc | null; lines?: SalesLine[]; clone?: boolean; presetCustomer?: string;
-  presetSite?: string; walkthroughId?: string; // Paso 7.2: cotización armada desde una revisión de casa
+  presetSite?: string; walkthroughId?: string; presetCoupon?: string; // Paso 7.6d: cupón puesto en la revisión // Paso 7.2: cotización armada desde una revisión de casa
   taxRates?: TaxRate[]; taxSql?: boolean; surchargePresets?: SurchargePreset[]; // Paso 6.9
 }) {
   const tx = useTranslations("tax");
@@ -73,7 +73,7 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
   const [lines, setLines] = useState<SalesLine[]>(initLines?.length ? initLines.map((l) => ({ ...l, id: undefined })) : [blankLine()]);
   const [discValue, setDiscValue] = useState(String(src?.discount_value ?? 0));
   const [discType, setDiscType] = useState<DiscType>(src?.discount_type ?? "percent");
-  const [coupon, setCoupon] = useState(src?.coupon_code ?? "");
+  const [coupon, setCoupon] = useState(src?.coupon_code ?? presetCoupon ?? "");
   const [taxName, setTaxName] = useState(src?.tax_name ?? "");
   const [taxRate, setTaxRate] = useState(String(src?.tax_rate ?? 0));
   // Paso 6.9: impuesto del documento (tasa / exento / sin impuesto) y de dónde salió
