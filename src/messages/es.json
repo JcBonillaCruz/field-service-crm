@@ -10087,7 +10087,17 @@
     "tpl": {
       "classic": "Clásica",
       "modern": "Moderna",
-      "minimal": "Minimal"
+      "minimal": "Minimal",
+      "elegant": "Elegante",
+      "fresh": "Fresca",
+      "ocean": "Océano",
+      "sunset": "Atardecer",
+      "corporate": "Corporativa",
+      "bold": "Intensa",
+      "pastel": "Pastel",
+      "graphite": "Grafito",
+      "royal": "Real",
+      "sky": "Cielo"
     },
     "include": "Qué incluir",
     "includeHint": "Prende lo que el cliente debe ver.",
@@ -10127,6 +10137,11 @@
     },
     "never": "El reporte nunca lleva precios, costos ni notas de la oficina.",
     "updating": "Actualizando",
-    "eBuild": "No se pudo crear el reporte. Intenta otra vez."
+    "eBuild": "No se pudo crear el reporte. Intenta otra vez.",
+    "color": "Color",
+    "colorHint": "Usa el color de tu empresa o el de la plantilla.",
+    "colorAuto": "Color de la plantilla",
+    "colorMine": "Mi marca",
+    "colorCustom": "Color a la medida"
   }
 }

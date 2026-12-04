@@ -68,7 +68,7 @@ export function TemplatePickerModal({ open, onClose, use, list, needsSql, onPick
     return (list ?? []).filter((x) => !term || `${x.name} ${x.description ?? ""} ${x.title ?? ""}`.toLowerCase().includes(term));
   }, [list, q]);
   return (
-    <Modal open={open} onClose={onClose} title={use === "quote" ? t("pickQuote") : t("pickJob")} width="max-w-xl"
+    <Modal open={open} onClose={onClose} title={use === "quote" ? t("pickQuote") : t("pickJob")} width="max-w-xl" layer="z-[99]"
       footer={<><Link prefetch={false} href={manageHref} className="text-[14px] font-medium text-[#0f766e] hover:underline">{t("manage")}</Link><button type="button" onClick={onClose} className={`${btnGhost} ml-auto`}>{t("close")}</button></>}>
       {needsSql ? (
         <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[14px] text-amber-800">{t("needsSql")}</p>

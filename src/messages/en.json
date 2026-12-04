@@ -10092,7 +10092,17 @@
     "tpl": {
       "classic": "Classic",
       "modern": "Modern",
-      "minimal": "Minimal"
+      "minimal": "Minimal",
+      "elegant": "Elegant",
+      "fresh": "Fresh",
+      "ocean": "Ocean",
+      "sunset": "Sunset",
+      "corporate": "Corporate",
+      "bold": "Bold",
+      "pastel": "Pastel",
+      "graphite": "Graphite",
+      "royal": "Royal",
+      "sky": "Sky"
     },
     "include": "What to include",
     "includeHint": "Turn on what the customer should see.",
@@ -10132,6 +10142,11 @@
     },
     "never": "The report never includes prices, costs or office notes.",
     "updating": "Updating",
-    "eBuild": "The report couldn't be created. Try again."
+    "eBuild": "The report couldn't be created. Try again.",
+    "color": "Color",
+    "colorHint": "Use your company color or the template's.",
+    "colorAuto": "Template color",
+    "colorMine": "My brand",
+    "colorCustom": "Custom color"
   }
 }

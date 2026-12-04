@@ -4,7 +4,7 @@ import { FormData, FormKind, FormTx, displayValue, formTitle, localizeSections, 
 import { DocLang, docLangOf, reportTx } from "@/lib/doc-lang";
 import { signJobFiles } from "@/lib/job-storage";
 import { pdfFileName } from "@/lib/report-pdf";
-import { SRDoc, SRSection, SRTemplate, buildServiceReportPdf } from "@/lib/service-report-pdf";
+import { SRDoc, SRSection, SRTemplate, SR_TEMPLATES, buildServiceReportPdf } from "@/lib/service-report-pdf";
 
 // =====================================================================
 // Reporte de servicio para el cliente (Paso 5.13 → rehecho en el Paso 7.5b)
@@ -15,16 +15,17 @@ import { SRDoc, SRSection, SRTemplate, buildServiceReportPdf } from "@/lib/servi
 // =====================================================================
 export const MAX_REPORT_PHOTOS = 24;
 export type SRShow = { reason: boolean; arrival: boolean; checklist: boolean; checklistWho: boolean; forms: boolean; items: boolean; equipment: boolean; notes: boolean; final: boolean; signature: boolean; photos: boolean; message: boolean };
-export type SROptions = { template: SRTemplate; show: SRShow; photoPaths: string[] | null; noteIds: string[] | null; message: string };
+export type SROptions = { template: SRTemplate; brand: string | null; show: SRShow; photoPaths: string[] | null; noteIds: string[] | null; message: string };
+const isHex = (v: unknown): v is string => typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v);
 export const defaultSROptions = (): SROptions => ({
-  template: "classic",
+  template: "classic", brand: null,
   show: { reason: true, arrival: true, checklist: true, checklistWho: true, forms: true, items: true, equipment: true, notes: false, final: true, signature: true, photos: true, message: false },
   photoPaths: null, noteIds: null, message: "",
 });
 export function normalizeSROptions(o: Partial<SROptions> | null | undefined): SROptions {
   const d = defaultSROptions();
   if (!o) return d;
-  return { template: (["classic", "modern", "minimal"] as SRTemplate[]).includes(o.template as SRTemplate) ? (o.template as SRTemplate) : d.template,
+  return { template: SR_TEMPLATES.includes(o.template as SRTemplate) ? (o.template as SRTemplate) : d.template, brand: isHex(o.brand) ? o.brand : null,
     show: { ...d.show, ...(o.show ?? {}) }, photoPaths: Array.isArray(o.photoPaths) ? o.photoPaths : null,
     noteIds: Array.isArray(o.noteIds) ? o.noteIds : null, message: typeof o.message === "string" ? o.message : "" };
 }
@@ -47,6 +48,7 @@ type Clean = { enabled: boolean; review?: { arrival_status: "ok" | "issues" | nu
 // Todo lo necesario para armar el reporte las veces que haga falta (las fotos se convierten una sola vez)
 export type ReportSource = {
   raw: Raw; clean: Clean; companyName: string; companyLines: string[]; logo: Uint8Array | null; custLang: DocLang;
+  brandColor: string | null; // color de marca de la empresa (el mismo de cotizaciones y facturas, si lo eligió)
   photos: { path: string; kind: string; caption: string | null; created_at: string; by: string | null }[];
   notes: { id: string; text: string; by: string | null; at: string }[];
   urls: Record<string, string>; jpgs: Map<string, Uint8Array | null>;
@@ -137,7 +139,7 @@ export async function loadReportSource(jobId: string): Promise<ReportSource | { 
   const [cleanRes, co, prefs, logo, custLang] = await Promise.all([
     sb.rpc("clean_review_get", { p_job: jobId, p_visit: null }),
     sb.from("companies").select("name").eq("id", companyId).maybeSingle(),
-    sb.from("sales_prefs").select("org_info").eq("company_id", companyId).maybeSingle(),
+    sb.from("sales_prefs").select("org_info, pdf_settings").eq("company_id", companyId).maybeSingle(),
     logoBytes(companyId),
     customerLangOfJob(jobId),
   ]);
@@ -148,7 +150,9 @@ export async function loadReportSource(jobId: string): Promise<ReportSource | { 
   const notes = (raw.events ?? []).filter((e) => e.kind === "note" && (e.message || e.detail)).map((e) => ({ id: e.id, text: (e.detail || e.message || "").trim(), by: e.actor_name, at: e.created_at }));
   const paths = [...photos.map((p) => p.path), ...(clean.issues ?? []).flatMap((i) => i.photos), ...(clean.review?.sign_path ? [clean.review.sign_path] : [])];
   const urls = paths.length ? await signJobFiles(jobId, paths) : {};
+  const accent = (prefs.data?.pdf_settings as { accent?: string } | null)?.accent;
   return {
+    brandColor: isHex(accent) ? accent : null,
     raw, clean, companyName: (co.data?.name as string | undefined) ?? "", logo, custLang,
     companyLines: [org.phone, org.email, org.website, org.address].filter((x): x is string => Boolean(x && x.trim())),
     photos, notes, urls, jpgs: new Map(),
@@ -261,7 +265,7 @@ export async function buildServiceReportDoc(src: ReportSource, opts: SROptions, 
   }
 
   return {
-    template: opts.template, lang, title: R.title,
+    template: opts.template, brand: opts.brand, lang, title: R.title,
     company: { name: src.companyName, lines: src.companyLines, logo: src.logo },
     headline: { customer: j.customer_name, address: addressLine(j.site_address) || R.visit, number: R.jobNo(j.number) },
     facts, sections, thanks: R.thanks(src.companyName), footer: `${R.title} · ${R.jobNo(j.number)}`,
