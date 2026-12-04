@@ -10847,7 +10847,7 @@
     "switch": "Use another account",
     "version": "Version {v}",
     "refusedTitle": "Connection blocked",
-    "refused": "An app from {host} tried to connect to your BrightPro account. BrightPro only connects with Claude and ChatGPT, so it was blocked. Nothing was shared.",
+    "refused": "An app from {host} tried to connect to your BrightPro account. BrightPro only connects with Claude, ChatGPT and Gemini, so it was blocked. Nothing was shared.",
     "from": "Request from {host}"
   },
   "aiConnect": {
@@ -10911,7 +10911,7 @@
     "saved": "Saved",
     "saveErr": "It couldn't be saved. Try again.",
     "safeTitle": "How it's protected",
-    "safe1": "Only Claude and ChatGPT can connect; any other app is blocked.",
+    "safe1": "Only Claude, ChatGPT and Gemini can connect; any other app is blocked.",
     "safe2": "The AI's access is read-only. It can only create drafts and send what the person confirms.",
     "safe3": "It can't delete, edit records, upload files or change settings, prices or your team.",
     "safe4": "Each person sees only what their role allows, and you can remove an app's access any time."

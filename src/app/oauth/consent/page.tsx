@@ -12,7 +12,9 @@ import { APP_VERSION } from "@/lib/version";
 // =====================================================================
 // Paso 8b: solo se conectan las apps de IA conocidas (a dónde regresa al terminar). Cualquier otra se rechaza sola.
 // Para agregar otra: variable NEXT_PUBLIC_AI_REDIRECT_HOSTS en Vercel (dominios separados por coma).
-const KNOWN: Record<string, string> = { "claude.ai": "Claude", "claude.com": "Claude", "chatgpt.com": "ChatGPT", "chat.openai.com": "ChatGPT", "openai.com": "ChatGPT" };
+const KNOWN: Record<string, string> = { "claude.ai": "Claude", "claude.com": "Claude", "chatgpt.com": "ChatGPT", "chat.openai.com": "ChatGPT", "openai.com": "ChatGPT",
+  // Gemini (app de Google): regresa por su relay de OAuth. Solo ese subdominio, no todo googleusercontent.com
+  "oauth-redirect.googleusercontent.com": "Gemini" };
 const EXTRA = (process.env.NEXT_PUBLIC_AI_REDIRECT_HOSTS || "").split(",").map((x) => x.trim().toLowerCase()).filter(Boolean);
 function hostOf(u: string) { try { return new URL(u).hostname.toLowerCase(); } catch { return ""; } }
 function knownApp(redirect: string): { host: string; name: string | null; ok: boolean } {

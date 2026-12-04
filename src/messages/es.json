@@ -10842,7 +10842,7 @@
     "switch": "Usar otra cuenta",
     "version": "Versión {v}",
     "refusedTitle": "Conexión bloqueada",
-    "refused": "Una app de {host} intentó conectarse a tu cuenta de BrightPro. BrightPro solo se conecta con Claude y ChatGPT, así que se bloqueó. No se compartió nada.",
+    "refused": "Una app de {host} intentó conectarse a tu cuenta de BrightPro. BrightPro solo se conecta con Claude, ChatGPT y Gemini, así que se bloqueó. No se compartió nada.",
     "from": "Solicitud desde {host}"
   },
   "aiConnect": {
@@ -10906,7 +10906,7 @@
     "saved": "Guardado",
     "saveErr": "No se pudo guardar. Intenta de nuevo.",
     "safeTitle": "Cómo está protegido",
-    "safe1": "Solo se pueden conectar Claude y ChatGPT; cualquier otra app se bloquea.",
+    "safe1": "Solo se pueden conectar Claude, ChatGPT y Gemini; cualquier otra app se bloquea.",
     "safe2": "La IA entra en modo de solo lectura. Solo puede crear borradores y mandar lo que la persona confirma.",
     "safe3": "No puede borrar, editar registros, subir archivos ni cambiar ajustes, precios o tu equipo.",
     "safe4": "Cada persona ve solo lo que su puesto permite, y puedes quitarle el acceso a una app cuando quieras."
