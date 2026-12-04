@@ -36,6 +36,6 @@ export async function loadJobBasics(supabase: SupabaseClient, companyId: string)
 }
 
 export async function loadCustomerOptions(supabase: SupabaseClient, companyId: string): Promise<PayerOption[]> {
-  const { data } = await supabase.from("customers").select("id, display_name, company_name, email, phone").eq("company_id", companyId).order("display_name").limit(5000);
+  const { data } = await supabase.from("customers").select("id, display_name, nickname, company_name, email, phone").eq("company_id", companyId).order("display_name").limit(5000);
   return (data ?? []) as PayerOption[];
 }

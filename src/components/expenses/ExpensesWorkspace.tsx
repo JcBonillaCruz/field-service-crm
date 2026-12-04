@@ -37,7 +37,7 @@ export type Entry = {
   cost_type?: string | null;   // Gastos: material | labor | other
   lead_source_id?: string | null; // Paso 6.16-M: gastos de Marketing → para qué fuente de clientes
 };
-export type PayerOption = { id: string; display_name: string; company_name: string | null; email: string | null; phone: string | null };
+export type PayerOption = { id: string; display_name: string; nickname?: string | null; company_name: string | null; email: string | null; phone: string | null };
 // Barras de categorías: colores MUY distintos entre sí (por puesto, no por categoría), con degradado
 export const BAR_COLORS: [string, string][] = [
   ["#0d9488", "#2dd4bf"], ["#f97316", "#fdba74"], ["#7c3aed", "#c4b5fd"], ["#2563eb", "#93c5fd"],

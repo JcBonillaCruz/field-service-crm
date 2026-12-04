@@ -4,7 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { TAG, cached, must } from "@/lib/data-cache";
 import { Activity, Comment, DEFAULT_PREFS, DocKind, Payment, SalesDoc, SalesFile, SalesLine, SalesPrefs, Subscription } from "@/lib/sales";
 
-export type CustomerOption = { id: string; display_name: string; email: string | null; company_name: string | null; payment_terms: string | null; currency: string | null };
+export type CustomerOption = { id: string; display_name: string; nickname?: string | null; email: string | null; company_name: string | null; payment_terms: string | null; currency: string | null };
 export type ItemOption = { id: string; name: string; sku: string | null; selling_price: number; description: string | null; unit: string | null; image_url: string | null; item_type: string; taxable?: boolean };
 export type CouponOption = { id: string; name: string; code: string; discount_type: "flat" | "percent"; discount_value: number };
 
@@ -54,7 +54,7 @@ async function loadCatalogOptions(supabase: SupabaseClient, companyId: string) {
 // Lo que necesita el formulario de Quote / Invoice / Subscription
 export async function loadFormData(supabase: SupabaseClient, companyId: string) {
   const [{ data: customers }, { items, coupons }, { data: people }, prefs, tax, surchargePresets] = await Promise.all([
-    supabase.from("customers").select("id, display_name, email, company_name, payment_terms, currency").eq("company_id", companyId).order("display_name").limit(5000),
+    supabase.from("customers").select("id, display_name, nickname, email, company_name, payment_terms, currency").eq("company_id", companyId).order("display_name").limit(5000),
     loadCatalogOptions(supabase, companyId),
     supabase.from("sales_docs").select("salesperson").eq("company_id", companyId).not("salesperson", "is", null).limit(500),
     loadPrefs(supabase, companyId),

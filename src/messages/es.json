@@ -4592,7 +4592,10 @@
     "internal": "de uso interno",
     "remarksPh": "Código del portón, mascotas, mejor hora para llamar...",
     "saveChanges": "Guardar cambios",
-    "save": "Guardar"
+    "save": "Guardar",
+    "nickname": "Apodo / descripción",
+    "nicknamePh": "ej. el señor pelón, casa azul de la esquina",
+    "nicknameHint": "Solo lo ve tu equipo: una nota corta para reconocer al cliente rápido. También sirve para buscarlo."
   },
   "custDetail": {
     "noPlan": "Todavía no hay plan. Un plan agenda solo las visitas que se repiten de este cliente.",

@@ -4597,7 +4597,10 @@
     "internal": "for internal use",
     "remarksPh": "Gate code, pets, best time to call...",
     "saveChanges": "Save changes",
-    "save": "Save"
+    "save": "Save",
+    "nickname": "Nickname / description",
+    "nicknamePh": "e.g. the bald gentleman, blue house on the corner",
+    "nicknameHint": "Only your team sees it — a short note to recognize this customer quickly. It's searchable."
   },
   "custDetail": {
     "noPlan": "No plan yet. A plan books this customer's recurring visits by itself.",

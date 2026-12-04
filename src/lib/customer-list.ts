@@ -59,7 +59,7 @@ export function customerListQuery(supabase: SupabaseClient, companyId: string, p
   if (p.q) {
     const safe = p.q.replace(/[,()%*\\]/g, " ").trim();
     const digits = p.q.replace(/\D/g, "");
-    const parts = [`display_name.ilike.%${safe}%`, `contact_search.ilike.%${safe.toLowerCase()}%`];
+    const parts = [`display_name.ilike.%${safe}%`, `nickname.ilike.%${safe}%`, `contact_search.ilike.%${safe.toLowerCase()}%`];
     if (digits.length >= 3) parts.push(`contact_search.like.%${digits}%`);
     query = query.or(parts.join(","));
   }
@@ -74,6 +74,7 @@ export function customerListQuery(supabase: SupabaseClient, companyId: string, p
 export type ListRow = {
   id: string;
   display_name: string;
+  nickname?: string | null; // Paso 8.1
   customer_type: "residential" | "commercial";
   company_name: string | null;
   first_name: string | null;
@@ -98,7 +99,7 @@ export function filterSortCustomers(list: ListRow[], p: ListParams): ListRow[] {
     const terms = fold(p.q).split(/\s+/).filter(Boolean);
     const digits = p.q.replace(/\D/g, "");
     out = out.filter((c) => {
-      const blob = `${fold(c.display_name)} ${fold(c.first_name ?? "")} ${fold(c.last_name ?? "")} ${fold(c.company_name ?? "")} ${c.contact_search ?? ""}`;
+      const blob = `${fold(c.display_name)} ${fold(c.nickname ?? "")} ${fold(c.first_name ?? "")} ${fold(c.last_name ?? "")} ${fold(c.company_name ?? "")} ${c.contact_search ?? ""}`;
       if (terms.every((t) => blob.includes(t))) return true;              // todas las palabras
       if (digits.length >= 3 && (c.contact_search ?? "").includes(digits)) return true;  // o por teléfono
       return false;

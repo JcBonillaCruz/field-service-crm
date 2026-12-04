@@ -53,6 +53,7 @@ export default function CustomerForm({
   const [lastName, setLastName] = useState(customer?.last_name ?? "");
   const [companyName, setCompanyName] = useState(customer?.company_name ?? "");
   const [display, setDisplay] = useState(customer?.display_name ?? "");
+  const [nickname, setNickname] = useState(customer?.nickname ?? ""); // Paso 8.1
   const [phones, setPhones] = useState<Phone[]>(initialPhones?.length ? initialPhones : [newPhone(true)]);
   const [emails, setEmails] = useState<Email[]>(initialEmails?.length ? initialEmails : [newEmail(true)]);
   const [language, setLanguage] = useState(customer?.language || "English");
@@ -179,7 +180,7 @@ export default function CustomerForm({
 
     // Display name, idioma, moneda, términos y attention (función del SQL paso 3.21)
     const extras: Record<string, unknown> = { display_name: shownDisplay.trim(), language, currency, payment_terms: terms, portal_enabled: portal };
-    Object.assign(extras, { billing_attention: billAttn, shipping_attention: shipAttn });
+    Object.assign(extras, { billing_attention: billAttn, shipping_attention: shipAttn, nickname });
     const { error: extraErr } = await supabase.rpc("save_customer_extras", { p_customer_id: data, p_extras: extras });
     if (extraErr) console.error("save_customer_extras:", extraErr.message);
 
@@ -256,6 +257,12 @@ export default function CustomerForm({
                 ))}
             </ComboboxOptions>
           </Combobox>
+        </Row>
+
+        {/* Paso 8.1: apodo / descripción para reconocer al cliente rápido (solo lo ve el equipo) */}
+        <Row label={t("nickname")} htmlFor="c-nickname" hint={t("nicknameHint")}>
+          <input id="c-nickname" value={nickname} maxLength={120} {...noFill("c5")} placeholder={t("nicknamePh")}
+            onChange={(e) => setNickname(e.target.value)} className={inputClass} />
         </Row>
 
         <Row label={t("emailAddr")} wide alignTop hint={t("emailHint")}>

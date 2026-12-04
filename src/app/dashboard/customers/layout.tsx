@@ -15,7 +15,7 @@ export default async function CustomersLayout({ children }: { children: React.Re
   const [{ data }, { data: open }] = await Promise.all([
     supabase
       .from("customers")
-      .select("id, display_name, customer_type, company_name, first_name, last_name, phone, email, contact_search, created_at, customer_addresses ( city, state, country, is_primary )")
+      .select("id, display_name, nickname, customer_type, company_name, first_name, last_name, phone, email, contact_search, created_at, customer_addresses ( city, state, country, is_primary )")
       .eq("company_id", current.id)
       .eq("is_archived", false)
       .order("display_name")
