@@ -427,17 +427,19 @@ export default function TechJob({ jobId, companyId, userId }: { jobId: string; c
 function Big({ children, onClick, busy, tone, icon }: { children: React.ReactNode; onClick: () => void; busy: boolean; tone: "teal" | "violet" | "light"; icon: string }) {
   const cls = tone === "teal" ? "bg-[#0f766e] text-white" : tone === "violet" ? "bg-[#6d28d9] text-white" : "border border-slate-200 bg-white text-[#0b1f3a]";
   return (
-    <button type="button" onClick={onClick} disabled={busy} className={`flex h-10 min-w-0 shrink items-center justify-center gap-1.5 rounded-xl px-4 text-[14px] font-semibold transition-transform active:scale-[0.98] disabled:opacity-60 ${cls}`}>
-      {busy ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" /> : <Icon d={icon} className="h-4 w-4 shrink-0" />}<span className="truncate">{children}</span>
+    <button type="button" onClick={onClick} disabled={busy} className={`flex h-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-4 text-[14px] font-semibold transition-transform active:scale-[0.98] disabled:opacity-60 ${cls}`}>
+      {busy ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" /> : <Icon d={icon} className="h-4 w-4 shrink-0" />}<span>{children}</span>
     </button>
   );
 }
 // Botón secundario (Pause · Can't finish), compacto y del mismo alto que el principal, para que nada quede encima
-function Small({ children, onClick, disabled, icon, danger = false }: { children: React.ReactNode; onClick: () => void; disabled?: boolean; icon: string; danger?: boolean }) {
+// Paso 7.5b: "No puedo terminar" en el celular es solo el ícono rojo (con su nombre al tocarlo/leerlo), para que el
+// botón principal (Terminar, Empezar…) siempre se vea completo.
+function Small({ children, onClick, disabled, icon, danger = false }: { children: string; onClick: () => void; disabled?: boolean; icon: string; danger?: boolean }) {
   return (
-    <button type="button" onClick={onClick} disabled={disabled}
-      className={`flex h-10 shrink-0 items-center justify-center gap-1 rounded-xl border px-2.5 text-[12.5px] font-semibold transition-transform active:scale-[0.98] disabled:opacity-60 ${danger ? "border-[#fecdd3] bg-[#fff1f2] text-[#be123c]" : "border-slate-200 bg-white text-slate-700"}`}>
-      <Icon d={icon} className="h-4 w-4 shrink-0" />{children}
+    <button type="button" onClick={onClick} disabled={disabled} aria-label={children} title={children}
+      className={`flex h-10 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-xl border text-[12.5px] font-semibold transition-transform active:scale-[0.98] disabled:opacity-60 ${danger ? "w-10 border-[#fecdd3] bg-[#fff1f2] text-[#be123c] sm:w-auto sm:px-2.5" : "border-slate-200 bg-white px-2.5 text-slate-700"}`}>
+      <Icon d={icon} className={`shrink-0 ${danger ? "h-[18px] w-[18px] sm:h-4 sm:w-4" : "h-4 w-4"}`} /><span className={danger ? "hidden sm:inline" : ""}>{children}</span>
     </button>
   );
 }

@@ -398,7 +398,7 @@
     "finishQ": "Finish this job?",
     "finishMissing": "There {count, plural, one {is still # required checklist task} other {are still # required checklist tasks}}.",
     "finishTuneUp": "The Tune-Up form isn't submitted yet. You can still finish and send it after.",
-    "finishOffice": "The office gets an alert right away so they can send the invoice.",
+    "finishOffice": "The invoice draft is created and the office gets an alert right away to send it.",
     "finishJob": "Finish job",
     "customerEmailed": "The customer got an email.",
     "customerEmailedEta": "The customer got an email: arriving around {eta}.",
@@ -6258,7 +6258,8 @@
     "filesQuote": "You can upload a maximum of 5 files, 10MB each",
     "language": "Language",
     "custLang": "Customer's language · the email, PDF and link go in this language",
-    "notCustLang": "Not the customer's language · the email, PDF and link go in this language"
+    "notCustLang": "Not the customer's language · the email, PDF and link go in this language",
+    "customize": "Customize"
   },
   "subForm": {
     "mode": {
@@ -10077,5 +10078,60 @@
     "needInk": "The customer must sign first.",
     "removeSignQ": "Remove the signature?",
     "pending": "pending"
+  },
+  "srStudio": {
+    "title": "Service report",
+    "download": "Download",
+    "print": "Print",
+    "save": "Save",
+    "use": "Use in email",
+    "close": "Close",
+    "options": "Options",
+    "preview": "Preview",
+    "template": "Template",
+    "tpl": {
+      "classic": "Classic",
+      "modern": "Modern",
+      "minimal": "Minimal"
+    },
+    "include": "What to include",
+    "includeHint": "Turn on what the customer should see.",
+    "noPrices": "Without prices",
+    "allGood": "All good on arrival",
+    "issues": "{n, plural, one {# detail found} other {# details found}}",
+    "s": {
+      "message": "Message for the customer",
+      "reason": "Reason for the visit",
+      "arrival": "Arrival check",
+      "checklist": "Checklist",
+      "forms": "Technician forms",
+      "items": "Services and materials",
+      "equipment": "Equipment",
+      "notes": "Collaborator notes",
+      "final": "Final check",
+      "signature": "Customer signature",
+      "photos": "Photos"
+    },
+    "messagePh": "E.g. Thank you for trusting us. We left the windows open to air out the house.",
+    "checklistWho": "Show who checked each item and when",
+    "notesHint": "Choose which notes go in the report",
+    "photosChosen": "{a} of {b} chosen",
+    "all": "All",
+    "none": "None",
+    "maxPhotos": "Up to {n} photos per report.",
+    "history": "History",
+    "noHistory": "Nothing saved or sent yet.",
+    "useThis": "Use",
+    "loaded": "Options loaded",
+    "saved": "Saved in the job history",
+    "act": {
+      "saved": "Saved",
+      "sent": "Sent",
+      "downloaded": "Downloaded",
+      "printed": "Printed"
+    },
+    "never": "The report never includes prices, costs or office notes.",
+    "updating": "Updating",
+    "eBuild": "The report couldn't be created. Try again."
   }
 }

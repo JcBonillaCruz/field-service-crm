@@ -1,7 +1,8 @@
 "use client";
 
 import PdfViewer from "@/components/ui/PdfViewer";
-import { ServiceReport, jobOfInvoice, loadServiceReport, serviceReportAttachment } from "@/lib/service-report";
+import ServiceReportStudio from "@/components/jobs/report/ServiceReportStudio";
+import { ServiceReport, jobOfInvoice, loadServiceReport, logServiceReport, serviceReportAttachment } from "@/lib/service-report";
 import { confirmDelete, askConfirm } from "@/lib/confirm";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -184,6 +185,8 @@ export function SendEmailModal({ open, onClose, doc, companyName, actor, reminde
     const j = await res.json().catch(() => ({}));
     setBusy(false);
     if (!res.ok) { setError(j.error || t("eSend")); if (j.code === "not_configured") setFallback(true); return; }
+    // Paso 7.5b: el reporte mandado queda en el historial del trabajo (con lo que se eligió incluir)
+    if (extra && report) await logServiceReport(report, "sent", { invoiceId: doc.id, sentTo: to.join(", ") });
     router.refresh(); onClose();
   }
   async function openMailApp() {
@@ -261,10 +264,11 @@ export function SendEmailModal({ open, onClose, doc, companyName, actor, reminde
                 : t("reportHint", { job: job.number })}</span>
             </span>
           </label>
-          <button type="button" disabled={reportBusy} onClick={async () => { if (await getReport()) setPreview(true); }} className="rounded-lg border border-[#0f766e]/30 bg-white px-3 py-1.5 text-sm font-semibold text-[#0f766e] hover:border-[#0f766e] disabled:opacity-50">{t("preview")}</button>
+          <button type="button" disabled={reportBusy} onClick={() => setPreview(true)} className="whitespace-nowrap rounded-lg border border-[#0f766e]/30 bg-white px-3 py-1.5 text-sm font-semibold text-[#0f766e] hover:border-[#0f766e] disabled:opacity-50">{t("customize")}</button>
         </div>
       )}
-      {preview && report && <PdfViewer doc={report.doc} onClose={() => setPreview(false)} />}
+      {preview && job && <ServiceReportStudio jobId={job.id} mode="send" initialLang={lang} invoiceId={doc.id} onClose={() => setPreview(false)}
+        onUse={(r) => { setReport(r); setWithReport(true); setPreview(false); }} />}
       {files.length > 0 && (
         <div className="mt-2 rounded-xl border border-dashed border-slate-200 px-4 py-3">
           <p className="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-[#2563eb]"><Ico d={I.clip} className="h-4 w-4" />{t("attachments")}</p>

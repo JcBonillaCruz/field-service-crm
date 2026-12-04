@@ -398,7 +398,7 @@
     "finishQ": "¿Terminar este trabajo?",
     "finishMissing": "{count, plural, one {Todavía falta # tarea obligatoria} other {Todavía faltan # tareas obligatorias}} de la lista.",
     "finishTuneUp": "El formulario de Tune-Up aún no se envía. Puedes terminar y enviarlo después.",
-    "finishOffice": "La oficina recibe una alerta al momento para mandar la factura.",
+    "finishOffice": "Se crea el borrador de la factura y la oficina recibe una alerta al momento para mandarla.",
     "finishJob": "Terminar trabajo",
     "customerEmailed": "El cliente recibió un correo.",
     "customerEmailedEta": "El cliente recibió un correo: llegas como a las {eta}.",
@@ -6253,7 +6253,8 @@
     "filesQuote": "Puedes subir máximo 5 archivos de 10 MB cada uno",
     "language": "Idioma",
     "custLang": "Idioma del cliente · el correo, el PDF y el enlace salen en este idioma",
-    "notCustLang": "No es el idioma del cliente · el correo, el PDF y el enlace salen en este idioma"
+    "notCustLang": "No es el idioma del cliente · el correo, el PDF y el enlace salen en este idioma",
+    "customize": "Personalizar"
   },
   "subForm": {
     "mode": {
@@ -10072,5 +10073,60 @@
     "needInk": "Primero debe firmar el cliente.",
     "removeSignQ": "¿Quitar la firma?",
     "pending": "pendiente"
+  },
+  "srStudio": {
+    "title": "Reporte de servicio",
+    "download": "Descargar",
+    "print": "Imprimir",
+    "save": "Guardar",
+    "use": "Usar en el correo",
+    "close": "Cerrar",
+    "options": "Opciones",
+    "preview": "Vista previa",
+    "template": "Plantilla",
+    "tpl": {
+      "classic": "Clásica",
+      "modern": "Moderna",
+      "minimal": "Minimal"
+    },
+    "include": "Qué incluir",
+    "includeHint": "Prende lo que el cliente debe ver.",
+    "noPrices": "Sin precios",
+    "allGood": "Todo bien al llegar",
+    "issues": "{n, plural, one {# detalle encontrado} other {# detalles encontrados}}",
+    "s": {
+      "message": "Mensaje para el cliente",
+      "reason": "Motivo de la visita",
+      "arrival": "Revisión al llegar",
+      "checklist": "Checklist",
+      "forms": "Formularios del técnico",
+      "items": "Servicios y materiales",
+      "equipment": "Equipos",
+      "notes": "Notas del colaborador",
+      "final": "Revisión final",
+      "signature": "Firma del cliente",
+      "photos": "Fotos"
+    },
+    "messagePh": "Ej. Gracias por su confianza. Dejamos las ventanas abiertas para ventilar la casa.",
+    "checklistWho": "Mostrar quién marcó cada punto y a qué hora",
+    "notesHint": "Elige qué notas van en el reporte",
+    "photosChosen": "{a} de {b} elegidas",
+    "all": "Todas",
+    "none": "Ninguna",
+    "maxPhotos": "Hasta {n} fotos por reporte.",
+    "history": "Historial",
+    "noHistory": "Todavía no se ha guardado ni mandado.",
+    "useThis": "Usar",
+    "loaded": "Opciones cargadas",
+    "saved": "Guardado en el historial del trabajo",
+    "act": {
+      "saved": "Guardado",
+      "sent": "Enviado",
+      "downloaded": "Descargado",
+      "printed": "Impreso"
+    },
+    "never": "El reporte nunca lleva precios, costos ni notas de la oficina.",
+    "updating": "Actualizando",
+    "eBuild": "No se pudo crear el reporte. Intenta otra vez."
   }
 }

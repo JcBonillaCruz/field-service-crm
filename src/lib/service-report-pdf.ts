@@ -1,0 +1,338 @@
+import type { PDFFont, PDFImage, PDFPage, RGB } from "pdf-lib";
+
+// =====================================================================
+// Paso 7.5b · Dibujo del reporte de servicio (PDF real, tamaño carta) con 3 plantillas.
+// El contenido lo arma service-report.ts según lo que la oficina eligió incluir; aquí solo se dibuja bonito:
+// encabezado con logo y datos de la empresa, banda con el resumen de la visita, secciones en tarjetas,
+// checklist por cuarto con palomitas, reportes con fotos, revisión final, firma y fotos en cuadrícula.
+// =====================================================================
+export type SRTemplate = "classic" | "modern" | "minimal";
+export const SR_TEMPLATES: SRTemplate[] = ["classic", "modern", "minimal"];
+
+export type SRSection =
+  | { kind: "message"; title: string; text: string }
+  | { kind: "text"; title: string; text: string }
+  | { kind: "arrival"; title: string; status: string; ok: boolean; byLine: string; items: { area: string; note: string; byLine: string; photos: Uint8Array[] }[] }
+  | { kind: "checklist"; title: string; summary: string; groups: { room: string; count: string; items: { label: string; done: boolean; who?: string }[] }[] }
+  | { kind: "table"; title: string; columns: { label: string; width: number; align?: "right" }[]; rows: { cells: string[]; section?: boolean }[]; hideHeader?: boolean }
+  | { kind: "notes"; title: string; items: { text: string; byLine: string }[] }
+  | { kind: "final"; title: string; byLine: string; note?: string }
+  | { kind: "signature"; title: string; image: Uint8Array | null; name: string; byLine: string }
+  | { kind: "photos"; title: string; items: { jpg: Uint8Array; caption?: string }[] };
+
+export type SRDoc = {
+  template: SRTemplate;
+  lang: "en" | "es";
+  title: string;
+  company: { name: string; lines: string[]; logo: Uint8Array | null };
+  headline: { customer: string; address: string; number: string };
+  facts: { label: string; value: string }[]; // banda del resumen (fecha, quién atendió, servicio, tiempo)
+  sections: SRSection[];
+  thanks: string;
+  fileName: string;
+  footer: string;
+};
+
+const safe = (t: unknown) => String(t ?? "").replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/−/g, "-").replace(/→/g, ">")
+  .replace(/…/g, "...").replace(/×/g, "x").replace(/[•·]/g, "·").replace(/[^\x20-\x7e\xa0-\xff–—]/g, "");
+
+type Pal = { primary: RGB; accent: RGB; soft: RGB; head: RGB; headInk: RGB; ink: RGB; gray: RGB; light: RGB; line: RGB; okSoft: RGB; ok: RGB; warnSoft: RGB; warn: RGB; card: RGB };
+
+export async function buildServiceReportPdf(doc: SRDoc): Promise<Uint8Array> {
+  const { PDFDocument, StandardFonts, rgb } = await import("pdf-lib");
+  const hex = (h: string) => { const n = parseInt(h.slice(1), 16); return rgb(((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255); };
+  const base = { ink: hex("#0b1f3a"), gray: hex("#5b6b80"), light: hex("#94a3b8"), line: hex("#e2e8f0"), ok: hex("#0f766e"), okSoft: hex("#e9f7f4"), warn: hex("#c2410c"), warnSoft: hex("#fff4ec"), card: hex("#f8fafc") };
+  const P: Pal = doc.template === "modern"
+    ? { ...base, primary: hex("#0f766e"), accent: hex("#e8713a"), soft: hex("#eef7f5"), head: hex("#0b1f3a"), headInk: hex("#ffffff") }
+    : doc.template === "minimal"
+      ? { ...base, primary: hex("#334155"), accent: hex("#0f766e"), soft: hex("#f4f6f8"), head: hex("#ffffff"), headInk: hex("#0b1f3a"), okSoft: hex("#f1f5f9"), ok: hex("#334155") }
+      : { ...base, primary: hex("#0f766e"), accent: hex("#14a39a"), soft: hex("#eef8f6"), head: hex("#ffffff"), headInk: hex("#0b1f3a") };
+
+  const pdf = await PDFDocument.create();
+  pdf.setTitle(`${doc.title} · ${doc.company.name}`); pdf.setAuthor(doc.company.name); pdf.setCreator("BrightPro");
+  const font = await pdf.embedFont(StandardFonts.Helvetica), bold = await pdf.embedFont(StandardFonts.HelveticaBold);
+  const W = 612, H = 792, M = 44, CW = W - M * 2, BOTTOM = M + 30;
+  let page: PDFPage = pdf.addPage([W, H]);
+  let y = H - M;
+
+  const T = (s: string, x: number, yy: number, size: number, f: PDFFont = font, color: RGB = P.ink) => page.drawText(safe(s), { x, y: yy, size, font: f, color });
+  const wOf = (s: string, size: number, f: PDFFont = font) => f.widthOfTextAtSize(safe(s), size);
+  const wrap = (s: string, size: number, max: number, f: PDFFont = font): string[] => {
+    const out: string[] = [];
+    for (const para of safe(s).split(/\n/)) {
+      let line = "";
+      for (const w of para.split(/\s+/).filter(Boolean)) {
+        const next = line ? `${line} ${w}` : w;
+        if (f.widthOfTextAtSize(next, size) <= max || !line) line = next; else { out.push(line); line = w; }
+      }
+      out.push(line);
+    }
+    return out.length ? out : [""];
+  };
+  const fit = (s: string, size: number, max: number, f: PDFFont = font) => {
+    let t = safe(s);
+    if (f.widthOfTextAtSize(t, size) <= max) return t;
+    while (t.length > 1 && f.widthOfTextAtSize(`${t}...`, size) > max) t = t.slice(0, -1);
+    return `${t}...`;
+  };
+  // Rectángulo con esquinas redondas (x, top = esquina de arriba a la izquierda)
+  const rr = (x: number, top: number, w: number, h: number, r: number, o: { fill?: RGB; border?: RGB; bw?: number }) => {
+    r = Math.min(r, w / 2, h / 2);
+    const d = `M ${r} 0 H ${w - r} Q ${w} 0 ${w} ${r} V ${h - r} Q ${w} ${h} ${w - r} ${h} H ${r} Q 0 ${h} 0 ${h - r} V ${r} Q 0 0 ${r} 0 Z`;
+    page.drawSvgPath(d, { x, y: top, color: o.fill, borderColor: o.border, borderWidth: o.border ? o.bw ?? 0.8 : 0 });
+  };
+  const checkBox = (x: number, top: number, done: boolean) => {
+    if (done) {
+      rr(x, top, 10, 10, 2.5, { fill: P.ok });
+      page.drawSvgPath("M 2.4 5.2 L 4.3 7.2 L 7.8 3", { x, y: top, borderColor: hex("#ffffff"), borderWidth: 1.4 });
+    } else rr(x, top, 10, 10, 2.5, { border: P.light, bw: 0.9 });
+  };
+  const newPage = () => { page = pdf.addPage([W, H]); y = H - M; };
+  const need = (h: number) => { if (y - h < BOTTOM) newPage(); };
+  const imgCache = new Map<Uint8Array, PDFImage | null>();
+  const jpg = async (b: Uint8Array) => {
+    if (imgCache.has(b)) return imgCache.get(b) ?? null;
+    let im: PDFImage | null = null;
+    try { im = await pdf.embedJpg(b); } catch { try { im = await pdf.embedPng(b); } catch { im = null; } }
+    imgCache.set(b, im); return im;
+  };
+
+  // ---------------- Encabezado ----------------
+  let logo: PDFImage | null = null;
+  if (doc.company.logo) { try { logo = await pdf.embedPng(doc.company.logo); } catch { logo = await jpg(doc.company.logo); } }
+  const logoDims = (maxW: number, maxH: number) => { if (!logo) return { w: 0, h: 0 }; const k = Math.min(maxW / logo.width, maxH / logo.height); return { w: logo.width * k, h: logo.height * k }; };
+
+  if (doc.template === "modern") {
+    const bandH = 118;
+    page.drawRectangle({ x: 0, y: H - bandH, width: W, height: bandH, color: P.head });
+    page.drawRectangle({ x: 0, y: H - bandH - 4, width: W, height: 4, color: P.accent });
+    let tx = M;
+    if (logo) {
+      const d = logoDims(96, 46);
+      rr(M, H - 30, d.w + 16, d.h + 12, 8, { fill: hex("#ffffff") });
+      page.drawImage(logo, { x: M + 8, y: H - 36 - d.h, width: d.w, height: d.h });
+      tx = M + d.w + 30;
+    }
+    T(doc.company.name, tx, H - 46, 14, bold, P.headInk);
+    doc.company.lines.slice(0, 2).forEach((l, i) => T(fit(l, 8.5, 260), tx, H - 61 - i * 11, 8.5, font, hex("#cbd5e1")));
+    const tw = wOf(doc.title, 21, bold);
+    T(doc.title, W - M - tw, H - 50, 21, bold, P.headInk);
+    const nw = wOf(doc.headline.number, 9.5, font);
+    T(doc.headline.number, W - M - nw, H - 66, 9.5, font, hex("#f6b98f"));
+    y = H - bandH - 26;
+  } else {
+    // Clásica / Minimal: logo a la izquierda, empresa y datos a la derecha
+    const top = H - M;
+    let leftBottom = top;
+    if (logo) { const d = logoDims(130, 54); page.drawImage(logo, { x: M, y: top - d.h, width: d.w, height: d.h }); leftBottom = top - d.h; }
+    else { T(doc.company.name, M, top - 18, 16, bold, P.primary); leftBottom = top - 22; }
+    const right = [doc.company.name, ...doc.company.lines].filter(Boolean).slice(0, 4);
+    right.forEach((l, i) => { const f = i === 0 ? bold : font, s = i === 0 ? 10.5 : 8.5; const t = fit(l, s, 250, f); T(t, W - M - wOf(t, s, f), top - 11 - i * 12.5, s, f, i === 0 ? P.ink : P.gray); });
+    y = Math.min(leftBottom, top - right.length * 12.5) - 26;
+    if (doc.template === "minimal") {
+      T(doc.title.toUpperCase(), M, y, 18, bold, P.ink);
+      y -= 10; page.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: 0.6, color: P.ink });
+    } else {
+      T(doc.title, M, y, 22, bold, P.ink);
+      y -= 9; page.drawRectangle({ x: M, y: y - 2, width: 46, height: 3, color: P.accent });
+    }
+    const nw = wOf(doc.headline.number, 9.5, bold);
+    T(doc.headline.number, W - M - nw, y + 11, 9.5, bold, P.primary);
+    y -= 20;
+  }
+
+  // Cliente y dirección
+  T(doc.headline.customer, M, y, 13, bold, P.ink); y -= 15;
+  for (const l of wrap(doc.headline.address, 9.5, CW).slice(0, 2)) { T(l, M, y, 9.5, font, P.gray); y -= 12; }
+  y -= 10;
+
+  // Banda de resumen
+  if (doc.facts.length) {
+    const n = doc.facts.length, h = 50;
+    if (doc.template === "minimal") {
+      page.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: 0.5, color: P.line });
+    } else rr(M, y, CW, h, 10, { fill: P.soft });
+    const cw = CW / n;
+    doc.facts.forEach((f, i) => {
+      const x = M + i * cw + 14;
+      if (i > 0 && doc.template !== "minimal") page.drawLine({ start: { x: M + i * cw, y: y - 12 }, end: { x: M + i * cw, y: y - h + 12 }, thickness: 0.6, color: P.line });
+      T(fit(f.label.toUpperCase(), 7, cw - 22, bold), x, y - 18, 7, bold, P.gray);
+      const s = wOf(f.value, 11.5, bold) > cw - 22 ? 9.5 : 11.5;
+      T(fit(f.value, s, cw - 22, bold), x, y - 35, s, bold, P.ink);
+    });
+    y -= h;
+    if (doc.template === "minimal") page.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: 0.5, color: P.line });
+    y -= 18;
+  }
+
+  // ---------------- Secciones ----------------
+  // keep = espacio mínimo para el título y el arranque de su contenido (que el título no quede solo al final de la hoja)
+  const heading = (text: string, extra?: string, keep = 54) => {
+    need(keep);
+    y -= 6;
+    if (doc.template === "minimal") {
+      T(text.toUpperCase(), M, y - 10, 9.5, bold, P.ink);
+    } else {
+      page.drawRectangle({ x: M, y: y - 12, width: 3, height: 13, color: P.accent });
+      T(text, M + 10, y - 10.5, 12, bold, P.ink);
+    }
+    if (extra) { const w = wOf(extra, 8.5, bold); T(extra, W - M - w, y - 10, 8.5, bold, P.gray); }
+    y -= 24;
+  };
+  const byLine = (s: string, x: number, size = 7.8) => { if (s) { T(fit(s, size, CW - (x - M)), x, y - size, size, font, P.light); y -= size + 4; } };
+  const photoRow = async (items: { jpg: Uint8Array; caption?: string }[], cols: number, maxH: number, x0 = M, width = CW) => {
+    const gap = 10, cw = (width - gap * (cols - 1)) / cols;
+    for (let i = 0; i < items.length; i += cols) {
+      const row = items.slice(i, i + cols);
+      const imgs = await Promise.all(row.map((it) => jpg(it.jpg)));
+      const dims = imgs.map((im) => { if (!im) return { w: 0, h: 0 }; const k = Math.min(cw / im.width, maxH / im.height); return { w: im.width * k, h: im.height * k }; });
+      const hasCap = row.some((r) => r.caption);
+      const rowH = Math.max(...dims.map((d) => d.h), 10) + (hasCap ? 14 : 0);
+      need(rowH + 8);
+      row.forEach((it, k) => {
+        const im = imgs[k]; if (!im) return;
+        const x = x0 + k * (cw + gap) + (cw - dims[k].w) / 2;
+        page.drawImage(im, { x, y: y - dims[k].h, width: dims[k].w, height: dims[k].h });
+        page.drawRectangle({ x, y: y - dims[k].h, width: dims[k].w, height: dims[k].h, borderColor: P.line, borderWidth: 0.6 });
+        if (it.caption) T(fit(it.caption, 7.8, cw), x0 + k * (cw + gap), y - dims[k].h - 10, 7.8, font, P.gray);
+      });
+      y -= rowH + 8;
+    }
+  };
+
+  for (const s of doc.sections) {
+    if (s.kind === "message" || s.kind === "text") {
+      const lines = wrap(s.text, 9.8, CW - 28);
+      heading(s.title);
+      const h = lines.length * 13.5 + 18;
+      need(Math.min(h, 200));
+      if (s.kind === "message" && doc.template !== "minimal") rr(M, y, CW, h, 8, { fill: P.soft });
+      let yy = y - 14;
+      for (const l of lines) { if (yy < BOTTOM) { newPage(); yy = y - 14; } T(l, M + 14, yy, 9.8, font, P.ink); yy -= 13.5; }
+      y = yy - 10;
+    } else if (s.kind === "arrival") {
+      heading(s.title, undefined, 90);
+      need(34);
+      rr(M, y, CW, 26, 7, { fill: s.ok ? P.okSoft : P.warnSoft });
+      T(s.status, M + 12, y - 16.5, 10, bold, s.ok ? P.ok : P.warn);
+      if (s.byLine) { const t = fit(s.byLine, 8, CW / 2); T(t, W - M - 12 - wOf(t, 8), y - 16, 8, font, P.gray); }
+      y -= 36;
+      for (const it of s.items) {
+        const lines = wrap(it.note, 9.5, CW - 30);
+        need(lines.length * 13 + 34);
+        page.drawRectangle({ x: M, y: y - (lines.length * 13 + 22), width: 2.5, height: lines.length * 13 + 22, color: P.warn });
+        if (it.area) { T(it.area, M + 12, y - 10, 9.5, bold, P.warn); y -= 14; }
+        for (const l of lines) { T(l, M + 12, y - 10, 9.5, font, P.ink); y -= 13; }
+        y -= 2; byLine(it.byLine, M + 12);
+        if (it.photos.length) { y -= 4; await photoRow(it.photos.map((p) => ({ jpg: p })), 3, 120, M + 12, CW - 12); }
+        y -= 8;
+      }
+    } else if (s.kind === "checklist") {
+      heading(s.title, s.summary, 100);
+      for (const g of s.groups) {
+        // Encabezado del cuarto
+        need(46);
+        rr(M, y, CW, 20, 6, { fill: doc.template === "minimal" ? P.card : P.soft });
+        T(fit(g.room, 9.5, CW - 80, bold), M + 10, y - 13.5, 9.5, bold, P.ink);
+        const cw = wOf(g.count, 8.5, bold); T(g.count, W - M - 10 - cw, y - 13.5, 8.5, bold, P.primary);
+        y -= 26;
+        // Puntos en dos columnas
+        const colW = (CW - 16) / 2;
+        for (let i = 0; i < g.items.length; i += 2) {
+          const pair = g.items.slice(i, i + 2);
+          const blocks = pair.map((it) => ({ lines: wrap(it.label, 9, colW - 22).slice(0, 3), who: it.who }));
+          const h = Math.max(...blocks.map((b) => b.lines.length * 11.5 + (b.who ? 10 : 0))) + 6;
+          need(h);
+          pair.forEach((it, k) => {
+            const x = M + 6 + k * (colW + 16), b = blocks[k];
+            checkBox(x, y - 1, it.done);
+            b.lines.forEach((l, li) => T(l, x + 16, y - 8.5 - li * 11.5, 9, font, it.done ? P.ink : P.gray));
+            if (b.who) T(fit(b.who, 7.2, colW - 22), x + 16, y - 8.5 - b.lines.length * 11.5 + 1.5, 7.2, font, P.light);
+          });
+          y -= h;
+        }
+        y -= 6;
+      }
+    } else if (s.kind === "table") {
+      heading(s.title);
+      const total = s.columns.reduce((a, c) => a + c.width, 0);
+      const xs: number[] = []; let x = M;
+      const ws = s.columns.map((c) => { xs.push(x); const w = (c.width / total) * CW; x += w; return w; });
+      const header = () => {
+        if (s.hideHeader) return;
+        rr(M, y, CW, 18, 5, { fill: P.card });
+        s.columns.forEach((c, i) => { const l = fit(c.label.toUpperCase(), 7, ws[i] - 12, bold); T(l, c.align === "right" ? xs[i] + ws[i] - 8 - wOf(l, 7, bold) : xs[i] + 8, y - 12, 7, bold, P.gray); });
+        y -= 22;
+      };
+      need(44); header();
+      for (const r of s.rows) {
+        if (r.section) { need(22); T(fit(r.cells[0] ?? "", 9, CW - 16, bold), M + 8, y - 11, 9, bold, P.primary); y -= 17; continue; }
+        const lines = wrap(r.cells[0] ?? "", 9, ws[0] - 14).slice(0, 3);
+        const h = lines.length * 11.5 + 7;
+        if (y - h < BOTTOM) { newPage(); header(); }
+        lines.forEach((l, i) => T(l, xs[0] + 8, y - 10 - i * 11.5, 9, font, s.hideHeader ? P.gray : P.ink));
+        r.cells.slice(1).forEach((c, k) => {
+          const i = k + 1, col = s.columns[i]; if (!col) return;
+          const t = fit(c, 9, ws[i] - 14);
+          T(t, col.align === "right" ? xs[i] + ws[i] - 8 - wOf(t, 9) : xs[i] + 8, y - 10, 9, font, P.ink);
+        });
+        y -= h;
+        page.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: 0.5, color: P.line });
+      }
+      y -= 12;
+    } else if (s.kind === "notes") {
+      heading(s.title);
+      for (const n of s.items) {
+        const lines = wrap(n.text, 9.5, CW - 28);
+        const h = lines.length * 13 + 26;
+        need(h + 6);
+        rr(M, y, CW, h, 7, { fill: P.card, border: P.line });
+        lines.forEach((l, i) => T(l, M + 12, y - 15 - i * 13, 9.5, font, P.ink));
+        T(fit(n.byLine, 7.8, CW - 24), M + 12, y - h + 8, 7.8, font, P.light);
+        y -= h + 6;
+      }
+      y -= 6;
+    } else if (s.kind === "final") {
+      heading(s.title, undefined, 80);
+      const lines = s.note ? wrap(s.note, 9.5, CW - 56) : [];
+      const h = 30 + lines.length * 13;
+      need(h + 6);
+      rr(M, y, CW, h, 8, { fill: P.okSoft });
+      page.drawCircle({ x: M + 20, y: y - 15, size: 8, color: P.ok });
+      page.drawSvgPath("M -3.6 0 L -1 2.8 L 3.8 -2.6", { x: M + 20, y: y - 15, borderColor: hex("#ffffff"), borderWidth: 1.6 });
+      T(fit(s.byLine, 9.8, CW - 50, bold), M + 36, y - 18.5, 9.8, bold, P.ok);
+      lines.forEach((l, i) => T(l, M + 36, y - 32 - i * 13, 9.5, font, P.ink));
+      y -= h + 14;
+    } else if (s.kind === "signature") {
+      heading(s.title, undefined, 140);
+      const boxW = 230, boxH = 80;
+      need(boxH + 30);
+      rr(M, y, boxW, boxH, 8, { fill: hex("#ffffff"), border: P.line });
+      const im = s.image ? await jpg(s.image) : null;
+      if (im) { const k = Math.min((boxW - 20) / im.width, (boxH - 14) / im.height); page.drawImage(im, { x: M + (boxW - im.width * k) / 2, y: y - boxH + (boxH - im.height * k) / 2, width: im.width * k, height: im.height * k }); }
+      y -= boxH + 4;
+      page.drawLine({ start: { x: M, y }, end: { x: M + boxW, y }, thickness: 0.8, color: P.gray });
+      T(s.name, M, y - 12, 9.5, bold, P.ink); y -= 14;
+      byLine(s.byLine, M);
+      y -= 10;
+    } else if (s.kind === "photos") {
+      heading(s.title, String(s.items.length), 250);
+      await photoRow(s.items, 2, 200);
+      y -= 4;
+    }
+  }
+
+  // Gracias
+  if (doc.thanks) { const lines = wrap(doc.thanks, 8.5, CW); need(lines.length * 11 + 10); y -= 4; for (const l of lines) { T(l, M, y - 8, 8.5, font, P.gray); y -= 11; } }
+
+  // Pie de página
+  const pages = pdf.getPages();
+  const es = doc.lang === "es";
+  pages.forEach((p, i) => {
+    p.drawLine({ start: { x: M, y: M + 12 }, end: { x: W - M, y: M + 12 }, thickness: 0.5, color: P.line });
+    p.drawText(safe(`${doc.company.name} · ${doc.footer}`).slice(0, 100), { x: M, y: M, size: 7.5, font, color: P.light });
+    const r = safe(`${es ? "Página" : "Page"} ${i + 1} ${es ? "de" : "of"} ${pages.length}`);
+    p.drawText(r, { x: W - M - font.widthOfTextAtSize(r, 7.5), y: M, size: 7.5, font, color: P.light });
+  });
+  return pdf.save();
+}

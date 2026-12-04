@@ -2,9 +2,7 @@
 
 import CrewAttendance from "@/components/jobs/crews/CrewAttendance";
 import { ArrivalCard, FinalCard, RoomChecklist, useCleanReview } from "@/components/jobs/cleaning/CleanChecks";
-import PdfViewer from "@/components/ui/PdfViewer";
-import type { PdfDoc } from "@/lib/report-pdf";
-import { loadServiceReport } from "@/lib/service-report";
+import ServiceReportStudio from "@/components/jobs/report/ServiceReportStudio";
 import { PlanTag } from "@/components/jobs/plans/PlanArt";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -108,17 +106,10 @@ export default function JobDetail({ companyId, data, docs, photoUrls, isOwner, s
 
   const cv = useMemo(() => currentVisit(data.visits), [data.visits]);
   const clean = useCleanReview(j.id, cv?.id); // Paso 7.5
-  // Paso 5.13: vista previa del reporte de servicio para el cliente
-  const [sr, setSr] = useState<PdfDoc | null>(null);
-  const [srBusy, setSrBusy] = useState(false);
-  async function openReport() {
-    setSrBusy(true);
-    const { data: co } = await createClient().from("companies").select("name").eq("id", companyId).maybeSingle();
-    const r = await loadServiceReport(j.id, (co?.name as string | undefined) ?? "");
-    setSrBusy(false);
-    if ("error" in r) return flash(r.error, true);
-    setSr(r.doc);
-  }
+  // Paso 5.13 → 7.5b: estudio del reporte de servicio (plantilla, qué incluir, historial)
+  const [sr, setSr] = useState(false);
+  const srBusy = false;
+  const openReport = () => setSr(true);
   // Paso 5.8: avisos al cliente (se vuelve a leer cuando cambia el historial, la fecha o el estado)
   const notices = useCustomerNotices(j.id, `${data.events.length}-${cv?.starts_at ?? ""}-${j.status}`);
   const ops: OpsJob = useMemo(() => ({
@@ -485,7 +476,7 @@ export default function JobDetail({ companyId, data, docs, photoUrls, isOwner, s
         </div>
       )}
       {serviceOpen && <AddServiceSheet companyId={companyId} jobId={j.id} onClose={() => setServiceOpen(false)} onDone={(m) => { setServiceOpen(false); flash(m); setInvKey((k) => k + 1); router.refresh(); }} />}
-      {sr && <PdfViewer doc={sr} onClose={() => setSr(null)} />}
+      {sr && <ServiceReportStudio jobId={j.id} onClose={() => setSr(false)} />}
       <JobChat jobId={j.id} companyId={companyId} title={`${j.customer_name || T("job")} · ${j.number}`} />
       {toast && <div role="status" className={`fixed bottom-5 left-1/2 z-[95] max-w-[92vw] -translate-x-1/2 rounded-xl px-4 py-2.5 text-[13.5px] font-medium text-white shadow-lg animate-[bp-pop-in_0.2s_ease-out] ${toast.err ? "bg-[#be123c]" : "bg-[#0b1f3a]"}`}>{toast.m}</div>}
     </div>

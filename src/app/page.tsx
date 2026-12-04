@@ -6,6 +6,7 @@ import AuthShell from "@/components/AuthShell";
 import { hideSplash, showSplash } from "@/lib/splash";
 import { createClient } from "@/lib/supabase/client";
 import { useTranslations } from "next-intl";
+import EyeToggle from "@/components/auth/EyeToggle";
 import { ForgotPassword, SupportRequest } from "@/components/auth/LoginHelp";
 import GoogleButton, { googleEnabled } from "@/components/auth/GoogleButton";
 import { trustThisDevice } from "@/lib/device-client";
@@ -209,11 +210,8 @@ export default function SignInPage() {
             <div className="relative">
               <label htmlFor="password" className="sr-only">{t("password")}</label>
               <input id="password" type={showPassword ? "text" : "password"} autoComplete="current-password" placeholder={t("password")}
-                value={password} onChange={(e) => { setPassword(e.target.value); setError(""); }} className={`${inputClass} pr-16`} />
-              <button type="button" onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-sm font-medium text-slate-500 hover:text-slate-800">
-                {showPassword ? t("hide") : t("show")}
-              </button>
+                value={password} onChange={(e) => { setPassword(e.target.value); setError(""); }} className={`${inputClass} pr-12`} />
+              <EyeToggle shown={showPassword} onToggle={() => setShowPassword(!showPassword)} label={showPassword ? t("hide") : t("show")} />
             </div>
             <div className="flex justify-end">
               <button type="button" onClick={() => setForgot(true)} className="text-sm font-medium text-[#0f766e] hover:underline">{t("forgot")}</button>
