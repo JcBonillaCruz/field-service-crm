@@ -47,7 +47,7 @@ export async function SalesLayout({ module, children }: { module: SalesModule; c
   );
 }
 
-export async function NewDocPage({ kind, searchParams }: { kind: DocKind; searchParams: { clone?: string; customer?: string; walkthrough?: string; coupon?: string } }) {
+export async function NewDocPage({ kind, searchParams }: { kind: DocKind; searchParams: { clone?: string; customer?: string; walkthrough?: string; coupon?: string; lead?: string; site?: string } }) {
   const { supabase, current, user } = await guard();
   if (!canManageSales(current.role)) return <NoAccess />;
   const form = await loadFormData(supabase, current.id);
@@ -71,7 +71,7 @@ export async function NewDocPage({ kind, searchParams }: { kind: DocKind; search
     }
   }
   return <DocForm kind={kind} companyId={current.id} actor={actorOf(user)} {...form} doc={doc} lines={lines} clone={Boolean(doc)}
-    presetCustomer={walk?.customer_id ?? searchParams.customer} presetSite={walk?.address_id ?? undefined} walkthroughId={walk?.id}
+    presetCustomer={walk?.customer_id ?? searchParams.customer} presetSite={walk?.address_id ?? searchParams.site ?? undefined} walkthroughId={walk?.id} leadId={kind === "quote" && !doc ? searchParams.lead : undefined}
     presetCoupon={walk && searchParams.coupon ? form.coupons.find((c) => c.code === searchParams.coupon)?.code : undefined} />;
 }
 

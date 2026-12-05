@@ -9,6 +9,7 @@ import { useTranslations } from "next-intl";
 import { useJobsTx } from "@/i18n/useJobsTx";
 import { TimeOff, offsOn } from "@/lib/time-off";
 import OffChips from "@/components/jobs/OffChips";
+import type { Lead } from "@/lib/booking";
 export const PX = 1; // 1 px por minuto → 60 px por hora
 
 type Placed = { v: CalVisit; s: number; e: number; start: Date; end: Date; lane: number; lanes: number };
@@ -30,10 +31,11 @@ function layout(items: { v: CalVisit; s: number; e: number; start: Date; end: Da
   return out;
 }
 
-export default function TimeGrid({ cols, visits, visStart, visEnd, workStart, workEnd, slot, preview, handlers, apiRef, now, dispatch, scrollTo, offs = [], team = [], onOff }: {
+export default function TimeGrid({ cols, visits, visStart, visEnd, workStart, workEnd, slot, preview, handlers, apiRef, now, dispatch, scrollTo, offs = [], team = [], onOff, leads = [], onLead }: {
   cols: Col[]; visits: CalVisit[]; visStart: number; visEnd: number; workStart: number; workEnd: number; slot: number;
   preview: Preview; handlers: Handlers; apiRef: React.MutableRefObject<GridApi | null>; now: Date; dispatch: boolean; scrollTo: number;
   offs?: TimeOff[]; team?: TeamMember[]; onOff?: (o: TimeOff) => void; // Paso 6.5: quién está de descanso
+  leads?: Lead[]; onLead?: (l: Lead) => void; // Paso 9.3: leads (bloque tentativo con borde punteado)
 }) {
   const t = useTranslations("sched");
   const { hour: fmtHour, time: fmtTime } = useJobsTx();
@@ -142,6 +144,20 @@ export default function TimeGrid({ cols, visits, visStart, visEnd, workStart, wo
                   backgroundImage: `linear-gradient(${isToday && cols.length > 1 ? "rgba(20,163,154,.035), rgba(20,163,154,.035)" : "transparent, transparent"}), linear-gradient(to bottom, rgba(246,248,250,.9) 0, rgba(246,248,250,.9) ${(workStart - visStart) * PX}px, transparent ${(workStart - visStart) * PX}px, transparent ${(workEnd - visStart) * PX}px, rgba(246,248,250,.9) ${(workEnd - visStart) * PX}px), repeating-linear-gradient(to bottom, #edf1f5 0, #edf1f5 1px, transparent 1px, transparent ${60 * PX}px)`,
                   backgroundPositionY: `0, 0, ${(Math.ceil(visStart / 60) * 60 - visStart) * PX}px`,
                 }}>
+                {/* Paso 9.3: lead en la hora que pidió el cliente — tentativo, no ocupa al técnico hasta convertirlo */}
+                {!dispatch && leads.filter((l) => l.preferred_start && sameDay(new Date(l.preferred_start), c.day)).map((l) => {
+                  const st = new Date(l.preferred_start!), en = l.preferred_end ? new Date(l.preferred_end) : new Date(st.getTime() + 3600000);
+                  const s0 = Math.max(visStart, minutesOf(st)), e0 = Math.min(visEnd, sameDay(en, c.day) ? minutesOf(en) || 24 * 60 : 24 * 60);
+                  return (
+                    <button key={`lead-${l.id}`} type="button" onPointerDown={(e) => e.stopPropagation()} onClick={() => onLead?.(l)} title={l.name}
+                      className="absolute right-[3px] z-[5] flex w-[46%] min-w-[4.5rem] flex-col overflow-hidden rounded-[10px] border-2 border-dashed border-[#f5a878] bg-[#fff7f1]/90 px-1.5 py-1 text-left transition-all hover:z-30 hover:w-[92%] hover:shadow-md"
+                      style={{ top: (s0 - visStart) * PX + 2, height: Math.max(26, (e0 - s0) * PX - 4) }}>
+                      <span className="truncate text-[11px] font-bold uppercase tracking-wide text-[#c2410c]">{t("leadTag")}</span>
+                      <span className="truncate text-[12px] font-semibold text-[#0b1f3a]">{l.name}</span>
+                      {(e0 - s0) * PX > 56 && <span className="truncate text-[11px] text-slate-500">{l.service}</span>}
+                    </button>
+                  );
+                })}
                 {placed.map((p) => (
                   <div key={`${p.v.visit_id}-${c.key}`} className="absolute px-[3px]"
                     style={{ top: (p.s - visStart) * PX + 2, height: Math.max(22, (p.e - p.s) * PX - 4),

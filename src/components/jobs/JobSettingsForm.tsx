@@ -20,6 +20,7 @@ import CleaningPricesEditor from "@/components/jobs/CleaningPricesEditor";
 import ReportDefaultsSettings from "@/components/jobs/report/ReportDefaultsSettings";
 import { useJobsTx } from "@/i18n/useJobsTx";
 import { useJobError } from "@/i18n/useFmt";
+import BookingSettings from "@/components/jobs/booking/BookingSettings";
 const card = "rounded-2xl border border-slate-200 bg-white";
 const DURS = [30, 45, 60, 90, 120, 180, 240, 360, 480].map((m) => ({ value: String(m), label: durationLabel(m) }));
 
@@ -66,7 +67,8 @@ export default function JobSettingsForm({ companyId, settings, types: t0, tags: 
   companyId: string; settings: JobSettings; types: JobType[]; tags: JobTag[]; team: TeamMember[]; templates: ChecklistTemplate[];
 }) {
   const T = useTranslations("jobSettings");
-  const cleaning = useCompanyModule() === "cleaning"; // Paso 7.2: Limpieza no usa el Tune-Up de HVAC
+  const mod = useCompanyModule();
+  const cleaning = mod === "cleaning"; // Paso 7.2: Limpieza no usa el Tune-Up de HVAC
   // Duraciones: las de la lista + la que tenga guardada el tipo (ej. 2h 30m)
   const durOpts = (v: number) => (DURS.some((d) => d.value === String(v)) ? DURS : [...DURS, { value: String(v), label: durationLabel(v) }].sort((a, b) => Number(a.value) - Number(b.value)));
   const tc = useTranslations("common");
@@ -84,9 +86,11 @@ export default function JobSettingsForm({ companyId, settings, types: t0, tags: 
   const [templates, setTemplates] = useState(c0);
   const [msg, setMsg] = useState<{ text: string; error?: boolean } | null>(null);
   // Secciones del menú (Precios de limpieza solo en empresas de limpieza)
-  type Sec = "prices" | "general" | "notifications" | "customers" | "report" | "hours" | "calendar" | "colors" | "types" | "tags" | "checklists";
+  type Sec = "booking" | "prices" | "general" | "notifications" | "customers" | "report" | "hours" | "calendar" | "colors" | "types" | "tags" | "checklists";
   const secs: { k: Sec; d: string }[] = [
     ...(cleaning ? [{ k: "prices" as Sec, d: "M4 6.5h16M4 12h16M4 17.5h9M17 15.5v4M15 17.5h4" }] : []),
+    // Paso 9: formularios de reserva en línea (links para Google, Facebook, la web…)
+    { k: "booking", d: "M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM3.8 12h16.4M12 3.5c2.4 2.4 3.4 5.3 3.4 8.5s-1 6.1-3.4 8.5c-2.4-2.4-3.4-5.3-3.4-8.5s1-6.1 3.4-8.5z" },
     { k: "general", d: "M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM4 12h2M18 12h2M12 4v2M12 18v2M6.3 6.3l1.4 1.4M16.3 16.3l1.4 1.4M6.3 17.7l1.4-1.4M16.3 7.7l1.4-1.4" },
     { k: "notifications", d: "M6 16.5V11a6 6 0 1 1 12 0v5.5l1.5 1.5h-15L6 16.5zM10 20.5h4" },
     { k: "customers", d: "M4 6h16v10H8l-4 3.5V6zM8 10h8M8 13h5" },
@@ -98,7 +102,7 @@ export default function JobSettingsForm({ companyId, settings, types: t0, tags: 
     { k: "tags", d: "M3.5 8.5V5A1.5 1.5 0 0 1 5 3.5h3.5l11 11-5 5-11-11zM7.5 7.5h.01" },
     { k: "checklists", d: "M9 6.5h11M9 12h11M9 17.5h11M4 6.5l1 1 2-2M4 12l1 1 2-2M4 17.5l1 1 2-2" },
   ];
-  const [sec, setSec] = useState<Sec>(cleaning ? "prices" : "general");
+  const [sec, setSec] = useState<Sec>(() => (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("sec") === "booking" ? "booking" : cleaning ? "prices" : "general"));
   const scrollBox = useRef<HTMLDivElement>(null);
   useEffect(() => { scrollBox.current?.scrollTo({ top: 0 }); document.querySelector(`[data-sec="${sec}"]`)?.scrollIntoView({ inline: "center", block: "nearest" }); }, [sec]);
   const close = () => router.push("/dashboard/jobs/dashboard");
@@ -192,6 +196,7 @@ export default function JobSettingsForm({ companyId, settings, types: t0, tags: 
           </div>
           <div ref={scrollBox} className="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-7 sm:py-6">
           <div className="grid max-w-[920px] gap-5">
+            {sec === "booking" && <BookingSettings companyId={companyId} module={mod} settings={s} patch={patch} canEdit />}
             {sec === "prices" && (<>
         {/* Paso 7.1c: precios de limpieza (solo sale en empresas de limpieza) */}
         <CleaningPricesEditor companyId={companyId} />

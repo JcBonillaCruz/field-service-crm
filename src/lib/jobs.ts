@@ -52,6 +52,7 @@ export type JobSettings = {
   cn_on_my_way?: boolean; cn_reminder?: boolean; cn_reminder_days?: number; cn_review?: boolean; review_url?: string | null; review_msg_en?: string | null; review_msg_es?: string | null;
   // Paso 7.7: reporte para el cliente (lo de fábrica de la empresa y si sale marcado al mandar la factura)
   report_defaults?: { template?: string; brand?: string | null; show?: Record<string, boolean>; message?: string } | null; report_with_invoice?: boolean;
+  lead_realert_hours?: number; // Paso 9: re-aviso de leads sin atender (0 = no)
 };
 export type JobType = { id: string; name: string; color: string; default_duration_min: number; form_kind: "work" | "tune_up"; position: number; is_active: boolean };
 export type JobTag = { id: string; name: string; color: string };

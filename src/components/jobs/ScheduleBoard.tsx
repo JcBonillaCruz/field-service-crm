@@ -6,6 +6,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
+import LeadPanel from "@/components/jobs/leads/LeadKit";
+import { LEAD_SELECT, type Lead } from "@/lib/booking";
 import { Listbox, ListboxButton, ListboxOption, ListboxOptions, Popover, PopoverButton, PopoverPanel } from "@headlessui/react";
 import { createClient } from "@/lib/supabase/client";
 import {
@@ -75,6 +77,10 @@ export default function ScheduleBoard({ companyId, settings, types, team, canSee
   // Paso 6.5: modal grande (Job / Quote / Time off) en lugar de la tarjetita
   const [draft, setDraft] = useState<{ slot: NewSlot; tab?: NewTab; editOff?: TimeOff | null } | null>(null);
   const [offs, setOffs] = useState<TimeOff[]>([]);
+  // Paso 9.3: leads con la hora que pidió el cliente (bloque tentativo; no ocupa al técnico)
+  const [leads, setLeads] = useState<Lead[]>([]);
+  const [leadOpen, setLeadOpen] = useState<Lead | null>(null);
+  const leadParam = useRef(sp.get("lead"));
   const [offReady, setOffReady] = useState(true);
   const [ask, setAsk] = useState<{ v: CalVisit; start: Date } | null>(null);
   const [anchor, setAnchor] = useState<Date>(() => (sp.get("date") ? fromIsoDay(sp.get("date") as string) : dayStart(new Date())));
@@ -132,7 +138,7 @@ export default function ScheduleBoard({ companyId, settings, types, team, canSee
     if (drag.current?.active) { pendingReload.current = true; return; }
     const id = ++reqId.current;
     const sb = createClient();
-    const [cal, tr, planIds, off] = await Promise.all([
+    const [cal, tr, planIds, off, lds] = await Promise.all([
       sb.from("v_job_calendar").select("*").eq("company_id", companyId)
         .lt("starts_at", rangeEnd.toISOString()).gt("ends_at", rangeStart.toISOString()).order("starts_at").limit(3000),
       sb.from("v_jobs").select("id, company_id, number, customer_id, customer_name, customer_phone, address_id, site_address, job_type_id, title, description, priority, status, estimated_total, visit_count, hold_reason, hold_note, hold_at, needs_followup, created_at, type_name, type_color, techs, tech_ids, tags")
@@ -141,6 +147,8 @@ export default function ScheduleBoard({ companyId, settings, types, team, canSee
       // Paso 6.5: días libres del equipo (si falta el SQL, el calendario sigue igual)
       sb.from("team_time_off").select(OFF_SELECT).eq("company_id", companyId)
         .lt("starts_at", rangeEnd.toISOString()).gt("ends_at", rangeStart.toISOString()).order("starts_at").limit(1000),
+      sb.from("leads").select(LEAD_SELECT).eq("company_id", companyId).in("status", ["new", "contacted"])
+        .lt("preferred_start", rangeEnd.toISOString()).gte("preferred_start", rangeStart.toISOString()).limit(300),
     ]);
     if (id !== reqId.current) return;
     if (cal.error) flash(jobError(cal.error), "error");
@@ -148,6 +156,9 @@ export default function ScheduleBoard({ companyId, settings, types, team, canSee
     if (!tr.error) setTray((tr.data ?? []) as unknown as JobRow[]);
     setOffs(off.error ? [] : ((off.data ?? []) as TimeOff[]));
     setOffReady(!off.error);
+    const ls = lds.error ? [] : ((lds.data ?? []) as Lead[]);
+    setLeads(ls);
+    if (leadParam.current) { const hit = ls.find((l) => l.id === leadParam.current); if (hit) setLeadOpen(hit); leadParam.current = null; }
     setLoading(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [companyId, rangeKey, flash]);
@@ -164,6 +175,7 @@ export default function ScheduleBoard({ companyId, settings, types, team, canSee
       .on("postgres_changes", { event: "*", schema: "public", table: "jobs", filter: `company_id=eq.${companyId}` }, again)
       .on("postgres_changes", { event: "*", schema: "public", table: "job_visit_techs", filter: `company_id=eq.${companyId}` }, again)
       .on("postgres_changes", { event: "*", schema: "public", table: "team_time_off", filter: `company_id=eq.${companyId}` }, again)
+      .on("postgres_changes", { event: "*", schema: "public", table: "leads", filter: `company_id=eq.${companyId}` }, again)
       .subscribe();
     const onShow = () => { if (document.visibilityState === "visible") again(); };
     document.addEventListener("visibilitychange", onShow);
@@ -601,7 +613,8 @@ export default function ScheduleBoard({ companyId, settings, types, team, canSee
               onOpenDay={(d) => { setAnchor(d); setView("day"); }} />
           ) : (
             <TimeGrid cols={cols} visits={shown} visStart={visStart} visEnd={visEnd} workStart={workStart} workEnd={workEnd} slot={slot}
-              preview={preview} handlers={handlers} apiRef={apiRef} now={now} dispatch={false} scrollTo={scrollTo} offs={offs} team={team} onOff={openOff} />
+              preview={preview} handlers={handlers} apiRef={apiRef} now={now} dispatch={false} scrollTo={scrollTo} offs={offs} team={team} onOff={openOff}
+              leads={leads} onLead={setLeadOpen} />
           )}
           {!loading && visits.length === 0 && view !== "month" && view !== "map" && (
             <div className="pointer-events-none absolute left-1/2 top-24 -translate-x-1/2 rounded-full bg-white/90 px-4 py-2 text-[13px] text-slate-500 shadow-sm ring-1 ring-slate-200">
@@ -649,6 +662,8 @@ export default function ScheduleBoard({ companyId, settings, types, team, canSee
             if (date && !days.some((d) => isoDay(d) === date)) setAnchor(fromIsoDay(date));
           }} />
       )}
+
+      {leadOpen && <LeadPanel lead={leadOpen} onClose={() => setLeadOpen(null)} onChanged={(l) => { setLeadOpen(l); load(); }} />}
 
       {ask && (
         <div className="fixed inset-0 z-[96] flex items-center justify-center bg-slate-900/30 p-4 animate-[bp-fade_0.15s_ease-out]" onPointerDown={(e) => e.stopPropagation()}>

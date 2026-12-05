@@ -47,11 +47,12 @@ export type JobFormModal = {
 
 export default function JobForm({ companyId, settings, types, tags, team, templates, customers: initialCustomers, initial, defaults, modal }: {
   companyId: string; settings: JobSettings; types: JobType[]; tags: JobTag[]; team: TeamMember[]; templates: ChecklistTemplate[]; customers: PayerOption[];
-  initial?: JobFormInitial; defaults?: { start?: string; end?: string; tech?: string; unscheduled?: boolean; customer?: string }; modal?: JobFormModal;
+  initial?: JobFormInitial; defaults?: { start?: string; end?: string; tech?: string; unscheduled?: boolean; customer?: string; lead?: string; title?: string; description?: string; site?: string }; modal?: JobFormModal;
 }) {
   const t = useTranslations("jobForm");
   const tc = useTranslations("common");
   const jt = useJobsTx();
+  const tl = useTranslations("leads");
   const jobError = useJobError();
   const { arrival: arrivalLabel, businessHours: businessHoursLabel } = jt;
   const PRIORITIES = jt.priorities;
@@ -62,11 +63,14 @@ export default function JobForm({ companyId, settings, types, tags, team, templa
   const [customerId, setCustomerId] = useState<string | null>(initial?.customer_id ?? defaults?.customer ?? null);
   const [typed, setTyped] = useState("");
   const [addresses, setAddresses] = useState<Addr[]>([]);
-  const [addressId, setAddressId] = useState(initial?.address_id ?? "");
+  const [addressId, setAddressId] = useState(initial?.address_id ?? defaults?.site ?? "");
   const [newSite, setNewSite] = useState<{ street: string; unit: string; city: string; state: string; zip: string } | null>(null);
   const [typeId, setTypeId] = useState(initial?.job_type_id ?? "");
-  const [title, setTitle] = useState(initial?.title ?? "");
-  const [description, setDescription] = useState(initial?.description ?? "");
+  const [title, setTitle] = useState(initial?.title ?? defaults?.title ?? "");
+  const [description, setDescription] = useState(initial?.description ?? defaults?.description ?? "");
+  // Paso 9.3: trabajo creado desde un lead (reserva en línea) → al guardar el lead queda "Convertido"
+  const fromLead = !initial && defaults?.lead ? defaults.lead : null;
+  const [leadNotify, setLeadNotify] = useState(true);
   const [priority, setPriority] = useState<Priority>(initial?.priority ?? "normal");
   const [tagIds, setTagIds] = useState<string[]>(initial?.tag_ids ?? []);
   const [estimate, setEstimate] = useState(initial ? String(initial.estimated_total || "") : "");
@@ -266,6 +270,7 @@ export default function JobForm({ companyId, settings, types, tags, team, templa
       if (calcPrice?.coupon) await sb.rpc("coupon_apply", { p_company: companyId, p_code: calcPrice.coupon.code, p_kind: "job", p_ref: data, p_amount: calcPrice.coupon.off }).then(() => null, () => null);
       if (crewId) await sb.rpc("visit_set_crew", { p_job: data, p_visit: null, p_crew: crewId }).then(() => null, () => null);
       if (techIds.length) await notify({ jobId: data, assignAll: true });
+      if (fromLead) await fetch("/api/leads/converted", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lead: fromLead, job: data, notify: leadNotify && scheduleNow }) }).catch(() => null);
       if (modal) { setSaving(false); modal.onSaved(date, scheduleNow); return; }
       router.push(scheduleNow ? `/dashboard/jobs/schedule?view=day&date=${date}` : "/dashboard/jobs/schedule");
       router.refresh();
@@ -362,6 +367,15 @@ export default function JobForm({ companyId, settings, types, tags, team, templa
         <div className="mx-5 mt-5 flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 sm:mx-8">
           <p className="text-[14px] text-slate-700"><b className="font-semibold">{t("cancelledB")}</b> {initial.cancel_reason}</p>
           <button type="button" onClick={restoreJob} className="ml-auto rounded-lg border border-[#0f766e] px-3 py-1.5 text-[13px] font-semibold text-[#0f766e] hover:bg-[#f3fbf8]">{t("restore")}</button>
+        </div>
+      )}
+
+      {fromLead && (
+        <div className="mx-5 mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-[#bfe7de] bg-[#f6fbfa] px-4 py-3 sm:mx-8">
+          <p className="text-[14px] font-medium text-[#0b5e57]">{tl("fromLead")}</p>
+          <label className="flex items-center gap-2 text-[13.5px] text-slate-700">
+            <input type="checkbox" checked={leadNotify} onChange={(e) => setLeadNotify(e.target.checked)} className="h-4 w-4 rounded border-slate-300 accent-[#0f766e]" />{tl("emailConfirm")}
+          </label>
         </div>
       )}
 

@@ -34,10 +34,11 @@ type Addr = { id: string; label: string | null; street: string; unit: string | n
 const snap = (a?: Addr | null): AddressSnap => (a ? { label: a.label, street: a.street, unit: a.unit, city: a.city, state: a.state, zip: a.zip, country: a.country } : null);
 const addrLabel = (a: Addr, billingL: string, siteL: string) => `${a.label || (a.is_primary ? billingL : siteL)} · ${[a.street, a.city].filter(Boolean).join(", ")}`;
 
-export default function DocForm({ kind, companyId, actor, customers, items, coupons, salespeople, prefs, doc, lines: initLines, clone, presetCustomer, presetSite, walkthroughId, presetCoupon, taxRates: ratesIn = [], taxSql = false, surchargePresets = [] }: {
+export default function DocForm({ kind, companyId, actor, customers, items, coupons, salespeople, prefs, doc, lines: initLines, clone, presetCustomer, presetSite, walkthroughId, presetCoupon, leadId, taxRates: ratesIn = [], taxSql = false, surchargePresets = [] }: {
   kind: DocKind; companyId: string; actor: string; customers: CustomerOption[]; items: ItemOption[]; coupons: CouponOption[]; salespeople: string[];
   prefs: SalesPrefs; doc?: SalesDoc | null; lines?: SalesLine[]; clone?: boolean; presetCustomer?: string;
-  presetSite?: string; walkthroughId?: string; presetCoupon?: string; // Paso 7.6d: cupón puesto en la revisión // Paso 7.2: cotización armada desde una revisión de casa
+  presetSite?: string; walkthroughId?: string; presetCoupon?: string; leadId?: string; // Paso 9.3: cotización desde un lead
+  // Paso 7.6d: cupón puesto en la revisión // Paso 7.2: cotización armada desde una revisión de casa
   taxRates?: TaxRate[]; taxSql?: boolean; surchargePresets?: SurchargePreset[]; // Paso 6.9
 }) {
   const tx = useTranslations("tax");
@@ -282,6 +283,8 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
       id = data.id;
       // Paso 7.2: la revisión de casa queda ligada a su cotización
       if (walkthroughId && isQuote) await supabase.from("cleaning_walkthroughs").update({ quote_id: id }).eq("id", walkthroughId);
+      // Paso 9.3: el lead de la reserva en línea queda "Convertido" con su cotización
+      if (leadId && isQuote) await fetch("/api/leads/converted", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lead: leadId, quote: id }) }).catch(() => null);
     }
     const le = await saveLines(companyId, { doc_id: id }, real);
     if (le) { setSaving(""); return setError(t("eLines")); }

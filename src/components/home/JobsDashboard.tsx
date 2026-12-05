@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ConfirmationsStrip } from "@/components/jobs/Confirmations";
 import OffTodayStrip from "@/components/jobs/time-off/OffTodayStrip";
+import NewLeadsStrip from "@/components/jobs/leads/NewLeadsStrip";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import TodayCard, { type TodayItem } from "@/components/home/TodayCard";
@@ -387,6 +388,8 @@ export default function JobsDashboard({ companyId, team, weekStartsOn, canSeePri
 
         {/* Paso 7.0: "Para hoy" va primero (lo urgente de todas las apps) */}
         <TodayCard items={today} loading={loading} className="mb-5 lg:mb-6" />
+        {/* Paso 9.3: leads de la reserva en línea que esperan respuesta */}
+        {!sample && <NewLeadsStrip companyId={companyId} className="mb-5 lg:mb-6" />}
         {/* Paso 5.8b: qué respondieron los clientes de las próximas visitas */}
         <ConfirmationsStrip className="mb-5 lg:mb-6" />
         {/* Paso 6.13b: quién está fuera hoy */}
@@ -1315,6 +1318,8 @@ function JobsHub({ companyId, header, error, loading, membersLoading, now, withG
           <Kpi label={D.T("k.completed")} value={kpiGroups.done} art={<GroupArt g="done" size={32} />} loading={loading} href={ops("done")} hint={D.T("finishedToday")} tone={kpiGroups.done ? "green" : undefined} action={D.T("seeFinished")} />
         </div>
 
+        {/* Paso 9.3: leads de la reserva en línea que esperan respuesta */}
+        <NewLeadsStrip companyId={companyId} className="mt-5 lg:mt-6" />
         {/* Paso 5.8b: qué respondieron los clientes de las próximas visitas */}
         <ConfirmationsStrip className="mt-5 lg:mt-6" />
         {/* Paso 6.13b: quién está fuera hoy (día libre, permiso, vacaciones) */}
