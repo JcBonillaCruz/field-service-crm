@@ -63,7 +63,8 @@ function Swatch({ value, onChange }: { value: string; onChange: (c: string) => v
   );
 }
 
-export default function JobSettingsForm({ companyId, settings, types: t0, tags: g0, team: m0, templates: c0 }: {
+export default function JobSettingsForm({ companyId, settings, types: t0, tags: g0, team: m0, templates: c0, initialSec }: {
+  initialSec?: string; // Paso 9: ?sec=booking abre directo "Reservas en línea"
   companyId: string; settings: JobSettings; types: JobType[]; tags: JobTag[]; team: TeamMember[]; templates: ChecklistTemplate[];
 }) {
   const T = useTranslations("jobSettings");
@@ -102,7 +103,7 @@ export default function JobSettingsForm({ companyId, settings, types: t0, tags: 
     { k: "tags", d: "M3.5 8.5V5A1.5 1.5 0 0 1 5 3.5h3.5l11 11-5 5-11-11zM7.5 7.5h.01" },
     { k: "checklists", d: "M9 6.5h11M9 12h11M9 17.5h11M4 6.5l1 1 2-2M4 12l1 1 2-2M4 17.5l1 1 2-2" },
   ];
-  const [sec, setSec] = useState<Sec>(() => (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("sec") === "booking" ? "booking" : cleaning ? "prices" : "general"));
+  const [sec, setSec] = useState<Sec>(initialSec === "booking" ? "booking" : cleaning ? "prices" : "general");
   const scrollBox = useRef<HTMLDivElement>(null);
   useEffect(() => { scrollBox.current?.scrollTo({ top: 0 }); document.querySelector(`[data-sec="${sec}"]`)?.scrollIntoView({ inline: "center", block: "nearest" }); }, [sec]);
   const close = () => router.push("/dashboard/jobs/dashboard");
