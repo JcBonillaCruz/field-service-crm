@@ -11083,7 +11083,9 @@
     "logoMissing": "Your company has no logo yet — upload it here and it will also be used on your documents.",
     "brandColorHint": "Same color as your quotes and invoices (Settings → Branding).",
     "eColor": "Write the color like #1a2744.",
-    "eLogo": "Use a PNG, JPG, WEBP or SVG image under 3 MB."
+    "eLogo": "Use a PNG, JPG, WEBP or SVG image under 3 MB.",
+    "links": "Links to share",
+    "saveFirst": "Save the form to get its links"
   },
   "leads": {
     "title": "Leads",

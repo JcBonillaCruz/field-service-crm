@@ -13,6 +13,7 @@ import {
   BookField, BookHours, BookService, BookingForm, FORM_SELECT, canContact, completeFields, defaultHours, normHours, slugify, templatesFor, Template,
 } from "@/lib/booking";
 import type { JobSettings } from "@/lib/jobs";
+import { SourceLogo } from "@/components/jobs/leads/LeadKit";
 
 // =====================================================================
 // Paso 9.1 · Reservas en línea (dentro de Configuración de Trabajos)
@@ -208,10 +209,15 @@ export default function BookingSettings({ companyId, module, settings, patch, ca
             <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M12 5 7 10l5 5" /></svg>{T("allForms")}
           </button>
           <div className="flex items-center gap-2">
+            {draft.id && <button type="button" onClick={() => setOpen("share")} className={ghost}>{T("links")}</button>}
             {draft.id && <a href={`${origin}/book/${slug}/${draft.slug}?src=web`} target="_blank" rel="noreferrer" className={ghost}>{T("preview")}</a>}
             {dirty && <button type="button" onClick={save} disabled={saving} className={`${btn} animate-[bp-pop-in_0.2s_ease-out]`}>{saving ? tc("saving") : T("saveForm")}</button>}
           </div>
         </div>
+
+        <Sec open={open} setOpen={setOpen} k="share" title={T("links")} sub={draft.id ? `${origin.replace(/^https?:\/\//, "")}/book/${slug}/${draft.slug}` : T("saveFirst")}>
+          {draft.id ? <ShareBody form={draft} companySlug={slug} origin={origin} /> : <p className="text-[13px] text-slate-500">{T("saveFirst")}</p>}
+        </Sec>
 
         <Sec open={open} setOpen={setOpen} k="general" title={T("secGeneral")} sub={`${draft.name || "—"} · ${draft.is_active ? T("liveTag") : T("pausedTag")}`}>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -448,7 +454,7 @@ export default function BookingSettings({ companyId, module, settings, patch, ca
               </span>
               <div className="flex items-center gap-1">
                 <button type="button" onClick={() => setShare(f)} className={ghost}>{T("share")}</button>
-                {canEdit && <button type="button" onClick={() => { setDraft({ ...f }); setDirty(false); setOpen("general"); setSvcOpen(null); setLabelOpen(null); }} className={ghost}>{tc("edit")}</button>}
+                {canEdit && <button type="button" onClick={() => { setDraft({ ...f }); setDirty(false); setOpen("share"); setSvcOpen(null); setLabelOpen(null); }} className={ghost}>{tc("edit")}</button>}
                 {canEdit && <Toggle on={f.is_active} onChange={() => toggleActive(f)} label={T("active")} />}
                 {canEdit && <button type="button" onClick={() => del(f)} aria-label={tc("delete")} className="ml-1 flex h-8 w-8 items-center justify-center rounded-full text-slate-400 hover:bg-red-50 hover:text-red-600">
                   <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 6h12M8 6V4.5h4V6M6 6l.7 10h6.6L14 6" /></svg>
@@ -498,13 +504,7 @@ const SHARE_SOURCES = ["google", "facebook", "web", "instagram", "whatsapp", "qr
 function ShareDialog({ form, companySlug, origin, onClose }: { form: BookingForm; companySlug: string; origin: string; onClose: () => void }) {
   const T = useTranslations("booking");
   const tc = useTranslations("common");
-  const base = `${origin}/book/${companySlug}/${form.slug}`;
-  const [copied, setCopied] = useState("");
-  const [qr, setQr] = useState("");
-  const embed = `<iframe src="${base}?src=web&embed=1" style="width:100%;max-width:560px;height:760px;border:0;border-radius:16px" title="${form.name.replace(/"/g, "")}" loading="lazy"></iframe>`;
-  useEffect(() => { QRCode.toDataURL(`${base}?src=qr`, { margin: 1, width: 520, color: { dark: "#0b1f3a", light: "#ffffff" } }).then(setQr).catch(() => setQr("")); }, [base]);
   useEffect(() => { const on = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); onClose(); } }; window.addEventListener("keydown", on, true); return () => window.removeEventListener("keydown", on, true); }, [onClose]);
-  const copy = (k: string, text: string) => { navigator.clipboard?.writeText(text).then(() => { setCopied(k); setTimeout(() => setCopied((c) => (c === k ? "" : c)), 1800); }).catch(() => null); };
   return (
     <div className="fixed inset-0 z-[90] flex items-end justify-center bg-slate-900/40 p-0 sm:items-center sm:p-6" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="max-h-[92vh] w-full max-w-[640px] overflow-y-auto rounded-t-3xl bg-white p-5 shadow-2xl animate-[bp-pop-in_0.2s_ease-out] sm:rounded-3xl sm:p-6">
@@ -514,13 +514,30 @@ function ShareDialog({ form, companySlug, origin, onClose }: { form: BookingForm
             <svg viewBox="0 0 20 20" className="h-5 w-5 transition-transform duration-300 group-hover/x:rotate-90" fill="currentColor"><path d="M5.3 5.3a1 1 0 0 1 1.4 0L10 8.6l3.3-3.3a1 1 0 1 1 1.4 1.4L11.4 10l3.3 3.3a1 1 0 0 1-1.4 1.4L10 11.4l-3.3 3.3a1 1 0 0 1-1.4-1.4L8.6 10 5.3 6.7a1 1 0 0 1 0-1.4z" /></svg>
           </button>
         </div>
-        {!form.is_active && <p className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-[13px] text-amber-800">{T("pausedWarn")}</p>}
-        <div className="mt-4 space-y-2">
+        <div className="mt-4"><ShareBody form={form} companySlug={companySlug} origin={origin} /></div>
+      </div>
+    </div>
+  );
+}
+
+// Links por origen, QR y código para la página (en la ventana de Compartir y dentro del editor)
+function ShareBody({ form, companySlug, origin }: { form: Pick<BookingForm, "slug" | "name" | "is_active">; companySlug: string; origin: string }) {
+  const T = useTranslations("booking");
+  const base = `${origin}/book/${companySlug}/${form.slug}`;
+  const [copied, setCopied] = useState("");
+  const [qr, setQr] = useState("");
+  const embed = `<iframe src="${base}?src=web&embed=1" style="width:100%;max-width:560px;height:760px;border:0;border-radius:16px" title="${form.name.replace(/"/g, "")}" loading="lazy"></iframe>`;
+  useEffect(() => { QRCode.toDataURL(`${base}?src=qr`, { margin: 1, width: 520, color: { dark: "#0b1f3a", light: "#ffffff" } }).then(setQr).catch(() => setQr("")); }, [base]);
+  const copy = (k: string, text: string) => { navigator.clipboard?.writeText(text).then(() => { setCopied(k); setTimeout(() => setCopied((c) => (c === k ? "" : c)), 1800); }).catch(() => null); };
+  return (
+    <div>
+        {!form.is_active && <p className="mb-3 rounded-xl bg-amber-50 px-3 py-2 text-[13px] text-amber-800">{T("pausedWarn")}</p>}
+        <div className="space-y-2">
           {SHARE_SOURCES.filter((s) => s !== "qr").map((s) => {
             const url = `${base}?src=${s}`;
             return (
               <div key={s} className="flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2">
-                <span className="w-32 shrink-0 text-[13.5px] font-semibold text-[#0b1f3a]">{T(`src.${s}` as never)}</span>
+                <span className="flex w-36 shrink-0 items-center gap-2 text-[13.5px] font-semibold text-[#0b1f3a]"><SourceLogo source={s} size={18} />{T(`src.${s}` as never)}</span>
                 <span className="min-w-0 flex-1 truncate text-[12.5px] text-slate-500">{url.replace(/^https?:\/\//, "")}</span>
                 <button type="button" onClick={() => copy(s, url)} className={`${ghost} !py-1.5`}>{copied === s ? T("copied") : T("copy")}</button>
               </div>
@@ -542,7 +559,6 @@ function ShareDialog({ form, companySlug, origin, onClose }: { form: BookingForm
             </div>
           </div>
         </div>
-      </div>
     </div>
   );
 }

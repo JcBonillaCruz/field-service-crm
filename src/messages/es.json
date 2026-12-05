@@ -11078,7 +11078,9 @@
     "logoMissing": "Tu empresa todavía no tiene logo: súbelo aquí y también se usará en tus documentos.",
     "brandColorHint": "El mismo color de tus cotizaciones y facturas (Configuración → Marca).",
     "eColor": "Escribe el color así: #1a2744.",
-    "eLogo": "Usa una imagen PNG, JPG, WEBP o SVG de menos de 3 MB."
+    "eLogo": "Usa una imagen PNG, JPG, WEBP o SVG de menos de 3 MB.",
+    "links": "Links para compartir",
+    "saveFirst": "Guarda el formulario para ver sus links"
   },
   "leads": {
     "title": "Leads",
