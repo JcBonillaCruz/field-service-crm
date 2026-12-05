@@ -7,6 +7,7 @@ import { StatusColorsProvider } from "@/components/StatusColors";
 import type { StoredPalette } from "@/lib/status-colors";
 import NewJobHost from "@/components/jobs/NewJobHost";
 import LeadAlert from "@/components/jobs/leads/LeadAlert";
+import PaymentAlert from "@/components/sales/PaymentAlert";
 import { canManageJobs } from "@/lib/jobs";
 import { canManageSales } from "@/lib/sales";
 import { Billing, accessOf, blocked } from "@/lib/billing";
@@ -66,6 +67,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
       {/* Paso 6.5b: todos los "+ New job" abren el modal grande (Job / Quote / Time off) */}
       {/* Paso 9.3: "Te cayó un nuevo lead" (ventana flotante para dueño, gerente y oficina) */}
       {current && canManageJobs(current.role) && <LeadAlert companyId={current.id} />}
+      {/* Paso 10h: "Entró un nuevo pago" / "El cliente dice que ya pagó" (verde con $, arriba al centro, en todas las pantallas) */}
+      {current && canManageSales(current.role) && <PaymentAlert companyId={current.id} />}
       {current && canManageJobs(current.role) && <NewJobHost companyId={current.id} canQuote={canManageSales(current.role)} />}
       {/* Paso 6.1: en un aparato nuevo copia el idioma guardado en el perfil */}
       <LanguageSync saved={language} />

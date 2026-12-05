@@ -85,3 +85,11 @@ alter table public.stripe_payments add column if not exists income_id uuid refer
 -- =====================================================================
 alter table public.sales_docs add column if not exists card_pct numeric;
 alter table public.sales_docs add column if not exists card_paid numeric not null default 0;
+
+-- ===== Paso 10h: aviso de pago recibido en vivo =====
+do $$ begin
+  if not exists (select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='sales_activity') then
+    alter publication supabase_realtime add table public.sales_activity;
+  end if;
+end $$;
+create index if not exists sales_activity_company_actor_created on public.sales_activity (company_id, actor_name, created_at desc);

@@ -11,7 +11,7 @@ import { createClient } from "@/lib/supabase/client";
 import { askConfirm } from "@/lib/confirm";
 import {
   JobSettings, JobStatus, Priority, SiteAddress, TechChip, VisitStatus, addressLine, afterHoursFee, afterHoursOf,
-  mapsLink,
+  isoDay, mapsLink,
 } from "@/lib/jobs";
 import { OpsJob, groupOf, progressOf } from "@/lib/operations";
 import { AfterHoursMoon, StatusArt, TechDot } from "@/components/jobs/EventBar";
@@ -79,6 +79,8 @@ export default function JobDetail({ companyId, data, docs, photoUrls, isOwner, s
   const jobError = useJobError();
   const { usd, dayShort: fmtDayShort, time: fmtTime, businessHours: businessHoursLabel } = jt;
   const when = (iso: string | null) => (iso ? jt.dateTime(new Date(iso)) : null);
+  // Paso 10h: "Asignar" abre Asignar trabajos en el DÍA de esa visita y con esa visita ya escogida (cada visita puede llevar otra gente)
+  const assignHref = (v: { id: string; starts_at: string | null }) => `/dashboard/jobs/assign?${v.starts_at ? `date=${isoDay(new Date(v.starts_at))}&` : ""}visit=${v.id}`;
   const router = useRouter();
   const j = data.job;
   const [now, setNow] = useState(() => Date.now());
@@ -305,13 +307,16 @@ export default function JobDetail({ companyId, data, docs, photoUrls, isOwner, s
                     )}
                   </div>
                   <div className="flex items-center gap-1.5">
-                    {v.techs.length === 0 ? <Link prefetch={false} href="/dashboard/jobs/assign" className="rounded-full border border-dashed border-slate-300 px-2.5 py-1 text-[12px] font-semibold text-slate-500 hover:border-[#14a39a] hover:text-[#0f766e]">{T("assign")}</Link>
+                    {v.techs.length === 0 ? <Link prefetch={false} href={assignHref(v)} className="rounded-full border border-dashed border-slate-300 px-2.5 py-1 text-[12px] font-semibold text-slate-500 hover:border-[#14a39a] hover:text-[#0f766e]">{T("assign")}</Link>
                       : v.techs.map((t) => (
                         <span key={t.user_id} className="flex items-center gap-1.5 rounded-full bg-white py-0.5 pl-0.5 pr-2.5 ring-1 ring-slate-200" title={t.is_lead ? T("lead") : undefined}>
                           <TechDot t={t} size={22} ring={false} /><span className="text-[12.5px] font-medium text-slate-700">{t.name.split(" ")[0]}</span>
                           {t.is_lead && v.techs.length > 1 && <span className="text-[9.5px] font-bold uppercase text-[#0f766e]">{T("lead")}</span>}
                         </span>
                       ))}
+                    {v.techs.length > 0 && !["completed", "cancelled"].includes(v.status) && (
+                      <Link prefetch={false} href={assignHref(v)} className="rounded-full px-2 py-1 text-[12px] font-semibold text-[#0f766e] hover:bg-[#eefaf6]">{T("change")}</Link>
+                    )}
                   </div>
                 </li>
               ))}
@@ -433,7 +438,7 @@ export default function JobDetail({ companyId, data, docs, photoUrls, isOwner, s
 
           <section className={`${card} p-5`}>
             <div className="flex items-center justify-between"><h2 className="text-[13px] font-semibold uppercase tracking-wide text-slate-400">{T("collabs")}</h2>
-              <Link prefetch={false} href="/dashboard/jobs/assign" className="text-[13px] font-semibold text-[#0f766e] hover:underline">{T("assignLink")}</Link></div>
+              <Link prefetch={false} href={(() => { const v = data.visits.find((x) => !x.techs.length && x.status !== "completed" && x.status !== "cancelled") ?? data.visits.find((x) => x.status !== "completed" && x.status !== "cancelled"); return v ? assignHref(v) : "/dashboard/jobs/assign"; })()} className="text-[13px] font-semibold text-[#0f766e] hover:underline">{T("assignLink")}</Link></div>
             {people.length === 0 ? <p className="mt-2 text-[14px] text-slate-500">{T("nobody")}</p> : (
               <ul className="mt-2 space-y-2">
                 {people.map((p) => (

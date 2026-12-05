@@ -227,3 +227,36 @@ export function ConfirmationsStrip({ className = "" }: { className?: string }) {
     </section>
   );
 }
+
+// Paso 10h: en escritorio, las confirmaciones van como una tarjeta más arriba en el Panel de Trabajos (junto a Sin asignar, Asignados…).
+// Cada número lleva directo a esa lista. En el celular se sigue usando la tira de abajo.
+export function ConfirmationsKpi() {
+  const { t, short } = useConfTx();
+  const [d, setD] = useState<{ total: number; counts: Record<ConfState, number> } | null>(null);
+  useEffect(() => {
+    let live = true;
+    const load = () => fetch("/api/jobs/confirmations", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((r) => { if (live && r && !r.needsSql) setD(r); }).catch(() => null);
+    load();
+    const iv = setInterval(load, 120000);
+    return () => { live = false; clearInterval(iv); };
+  }, []);
+  const c = d?.counts;
+  const need = c ? c.asked + c.waiting + c.not_reminded : 0;
+  return (
+    <div className="group relative hidden min-h-[7rem] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-[0_14px_30px_rgba(15,40,60,0.10)] lg:flex">
+      <Link prefetch={false} href="/dashboard/jobs/confirmations" className="flex items-start justify-between gap-2">
+        <span className="min-w-0">
+          <span className="block text-[13.5px] font-medium text-slate-500">{t("title")}</span>
+          <span className={`mt-1 block text-[28px] font-bold leading-none tabular-nums ${c?.asked ? "text-rose-600" : "text-[#0b1f3a]"}`}>{d ? `${c!.confirmed}/${d.total}` : "—"}</span>
+        </span>
+        <span className="-mr-1 -mt-1 shrink-0"><ConfirmArt size={32} state={c?.asked ? "asked" : c?.waiting ? "waiting" : "confirmed"} /></span>
+      </Link>
+      <div className="mt-auto flex flex-wrap gap-1.5 pt-2">
+        {!d ? null : need === 0 ? <span className="text-[12.5px] text-slate-500">{d.total ? short("confirmed") : t("next7Visits")}</span>
+          : CONF_ORDER.filter((s) => s !== "confirmed" && c![s] > 0).map((s) => (
+            <Link key={s} prefetch={false} href={`/dashboard/jobs/confirmations?show=${s}`} className={`rounded-full px-2 py-0.5 text-[11.5px] font-semibold ring-1 ${CONF_META[s].pill}`}>{c![s]} {short(s)}</Link>
+          ))}
+      </div>
+    </div>
+  );
+}

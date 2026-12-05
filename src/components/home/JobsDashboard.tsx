@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ConfirmationsStrip } from "@/components/jobs/Confirmations";
+import { ConfirmationsKpi, ConfirmationsStrip } from "@/components/jobs/Confirmations";
+import MoneyStrip from "@/components/reports/MoneyStrip";
 import OffTodayStrip from "@/components/jobs/time-off/OffTodayStrip";
 import NewLeadsStrip from "@/components/jobs/leads/NewLeadsStrip";
 import { createPortal } from "react-dom";
@@ -388,6 +389,8 @@ export default function JobsDashboard({ companyId, team, weekStartsOn, canSeePri
 
         {/* Paso 7.0: "Para hoy" va primero (lo urgente de todas las apps) */}
         <TodayCard items={today} loading={loading} className="mb-5 lg:mb-6" />
+        {/* Paso 10h: cobros (lo que entró, lo que falta, los "ya pagué") — dueño y gerente */}
+        {canSeePrice && !sample && <MoneyStrip className="mb-5 lg:mb-6" />}
         {/* Paso 9.3: leads de la reserva en línea que esperan respuesta */}
         {!sample && <NewLeadsStrip companyId={companyId} className="mb-5 lg:mb-6" />}
         {/* Paso 5.8b: qué respondieron los clientes de las próximas visitas */}
@@ -1310,18 +1313,23 @@ function JobsHub({ companyId, header, error, loading, membersLoading, now, withG
         {error && <p role="alert" className="mb-4 rounded-xl border border-[#fecdd3] bg-[#fff1f2] px-4 py-3 text-[14px] text-[#be123c]">{error}</p>}
 
         {/* 1. Resumen de hoy por estado */}
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:gap-4 xl:grid-cols-5">
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:gap-4 xl:grid-cols-6">
           <Kpi label={D.T("k.unassigned")} value={kpiGroups.unassigned} art={<GroupArt g="unassigned" size={32} />} loading={loading} href="/dashboard/jobs/assign" hint={D.T("needCollab")} action={D.T("assignThem")} />
           <Kpi label={D.T("k.assigned")} value={kpiGroups.assigned} art={<GroupArt g="assigned" size={32} />} loading={loading} href={ops("assigned")} hint={D.T("readyStart")} action={D.T("seeJobs")} />
           <Kpi label={D.T("k.inProgress")} value={kpiGroups.in_progress} art={<GroupArt g="in_progress" size={32} />} loading={loading} href={ops("in_progress")} hint={D.T("activeJobs")} action={D.T("seeWho")} />
           <Kpi label={D.T("k.delayed")} value={kpiGroups.delayed} art={<GroupArt g="delayed" size={32} />} loading={loading} href={ops("delayed")} hint={kpiGroups.delayed ? D.T("needAttention") : D.T("nothingLate2")} tone={kpiGroups.delayed ? "red" : undefined} action={D.T("seeLate")} />
           <Kpi label={D.T("k.completed")} value={kpiGroups.done} art={<GroupArt g="done" size={32} />} loading={loading} href={ops("done")} hint={D.T("finishedToday")} tone={kpiGroups.done ? "green" : undefined} action={D.T("seeFinished")} />
+          {/* Paso 10h: confirmaciones de clientes como tarjeta (solo escritorio) */}
+          <ConfirmationsKpi />
         </div>
+
+        {/* Paso 10h: cobros — lo que entró, lo que falta y los "ya pagué" (dueño y gerente) */}
+        {canSeePrice && <MoneyStrip className="mt-5 lg:mt-6" />}
 
         {/* Paso 9.3: leads de la reserva en línea que esperan respuesta */}
         <NewLeadsStrip companyId={companyId} className="mt-5 lg:mt-6" />
         {/* Paso 5.8b: qué respondieron los clientes de las próximas visitas */}
-        <ConfirmationsStrip className="mt-5 lg:mt-6" />
+        <ConfirmationsStrip className="mt-5 lg:hidden" />
         {/* Paso 6.13b: quién está fuera hoy (día libre, permiso, vacaciones) */}
         <OffTodayStrip companyId={companyId} team={team} className="mt-5 lg:mt-6" />
 

@@ -2368,7 +2368,19 @@
     "addMore": "Add more people to this job",
     "takeOff": "Take off {name}",
     "needMore": "Need more people? Tap or drop on them.",
-    "nowTap": "Now tap one or more people for <b>{job}</b>"
+    "nowTap": "Now tap one or more people for <b>{job}</b>",
+    "otherUn": "{n, plural, one {# visit on another day has no one yet} other {# visits on other days have no one yet}}",
+    "otherUnNext": "Next one: {day}. Tap to assign it",
+    "orCrew": "Or a crew:",
+    "crewAssigned": "Assigned to crew {crew}",
+    "seriesTitle": "This cleaning repeats",
+    "seriesBody": "Should <b>{who}</b> also do the next visits?",
+    "seriesAll": "Yes, this one and the next ones",
+    "seriesAllHint": "The plan's upcoming visits get assigned too. You can change any of them later.",
+    "seriesOne": "Only this visit",
+    "seriesOneHint": "You'll pick the next ones one by one (different people each time).",
+    "seriesDone": "{n, plural, =0 {Done. New visits from this plan will go to these people} one {Done: # more visit assigned} other {Done: # more visits assigned}}",
+    "seriesError": "Couldn't assign the next visits. Try again."
   },
   "opsConn": {
     "member": "Team member",
@@ -2601,7 +2613,8 @@
       "void": "Void",
       "converted": "Converted",
       "unpaid": "Unpaid"
-    }
+    },
+    "change": "Change"
   },
   "jobReports": {
     "p": {
@@ -2815,7 +2828,9 @@
       "access": "You don't have permission to see this.",
       "load": "The report couldn't load. Try again.",
       "sql": "Run paso-5.10-reports.sql in Supabase first."
-    }
+    },
+    "onlyLosses": "Show the {n} losing money",
+    "showAllJobs": "Show all"
   },
   "ops": {
     "w": {
@@ -10286,10 +10301,16 @@
     "eSave": "It couldn't be saved. Try again."
   },
   "timeTabs": {
+    "aria": "Reports",
+    "overview": "Overview",
+    "pnl": "Profit & loss",
+    "payments": "Payments received",
+    "team": "Team",
+    "parts": "Parts",
     "hours": "Hours",
-    "pay": "Pay",
-    "reports": "Reports",
-    "mine": "My time"
+    "pay": "Payroll",
+    "mine": "My time",
+    "reports": "Reports"
   },
   "crewPeople": {
     "title": "Work team members without the app",
@@ -11241,5 +11262,122 @@
     "g9d": "For \"Climate\" tap \"No thanks\" (it's a donation taken from your sales). For \"Tax\" tap \"Not right now\": BrightPro already calculates sales tax on your invoices.",
     "g10": "Review and submit",
     "g10d": "If a section says \"Incomplete\", tap \"Edit\" and fill in what's missing. Then \"Agree and submit\". You're brought back to BrightPro: \"Under review\" changes to \"Active\" once Stripe approves."
+  },
+  "collections": {
+    "title": "Payments received",
+    "intro": "Every payment that came in: who paid, when and how.",
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "export": "Export",
+    "prev": "Previous",
+    "next": "Next",
+    "current": "Go to today",
+    "p": {
+      "week": "Week",
+      "month": "Month",
+      "quarter": "Quarter",
+      "year": "Year"
+    },
+    "k": {
+      "total": "Collected",
+      "count": "Payments",
+      "fees": "Card fees",
+      "net": "Net"
+    },
+    "allMethods": "All",
+    "search": "Search customer or invoice",
+    "shown": "{n} payments · {total}",
+    "err": "Couldn't load payments. Try again.",
+    "empty": "No payments in this period yet",
+    "emptyHint": "When you record a payment or a customer pays online, it shows up here.",
+    "noCustomer": "No customer",
+    "refunded": "refunded {v}",
+    "feeShort": "fee {v}",
+    "csv": {
+      "date": "Date",
+      "customer": "Customer",
+      "invoice": "Invoice",
+      "method": "Method",
+      "detail": "Detail",
+      "amount": "Amount",
+      "fee": "Fee",
+      "net": "Net"
+    },
+    "m": {
+      "OnlineCard": "Online card",
+      "Cash": "Cash",
+      "Check": "Check",
+      "CreditCard": "Credit card",
+      "DebitCard": "Debit card",
+      "BankTransfer": "Bank transfer",
+      "Zelle": "Zelle",
+      "Venmo": "Venmo",
+      "CashApp": "Cash App",
+      "PayPal": "PayPal",
+      "Other": "Other",
+      "check": "Check",
+      "cash": "Cash",
+      "zelle": "Zelle"
+    }
+  },
+  "reportsHome": {
+    "title": "Reports",
+    "intro": "How the business is doing: payments, profit, team, hours and payroll in one place.",
+    "k": {
+      "today": "Collected today",
+      "week": "This week",
+      "month": "Collected in {m}",
+      "monthHint": "{n, plural, one {# payment} other {# payments}}",
+      "open": "To collect",
+      "overdue": "Overdue",
+      "invoices": "{n, plural, one {# invoice} other {# invoices}}"
+    },
+    "recent": "Latest payments",
+    "seeAll": "See all",
+    "noRecent": "No payments yet.",
+    "pending": "{n, plural, one {# customer says they paid} other {# customers say they paid}}",
+    "pendingHint": "By Zelle, check or cash. When you get it, record it on the invoice.",
+    "byMethod": "How you got paid in {m}",
+    "fees": "Card fees this month: {v}",
+    "all": "All reports",
+    "d": {
+      "pnl": "What you made: revenue minus labor, materials and expenses.",
+      "payments": "Who paid you, when and how (card, Zelle, check, cash).",
+      "team": "Jobs, hours and sales for each team member.",
+      "parts": "Parts that were used but never scanned.",
+      "hours": "Everyone's hours and corrections.",
+      "pay": "What you owe each team member, and mark it paid.",
+      "mine": "Your own hours."
+    },
+    "owing": "Who hasn't paid",
+    "allInvoices": "All invoices",
+    "noOwing": "Nobody owes you. All collected!",
+    "partialRow": "Paid {paid} of {total}",
+    "unpaidRow": "Not paid · total {total}",
+    "overdueSince": "due {d}",
+    "dueOn": "due {d}",
+    "owes": "owes"
+  },
+  "payAlert": {
+    "paid": "New payment received",
+    "promise": "A customer says they paid",
+    "paidHint": "It's already recorded on the invoice.",
+    "promiseHint": "Record it when you get it.",
+    "open": "View invoice",
+    "record": "Record payment",
+    "close": "Close",
+    "closeAll": "Close all {n}"
+  },
+  "moneyStrip": {
+    "title": "Payments",
+    "sub": "What came in and what's left to collect",
+    "reports": "See reports",
+    "today": "Collected today",
+    "week": "This week",
+    "open": "To collect",
+    "overdue": "Overdue",
+    "invoices": "{n, plural, one {# invoice} other {# invoices}}",
+    "partial": "{n, plural, one {# partial} other {# partial}}",
+    "pending": "{n, plural, one {# customer says they paid: record it} other {# customers say they paid: record them}}"
   }
 }
