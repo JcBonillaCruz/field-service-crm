@@ -46,23 +46,22 @@ export default function TimeTabs({ tab: raw, canManage = true, canPay, canMoney 
     "overview", ...(canMoney ? ["payments" as Tab] : []), ...(canPay ? ["pnl" as Tab] : []),
     "team", "parts", "hours", ...(canPay ? ["pay" as Tab] : []), "mine",
   ];
-  // Pestañas tipo carpeta: la elegida tiene el mismo fondo que el panel de abajo (se ve "unida"), con una línea de color arriba;
-  // las demás quedan grises, como apagadas. Alineadas a la izquierda, después del menú lateral (a todo lo ancho).
+  // Solo la pestaña elegida se dibuja como pestaña (azul grisáceo fuerte); las demás son su ícono a color y su nombre.
+  // Alineadas a la izquierda, después del menú lateral (a todo lo ancho).
   // prefetch: la pantalla de cada pestaña se carga por adelantado, así el cambio es inmediato.
   return (
     <div className="relative bg-white pt-2.5" data-noswipe>
       <span className="absolute inset-x-0 bottom-0 h-px bg-slate-200" />
       {busy && <span className="absolute inset-x-0 bottom-0 z-20 h-0.5 origin-left animate-[bp-load_1.2s_ease-in-out_infinite] bg-[#14a39a]" />}
-      <nav role="tablist" aria-label={t("aria")} className="relative flex items-end gap-1 overflow-x-auto px-3 [scrollbar-width:none] lg:px-6">
+      <nav role="tablist" aria-label={t("aria")} data-tour="report-tabs" className="relative flex items-end gap-1 overflow-x-auto px-3 [scrollbar-width:none] lg:px-6">
         {tabs.map((k) => {
           const on = tab === k;
           return (
             <Link key={k} role="tab" aria-selected={on} prefetch href={TAB_HREF[k]} onClick={(e) => go(e, k)}
-              className={`group relative flex shrink-0 items-center gap-2 rounded-t-xl border px-3.5 py-2 text-[13.5px] font-semibold transition-all duration-150 ${on
-                ? "z-10 border-slate-200 border-b-[#f4f6f8] bg-[#f4f6f8] text-[#0b1f3a]"
-                : "border-transparent border-b-slate-200 bg-slate-50 text-slate-400 hover:bg-slate-100 hover:text-slate-700"}`}>
-              {on && <span className="absolute inset-x-3 top-0 h-[3px] rounded-b-full" style={{ background: TAB_COLOR[k] }} />}
-              <span className={`transition-all duration-200 ${on ? "" : "opacity-60 grayscale group-hover:opacity-100 group-hover:grayscale-0"}`}><Illustrated k={k} size={26} /></span>
+              className={`group relative flex shrink-0 items-center gap-2 rounded-t-xl px-3.5 py-2 text-[13.5px] font-semibold transition-all duration-150 ${on
+                ? "z-10 bg-[#334e68] text-white shadow-[0_-4px_14px_rgba(51,78,104,0.25)]"
+                : "text-slate-700 hover:text-[#0b1f3a]"}`}>
+              <span className={`transition-transform duration-200 ${on ? "" : "group-hover:-translate-y-0.5"}`}><Illustrated k={k} size={26} /></span>
               <span className="whitespace-nowrap">{t(k)}</span>
             </Link>
           );

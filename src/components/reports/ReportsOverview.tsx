@@ -64,56 +64,72 @@ export default function ReportsOverview({ ov, minis, canMoney, canPay }: { ov: O
 
       {canMoney && ov && P && (
         <>
-          <div className="grid gap-3 md:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
-            {/* Cobrado: tarjeta alta, barras de las últimas 8 semanas a la izquierda y el dinero a la derecha */}
+          {/* Fila de 4: Cobrado (angosto y alto, barras delgadas) · Por cobrar y Vencido · Cómo te pagaron · Últimos pagos */}
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)_minmax(0,1fr)_minmax(0,1.25fr)]">
             <div className={`${card} flex flex-col p-4`}>
               <div className="flex items-center justify-between gap-2">
-                <span className="flex items-center gap-2.5"><ReportArt kind="revenue" size={36} /><span className="text-[15px] font-semibold text-[#0b1f3a]">{t("collected")}</span></span>
-                <div className="w-40"><SelectMenu ariaLabel={t("collected")} value={per} onChange={(v) => setPer(v as CollectPeriod)} options={PERIODS.map((p) => ({ value: p, label: t(`per.${p}` as never) }))} /></div>
+                <span className="flex items-center gap-2"><ReportArt kind="revenue" size={30} /><span className="text-[14.5px] font-semibold text-[#0b1f3a]">{t("collected")}</span></span>
+                <div className="w-36"><SelectMenu ariaLabel={t("collected")} value={per} onChange={(v) => setPer(v as CollectPeriod)} options={PERIODS.map((p) => ({ value: p, label: t(`per.${p}` as never) }))} /></div>
               </div>
-              <div className="mt-4 flex flex-1 items-end gap-6">
-                <div className="min-w-0 flex-1">
-                  <div className="flex h-36 items-end gap-2 border-b border-slate-200 px-1" aria-hidden="true">
-                    {ov.weeks.map((w, i) => (
-                      <span key={w.from} title={usd(w.total)} className="flex-1 origin-bottom rounded-t-md animate-[bp-bar-up_0.9s_cubic-bezier(.2,.8,.2,1)_both]"
-                        style={{ height: `${Math.max(4, (w.total / maxW) * 100)}%`, background: i === 7 ? "#059669" : "#a7f3d0", animationDelay: `${i * 60}ms` }} />
-                    ))}
-                  </div>
-                  <div className="mt-1 flex gap-2 px-1 text-center text-[10.5px] text-slate-400">
-                    {ov.weeks.map((w) => <span key={w.from} className="flex-1 truncate">{new Date(`${w.from}T12:00:00Z`).toLocaleDateString(locale === "es" ? "es-US" : "en-US", { timeZone: "UTC", month: "short", day: "numeric" })}</span>)}
-                  </div>
-                  <p className="mt-1 text-[11px] text-slate-400">{t("last8")}</p>
+              <Link prefetch={false} href={`/dashboard/jobs/reports?tab=payments&p=${tabFor(per)}`} className="mt-3 block">
+                <span className="block text-[30px] font-bold leading-none tabular-nums text-[#047857]">{usd(P.total)}</span>
+                <span className="mt-1 block text-[12.5px] text-slate-500">{t("k.monthHint", { n: P.count })} · {t(`per.${per}` as never).toLowerCase()}</span>
+              </Link>
+              {/* Barras delgadas de las últimas 8 semanas (la de esta semana resaltada) */}
+              <div className="mt-auto pt-4">
+                <div className="relative flex h-24 items-end justify-between border-b border-slate-200 px-1" aria-hidden="true">
+                  <span className="pointer-events-none absolute inset-x-0 top-1/2 border-t border-dashed border-slate-100" />
+                  {ov.weeks.map((w, i) => (
+                    <span key={w.from} className="group relative flex h-full w-full flex-col items-center justify-end">
+                      <span className="w-2.5 origin-bottom rounded-full animate-[bp-bar-up_0.9s_cubic-bezier(.2,.8,.2,1)_both]"
+                        style={{ height: `${Math.max(6, (w.total / maxW) * 100)}%`, background: i === 7 ? "linear-gradient(180deg,#34d399,#059669)" : "#cdeedd", animationDelay: `${i * 70}ms` }} />
+                      <span className="pointer-events-none absolute -top-6 whitespace-nowrap rounded-md bg-[#0b1f3a] px-1.5 py-0.5 text-[10.5px] font-semibold text-white opacity-0 transition-opacity group-hover:opacity-100">{usd(w.total)}</span>
+                    </span>
+                  ))}
                 </div>
-                <Link prefetch={false} href={`/dashboard/jobs/reports?tab=payments&p=${tabFor(per)}`} className="shrink-0 pb-6 text-right">
-                  <span className="block text-[12px] font-medium text-slate-500">{t(`per.${per}` as never)}</span>
-                  <span className="block text-[32px] font-bold leading-tight tabular-nums text-[#047857]">{usd(P.total)}</span>
-                  <span className="block text-[12.5px] text-slate-500">{t("k.monthHint", { n: P.count })}</span>
-                  <span className="mt-2 inline-block text-[12.5px] font-semibold text-[#0f766e]">{t("seeAll")} →</span>
-                </Link>
+                <div className="mt-1 flex justify-between px-1 text-[10px] text-slate-400">
+                  <span>{new Date(`${ov.weeks[0].from}T12:00:00Z`).toLocaleDateString(locale === "es" ? "es-US" : "en-US", { timeZone: "UTC", month: "short", day: "numeric" })}</span>
+                  <span>{t("last8")}</span>
+                  <span className="font-semibold text-[#047857]">{t("thisWeek")}</span>
+                </div>
               </div>
             </div>
             {/* Por cobrar y vencido, una arriba de la otra */}
             <div className="grid gap-3">
-              <a href="#owing" className={`${card} flex items-center gap-4 p-4 transition-all hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(15,40,60,0.07)]`}>
-                <ReportArt kind="held" size={48} />
+              <a href="#owing" className={`${card} flex items-center gap-3 p-4 transition-all hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(15,40,60,0.07)]`}>
+                <ReportArt kind="held" size={42} />
                 <span className="min-w-0">
                   <span className="block text-[12.5px] font-medium text-slate-500">{t("k.open")}</span>
-                  <span className="block text-[26px] font-bold leading-tight tabular-nums text-[#c2410c]">{usd(ov.open.amount)}</span>
+                  <span className="block text-[24px] font-bold leading-tight tabular-nums text-[#c2410c]">{usd(ov.open.amount)}</span>
                   <span className="block text-[12px] text-slate-500">{t("k.invoices", { n: ov.open.count })}{ov.partialCount ? ` · ${t("partials", { n: ov.partialCount })}` : ""}</span>
                 </span>
               </a>
-              <a href="#owing" className={`${card} flex items-center gap-4 p-4 transition-all hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(15,40,60,0.07)] ${ov.overdue.amount > 0 ? "border-rose-200 bg-[#fff8f8]" : ""}`}>
-                <ReportArt kind="value" size={48} />
+              <a href="#owing" className={`${card} flex items-center gap-3 p-4 transition-all hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(15,40,60,0.07)] ${ov.overdue.amount > 0 ? "border-rose-200 bg-[#fff8f8]" : ""}`}>
+                <ReportArt kind="value" size={42} />
                 <span className="min-w-0">
                   <span className="block text-[12.5px] font-medium text-slate-500">{t("k.overdue")}</span>
-                  <span className={`block text-[26px] font-bold leading-tight tabular-nums ${ov.overdue.amount > 0 ? "text-rose-600" : "text-[#0b1f3a]"}`}>{usd(ov.overdue.amount)}</span>
+                  <span className={`block text-[24px] font-bold leading-tight tabular-nums ${ov.overdue.amount > 0 ? "text-rose-600" : "text-[#0b1f3a]"}`}>{usd(ov.overdue.amount)}</span>
                   <span className="block text-[12px] text-slate-500">{t("k.invoices", { n: ov.overdue.count })}</span>
                 </span>
               </a>
             </div>
-          </div>
-
-          <div className="mt-3 grid gap-3 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+            <section className={`${card} p-4`}>
+              <h2 className="text-[15px] font-semibold text-[#0b1f3a]">{t("byMethodP", { p: t(`per.${per}` as never).toLowerCase() })}</h2>
+              {P.byMethod.length === 0 ? <p className="mt-3 text-[13px] text-slate-500">{t("noRecent")}</p> : (
+                <div className="mt-3 flex flex-col items-center gap-4">
+                  <Donut parts={P.byMethod.map((m) => ({ k: m.method, v: m.amount, c: methodColor(m.method) }))} total={P.total} />
+                  <ul className="w-full min-w-0 space-y-2">
+                    {P.byMethod.map((m) => (
+                      <li key={m.method} className="flex items-center justify-between gap-2 text-[13px]">
+                        <span className="flex min-w-0 items-center gap-2 text-slate-700"><MethodDot method={m.method} /><span className="truncate">{label(m.method)}</span><span className="text-slate-400">· {m.count}</span></span>
+                        <b className="tabular-nums">{usd(m.amount)}</b>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {ov.totals.monthFees > 0 && <p className="mt-3 text-[12px] text-slate-500">{t("fees", { v: usd(ov.totals.monthFees) })}</p>}
+            </section>
             <section className={`${card} overflow-hidden`}>
               <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
                 <h2 className="flex items-center gap-2 text-[15px] font-semibold text-[#0b1f3a]"><TabArt k="payments" size={28} />{t("recent")}</h2>
@@ -133,7 +149,7 @@ export default function ReportsOverview({ ov, minis, canMoney, canPay }: { ov: O
               )}
               {ov.recent.length === 0 ? <p className="px-4 py-8 text-center text-[13.5px] text-slate-500">{t("noRecent")}</p> : (
                 <ul className="divide-y divide-slate-100">
-                  {ov.recent.map((r) => (
+                  {ov.recent.slice(0, 5).map((r) => (
                     <li key={r.id}>
                       <Link href={`/dashboard/invoices/${r.invoice_id}`} prefetch={false} className="flex items-center gap-3 px-4 py-2.5 hover:bg-slate-50">
                         <MethodDot method={r.method} />
@@ -147,23 +163,6 @@ export default function ReportsOverview({ ov, minis, canMoney, canPay }: { ov: O
                   ))}
                 </ul>
               )}
-            </section>
-            <section className={`${card} p-4`}>
-              <h2 className="text-[15px] font-semibold text-[#0b1f3a]">{t("byMethodP", { p: t(`per.${per}` as never).toLowerCase() })}</h2>
-              {P.byMethod.length === 0 ? <p className="mt-3 text-[13px] text-slate-500">{t("noRecent")}</p> : (
-                <div className="mt-3 flex items-center gap-4">
-                  <Donut parts={P.byMethod.map((m) => ({ k: m.method, v: m.amount, c: methodColor(m.method) }))} total={P.total} />
-                  <ul className="min-w-0 flex-1 space-y-2">
-                    {P.byMethod.map((m) => (
-                      <li key={m.method} className="flex items-center justify-between gap-2 text-[13px]">
-                        <span className="flex min-w-0 items-center gap-2 text-slate-700"><MethodDot method={m.method} /><span className="truncate">{label(m.method)}</span><span className="text-slate-400">· {m.count}</span></span>
-                        <b className="tabular-nums">{usd(m.amount)}</b>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-              {ov.totals.monthFees > 0 && <p className="mt-3 text-[12px] text-slate-500">{t("fees", { v: usd(ov.totals.monthFees) })}</p>}
             </section>
           </div>
 

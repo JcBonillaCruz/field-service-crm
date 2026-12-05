@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { HELP_VIDEOS } from "@/lib/help-videos";
+import { startTour } from "@/components/help/TourHost";
+import SelectMenu from "@/components/ui/SelectMenu";
 
 // =====================================================================
 // Paso 10i · Inicio › Ayuda: buscador, tour guiado, temas, videos cortos, preguntas frecuentes,
@@ -16,10 +18,6 @@ const TOPICS = [
   { k: "inventory", href: "/dashboard/inventory", color: "#d97706", icon: "M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5 12 12l8-4.5M12 12v9" },
 ] as const;
 const FAQ = ["payNow", "payout", "recurring", "offline", "invite", "reports"] as const;
-const TOUR = [
-  { k: "home", href: "/dashboard" }, { k: "jobs", href: "/dashboard/jobs/dashboard" }, { k: "assign", href: "/dashboard/jobs/assign" },
-  { k: "sales", href: "/dashboard/invoices" }, { k: "pay", href: "/dashboard/settings/payments" }, { k: "reports", href: "/dashboard/jobs/reports" },
-] as const;
 const QUICK = [
   { k: "jobsSettings", href: "/dashboard/jobs/settings" }, { k: "team", href: "/dashboard/jobs/team" },
   { k: "notifications", href: "/dashboard/settings/account" }, { k: "payments", href: "/dashboard/settings/payments" },
@@ -29,7 +27,6 @@ export default function HelpCenter() {
   const t = useTranslations("helpCenter");
   const [q, setQ] = useState("");
   const [open, setOpen] = useState<string | null>(null);
-  const [tour, setTour] = useState<number | null>(null);
   const [ticket, setTicket] = useState<null | "ticket" | "tutoring">(null);
   const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const faqs = FAQ.filter((k) => words.every((w) => `${t(`faq.${k}.q`)} ${t(`faq.${k}.a`)}`.toLowerCase().includes(w)));
@@ -47,7 +44,7 @@ export default function HelpCenter() {
           </label>
         </div>
         <div className="flex flex-wrap gap-2.5">
-          <button type="button" onClick={() => setTour(0)} className="rounded-xl bg-[#14b8a6] px-4 py-3 text-[14px] font-bold text-[#0b1f3a] transition-transform hover:-translate-y-0.5">▶ {t("tour")}</button>
+          <button type="button" onClick={startTour} className="rounded-xl bg-[#14b8a6] px-4 py-3 text-[14px] font-bold text-[#0b1f3a] transition-transform hover:-translate-y-0.5">▶ {t("tour")}</button>
           <button type="button" onClick={() => setTicket("ticket")} className="rounded-xl border border-slate-500 px-4 py-3 text-[14px] font-semibold text-white hover:bg-white/10">{t("openTicket")}</button>
         </div>
       </div>
@@ -113,21 +110,6 @@ export default function HelpCenter() {
         </div>
       </div>
 
-      {tour !== null && (
-        <div className="fixed inset-0 z-[90] flex items-end justify-center bg-[#0b1f3a]/50 p-3 sm:items-center" onClick={() => setTour(null)}>
-          <div role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()} className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl animate-[bp-pop-in_0.2s_ease-out]">
-            <p className="text-[12px] font-semibold uppercase tracking-wide text-[#0f766e]">{t("tourStep", { n: tour + 1, total: TOUR.length })}</p>
-            <h3 className="mt-1 text-[18px] font-semibold text-[#0b1f3a]">{t(`tourS.${TOUR[tour].k}.title`)}</h3>
-            <p className="mt-2 text-[14px] leading-relaxed text-slate-600">{t(`tourS.${TOUR[tour].k}.text`)}</p>
-            <div className="mt-4 flex gap-1">{TOUR.map((_, i) => <span key={i} className={`h-1.5 flex-1 rounded-full ${i <= tour ? "bg-[#0f766e]" : "bg-slate-200"}`} />)}</div>
-            <div className="mt-4 flex items-center gap-2">
-              <Link prefetch={false} href={TOUR[tour].href} className="mr-auto text-[13.5px] font-semibold text-[#0f766e] hover:underline">{t("tourGo")} →</Link>
-              {tour > 0 && <button type="button" onClick={() => setTour(tour - 1)} className="rounded-lg px-3 py-2 text-[13.5px] font-semibold text-slate-600 hover:bg-slate-100">{t("back")}</button>}
-              <button type="button" onClick={() => setTour(tour < TOUR.length - 1 ? tour + 1 : null)} className="rounded-lg bg-[#0f766e] px-4 py-2 text-[13.5px] font-semibold text-white hover:bg-[#0b5f59]">{tour < TOUR.length - 1 ? t("next") : t("done")}</button>
-            </div>
-          </div>
-        </div>
-      )}
       {ticket && <TicketModal kind={ticket} onClose={() => setTicket(null)} />}
     </div>
   );
@@ -159,9 +141,8 @@ function TicketModal({ kind, onClose }: { kind: "ticket" | "tutoring"; onClose: 
           <>
             <h3 className="text-[18px] font-semibold text-[#0b1f3a]">{kind === "tutoring" ? t("tutoring") : t("openTicket")}</h3>
             <label className="mt-3 block text-[13px] font-medium text-slate-600" htmlFor="tk-topic">{t("topicLabel")}</label>
-            <select id="tk-topic" value={topic} onChange={(e) => setTopic(e.target.value as typeof topic)} className="mt-1 h-10 w-full rounded-xl border border-slate-200 px-3 text-[14px]">
-              <option value="ticket">{t("tk.ticket")}</option><option value="payments">{t("tk.payments")}</option><option value="tutoring">{t("tk.tutoring")}</option>
-            </select>
+            <div className="mt-1"><SelectMenu id="tk-topic" ariaLabel={t("topicLabel")} value={topic} onChange={(v) => setTopic(v as typeof topic)}
+              options={[{ value: "ticket", label: t("tk.ticket") }, { value: "payments", label: t("tk.payments") }, { value: "tutoring", label: t("tk.tutoring") }]} /></div>
             <label className="mt-3 block text-[13px] font-medium text-slate-600" htmlFor="tk-msg">{t("msgLabel")}</label>
             <textarea id="tk-msg" value={msg} onChange={(e) => setMsg(e.target.value)} rows={4} placeholder={kind === "tutoring" ? t("tutoringPh") : t("msgPh")} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-[14px]" />
             <label className="mt-3 block text-[13px] font-medium text-slate-600" htmlFor="tk-phone">{t("phoneLabel")}</label>

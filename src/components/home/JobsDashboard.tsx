@@ -389,7 +389,7 @@ export default function JobsDashboard({ companyId, team, weekStartsOn, canSeePri
         {error && <p role="alert" className="mb-4 rounded-xl border border-[#fecdd3] bg-[#fff1f2] px-4 py-3 text-[14px] text-[#be123c]">{error}</p>}
 
         {/* Paso 10i · Arriba, juntas: lo urgente de hoy, los leads y las confirmaciones */}
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-2 lg:gap-4 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_minmax(0,1fr)]">
+        <div data-tour="home-top" className="grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-2 lg:gap-4 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_minmax(0,1fr)]">
           <TodayCard items={today} loading={loading} className="md:col-span-2 xl:col-span-1" />
           {!sample && <NewLeadsStrip companyId={companyId} compact />}
           <ConfirmationsCard />
@@ -1251,7 +1251,7 @@ function JobsHub({ companyId, header, error, loading, membersLoading, now, withG
         {error && <p role="alert" className="mb-4 rounded-xl border border-[#fecdd3] bg-[#fff1f2] px-4 py-3 text-[14px] text-[#be123c]">{error}</p>}
 
         {/* 1. Resumen de hoy por estado */}
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:gap-4 xl:grid-cols-6">
+        <div data-tour="jobs-kpis" className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:gap-4 xl:grid-cols-6">
           <Kpi label={D.T("k.unassigned")} value={kpiGroups.unassigned} art={<GroupArt g="unassigned" size={32} />} loading={loading} href="/dashboard/jobs/assign" hint={D.T("needCollab")} action={D.T("assignThem")} />
           <Kpi label={D.T("k.assigned")} value={kpiGroups.assigned} art={<GroupArt g="assigned" size={32} />} loading={loading} href={ops("assigned")} hint={D.T("readyStart")} action={D.T("seeJobs")} />
           <Kpi label={D.T("k.inProgress")} value={kpiGroups.in_progress} art={<GroupArt g="in_progress" size={32} />} loading={loading} href={ops("in_progress")} hint={D.T("activeJobs")} action={D.T("seeWho")} />

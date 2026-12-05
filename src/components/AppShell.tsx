@@ -233,7 +233,7 @@ function DesktopNav({ role, onNavigate }: { role: Role | null; onNavigate?: () =
 
   return (
     <>
-      <nav className="flex-1 overflow-y-auto px-2.5 py-3">
+      <nav className="flex-1 overflow-y-auto px-2.5 py-3" data-tour="apps">
         <p className="px-2.5 pb-1 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-slate-400">{t("apps")}</p>
         <ul className="space-y-0.5">
           {apps.map((id) => {

@@ -130,7 +130,7 @@ export default function OnlinePayments({ role, account, feePct, test, month, bac
 
   const btn = "inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-lg px-4 text-[14px] font-semibold transition-all duration-150 hover:-translate-y-0.5 disabled:opacity-60";
   return (
-    <div className="space-y-4 px-4 py-5 sm:px-7 sm:py-6">
+    <div className="space-y-4 px-4 py-5 sm:px-7 sm:py-6" data-tour="online-pay">
       {test && <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-[13px] text-amber-800">{t("testMode")}</p>}
       {err && <p role="alert" className="rounded-xl bg-red-50 px-4 py-2.5 text-[13px] text-red-700">{err}</p>}
 

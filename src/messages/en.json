@@ -11392,7 +11392,8 @@
       "hours": "on the clock · {site} on site",
       "pay": "labor this month",
       "mine": "your hours on the clock"
-    }
+    },
+    "thisWeek": "This week"
   },
   "payAlert": {
     "paid": "New payment received",
@@ -11536,5 +11537,58 @@
     "sendError": "Couldn't send. Try again.",
     "sentTitle": "Got it!",
     "sentText": "We'll reply to your email as soon as we can."
+  },
+  "tour": {
+    "step": "Step {n} of {total}",
+    "skip": "Exit tour",
+    "back": "Back",
+    "next": "Next",
+    "finish": "Done!",
+    "s": {
+      "welcome": {
+        "title": "Welcome to BrightPro!",
+        "text": "In 2 minutes I'll show you where everything is. I'll walk you through the real screens and highlight each part. None of your data changes."
+      },
+      "apps": {
+        "title": "Your apps",
+        "text": "Switch between Finances, Jobs, Inventory and QR Studio here. Each app has its own menu."
+      },
+      "homeTop": {
+        "title": "What's urgent today",
+        "text": "What needs you today, new leads, and whether customers confirmed their visits. Tap anything."
+      },
+      "quickAdd": {
+        "title": "Quick create",
+        "text": "Create a job or add a customer in a moment from here."
+      },
+      "homeTabs": {
+        "title": "Panel, Finances and Help",
+        "text": "Finances shows what came in, what you spent and your profit. Help has this tour, FAQs and support."
+      },
+      "jobs": {
+        "title": "Jobs panel",
+        "text": "How many jobs are unassigned, in progress, late and done. Tap any card to see those jobs."
+      },
+      "assign": {
+        "title": "Assign jobs",
+        "text": "Drag a job onto a person (or tap the job, then the person). You can also assign a whole crew."
+      },
+      "invoices": {
+        "title": "Quotes and invoices",
+        "text": "Create an invoice, send it by email or text, and the customer pays from their link. Every payment is recorded automatically."
+      },
+      "pay": {
+        "title": "Card payments",
+        "text": "Connect your Stripe account here so customers can pay by card. The step-by-step guide is on this screen."
+      },
+      "reports": {
+        "title": "Reports",
+        "text": "Who paid you, what you made, how your team is doing, hours and payroll. Each tab is a report."
+      },
+      "done": {
+        "title": "You know the essentials!",
+        "text": "Replay the tour anytime from Home › Help. If anything is unclear, open a ticket and we'll help."
+      }
+    }
   }
 }

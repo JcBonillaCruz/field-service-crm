@@ -45,7 +45,7 @@ export default function HomeTabs({ firstName, companyId, companyName, companyInd
   const swipe = useSwipe(() => i > 0 && setTab(tabs[i - 1]), () => i < tabs.length - 1 && setTab(tabs[i + 1]));
 
   const buttons = (
-    <div className="flex shrink-0 items-center gap-2">
+    <div className="flex shrink-0 items-center gap-2" data-tour="quick-add">
       <Link prefetch={false} href="/dashboard/jobs/new"
         className="group inline-flex h-10 items-center gap-1.5 rounded-lg border border-[#0f766e] bg-white px-3.5 text-[14px] font-semibold text-[#0f766e] transition-all duration-150 hover:-translate-y-px hover:bg-[#e9f7f4] hover:shadow-sm lg:h-11 lg:px-4 lg:text-[15px]">
         <svg viewBox="0 0 24 24" className="h-4 w-4 transition-transform duration-200 group-hover:-rotate-6 group-hover:scale-110" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M12 13v4M10 15h4" /></svg>
@@ -78,7 +78,7 @@ export default function HomeTabs({ firstName, companyId, companyName, companyInd
           </div>
           {buttons}
         </div>
-        <div role="tablist" aria-label={t("sections")} className="relative flex h-[3.25rem] items-end gap-9 px-8">
+        <div role="tablist" aria-label={t("sections")} data-tour="home-tabs" className="relative flex h-[3.25rem] items-end gap-9 px-8">
           {tabs.map((x) => (
             <button key={x} type="button" role="tab" aria-selected={tab === x} onClick={() => setTab(x)}
               className={`group relative flex items-center gap-2 pb-2.5 text-[16px] transition-colors ${tab === x ? "font-semibold text-[#0b1f3a]" : "font-medium text-slate-500 hover:text-[#0b1f3a]"}`}>

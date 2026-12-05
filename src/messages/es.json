@@ -11387,7 +11387,8 @@
       "hours": "en el reloj · {site} en el lugar",
       "pay": "mano de obra del mes",
       "mine": "tus horas en el reloj"
-    }
+    },
+    "thisWeek": "Esta semana"
   },
   "payAlert": {
     "paid": "Entró un nuevo pago",
@@ -11531,5 +11532,58 @@
     "sendError": "No se pudo enviar. Intenta otra vez.",
     "sentTitle": "¡Recibido!",
     "sentText": "Te respondemos a tu correo lo antes posible."
+  },
+  "tour": {
+    "step": "Paso {n} de {total}",
+    "skip": "Salir del tour",
+    "back": "Atrás",
+    "next": "Siguiente",
+    "finish": "¡Listo!",
+    "s": {
+      "welcome": {
+        "title": "¡Bienvenido a BrightPro!",
+        "text": "En 2 minutos te muestro dónde está todo. Te voy llevando por las pantallas reales y te marco cada parte. No cambiamos nada de tus datos."
+      },
+      "apps": {
+        "title": "Tus apps",
+        "text": "Aquí cambias entre Finanzas, Trabajos, Inventario y QR Studio. Cada app tiene su propio menú."
+      },
+      "homeTop": {
+        "title": "Lo urgente de hoy",
+        "text": "Lo que necesita tu atención hoy, los leads nuevos y si tus clientes confirmaron sus visitas. Todo se puede tocar."
+      },
+      "quickAdd": {
+        "title": "Crear rápido",
+        "text": "Desde aquí creas un trabajo o agregas un cliente en un momento."
+      },
+      "homeTabs": {
+        "title": "Panel, Finanzas y Ayuda",
+        "text": "Finanzas te muestra cuánto entró, cuánto gastaste y tu ganancia. En Ayuda está este tour, preguntas frecuentes y soporte."
+      },
+      "jobs": {
+        "title": "Panel de Trabajos",
+        "text": "Cuántos trabajos hay sin asignar, en progreso, retrasados y terminados. Toca cualquier tarjeta para ver esos trabajos."
+      },
+      "assign": {
+        "title": "Asignar trabajos",
+        "text": "Arrastra un trabajo a una persona (o tócalo y luego toca a la persona). También puedes asignar un equipo completo."
+      },
+      "invoices": {
+        "title": "Cotizaciones y facturas",
+        "text": "Crea una factura, mándala por correo o mensaje, y el cliente la paga desde su enlace. Cada pago queda registrado solo."
+      },
+      "pay": {
+        "title": "Cobrar con tarjeta",
+        "text": "Conecta tu cuenta de Stripe aquí para que tus clientes paguen con tarjeta. La guía paso a paso está en esta misma pantalla."
+      },
+      "reports": {
+        "title": "Reportes",
+        "text": "Quién te pagó, cuánto ganaste, cómo va tu equipo, horas y nómina. Cada pestaña es un reporte."
+      },
+      "done": {
+        "title": "¡Ya conoces lo principal!",
+        "text": "Puedes repetir el tour cuando quieras desde Inicio › Ayuda. Si algo no queda claro, abre un ticket y te ayudamos."
+      }
+    }
   }
 }
