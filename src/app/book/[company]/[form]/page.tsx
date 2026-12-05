@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { admin } from "@/lib/push";
 import { loadPublicForm } from "@/lib/booking-server";
-import { bookableDays, cleanSource } from "@/lib/booking";
+import { bookableDays, cleanSource, dayInTz } from "@/lib/booking";
 import BookingPublic from "@/components/booking/BookingPublic";
 
 export const dynamic = "force-dynamic";
@@ -42,7 +42,7 @@ export default async function BookPage({ params, searchParams }: P) {
     <BookingPublic
       companySlug={pf.companySlug} form={pf.form} company={pf.brand.companyName} logoUrl={pf.brand.logoUrl} phone={pf.phone}
       accent={pf.form.color || pf.brandColor} whiteLabel={pf.whiteLabel} initialLang={lang} source={cleanSource(searchParams?.src)}
-      embed={searchParams?.embed === "1"} days={askTime ? bookableDays(pf.form.hours, pf.brand.timezone) : []} timezone={pf.brand.timezone}
+      embed={searchParams?.embed === "1"} days={askTime ? bookableDays(pf.form.hours, pf.brand.timezone) : []} timezone={pf.brand.timezone} today={dayInTz(new Date(), pf.brand.timezone)}
     />
   );
 }

@@ -13,7 +13,7 @@ type Lang = "en" | "es";
 const TX = {
   en: {
     next: "Continue", back: "Back", send: "Send request", sending: "Sending…", step: "Step {a} of {b}", optional: "optional",
-    pickService: "What do you need?", pickDay: "Pick a day", pickTime: "Pick an arrival window", noDays: "No times available online right now — send your request and we'll call you to schedule.",
+    pickService: "What do you need?", pickDay: "Pick a day", pickTime: "What time would you like us to arrive?", changeDay: "Change day", pickDayErr: "Pick a day", pickTimeErr: "Pick a time", months: "Previous month|Next month", noDays: "No times available online right now — send your request and we'll call you to schedule.",
     details: "Your details", required: "Please fill this in", phoneBad: "Enter a valid phone number", emailBad: "Enter a valid email", zipBad: "Enter a 5-digit ZIP code",
     addPhotos: "Add photos", photosHint: "Up to 3 photos", streetPh: "Start typing your address", unit: "Apt / Unit",
     thanks: "Request sent!", thanksText: "Thanks! We received your request and will contact you shortly to confirm.", sentTo: "We sent a copy to {email}.",
@@ -23,7 +23,7 @@ const TX = {
   },
   es: {
     next: "Continuar", back: "Atrás", send: "Enviar solicitud", sending: "Enviando…", step: "Paso {a} de {b}", optional: "opcional",
-    pickService: "¿Qué necesita?", pickDay: "Elija un día", pickTime: "Elija una ventana de llegada", noDays: "Por ahora no hay horarios en línea: envíe su solicitud y le llamamos para agendar.",
+    pickService: "¿Qué necesita?", pickDay: "Elija un día", pickTime: "¿A qué hora prefiere que lleguemos?", changeDay: "Cambiar día", pickDayErr: "Elija un día", pickTimeErr: "Elija un horario", months: "Mes anterior|Mes siguiente", noDays: "Por ahora no hay horarios en línea: envíe su solicitud y le llamamos para agendar.",
     details: "Sus datos", required: "Llene este dato", phoneBad: "Escriba un teléfono válido", emailBad: "Escriba un correo válido", zipBad: "Escriba un código postal de 5 dígitos",
     addPhotos: "Agregar fotos", photosHint: "Hasta 3 fotos", streetPh: "Empiece a escribir su dirección", unit: "Apto / Unidad",
     thanks: "¡Solicitud enviada!", thanksText: "¡Gracias! Recibimos su solicitud y le contactaremos pronto para confirmar.", sentTo: "Le enviamos una copia a {email}.",
@@ -40,9 +40,9 @@ const fmtPhone = (v: string) => { const d = v.replace(/\D/g, "").slice(0, 10); r
 type Addr = { street: string; unit: string; city: string; state: string; zip: string; lat?: number | null; lng?: number | null };
 type Sug = { id: string; main: string; secondary: string };
 
-export default function BookingPublic({ companySlug, form, company, logoUrl, phone, accent, whiteLabel, initialLang, source, embed, days, timezone }: {
+export default function BookingPublic({ companySlug, form, company, logoUrl, phone, accent, whiteLabel, initialLang, source, embed, days, timezone, today }: {
   companySlug: string; form: BookingForm; company: string; logoUrl: string | null; phone: string | null; accent: string; whiteLabel: boolean;
-  initialLang: Lang; source: string; embed: boolean; days: { day: string; slots: Slot[] }[]; timezone: string;
+  initialLang: Lang; source: string; embed: boolean; days: { day: string; slots: Slot[] }[]; timezone: string; today: string;
 }) {
   const [lang, setLang] = useState<Lang>(initialLang);
   const t = TX[lang];
@@ -64,7 +64,8 @@ export default function BookingPublic({ companySlug, form, company, logoUrl, pho
   const cur = steps[step];
 
   const [service, setService] = useState("");
-  const [day, setDay] = useState(days[0]?.day ?? "");
+  const [day, setDay] = useState("");
+  const [timeOpen, setTimeOpen] = useState(false); // después de elegir el día se abre la pantalla de horarios
   const [slot, setSlot] = useState<Slot | null>(null);
   const [v, setV] = useState({ name: "", phone: "", email: "", zip: "", note: "", sqft: "" });
   const [addr, setAddr] = useState<Addr>({ street: "", unit: "", city: "", state: "", zip: "" });
@@ -79,16 +80,13 @@ export default function BookingPublic({ companySlug, form, company, logoUrl, pho
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
 
   const svcName = (s: { en: string; es: string }) => (lang === "es" ? s.es || s.en : s.en || s.es);
-  const dayLabel = (d: string) => {
-    const dt = new Date(`${d}T12:00:00Z`);
-    return { wd: dt.toLocaleDateString(lang === "es" ? "es-US" : "en-US", { weekday: "short", timeZone: "UTC" }), md: dt.toLocaleDateString(lang === "es" ? "es-US" : "en-US", { month: "short", day: "numeric", timeZone: "UTC" }) };
-  };
+  const dayLong = (d: string) => (d ? new Date(`${d}T12:00:00Z`).toLocaleDateString(lang === "es" ? "es-US" : "en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" }) : "");
   const tm = (iso: string) => new Date(iso).toLocaleTimeString(lang === "es" ? "es-US" : "en-US", { hour: "numeric", minute: "2-digit", timeZone: timezone });
 
   function check(s: typeof cur): boolean {
     const e: Record<string, string> = {};
     if (s === "service" && fld("service")?.required && !service) e.service = t.required;
-    if (s === "datetime" && fld("datetime")?.required && days.length && !slot) e.datetime = t.required;
+    if (s === "datetime" && fld("datetime")?.required && days.length && !slot) { e.datetime = day ? t.pickTimeErr : t.pickDayErr; if (day) setTimeOpen(true); }
     if (s === "details") {
       if (v.name.trim().length < 2) e.name = t.required;
       if (v.phone.replace(/\D/g, "").length < 10) e.phone = t.phoneBad;
@@ -224,37 +222,35 @@ export default function BookingPublic({ companySlug, form, company, logoUrl, pho
 
                 {cur === "datetime" && (
                   <div>
-                    {days.length === 0 ? <p className="rounded-xl bg-slate-50 px-4 py-4 text-[15px] text-slate-600">{t.noDays}</p> : (
-                      <>
-                        <p className="mb-3 text-[17px] font-semibold text-[#0b1f3a]">{t.pickDay}</p>
-                        <div className="-mx-5 flex snap-x gap-2 overflow-x-auto px-5 pb-2 [scrollbar-width:none] sm:-mx-8 sm:px-8">
-                          {days.map((d) => {
-                            const on = d.day === day; const l = dayLabel(d.day);
-                            return (
-                              <button key={d.day} type="button" onClick={() => { setDay(d.day); setSlot(null); }}
-                                className="flex h-[72px] min-w-[68px] shrink-0 snap-start flex-col items-center justify-center rounded-2xl border-2 transition-all active:scale-95"
-                                style={{ borderColor: on ? accent : "#e2e8f0", background: on ? accent : "#fff", color: on ? "#fff" : "#0b1f3a" }}>
-                                <span className="text-[12.5px] font-semibold uppercase opacity-80">{l.wd}</span>
-                                <span className="text-[15px] font-bold">{l.md}</span>
-                              </button>
-                            );
-                          })}
+                    {days.length === 0 ? <p className="rounded-xl bg-slate-50 px-4 py-4 text-[15px] text-slate-600">{t.noDays}</p>
+                      : !timeOpen ? (
+                        <>
+                          <p className="mb-3 text-[17px] font-semibold text-[#0b1f3a]">{t.pickDay}</p>
+                          <MonthCalendar days={days} today={today} value={day} accent={accent} lang={lang}
+                            onPick={(d) => { setDay(d); setSlot(null); setErrs({}); setTimeOpen(true); }} />
+                        </>
+                      ) : (
+                        <div className="animate-[bp-pop-in_0.2s_ease-out]">
+                          <button type="button" onClick={() => setTimeOpen(false)} className="mb-3 flex items-center gap-1.5 text-[14.5px] font-semibold" style={{ color: accent }}>
+                            <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M12 5 7 10l5 5" /></svg>{t.changeDay}
+                          </button>
+                          <p className="text-[17px] font-semibold capitalize text-[#0b1f3a]">{dayLong(day)}</p>
+                          <p className="mb-3 mt-0.5 text-[14.5px] text-slate-500">{t.pickTime}</p>
+                          <div className="grid gap-2.5">
+                            {(days.find((d) => d.day === day)?.slots ?? []).map((s) => {
+                              const on = slot?.start === s.start;
+                              return (
+                                <button key={s.start} type="button" onClick={() => { setSlot(s); setErrs({}); if (step < steps.length - 1) setTimeout(() => setStep(step + 1), 180); }}
+                                  className="flex min-h-[54px] items-center justify-center gap-2 rounded-2xl border-2 px-3 text-[16px] font-semibold transition-all active:scale-[0.98]"
+                                  style={{ borderColor: on ? accent : "#e2e8f0", background: on ? tint(accent, 0.08) : "#fff", color: "#0b1f3a" }}>
+                                  <svg viewBox="0 0 20 20" className="h-4 w-4 opacity-60" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="10" cy="10" r="7" /><path d="M10 6.5V10l2.5 1.5" /></svg>
+                                  {tm(s.start)} – {tm(s.end)}
+                                </button>
+                              );
+                            })}
+                          </div>
                         </div>
-                        <p className="mb-3 mt-5 text-[17px] font-semibold text-[#0b1f3a]">{t.pickTime}</p>
-                        <div className="grid grid-cols-2 gap-2.5">
-                          {(days.find((d) => d.day === day)?.slots ?? []).map((s) => {
-                            const on = slot?.start === s.start;
-                            return (
-                              <button key={s.start} type="button" onClick={() => { setSlot(s); setErrs({}); }}
-                                className="min-h-[52px] rounded-2xl border-2 px-3 text-[15.5px] font-semibold transition-all active:scale-[0.98]"
-                                style={{ borderColor: on ? accent : "#e2e8f0", background: on ? tint(accent, 0.08) : "#fff", color: "#0b1f3a" }}>
-                                {tm(s.start)} – {tm(s.end)}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </>
-                    )}
+                      )}
                     <Err k="datetime" />
                   </div>
                 )}
@@ -303,7 +299,7 @@ export default function BookingPublic({ companySlug, form, company, logoUrl, pho
               {fail && <p className="mt-4 rounded-xl bg-red-50 px-4 py-3 text-[14px] font-medium text-red-700">{fail}</p>}
 
               <div className="mt-6 flex gap-2.5">
-                {step > 0 && <button type="button" onClick={() => { setErrs({}); setStep(step - 1); }} className="h-[52px] rounded-2xl border-2 border-slate-200 px-5 text-[16px] font-semibold text-slate-600 transition-colors hover:bg-slate-50">{t.back}</button>}
+                {step > 0 && <button type="button" onClick={() => { setErrs({}); if (cur === "datetime" && timeOpen) setTimeOpen(false); else { setStep(step - 1); if (steps[step - 1] === "datetime") setTimeOpen(Boolean(day)); } }} className="h-[52px] rounded-2xl border-2 border-slate-200 px-5 text-[16px] font-semibold text-slate-600 transition-colors hover:bg-slate-50">{t.back}</button>}
                 <button type="button" onClick={next} disabled={sending} className="h-[52px] flex-1 rounded-2xl text-[16.5px] font-bold text-white shadow-sm transition-all hover:brightness-95 active:scale-[0.99] disabled:opacity-60" style={{ background: accent }}>
                   {step < steps.length - 1 ? t.next : sending ? t.sending : t.send}
                 </button>
@@ -368,6 +364,50 @@ function AddressInput({ companySlug, formSlug, value, onChange, cls, ring, t }: 
           <input value={value.unit} onChange={(e) => onChange({ ...value, unit: e.target.value.slice(0, 30) })} placeholder={t.unit} className={`${cls} !w-36 !py-3`} style={ring} />
         </div>
       )}
+    </div>
+  );
+}
+
+// Calendario del mes completo: los días que ya pasaron o que no se pueden reservar salen en gris.
+// No muestra la agenda de la empresa, solo qué días tienen horario libre.
+function MonthCalendar({ days, today, value, accent, lang, onPick }: {
+  days: { day: string; slots: Slot[] }[]; today: string; value: string; accent: string; lang: Lang; onPick: (d: string) => void;
+}) {
+  const open = useMemo(() => new Set(days.map((d) => d.day)), [days]);
+  const first = (days[0]?.day ?? today).slice(0, 7), last = (days[days.length - 1]?.day ?? today).slice(0, 7);
+  const [ym, setYm] = useState((value || days[0]?.day || today).slice(0, 7));
+  const [y, m] = ym.split("-").map(Number);
+  const tag = lang === "es" ? "es-US" : "en-US";
+  const title = new Date(Date.UTC(y, m - 1, 15)).toLocaleDateString(tag, { month: "long", year: "numeric", timeZone: "UTC" });
+  const heads = Array.from({ length: 7 }, (_, i) => new Date(Date.UTC(2026, 1, 1 + i)).toLocaleDateString(tag, { weekday: "narrow", timeZone: "UTC" })); // 1 feb 2026 = domingo
+  const lead = new Date(Date.UTC(y, m - 1, 1)).getUTCDay();
+  const count = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const shift = (n: number) => { const d = new Date(Date.UTC(y, m - 1 + n, 1)); setYm(`${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`); };
+  const [prevL, nextL] = TX[lang].months.split("|");
+  const arrow = "flex h-10 w-10 items-center justify-center rounded-full text-slate-600 transition-colors hover:bg-slate-100 disabled:opacity-25 disabled:hover:bg-transparent";
+  return (
+    <div className="rounded-2xl border border-slate-200 p-3 sm:p-4">
+      <div className="mb-2 flex items-center justify-between">
+        <button type="button" onClick={() => shift(-1)} disabled={ym <= first} aria-label={prevL} className={arrow}><svg viewBox="0 0 20 20" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M12 5 7 10l5 5" /></svg></button>
+        <p className="text-[16.5px] font-bold capitalize text-[#0b1f3a]">{title}</p>
+        <button type="button" onClick={() => shift(1)} disabled={ym >= last} aria-label={nextL} className={arrow}><svg viewBox="0 0 20 20" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="m8 5 5 5-5 5" /></svg></button>
+      </div>
+      <div className="grid grid-cols-7 gap-1 text-center">
+        {heads.map((h, i) => <span key={i} className="pb-1 text-[12.5px] font-semibold uppercase text-slate-400">{h}</span>)}
+        {Array.from({ length: lead }, (_, i) => <span key={`e${i}`} />)}
+        {Array.from({ length: count }, (_, i) => {
+          const d = `${ym}-${String(i + 1).padStart(2, "0")}`;
+          const can = open.has(d), on = d === value, isToday = d === today;
+          return (
+            <button key={d} type="button" disabled={!can} onClick={() => onPick(d)} aria-pressed={on}
+              className={`relative mx-auto flex aspect-square w-full max-w-[46px] items-center justify-center rounded-full text-[15.5px] transition-all ${can ? "font-bold active:scale-90" : "cursor-not-allowed font-medium text-slate-300"}`}
+              style={on ? { background: accent, color: "#fff" } : can ? { background: tint(accent, 0.09), color: "#0b1f3a" } : undefined}>
+              {i + 1}
+              {isToday && !on && <span className="absolute bottom-1 h-1 w-1 rounded-full" style={{ background: can ? accent : "#cbd5e1" }} />}
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }
