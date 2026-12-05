@@ -5,7 +5,9 @@ import { loadJobBasics } from "@/lib/jobs-server";
 import JobsNeedSql from "@/components/jobs/JobsNeedSql";
 import JobReports from "@/components/jobs/reports/JobReports";
 import TimeTabs from "@/components/jobs/time/TimeTabs";
-import ReportsOverview from "@/components/reports/ReportsOverview";
+import ReportsOverview, { type Minis } from "@/components/reports/ReportsOverview";
+import { buildParts, buildPnl, buildTeam, reportRange, type RawReport } from "@/lib/job-reports";
+import { withTypePay } from "@/lib/type-pay";
 import PaymentsReport from "@/components/reports/PaymentsReport";
 import { REPORT_PERIODS, finRange, pickPeriod } from "@/lib/finance-period";
 import { canSeeCompanyMoney, financeContext } from "@/lib/payroll-server";
@@ -32,10 +34,35 @@ export default async function JobReportsPage({ searchParams }: { searchParams?: 
   if (tab === "team" || tab === "parts" || (tab === "pnl" && canPay)) {
     const data = await loadJobBasics(supabase, current.id);
     if (data.needsSql) return <JobsNeedSql />;
-    return <><TimeTabs tab={tab} canPay={canPay} canMoney={canMoney} /><JobReports key={tab} hideTabs companyId={current.id} team={data.team} weekStartsOn={data.settings.week_starts_on} initialTab={tab}
-      companyName={current.name} preparedBy={data.team.find((m) => m.user_id === user.id)?.full_name ?? user.email ?? ""} /></>;
+    return <><TimeTabs tab={tab} canPay={canPay} canMoney={canMoney} /><div className="mx-auto max-w-[1400px]"><JobReports key={tab} hideTabs companyId={current.id} team={data.team} weekStartsOn={data.settings.week_starts_on} initialTab={tab}
+      companyName={current.name} preparedBy={data.team.find((m) => m.user_id === user.id)?.full_name ?? user.email ?? ""} /></div></>;
   }
   const ctx = await financeContext();
-  const ov = canMoney ? await loadOverview(supabase, current.id, ctx.today, ctx.weekStartsOn).catch(() => null) : null;
-  return <><TimeTabs tab="overview" canPay={canPay} canMoney={canMoney} /><ReportsOverview ov={ov} canMoney={canMoney} canPay={canPay} /></>;
+  const [ov, minis] = await Promise.all([
+    canMoney ? loadOverview(supabase, current.id, ctx.today, ctx.weekStartsOn).catch(() => null) : Promise.resolve(null),
+    loadMinis(supabase, current.id, ctx.weekStartsOn, user.id, canPay).catch(() => null),
+  ]);
+  return <><TimeTabs tab="overview" canPay={canPay} canMoney={canMoney} /><ReportsOverview ov={ov} minis={minis} canMoney={canMoney} canPay={canPay} /></>;
+}
+
+// Paso 10i: los mini reportes de las tarjetas del Resumen (este mes), con la misma cuenta que cada reporte
+async function loadMinis(sb: Awaited<ReturnType<typeof getSession>>["supabase"], companyId: string, weekStartsOn: number, userId: string, canPay: boolean): Promise<Minis | null> {
+  const { from, to } = reportRange("month", weekStartsOn);
+  const [{ data, error }, basics] = await Promise.all([
+    sb.rpc("job_reports", { p_company: companyId, p_from: from.toISOString(), p_to: to.toISOString() }),
+    loadJobBasics(sb, companyId),
+  ]);
+  if (error || !data) return null;
+  const raw = await withTypePay(sb, companyId, data as RawReport).catch(() => data as RawReport);
+  const team = buildTeam(raw, basics.team);
+  const parts = buildParts(raw, basics.team).totals;
+  const pnl = canPay && raw.labor ? buildPnl(raw, basics.team).totals : null;
+  return {
+    pnl: pnl ? { revenue: pnl.revenue, profit: pnl.profit, margin: pnl.margin, lossJobs: pnl.lossJobs } : null,
+    team: { jobsDone: team.totals.jobsDone, onTimePct: team.totals.onTimePct, people: team.rows.length },
+    parts: { units: parts.units, value: parts.value },
+    hours: { shiftMin: team.totals.shiftMin, siteMin: team.totals.siteMin },
+    labor: canPay ? team.totals.labor : null,
+    mine: { shiftMin: team.rows.find((r) => r.user_id === userId)?.shiftMin ?? 0 },
+  };
 }

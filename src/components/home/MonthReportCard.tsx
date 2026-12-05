@@ -23,7 +23,7 @@ function span(tag: string, a: string, b: string) {
   return a === b ? f.format(utc(a)) : f.formatRange(utc(a), utc(b));
 }
 
-export default function MonthReportCard({ data: d }: { data: MonthCard }) {
+export default function MonthReportCard({ data: d, compact = false }: { data: MonthCard; compact?: boolean }) {
   const t = useTranslations("monthCard");
   const tag = intlTag(useLocale());
   const usd0 = (v: number) => new Intl.NumberFormat(tag, { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(Math.round(Number(v) || 0));
@@ -36,6 +36,30 @@ export default function MonthReportCard({ data: d }: { data: MonthCard }) {
   const vs = (now: number, before: number) => (d.prev && changeText(now, before) ? t("vs", { change: changeText(now, before), label: prevLabel }) : "");
   // La ganancia se compara en dólares (un % contra un mes en pérdida no dice nada)
   const netVs = d.prev && d.net !== d.prev.net ? t("netVs", { amount: usd0(Math.abs(d.net - d.prev.net)), dir: d.net >= d.prev.net ? (loss ? "better" : "more") : (loss ? "worse" : "less"), label: prevLabel }) : "";
+  // Paso 10i: tarjeta angosta para el Inicio (anillo del margen + ingresos, gastos y ganancia). Todo lleva al reporte.
+  if (compact) {
+    const pct = d.income > 0 ? Math.max(0, Math.min(100, Math.round((d.net / d.income) * 100))) : 0;
+    const C = 2 * Math.PI * 14;
+    return (
+      <Link prefetch={false} href={href} className="group flex min-w-0 flex-col rounded-2xl border border-slate-200 bg-white p-3.5 transition-all hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(15,40,60,0.07)]">
+        <span className="flex items-center justify-between gap-2"><span className="truncate text-[14.5px] font-semibold text-[#0b1f3a]">{title}</span><span className="shrink-0 text-[12.5px] font-semibold text-[#0f766e]">{t("openFull")} →</span></span>
+        <span className="mt-3 flex items-center gap-4">
+          <span className="relative shrink-0">
+            <svg viewBox="0 0 36 36" className="h-[76px] w-[76px] -rotate-90" aria-hidden="true">
+              <circle cx="18" cy="18" r="14" fill="none" stroke="#eef2f6" strokeWidth="5" />
+              <circle cx="18" cy="18" r="14" fill="none" stroke={loss ? "#e11d48" : "#16a34a"} strokeWidth="5" strokeLinecap="round" strokeDasharray={`${(pct / 100) * C} ${C}`} className="transition-all duration-1000" />
+            </svg>
+            <span className="absolute inset-0 flex flex-col items-center justify-center leading-none"><b className="text-[14px] text-[#0b1f3a]">{loss ? "—" : `${pct}%`}</b><span className="mt-0.5 text-[9.5px] text-slate-500">{t("marginShort")}</span></span>
+          </span>
+          <span className="flex min-w-0 flex-1 flex-col gap-1 text-[12.5px] text-slate-600">
+            <span className="flex justify-between gap-2"><span>{t("income")}</span><b className="tabular-nums text-[#047857]">{usd0(d.income)}</b></span>
+            <span className="flex justify-between gap-2"><span>{t("expenses")}</span><b className="tabular-nums text-[#be123c]">{usd0(d.expenses)}</b></span>
+            <span className="flex justify-between gap-2 border-t border-slate-100 pt-1"><span>{loss ? t("realLoss") : t("realProfit")}</span><b className={`tabular-nums ${loss ? "text-[#be123c]" : "text-[#0b1f3a]"}`}>{usd0(d.net)}</b></span>
+          </span>
+        </span>
+      </Link>
+    );
+  }
   const figures = [
     { label: t("income"), value: d.income, tone: "text-[#0b1f3a]", dot: "#14a39a", note: vs(d.income, d.prev?.income ?? 0) || t("incomeNote") },
     { label: t("expenses"), value: d.expenses, tone: "text-[#0b1f3a]", dot: "#e8713a", note: vs(d.expenses, d.prev?.expenses ?? 0) || t("expensesNote") },

@@ -13,7 +13,8 @@ import { OFF_COLOR, OFF_SELECT, TimeOff, lastDay, offHours } from "@/lib/time-of
 // Paso 6.13b · En los dashboards (Inicio y Jobs): quién está fuera hoy (día libre, permiso, vacaciones…)
 // y quién se va en los próximos 7 días. Botón para asignar un día libre o permiso.
 // =====================================================================
-export default function OffTodayStrip({ companyId, team, className = "" }: { companyId: string; team: TeamMember[]; className?: string }) {
+// Paso 10i: compact = tarjeta pequeña (fila de 3 en los paneles)
+export default function OffTodayStrip({ companyId, team, className = "", compact = false }: { companyId: string; team: TeamMember[]; className?: string; compact?: boolean }) {
   const t = useTranslations("offDash");
   const tk = useTranslations("sched");
   const tag = intlTag(useLocale());
@@ -30,7 +31,7 @@ export default function OffTodayStrip({ companyId, team, className = "" }: { com
       .on("postgres_changes", { event: "*", schema: "public", table: "team_time_off", filter: `company_id=eq.${companyId}` }, load).subscribe();
     return () => { createClient().removeChannel(ch); };
   }, [companyId, load]);
-  if (rows === null) return null;
+  if (rows === null) return compact ? <div className={`h-40 animate-pulse rounded-2xl bg-white ${className}`} /> : null;
 
   const now = new Date(), d0 = dayStart(now), d1 = addDays(d0, 1);
   const today = rows.filter((o) => new Date(o.starts_at) < d1 && new Date(o.ends_at) > d0);
@@ -44,6 +45,45 @@ export default function OffTodayStrip({ companyId, team, className = "" }: { com
     return a.getTime() === b.getTime() ? t("allDay") : t("until", { d: day(b) });
   };
   const nowOff = (o: TimeOff) => new Date(o.starts_at) <= now && new Date(o.ends_at) > now;
+
+  if (compact) return (
+    <section className={`flex flex-col rounded-2xl border border-slate-200 bg-white p-3.5 ${className}`} aria-label={t("title")}>
+      <div className="flex items-center justify-between gap-2">
+        <Link prefetch={false} href="/dashboard/jobs/time-off" className="group flex min-w-0 items-center gap-2">
+          <OffArt size={28} /><span className="truncate text-[14px] font-semibold text-[#0b1f3a] group-hover:text-[#0f766e]">{t("title")}</span>
+        </Link>
+        <Link prefetch={false} href="/dashboard/jobs/time-off/new" className="shrink-0 text-[12.5px] font-semibold text-[#0f766e] hover:underline">+ {t("add")}</Link>
+      </div>
+      {!today.length ? (
+        <Link prefetch={false} href="/dashboard/jobs/time-off" className="mt-2.5 rounded-xl bg-[#f3fbf8] px-3 py-2.5 text-[13px] text-[#0b3d38] hover:bg-[#e7f6f1]">{t("nobody")}</Link>
+      ) : (
+        <div className="mt-2.5 flex flex-col gap-1.5">
+          {today.slice(0, 3).map((o) => {
+            const m = who(o.user_id);
+            return (
+              <Link key={o.id} prefetch={false} href={`/dashboard/jobs/time-off/${o.id}`} className="flex items-center gap-2.5 rounded-xl bg-slate-50 px-2.5 py-1.5 hover:bg-slate-100">
+                {m ? <TechDot t={{ ...m, name: m.full_name }} size={26} ring={false} /> : <span className="block h-[26px] w-[26px] rounded-full bg-slate-200" />}
+                <span className="min-w-0 flex-1 truncate text-[13px] text-[#0b1f3a]"><b className="font-semibold">{m?.full_name ?? "—"}</b> · <span style={{ color: OFF_COLOR[o.kind] }}>{tk(`offKind.${o.kind}` as never)}</span></span>
+                <span className="shrink-0 text-[11.5px] text-slate-500">{span(o)}</span>
+              </Link>
+            );
+          })}
+        </div>
+      )}
+      <p className="mb-1 mt-3 text-[11px] font-semibold uppercase tracking-wide text-slate-400">{t("next7")}</p>
+      {!soon.length ? <p className="text-[12.5px] text-slate-500">{t("noneSoon")}</p> : (
+        <div className="flex flex-col">
+          {soon.slice(0, 2).map((o) => (
+            <Link key={o.id} prefetch={false} href={`/dashboard/jobs/time-off/${o.id}`} className="flex items-center gap-2 rounded-lg px-1 py-1 text-[12.5px] hover:bg-slate-50">
+              <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: OFF_COLOR[o.kind] }} />
+              <span className="min-w-0 flex-1 truncate text-[#0b1f3a]">{who(o.user_id)?.full_name ?? "—"}</span>
+              <span className="shrink-0 text-slate-500">{day(new Date(o.starts_at))}</span>
+            </Link>
+          ))}
+        </div>
+      )}
+    </section>
+  );
 
   return (
     <section className={`rounded-2xl border border-slate-200 bg-white ${className}`} aria-label={t("title")}>

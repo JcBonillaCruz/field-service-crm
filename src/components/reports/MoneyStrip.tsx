@@ -4,14 +4,14 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import type { Overview } from "@/lib/payments-report-server";
-import { DollarArt, MethodDot, useDay, useMethod, usd } from "@/components/reports/PayBits";
+import { CoinArt, MethodDot, useDay, useMethod, usd } from "@/components/reports/PayBits";
 
 // =====================================================================
 // Paso 10h · Cobros en los paneles (Trabajos y Finanzas): lo que entró hoy/semana, lo que falta cobrar,
 // los últimos pagos y los clientes que dicen que ya pagaron. Todo se puede tocar y lleva a su lugar.
 // Se refresca solo cuando entra un pago (escucha el aviso de pago) y cada minuto.
 // =====================================================================
-export default function MoneyStrip({ className = "" }: { className?: string }) {
+export default function MoneyStrip({ className = "", compact = false }: { className?: string; compact?: boolean }) {
   const t = useTranslations("moneyStrip");
   const label = useMethod();
   const day = useDay();
@@ -25,15 +25,50 @@ export default function MoneyStrip({ className = "" }: { className?: string }) {
     document.addEventListener("visibilitychange", onShow);
     return () => { live = false; clearInterval(iv); document.removeEventListener("visibilitychange", onShow); };
   }, []);
-  if (!ov) return null;
+  const recent = ov ? ov.recent.slice(0, 4) : [];
+  if (!ov) return compact ? <div className={`h-48 animate-pulse rounded-2xl bg-white ${className}`} /> : null;
+  // Paso 10i: tarjeta pequeña (va en la fila del Panel de Trabajos, junto a Equipo hoy y Necesita atención)
+  if (compact) return (
+    <section aria-label={t("title")} className={`flex min-w-0 flex-col rounded-2xl border border-slate-200 bg-white p-3.5 ${className}`}>
+      <div className="flex items-center justify-between gap-2">
+        <Link prefetch={false} href="/dashboard/jobs/reports?tab=payments" className="group flex min-w-0 items-center gap-2.5"><CoinArt size={30} />
+          <span className="truncate text-[14.5px] font-semibold text-[#0b1f3a] group-hover:text-[#0f766e]">{t("title")}</span></Link>
+        <Link prefetch={false} href="/dashboard/jobs/reports" className="shrink-0 text-[12.5px] font-semibold text-[#0f766e] hover:underline">{t("reports")} →</Link>
+      </div>
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        <Link prefetch={false} href="/dashboard/jobs/reports?tab=payments&p=week" className="rounded-xl bg-slate-50 px-3 py-2 hover:bg-slate-100">
+          <span className="block text-[11.5px] font-medium text-slate-500">{t("week")}</span><span className="block text-[18px] font-bold tabular-nums text-emerald-700">{usd(ov.totals.week)}</span>
+          <span className="block text-[11px] text-slate-400">{t("todayShort", { v: usd(ov.totals.today) })}</span>
+        </Link>
+        <Link prefetch={false} href="/dashboard/jobs/reports#owing" className="rounded-xl bg-slate-50 px-3 py-2 hover:bg-slate-100">
+          <span className="block text-[11.5px] font-medium text-slate-500">{t("open")}</span><span className="block text-[18px] font-bold tabular-nums text-[#0b1f3a]">{usd(ov.open.amount)}</span>
+          <span className={`block text-[11px] ${ov.overdue.amount > 0 ? "font-semibold text-rose-600" : "text-slate-400"}`}>{t("overdueShort", { v: usd(ov.overdue.amount) })}</span>
+        </Link>
+      </div>
+      {ov.pending.length > 0 && (
+        <Link prefetch={false} href={`/dashboard/invoices/${ov.pending[0].invoice_id}`} className="mt-2 rounded-lg bg-amber-50 px-2.5 py-1.5 text-[12px] font-semibold text-[#92400e] ring-1 ring-amber-200 hover:bg-amber-100">{t("pending", { n: ov.pending.length })}</Link>
+      )}
+      <ul className="mt-2 flex flex-col">
+        {recent.slice(0, 3).map((r) => (
+          <li key={r.id}>
+            <Link prefetch={false} href={`/dashboard/invoices/${r.invoice_id}`} className="flex items-center gap-2 rounded-lg px-1.5 py-1.5 hover:bg-slate-50">
+              <MethodDot method={r.method} />
+              <span className="min-w-0 flex-1 truncate text-[12.5px]"><span className="font-semibold text-[#0b1f3a]">{r.customer}</span> <span className="text-slate-500">· {label(r.method)} · {day(r.paid_on, ov.today)}</span></span>
+              <span className="shrink-0 text-[13px] font-bold tabular-nums">{usd(r.amount)}</span>
+            </Link>
+          </li>
+        ))}
+        {!recent.length && <li className="px-1.5 py-2 text-[12.5px] text-slate-500">{t("noneYet")}</li>}
+      </ul>
+    </section>
+  );
 
   const tile = "flex min-w-0 flex-col rounded-xl px-3 py-2.5 transition-colors hover:bg-slate-50";
-  const recent = ov.recent.slice(0, 4);
   return (
     <section aria-label={t("title")} className={`overflow-hidden rounded-2xl border border-slate-200 bg-white ${className}`}>
       <div className="flex flex-wrap items-center gap-3 border-b border-slate-100 px-4 py-3 lg:px-5">
         <Link prefetch={false} href="/dashboard/jobs/reports?tab=payments" className="group mr-auto flex items-center gap-3">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-[0_6px_16px_rgba(5,150,105,0.35)]"><DollarArt className="h-5 w-5" /></span>
+          <CoinArt size={38} />
           <span><span className="block text-[16px] font-semibold leading-tight text-[#0b1f3a] group-hover:text-[#0f766e]">{t("title")}</span>
             <span className="block text-[12.5px] text-slate-500">{t("sub")}</span></span>
         </Link>

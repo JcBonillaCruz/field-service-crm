@@ -1,76 +1,127 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import type { Overview } from "@/lib/payments-report-server";
-import { DollarArt, MethodDot, methodColor, useDay, useMethod, usd } from "@/components/reports/PayBits";
+import type { CollectPeriod, Overview } from "@/lib/payments-report-server";
+import { MethodDot, methodColor, useDay, useMethod, usd } from "@/components/reports/PayBits";
+import ReportArt from "@/components/jobs/reports/ReportArt";
+import { TAB_COLOR, TAB_HREF, TabArt, type ReportTab } from "@/components/jobs/time/TimeTabs";
+import SelectMenu from "@/components/ui/SelectMenu";
 
 // =====================================================================
-// Paso 10h · Resumen de Reportes: lo primero que ves al entrar.
-//   Arriba: cuánto entró hoy, esta semana y este mes, lo que falta cobrar y lo vencido.
-//   Al centro: los últimos pagos (quién, cuándo, cómo) y los avisos "ya pagué" por registrar.
-//   Abajo: una tarjeta por cada reporte (Ganancias y pérdidas primero).
+// Paso 10i · Resumen de Reportes.
+//   Arriba: Cobrado (con filtro: hoy, semana, mes, 3 meses, año) · Por cobrar · Vencido.
+//   Luego: últimos pagos, cómo te pagaron y quién no ha pagado.
+//   Abajo: cada reporte con su mini reporte (número y barrita). Todo lleva a su pestaña.
 // =====================================================================
-type Card = { key: string; href: string; color: string; icon: string };
-const CARDS: Card[] = [
-  { key: "payments", href: "/dashboard/jobs/reports?tab=payments", color: "#0d9488", icon: "M12 2.5v19M16.6 6.6c-.6-1.6-2.4-2.6-4.6-2.6-2.6 0-4.6 1.3-4.6 3.4 0 4.8 9.4 2.5 9.4 7.4 0 2.1-2.1 3.5-4.8 3.5-2.4 0-4.4-1.1-5-2.9" },
-  { key: "pnl", href: "/dashboard/jobs/reports?tab=pnl", color: "#16a34a", icon: "M4 19V5M4 19h16M8 15l3.5-4 3 3L20 7" },
-  { key: "team", href: "/dashboard/jobs/reports?tab=team", color: "#2563eb", icon: "M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2.5 19a5.5 5.5 0 0 1 11 0M10.5 19a5.5 5.5 0 0 1 11 0" },
-  { key: "parts", href: "/dashboard/jobs/reports?tab=parts", color: "#d97706", icon: "M12 3 20 7.5v9L12 21l-8-4.5v-9zM4 7.5 12 12l8-4.5M12 12v9" },
-  { key: "hours", href: "/dashboard/jobs/timesheets", color: "#7c3aed", icon: "M12 7v5l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z" },
-  { key: "pay", href: "/dashboard/jobs/timesheets?tab=pay", color: "#db2777", icon: "M3 7h18v10H3zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 10v4M18 10v4" },
-  { key: "mine", href: "/dashboard/jobs/my-timesheet", color: "#475569", icon: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0" },
-];
+export type Minis = {
+  pnl: { revenue: number; profit: number; margin: number | null; lossJobs: number } | null;
+  team: { jobsDone: number; onTimePct: number | null; people: number };
+  parts: { units: number; value: number | null };
+  hours: { shiftMin: number; siteMin: number };
+  labor: number | null;
+  mine: { shiftMin: number };
+};
+const PERIODS: CollectPeriod[] = ["today", "week", "month", "quarter", "year"];
+const hrs = (m: number) => `${Math.floor(m / 60)} h ${Math.round(m % 60)} min`;
 
-export default function ReportsOverview({ ov, canMoney, canPay }: { ov: Overview | null; canMoney: boolean; canPay: boolean }) {
+export default function ReportsOverview({ ov, minis, canMoney, canPay }: { ov: Overview | null; minis: Minis | null; canMoney: boolean; canPay: boolean }) {
   const t = useTranslations("reportsHome");
   const tt = useTranslations("timeTabs");
   const locale = useLocale();
   const label = useMethod();
   const day = useDay();
+  const [per, setPer] = useState<CollectPeriod>("month");
+  const P = ov?.periods[per];
   const card = "rounded-2xl border border-slate-200 bg-white";
-  const cards = CARDS.filter((c) => (c.key === "pnl" || c.key === "pay" ? canPay : c.key === "payments" ? canMoney : true));
-  const monthName = ov ? new Date(`${ov.monthFrom}T12:00:00Z`).toLocaleDateString(locale === "es" ? "es-US" : "en-US", { timeZone: "UTC", month: "long" }) : "";
-  const maxM = Math.max(1, ...(ov?.byMethod.map((m) => m.amount) ?? [1]));
+  const maxW = Math.max(1, ...(ov?.weeks.map((w) => w.total) ?? [1]));
+  const monthName = new Date().toLocaleDateString(locale === "es" ? "es-US" : "en-US", { month: "long" });
+
+  const mini = (k: ReportTab): { big: string; sub: string; bar?: number; tone?: string } | null => {
+    if (k === "payments" && ov) return { big: usd(ov.periods.month.total), sub: t("m.payments", { n: ov.periods.month.count }), tone: "text-[#047857]" };
+    if (!minis) return null;
+    if (k === "pnl" && minis.pnl) return { big: usd(minis.pnl.profit), sub: minis.pnl.lossJobs ? t("m.pnlLoss", { n: minis.pnl.lossJobs }) : t("m.pnl", { rev: usd(minis.pnl.revenue) }), bar: minis.pnl.margin ?? 0, tone: minis.pnl.profit < 0 ? "text-rose-600" : "text-[#15803d]" };
+    if (k === "team") return { big: t("m.jobs", { n: minis.team.jobsDone }), sub: minis.team.onTimePct == null ? t("m.teamPeople", { n: minis.team.people }) : t("m.onTime", { n: minis.team.onTimePct }), bar: minis.team.onTimePct ?? undefined };
+    if (k === "parts") return { big: String(minis.parts.units), sub: minis.parts.value ? t("m.partsValue", { v: usd(minis.parts.value) }) : t("m.parts"), tone: minis.parts.units ? "text-[#b45309]" : undefined };
+    if (k === "hours") return { big: hrs(minis.hours.shiftMin), sub: t("m.hours", { site: hrs(minis.hours.siteMin) }), bar: minis.hours.shiftMin ? Math.round((minis.hours.siteMin / minis.hours.shiftMin) * 100) : 0 };
+    if (k === "pay" && minis.labor != null) return { big: usd(minis.labor), sub: t("m.pay") };
+    if (k === "mine") return { big: hrs(minis.mine.shiftMin), sub: t("m.mine") };
+    return null;
+  };
+  const cards: ReportTab[] = [
+    ...(canMoney ? ["payments" as ReportTab] : []), ...(canPay ? ["pnl" as ReportTab] : []),
+    "team", "parts", "hours", ...(canPay ? ["pay" as ReportTab] : []), "mine",
+  ];
+  const tabFor = (p: CollectPeriod) => (p === "year" ? "year" : p === "quarter" ? "quarter" : p === "month" ? "month" : "week");
 
   return (
-    <div className="min-h-[calc(100dvh-4rem)] bg-[#f4f6f8] px-3 pb-24 pt-4 lg:px-6 lg:pb-8 lg:pt-5">
-      <div className="flex items-center gap-3">
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#0f766e] text-white shadow-[0_6px_18px_rgba(15,118,110,0.3)]">
-          <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 4v16h16M8.5 16v-4M12.5 16V8M16.5 16v-6" /></svg>
-        </span>
-        <div className="min-w-0">
-          <h1 className="text-[19px] font-semibold tracking-tight text-[#0b1f3a] lg:text-[21px]">{t("title")}</h1>
-          <p className="text-[13px] text-slate-500">{t("intro")}</p>
-        </div>
+    <div className="mx-auto max-w-[1400px] px-3 pb-24 pt-5 lg:px-6 lg:pb-10">
+      <div className="mb-4">
+        <h1 className="text-[20px] font-semibold tracking-tight text-[#0b1f3a]">{t("title")}</h1>
+        <p className="text-[13px] text-slate-500">{t("intro")}</p>
       </div>
 
-      {canMoney && ov && (
+      {canMoney && ov && P && (
         <>
-          {/* Dinero que entró */}
-          <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-5">
-            {[
-              { k: t("k.today"), v: usd(ov.totals.today), c: "text-[#0f766e]", href: "/dashboard/jobs/reports?tab=payments&p=week" },
-              { k: t("k.week"), v: usd(ov.totals.week), c: "text-[#0b1f3a]", href: "/dashboard/jobs/reports?tab=payments&p=week" },
-              { k: t("k.month", { m: monthName }), v: usd(ov.totals.month), c: "text-[#0b1f3a]", hint: t("k.monthHint", { n: ov.totals.monthCount }), href: "/dashboard/jobs/reports?tab=payments&p=month" },
-              { k: t("k.open"), v: usd(ov.open.amount), c: "text-[#0b1f3a]", hint: t("k.invoices", { n: ov.open.count }), href: "/dashboard/invoices" },
-              { k: t("k.overdue"), v: usd(ov.overdue.amount), c: ov.overdue.amount > 0 ? "text-rose-600" : "text-[#0b1f3a]", hint: t("k.invoices", { n: ov.overdue.count }), href: "/dashboard/invoices" },
-            ].map((x) => (
-              <Link key={x.k} href={x.href} prefetch={false} className={`${card} px-4 py-3 transition-all hover:-translate-y-0.5 hover:shadow-[0_8px_24px_rgba(15,40,60,0.08)]`}>
-                <span className="block truncate text-[12px] font-medium capitalize text-slate-500">{x.k}</span>
-                <span className={`mt-0.5 block text-[21px] font-bold tabular-nums ${x.c}`}>{x.v}</span>
-                {x.hint && <span className="block text-[11.5px] text-slate-400">{x.hint}</span>}
-              </Link>
-            ))}
+          <div className="grid gap-3 md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)]">
+            {/* Cobrado, con su filtro */}
+            <div className={`${card} flex items-center gap-4 p-4`}>
+              <ReportArt kind="revenue" size={48} />
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[12.5px] font-medium text-slate-500">{t("collected")}</span>
+                  <div className="w-36"><SelectMenu ariaLabel={t("collected")} value={per} onChange={(v) => setPer(v as CollectPeriod)} options={PERIODS.map((p) => ({ value: p, label: t(`per.${p}` as never) }))} /></div>
+                </div>
+                <Link prefetch={false} href={`/dashboard/jobs/reports?tab=payments&p=${tabFor(per)}`} className="mt-1 block">
+                  <span className="text-[28px] font-bold leading-none tabular-nums text-[#047857]">{usd(P.total)}</span>
+                  <span className="ml-2 text-[12.5px] text-slate-500">{t("k.monthHint", { n: P.count })}</span>
+                </Link>
+                <div className="mt-2.5 flex h-8 items-end gap-1" aria-hidden="true">
+                  {ov.weeks.map((w, i) => (
+                    <span key={w.from} className="flex-1 origin-bottom rounded-t-[3px] animate-[bp-bar-up_0.9s_cubic-bezier(.2,.8,.2,1)_both]"
+                      style={{ height: `${Math.max(8, (w.total / maxW) * 100)}%`, background: i === 7 ? "#059669" : "#a7f3d0", animationDelay: `${i * 60}ms` }} />
+                  ))}
+                </div>
+                <p className="mt-1 text-[11px] text-slate-400">{t("last8")}</p>
+              </div>
+            </div>
+            <a href="#owing" className={`${card} flex items-center gap-4 p-4 transition-all hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(15,40,60,0.07)]`}>
+              <ReportArt kind="held" size={48} />
+              <span className="min-w-0">
+                <span className="block text-[12.5px] font-medium text-slate-500">{t("k.open")}</span>
+                <span className="block text-[26px] font-bold leading-tight tabular-nums text-[#c2410c]">{usd(ov.open.amount)}</span>
+                <span className="block text-[12px] text-slate-500">{t("k.invoices", { n: ov.open.count })}{ov.partialCount ? ` · ${t("partials", { n: ov.partialCount })}` : ""}</span>
+              </span>
+            </a>
+            <a href="#owing" className={`${card} flex items-center gap-4 p-4 transition-all hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(15,40,60,0.07)] ${ov.overdue.amount > 0 ? "border-rose-200 bg-[#fff8f8]" : ""}`}>
+              <ReportArt kind="value" size={48} />
+              <span className="min-w-0">
+                <span className="block text-[12.5px] font-medium text-slate-500">{t("k.overdue")}</span>
+                <span className={`block text-[26px] font-bold leading-tight tabular-nums ${ov.overdue.amount > 0 ? "text-rose-600" : "text-[#0b1f3a]"}`}>{usd(ov.overdue.amount)}</span>
+                <span className="block text-[12px] text-slate-500">{t("k.invoices", { n: ov.overdue.count })}</span>
+              </span>
+            </a>
           </div>
 
-          <div className="mt-3 grid gap-3 lg:grid-cols-[1.6fr_1fr]">
-            {/* Últimos pagos */}
+          <div className="mt-3 grid gap-3 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
             <section className={`${card} overflow-hidden`}>
               <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
-                <h2 className="flex items-center gap-2 text-[15px] font-semibold text-[#0b1f3a]"><span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#0d9488] text-white"><DollarArt className="h-4 w-4" /></span>{t("recent")}</h2>
+                <h2 className="flex items-center gap-2 text-[15px] font-semibold text-[#0b1f3a]"><TabArt k="payments" />{t("recent")}</h2>
                 <Link href="/dashboard/jobs/reports?tab=payments" prefetch={false} className="text-[13px] font-semibold text-[#0f766e] hover:underline">{t("seeAll")} →</Link>
               </div>
+              {ov.pending.length > 0 && (
+                <div className="border-b border-amber-100 bg-amber-50/60 px-4 py-2.5">
+                  <p className="text-[12.5px] font-semibold text-[#92400e]">{t("pending", { n: ov.pending.length })} · <span className="font-normal">{t("pendingHint")}</span></p>
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    {ov.pending.slice(0, 4).map((p) => (
+                      <Link key={p.id} href={`/dashboard/invoices/${p.invoice_id}`} prefetch={false} className="rounded-lg bg-white px-2.5 py-1 text-[12.5px] ring-1 ring-amber-200 hover:ring-amber-400">
+                        <b className="font-semibold text-[#0b1f3a]">{p.customer}</b> · {label(p.how)} · <b>{usd(p.amount)}</b>
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              )}
               {ov.recent.length === 0 ? <p className="px-4 py-8 text-center text-[13.5px] text-slate-500">{t("noRecent")}</p> : (
                 <ul className="divide-y divide-slate-100">
                   {ov.recent.map((r) => (
@@ -79,7 +130,7 @@ export default function ReportsOverview({ ov, canMoney, canPay }: { ov: Overview
                         <MethodDot method={r.method} />
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-[14px] font-semibold text-[#0b1f3a]">{r.customer}</span>
-                          <span className="block truncate text-[12px] capitalize text-slate-500">{[day(r.paid_on, ov.today), label(r.method), r.number].filter(Boolean).join(" · ")}</span>
+                          <span className="block truncate text-[12px] text-slate-500">{[day(r.paid_on, ov.today), label(r.method), r.number].filter(Boolean).join(" · ")}</span>
                         </span>
                         <span className="shrink-0 text-[14.5px] font-bold tabular-nums text-[#0b1f3a]">{usd(r.amount)}</span>
                       </Link>
@@ -88,49 +139,31 @@ export default function ReportsOverview({ ov, canMoney, canPay }: { ov: Overview
                 </ul>
               )}
             </section>
-
-            <div className="space-y-3">
-              {/* Avisos "ya pagué" por registrar */}
-              {ov.pending.length > 0 && (
-                <section className="rounded-2xl border border-amber-200 bg-amber-50 p-4">
-                  <h2 className="text-[14px] font-semibold text-[#7c2d12]">{t("pending", { n: ov.pending.length })}</h2>
-                  <p className="text-[12.5px] text-amber-800">{t("pendingHint")}</p>
-                  <ul className="mt-2 space-y-1.5">
-                    {ov.pending.slice(0, 5).map((p) => (
-                      <li key={p.id}>
-                        <Link href={`/dashboard/invoices/${p.invoice_id}`} prefetch={false} className="flex items-center justify-between gap-2 rounded-xl bg-white px-3 py-2 ring-1 ring-amber-200 hover:ring-amber-400">
-                          <span className="min-w-0 truncate text-[13.5px] font-semibold text-[#0b1f3a]">{p.customer} <span className="font-normal text-slate-500">· {label(p.how)}</span></span>
-                          <span className="shrink-0 text-[13.5px] font-bold tabular-nums">{usd(p.amount)}</span>
-                        </Link>
+            <section className={`${card} p-4`}>
+              <h2 className="text-[15px] font-semibold text-[#0b1f3a]">{t("byMethodP", { p: t(`per.${per}` as never).toLowerCase() })}</h2>
+              {P.byMethod.length === 0 ? <p className="mt-3 text-[13px] text-slate-500">{t("noRecent")}</p> : (
+                <div className="mt-3 flex items-center gap-4">
+                  <Donut parts={P.byMethod.map((m) => ({ k: m.method, v: m.amount, c: methodColor(m.method) }))} total={P.total} />
+                  <ul className="min-w-0 flex-1 space-y-2">
+                    {P.byMethod.map((m) => (
+                      <li key={m.method} className="flex items-center justify-between gap-2 text-[13px]">
+                        <span className="flex min-w-0 items-center gap-2 text-slate-700"><MethodDot method={m.method} /><span className="truncate">{label(m.method)}</span><span className="text-slate-400">· {m.count}</span></span>
+                        <b className="tabular-nums">{usd(m.amount)}</b>
                       </li>
                     ))}
                   </ul>
-                </section>
+                </div>
               )}
-              {/* Por método este mes */}
-              <section className={`${card} p-4`}>
-                <h2 className="text-[14px] font-semibold capitalize text-[#0b1f3a]">{t("byMethod", { m: monthName })}</h2>
-                {ov.byMethod.length === 0 ? <p className="mt-2 text-[13px] text-slate-500">{t("noRecent")}</p> : (
-                  <ul className="mt-3 space-y-2.5">
-                    {ov.byMethod.map((m) => (
-                      <li key={m.method}>
-                        <div className="flex items-center justify-between text-[13px]"><span className="flex items-center gap-2 font-medium text-slate-700"><MethodDot method={m.method} />{label(m.method)} <span className="text-slate-400">· {m.count}</span></span><span className="font-semibold tabular-nums">{usd(m.amount)}</span></div>
-                        <div className="mt-1 h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full" style={{ width: `${(m.amount / maxM) * 100}%`, background: methodColor(m.method) }} /></div>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                {ov.totals.monthFees > 0 && <p className="mt-3 text-[12px] text-slate-500">{t("fees", { v: usd(ov.totals.monthFees) })}</p>}
-              </section>
-            </div>
+              {ov.totals.monthFees > 0 && <p className="mt-3 text-[12px] text-slate-500">{t("fees", { v: usd(ov.totals.monthFees) })}</p>}
+            </section>
           </div>
-          {/* Quién no ha pagado: vencidas primero; pagos parciales muestran lo pagado y lo que falta */}
+
           <section id="owing" className={`${card} mt-3 scroll-mt-24 overflow-hidden`}>
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
-              <h2 className="text-[15px] font-semibold text-[#0b1f3a]">{t("owing")} <span className="font-normal text-slate-400">· {usd(ov.open.amount)}</span></h2>
+              <h2 className="flex items-center gap-2 text-[15px] font-semibold text-[#0b1f3a]"><ReportArt kind="held" size={26} />{t("owing")} <span className="font-normal text-slate-400">· {usd(ov.open.amount)}</span></h2>
               <Link href="/dashboard/invoices" prefetch={false} className="text-[13px] font-semibold text-[#0f766e] hover:underline">{t("allInvoices")} →</Link>
             </div>
-            {ov.owing.length === 0 ? <p className="px-4 py-8 text-center text-[13.5px] text-slate-500">{t("noOwing")}</p> : (
+            {ov.owing.length === 0 ? <p className="px-4 py-6 text-center text-[13.5px] text-slate-500">{t("noOwing")}</p> : (
               <ul className="divide-y divide-slate-100">
                 {ov.owing.map((o) => (
                   <li key={o.id}>
@@ -156,21 +189,46 @@ export default function ReportsOverview({ ov, canMoney, canPay }: { ov: Overview
         </>
       )}
 
-      {/* Todos los reportes */}
-      <h2 className="mt-6 text-[13px] font-semibold uppercase tracking-wide text-slate-400">{t("all")}</h2>
+      {/* Todos los reportes, cada uno con su mini reporte */}
+      <h2 className="mt-6 text-[12.5px] font-semibold uppercase tracking-wide text-slate-400">{t("all")}</h2>
       <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {cards.map((c) => (
-          <Link key={c.key} href={c.href} prefetch={false} className={`${card} group flex items-start gap-3 p-4 transition-all hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-[0_10px_28px_rgba(15,40,60,0.08)]`}>
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-white transition-transform group-hover:scale-105" style={{ background: c.color }}>
-              <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d={c.icon} /></svg>
-            </span>
-            <span className="min-w-0">
-              <span className="block text-[15px] font-semibold text-[#0b1f3a]">{tt(c.key as never)}</span>
-              <span className="mt-0.5 block text-[12.5px] leading-snug text-slate-500">{t(`d.${c.key}` as never)}</span>
-            </span>
-          </Link>
-        ))}
+        {cards.map((k) => {
+          const m = mini(k);
+          return (
+            <Link key={k} href={TAB_HREF[k]} prefetch={false} className={`${card} group flex flex-col p-4 transition-all hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-[0_10px_28px_rgba(15,40,60,0.08)]`}>
+              <span className="flex items-center gap-2.5">
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl" style={{ background: `${TAB_COLOR[k]}14` }}><TabArt k={k} size={22} /></span>
+                <span className="min-w-0 flex-1 truncate text-[14.5px] font-semibold text-[#0b1f3a]">{tt(k)}</span>
+                <span className="text-slate-300 transition-transform group-hover:translate-x-0.5">›</span>
+              </span>
+              {m ? (
+                <>
+                  <span className={`mt-3 block text-[22px] font-bold leading-none tabular-nums ${m.tone ?? "text-[#0b1f3a]"}`}>{m.big}</span>
+                  <span className="mt-1 block truncate text-[12px] text-slate-500">{m.sub}</span>
+                  {m.bar != null && <span className="mt-2.5 block h-1.5 overflow-hidden rounded-full bg-slate-100"><span className="block h-full rounded-full transition-[width] duration-700" style={{ width: `${Math.max(2, Math.min(100, m.bar))}%`, background: TAB_COLOR[k] }} /></span>}
+                </>
+              ) : <span className="mt-3 block text-[12.5px] leading-snug text-slate-500">{t(`d.${k}` as never)}</span>}
+              <span className="mt-auto pt-3 text-[11.5px] capitalize text-slate-400">{t("thisMonth", { m: monthName })}</span>
+            </Link>
+          );
+        })}
       </div>
     </div>
+  );
+}
+
+function Donut({ parts, total }: { parts: { k: string; v: number; c: string }[]; total: number }) {
+  const C = 2 * Math.PI * 15;
+  let off = 0;
+  return (
+    <svg viewBox="0 0 36 36" className="h-24 w-24 shrink-0 -rotate-90" aria-hidden="true">
+      <circle cx="18" cy="18" r="15" fill="none" stroke="#eef2f6" strokeWidth="5" />
+      {parts.map((p) => {
+        const len = (p.v / (total || 1)) * C;
+        const el = <circle key={p.k} cx="18" cy="18" r="15" fill="none" stroke={p.c} strokeWidth="5" strokeDasharray={`${len} ${C}`} strokeDashoffset={-off} className="transition-all duration-700" />;
+        off += len;
+        return el;
+      })}
+    </svg>
   );
 }

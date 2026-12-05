@@ -1565,7 +1565,8 @@
     "remind": "Recordar",
     "next7Visits": "Visitas de los próximos 7 días",
     "notSetTitle": "Las confirmaciones de clientes todavía no están activadas",
-    "notSetText": "Corre el SQL del Paso 5.8 (avisos al cliente) en Supabase → SQL Editor y vuelve a cargar esta página."
+    "notSetText": "Corre el SQL del Paso 5.8 (avisos al cliente) en Supabase → SQL Editor y vuelve a cargar esta página.",
+    "open": "Abrir"
   },
   "timeEdit": {
     "r1": "Olvidó marcar salida",
@@ -3353,7 +3354,8 @@
     "whereWent": "A dónde se fue el ingreso",
     "weekByWeek": "Ganancia semana a semana",
     "footer": "Dinero que realmente entró y salió, según lo registrado en Finanzas.",
-    "owed": " Todavía se debe en compras financiadas: <b>{amount}</b> (no se resta)."
+    "owed": " Todavía se debe en compras financiadas: <b>{amount}</b> (no se resta).",
+    "marginShort": "margen"
   },
   "finLib": {
     "quarter": "T{q} {y}",
@@ -11268,10 +11270,10 @@
     "next": "Siguiente",
     "current": "Ir a hoy",
     "p": {
-      "week": "Semana",
-      "month": "Mes",
-      "quarter": "Trimestre",
-      "year": "Año"
+      "week": "Esta semana",
+      "month": "Este mes",
+      "quarter": "Este trimestre",
+      "year": "Este año"
     },
     "k": {
       "total": "Cobrado",
@@ -11313,11 +11315,20 @@
       "check": "Cheque",
       "cash": "Efectivo",
       "zelle": "Zelle"
+    },
+    "periodLabel": "Periodo",
+    "howPaid": "Cómo te pagaron",
+    "list": "Pagos recibidos",
+    "kh": {
+      "total": "{n, plural, one {# pago} other {# pagos}} en el periodo",
+      "count": "{n, plural, one {de # cliente} other {de # clientes}}",
+      "fees": "Stripe, ya anotadas en Gastos",
+      "net": "Lo que te queda después de tarifas"
     }
   },
   "reportsHome": {
     "title": "Reportes",
-    "intro": "Cómo va el negocio: cobros, ganancias, equipo, horas y nómina en un solo lugar.",
+    "intro": "Cómo va el negocio: cobros, ganancias, equipo, horas y nómina. Toca una pestaña o una tarjeta.",
     "k": {
       "today": "Cobrado hoy",
       "week": "Esta semana",
@@ -11351,7 +11362,32 @@
     "unpaidRow": "No ha pagado · total {total}",
     "overdueSince": "venció {d}",
     "dueOn": "vence {d}",
-    "owes": "debe"
+    "owes": "debe",
+    "collected": "Cobrado",
+    "per": {
+      "today": "Hoy",
+      "week": "Esta semana",
+      "month": "Este mes",
+      "quarter": "Últimos 3 meses",
+      "year": "Este año"
+    },
+    "last8": "Últimas 8 semanas",
+    "partials": "{n, plural, one {# parcial} other {# parciales}}",
+    "byMethodP": "Cómo te pagaron · {p}",
+    "thisMonth": "Este mes · {m}",
+    "m": {
+      "payments": "{n, plural, one {# pago} other {# pagos}} este mes",
+      "pnl": "de ganancia · ingresos {rev}",
+      "pnlLoss": "{n, plural, one {# trabajo perdió dinero} other {# trabajos perdieron dinero}}",
+      "jobs": "{n, plural, one {# trabajo} other {# trabajos}}",
+      "onTime": "{n}% llegaron a tiempo",
+      "teamPeople": "{n, plural, one {# persona} other {# personas}} con trabajos",
+      "parts": "piezas sin escanear",
+      "partsValue": "piezas sin escanear · {v}",
+      "hours": "en el reloj · {site} en el lugar",
+      "pay": "mano de obra del mes",
+      "mine": "tus horas en el reloj"
+    }
   },
   "payAlert": {
     "paid": "Entró un nuevo pago",
@@ -11361,7 +11397,9 @@
     "open": "Ver factura",
     "record": "Registrar pago",
     "close": "Cerrar",
-    "closeAll": "Cerrar los {n}"
+    "closeAll": "Cerrar los {n}",
+    "paidLine": "Ya quedó registrado · {n}",
+    "promiseLine": "Por {how} · {n} · regístralo al recibirlo"
   },
   "moneyStrip": {
     "title": "Cobros",
@@ -11373,6 +11411,125 @@
     "overdue": "Vencido",
     "invoices": "{n, plural, one {# factura} other {# facturas}}",
     "partial": "{n, plural, one {# parcial} other {# parciales}}",
-    "pending": "{n, plural, one {# cliente dice que ya pagó: regístralo} other {# clientes dicen que ya pagaron: regístralos}}"
+    "pending": "{n, plural, one {# cliente dice que ya pagó: regístralo} other {# clientes dicen que ya pagaron: regístralos}}",
+    "todayShort": "hoy {v}",
+    "overdueShort": "vencido {v}",
+    "noneYet": "Todavía no hay pagos."
+  },
+  "helpCenter": {
+    "title": "¿En qué te ayudamos?",
+    "sub": "Busca una pregunta, toma el tour guiado o escríbenos. Te respondemos en español o inglés.",
+    "search": "Ej.: ¿cómo cobro con tarjeta?",
+    "tour": "Empezar el tour guiado",
+    "openTicket": "Abrir un ticket",
+    "go": "Ver",
+    "videos": "Videos cortos",
+    "videosSub": "1 a 2 minutos cada uno",
+    "videosSoon": "Muy pronto verás aquí videos cortos de cómo usar cada parte del sistema.",
+    "faqTitle": "Preguntas frecuentes",
+    "noMatch": "No encontramos esa pregunta. Abre un ticket y te ayudamos.",
+    "tutoring": "Agenda una tutoría",
+    "tutoringText": "30 minutos por video con alguien de BrightPro para configurar tu cuenta contigo.",
+    "tutoringBtn": "Pedir una tutoría",
+    "support": "Soporte",
+    "supportText": "Abre un ticket y te respondemos por correo.",
+    "quick": "Configuración rápida",
+    "q": {
+      "jobsSettings": "Ajustes de trabajos",
+      "team": "Equipo",
+      "notifications": "Notificaciones",
+      "payments": "Pagos en línea"
+    },
+    "topic": {
+      "start": {
+        "title": "Primeros pasos",
+        "text": "Tu empresa, tu equipo, tu primer cliente y tu primera factura."
+      },
+      "stripe": {
+        "title": "Cobrar con tarjeta (Stripe)",
+        "text": "¿Problemas para conectar tu cuenta de Stripe? La guía paso a paso está en Pagos en línea."
+      },
+      "jobs": {
+        "title": "Trabajos y agenda",
+        "text": "Crear trabajos, asignar equipos, limpiezas recurrentes y confirmaciones."
+      },
+      "inventory": {
+        "title": "Inventario y QR",
+        "text": "Productos, carros, escaneo con el celular y compras."
+      }
+    },
+    "faq": {
+      "payNow": {
+        "q": "¿Por qué mi cliente no ve el botón “Pagar ahora”?",
+        "a": "El botón sale cuando conectaste tu cuenta de Stripe (Configuración › Pagos en línea, estado Activo) y la factura tiene saldo. Si la factura es un borrador, primero envíala."
+      },
+      "payout": {
+        "q": "¿Cuándo llega a mi banco el dinero de un pago con tarjeta?",
+        "a": "Stripe deposita el dinero en tu cuenta de banco según el calendario que elegiste al conectar (normalmente cada día, unos 2 días hábiles después del pago). Lo ves en tu panel de Stripe."
+      },
+      "recurring": {
+        "q": "¿Cómo asigno una limpieza recurrente a otra persona esta semana?",
+        "a": "En el trabajo, toca “Asignar” o “Cambiar” en la visita. Te abre Asignar trabajos en ese día; al elegir a la persona o al equipo te pregunta si es solo esta visita o también las siguientes."
+      },
+      "offline": {
+        "q": "¿Cómo registro un pago por Zelle, cheque o efectivo?",
+        "a": "Abre la factura y toca “Registrar pago”. Elige la forma de pago y la fecha. Si el cliente avisó desde su enlace que ya pagó, te llega un aviso para que lo registres al recibirlo."
+      },
+      "invite": {
+        "q": "¿Cómo invito a un colaborador a la app?",
+        "a": "Ve a Trabajos › Equipo › Invitar. Le llega un correo para crear su cuenta y entra con el rol que le diste."
+      },
+      "reports": {
+        "q": "¿Dónde veo quién me pagó y cuánto gané?",
+        "a": "En Trabajos › Reportes: la pestaña Cobros muestra cada pago (quién, cuándo y cómo) y Ganancias y pérdidas muestra lo que ganaste por trabajo."
+      }
+    },
+    "tourStep": "Paso {n} de {total}",
+    "tourGo": "Ir ahí",
+    "back": "Atrás",
+    "next": "Siguiente",
+    "done": "Listo",
+    "tourS": {
+      "home": {
+        "title": "Tu inicio",
+        "text": "Arriba ves lo urgente de hoy, los leads nuevos y las confirmaciones. Abajo, cómo va el mes, tus cobros, cotizaciones e inventario."
+      },
+      "jobs": {
+        "title": "Panel de Trabajos",
+        "text": "Cómo va cada trabajo y cada persona hoy. Todo se puede tocar para ir directo al trabajo."
+      },
+      "assign": {
+        "title": "Asignar trabajos",
+        "text": "Arrastra un trabajo a una persona o elige un equipo. En limpiezas recurrentes decides si es solo esa visita o también las siguientes."
+      },
+      "sales": {
+        "title": "Cotizaciones y facturas",
+        "text": "Crea, envía y cobra. El cliente recibe un enlace para ver y pagar."
+      },
+      "pay": {
+        "title": "Pagos en línea",
+        "text": "Conecta Stripe para que tus clientes paguen con tarjeta. El pago se registra solo en la factura."
+      },
+      "reports": {
+        "title": "Reportes",
+        "text": "Cobros, ganancias y pérdidas, equipo, horas y nómina, todo en pestañas."
+      }
+    },
+    "topicLabel": "Tema",
+    "tk": {
+      "ticket": "Problema o pregunta",
+      "payments": "Pagos en línea / Stripe",
+      "tutoring": "Quiero una tutoría"
+    },
+    "msgLabel": "Cuéntanos",
+    "msgPh": "¿Qué pasó? ¿En qué pantalla?",
+    "tutoringPh": "¿Qué quieres aprender y qué días y horas te quedan bien?",
+    "phoneLabel": "Teléfono (opcional)",
+    "send": "Enviar",
+    "sending": "Enviando…",
+    "cancel": "Cancelar",
+    "sendError": "No se pudo enviar. Intenta otra vez.",
+    "sentTitle": "¡Recibido!",
+    "sentText": "Te respondemos a tu correo lo antes posible."
   }
 }

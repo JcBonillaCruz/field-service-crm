@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { createClient } from "@/lib/supabase/client";
 import { playBeep } from "@/lib/beep";
-import { DollarArt } from "@/components/reports/PayBits";
+import { CoinArt } from "@/components/reports/PayBits";
 
 // =====================================================================
 // Paso 10h · Aviso de PAGO RECIBIDO: distinto al de leads (verde con $ arriba al centro, en todas las pantallas).
@@ -41,7 +41,14 @@ export default function PaymentAlert({ companyId }: { companyId: string }) {
       .eq("company_id", companyId).eq("actor_name", "Customer").gte("created_at", since)
       .or("message.ilike.%paid online by the customer%,message.ilike.Customer will pay%").order("created_at", { ascending: false }).limit(20);
     if (error) return;
-    const rows = ((data ?? []) as Act[]).map(parse).filter(Boolean) as Alert[];
+    let rows = ((data ?? []) as Act[]).map(parse).filter(Boolean) as Alert[];
+    // "Ya pagué" de una factura que ya quedó pagada: no se avisa (ya no hay nada que registrar)
+    const promised = Array.from(new Set(rows.filter((r) => r.kind === "promise").map((r) => r.invoice)));
+    if (promised.length) {
+      const { data: docs } = await createClient().from("sales_docs").select("id, status").in("id", promised);
+      const done = new Set((docs ?? []).filter((d) => d.status === "paid" || d.status === "void").map((d) => d.id as string));
+      rows = rows.filter((r) => r.kind !== "promise" || !done.has(r.invoice));
+    }
     const fresh = rows.filter((r) => !seen().includes(r.id));
     if (known.current && fresh.some((r) => !known.current!.has(r.id))) { playBeep(true); setTimeout(() => playBeep(true), 220); }
     known.current = new Set(rows.map((r) => r.id));
@@ -69,29 +76,25 @@ export default function PaymentAlert({ companyId }: { companyId: string }) {
   const paid = a.kind === "paid";
   const howLabel = paid ? tm("m.OnlineCard") : tm(`m.${a.how}` as never);
 
+  // Paso 10i: abajo a la derecha (como el de leads), pequeño y angosto; encima de la burbuja de leads
   return (
-    <div className="pointer-events-none fixed inset-x-0 top-3 z-[95] flex justify-center px-3 lg:top-4">
-      <div role="alert" className={`pointer-events-auto relative w-full max-w-[400px] overflow-hidden rounded-2xl border bg-white shadow-[0_18px_50px_rgba(15,40,60,0.25)] animate-[bp-pop-in_0.25s_ease-out] ${paid ? "border-emerald-200" : "border-amber-200"}`}>
-        <span className={`absolute inset-x-0 top-0 h-1 ${paid ? "bg-gradient-to-r from-emerald-500 via-teal-400 to-emerald-500" : "bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-500"}`} />
-        <button type="button" onClick={close} aria-label={t("close")} className="absolute right-2 top-2.5 flex h-7 w-7 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-700">
-          <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M5 5l10 10M15 5 5 15" /></svg>
+    <div className="fixed bottom-[10.5rem] right-4 z-[86] w-[min(300px,calc(100vw-2rem))] lg:bottom-24 lg:right-6">
+      <div role="alert" className={`relative overflow-hidden rounded-2xl border bg-white shadow-[0_14px_40px_rgba(15,40,60,0.2)] animate-[bp-pop-in_0.25s_ease-out] ${paid ? "border-emerald-200" : "border-amber-200"}`}>
+        <button type="button" onClick={close} aria-label={t("close")} className="absolute right-1.5 top-1.5 flex h-7 w-7 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-700">
+          <svg viewBox="0 0 20 20" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M5 5l10 10M15 5 5 15" /></svg>
         </button>
-        <div className="flex items-center gap-3.5 p-4 pr-10">
-          <span className={`relative flex h-14 w-14 shrink-0 items-center justify-center rounded-full text-white ${paid ? "bg-emerald-600 shadow-[0_8px_22px_rgba(5,150,105,0.45)]" : "bg-amber-500 shadow-[0_8px_22px_rgba(245,158,11,0.45)]"}`}>
-            <span className={`absolute inset-0 animate-ping rounded-full opacity-30 ${paid ? "bg-emerald-400" : "bg-amber-300"}`} />
-            <DollarArt className="relative h-7 w-7" />
+        <button type="button" onClick={open} className="flex w-full items-center gap-3 p-3 pr-8 text-left">
+          <span className="relative shrink-0">
+            <span className={`absolute inset-0 animate-ping rounded-full opacity-25 ${paid ? "bg-emerald-400" : "bg-amber-300"}`} />
+            <CoinArt size={40} tone={paid ? "green" : "amber"} />
           </span>
-          <div className="min-w-0">
-            <p className={`text-[11.5px] font-bold uppercase tracking-wide ${paid ? "text-emerald-700" : "text-amber-700"}`}>{paid ? t("paid") : t("promise")}</p>
-            <p className="text-[22px] font-bold leading-tight tabular-nums text-[#0b1f3a]">{a.amount}</p>
-            <p className="truncate text-[13px] text-slate-600">{[a.customer, howLabel, a.number].filter(Boolean).join(" · ")}</p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2 border-t border-slate-100 bg-slate-50/70 px-4 py-2.5">
-          <p className="min-w-0 flex-1 truncate text-[12px] text-slate-500">{paid ? t("paidHint") : t("promiseHint")}</p>
-          {more > 0 && <button type="button" onClick={closeAll} className="shrink-0 text-[12px] font-semibold text-slate-500 hover:text-slate-800">{t("closeAll", { n: more + 1 })}</button>}
-          <button type="button" onClick={open} className={`shrink-0 rounded-lg px-3 py-1.5 text-[13px] font-semibold text-white ${paid ? "bg-emerald-600 hover:bg-emerald-700" : "bg-amber-500 hover:bg-amber-600"}`}>{paid ? t("open") : t("record")}</button>
-        </div>
+          <span className="min-w-0">
+            <span className={`block text-[10.5px] font-bold uppercase tracking-wide ${paid ? "text-emerald-700" : "text-amber-700"}`}>{paid ? t("paid") : t("promise")}</span>
+            <span className="block truncate text-[14px] font-semibold text-[#0b1f3a]">{a.customer || a.number} · <span className="tabular-nums">{a.amount}</span></span>
+            <span className="block truncate text-[11.5px] text-slate-500">{paid ? t("paidLine", { n: a.number }) : t("promiseLine", { how: howLabel, n: a.number })}</span>
+          </span>
+        </button>
+        {more > 0 && <button type="button" onClick={closeAll} className="w-full border-t border-slate-100 py-1.5 text-[11.5px] font-semibold text-slate-500 hover:bg-slate-50">{t("closeAll", { n: more + 1 })}</button>}
       </div>
     </div>
   );

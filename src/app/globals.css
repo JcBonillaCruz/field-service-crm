@@ -56,6 +56,7 @@
 @keyframes bp-bar-in { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @keyframes bp-shimmer { 0% { transform: translateX(-120%); } 55%, 100% { transform: translateX(260%); } }
 @keyframes bp-pop-in { 0% { opacity: 0; transform: translateY(8px) scale(.96); } 100% { opacity: 1; transform: none; } }
+@keyframes bp-bar-up { 0% { transform: scaleY(0); } 100% { transform: scaleY(1); } }
 @keyframes bp-stick { from { transform: scaleY(0); } to { transform: scaleY(1); } }
 .bp-shimmer { position: relative; overflow: hidden; }
 .bp-shimmer::after { content: ""; position: absolute; inset: 0; width: 45%; background: linear-gradient(90deg, transparent, rgba(255,255,255,.65), transparent); animation: bp-shimmer 2.8s ease-in-out infinite; animation-delay: var(--bp-delay, 0s); }

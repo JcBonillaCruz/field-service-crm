@@ -12,5 +12,5 @@ export default async function MyTimesheetPage() {
   if (!current) redirect("/dashboard");
   const { data } = await supabase.from("job_settings").select("week_starts_on").eq("company_id", current.id).maybeSingle();
   // Paso 7.6c: dueño, manager y oficina lo ven como pestaña de "Tiempo y pagos"
-  return <><TimeTabs tab="mine" canManage={canManageJobs(current.role)} canPay={current.role === "owner" || current.role === "manager"} /><MyTimesheet companyId={current.id} userId={user.id} weekStartsOn={Number(data?.week_starts_on ?? 0)} /></>;
+  return <><TimeTabs tab="mine" canManage={canManageJobs(current.role)} canPay={current.role === "owner" || current.role === "manager"} /><div className="mx-auto max-w-[1400px]"><MyTimesheet companyId={current.id} userId={user.id} weekStartsOn={Number(data?.week_starts_on ?? 0)} /></div></>;
 }

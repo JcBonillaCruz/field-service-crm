@@ -1570,7 +1570,8 @@
     "remind": "Remind",
     "next7Visits": "Visits in the next 7 days",
     "notSetTitle": "Customer confirmations aren't set up yet",
-    "notSetText": "Run the SQL for Paso 5.8 (customer notices) in Supabase → SQL Editor, then reload this page."
+    "notSetText": "Run the SQL for Paso 5.8 (customer notices) in Supabase → SQL Editor, then reload this page.",
+    "open": "Open"
   },
   "timeEdit": {
     "r1": "Forgot to clock out",
@@ -3358,7 +3359,8 @@
     "whereWent": "Where the income went",
     "weekByWeek": "Profit week by week",
     "footer": "Money that really came in and went out, as recorded in Finances.",
-    "owed": " Still owed on financed purchases: <b>{amount}</b> (not subtracted)."
+    "owed": " Still owed on financed purchases: <b>{amount}</b> (not subtracted).",
+    "marginShort": "margin"
   },
   "finLib": {
     "quarter": "Q{q} {y}",
@@ -11273,10 +11275,10 @@
     "next": "Next",
     "current": "Go to today",
     "p": {
-      "week": "Week",
-      "month": "Month",
-      "quarter": "Quarter",
-      "year": "Year"
+      "week": "This week",
+      "month": "This month",
+      "quarter": "This quarter",
+      "year": "This year"
     },
     "k": {
       "total": "Collected",
@@ -11318,11 +11320,20 @@
       "check": "Check",
       "cash": "Cash",
       "zelle": "Zelle"
+    },
+    "periodLabel": "Period",
+    "howPaid": "How you got paid",
+    "list": "Payments received",
+    "kh": {
+      "total": "{n, plural, one {# payment} other {# payments}} in the period",
+      "count": "{n, plural, one {from # customer} other {from # customers}}",
+      "fees": "Stripe, already in Expenses",
+      "net": "What you keep after fees"
     }
   },
   "reportsHome": {
     "title": "Reports",
-    "intro": "How the business is doing: payments, profit, team, hours and payroll in one place.",
+    "intro": "How the business is doing: payments, profit, team, hours and payroll. Tap a tab or a card.",
     "k": {
       "today": "Collected today",
       "week": "This week",
@@ -11356,7 +11367,32 @@
     "unpaidRow": "Not paid · total {total}",
     "overdueSince": "due {d}",
     "dueOn": "due {d}",
-    "owes": "owes"
+    "owes": "owes",
+    "collected": "Collected",
+    "per": {
+      "today": "Today",
+      "week": "This week",
+      "month": "This month",
+      "quarter": "Last 3 months",
+      "year": "This year"
+    },
+    "last8": "Last 8 weeks",
+    "partials": "{n, plural, one {# partial} other {# partial}}",
+    "byMethodP": "How you got paid · {p}",
+    "thisMonth": "This month · {m}",
+    "m": {
+      "payments": "{n, plural, one {# payment} other {# payments}} this month",
+      "pnl": "profit · revenue {rev}",
+      "pnlLoss": "{n, plural, one {# job lost money} other {# jobs lost money}}",
+      "jobs": "{n, plural, one {# job} other {# jobs}}",
+      "onTime": "{n}% on time",
+      "teamPeople": "{n, plural, one {# person} other {# people}} with jobs",
+      "parts": "parts not scanned",
+      "partsValue": "parts not scanned · {v}",
+      "hours": "on the clock · {site} on site",
+      "pay": "labor this month",
+      "mine": "your hours on the clock"
+    }
   },
   "payAlert": {
     "paid": "New payment received",
@@ -11366,7 +11402,9 @@
     "open": "View invoice",
     "record": "Record payment",
     "close": "Close",
-    "closeAll": "Close all {n}"
+    "closeAll": "Close all {n}",
+    "paidLine": "Already recorded · {n}",
+    "promiseLine": "By {how} · {n} · record it when you get it"
   },
   "moneyStrip": {
     "title": "Payments",
@@ -11378,6 +11416,125 @@
     "overdue": "Overdue",
     "invoices": "{n, plural, one {# invoice} other {# invoices}}",
     "partial": "{n, plural, one {# partial} other {# partial}}",
-    "pending": "{n, plural, one {# customer says they paid: record it} other {# customers say they paid: record them}}"
+    "pending": "{n, plural, one {# customer says they paid: record it} other {# customers say they paid: record them}}",
+    "todayShort": "today {v}",
+    "overdueShort": "overdue {v}",
+    "noneYet": "No payments yet."
+  },
+  "helpCenter": {
+    "title": "How can we help?",
+    "sub": "Search a question, take the guided tour or write to us. We answer in English or Spanish.",
+    "search": "E.g.: how do I charge by card?",
+    "tour": "Start the guided tour",
+    "openTicket": "Open a ticket",
+    "go": "See",
+    "videos": "Short videos",
+    "videosSub": "1–2 minutes each",
+    "videosSoon": "Short how-to videos for every part of the system are coming soon.",
+    "faqTitle": "Frequently asked questions",
+    "noMatch": "We couldn't find that question. Open a ticket and we'll help.",
+    "tutoring": "Book a tutoring session",
+    "tutoringText": "30 minutes on video with someone from BrightPro to set up your account with you.",
+    "tutoringBtn": "Request a session",
+    "support": "Support",
+    "supportText": "Open a ticket and we'll reply by email.",
+    "quick": "Quick settings",
+    "q": {
+      "jobsSettings": "Job settings",
+      "team": "Team",
+      "notifications": "Notifications",
+      "payments": "Online payments"
+    },
+    "topic": {
+      "start": {
+        "title": "Getting started",
+        "text": "Your company, your team, your first customer and your first invoice."
+      },
+      "stripe": {
+        "title": "Card payments (Stripe)",
+        "text": "Trouble connecting Stripe? The step-by-step guide is in Online payments."
+      },
+      "jobs": {
+        "title": "Jobs & schedule",
+        "text": "Create jobs, assign crews, recurring cleanings and confirmations."
+      },
+      "inventory": {
+        "title": "Inventory & QR",
+        "text": "Products, vans, phone scanning and purchasing."
+      }
+    },
+    "faq": {
+      "payNow": {
+        "q": "Why doesn't my customer see the “Pay now” button?",
+        "a": "It shows once Stripe is connected (Settings › Online payments, status Active) and the invoice has a balance. If the invoice is a draft, send it first."
+      },
+      "payout": {
+        "q": "When does a card payment reach my bank?",
+        "a": "Stripe deposits to your bank on the schedule you picked when connecting (usually daily, about 2 business days after the payment). You can see it in your Stripe dashboard."
+      },
+      "recurring": {
+        "q": "How do I assign a recurring cleaning to someone else this week?",
+        "a": "On the job, tap “Assign” or “Change” on the visit. Assign jobs opens on that day; when you pick the person or crew it asks whether it's just this visit or the next ones too."
+      },
+      "offline": {
+        "q": "How do I record a Zelle, check or cash payment?",
+        "a": "Open the invoice and tap “Record payment”. Pick the method and date. If the customer said they paid from their link, you get an alert to record it when you receive it."
+      },
+      "invite": {
+        "q": "How do I invite a team member?",
+        "a": "Go to Jobs › Team › Invite. They get an email to create their account and sign in with the role you gave them."
+      },
+      "reports": {
+        "q": "Where do I see who paid me and what I made?",
+        "a": "In Jobs › Reports: the Payments tab lists every payment (who, when and how) and Profit & loss shows what you made per job."
+      }
+    },
+    "tourStep": "Step {n} of {total}",
+    "tourGo": "Go there",
+    "back": "Back",
+    "next": "Next",
+    "done": "Done",
+    "tourS": {
+      "home": {
+        "title": "Your home",
+        "text": "Up top: what's urgent today, new leads and confirmations. Below: the month, your payments, quotes and inventory."
+      },
+      "jobs": {
+        "title": "Jobs panel",
+        "text": "How every job and person is doing today. Tap anything to go straight to the job."
+      },
+      "assign": {
+        "title": "Assign jobs",
+        "text": "Drag a job onto a person or pick a crew. For recurring cleanings you choose just that visit or the next ones too."
+      },
+      "sales": {
+        "title": "Quotes & invoices",
+        "text": "Create, send and get paid. Customers get a link to view and pay."
+      },
+      "pay": {
+        "title": "Online payments",
+        "text": "Connect Stripe so customers can pay by card. The payment is recorded on the invoice automatically."
+      },
+      "reports": {
+        "title": "Reports",
+        "text": "Payments, profit & loss, team, hours and payroll, all in tabs."
+      }
+    },
+    "topicLabel": "Topic",
+    "tk": {
+      "ticket": "Problem or question",
+      "payments": "Online payments / Stripe",
+      "tutoring": "I'd like a tutoring session"
+    },
+    "msgLabel": "Tell us",
+    "msgPh": "What happened? On which screen?",
+    "tutoringPh": "What do you want to learn, and which days and times work for you?",
+    "phoneLabel": "Phone (optional)",
+    "send": "Send",
+    "sending": "Sending…",
+    "cancel": "Cancel",
+    "sendError": "Couldn't send. Try again.",
+    "sentTitle": "Got it!",
+    "sentText": "We'll reply to your email as soon as we can."
   }
 }

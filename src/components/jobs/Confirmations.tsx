@@ -260,3 +260,48 @@ export function ConfirmationsKpi() {
     </div>
   );
 }
+
+// Paso 10i: tarjeta pequeña con anillo (fila de 3 en los paneles). Cada estado lleva a su lista.
+export function ConfirmationsCard({ className = "" }: { className?: string }) {
+  const { t, short } = useConfTx();
+  const [d, setD] = useState<{ total: number; counts: Record<ConfState, number> } | null>(null);
+  useEffect(() => {
+    let live = true;
+    const load = () => fetch("/api/jobs/confirmations", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((r) => { if (live && r && !r.needsSql) setD(r); }).catch(() => null);
+    load();
+    const iv = setInterval(load, 120000);
+    return () => { live = false; clearInterval(iv); };
+  }, []);
+  const total = d?.total ?? 0;
+  const C = 2 * Math.PI * 15;
+  let off = 0;
+  const arcs = d ? CONF_ORDER.filter((s) => d.counts[s] > 0).map((s) => { const len = (d.counts[s] / Math.max(1, total)) * C; const a = { s, len, off }; off += len; return a; }) : [];
+  return (
+    <section aria-label={t("title")} className={`flex flex-col rounded-2xl border border-slate-200 bg-white p-3.5 ${className}`}>
+      <div className="flex items-center justify-between gap-2">
+        <Link prefetch={false} href="/dashboard/jobs/confirmations" className="group flex min-w-0 items-center gap-2">
+          <ConfirmArt size={28} /><span className="truncate text-[14px] font-semibold text-[#0b1f3a] group-hover:text-[#0f766e]">{t("title")}</span>
+        </Link>
+        <Link prefetch={false} href="/dashboard/jobs/confirmations" className="shrink-0 text-[12.5px] font-semibold text-[#0f766e] hover:underline">{t("open")}</Link>
+      </div>
+      <div className="mt-3 flex items-center gap-4">
+        <Link prefetch={false} href="/dashboard/jobs/confirmations" className="relative shrink-0" aria-label={t("title")}>
+          <svg viewBox="0 0 36 36" className="h-[66px] w-[66px] -rotate-90" aria-hidden="true">
+            <circle cx="18" cy="18" r="15" fill="none" stroke="#eef2f6" strokeWidth="4" />
+            {arcs.map((a) => <circle key={a.s} cx="18" cy="18" r="15" fill="none" stroke={CONF_META[a.s].dot} strokeWidth="4" strokeDasharray={`${a.len} ${C}`} strokeDashoffset={-a.off} className="transition-all duration-700" />)}
+          </svg>
+          <span className="absolute inset-0 flex items-center justify-center text-[15px] font-bold tabular-nums text-[#0b1f3a]">{d ? total : "—"}</span>
+        </Link>
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          {CONF_ORDER.map((s) => (
+            <Link key={s} prefetch={false} href={`/dashboard/jobs/confirmations?show=${s}`} className="flex items-center justify-between gap-2 rounded-md px-1.5 py-0.5 text-[12.5px] hover:bg-slate-50">
+              <span className="flex min-w-0 items-center gap-1.5 text-slate-600"><span className="h-2 w-2 shrink-0 rounded-full" style={{ background: CONF_META[s].dot }} /><span className="truncate">{short(s)}</span></span>
+              <b className="tabular-nums text-[#0b1f3a]">{d?.counts[s] ?? 0}</b>
+            </Link>
+          ))}
+        </div>
+      </div>
+      <p className="mt-2 text-[11.5px] text-slate-400">{t("next7Visits")}</p>
+    </section>
+  );
+}

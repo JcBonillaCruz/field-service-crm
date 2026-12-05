@@ -26,8 +26,8 @@ export default async function TimesheetsPage({ searchParams }: { searchParams?: 
     return (
       <>
         <TimeTabs tab="pay" canPay />
-        <PayrollWorkspace companyId={current.id} isOwner={current.role === "owner"} range={range} today={ctx.today} payroll={r.payroll} needsSql={r.needsSql} error={r.error}
-          timeReady={r.timeReady} companyName={current.name} preparedBy={user.fullName || user.email || ""} deductions={r.deductions} charges={r.charges} basePath="/dashboard/jobs/timesheets?tab=pay" embedded />
+        <div className="mx-auto max-w-[1400px]"><PayrollWorkspace companyId={current.id} isOwner={current.role === "owner"} range={range} today={ctx.today} payroll={r.payroll} needsSql={r.needsSql} error={r.error}
+          timeReady={r.timeReady} companyName={current.name} preparedBy={user.fullName || user.email || ""} deductions={r.deductions} charges={r.charges} basePath="/dashboard/jobs/timesheets?tab=pay" embedded /></div>
       </>
     );
   }
@@ -36,8 +36,8 @@ export default async function TimesheetsPage({ searchParams }: { searchParams?: 
   return (
     <>
       <TimeTabs tab="hours" canPay={canPay} />
-      <TeamTimesheets companyId={current.id} team={data.team} weekStartsOn={data.settings.week_starts_on}
-        canDelete={current.role === "owner" || current.role === "manager"} />
+      <div className="mx-auto max-w-[1400px]"><TeamTimesheets companyId={current.id} team={data.team} weekStartsOn={data.settings.week_starts_on}
+        canDelete={current.role === "owner" || current.role === "manager"} /></div>
     </>
   );
 }

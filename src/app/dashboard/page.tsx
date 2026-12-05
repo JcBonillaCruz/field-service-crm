@@ -92,10 +92,8 @@ export default async function DashboardPage({ searchParams }: { searchParams?: {
           canQuotes={canQuotes}
           actor={user.fullName || user.email}
           revenue={canFinance && dash ? buildRevenue(dash.data, weekStartsOn) : null}
-          monthReport={month || marketing ? <>
-            {month && <MonthReportCard data={month} />}
-            {marketing && <div className={month ? "mt-7 lg:mt-6" : ""}>{marketing}</div>}
-          </> : null}
+          monthReport={month ? <MonthReportCard data={month} compact /> : null}
+          marketing={marketing}
           alerts={alerts}
         />
       }

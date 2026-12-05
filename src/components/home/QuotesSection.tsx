@@ -196,3 +196,28 @@ function ActBtn({ label, title, icon, busy, disabled, onClick }: { label: string
     </button>
   );
 }
+
+// Paso 10i: tarjeta angosta para el Inicio. Cada número lleva a la cotización (si hay una) o a Cotizaciones.
+export function QuotesMini({ items }: { items: HomeAlert[] }) {
+  const T = useTranslations("dash");
+  return (
+    <section aria-label={T("q.title")} className="flex min-w-0 flex-col rounded-2xl border border-slate-200 bg-white p-3.5">
+      <div className="flex items-center justify-between gap-2">
+        <Link prefetch={false} href="/dashboard/quotes" className="group flex min-w-0 items-center gap-2"><QuoteArt size={28} /><span className="truncate text-[14.5px] font-semibold text-[#0b1f3a] group-hover:text-[#6d4fd6]">{T("q.title")}</span></Link>
+        <Link prefetch={false} href="/dashboard/quotes" className="shrink-0 text-[12.5px] font-semibold text-[#6d4fd6] hover:underline">{T("q.open")}</Link>
+      </div>
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        {KINDS.map(({ k, level }) => {
+          const l = items.filter((i) => i.kind === k), t = TONE[level];
+          return (
+            <Link key={k} prefetch={false} href={l.length === 1 ? l[0].href : "/dashboard/quotes"}
+              className={`min-w-0 rounded-xl px-2.5 py-2 ring-1 transition-all hover:-translate-y-px ${l.length ? `${t.bg} ${t.ring}` : "bg-slate-50 ring-slate-100"}`}>
+              <span className={`block text-[18px] font-bold leading-none tabular-nums ${l.length ? t.text : "text-slate-400"}`}>{l.length}</span>
+              <span className={`mt-1 block truncate text-[11.5px] font-medium ${l.length ? "text-[#0b1f3a]" : "text-slate-500"}`}>{k === "quote_no_reply" ? T("q.t.quote_no_reply", { n: QUOTE_NO_REPLY_DAYS }) : T(`q.t.${k}` as never)}</span>
+            </Link>
+          );
+        })}
+      </div>
+    </section>
+  );
+}

@@ -50,6 +50,7 @@ export async function loadReceived(sb: SupabaseClient, companyId: string, from: 
   return { rows, ok: true };
 }
 
+export type CollectPeriod = "today" | "week" | "month" | "quarter" | "year";
 export type Overview = {
   today: string; weekFrom: string; monthFrom: string;
   totals: { today: number; week: number; month: number; monthCount: number; monthFees: number; monthOnline: number };
@@ -58,6 +59,9 @@ export type Overview = {
   pending: { id: string; invoice_id: string; number: string; customer: string; amount: number; how: string; at: string }[];
   overdue: { count: number; amount: number }; open: { count: number; amount: number };
   // Quién no ha pagado: vencidas primero, luego las que vencen antes. "paid" > 0 = pago parcial (pagó una parte, debe el resto)
+  // Paso 10i: lo cobrado por periodo (el filtro de la tarjeta "Cobrado") y las últimas 8 semanas (minigráfica)
+  periods: Record<CollectPeriod, { total: number; count: number; byMethod: { method: string; amount: number; count: number }[] }>;
+  weeks: { from: string; total: number }[];
   owing: { id: string; number: string; customer: string; total: number; paid: number; balance: number; due: string | null; overdue: boolean }[];
   partialCount: number;
   ok: boolean;
@@ -66,8 +70,22 @@ export type Overview = {
 export async function loadOverview(sb: SupabaseClient, companyId: string, today: string, weekStartsOn: number): Promise<Overview> {
   const monthFrom = `${today.slice(0, 8)}01`;
   const weekFrom = weekStartIso(today, weekStartsOn);
-  const from = weekFrom < monthFrom ? weekFrom : monthFrom;
+  const yearFrom = `${today.slice(0, 4)}-01-01`, qFrom = addDaysIso(today, -89), w8 = addDaysIso(weekFrom, -49);
+  const from = [weekFrom, monthFrom, yearFrom, qFrom, w8].sort()[0];
   const { rows, ok } = await loadReceived(sb, companyId, from, today);
+  const group = (l: Received[]) => {
+    const m = new Map<string, { amount: number; count: number }>();
+    for (const r of l) { const v = m.get(r.method) ?? { amount: 0, count: 0 }; v.amount = round2(v.amount + r.amount); v.count++; m.set(r.method, v); }
+    return { total: round2(l.reduce((t, r) => t + r.amount, 0)), count: l.length, byMethod: Array.from(m.entries()).map(([method, v]) => ({ method, ...v })).sort((a, b) => b.amount - a.amount) };
+  };
+  const periods = {
+    today: group(rows.filter((r) => r.paid_on === today)), week: group(rows.filter((r) => r.paid_on >= weekFrom)),
+    month: group(rows.filter((r) => r.paid_on >= monthFrom)), quarter: group(rows.filter((r) => r.paid_on >= qFrom)), year: group(rows.filter((r) => r.paid_on >= yearFrom)),
+  };
+  const weeks = Array.from({ length: 8 }, (_, i) => {
+    const a = addDaysIso(weekFrom, -7 * (7 - i)), b = addDaysIso(a, 6);
+    return { from: a, total: round2(rows.filter((r) => r.paid_on >= a && r.paid_on <= b).reduce((t, r) => t + r.amount, 0)) };
+  });
   const sum = (l: Received[]) => round2(l.reduce((t, r) => t + r.amount, 0));
   const month = rows.filter((r) => r.paid_on >= monthFrom);
   const by = new Map<string, { amount: number; count: number }>();
@@ -91,12 +109,12 @@ export async function loadOverview(sb: SupabaseClient, companyId: string, today:
   });
 
   return {
-    today, weekFrom, monthFrom, ok,
+    today, weekFrom, monthFrom, ok, periods, weeks,
     totals: {
       today: sum(rows.filter((r) => r.paid_on === today)), week: sum(rows.filter((r) => r.paid_on >= weekFrom)), month: sum(month), monthCount: month.length,
       monthFees: round2(month.reduce((t, r) => t + r.fee, 0)), monthOnline: sum(month.filter((r) => r.online)),
     },
-    recent: rows.slice(0, 8),
+    recent: rows.slice(0, 6),
     byMethod: Array.from(by.entries()).map(([method, v]) => ({ method, ...v })).sort((a, b) => b.amount - a.amount),
     pending,
     owing: openInv.map((d) => ({ id: d.id as string, number: d.number as string, customer: d.customer_name as string, total: round2(Number(d.total)), paid: round2(Number(d.amount_paid)),

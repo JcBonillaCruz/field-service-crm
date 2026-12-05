@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ConfirmationsKpi, ConfirmationsStrip } from "@/components/jobs/Confirmations";
+import { ConfirmationsCard, ConfirmationsKpi, ConfirmationsStrip } from "@/components/jobs/Confirmations";
 import MoneyStrip from "@/components/reports/MoneyStrip";
 import OffTodayStrip from "@/components/jobs/time-off/OffTodayStrip";
 import NewLeadsStrip from "@/components/jobs/leads/NewLeadsStrip";
@@ -28,7 +28,7 @@ import { useOpsTx } from "@/i18n/useOpsTx";
 import { Member } from "@/lib/team";
 import { useTeamTx } from "@/i18n/useTeamTx";
 import type { HomeAlert, RevenueData, RevenueRange } from "@/lib/home-dashboard";
-import QuotesSection from "@/components/home/QuotesSection";
+import QuotesSection, { QuotesMini } from "@/components/home/QuotesSection";
 
 // =====================================================================
 // Dashboard de trabajos y alertas (Paso 5.3f) — la primera pantalla al entrar.
@@ -141,13 +141,14 @@ function useDash() {
 }
 type JobAlert = { id: string; cat: JobCat; title: string; number: string; sub: string; tag: React.ReactNode; href: string; sort: number; job?: OpsJob };
 
-export default function JobsDashboard({ companyId, team, weekStartsOn, canSeePrice, canQuotes = false, actor = "", revenue, monthReport, alerts, header, sample, samplePresence, variant = "home", canDelete = false }: {
+export default function JobsDashboard({ companyId, team, weekStartsOn, canSeePrice, canQuotes = false, actor = "", revenue, monthReport, marketing, alerts, header, sample, samplePresence, variant = "home", canDelete = false }: {
   companyId: string; team: TeamMember[]; weekStartsOn: number;
   canSeePrice: boolean;          // dueño y manager
   canQuotes?: boolean;           // Paso 6.7: dueño, manager y oficina ven la sección de cotizaciones
   actor?: string;                // nombre para el historial al convertir una cotización
   revenue: RevenueData | null;   // dueño y manager (Paso 5.10f)
-  monthReport?: React.ReactNode; // Paso 5.10e: tarjeta "This month's report" (dueño y manager)
+  monthReport?: React.ReactNode; // Paso 5.10e: tarjeta "This month's report" (dueño y manager) · Paso 10i: angosta
+  marketing?: React.ReactNode;   // Paso 10i: tarjeta de marketing (ROI) aparte, abajo
   alerts: HomeAlert[];           // avisos guardados: seguimiento de trabajos + inventario
   header?: React.ReactNode;
   sample?: OpsJob[];             // datos de ejemplo (vista previa): no consulta la base
@@ -387,122 +388,30 @@ export default function JobsDashboard({ companyId, team, weekStartsOn, canSeePri
       <div className="w-full px-4 pt-5 lg:px-8 lg:pt-6">
         {error && <p role="alert" className="mb-4 rounded-xl border border-[#fecdd3] bg-[#fff1f2] px-4 py-3 text-[14px] text-[#be123c]">{error}</p>}
 
-        {/* Paso 7.0: "Para hoy" va primero (lo urgente de todas las apps) */}
-        <TodayCard items={today} loading={loading} className="mb-5 lg:mb-6" />
-        {/* Paso 10h: cobros (lo que entró, lo que falta, los "ya pagué") — dueño y gerente */}
-        {canSeePrice && !sample && <MoneyStrip className="mb-5 lg:mb-6" />}
-        {/* Paso 9.3: leads de la reserva en línea que esperan respuesta */}
-        {!sample && <NewLeadsStrip companyId={companyId} className="mb-5 lg:mb-6" />}
-        {/* Paso 5.8b: qué respondieron los clientes de las próximas visitas */}
-        <ConfirmationsStrip className="mb-5 lg:mb-6" />
-        {/* Paso 6.13b: quién está fuera hoy */}
-        <OffTodayStrip companyId={companyId} team={team} className="mb-5 lg:mb-6" />
-
-        {/* ======= 1. Resumen (KPIs): cada tarjeta lleva a sus trabajos ======= */}
-        <div className="mb-4 flex items-center justify-between gap-3 lg:mb-3">
-          <div>
-            <h2 className="text-[18px] font-semibold text-[#0b1f3a] lg:text-[20px]">{D.T("overview")}</h2>
-            <p className="hidden text-[13px] text-slate-500 sm:block">{D.T("tapCard")}</p>
-          </div>
-          <Pick value={period} options={PERIODS} onChange={(v) => setPeriod(v as Period)} ariaLabel={D.T("periodCards")} />
+        {/* Paso 10i · Arriba, juntas: lo urgente de hoy, los leads y las confirmaciones */}
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-2 lg:gap-4 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_minmax(0,1fr)]">
+          <TodayCard items={today} loading={loading} className="md:col-span-2 xl:col-span-1" />
+          {!sample && <NewLeadsStrip companyId={companyId} compact />}
+          <ConfirmationsCard />
         </div>
-        <div className="grid grid-cols-2 gap-3.5 md:grid-cols-3 lg:gap-4 2xl:grid-cols-6">
-          <Kpi label={D.T("k.total")} value={kpi.total} art={<JobsArt size={32} />} loading={loading} href={opsHref()}
-            delta={kpi.total - kpi.prevTotal} deltaText={periodInfo.prev} hint={D.T("overallPct", { n: kpi.pct })} action={D.T("openOps")} bar={kpi.pct} barColor="#14a39a" />
-          <Kpi label={D.T("k.pending")} value={kpi.unassigned} art={<GroupArt g="unassigned" size={32} />} loading={loading} href="/dashboard/jobs/assign"
-            hint={kpi.unassigned ? D.T("needCollab") : D.T("everyoneJob")} action={D.T("assignThem")} />
-          <Kpi label={D.T("k.ongoing")} value={kpi.working} art={<GroupArt g="in_progress" size={32} />} loading={loading} href={opsHref("in_progress")}
-            hint={D.T("onWayOrWorking")} action={D.T("seeWho")} />
-          <Kpi label={D.T("k.delayed")} value={kpi.late} art={<GroupArt g="delayed" size={32} />} loading={loading} href={opsHref("delayed")}
-            hint={kpi.late ? D.T("needAttention") : D.T("nothingLate")} tone={kpi.late ? "red" : undefined} action={D.T("seeLate")} />
-          <Kpi label={D.T("k.completed")} value={kpi.done} art={<GroupArt g="done" size={32} />} loading={loading} href={opsHref("done")}
-            delta={kpi.done - kpi.prevDone} deltaText={periodInfo.prev} hint={periodInfo.label} action={D.T("seeFinished")} tone={kpi.done ? "green" : undefined} />
-          <Kpi label={D.T("k.avail")} value={freeNow} suffix={people.length ? ` / ${people.length}` : ""} art={<TeamArt size={32} />} loading={loading || !members} href="/dashboard/jobs/assign"
-            hint={people.length ? (freeNow ? D.T("onlineFree") : D.T("nobodyFree")) : D.T("noCollabs")} tone={freeNow ? "green" : undefined} action={D.T("assignJobs")} />
-        </div>
-
-        {/* ======= Reporte del mes (Paso 5.10e · dueño y manager): ingreso, gastos y ganancia real ======= */}
-        {monthReport && <div className="mt-7 lg:mt-6">{monthReport}</div>}
 
         {/* ======= 2. Trabajos (lo principal) + Equipo ======= */}
-        <div className="mt-7 grid grid-cols-[minmax(0,1fr)] gap-6 lg:mt-6 lg:gap-4 xl:grid-cols-[minmax(0,1.75fr)_minmax(20rem,1fr)]">
+        <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-3 lg:mt-5 lg:gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(20rem,1fr)]">
           <JobsAlertsSection items={jobAlerts} loading={loading} />
           <TeamCard people={people} loading={loading || !members} onPick={setOpenPerson} />
         </div>
 
-        {/* ======= 3. Ventas: cotizaciones (Paso 6.7) + cobros · inventario =======
-            Dueño y manager: Cotizaciones | Cobros, y el inventario a lo ancho abajo.
-            Oficina: Inventario | Cotizaciones. Sin ventas: solo el inventario a lo ancho. */}
-        {canQuotes && canSeePrice ? (
-          <>
-            <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-6 lg:mt-6 lg:gap-4 xl:grid-cols-2">
-              <QuotesSection items={quotes} actor={actor} />
-              <InvoicesSection items={invoices} />
-            </div>
-            <div className="mt-6"><InventorySection items={stock} wide /></div>
-          </>
-        ) : (
-          <div className={`mt-6 grid grid-cols-[minmax(0,1fr)] gap-6 lg:mt-6 lg:gap-4 ${canSeePrice || canQuotes ? "xl:grid-cols-2" : ""}`}>
-            <InventorySection items={stock} wide={!canSeePrice && !canQuotes} />
-            {canSeePrice && <InvoicesSection items={invoices} />}
-            {canQuotes && <QuotesSection items={quotes} actor={actor} />}
-          </div>
-        )}
-
-        {/* ======= 4. Ingresos (dueño y manager) ======= */}
-        {revenue && <div className="mt-6"><RevenueCard data={revenue} /></div>}
-
-        {/* ======= 5. Lista de trabajos ======= */}
-        <div id="bp-task-list" className="mt-6 scroll-mt-24 rounded-2xl border border-slate-200 bg-white">
-          <div className="flex flex-wrap items-center gap-2.5 border-b border-slate-100 px-3 py-3 lg:gap-3 lg:px-5 lg:py-4">
-            <div className="mr-auto flex min-w-0 flex-1 items-center gap-2.5 sm:flex-none">
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 text-[#0f766e]">
-                <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M4 4h16v16H4zM8 12l2.5 2.5L16 9" /></svg>
-              </span>
-              <div>
-                <h2 className="text-[17px] font-semibold leading-tight text-[#0b1f3a] lg:text-[18px]">{D.T("taskList")}</h2>
-                <p className="text-[12.5px] text-slate-500">{loading ? D.T("loading") : D.T("nJobs", { n: rows.length })}</p>
-              </div>
-              <Link prefetch={false} href="/dashboard/jobs/new" aria-label={D.T("addNewJob")}
-                className="ml-auto flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#0f766e] text-white shadow-sm active:scale-95 sm:hidden">
-                <svg viewBox="0 0 20 20" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M10 4.5v11M4.5 10h11" /></svg>
-              </Link>
-            </div>
-            <label className="relative w-full sm:w-60">
-              <span className="sr-only">{D.T("searchJobs")}</span>
-              <svg viewBox="0 0 20 20" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="9" cy="9" r="5.5" /><path d="m13.5 13.5 3 3" /></svg>
-              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={D.T("searchPh")}
-                className="h-10 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-8 text-[14px] text-slate-800 placeholder:text-slate-400 focus:border-[#0f766e] focus:outline-none focus:ring-4 focus:ring-[#14a39a]/15" />
-              {q && <button type="button" onClick={() => setQ("")} aria-label={D.T("clearSearch")} className="absolute right-2 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-600">×</button>}
-            </label>
-            <div className="grid w-full grid-cols-3 gap-2 sm:flex sm:w-auto sm:gap-3">
-              <Pick value={status} options={STATUS_OPTS} onChange={(v) => setStatus(v as OpsGroup | "all")} ariaLabel={D.T("fStatus")} full />
-              <Pick value={person} options={peopleOpts} onChange={setPerson} ariaLabel={D.T("fCollab")} full />
-              <Pick value={when} options={LIST_WHEN} onChange={(v) => setWhen(v as ListWhen)} ariaLabel={D.T("dates")} full />
-            </div>
-            {when === "pick" && <div className="w-full sm:w-44"><DatePicker value={pick} onChange={(v) => v && setPick(v)} /></div>}
-            <Link prefetch={false} href="/dashboard/jobs/new"
-              className="group hidden h-10 items-center gap-1.5 rounded-lg bg-[#0f766e] px-4 text-[14px] font-semibold text-white shadow-sm transition-all duration-150 hover:-translate-y-px hover:bg-[#0c5f59] hover:shadow-md sm:inline-flex">
-              <svg viewBox="0 0 20 20" className="h-4 w-4 transition-transform duration-200 group-hover:rotate-90" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M10 4.5v11M4.5 10h11" /></svg>
-              {D.T("addNew")}
-            </Link>
-          </div>
-          <TaskTable rows={rows.slice(0, shown)} loading={loading} now={now} canSeePrice={canSeePrice} />
-          <TaskCards rows={rows.slice(0, shown)} loading={loading} now={now} canSeePrice={canSeePrice} />
-          {!loading && !rows.length && (
-            <div className="px-6 py-12 text-center">
-              <p className="text-[15px] font-semibold text-[#0b1f3a]">{D.T("noJobsHere")}</p>
-              <p className="mt-1 text-[13.5px] text-slate-500">{D.T("tryAnother")}</p>
-            </div>
-          )}
-          {rows.length > shown && (
-            <div className="border-t border-slate-100 p-3 text-center">
-              <button type="button" onClick={() => setShown((s) => s + PAGE)} className="rounded-lg px-4 py-2 text-[14px] font-semibold text-[#0f766e] hover:bg-[#e9f7f4]">
-                {D.T("showMore", { n: rows.length - shown })}
-              </button>
-            </div>
-          )}
+        {/* Paso 10i · Cuatro tarjetas angostas: el mes, cobros, cotizaciones e inventario (todo se puede tocar) */}
+        <div className={`mt-4 grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 lg:mt-5 lg:gap-4 ${canSeePrice ? "xl:grid-cols-4" : "xl:grid-cols-2"}`}>
+          {canSeePrice && monthReport}
+          {canSeePrice && !sample && <MoneyStrip compact />}
+          {canQuotes && <QuotesMini items={quotes} />}
+          <InventoryMini items={stock} />
         </div>
+
+        {/* ======= Ingresos (dueño y manager): barras delgadas ======= */}
+        {revenue && <div className="mt-4 lg:mt-5"><RevenueCard data={revenue} /></div>}
+        {marketing && <div className="mt-4 lg:mt-5">{marketing}</div>}
       </div>
 
       {selected && <PersonDrawer p={selected} rows={withGroup.filter(({ j }) => j.techs.some((t) => t.user_id === selected.id))} now={now} onClose={() => setOpenPerson(null)} />}
@@ -643,6 +552,33 @@ function JobsAlertsSection({ items, loading }: { items: JobAlert[]; loading: boo
 }
 
 // ---------- Sección Inventory: lo que se está acabando ----------
+// Paso 10i: tarjeta angosta del inventario (agotados y poco inventario; cada número lleva a su lista)
+function InventoryMini({ items }: { items: HomeAlert[] }) {
+  const D = useDash();
+  const out = items.filter((i) => (i.qty ?? 0) <= 0), low = items.filter((i) => (i.qty ?? 0) > 0);
+  const tile = (n: number, label: string, href: string, tone: string) => (
+    <Link prefetch={false} href={href} className={`min-w-0 rounded-xl px-2.5 py-2 ring-1 transition-all hover:-translate-y-px ${n ? tone : "bg-slate-50 ring-slate-100"}`}>
+      <span className={`block text-[18px] font-bold leading-none tabular-nums ${n ? "" : "text-slate-400"}`}>{n}</span>
+      <span className="mt-1 block truncate text-[11.5px] font-medium text-[#0b1f3a]">{label}</span>
+    </Link>
+  );
+  return (
+    <section aria-label={D.T("inventory")} className="flex min-w-0 flex-col rounded-2xl border border-slate-200 bg-white p-3.5">
+      <div className="flex items-center justify-between gap-2">
+        <Link prefetch={false} href="/dashboard/inventory" className="group flex min-w-0 items-center gap-2"><InventoryArt size={28} /><span className="truncate text-[14.5px] font-semibold text-[#0b1f3a] group-hover:text-[#b45309]">{D.T("inventory")}</span></Link>
+        <Link prefetch={false} href="/dashboard/inventory" className="shrink-0 text-[12.5px] font-semibold text-[#b45309] hover:underline">{D.T("openInv")}</Link>
+      </div>
+      <Link prefetch={false} href={out[0]?.href ?? low[0]?.href ?? "/dashboard/inventory"} className={`mt-3 rounded-xl px-3 py-2 text-[13px] font-medium ${out.length + low.length ? "bg-[#fff6e6] text-[#92400e]" : "bg-[#ecfdf5] text-[#047857]"}`}>
+        {out.length + low.length ? D.T("needRestock") : D.T("allStocked")}
+      </Link>
+      <div className="mt-2 grid grid-cols-2 gap-2">
+        {tile(out.length, D.T("outStock"), out.length === 1 ? out[0].href : "/dashboard/inventory/reports", "bg-[#fff1f2] ring-[#fecdd3] text-[#be123c]")}
+        {tile(low.length, D.T("lowStock"), low.length === 1 ? low[0].href : "/dashboard/inventory/reports", "bg-[#fff6e6] ring-[#fde3b4] text-[#b45309]")}
+      </div>
+    </section>
+  );
+}
+
 function InventorySection({ items, wide }: { items: HomeAlert[]; wide: boolean }) {
   const D = useDash();
   const { PERIODS, LIST_WHEN, STATUS_OPTS, statusOf, PERSON_STATE, JOB_CATS, usd0, usd2, whenText, agoText, fmtTime } = D;
@@ -942,23 +878,25 @@ function RevenueCard({ data }: { data: RevenueData }) {
         </div>
         <Pick value={range} options={REV_OPTS.map((o) => ({ ...o, label: D.T(`rev.${o.v}` as never) }))} onChange={(v) => setRange(v as RevenueRange)} ariaLabel={D.T("revPeriod")} />
       </div>
-      <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-5">
+      <div className="mt-3 grid gap-4 lg:grid-cols-[15rem_minmax(0,1fr)] lg:items-end">
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5 sm:grid-cols-5 lg:grid-cols-1">
         {stats.map((x) => (
           <div key={x.label} className="min-w-0">
             <dt className="flex items-center gap-1.5 text-[12px] text-slate-500"><span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: x.color }} />{x.label}</dt>
-            <dd className="mt-0.5 truncate text-[17px] font-semibold tabular-nums text-[#0b1f3a]" style={x.profit ? { color: x.color } : undefined}>{usd0(x.value)}</dd>
+            <dd className="mt-0.5 truncate text-[16px] font-semibold tabular-nums text-[#0b1f3a]" style={x.profit ? { color: x.color } : undefined}>{usd0(x.value)}</dd>
             {x.note && <dd className="truncate text-[11px] text-slate-400">{x.note}</dd>}
           </div>
         ))}
       </dl>
-      <div className="mt-3">
-        <BarChart x={s.labels} label={D.T("revOverview")} format={usd2} height={240} animKey={range} wide={range === "week"}
+      <div className="min-w-0">
+        <BarChart x={s.labels} label={D.T("revOverview")} format={usd2} height={170} animKey={range}
           emptyText={D.T("noMoney")}
           series={[
             { key: "inv", label: D.T("invoiced"), color: "#93c5fd", values: s.invoiced },
             { key: "col", label: D.T("collected"), color: "#14a39a", values: s.collected },
             { key: "cost", label: D.T("costs"), color: "#f4a37a", values: s.costs },
           ]} />
+      </div>
       </div>
     </section>
   );
@@ -1323,19 +1261,58 @@ function JobsHub({ companyId, header, error, loading, membersLoading, now, withG
           <ConfirmationsKpi />
         </div>
 
-        {/* Paso 10h: cobros — lo que entró, lo que falta y los "ya pagué" (dueño y gerente) */}
-        {canSeePrice && <MoneyStrip className="mt-5 lg:mt-6" />}
+        {/* Paso 10i · Fila de 3 tarjetas pequeñas: leads, confirmaciones y quién está fuera */}
+        <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-2 lg:mt-5 lg:gap-4 xl:grid-cols-3">
+          <NewLeadsStrip companyId={companyId} compact />
+          <ConfirmationsCard />
+          <OffTodayStrip companyId={companyId} team={team} compact className="md:col-span-2 xl:col-span-1" />
+        </div>
 
-        {/* Paso 9.3: leads de la reserva en línea que esperan respuesta */}
-        <NewLeadsStrip companyId={companyId} className="mt-5 lg:mt-6" />
-        {/* Paso 5.8b: qué respondieron los clientes de las próximas visitas */}
-        <ConfirmationsStrip className="mt-5 lg:hidden" />
-        {/* Paso 6.13b: quién está fuera hoy (día libre, permiso, vacaciones) */}
-        <OffTodayStrip companyId={companyId} team={team} className="mt-5 lg:mt-6" />
+        {/* Paso 10i · Equipo hoy (avance y estado de cada persona) · Necesita atención · Cobros */}
+        <div className={`mt-4 grid grid-cols-[minmax(0,1fr)] gap-3 lg:mt-5 lg:gap-4 ${canSeePrice ? "xl:grid-cols-[1.3fr_1fr_1fr]" : "lg:grid-cols-2"}`}>
+          <section className="flex min-w-0 flex-col rounded-2xl border border-slate-200 bg-white" aria-label={D.T("progressBy")}>
+            <CardHead icon={<TeamArt size={36} />} title={D.T("progressBy")} sub={membersLoading ? D.T("checkingOnline") : D.T("availWorking", { a: people.filter((p) => p.state === "available").length, w: people.filter((p) => ["on_site", "on_my_way"].includes(p.state)).length })}
+              link={{ href: "/dashboard/jobs/team", label: D.T("team") }} />
+            {!people.length ? <p className="px-5 pb-6 pt-2 text-[13.5px] text-slate-500">{loading ? "" : D.T("addPeopleShort")}</p> : (
+              <ul className="flex flex-col gap-1 px-2 pb-3 lg:px-3">
+                {people.slice(0, 8).map((p) => {
+                  const st = PERSON_STATE[p.state];
+                  const rows = withGroup.filter(({ j, g }) => j.techs.some((t) => t.user_id === p.id) && (live(j) || g === "delayed" || (start(j) && start(j)! >= d0 && start(j)! < d1)));
+                  const avg = rows.length ? Math.round(rows.reduce((a, r) => a + progressOf(r.j), 0) / rows.length) : 0;
+                  const late = rows.filter((r) => r.g === "delayed").length;
+                  return (
+                    <li key={p.id} className="rounded-xl px-2 py-2 transition-colors hover:bg-slate-50">
+                      <button type="button" onClick={() => onPerson(p.id)} className="flex w-full items-center gap-3 text-left">
+                        <span className={`relative shrink-0 ${p.state === "offline" ? "opacity-60 grayscale" : ""}`}>
+                          <TechDot t={{ initials: p.initials, color: p.color, avatar_url: p.avatar_url, name: p.name }} size={34} />
+                          <span className={`absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full ring-2 ring-white ${st.dot}`} />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="flex items-center justify-between gap-2">
+                            <span className="truncate text-[14px] font-semibold text-[#0b1f3a]">{p.name}</span>
+                            <span className="shrink-0 text-[12px] text-slate-500">{rows.length ? `${avg}% · ${D.T("todayState", { n: rows.length, s: st.label.toLowerCase() })}` : st.label}</span>
+                          </span>
+                          <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-slate-100"><span className="block h-full rounded-full transition-[width] duration-700" style={{ width: `${Math.max(rows.length ? 3 : 0, avg)}%`, background: late ? "#e11d48" : "#0f766e" }} /></span>
+                        </span>
+                      </button>
+                      {rows.length > 0 && (
+                        <span className="mt-1.5 flex flex-wrap gap-1.5 pl-[46px]">
+                          {rows.slice(0, 4).map(({ j, g }) => (
+                            <Link key={j.id} prefetch={false} href={`/dashboard/jobs/${j.id}`}
+                              className={`rounded-md px-2 py-0.5 text-[11.5px] font-semibold ring-1 transition-colors ${g === "delayed" ? "bg-[#fff1f2] text-[#be123c] ring-[#fecdd3] hover:bg-[#ffe4e6]" : g === "done" ? "bg-[#ecfdf5] text-[#047857] ring-[#bbf7d0]" : "bg-white text-slate-600 ring-slate-200 hover:bg-slate-100"}`}>
+                              {j.number} · {j.type_name || j.title || D.T("job")}
+                            </Link>
+                          ))}
+                        </span>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
 
-        {/* 2. Atención · Equipo · Próximos */}
-        <div className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-4 lg:mt-6 lg:grid-cols-2 2xl:grid-cols-3">
-          <section className="flex flex-col rounded-2xl border border-slate-200 bg-white" aria-label={D.T("needsAttention")}>
+          <section className="flex min-w-0 flex-col rounded-2xl border border-slate-200 bg-white" aria-label={D.T("needsAttention")}>
             <CardHead icon={<AlertIcon kind="check" level={attention.length ? "red" : "teal"} size={36} />} title={D.T("needsAttention")}
               sub={loading ? D.T("checking") : attention.length ? D.T("needYouN", { n: attention.length }) : D.T("nothingNeeds")} link={{ href: ops(), label: D.T("seeAllL") }} />
             {!attention.length ? <p className="px-5 pb-6 pt-2 text-[13.5px] text-slate-500">{loading ? "" : D.T("attentionEmpty")}</p> : (
@@ -1360,67 +1337,12 @@ function JobsHub({ companyId, header, error, loading, membersLoading, now, withG
             )}
           </section>
 
-          <section className="flex flex-col rounded-2xl border border-slate-200 bg-white" aria-label={D.T("teamActivity")}>
-            <CardHead icon={<TeamArt size={36} />} title={D.T("teamActivity")} sub={membersLoading ? D.T("checkingOnline") : D.T("availWorking", { a: people.filter((p) => p.state === "available").length, w: people.filter((p) => ["on_site", "on_my_way", "paused"].includes(p.state)).length })}
-              link={{ href: "/dashboard/jobs/team", label: D.T("team") }} />
-            {!people.length ? <p className="px-5 pb-6 pt-2 text-[13.5px] text-slate-500">{loading ? "" : D.T("addPeopleShort")}</p> : (
-              <ul className="divide-y divide-slate-100 px-2 pb-2 lg:px-3">
-                {people.slice(0, 6).map((p) => {
-                  const st = PERSON_STATE[p.state], cur = doing(p.id);
-                  return (
-                    <li key={p.id}>
-                      <button type="button" onClick={() => onPerson(p.id)} className="group flex w-full items-center gap-3 rounded-xl px-2 py-2.5 text-left transition-colors hover:bg-slate-50">
-                        <span className={`relative shrink-0 transition-transform duration-200 group-hover:scale-105 ${p.state === "offline" ? "opacity-60 grayscale" : ""}`}>
-                          <TechDot t={{ initials: p.initials, color: p.color, avatar_url: p.avatar_url, name: p.name }} size={38} />
-                          <span className={`absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full ring-2 ring-white ${st.dot}`} />
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-[14px] font-semibold text-[#0b1f3a]">{p.name}</span>
-                          <span className="block truncate text-[12.5px] text-slate-500">
-                            {cur ? <>{cur.j.type_name || cur.j.title || D.T("job")} · <span className="font-medium text-[#2563eb]">{statusOf(cur.j, cur.g).label}</span></> : p.state === "offline" ? (p.seen.replace("Offline · ", D.T("seen")) || D.T("offline")) : D.T("noJobsLeft")}
-                          </span>
-                        </span>
-                        <span className={`flex shrink-0 items-center gap-1.5 text-[12.5px] font-semibold ${p.state === "available" ? "text-[#15803d]" : p.state === "on_site" ? "text-[#0f766e]" : p.state === "on_my_way" ? "text-[#2563eb]" : p.state === "offline" ? "text-slate-400" : "text-[#b45309]"}`}>
-                          <span className={`h-2 w-2 rounded-full ${st.dot}`} />{st.label}
-                        </span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </section>
-
-          <section className="flex flex-col rounded-2xl border border-slate-200 bg-white lg:col-span-2 2xl:col-span-1" aria-label={D.T("upcoming")}>
-            <CardHead icon={<AlertIcon kind="calendar" level="blue" size={36} />} title={D.T("upcoming")} sub={D.T("todayTomorrow")} link={{ href: "/dashboard/jobs/schedule?view=day", label: D.T("calendar") }} />
-            {!upcoming.length ? <p className="px-5 pb-6 pt-2 text-[13.5px] text-slate-500">{loading ? "" : D.T("noMoreJobs")}</p> : (
-              <ul className="divide-y divide-slate-100 px-2 pb-2 lg:px-3">
-                {upcoming.map(({ j, g }) => {
-                  const s = start(j)!;
-                  return (
-                    <li key={j.id}>
-                      <Link prefetch={false} href={`/dashboard/jobs/${j.id}`} className="group flex items-center gap-3 rounded-xl px-2 py-2.5 transition-colors hover:bg-slate-50">
-                        <span className="flex h-10 w-10 shrink-0 flex-col items-center justify-center rounded-xl border border-slate-200 bg-white leading-none transition-transform duration-200 group-hover:scale-105">
-                          <span className="text-[9.5px] font-semibold uppercase text-[#e8713a]">{s.toLocaleDateString(D.tag, { weekday: "short" })}</span>
-                          <span className="mt-0.5 text-[15px] font-semibold tabular-nums text-[#0b1f3a]">{s.getDate()}</span>
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block text-[14px] font-semibold tabular-nums text-[#2563eb]">{fmtTime(s)}</span>
-                          <span className="block truncate text-[13px] font-medium text-[#0b1f3a]">{j.customer_name || j.number}</span>
-                          <span className="block truncate text-[12px] text-slate-500">{j.type_name || j.title || D.T("job")}{j.techs.length ? ` · ${firstNames(j)}` : ""}</span>
-                        </span>
-                        <StatusCell j={j} g={g} now={now} />
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </section>
+          {canSeePrice && <MoneyStrip compact />}
         </div>
 
-        {/* 3. Trabajos (hoy, semana, mes o año) con su avance */}
-        <section className="mt-5 rounded-2xl border border-slate-200 bg-white lg:mt-6" aria-label={D.T("jobsAria")}>
+        {/* Paso 10i · Trabajos de hoy (tabla) + Próximos */}
+        <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-3 lg:mt-5 lg:gap-4 xl:grid-cols-[minmax(0,2.3fr)_minmax(0,1fr)]">
+        <section className="min-w-0 rounded-2xl border border-slate-200 bg-white" aria-label={D.T("jobsAria")}>
           <div className="flex items-center justify-between gap-3 px-4 pb-2 pt-4 lg:px-5">
             <div className="group flex min-w-0 items-center gap-2.5">
               <JobsArt size={36} />
@@ -1480,58 +1402,32 @@ function JobsHub({ companyId, header, error, loading, membersLoading, now, withG
           )}
         </section>
 
-        {/* 4. Avance de cada técnico */}
-        <div className="mt-5 lg:mt-6">
-          <div className="mb-3 flex items-end justify-between gap-3">
-            <div>
-              <h2 className="text-[18px] font-semibold text-[#0b1f3a]">{D.T("progressBy")}</h2>
-              <p className="text-[13px] text-slate-500">{D.T("progressHint")}</p>
-            </div>
-          </div>
-          {!techs.length ? (
-            <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-8 text-center text-[13.5px] text-slate-500">{loading ? D.T("loading") : D.T("nobodyToday")}</div>
-          ) : (
-            <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2 2xl:grid-cols-3">
-              {techs.map(({ p, rows }) => {
-                const st = PERSON_STATE[p.state];
-                const avg = Math.round(rows.reduce((a, r) => a + progressOf(r.j), 0) / rows.length);
-                return (
-                  <section key={p.id} className="rounded-2xl border border-slate-200 bg-white transition-shadow hover:shadow-[0_12px_28px_rgba(15,40,60,0.08)]">
-                    <div className="flex items-center gap-3 border-b border-slate-100 px-4 py-3">
-                      <span className="relative shrink-0">
-                        <TechDot t={{ initials: p.initials, color: p.color, avatar_url: p.avatar_url, name: p.name }} size={40} />
-                        <span className={`absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full ring-2 ring-white ${st.dot}`} />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[15px] font-semibold text-[#0b1f3a]">{p.name}</span>
-                        <span className="block text-[12.5px] text-slate-500">{D.T("todayState", { n: rows.length, s: st.label.toLowerCase() })}</span>
-                      </span>
-                      <ProgressRing pct={avg} size={40} stroke={4} color="#e8713a" />
-                      <button type="button" onClick={() => onPerson(p.id)} className="shrink-0 rounded-lg px-2 py-1.5 text-[13px] font-semibold text-[#2563eb] hover:bg-[#eef4ff]">{D.T("details")}</button>
-                    </div>
-                    <ul className="divide-y divide-slate-100">
-                      {rows.slice(0, 4).map(({ j, g }) => (
-                        <li key={j.id}>
-                          <Link prefetch={false} href={`/dashboard/jobs/${j.id}`} className="flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-slate-50">
-                            <span className="min-w-0 flex-1">
-                              <span className="flex items-baseline gap-2">
-                                <span className="shrink-0 text-[12.5px] font-semibold tabular-nums text-slate-400">{j.number}</span>
-                                <span className="truncate text-[14px] font-semibold text-[#0b1f3a]">{j.type_name || j.title || D.T("job")}</span>
-                              </span>
-                              <span className="block truncate text-[12.5px] text-slate-500">{j.customer_name}{start(j) ? ` · ${timeOf(j)}` : ""}</span>
-                              <span className="mt-1.5 block"><Progress j={j} g={g} w="w-full max-w-[14rem]" /></span>
-                            </span>
-                            <StatusCell j={j} g={g} now={now} />
-                          </Link>
-                        </li>
-                      ))}
-                    </ul>
-                    {rows.length > 4 && <button type="button" onClick={() => onPerson(p.id)} className="w-full border-t border-slate-100 py-2 text-[13px] font-semibold text-[#0f766e] hover:bg-[#e9f7f4]">+{rows.length - 4} more</button>}
-                  </section>
-                );
-              })}
-            </div>
-          )}
+          <section className="flex min-w-0 flex-col rounded-2xl border border-slate-200 bg-white" aria-label={D.T("upcoming")}>
+            <CardHead icon={<AlertIcon kind="calendar" level="blue" size={36} />} title={D.T("upcoming")} sub={D.T("todayTomorrow")} link={{ href: "/dashboard/jobs/schedule?view=day", label: D.T("calendar") }} />
+            {!upcoming.length ? <p className="px-5 pb-6 pt-2 text-[13.5px] text-slate-500">{loading ? "" : D.T("noMoreJobs")}</p> : (
+              <ul className="divide-y divide-slate-100 px-2 pb-2 lg:px-3">
+                {upcoming.map(({ j, g }) => {
+                  const s = start(j)!;
+                  return (
+                    <li key={j.id}>
+                      <Link prefetch={false} href={`/dashboard/jobs/${j.id}`} className="group flex items-center gap-3 rounded-xl px-2 py-2.5 transition-colors hover:bg-slate-50">
+                        <span className="flex h-10 w-10 shrink-0 flex-col items-center justify-center rounded-xl border border-slate-200 bg-white leading-none transition-transform duration-200 group-hover:scale-105">
+                          <span className="text-[9.5px] font-semibold uppercase text-[#e8713a]">{s.toLocaleDateString(D.tag, { weekday: "short" })}</span>
+                          <span className="mt-0.5 text-[15px] font-semibold tabular-nums text-[#0b1f3a]">{s.getDate()}</span>
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-[14px] font-semibold tabular-nums text-[#2563eb]">{fmtTime(s)}</span>
+                          <span className="block truncate text-[13px] font-medium text-[#0b1f3a]">{j.customer_name || j.number}</span>
+                          <span className="block truncate text-[12px] text-slate-500">{j.type_name || j.title || D.T("job")}{j.techs.length ? ` · ${firstNames(j)}` : ""}</span>
+                        </span>
+                        <StatusCell j={j} g={g} now={now} />
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
         </div>
       </div>
       {drawer}
