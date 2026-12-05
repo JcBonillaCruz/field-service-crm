@@ -147,7 +147,8 @@
     "crewSupplies": "Crew supplies",
     "tools": "Tools",
     "myTools": "My Tools",
-    "leads": "Leads"
+    "leads": "Leads",
+    "money": "Money"
   },
   "navAdd": {
     "customers": "New Customer",
@@ -11597,5 +11598,28 @@
     "ops": "Operations",
     "conf": "Confirmations",
     "cancel": "Cancelled"
+  },
+  "moneyTabs": {
+    "aria": "Money",
+    "income": "Money in",
+    "expenses": "Expenses",
+    "payroll": "Payroll",
+    "financing": "Financing",
+    "reports": "Reports",
+    "oneTime": "Expenses",
+    "recurring": "Recurring"
+  },
+  "ledgerSummary": {
+    "inTitle": "Came in",
+    "outTitle": "You spent",
+    "records": "{n, plural, one {# record} other {# records}}",
+    "insights": "Quick report",
+    "empty": "No records in this period yet.",
+    "bestDayIn": "Your best day was {d}:",
+    "bestDayOut": "You spent the most on {d}:",
+    "topIn": "Largest entry:",
+    "topOut": "Largest expense:",
+    "bestCat": "{c} is the main one: {p}% of the total.",
+    "perDay": "Average {v} per day · {n, plural, one {# day with activity} other {# days with activity}}."
   }
 }

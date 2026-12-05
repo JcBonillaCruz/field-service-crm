@@ -147,7 +147,8 @@
     "crewSupplies": "Suministros del equipo",
     "tools": "Herramientas",
     "myTools": "Mis herramientas",
-    "leads": "Leads"
+    "leads": "Leads",
+    "money": "Dinero"
   },
   "navAdd": {
     "customers": "Nuevo cliente",
@@ -11592,5 +11593,28 @@
     "ops": "Operaciones",
     "conf": "Confirmaciones",
     "cancel": "Cancelados"
+  },
+  "moneyTabs": {
+    "aria": "Dinero",
+    "income": "Entradas de dinero",
+    "expenses": "Gastos",
+    "payroll": "Nómina",
+    "financing": "Financiamiento",
+    "reports": "Reportes",
+    "oneTime": "Gastos",
+    "recurring": "Recurrentes"
+  },
+  "ledgerSummary": {
+    "inTitle": "Entró",
+    "outTitle": "Gastaste",
+    "records": "{n, plural, one {# registro} other {# registros}}",
+    "insights": "Mini reporte",
+    "empty": "Todavía no hay registros en este periodo.",
+    "bestDayIn": "El día que más entró fue el {d}:",
+    "bestDayOut": "El día que más gastaste fue el {d}:",
+    "topIn": "La entrada más grande:",
+    "topOut": "El gasto más grande:",
+    "bestCat": "{c} es lo principal: {p}% del total.",
+    "perDay": "Promedio de {v} por día · {n, plural, one {# día con movimiento} other {# días con movimiento}}."
   }
 }

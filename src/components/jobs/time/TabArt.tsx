@@ -2,7 +2,7 @@
 // Paso 10j · Íconos ilustrados de las pestañas de Reportes, con el mismo estilo que los íconos de las apps
 // (Finanzas, Trabajos, Inventario, QR…): círculo pastel de fondo, figuras a color y un detalle que se mueve al pasar el mouse.
 // =====================================================================
-export type TabArtKind = "overview" | "payments" | "pnl" | "team" | "parts" | "hours" | "pay" | "mine";
+export type TabArtKind = "overview" | "payments" | "pnl" | "team" | "parts" | "hours" | "pay" | "mine" | "income" | "expenses" | "financing";
 const hov = "transition-transform duration-300 group-hover:scale-110";
 
 export default function TabArt({ k, size = 28, className = "" }: { k: TabArtKind; size?: number; className?: string }) {
@@ -95,6 +95,33 @@ export default function TabArt({ k, size = 28, className = "" }: { k: TabArtKind
           <circle cx="34" cy="33" r="7.5" fill="#fff" stroke="#e8713a" strokeWidth="2.2" />
           <path d="M34 29v4.4l2.8 1.6" stroke="#e8713a" strokeWidth="1.8" strokeLinecap="round" fill="none" />
         </g>
+      </>}
+      {k === "income" && <>
+        <circle cx="24" cy="25" r="20" fill="#e2f6ea" />
+        <rect x="8" y="22" width="26" height="16" rx="2.6" fill="#24305e" /><rect x="8" y="26" width="26" height="3" fill="#56708f" />
+        <rect x="11" y="32" width="8" height="2.4" rx="1.2" fill="#9cc3f2" />
+        <g className={hov} style={{ transformOrigin: "30px 16px" }}>
+          <circle cx="30" cy="15" r="7.5" fill="#3db54a" />
+          <path d="M30 19.5v-8.5M26.6 14.2 30 10.8l3.4 3.4" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+        </g>
+        <circle cx="38" cy="34" r="5" fill="#f5b52a" stroke="#e59a17" strokeWidth="1" />
+      </>}
+      {k === "expenses" && <>
+        <circle cx="24" cy="25" r="20" fill="#ffe9ec" />
+        <path d="M11 8h22v31l-3.7-2.4-3.6 2.4-3.7-2.4-3.7 2.4-3.6-2.4L11 39z" fill="#fff" stroke="#fda4af" strokeWidth="1.4" strokeLinejoin="round" />
+        <path d="M15 15h14M15 20h10M15 25h12" stroke="#fecdd3" strokeWidth="2" strokeLinecap="round" />
+        <g className={hov} style={{ transformOrigin: "34px 32px" }}>
+          <circle cx="34" cy="32" r="7.5" fill="#e11d48" />
+          <path d="M34 28v8.5M30.6 33.1 34 36.5l3.4-3.4" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+        </g>
+      </>}
+      {k === "financing" && <>
+        <circle cx="24" cy="25" r="20" fill="#e6eefc" />
+        <rect x="8" y="13" width="26" height="25" rx="2.8" fill="#fff" stroke="#9cc3f2" strokeWidth="1.4" />
+        <rect x="8" y="13" width="26" height="6" rx="2.8" fill="#3b7fd1" /><path d="M14 10v5M28 10v5" stroke="#24305e" strokeWidth="2" strokeLinecap="round" />
+        <path d="M12.5 24h4M19 24h4M25.5 24h4M12.5 30h4M19 30h4" stroke="#c7d6ea" strokeWidth="2.4" strokeLinecap="round" />
+        <path d="M25.5 30h4" stroke="#3db54a" strokeWidth="2.4" strokeLinecap="round" />
+        <g className={hov} style={{ transformOrigin: "36px 34px" }}><circle cx="36" cy="34" r="6.5" fill="#f5b52a" stroke="#e59a17" strokeWidth="1.2" /><path d="M36 30.8v6.4M34.2 32.6c.3-.6 1-.9 1.8-.9 1 0 1.7.5 1.7 1.2" stroke="#a86400" strokeWidth="1" strokeLinecap="round" fill="none" /></g>
       </>}
     </svg>
   );

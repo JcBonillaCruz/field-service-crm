@@ -1,3 +1,4 @@
+import MoneyTabs from "@/components/expenses/MoneyTabs";
 import { redirect } from "next/navigation";
 import NoAccess from "@/components/customers/NoAccess";
 import FinancingWorkspace from "@/components/finances/FinancingWorkspace";
@@ -15,5 +16,5 @@ export default async function FinancingPage() {
   // Paso 5.12: primero entran solas las cuotas que ya tocan, luego se lista
   await runFinancingAuto(supabase, current.id, today);
   const [{ data, error }, auto] = await Promise.all([supabase.rpc("financing_list", { p_company: current.id }), loadAutoFlags(supabase, current.id)]);
-  return <FinancingWorkspace companyId={current.id} today={today} auto={auto} list={(error ? [] : data ?? []) as Financed[]} needsSql={needsFinancingSql(error)} error={error && !needsFinancingSql(error) ? financingError(error) : ""} />;
+  return <><MoneyTabs active="financing" canMoney /><FinancingWorkspace companyId={current.id} today={today} auto={auto} list={(error ? [] : data ?? []) as Financed[]} needsSql={needsFinancingSql(error)} error={error && !needsFinancingSql(error) ? financingError(error) : ""} /></>;
 }

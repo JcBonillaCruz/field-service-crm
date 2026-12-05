@@ -15,7 +15,7 @@ import DatePicker from "@/components/ui/DatePicker";
 import SelectMenu from "@/components/ui/SelectMenu";
 import { Modal, Toast, btnGhost, btnPrimary } from "@/components/sales/SalesBits";
 import { useCountUp } from "@/components/dashboard/MobileWidgets";
-import { LedgerTracker, LedgerGlance, LedgerMobileHero } from "@/components/expenses/LedgerCharts";
+import LedgerSummary from "@/components/expenses/LedgerSummary";
 import PayerPicker from "@/components/expenses/PayerPicker";
 import { ProfitSummary } from "@/components/expenses/ProfitPanels";
 import CustomerFilter from "@/components/expenses/CustomerFilter";
@@ -359,16 +359,8 @@ export default function ExpensesWorkspace({ kind = "expense", companyId, actor, 
             </div>
           )}
 
-          {/* Celular: tarjeta interactiva (número que sube + paletas que se tocan + resumen) */}
-          <div className="lg:hidden">
-            <LedgerMobileHero kind={kind} rows={list} range={{ ...range, label: rangeLabel }} total={shownTotal} realTotal={total} color={cfg.color} sign={cfg.sign} verb={L.verb} />
-          </div>
-
-          {/* Escritorio: tracker con barritas + resumen rápido */}
-          <div className="mt-4 hidden gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] 2xl:grid-cols-[minmax(0,1fr)_420px]">
-            <LedgerTracker kind={kind} rows={list} range={{ ...range, label: rangeLabel }} total={shownTotal} realTotal={total} color={cfg.color} sign={cfg.sign} verb={L.verb} title={t("tracker", k)} />
-            <LedgerGlance kind={kind} rows={list} />
-          </div>
+          {/* Paso 10l: resumen elegante (celular y computadora): total, barras delgadas y un mini reporte en frases */}
+          <LedgerSummary kind={kind} rows={list} range={{ ...range, label: rangeLabel }} total={total} />
 
           <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_340px] 2xl:grid-cols-[minmax(0,1fr)_420px]">
             <div className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white">
@@ -445,8 +437,8 @@ export default function ExpensesWorkspace({ kind = "expense", companyId, actor, 
                           <span className="font-semibold tabular-nums text-[#0b1f3a]">{amt(v)}</span>
                         </div>
                         <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-slate-100">
-                          <div className="bp-shimmer h-full origin-left rounded-full animate-[bp-bar-in_0.9s_cubic-bezier(.2,.8,.2,1)_both] transition-[width] duration-700"
-                            style={{ width: `${Math.max(4, (v / (byCat[0][1] || 1)) * 100)}%`, background: `linear-gradient(90deg, ${c1}, ${c2})`, boxShadow: `0 0 10px ${c1}55`, animationDelay: `${150 + k * 90}ms`, ["--bp-delay" as string]: `${1 + k * 0.35}s` }} />
+                          <div className="h-full origin-left rounded-full animate-[bp-bar-in_0.9s_cubic-bezier(.2,.8,.2,1)_both] transition-[width] duration-700"
+                            style={{ width: `${Math.max(4, (v / (byCat[0][1] || 1)) * 100)}%`, background: c1, opacity: 0.85, animationDelay: `${150 + k * 90}ms`, ["--bp-delay" as string]: `${1 + k * 0.35}s` }} />
                         </div>
                       </li>
                     );
