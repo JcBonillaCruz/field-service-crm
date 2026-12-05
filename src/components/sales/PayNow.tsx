@@ -14,12 +14,16 @@ const TX = {
     cardSub: "Credit or debit · Apple Pay · Google Pay", bankSub: "Clears in about 4 business days", offlineSub: "Pay us directly",
     balance: "Balance due", discount: "Non-card payment discount", toPay: "Total to pay", payCard: "Pay", payBank: "Pay from my bank",
     offlineNone: "Contact us to pay by Zelle, check or cash.", offlineHow: "How to pay us",
+    which: "How will you pay?", zelle: "Zelle", check: "Check", cash: "Cash", notify: "Let us know you paid",
+    notified: "Thank you! We let the business know. Your invoice will show as paid once they receive your payment.",
     other: "Pay a different amount", full: "Pay the full balance", amount: "Amount to pay", opening: "Opening secure payment…",
     err: "The payment page couldn't open. Try again.", secure: "Secure payment by Stripe" },
   es: { how: "¿Cómo prefiere pagar?", card: "Tarjeta", bank: "Cuenta de banco", offline: "Zelle, cheque o efectivo",
     cardSub: "Crédito o débito · Apple Pay · Google Pay", bankSub: "Se confirma en unos 4 días hábiles", offlineSub: "Pague directo a la empresa",
     balance: "Saldo a pagar", discount: "Descuento por pago sin tarjeta", toPay: "Total a pagar", payCard: "Pagar", payBank: "Pagar desde mi banco",
     offlineNone: "Comuníquese con nosotros para pagar por Zelle, cheque o efectivo.", offlineHow: "Cómo pagarnos",
+    which: "¿Cómo va a pagar?", zelle: "Zelle", check: "Cheque", cash: "Efectivo", notify: "Avisar que ya pagué",
+    notified: "¡Gracias! Le avisamos a la empresa. Su factura se marcará pagada en cuanto reciban su pago.",
     other: "Pagar otra cantidad", full: "Pagar el saldo completo", amount: "Cantidad a pagar", opening: "Abriendo el pago seguro…",
     err: "No se pudo abrir el pago. Intenta otra vez.", secure: "Pago seguro con Stripe" },
 };
@@ -36,6 +40,8 @@ export default function PayNow({ token, balance, cashBalance, f = 1, partial, la
   const [err, setErr] = useState("");
   const [custom, setCustom] = useState(false);
   const [amountText, setAmountText] = useState(balance.toFixed(2));
+  const [how, setHow] = useState<"zelle" | "check" | "cash">("zelle"); // Paso 10f
+  const [told, setTold] = useState(false);
   const shown = custom ? Math.min(Math.max(Number(amountText) || 0, 0), balance) : balance;
   const full = shown >= balance - 0.004;
   const cash = full ? cashBalance : r2(shown / f); // sin tarjeta, con descuento
@@ -50,6 +56,15 @@ export default function PayNow({ token, balance, cashBalance, f = 1, partial, la
     const j = await res.json().catch(() => ({}));
     if (!res.ok || !j.url) { setBusy(false); setErr(j.error || L.err); return; }
     window.location.href = j.url as string;
+  }
+
+  // Paso 10f: el cliente avisa que pagó por Zelle, cheque o efectivo (le llega a la oficina con la cantidad)
+  async function notify() {
+    setBusy(true); setErr("");
+    const res = await fetch("/api/stripe/offline", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token, how }) });
+    setBusy(false);
+    if (!res.ok) { setErr(L.err); return; }
+    setTold(true);
   }
 
   // Si no hay precio con tarjeta, tarjeta y banco salen juntos en el mismo pago de Stripe
@@ -98,10 +113,33 @@ export default function PayNow({ token, balance, cashBalance, f = 1, partial, la
       </div>
 
       {method === "offline" ? (
-        <div className="mt-3 rounded-xl border border-slate-200 bg-white px-4 py-3">
-          <p className="text-[12.5px] font-medium text-slate-500">{L.offlineHow}</p>
-          <p className="mt-1 whitespace-pre-line text-[14px] text-[#0b1f3a]">{offlineNote?.trim() || L.offlineNone}</p>
-        </div>
+        <>
+          <div className="mt-3 rounded-xl border border-slate-200 bg-white px-4 py-3">
+            <p className="text-[12.5px] font-medium text-slate-500">{L.offlineHow}</p>
+            <p className="mt-1 whitespace-pre-line text-[14px] text-[#0b1f3a]">{offlineNote?.trim() || L.offlineNone}</p>
+          </div>
+          {told ? (
+            <p className="mt-3 rounded-xl border border-[#bfe7de] bg-[#f0faf7] px-4 py-3 text-[13.5px] text-[#0b5e57]">{L.notified}</p>
+          ) : (
+            <>
+              <p className="mt-3 text-[13px] font-medium text-slate-600">{L.which}</p>
+              <div role="radiogroup" aria-label={L.which} className="mt-1 flex flex-wrap gap-x-5 gap-y-2">
+                {(["zelle", "check", "cash"] as const).map((k) => (
+                  <button key={k} type="button" role="radio" aria-checked={how === k} onClick={() => setHow(k)} className="group inline-flex items-center gap-2 py-1">
+                    <span className={`flex h-5 w-5 items-center justify-center rounded-full border-2 transition-colors ${how === k ? "border-[#0f766e] bg-[#0f766e]" : "border-slate-300 bg-white group-hover:border-[#0f766e]"}`}>
+                      {how === k && <svg viewBox="0 0 12 12" className="h-3 w-3 text-white" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m2.5 6.2 2.2 2.2 4.8-4.8" /></svg>}
+                    </span>
+                    <span className={`text-[14px] ${how === k ? "font-semibold text-[#0b1f3a]" : "text-slate-700"}`}>{L[k]}</span>
+                  </button>
+                ))}
+              </div>
+              <button type="button" onClick={notify} disabled={busy}
+                className="mt-3 inline-flex h-11 w-full items-center justify-center whitespace-nowrap rounded-lg border border-[#0f766e] bg-white px-5 text-[15px] font-semibold text-[#0f766e] transition-all duration-150 hover:-translate-y-0.5 hover:bg-[#f0faf7] disabled:opacity-60">
+                {L.notify} · {usd(cash)}
+              </button>
+            </>
+          )}
+        </>
       ) : (
         <button type="button" onClick={go} disabled={busy}
           className="mt-3 inline-flex h-11 w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-[#0f766e] px-5 text-[15px] font-semibold text-white shadow-sm transition-all duration-150 hover:-translate-y-0.5 hover:bg-[#0b5e57] disabled:opacity-60">

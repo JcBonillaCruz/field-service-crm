@@ -80,7 +80,7 @@ export async function refreshInvoicePaidServer(db: SupabaseClient, invoiceId: st
 }
 
 // Aviso a la oficina: push + correo a dueño, gerente y oficina (la campana sale sola de sales_activity con actor "Customer")
-async function tellOffice(db: SupabaseClient, companyId: string, o: { title: string; body: string; url: string; tag: string; heading: string; intro: string; rows: [string, string][]; origin?: string }) {
+export async function tellOffice(db: SupabaseClient, companyId: string, o: { title: string; body: string; url: string; tag: string; heading: string; intro: string; rows: [string, string][]; origin?: string }) {
   await pushToCompany(companyId, { title: o.title, body: o.body, url: o.url, tag: o.tag }).catch(() => 0);
   try {
     const { data: mem } = await db.from("company_members").select("user_id").eq("company_id", companyId).eq("is_active", true).in("role", ["owner", "manager", "office"]);

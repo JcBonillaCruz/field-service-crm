@@ -44,10 +44,14 @@ const rich = (t: string) => esc(t).replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>").repl
 export function emailHtml(o: { body: string; link: string; pixel: string; doc: SalesDoc; companyName: string; logoUrl: string | null; accent: string; whiteLabel: boolean; lang?: DocLang; payLink?: string | null; logoSize?: { w: number; h: number } | null }) {
   const isQuote = o.doc.kind === "quote";
   const lang: DocLang = o.lang ?? "en", L = docTx(lang);
-  // Paso 10.2/10e: botones separados y centrados (en el celular uno debajo del otro, con espacio)
-  const btnCss = "display:inline-block;margin:6px 5px;text-decoration:none;font-weight:600;padding:11px 22px;border-radius:8px;font-size:14px;line-height:18px";
-  const payBtn = !isQuote && o.payLink ? `<a href="${o.payLink}" style="${btnCss};background:#ffffff;color:${o.accent};border:1px solid ${o.accent}">${lang === "es" ? "Pagar ahora" : "Pay now"} · ${money(balanceOf(o.doc))}</a>` : "";
-  const btn = `<div style="text-align:center;margin:0 -5px"><a href="${o.link}" style="${btnCss};background:${o.accent};color:#ffffff;border:1px solid ${o.accent}">${L.viewBtn[o.doc.kind]}</a>${payBtn}</div>`;
+  // Paso 10.2/10e: botones "a prueba de Outlook" (tabla con color de fondo), centrados, uno debajo del otro con espacio
+  const button = (href: string, label: string, solid: boolean) =>
+    `<table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0" style="margin:0 auto 10px auto;border-collapse:separate">`
+    + `<tr><td align="center" bgcolor="${solid ? o.accent : "#ffffff"}" style="background:${solid ? o.accent : "#ffffff"};border:1px solid ${o.accent};border-radius:8px;padding:11px 24px">`
+    + `<a href="${href}" style="color:${solid ? "#ffffff" : o.accent};font-family:Arial,Helvetica,sans-serif;font-size:14px;font-weight:bold;line-height:18px;text-decoration:none;display:inline-block">${label}</a>`
+    + `</td></tr></table>`;
+  const payBtn = !isQuote && o.payLink ? button(o.payLink, `${lang === "es" ? "Pagar ahora" : "Pay now"} · ${money(balanceOf(o.doc))}`, false) : "";
+  const btn = `${button(o.link, L.viewBtn[o.doc.kind], true)}${payBtn}`;
   const paras = o.body.split(/\n{2,}/).map((p) => p.includes("{link}")
     ? `<p style="margin:0 0 16px">${rich(p.replace("{link}", "").trim()).replace(/\n/g, "<br>")}</p><div style="margin:0 0 20px">${btn}</div>`
     : `<p style="margin:0 0 16px">${rich(p).replace(/\n/g, "<br>")}</p>`).join("");
