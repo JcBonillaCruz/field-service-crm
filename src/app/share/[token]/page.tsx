@@ -79,16 +79,17 @@ export default async function SharePage({ params, searchParams }: { params: { to
               <span>{company}</span>
               <a href={`/share/${params.token}?lang=${L.share.otherLang}`} hrefLang={L.share.otherLang} className="font-medium text-[#0f766e] hover:underline">{L.share.other}</a>
             </p>
-            <p className="text-lg font-semibold text-[#0b1f3a]">
+            {/* Paso 10e: título en una sola línea y la fecha chiquita debajo (en el celular no se derrama) */}
+            <p className="whitespace-nowrap text-[16px] font-semibold text-[#0b1f3a] sm:text-lg">
               {L.noun[doc.kind]} {doc.number} · {money(doc.kind === "invoice" ? view.balance : doc.total)}
-              {doc.kind === "invoice" && doc.due_date && <span className="ml-2 text-sm font-normal text-slate-500">{L.share.due(docDate(doc.due_date, lang))}</span>}
             </p>
+            {doc.kind === "invoice" && doc.due_date && <p className="whitespace-nowrap text-[12.5px] text-slate-500">{L.share.due(docDate(doc.due_date, lang))}</p>}
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {reportTok && (
-              <a href={`/report/${reportTok}`} className="inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3.5 text-sm font-semibold text-[#0f766e] transition-all hover:-translate-y-0.5 hover:border-[#0f766e]">
+              <a href={`/report/${reportTok}`} className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 text-[13px] font-semibold text-[#0f766e] transition-all hover:-translate-y-0.5 hover:border-[#0f766e]">
                 <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7 3h7l5 5v13H7zM14 3v5h5M9.5 14l2 2 3.5-4" /></svg>
-                {lang === "es" ? "Reporte de servicio" : "Service report"}
+                <span className="sm:hidden">{lang === "es" ? "Reporte" : "Report"}</span><span className="hidden sm:inline">{lang === "es" ? "Reporte de servicio" : "Service report"}</span>
               </a>
             )}
             <ShareActions token={params.token} canRespond={canRespond} defaultName={doc.customer_name} lang={lang} />

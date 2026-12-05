@@ -70,8 +70,9 @@ export default function ShareActions({ token, canRespond, defaultName, lang = "e
         </>
       )}
       {msg && <span className="text-sm font-medium text-[#0f766e]">{msg}</span>}
-      <a href={`/share/${token}/pdf?lang=${lang}`} className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">{L.pdf}</a>
-      <button type="button" onClick={() => window.print()} className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">{L.print}</button>
+      {/* Paso 10e: botones cortos para que quepan en una sola fila en el celular */}
+      <a href={`/share/${token}/pdf?lang=${lang}`} className="inline-flex h-9 items-center whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 text-[13px] font-medium text-slate-700 hover:bg-slate-50"><span className="sm:hidden">PDF</span><span className="hidden sm:inline">{L.pdf}</span></a>
+      <button type="button" onClick={() => window.print()} className="inline-flex h-9 items-center whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 text-[13px] font-medium text-slate-700 hover:bg-slate-50">{L.print}</button>
       <Modal open={sign} onClose={() => setSign(false)} title={L.accept}
         footer={<><button type="button" onClick={() => respond(true)} disabled={busy} className={btnPrimary}>{busy ? L.saving : L.accept}</button><button type="button" onClick={() => setSign(false)} className={btnGhost}>{L.cancel}</button></>}>
         <div className="space-y-4">
