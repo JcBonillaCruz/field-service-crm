@@ -46,12 +46,14 @@ export function emailHtml(o: { body: string; link: string; pixel: string; doc: S
   const lang: DocLang = o.lang ?? "en", L = docTx(lang);
   // Paso 10.2/10e: botones "a prueba de Outlook" (tabla con color de fondo), centrados, uno debajo del otro con espacio
   const button = (href: string, label: string, solid: boolean) =>
-    `<table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0" style="margin:0 auto 10px auto;border-collapse:separate">`
+    `<table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0" style="margin:0 auto;border-collapse:separate">`
     + `<tr><td align="center" bgcolor="${solid ? o.accent : "#ffffff"}" style="background:${solid ? o.accent : "#ffffff"};border:1px solid ${o.accent};border-radius:8px;padding:11px 24px">`
     + `<a href="${href}" style="color:${solid ? "#ffffff" : o.accent};font-family:Arial,Helvetica,sans-serif;font-size:14px;font-weight:bold;line-height:18px;text-decoration:none;display:inline-block">${label}</a>`
     + `</td></tr></table>`;
   const payBtn = !isQuote && o.payLink ? button(o.payLink, `${lang === "es" ? "Pagar ahora" : "Pay now"} · ${money(balanceOf(o.doc))}`, false) : "";
-  const btn = `${button(o.link, L.viewBtn[o.doc.kind], true)}${payBtn}`;
+  // Outlook no respeta márgenes: el espacio entre botones va como un renglón vacío de 12px
+  const gap = `<table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0"><tr><td height="12" style="height:12px;font-size:0;line-height:0">&nbsp;</td></tr></table>`;
+  const btn = `${button(o.link, L.viewBtn[o.doc.kind], true)}${payBtn ? gap + payBtn : ""}`;
   const paras = o.body.split(/\n{2,}/).map((p) => p.includes("{link}")
     ? `<p style="margin:0 0 16px">${rich(p.replace("{link}", "").trim()).replace(/\n/g, "<br>")}</p><div style="margin:0 0 20px">${btn}</div>`
     : `<p style="margin:0 0 16px">${rich(p).replace(/\n/g, "<br>")}</p>`).join("");
