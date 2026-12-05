@@ -6597,7 +6597,12 @@
     "delCat": "Borrar categoría",
     "delCatQ": "¿Borrar la categoría \"{name}\"?",
     "delCatMsg": "{n, plural, one {# producto la usa} other {# productos la usan}}. No se borran: solo quedan sin categoría.",
-    "eDelCat": "No se pudo borrar la categoría. Solo el dueño o un manager pueden borrarla."
+    "eDelCat": "No se pudo borrar la categoría. Solo el dueño o un manager pueden borrarla.",
+    "newCat": "Crear nueva categoría",
+    "newCatPh": "Nombre de la categoría",
+    "addCat": "Crear",
+    "useCat": "Usarla",
+    "similarCats": "¿Ya existe? Tócala para usarla:"
   },
   "invAdjust": {
     "outOf": "{name} está agotado.",

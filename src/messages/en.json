@@ -6602,7 +6602,12 @@
     "delCat": "Delete category",
     "delCatQ": "Delete the category \"{name}\"?",
     "delCatMsg": "{n, plural, one {# product uses it} other {# products use it}}. They won't be deleted — they'll just have no category.",
-    "eDelCat": "Couldn't delete the category. Only the owner or a manager can delete it."
+    "eDelCat": "Couldn't delete the category. Only the owner or a manager can delete it.",
+    "newCat": "Create new category",
+    "newCatPh": "Category name",
+    "addCat": "Create",
+    "useCat": "Use it",
+    "similarCats": "Already have it? Tap to use it:"
   },
   "invAdjust": {
     "outOf": "{name} is out of stock.",
