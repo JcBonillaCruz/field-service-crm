@@ -27,13 +27,13 @@ function Spark({ values, color }: { values: number[]; color: string }) {
   return <svg viewBox="0 0 100 30" className="h-8 w-full" preserveAspectRatio="none"><path d={smooth(pts)} fill="none" stroke={color} strokeWidth="2" vectorEffect="non-scaling-stroke" /></svg>;
 }
 
-// Paso 10i · Tarjetas de arriba, sobrias: fondo blanco, número grande con su color (cobrado verde, gastado rojo,
-// ganancia negro, te deben naranja) y barras suaves detrás como marca de agua. Toda la tarjeta lleva a su detalle.
+// Paso 10i · Tarjetas de arriba, sobrias: fondo blanco, número grande con su color (recibido negro, gastado rojo,
+// ganancia verde, te deben naranja) y barras suaves detrás como marca de agua. Toda la tarjeta lleva a su detalle.
 type KpiTheme = { value: string; bars: string; href: string };
 const KPI_THEME: Record<"in" | "out" | "profit" | "owe", KpiTheme> = {
-  in: { value: "text-[#047857]", bars: "#059669", href: "/dashboard/jobs/reports?tab=payments&p=year" },
+  in: { value: "text-[#0b1f3a]", bars: "#0b1f3a", href: "/dashboard/jobs/reports?tab=payments&p=year" },
   out: { value: "text-[#be123c]", bars: "#e11d48", href: "/dashboard/expenses" },
-  profit: { value: "text-[#0b1f3a]", bars: "#0b1f3a", href: "/dashboard/reports" },
+  profit: { value: "text-[#047857]", bars: "#059669", href: "/dashboard/reports" },
   owe: { value: "text-[#c2410c]", bars: "#ea580c", href: "/dashboard/jobs/reports#owing" },
 };
 function Kpi({ label, value, sub, tone, series, theme, tip, delay = 0 }: { label: string; value: number; sub: string; color?: string; tone: string; series: number[]; theme: KpiTheme; tip: string; delay?: number }) {

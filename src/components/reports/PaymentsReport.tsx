@@ -72,10 +72,10 @@ export default function PaymentsReport({ rows, range, today, ok }: { rows: Recei
     </div>
   );
   return (
-    <div className={`mx-auto max-w-[1400px] px-3 pb-24 pt-5 lg:px-6 lg:pb-10 ${pending ? "opacity-70" : ""}`}>
+    <div className={`px-3 pb-24 pt-5 lg:px-6 lg:pb-10 ${pending ? "opacity-70" : ""}`}>
       <div className="flex flex-wrap items-center gap-3">
         <div className="mr-auto flex min-w-0 items-center gap-3">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#05966914]"><TabArt k="payments" size={28} /></span>
+          <TabArt k="payments" size={44} />
           <div className="min-w-0">
             <h1 className="text-[20px] font-semibold tracking-tight text-[#0b1f3a]">{t("title")}</h1>
             <p className="text-[13px] text-slate-500">{t("intro")}</p>

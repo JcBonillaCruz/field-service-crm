@@ -174,7 +174,14 @@ const useNavName = () => {
   return (label: string) => (mod === "cleaning" && label === "Maintenance plans" ? "recurringCleanings" : navKey(label));
 };
 
+// Paso 10j: al pasar el mouse (o tocar) un enlace del menú, Next prepara esa pantalla antes del clic → abre más rápido
+function useWarm() {
+  const router = useRouter();
+  return (href: string) => ({ onMouseEnter: () => router.prefetch(href), onTouchStart: () => router.prefetch(href), onFocus: () => router.prefetch(href) });
+}
+
 function SettingsMenu({ role, onNavigate }: { role: Role | null; onNavigate?: () => void }) {
+  const warm = useWarm();
   const t = useTranslations("settingsHub");
   const pathname = usePathname() || "";
   const here = itemAt(pathname);
@@ -184,7 +191,7 @@ function SettingsMenu({ role, onNavigate }: { role: Role | null; onNavigate?: ()
         const on = here?.key === it.key;
         return (
           <li key={it.key}>
-            <Link prefetch={false} href={it.href} onClick={onNavigate}
+            <Link prefetch={false} href={it.href} {...warm(it.href)} onClick={onNavigate}
               className={`flex items-center gap-2.5 rounded-lg ${onNavigate ? "py-2.5 text-[15px]" : "py-2 text-[13px]"} pl-[2.1rem] pr-2.5 transition-all duration-150 ${on ? "bg-[#dcf2ec] font-semibold text-[#0b5e57]" : "text-slate-700 hover:bg-[#eef7f4] hover:text-[#0b1f3a]"}`}>
               <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={it.icon} /></svg>
               <span className="min-w-0 flex-1 truncate">{t(`i.${it.key}`)}</span>
@@ -198,6 +205,7 @@ function SettingsMenu({ role, onNavigate }: { role: Role | null; onNavigate?: ()
 
 // Paso 6.22: el celular usa este mismo acordeón (mobile + onNavigate): letra más grande, sin botones "+"
 function DesktopNav({ role, onNavigate }: { role: Role | null; onNavigate?: () => void }) {
+  const warm = useWarm();
   const mobile = Boolean(onNavigate);
   const rowTxt = mobile ? "py-2.5 text-[15.5px]" : "py-1.5 text-[13.5px]";
   const artSize = mobile ? 30 : 26;
@@ -235,7 +243,7 @@ function DesktopNav({ role, onNavigate }: { role: Role | null; onNavigate?: () =
               <li key={id}>
                 <div className={`group/app relative flex items-center rounded-lg transition-colors duration-150 ${
                   here ? "bg-[#e6f5f0]" : "hover:bg-[#eef7f4]"}`}>
-                  <Link prefetch={false} href={appHome(id, role)} onClick={() => { setExpanded(id); onNavigate?.(); }}
+                  <Link prefetch={false} href={appHome(id, role)} {...warm(appHome(id, role))} onClick={() => { setExpanded(id); onNavigate?.(); }}
                     className={`flex min-w-0 flex-1 items-center gap-2.5 ${rowTxt} pl-2 pr-1 ${here ? "font-semibold text-[#0b5e57]" : "text-slate-700 group-hover/app:text-[#0b1f3a]"}`}>
                     <span className="-my-0.5 flex shrink-0 transition-transform duration-200 group-hover/app:-rotate-3 group-hover/app:scale-110">{appArt(id, artSize)}</span>
                     <span className="min-w-0 flex-1 truncate">{ta(`${id}.label`)}</span>
@@ -262,7 +270,7 @@ function DesktopNav({ role, onNavigate }: { role: Role | null; onNavigate?: () =
             return (
               <li key={x.key}>
                 <div className={`group/app relative flex items-center rounded-lg transition-colors duration-150 ${on ? "bg-[#e6f5f0]" : "hover:bg-[#eef7f4]"}`}>
-                  <Link prefetch={false} href={x.href} onClick={() => { setExpanded(isSettings ? "settings" : null); onNavigate?.(); }}
+                  <Link prefetch={false} href={x.href} {...warm(x.href)} onClick={() => { setExpanded(isSettings ? "settings" : null); onNavigate?.(); }}
                     className={`flex min-w-0 flex-1 items-center gap-2.5 ${rowTxt} pl-2 pr-2 ${on ? "font-semibold text-[#0b5e57]" : "text-slate-700 group-hover/app:text-[#0b1f3a]"}`}>
                     <span className="-my-0.5 flex shrink-0 transition-transform duration-200 group-hover/app:-rotate-3 group-hover/app:scale-110">{x.art}</span>
                     <span className="min-w-0 flex-1 truncate">{x.label}</span>
@@ -300,6 +308,7 @@ function DesktopNav({ role, onNavigate }: { role: Role | null; onNavigate?: () =
 
 // embedded (paso 6.3): el menú de una app dentro del acordeón de la computadora (sin encabezado)
 function NavList({ role, onNavigate, forApp, embedded = false }: { role: Role | null; onNavigate?: () => void; forApp?: AppId; embedded?: boolean }) {
+  const warm = useWarm();
   const t = useTranslations("shell");
   const tn = useTranslations("nav");
   const navName = useNavName();
@@ -369,7 +378,7 @@ function NavList({ role, onNavigate, forApp, embedded = false }: { role: Role | 
     return (
       <li key={`${item.label}-${item.href ?? item.roles?.join("")}`} className="group relative">
         {item.href ? (
-          <Link prefetch={false} href={item.href} onClick={onNavigate}
+          <Link prefetch={false} href={item.href} {...warm(item.href)} onClick={onNavigate}
             className={`${base} ${active ? activeCls : "text-slate-700 hover:bg-[#eef7f4] hover:text-[#0b1f3a] active:bg-[#dcf2ec]"}`}>
             {content}
           </Link>

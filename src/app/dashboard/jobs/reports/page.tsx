@@ -34,8 +34,8 @@ export default async function JobReportsPage({ searchParams }: { searchParams?: 
   if (tab === "team" || tab === "parts" || (tab === "pnl" && canPay)) {
     const data = await loadJobBasics(supabase, current.id);
     if (data.needsSql) return <JobsNeedSql />;
-    return <><TimeTabs tab={tab} canPay={canPay} canMoney={canMoney} /><div className="mx-auto max-w-[1400px]"><JobReports key={tab} hideTabs companyId={current.id} team={data.team} weekStartsOn={data.settings.week_starts_on} initialTab={tab}
-      companyName={current.name} preparedBy={data.team.find((m) => m.user_id === user.id)?.full_name ?? user.email ?? ""} /></div></>;
+    return <><TimeTabs tab={tab} canPay={canPay} canMoney={canMoney} /><JobReports key={tab} hideTabs companyId={current.id} team={data.team} weekStartsOn={data.settings.week_starts_on} initialTab={tab}
+      companyName={current.name} preparedBy={data.team.find((m) => m.user_id === user.id)?.full_name ?? user.email ?? ""} /></>;
   }
   const ctx = await financeContext();
   const [ov, minis] = await Promise.all([

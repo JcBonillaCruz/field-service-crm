@@ -56,7 +56,7 @@ export default function ReportsOverview({ ov, minis, canMoney, canPay }: { ov: O
   const tabFor = (p: CollectPeriod) => (p === "year" ? "year" : p === "quarter" ? "quarter" : p === "month" ? "month" : "week");
 
   return (
-    <div className="mx-auto max-w-[1400px] px-3 pb-24 pt-5 lg:px-6 lg:pb-10">
+    <div className="px-3 pb-24 pt-5 lg:px-6 lg:pb-10">
       <div className="mb-4">
         <h1 className="text-[20px] font-semibold tracking-tight text-[#0b1f3a]">{t("title")}</h1>
         <p className="text-[13px] text-slate-500">{t("intro")}</p>
@@ -64,50 +64,59 @@ export default function ReportsOverview({ ov, minis, canMoney, canPay }: { ov: O
 
       {canMoney && ov && P && (
         <>
-          <div className="grid gap-3 md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)]">
-            {/* Cobrado, con su filtro */}
-            <div className={`${card} flex items-center gap-4 p-4`}>
-              <ReportArt kind="revenue" size={48} />
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[12.5px] font-medium text-slate-500">{t("collected")}</span>
-                  <div className="w-36"><SelectMenu ariaLabel={t("collected")} value={per} onChange={(v) => setPer(v as CollectPeriod)} options={PERIODS.map((p) => ({ value: p, label: t(`per.${p}` as never) }))} /></div>
+          <div className="grid gap-3 md:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
+            {/* Cobrado: tarjeta alta, barras de las últimas 8 semanas a la izquierda y el dinero a la derecha */}
+            <div className={`${card} flex flex-col p-4`}>
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex items-center gap-2.5"><ReportArt kind="revenue" size={36} /><span className="text-[15px] font-semibold text-[#0b1f3a]">{t("collected")}</span></span>
+                <div className="w-40"><SelectMenu ariaLabel={t("collected")} value={per} onChange={(v) => setPer(v as CollectPeriod)} options={PERIODS.map((p) => ({ value: p, label: t(`per.${p}` as never) }))} /></div>
+              </div>
+              <div className="mt-4 flex flex-1 items-end gap-6">
+                <div className="min-w-0 flex-1">
+                  <div className="flex h-36 items-end gap-2 border-b border-slate-200 px-1" aria-hidden="true">
+                    {ov.weeks.map((w, i) => (
+                      <span key={w.from} title={usd(w.total)} className="flex-1 origin-bottom rounded-t-md animate-[bp-bar-up_0.9s_cubic-bezier(.2,.8,.2,1)_both]"
+                        style={{ height: `${Math.max(4, (w.total / maxW) * 100)}%`, background: i === 7 ? "#059669" : "#a7f3d0", animationDelay: `${i * 60}ms` }} />
+                    ))}
+                  </div>
+                  <div className="mt-1 flex gap-2 px-1 text-center text-[10.5px] text-slate-400">
+                    {ov.weeks.map((w) => <span key={w.from} className="flex-1 truncate">{new Date(`${w.from}T12:00:00Z`).toLocaleDateString(locale === "es" ? "es-US" : "en-US", { timeZone: "UTC", month: "short", day: "numeric" })}</span>)}
+                  </div>
+                  <p className="mt-1 text-[11px] text-slate-400">{t("last8")}</p>
                 </div>
-                <Link prefetch={false} href={`/dashboard/jobs/reports?tab=payments&p=${tabFor(per)}`} className="mt-1 block">
-                  <span className="text-[28px] font-bold leading-none tabular-nums text-[#047857]">{usd(P.total)}</span>
-                  <span className="ml-2 text-[12.5px] text-slate-500">{t("k.monthHint", { n: P.count })}</span>
+                <Link prefetch={false} href={`/dashboard/jobs/reports?tab=payments&p=${tabFor(per)}`} className="shrink-0 pb-6 text-right">
+                  <span className="block text-[12px] font-medium text-slate-500">{t(`per.${per}` as never)}</span>
+                  <span className="block text-[32px] font-bold leading-tight tabular-nums text-[#047857]">{usd(P.total)}</span>
+                  <span className="block text-[12.5px] text-slate-500">{t("k.monthHint", { n: P.count })}</span>
+                  <span className="mt-2 inline-block text-[12.5px] font-semibold text-[#0f766e]">{t("seeAll")} →</span>
                 </Link>
-                <div className="mt-2.5 flex h-8 items-end gap-1" aria-hidden="true">
-                  {ov.weeks.map((w, i) => (
-                    <span key={w.from} className="flex-1 origin-bottom rounded-t-[3px] animate-[bp-bar-up_0.9s_cubic-bezier(.2,.8,.2,1)_both]"
-                      style={{ height: `${Math.max(8, (w.total / maxW) * 100)}%`, background: i === 7 ? "#059669" : "#a7f3d0", animationDelay: `${i * 60}ms` }} />
-                  ))}
-                </div>
-                <p className="mt-1 text-[11px] text-slate-400">{t("last8")}</p>
               </div>
             </div>
-            <a href="#owing" className={`${card} flex items-center gap-4 p-4 transition-all hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(15,40,60,0.07)]`}>
-              <ReportArt kind="held" size={48} />
-              <span className="min-w-0">
-                <span className="block text-[12.5px] font-medium text-slate-500">{t("k.open")}</span>
-                <span className="block text-[26px] font-bold leading-tight tabular-nums text-[#c2410c]">{usd(ov.open.amount)}</span>
-                <span className="block text-[12px] text-slate-500">{t("k.invoices", { n: ov.open.count })}{ov.partialCount ? ` · ${t("partials", { n: ov.partialCount })}` : ""}</span>
-              </span>
-            </a>
-            <a href="#owing" className={`${card} flex items-center gap-4 p-4 transition-all hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(15,40,60,0.07)] ${ov.overdue.amount > 0 ? "border-rose-200 bg-[#fff8f8]" : ""}`}>
-              <ReportArt kind="value" size={48} />
-              <span className="min-w-0">
-                <span className="block text-[12.5px] font-medium text-slate-500">{t("k.overdue")}</span>
-                <span className={`block text-[26px] font-bold leading-tight tabular-nums ${ov.overdue.amount > 0 ? "text-rose-600" : "text-[#0b1f3a]"}`}>{usd(ov.overdue.amount)}</span>
-                <span className="block text-[12px] text-slate-500">{t("k.invoices", { n: ov.overdue.count })}</span>
-              </span>
-            </a>
+            {/* Por cobrar y vencido, una arriba de la otra */}
+            <div className="grid gap-3">
+              <a href="#owing" className={`${card} flex items-center gap-4 p-4 transition-all hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(15,40,60,0.07)]`}>
+                <ReportArt kind="held" size={48} />
+                <span className="min-w-0">
+                  <span className="block text-[12.5px] font-medium text-slate-500">{t("k.open")}</span>
+                  <span className="block text-[26px] font-bold leading-tight tabular-nums text-[#c2410c]">{usd(ov.open.amount)}</span>
+                  <span className="block text-[12px] text-slate-500">{t("k.invoices", { n: ov.open.count })}{ov.partialCount ? ` · ${t("partials", { n: ov.partialCount })}` : ""}</span>
+                </span>
+              </a>
+              <a href="#owing" className={`${card} flex items-center gap-4 p-4 transition-all hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(15,40,60,0.07)] ${ov.overdue.amount > 0 ? "border-rose-200 bg-[#fff8f8]" : ""}`}>
+                <ReportArt kind="value" size={48} />
+                <span className="min-w-0">
+                  <span className="block text-[12.5px] font-medium text-slate-500">{t("k.overdue")}</span>
+                  <span className={`block text-[26px] font-bold leading-tight tabular-nums ${ov.overdue.amount > 0 ? "text-rose-600" : "text-[#0b1f3a]"}`}>{usd(ov.overdue.amount)}</span>
+                  <span className="block text-[12px] text-slate-500">{t("k.invoices", { n: ov.overdue.count })}</span>
+                </span>
+              </a>
+            </div>
           </div>
 
           <div className="mt-3 grid gap-3 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
             <section className={`${card} overflow-hidden`}>
               <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
-                <h2 className="flex items-center gap-2 text-[15px] font-semibold text-[#0b1f3a]"><TabArt k="payments" />{t("recent")}</h2>
+                <h2 className="flex items-center gap-2 text-[15px] font-semibold text-[#0b1f3a]"><TabArt k="payments" size={28} />{t("recent")}</h2>
                 <Link href="/dashboard/jobs/reports?tab=payments" prefetch={false} className="text-[13px] font-semibold text-[#0f766e] hover:underline">{t("seeAll")} →</Link>
               </div>
               {ov.pending.length > 0 && (
@@ -197,7 +206,7 @@ export default function ReportsOverview({ ov, minis, canMoney, canPay }: { ov: O
           return (
             <Link key={k} href={TAB_HREF[k]} prefetch={false} className={`${card} group flex flex-col p-4 transition-all hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-[0_10px_28px_rgba(15,40,60,0.08)]`}>
               <span className="flex items-center gap-2.5">
-                <span className="flex h-9 w-9 items-center justify-center rounded-xl" style={{ background: `${TAB_COLOR[k]}14` }}><TabArt k={k} size={22} /></span>
+                <TabArt k={k} size={36} />
                 <span className="min-w-0 flex-1 truncate text-[14.5px] font-semibold text-[#0b1f3a]">{tt(k)}</span>
                 <span className="text-slate-300 transition-transform group-hover:translate-x-0.5">›</span>
               </span>
