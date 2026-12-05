@@ -234,7 +234,7 @@ export default function BookingPublic({ companySlug, form, company, logoUrl, pho
                           <button type="button" onClick={() => setTimeOpen(false)} className="mb-3 flex items-center gap-1.5 text-[14.5px] font-semibold" style={{ color: accent }}>
                             <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M12 5 7 10l5 5" /></svg>{t.changeDay}
                           </button>
-                          <p className="text-[17px] font-semibold capitalize text-[#0b1f3a]">{dayLong(day)}</p>
+                          <p className="text-[17px] font-semibold text-[#0b1f3a] first-letter:uppercase">{dayLong(day)}</p>
                           <p className="mb-3 mt-0.5 text-[14.5px] text-slate-500">{t.pickTime}</p>
                           <div className="grid gap-2.5">
                             {(days.find((d) => d.day === day)?.slots ?? []).map((s) => {
@@ -378,7 +378,8 @@ function MonthCalendar({ days, today, value, accent, lang, onPick }: {
   const [ym, setYm] = useState((value || days[0]?.day || today).slice(0, 7));
   const [y, m] = ym.split("-").map(Number);
   const tag = lang === "es" ? "es-US" : "en-US";
-  const title = new Date(Date.UTC(y, m - 1, 15)).toLocaleDateString(tag, { month: "long", year: "numeric", timeZone: "UTC" });
+  const raw = new Date(Date.UTC(y, m - 1, 15)).toLocaleDateString(tag, { month: "long", year: "numeric", timeZone: "UTC" });
+  const title = raw.charAt(0).toUpperCase() + raw.slice(1);
   const heads = Array.from({ length: 7 }, (_, i) => new Date(Date.UTC(2026, 1, 1 + i)).toLocaleDateString(tag, { weekday: "narrow", timeZone: "UTC" })); // 1 feb 2026 = domingo
   const lead = new Date(Date.UTC(y, m - 1, 1)).getUTCDay();
   const count = new Date(Date.UTC(y, m, 0)).getUTCDate();
@@ -389,7 +390,7 @@ function MonthCalendar({ days, today, value, accent, lang, onPick }: {
     <div className="rounded-2xl border border-slate-200 p-3 sm:p-4">
       <div className="mb-2 flex items-center justify-between">
         <button type="button" onClick={() => shift(-1)} disabled={ym <= first} aria-label={prevL} className={arrow}><svg viewBox="0 0 20 20" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M12 5 7 10l5 5" /></svg></button>
-        <p className="text-[16.5px] font-bold capitalize text-[#0b1f3a]">{title}</p>
+        <p className="text-[16.5px] font-bold text-[#0b1f3a]">{title}</p>
         <button type="button" onClick={() => shift(1)} disabled={ym >= last} aria-label={nextL} className={arrow}><svg viewBox="0 0 20 20" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="m8 5 5 5-5 5" /></svg></button>
       </div>
       <div className="grid grid-cols-7 gap-1 text-center">
