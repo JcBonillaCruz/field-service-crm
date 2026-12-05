@@ -25,7 +25,8 @@ import { OFF_COLOR, OFF_KINDS, OffKind, TimeOff, lastDay, overlaps } from "@/lib
 // Abre al instante: todo lo que necesita ya viene cargado con el calendario.
 // =====================================================================
 export type NewTab = "job" | "quote" | "off";
-export type NewSlot = { day: Date; startMin: number; endMin: number; techId: string | null; dragged: boolean; unscheduled?: boolean };
+export type NewSlot = { day: Date; startMin: number; endMin: number; techId: string | null; dragged: boolean; unscheduled?: boolean;
+  extra?: { customer?: string; lead?: string; title?: string; description?: string; site?: string } }; // Paso 9.3b: trabajo desde un lead
 
 const TIMES = Array.from({ length: 96 }, (_, i) => i * 15);
 
@@ -61,7 +62,7 @@ export default function NewItemModal({
 
   const s = atMinute(slot.day, slot.startMin), e = atMinute(slot.day, slot.endMin);
   const techName = slot.techId ? team.find((m) => m.user_id === slot.techId)?.full_name ?? null : null;
-  const jobDefaults = useMemo(() => ({ start: s.toISOString(), end: e.toISOString(), tech: slot.techId ?? undefined, unscheduled: slot.unscheduled }),
+  const jobDefaults = useMemo(() => ({ start: s.toISOString(), end: e.toISOString(), tech: slot.techId ?? undefined, unscheduled: slot.unscheduled, ...(slot.extra ?? {}) }),
     [slot]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const TABS: { id: NewTab; label: string }[] = editOff ? [{ id: "off", label: t("tabOff") }] : [

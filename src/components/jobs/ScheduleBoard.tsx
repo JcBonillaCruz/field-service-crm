@@ -80,6 +80,7 @@ export default function ScheduleBoard({ companyId, settings, types, team, canSee
   // Paso 9.3: leads con la hora que pidió el cliente (bloque tentativo; no ocupa al técnico)
   const [leads, setLeads] = useState<Lead[]>([]);
   const [leadOpen, setLeadOpen] = useState<Lead | null>(null);
+  const [leadGlow, setLeadGlow] = useState<string | null>(null);
   const leadParam = useRef(sp.get("lead"));
   const [offReady, setOffReady] = useState(true);
   const [ask, setAsk] = useState<{ v: CalVisit; start: Date } | null>(null);
@@ -158,7 +159,8 @@ export default function ScheduleBoard({ companyId, settings, types, team, canSee
     setOffReady(!off.error);
     const ls = lds.error ? [] : ((lds.data ?? []) as Lead[]);
     setLeads(ls);
-    if (leadParam.current) { const hit = ls.find((l) => l.id === leadParam.current); if (hit) setLeadOpen(hit); leadParam.current = null; }
+    // "Ver en calendario": el lead se resalta unos segundos (sin abrir la ventana, para seguir trabajando en la agenda)
+    if (leadParam.current) { const hit = ls.find((l) => l.id === leadParam.current); if (hit) { setLeadGlow(hit.id); setTimeout(() => setLeadGlow((g) => (g === hit.id ? null : g)), 6000); } leadParam.current = null; }
     setLoading(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [companyId, rangeKey, flash]);
@@ -625,7 +627,7 @@ export default function ScheduleBoard({ companyId, settings, types, team, canSee
           ) : (
             <TimeGrid cols={cols} visits={shown} visStart={visStart} visEnd={visEnd} workStart={workStart} workEnd={workEnd} slot={slot}
               preview={preview} handlers={handlers} apiRef={apiRef} now={now} dispatch={false} scrollTo={scrollTo} offs={offs} team={team} onOff={openOff}
-              leads={leads} onLead={setLeadOpen} />
+              leads={leads} onLead={setLeadOpen} leadGlow={leadGlow} />
           )}
           {!loading && visits.length === 0 && view !== "month" && view !== "map" && (
             <div className="pointer-events-none absolute left-1/2 top-24 -translate-x-1/2 rounded-full bg-white/90 px-4 py-2 text-[13px] text-slate-500 shadow-sm ring-1 ring-slate-200">

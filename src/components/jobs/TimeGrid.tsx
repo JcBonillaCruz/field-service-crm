@@ -31,11 +31,11 @@ function layout(items: { v: CalVisit; s: number; e: number; start: Date; end: Da
   return out;
 }
 
-export default function TimeGrid({ cols, visits, visStart, visEnd, workStart, workEnd, slot, preview, handlers, apiRef, now, dispatch, scrollTo, offs = [], team = [], onOff, leads = [], onLead }: {
+export default function TimeGrid({ cols, visits, visStart, visEnd, workStart, workEnd, slot, preview, handlers, apiRef, now, dispatch, scrollTo, offs = [], team = [], onOff, leads = [], onLead, leadGlow }: {
   cols: Col[]; visits: CalVisit[]; visStart: number; visEnd: number; workStart: number; workEnd: number; slot: number;
   preview: Preview; handlers: Handlers; apiRef: React.MutableRefObject<GridApi | null>; now: Date; dispatch: boolean; scrollTo: number;
   offs?: TimeOff[]; team?: TeamMember[]; onOff?: (o: TimeOff) => void; // Paso 6.5: quién está de descanso
-  leads?: Lead[]; onLead?: (l: Lead) => void; // Paso 9.3: leads (bloque tentativo con borde punteado)
+  leads?: Lead[]; onLead?: (l: Lead) => void; leadGlow?: string | null; // Paso 9.3: leads (bloque tentativo con borde punteado)
 }) {
   const t = useTranslations("sched");
   const { hour: fmtHour, time: fmtTime } = useJobsTx();
@@ -150,7 +150,8 @@ export default function TimeGrid({ cols, visits, visStart, visEnd, workStart, wo
                   const s0 = Math.max(visStart, minutesOf(st)), e0 = Math.min(visEnd, sameDay(en, c.day) ? minutesOf(en) || 24 * 60 : 24 * 60);
                   return (
                     <button key={`lead-${l.id}`} type="button" onPointerDown={(e) => e.stopPropagation()} onClick={() => onLead?.(l)} title={l.name}
-                      className="absolute right-[3px] z-[5] flex w-[46%] min-w-[4.5rem] flex-col overflow-hidden rounded-[10px] border-2 border-dashed border-[#93c5fd] bg-[#eff6ff]/90 px-1.5 py-1 text-left transition-all hover:z-30 hover:w-[92%] hover:shadow-md"
+                      ref={(el) => { if (el && leadGlow === l.id) el.scrollIntoView({ block: "center", inline: "center", behavior: "smooth" }); }}
+                      className={`absolute right-[3px] flex ${leadGlow === l.id ? "z-30 w-[92%] ring-4 ring-[#2563eb]/30 animate-pulse" : "z-[5] w-[46%]"} min-w-[4.5rem] flex-col overflow-hidden rounded-[10px] border-2 border-dashed border-[#93c5fd] bg-[#eff6ff]/90 px-1.5 py-1 text-left transition-all hover:z-30 hover:w-[92%] hover:shadow-md`}
                       style={{ top: (s0 - visStart) * PX + 2, height: Math.max(26, (e0 - s0) * PX - 4) }}>
                       <span className="truncate text-[11px] font-bold uppercase tracking-wide text-[#1d4ed8]">{t("leadTag")}</span>
                       <span className="truncate text-[12px] font-semibold text-[#0b1f3a]">{l.name}</span>

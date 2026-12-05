@@ -14,29 +14,80 @@ import { LEAD_PHOTO_BUCKET, Lead, leadAddress } from "@/lib/booking";
 // =====================================================================
 
 export function LeadArt({ size = 40 }: { size?: number }) {
-  // Persona nueva con un "+" : se ve limpio en cualquier tamaño (sin colores anaranjados)
+  // Tarjeta de contacto nueva con un destello: "llegó alguien nuevo"
   return (
-    <svg viewBox="0 0 48 48" width={size} height={size} aria-hidden className="shrink-0 transition-transform duration-300 group-hover:scale-105">
+    <svg viewBox="0 0 48 48" width={size} height={size} aria-hidden className="shrink-0 transition-transform duration-300 group-hover:-rotate-3 group-hover:scale-105">
       <defs>
-        <linearGradient id="lead-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#e9f7f4" /><stop offset="1" stopColor="#d5efe8" /></linearGradient>
-        <linearGradient id="lead-fg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#14a39a" /><stop offset="1" stopColor="#0f766e" /></linearGradient>
+        <linearGradient id="la-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#f0fbf8" /><stop offset="1" stopColor="#d6f1ea" /></linearGradient>
+        <linearGradient id="la-av" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#2dd4bf" /><stop offset="1" stopColor="#0f766e" /></linearGradient>
+        <linearGradient id="la-st" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#60a5fa" /><stop offset="1" stopColor="#2563eb" /></linearGradient>
       </defs>
-      <rect x="3" y="3" width="42" height="42" rx="13" fill="url(#lead-bg)" />
-      <circle cx="21" cy="19" r="6.2" fill="url(#lead-fg)" />
-      <path d="M10.5 36.5c1.4-5.6 5.6-8.8 10.5-8.8s9.1 3.2 10.5 8.8" fill="url(#lead-fg)" />
-      <circle cx="34" cy="16" r="6.5" fill="#fff" />
-      <circle cx="34" cy="16" r="5.2" fill="#0f766e" />
-      <path d="M34 13.4v5.2M31.4 16h5.2" stroke="#fff" strokeWidth="1.7" strokeLinecap="round" />
+      <rect x="2.5" y="2.5" width="43" height="43" rx="13" fill="url(#la-bg)" stroke="#c5ebe1" />
+      <rect x="9" y="13" width="26" height="22" rx="4.5" fill="#fff" stroke="#b9e3d8" strokeWidth="1.2" />
+      <circle cx="16.5" cy="21.5" r="3.6" fill="url(#la-av)" />
+      <path d="M11.8 30.5c.8-2.6 2.6-4 4.7-4s3.9 1.4 4.7 4" fill="url(#la-av)" />
+      <rect x="23.5" y="19.5" width="8" height="2.2" rx="1.1" fill="#99d9cb" />
+      <rect x="23.5" y="24" width="6" height="2.2" rx="1.1" fill="#cdeee6" />
+      <circle cx="35.5" cy="13" r="6.3" fill="url(#la-st)" stroke="#fff" strokeWidth="1.6" />
+      <path d="M35.5 9.9l.85 2.25 2.25.85-2.25.85-.85 2.25-.85-2.25-2.25-.85 2.25-.85z" fill="#fff" />
     </svg>
   );
 }
 
-const SRC_COLOR: Record<string, string> = { google: "#2563eb", facebook: "#1d4ed8", instagram: "#c026d3", web: "#0f766e", nextdoor: "#16a34a", whatsapp: "#15803d", qr: "#4f46e5", other: "#64748b" };
+// Íconos de acción (dos tonos, mismo estilo que los de la app)
+export function ActionIcon({ kind }: { kind: "call" | "text" | "calendar" }) {
+  const g = kind === "call" ? ["#34d399", "#059669"] : kind === "text" ? ["#60a5fa", "#2563eb"] : ["#a5b4fc", "#6366f1"];
+  const id = `ai-${kind}`;
+  return (
+    <svg viewBox="0 0 28 28" className="h-7 w-7 shrink-0 transition-transform duration-200 group-hover:scale-110" aria-hidden>
+      <defs><linearGradient id={id} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor={g[0]} /><stop offset="1" stopColor={g[1]} /></linearGradient></defs>
+      <rect width="28" height="28" rx="8.5" fill={`url(#${id})`} />
+      {kind === "call" && <path d="M10.2 7.5h2.3l1.2 3.1-1.5 1.1a8.6 8.6 0 0 0 4.1 4.1l1.1-1.5 3.1 1.2v2.3c0 .8-.6 1.4-1.4 1.4-6.1-.2-10.2-4.3-10.3-10.3 0-.8.6-1.4 1.4-1.4z" fill="#fff" />}
+      {kind === "text" && (<>
+        <path d="M7.5 9.2c0-1 .8-1.7 1.7-1.7h9.6c1 0 1.7.8 1.7 1.7v6.6c0 1-.8 1.7-1.7 1.7h-5.6l-3.6 3v-3h-.4c-1 0-1.7-.8-1.7-1.7z" fill="#fff" />
+        <circle cx="11" cy="12.5" r="1.1" fill={g[1]} /><circle cx="14" cy="12.5" r="1.1" fill={g[1]} /><circle cx="17" cy="12.5" r="1.1" fill={g[1]} />
+      </>)}
+      {kind === "calendar" && (<>
+        <rect x="7.5" y="8.5" width="13" height="12" rx="2.2" fill="#fff" />
+        <path d="M7.5 12.2h13" stroke={g[1]} strokeWidth="1.4" />
+        <path d="M11 7v3M17 7v3" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" />
+        <rect x="10.4" y="14.4" width="2.6" height="2.4" rx=".6" fill={g[1]} /><rect x="14.6" y="14.4" width="2.6" height="2.4" rx=".6" fill="#c7d2fe" />
+      </>)}
+    </svg>
+  );
+}
+
+// Origen del lead: el ícono de cada plataforma + su nombre (sin "pastilla" de fondo)
+export function SourceLogo({ source, size = 16 }: { source: string; size?: number }) {
+  const p = { width: size, height: size, viewBox: "0 0 24 24", "aria-hidden": true, className: "shrink-0" } as const;
+  switch (source) {
+    case "google": return (
+      <svg {...p}><path fill="#4285F4" d="M22.6 12.2c0-.8-.1-1.5-.2-2.2H12v4.2h5.9a5 5 0 0 1-2.2 3.3v2.7h3.6c2.1-1.9 3.3-4.8 3.3-8z" />
+        <path fill="#34A853" d="M12 23c3 0 5.5-1 7.3-2.7l-3.6-2.7c-1 .7-2.2 1.1-3.7 1.1-2.9 0-5.3-1.9-6.2-4.5H2.1v2.8A11 11 0 0 0 12 23z" />
+        <path fill="#FBBC05" d="M5.8 14.2a6.6 6.6 0 0 1 0-4.3V7.1H2.1a11 11 0 0 0 0 9.9z" />
+        <path fill="#EA4335" d="M12 5.4c1.6 0 3.1.6 4.2 1.7l3.2-3.2A11 11 0 0 0 2.1 7.1l3.7 2.8C6.7 7.3 9.1 5.4 12 5.4z" /></svg>);
+    case "facebook": return (
+      <svg {...p}><circle cx="12" cy="12" r="11" fill="#1877F2" /><path fill="#fff" d="M13.3 20.9v-6.6h2.2l.4-2.6h-2.6V10c0-.7.4-1.4 1.5-1.4h1.2V6.4s-1-.2-2-.2c-2.1 0-3.4 1.2-3.4 3.5v2H8.3v2.6h2.3v6.6z" /></svg>);
+    case "instagram": return (
+      <svg {...p}><defs><linearGradient id="ig-g" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stopColor="#FEDA75" /><stop offset=".35" stopColor="#FA7E1E" /><stop offset=".6" stopColor="#D62976" /><stop offset="1" stopColor="#4F5BD5" /></linearGradient></defs>
+        <rect x="1.5" y="1.5" width="21" height="21" rx="6" fill="url(#ig-g)" /><rect x="6" y="6" width="12" height="12" rx="3.6" fill="none" stroke="#fff" strokeWidth="1.8" /><circle cx="12" cy="12" r="2.9" fill="none" stroke="#fff" strokeWidth="1.8" /><circle cx="16.4" cy="7.6" r="1" fill="#fff" /></svg>);
+    case "whatsapp": return (
+      <svg {...p}><path fill="#25D366" d="M12 1.5A10.4 10.4 0 0 0 3 17.2L1.6 22.4l5.3-1.4A10.4 10.4 0 1 0 12 1.5z" />
+        <path fill="#fff" d="M9.1 7.2c-.2-.5-.4-.5-.6-.5h-.5a1 1 0 0 0-.7.3c-.3.3-.9.9-.9 2.2s.9 2.5 1 2.7c.1.2 1.8 2.8 4.4 3.8 2.2.9 2.6.7 3.1.6.5 0 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2l-.5-.3-1.6-.8c-.2-.1-.4-.1-.5.1l-.8.9c-.1.2-.3.2-.5.1a6.5 6.5 0 0 1-3.2-2.8c-.2-.4.2-.4.6-1.3l.1-.4-.8-2.2z" /></svg>);
+    case "nextdoor": return (
+      <svg {...p}><circle cx="12" cy="12" r="11" fill="#8ED500" /><path fill="#fff" d="M12 6.2 6.3 11h1.6v6.6h3v-4h2.2v4h3V11h1.6z" /></svg>);
+    case "qr": return (
+      <svg {...p}><rect x="1.5" y="1.5" width="21" height="21" rx="5" fill="#eef2ff" /><path fill="#4f46e5" d="M5.5 5.5h5v5h-5zm1.5 1.5v2h2V7zm6.5-1.5h5v5h-5zm1.5 1.5v2h2V7zM5.5 13.5h5v5h-5zm1.5 1.5v2h2v-2zm6.5-1.5h2v2h-2zm3 0h2v2h-2zm-3 3h2v2h-2zm3 0h2v2h-2z" /></svg>);
+    case "web": return (
+      <svg {...p}><circle cx="12" cy="12" r="10.5" fill="#e9f7f4" /><circle cx="12" cy="12" r="7" fill="none" stroke="#0f766e" strokeWidth="1.6" /><path d="M5 12h14M12 5c2 1.9 2.8 4.3 2.8 7s-.8 5.1-2.8 7c-2-1.9-2.8-4.3-2.8-7S10 6.9 12 5z" fill="none" stroke="#0f766e" strokeWidth="1.4" /></svg>);
+    default: return (
+      <svg {...p}><circle cx="12" cy="12" r="10.5" fill="#f1f5f9" /><path d="M10.3 13.7a3 3 0 0 0 4.2 0l2.3-2.3a3 3 0 0 0-4.2-4.2l-.7.7M13.7 10.3a3 3 0 0 0-4.2 0l-2.3 2.3a3 3 0 0 0 4.2 4.2l.7-.7" fill="none" stroke="#64748b" strokeWidth="1.7" strokeLinecap="round" /></svg>);
+  }
+}
 export function SourceBadge({ source }: { source: string }) {
   const t = useTranslations("booking");
-  const c = SRC_COLOR[source] ?? SRC_COLOR.other;
-  return <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[12px] font-semibold" style={{ background: `${c}14`, color: c }}>
-    <span className="h-1.5 w-1.5 rounded-full" style={{ background: c }} />{t.has(`src.${source}` as never) ? t(`src.${source}` as never) : source}</span>;
+  return <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-[12.5px] font-medium text-slate-600">
+    <SourceLogo source={source} />{t.has(`src.${source}` as never) ? t(`src.${source}` as never) : source}</span>;
 }
 
 // "hace 12 min" / "hace 3 h" / "hace 2 días"
@@ -130,6 +181,12 @@ export default function LeadPanel({ lead, onClose, onChanged, alert, more = 0, o
     setBusy(kind); setErr("");
     const r = await convert(lead, kind);
     if (r.error || !r.href) { setBusy(""); setErr(r.error ?? t("eConvert")); return; }
+    // Trabajo: se abre en la ventana emergente de "Nuevo trabajo" (como en la Agenda) si está lista; si no, la página
+    const w = window as unknown as { __bpNewJob?: (q: URLSearchParams) => Promise<boolean> };
+    if (kind === "job" && w.__bpNewJob) {
+      const ok = await w.__bpNewJob(new URL(r.href, window.location.origin).searchParams);
+      if (ok) { setBusy(""); onClose(); return; }
+    }
     go(r.href);
   }
   // Primero se cierra la ventana y después se navega (si no, la ventana regresa la dirección y no pasa nada)
@@ -161,6 +218,7 @@ export default function LeadPanel({ lead, onClose, onChanged, alert, more = 0, o
   const Row = ({ k, children }: { k: string; children: React.ReactNode }) => (
     <div className="grid grid-cols-[6.5rem_1fr] gap-3 py-2 text-[14px]"><span className="text-slate-500">{k}</span><span className="min-w-0 break-words text-[#0b1f3a]">{children}</span></div>
   );
+  const act = "group flex h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-2 text-[13.5px] font-semibold text-[#0b1f3a] shadow-[0_1px_2px_rgba(15,40,60,0.04)] transition-all hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md";
   const pri = "flex h-10 items-center justify-center gap-2 rounded-xl px-3 text-[14px] font-semibold transition-colors disabled:opacity-60";
 
   return (
@@ -234,12 +292,12 @@ export default function LeadPanel({ lead, onClose, onChanged, alert, more = 0, o
               <button type="button" onClick={() => doConvert("quote")} disabled={Boolean(busy)} className={`${pri} border border-[#0f766e] text-[#0f766e] hover:bg-[#f3fbf8]`}>{busy === "quote" ? tc("loading") : t("toQuote")}</button>
             </div>
             <div className="mt-2 grid grid-cols-3 gap-2">
-              {digits ? <a href={`tel:${digits.length === 10 ? `+1${digits}` : `+${digits}`}`} onClick={() => { if (lead.status === "new") contacted(); }} className={`${pri} bg-[#eff6ff] text-[#1d4ed8] hover:bg-[#dbeafe]`}>
-                <svg viewBox="0 0 20 20" className="h-4 w-4" fill="currentColor"><path d="M3.6 2.5h3l1.4 3.6-1.9 1.3a10 10 0 0 0 4.5 4.5l1.3-1.9 3.6 1.4v3c0 .9-.7 1.6-1.6 1.6C8 16 4 12 3.9 4.1c0-.9.7-1.6 1.6-1.6z" /></svg>{t("call")}</a> : <span />}
-              {digits ? <a href={`sms:${digits.length === 10 ? `+1${digits}` : `+${digits}`}?&body=${encodeURIComponent(smsBody)}`} onClick={() => { if (lead.status === "new") contacted(); }} className={`${pri} bg-[#eff6ff] text-[#1d4ed8] hover:bg-[#dbeafe]`}>
-                <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"><path d="M3.5 4.5h13v9h-7l-3.5 3v-3H3.5z" /><path d="M7 9h.01M10 9h.01M13 9h.01" strokeLinecap="round" strokeWidth="2.2" /></svg>{t("text")}</a> : <span />}
-              {lead.preferred_start ? <button type="button" onClick={() => go(calendarHref(lead))} className={`${pri} bg-slate-100 text-slate-700 hover:bg-slate-200`}>
-                <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><rect x="3" y="4.5" width="14" height="12" rx="2" /><path d="M3 8.5h14M7 2.5v3M13 2.5v3" /></svg>{t("calShort")}</button> : <span />}
+              {digits ? <a href={`tel:${digits.length === 10 ? `+1${digits}` : `+${digits}`}`} onClick={() => { if (lead.status === "new") contacted(); }} className={act}>
+                <ActionIcon kind="call" />{t("call")}</a> : <span />}
+              {digits ? <a href={`sms:${digits.length === 10 ? `+1${digits}` : `+${digits}`}?&body=${encodeURIComponent(smsBody)}`} onClick={() => { if (lead.status === "new") contacted(); }} className={act}>
+                <ActionIcon kind="text" />{t("text")}</a> : <span />}
+              {lead.preferred_start ? <button type="button" onClick={() => go(calendarHref(lead))} className={act}>
+                <ActionIcon kind="calendar" />{t("calShort")}</button> : <span />}
             </div>
             <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13.5px] font-semibold">
               {lead.status === "new" && <button type="button" onClick={contacted} disabled={Boolean(busy)} className="text-[#1d4ed8] hover:underline">{t("markContacted")}</button>}

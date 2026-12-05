@@ -74,6 +74,26 @@ export default function NewJobHost({ companyId, canQuote }: { companyId: string;
 
   const close = useCallback(() => { setSlot(null); fetchData(); }, [fetchData]);
 
+  // Paso 9.3b: "Crear trabajo" desde un lead abre esta misma ventana con cliente, lugar, servicio y hora ya puestos
+  useEffect(() => {
+    const w = window as unknown as { __bpNewJob?: (q: URLSearchParams) => Promise<boolean> };
+    w.__bpNewJob = async (q) => {
+      const d = dataRef.current;
+      if (!d) return false;
+      const customers = await loadCustomerOptions(createClient(), companyId).catch(() => d.customers);
+      const fresh = { ...d, customers };
+      dataRef.current = fresh; setData(fresh);
+      const st = q.get("start") ? new Date(q.get("start")!) : null, en = q.get("end") ? new Date(q.get("end")!) : null;
+      const base = Math.max(timeToMin(d.settings.day_start), 8 * 60);
+      const sMin = st ? st.getHours() * 60 + st.getMinutes() : base;
+      const eMin = en ? en.getHours() * 60 + en.getMinutes() || 24 * 60 - 15 : Math.min(24 * 60 - 15, base + d.settings.default_duration_min);
+      setSlot({ day: dayStart(st ?? new Date()), startMin: sMin, endMin: Math.max(eMin, sMin + 15), techId: null, dragged: false, unscheduled: !st,
+        extra: { customer: q.get("customer") ?? undefined, lead: q.get("lead") ?? undefined, title: q.get("title") ?? undefined, description: q.get("description") ?? undefined, site: q.get("site") ?? undefined } });
+      return true;
+    };
+    return () => { delete w.__bpNewJob; };
+  }, [companyId]);
+
   return (
     <>
       {slot && data && (
