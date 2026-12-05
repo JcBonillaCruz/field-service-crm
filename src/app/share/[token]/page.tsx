@@ -6,6 +6,10 @@ import { docByToken, docUrl, pushToCompany } from "@/lib/push";
 import ShareActions from "@/components/sales/ShareActions";
 import { shareLang } from "@/lib/sales-mail";
 import { docDate, docTx } from "@/lib/doc-lang";
+import PayNow from "@/components/sales/PayNow";
+import { admin } from "@/lib/push";
+import { stripeReady } from "@/lib/stripe";
+import { getSession as stripeSession, recordSession } from "@/lib/stripe-sync";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Your document · Su documento", robots: { index: false, follow: false } };
@@ -18,9 +22,20 @@ type Payload = {
 
 // Enlace público para el cliente (no necesita cuenta).
 // Paso 6.2d: sale en el idioma del cliente (Customer Language); él puede cambiarlo con un toque (?lang=es / ?lang=en).
-export default async function SharePage({ params, searchParams }: { params: { token: string }; searchParams?: { lang?: string } }) {
+export default async function SharePage({ params, searchParams }: { params: { token: string }; searchParams?: { lang?: string; paid?: string } }) {
   const supabase = createClient();
   const before = await docByToken(params.token);
+  // Paso 10.2: pagos en línea. Al regresar de Stripe (?paid=cs_…) se registra el pago aquí mismo si el aviso de Stripe aún no llega.
+  const sdb = stripeReady() && before?.kind === "invoice" ? admin() : null;
+  const acct = sdb && before ? (await sdb.from("stripe_accounts").select("account_id, charges_enabled, allow_partial").eq("company_id", before.company_id).maybeSingle()).data : null;
+  let paidState: "paid" | "processing" | null = null;
+  if (sdb && acct && before && searchParams?.paid?.startsWith("cs_")) {
+    const cs = await stripeSession(searchParams.paid.slice(0, 200), acct.account_id).catch(() => null);
+    if (cs && cs.metadata?.doc_id === before.id) {
+      const r = await recordSession(sdb, cs, acct.account_id).catch(() => null);
+      paidState = r === "paid" || cs.payment_status === "paid" ? "paid" : "processing";
+    }
+  }
   const { data } = await supabase.rpc("public_sales_doc", { tok: params.token });
   // Primera vez que el cliente abre el enlace: te suena el teléfono
   if (before && !before.viewed_at) {
@@ -46,6 +61,9 @@ export default async function SharePage({ params, searchParams }: { params: { to
   const canRespond = doc.kind === "quote" && prefs.quote_settings.allow_customer_respond !== false && ["draft", "sent", "viewed"].includes(doc.status) && status.key !== "expired";
   const company = p.company?.name ?? "";
   // Paso 7.7: si con esta factura se mandó el reporte de servicio, el cliente lo abre desde aquí
+  const due = doc.kind === "invoice" ? balanceOf(doc) : 0;
+  const canPay = Boolean(acct?.charges_enabled) && doc.kind === "invoice" && doc.status !== "void" && due > 0 && !paidState;
+  const es = lang === "es";
   const reportTok = doc.kind === "invoice" ? ((await supabase.rpc("public_report_of_doc", { tok: params.token })).data as string | null) : null;
   return (
     <main lang={lang} className="min-h-screen bg-[#eef1f4] print:bg-white">
@@ -72,6 +90,30 @@ export default async function SharePage({ params, searchParams }: { params: { to
           </div>
         </div>
       </div>
+      {paidState && (
+        <div className="mx-auto mt-5 max-w-[860px] px-4 print:hidden">
+          <div className={`flex items-start gap-3 rounded-2xl border bg-white p-4 ${paidState === "paid" ? "border-[#bfe7de]" : "border-amber-200"}`}>
+            <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${paidState === "paid" ? "bg-[#e7f6ee] text-[#16a34a]" : "bg-amber-50 text-amber-600"}`}>
+              <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paidState === "paid" ? <path d="m5 12.5 4.5 4.5L19 7.5" /> : <path d="M12 7v5l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z" />}</svg>
+            </span>
+            <div>
+              <p className="text-[15px] font-semibold text-[#0b1f3a]">{paidState === "paid" ? (es ? "¡Gracias! Recibimos su pago." : "Thank you! Your payment was received.") : (es ? "Su pago con banco está en proceso." : "Your bank payment is in process.")}</p>
+              <p className="mt-0.5 text-[13.5px] text-slate-500">{paidState === "paid" ? (es ? `${company} ya fue avisado y el pago quedó registrado en su factura.` : `${company} has been notified and the payment is recorded on your invoice.`) : (es ? "Los bancos tardan unos 4 días hábiles en confirmarlo. No tiene que hacer nada más." : "Banks take about 4 business days to confirm it. You don't need to do anything else.")}</p>
+            </div>
+          </div>
+        </div>
+      )}
+      {canPay && (
+        <div className="mx-auto mt-5 max-w-[860px] px-4 print:hidden">
+          <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="text-[12.5px] text-slate-500">{es ? "Saldo a pagar" : "Balance due"}</p>
+              <p className="text-[22px] font-semibold tabular-nums text-[#0b1f3a]">{money(due)}</p>
+            </div>
+            <div className="sm:w-[300px]"><PayNow token={params.token} balance={due} partial={Boolean(acct?.allow_partial)} lang={lang} big /></div>
+          </div>
+        </div>
+      )}
       <div className="px-2 py-6 sm:px-6 print:p-0">
         <DocPaper doc={doc} lines={p.lines ?? []} prefs={prefs} companyName={company} status={status} lang={lang} />
       </div>

@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { pdfOf } from "@/lib/sales";
+import { balanceOf, pdfOf } from "@/lib/sales";
 import { loadDoc } from "@/lib/sales-server";
 import { buildSalesPdf, pdfFileName } from "@/lib/sales-pdf";
 import { emailHtml, ensureToken, loadPhotos, pdfInputFrom } from "@/lib/sales-mail";
@@ -60,7 +60,14 @@ export async function sendSalesDoc(i: SendInput): Promise<SendResult> {
   if (extra.reduce((a, x) => a + x.content.length, 0) > 4_700_000) return { ok: false, status: 413, error: "The service report is too large to email. Remove some photos from the job and try again." };
   extra.forEach((x) => attachments.push({ filename: `${String(x.filename || "service-report").replace(/[^A-Za-z0-9._-]+/g, "-").replace(/\.pdf$/i, "").slice(0, 80)}.pdf`, content: x.content }));
   const accent = pdfOf(d.prefs.pdf_settings).accent === "#2f3437" ? "#0f766e" : pdfOf(d.prefs.pdf_settings).accent;
-  const html = emailHtml({ body: i.body, link, pixel: `${i.origin}/api/track/${token}.gif`, doc: d.doc, companyName: d.companyName, logoUrl: d.prefs.logo_url, accent, whiteLabel: d.prefs.white_label, lang });
+  // Paso 10.2: botón "Pagar ahora" si la empresa ya cobra en línea y la factura tiene saldo
+  let payLink: string | null = null;
+  if (d.doc.kind === "invoice" && balanceOf(d.doc) > 0 && process.env.STRIPE_SECRET_KEY) {
+    const { admin } = await import("@/lib/push");
+    const acct = (await admin()?.from("stripe_accounts").select("charges_enabled").eq("company_id", companyId).maybeSingle())?.data;
+    if (acct?.charges_enabled) payLink = link;
+  }
+  const html = emailHtml({ body: i.body, link, pixel: `${i.origin}/api/track/${token}.gif`, doc: d.doc, companyName: d.companyName, logoUrl: d.prefs.logo_url, accent, whiteLabel: d.prefs.white_label, lang, payLink });
   // Sale con el nombre de la COMPAÑÍA (el cliente reconoce el negocio, no a una persona), desde la dirección de BrightPro
   const senderName = (d.companyName || "BrightPro").replace(/[<>"]/g, "");
 

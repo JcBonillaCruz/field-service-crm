@@ -160,9 +160,10 @@ export function docEmailBody(lang: DocLang, v: MailVars) {
 }
 
 // Texto corto para mandarlo por SMS o WhatsApp
-export function docTextMessage(lang: DocLang, v: { kind: Kind; number: string; customer: string; amount: string; company: string; url: string }) {
-  if (lang === "es") return `Hola ${v.customer}, aquí está su ${v.kind === "quote" ? "cotización" : "factura"} ${v.number} por ${v.amount}${v.company ? ` de ${v.company}` : ""}. Puede verla aquí: ${v.url}`;
-  return `Hi ${v.customer}, here is your ${v.kind} ${v.number} for ${v.amount}${v.company ? ` from ${v.company}` : ""}. You can view it here: ${v.url}`;
+export function docTextMessage(lang: DocLang, v: { kind: Kind; number: string; customer: string; amount: string; company: string; url: string; pay?: boolean }) {
+  // Paso 10.2: si la empresa cobra en línea, el mensaje dice que puede pagar desde el mismo enlace
+  if (lang === "es") return `Hola ${v.customer}, aquí está su ${v.kind === "quote" ? "cotización" : "factura"} ${v.number} por ${v.amount}${v.company ? ` de ${v.company}` : ""}. ${v.pay ? "Puede verla y pagarla con tarjeta o banco aquí" : "Puede verla aquí"}: ${v.url}`;
+  return `Hi ${v.customer}, here is your ${v.kind} ${v.number} for ${v.amount}${v.company ? ` from ${v.company}` : ""}. ${v.pay ? "You can view it and pay by card or bank here" : "You can view it here"}: ${v.url}`;
 }
 
 // ---------- Reporte de servicio (Paso 5.13) ----------

@@ -21,7 +21,7 @@ import PrefsPanel from "@/components/sales/PrefsPanel";
 import {
   AttachmentsButton, CommentsPanel, ExpectedDateModal, PaymentModal, SendEmailModal, ShareModal,
 } from "@/components/sales/DocModals";
-import { ActivityList, Divider, I, Ico, StatusPill, ToolButton, ToolItem, ToolMenu, Toast } from "@/components/sales/SalesBits";
+import { ActivityList, Divider, I, Ico, Modal, StatusPill, ToolButton, ToolItem, ToolMenu, Toast, btnGhost, btnPrimary } from "@/components/sales/SalesBits";
 import { CustomizeMenu } from "@/components/sales/TemplateModals";
 import { jobError } from "@/lib/jobs";
 import type { DocLang } from "@/lib/doc-lang";
@@ -175,6 +175,19 @@ export default function DocDetail({ data, actor }: { data: DocData; actor: strin
     await logActivity(doc.company_id, "invoice", doc.id, doc.reminders_stopped ? "Payment reminders enabled" : "Payment reminders stopped", actor);
     router.refresh();
   }
+  // Paso 10.3: reembolso de un pago en línea (dueño o gerente; el servidor lo verifica)
+  const [refund, setRefund] = useState<Payment | null>(null);
+  const [refundAmt, setRefundAmt] = useState("");
+  const [refundErr, setRefundErr] = useState("");
+  async function doRefund() {
+    if (!refund) return;
+    setBusy(true); setRefundErr("");
+    const res = await fetch("/api/stripe/refund", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ payment_id: refund.id, amount: Number(refundAmt) }) });
+    const j = await res.json().catch(() => ({}));
+    setBusy(false);
+    if (!res.ok) { setRefundErr(j.error || t("refundErr")); return; }
+    setRefund(null); flash(t("refundDone")); router.refresh();
+  }
   async function deletePayment(p: Payment) {
     if (!(await confirmDelete({ title: t("delPay", { what: p.kind === "write_off" ? "writeoff" : "payment", amount: money(p.amount) }), download: { filename: `${doc.number}-${p.kind}`, data: p } }))) return;
     await db().from("sales_payments").delete().eq("id", p.id);
@@ -293,7 +306,7 @@ export default function DocDetail({ data, actor }: { data: DocData; actor: strin
           {canPay && <button type="button" onClick={() => setModal("payment")} className="mt-4 rounded-lg bg-[#0f766e] px-5 py-2.5 text-[15px] font-semibold text-white hover:bg-[#0c5f59]">{t("recordPayment")}</button>}
         </div>
       ) : (
-        <PaymentsTable payments={data.payments} onDelete={deletePayment} />
+        <PaymentsTable payments={data.payments} onDelete={deletePayment} onRefund={(p) => { setRefund(p); setRefundAmt(String(Number(p.amount).toFixed(2))); setRefundErr(""); }} />
       )}
     </div>
   );
@@ -486,7 +499,7 @@ export default function DocDetail({ data, actor }: { data: DocData; actor: strin
                     <span className="flex items-center gap-2 text-[14px] font-semibold text-[#0b1f3a]">{t("paymentsReceived")}<span className="rounded-full bg-[#e8f0ff] px-2 py-0.5 text-[11px] text-[#2563eb]">{data.payments.length}</span></span>
                     <svg viewBox="0 0 20 20" className={`h-4 w-4 text-slate-500 transition-transform ${payOpen ? "rotate-90" : ""}`} fill="currentColor"><path d="M7 5l6 5-6 5z" /></svg>
                   </button>
-                  {payOpen && <div className="border-t border-slate-100 px-2 pb-2 animate-[bp-fade_0.2s_ease-out]"><PaymentsTable payments={data.payments} onDelete={deletePayment} /></div>}
+                  {payOpen && <div className="border-t border-slate-100 px-2 pb-2 animate-[bp-fade_0.2s_ease-out]"><PaymentsTable payments={data.payments} onDelete={deletePayment} onRefund={(p) => { setRefund(p); setRefundAmt(String(Number(p.amount).toFixed(2))); setRefundErr(""); }} /></div>}
                 </div>
               )}
               {/* El menú Customize sale solo al pasar el mouse sobre el documento (como Zoho) */}
@@ -522,6 +535,18 @@ export default function DocDetail({ data, actor }: { data: DocData; actor: strin
 
       <SendEmailModal open={modal === "email" || modal === "reminder"} reminder={modal === "reminder"} onClose={close} doc={doc} companyName={companyName} actor={actor} files={data.files} whiteLabel={prefs.white_label} lang={data.lang} />
       <ShareModal open={modal === "share"} onClose={close} doc={doc} actor={actor} companyName={companyName} lang={data.lang} />
+      {!isQuote && (
+        <Modal open={Boolean(refund)} onClose={() => setRefund(null)} title={t("refundTitle")} width="max-w-md"
+          footer={<div className="flex justify-end gap-2"><button type="button" className={btnGhost} onClick={() => setRefund(null)}>{tc("cancel")}</button><button type="button" className={btnPrimary} disabled={busy || !(Number(refundAmt) > 0)} onClick={doRefund}>{busy ? t("refunding") : t("refundBtn")}</button></div>}>
+          <p className="text-[14px] text-slate-600">{t("refundMsg", { a: money(refund?.amount ?? 0) })}</p>
+          <label className="mt-4 block text-[13px] font-medium text-slate-600" htmlFor="refund-amt">{t("refundAmount")}</label>
+          <div className="mt-1 flex items-center rounded-lg border border-slate-200 px-3 focus-within:border-[#0f766e]">
+            <span className="text-slate-400">$</span>
+            <input id="refund-amt" inputMode="decimal" value={refundAmt} onChange={(e) => setRefundAmt(e.target.value.replace(/[^0-9.]/g, ""))} className="w-full bg-transparent py-2.5 pl-1 text-[15px] tabular-nums focus:outline-none" />
+          </div>
+          {refundErr && <p role="alert" className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-[13px] text-red-700">{refundErr}</p>}
+        </Modal>
+      )}
       {!isQuote && <PaymentModal open={modal === "payment" || modal === "write_off"} mode={modal === "write_off" ? "write_off" : "payment"} onClose={close} doc={doc} actor={actor} onDone={() => { router.refresh(); flash(t("saved")); }} />}
       {!isQuote && <ExpectedDateModal open={modal === "expected"} onClose={close} doc={doc} actor={actor} />}
       <CommentsPanel open={modal === "comments"} onClose={close} entity={doc.kind} entityId={doc.id} companyId={doc.company_id} comments={data.comments} actor={actor} />
@@ -532,7 +557,7 @@ export default function DocDetail({ data, actor }: { data: DocData; actor: strin
 }
 
 // Pagos: tabla en computadora, renglones en el celular
-function PaymentsTable({ payments, onDelete }: { payments: Payment[]; onDelete: (p: Payment) => void }) {
+function PaymentsTable({ payments, onDelete, onRefund }: { payments: Payment[]; onDelete: (p: Payment) => void; onRefund: (p: Payment) => void }) {
   const t = useTranslations("docDetail");
   const tc = useTranslations("common");
   const { money, fmtD, pay } = useSalesTx();
@@ -548,7 +573,9 @@ function PaymentsTable({ payments, onDelete }: { payments: Payment[]; onDelete: 
             <td className="px-2 py-3">{fmtD(p.paid_on)}</td><td className="text-[#2563eb]">{num.get(p.id)}</td><td>{p.reference ?? "—"}</td>
             <td className={p.kind === "write_off" ? "text-slate-500" : "text-[#16a34a]"}>{p.kind === "payment" ? t("paid") : p.kind === "deposit" ? t("depositKind") : t("writtenOff")}</td><td>{p.kind === "deposit" ? t("depositKind") : p.mode ? pay(p.mode) : "—"}</td>
             <td className="text-right font-medium tabular-nums">{money(p.amount)}</td>
-            <td className="w-10 text-right"><button type="button" onClick={() => onDelete(p)} aria-label={tc("delete")} className="text-slate-400 opacity-0 hover:text-red-600 group-hover/p:opacity-100"><Ico d={I.trash} /></button></td>
+            <td className="w-10 whitespace-nowrap text-right">{p.stripe_payment_id
+              ? <button type="button" onClick={() => onRefund(p)} className="rounded-md px-2 py-1 text-[12.5px] font-medium text-[#0f766e] opacity-0 hover:bg-[#eef7f4] group-hover/p:opacity-100">{t("refundBtn")}</button>
+              : <button type="button" onClick={() => onDelete(p)} aria-label={tc("delete")} className="text-slate-400 opacity-0 hover:text-red-600 group-hover/p:opacity-100"><Ico d={I.trash} /></button>}</td>
           </tr>))}</tbody>
       </table>
       <ul className="divide-y divide-slate-100 sm:hidden">
@@ -561,7 +588,9 @@ function PaymentsTable({ payments, onDelete }: { payments: Payment[]; onDelete: 
             </div>
             <div className="shrink-0 text-right">
               <p className="font-semibold tabular-nums text-[#0b1f3a]">{money(p.amount)}</p>
-              <button type="button" onClick={() => onDelete(p)} className="mt-1 text-[12px] text-red-500">{tc("delete")}</button>
+              {p.stripe_payment_id
+                ? <button type="button" onClick={() => onRefund(p)} className="mt-1 text-[12px] font-medium text-[#0f766e]">{t("refundBtn")}</button>
+                : <button type="button" onClick={() => onDelete(p)} className="mt-1 text-[12px] text-red-500">{tc("delete")}</button>}
             </div>
           </li>
         ))}

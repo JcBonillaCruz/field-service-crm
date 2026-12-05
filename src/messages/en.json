@@ -6185,7 +6185,14 @@
     "depOpenFrom": "From quote {q}. Apply it to this invoice to lower the balance.",
     "depOpenHow": "Apply it to this invoice to lower the balance.",
     "applyDeposit": "Apply deposit",
-    "depositKind": "Deposit"
+    "depositKind": "Deposit",
+    "refundTitle": "Refund online payment",
+    "refundMsg": "The money goes back to the customer's card or bank through Stripe. This payment was {a}.",
+    "refundAmount": "Amount to refund",
+    "refundBtn": "Refund",
+    "refunding": "Refunding…",
+    "refundDone": "Refund sent",
+    "refundErr": "The refund couldn't be made. Try again."
   },
   "docModals": {
     "main": "Main",
@@ -7537,7 +7544,8 @@
       "subscriptions": "Subscriptions",
       "jobs": "Jobs",
       "inventory": "Inventory",
-      "ai": "AI assistant"
+      "ai": "AI assistant",
+      "payments": "Online payments"
     },
     "d": {
       "account": "Your photo, name, email, password, organizations and deleting your account.",
@@ -7554,7 +7562,8 @@
       "subscriptions": "Subscription preferences.",
       "jobs": "Business hours, job types, phases, forms and customer notices.",
       "inventory": "Categories, alerts, minimums, vans and PDF design.",
-      "ai": "Connect BrightPro to your own Claude and ask about your business."
+      "ai": "Connect BrightPro to your own Claude and ask about your business.",
+      "payments": "Let customers pay invoices by card or bank with Stripe."
     }
   },
   "branding": {
@@ -11153,5 +11162,46 @@
     "hide": "Hide",
     "openLead": "Open lead",
     "bubble": "{n, plural, one {# new lead} other {# new leads}}"
+  },
+  "onlinePay": {
+    "title": "Online payments",
+    "active": "Active",
+    "pending": "Not finished",
+    "needsInfo": "Needs information",
+    "intro": "Let your customers pay their invoices by card, Apple Pay, Google Pay or bank transfer from the invoice link, the email or WhatsApp. Each payment is recorded in BrightPro automatically.",
+    "connect": "Connect with Stripe",
+    "opening": "Opening Stripe…",
+    "continue": "Continue setup",
+    "check": "Check status",
+    "checking": "Checking…",
+    "ownerOnly": "Only the owner of the company can connect Stripe.",
+    "howConnect": "Stripe will ask for your business details and the bank account where you want to receive the money. BrightPro never sees or stores that information.",
+    "unfinished": "The Stripe setup isn't finished yet. Continue where you left off to start taking payments.",
+    "reviewing": "Stripe is reviewing your information{n, plural, =0 {} one { and needs # more detail} other { and needs # more details}}. Payments turn on as soon as Stripe approves the account.",
+    "backNote": "If you just finished, it can take a minute for Stripe to approve the account.",
+    "last30": "Collected online · last 30 days",
+    "payments": "{n, plural, =0 {No payments yet} one {# payment} other {# payments}}",
+    "openStripe": "Open Stripe",
+    "openStripeSub": "Payouts, receipts and disputes",
+    "options": "What customers can do",
+    "card": "Pay by card",
+    "cardSub": "Visa, Mastercard, Amex, Discover, Apple Pay and Google Pay. Always on.",
+    "ach": "Pay from their bank (ACH)",
+    "achSub": "Lower fee. The money takes about 4 business days to clear; the invoice shows \"in process\" until then.",
+    "achOff": "Turn on \"ACH Direct Debit\" in your Stripe account (Settings → Payment methods) to offer it.",
+    "partial": "Allow partial payments",
+    "partialSub": "The customer can choose how much to pay now. The rest stays as the balance due.",
+    "saved": "Saved",
+    "errSave": "It couldn't be saved. Try again.",
+    "errConnect": "Stripe couldn't be opened. Try again in a moment.",
+    "feesTitle": "Fees",
+    "feeCard": "Card payments: 2.9% + 30¢ per payment, charged by Stripe to your business.",
+    "feeAch": "Bank payments (ACH): 0.8%, maximum $5 per payment.",
+    "feeBp": "BrightPro fee: {p}% per payment.",
+    "feeWhere": "Fees are added to Expenses automatically (Bank & Card Fees), so your profit is always real.",
+    "testMode": "Test mode: no real money moves. Pay with the test card 4242 4242 4242 4242, any future date and any CVC.",
+    "disconnect": "Disconnect Stripe",
+    "discQ": "Disconnect Stripe?",
+    "discMsg": "Customers won't see the Pay now button anymore. Your Stripe account and the money already collected stay yours."
   }
 }

@@ -6180,7 +6180,14 @@
     "depOpenFrom": "De la cotización {q}. Aplícalo a esta factura para bajar el saldo.",
     "depOpenHow": "Aplícalo a esta factura para bajar el saldo.",
     "applyDeposit": "Aplicar depósito",
-    "depositKind": "Depósito"
+    "depositKind": "Depósito",
+    "refundTitle": "Reembolsar pago en línea",
+    "refundMsg": "El dinero regresa a la tarjeta o banco del cliente por medio de Stripe. Este pago fue de {a}.",
+    "refundAmount": "Cantidad a reembolsar",
+    "refundBtn": "Reembolsar",
+    "refunding": "Reembolsando…",
+    "refundDone": "Reembolso enviado",
+    "refundErr": "No se pudo hacer el reembolso. Intenta otra vez."
   },
   "docModals": {
     "main": "Principal",
@@ -7532,7 +7539,8 @@
       "subscriptions": "Suscripciones",
       "jobs": "Trabajos",
       "inventory": "Inventario",
-      "ai": "Asistente IA"
+      "ai": "Asistente IA",
+      "payments": "Pagos en línea"
     },
     "d": {
       "account": "Tu foto, nombre, correo, contraseña, organizaciones y borrar tu cuenta.",
@@ -7549,7 +7557,8 @@
       "subscriptions": "Preferencias de suscripciones.",
       "jobs": "Horario, tipos de trabajo, fases, formularios y avisos al cliente.",
       "inventory": "Categorías, avisos, mínimos, camionetas y diseño del PDF.",
-      "ai": "Conecta BrightPro a tu propio Claude y pregúntale por tu negocio."
+      "ai": "Conecta BrightPro a tu propio Claude y pregúntale por tu negocio.",
+      "payments": "Que tus clientes paguen sus facturas con tarjeta o banco con Stripe."
     }
   },
   "branding": {
@@ -11148,5 +11157,46 @@
     "hide": "Ocultar",
     "openLead": "Abrir lead",
     "bubble": "{n, plural, one {# lead nuevo} other {# leads nuevos}}"
+  },
+  "onlinePay": {
+    "title": "Pagos en línea",
+    "active": "Activo",
+    "pending": "Sin terminar",
+    "needsInfo": "Falta información",
+    "intro": "Tus clientes pagan sus facturas con tarjeta, Apple Pay, Google Pay o desde su banco, desde el enlace de la factura, el correo o WhatsApp. Cada pago queda registrado solo en BrightPro.",
+    "connect": "Conectar con Stripe",
+    "opening": "Abriendo Stripe…",
+    "continue": "Continuar registro",
+    "check": "Revisar estado",
+    "checking": "Revisando…",
+    "ownerOnly": "Solo el dueño de la compañía puede conectar Stripe.",
+    "howConnect": "Stripe te pedirá los datos de tu negocio y la cuenta de banco donde quieres recibir el dinero. BrightPro nunca ve ni guarda esa información.",
+    "unfinished": "El registro en Stripe no está terminado. Continúa donde te quedaste para empezar a cobrar.",
+    "reviewing": "Stripe está revisando tus datos{n, plural, =0 {} one { y le falta # dato} other { y le faltan # datos}}. Los pagos se activan en cuanto Stripe apruebe la cuenta.",
+    "backNote": "Si acabas de terminar, Stripe puede tardar un minuto en aprobar la cuenta.",
+    "last30": "Cobrado en línea · últimos 30 días",
+    "payments": "{n, plural, =0 {Aún sin pagos} one {# pago} other {# pagos}}",
+    "openStripe": "Abrir Stripe",
+    "openStripeSub": "Depósitos, recibos y reclamos",
+    "options": "Qué pueden hacer tus clientes",
+    "card": "Pagar con tarjeta",
+    "cardSub": "Visa, Mastercard, Amex, Discover, Apple Pay y Google Pay. Siempre activo.",
+    "ach": "Pagar desde su banco (ACH)",
+    "achSub": "Tarifa más baja. El dinero tarda unos 4 días hábiles; la factura dice \"en proceso\" mientras tanto.",
+    "achOff": "Activa \"ACH Direct Debit\" en tu cuenta de Stripe (Settings → Payment methods) para ofrecerlo.",
+    "partial": "Permitir pagos parciales",
+    "partialSub": "El cliente elige cuánto pagar ahora. Lo demás queda como saldo pendiente.",
+    "saved": "Guardado",
+    "errSave": "No se pudo guardar. Intenta otra vez.",
+    "errConnect": "No se pudo abrir Stripe. Intenta de nuevo en un momento.",
+    "feesTitle": "Tarifas",
+    "feeCard": "Pagos con tarjeta: 2.9% + 30¢ por pago, los cobra Stripe a tu negocio.",
+    "feeAch": "Pagos desde el banco (ACH): 0.8%, máximo $5 por pago.",
+    "feeBp": "Comisión de BrightPro: {p}% por pago.",
+    "feeWhere": "Las tarifas se anotan solas en Gastos (Bank & Card Fees), así tu ganancia siempre es real.",
+    "testMode": "Modo de prueba: no se mueve dinero real. Paga con la tarjeta de prueba 4242 4242 4242 4242, cualquier fecha futura y cualquier CVC.",
+    "disconnect": "Desconectar Stripe",
+    "discQ": "¿Desconectar Stripe?",
+    "discMsg": "Tus clientes ya no verán el botón Pagar ahora. Tu cuenta de Stripe y el dinero ya cobrado siguen siendo tuyos."
   }
 }

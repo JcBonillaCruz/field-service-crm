@@ -306,6 +306,12 @@ export function ShareModal({ open, onClose, doc, actor, companyName = "", lang =
   const [token, setToken] = useState(doc.share_token);
   const [phone, setPhone] = useState("");
   const [phones, setPhones] = useState<Contact[]>([]);
+  // Paso 10.2: ¿la empresa ya cobra en línea? (el texto invita a pagar desde el enlace)
+  const [canPay, setCanPay] = useState(false);
+  useEffect(() => {
+    if (!open || doc.kind !== "invoice" || balanceOf(doc) <= 0) { setCanPay(false); return; }
+    db().from("stripe_accounts").select("charges_enabled").eq("company_id", doc.company_id).maybeSingle().then(({ data }) => setCanPay(Boolean(data?.charges_enabled)), () => setCanPay(false));
+  }, [open, doc]);
   // Teléfonos del cliente para mandarlo por mensaje o WhatsApp (se elige el principal; puedes cambiarlo con un toque)
   useEffect(() => {
     if (!open || !doc.customer_id) { setPhones([]); return; }
@@ -321,7 +327,7 @@ export function ShareModal({ open, onClose, doc, actor, companyName = "", lang =
     if (!t) { t = randomToken(); await db().from("sales_docs").update({ share_token: t }).eq("id", doc.id); setToken(t); }
     const amount = money(doc.kind === "invoice" ? balanceOf(doc) : doc.total);
     // Paso 6.2d: el texto sale en el idioma del cliente
-    const text = docTextMessage(lang, { kind: doc.kind, number: doc.number, customer: doc.customer_name, amount, company: companyName, url: shareUrl(t) });
+    const text = docTextMessage(lang, { kind: doc.kind, number: doc.number, customer: doc.customer_name, amount, company: companyName, url: shareUrl(t), pay: canPay });
     const digits = phone.replace(/\D/g, "");
     const intl = digits.length === 10 ? `1${digits}` : digits;
     if (channel === "native" && navigator.share) { try { await navigator.share({ title: `${noun} ${doc.number}`, text }); } catch { return; } }

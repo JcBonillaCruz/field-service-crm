@@ -1,0 +1,64 @@
+-- =====================================================================
+-- Paso 10 · Cobros en línea con Stripe Connect
+--   stripe_accounts  → la cuenta Stripe conectada de cada empresa (estado y opciones)
+--   stripe_payments  → cada pago en línea (tarjeta o banco) y su relación con la factura
+--   stripe_events    → eventos ya procesados (para no registrar un pago dos veces)
+--   sales_payments.stripe_payment_id → el pago de la factura que vino de Stripe (para reembolsar)
+-- Todo se escribe desde el servidor (llave de servicio). Los miembros solo leen.
+-- =====================================================================
+
+create table if not exists public.stripe_accounts (
+  company_id uuid primary key references public.companies(id) on delete cascade,
+  account_id text not null unique,
+  status text not null default 'pending' check (status in ('pending', 'active', 'restricted')),
+  charges_enabled boolean not null default false,
+  payouts_enabled boolean not null default false,
+  details_submitted boolean not null default false,
+  ach_ready boolean not null default false,
+  due_count int not null default 0,
+  accept_ach boolean not null default true,
+  allow_partial boolean not null default false,
+  live boolean not null default false,
+  connected_by uuid,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+alter table public.stripe_accounts enable row level security;
+drop policy if exists stripe_accounts_read on public.stripe_accounts;
+create policy stripe_accounts_read on public.stripe_accounts for select using (bp_member(company_id));
+
+create table if not exists public.stripe_payments (
+  id uuid primary key default gen_random_uuid(),
+  company_id uuid not null references public.companies(id) on delete cascade,
+  invoice_id uuid references public.sales_docs(id) on delete set null,
+  account_id text not null,
+  checkout_session_id text unique,
+  payment_intent_id text unique,
+  charge_id text,
+  amount numeric not null default 0,
+  fee numeric not null default 0,
+  app_fee numeric not null default 0,
+  refunded numeric not null default 0,
+  method text,
+  last4 text,
+  status text not null default 'processing' check (status in ('processing', 'succeeded', 'failed', 'refunded', 'partially_refunded')),
+  sales_payment_id uuid references public.sales_payments(id) on delete set null,
+  expense_id uuid references public.expenses(id) on delete set null,
+  live boolean not null default false,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists stripe_payments_company on public.stripe_payments (company_id, created_at desc);
+create index if not exists stripe_payments_invoice on public.stripe_payments (invoice_id);
+alter table public.stripe_payments enable row level security;
+drop policy if exists stripe_payments_read on public.stripe_payments;
+create policy stripe_payments_read on public.stripe_payments for select using (sales_can(company_id));
+
+create table if not exists public.stripe_events (
+  id text primary key,
+  type text not null,
+  created_at timestamptz not null default now()
+);
+alter table public.stripe_events enable row level security;
+
+alter table public.sales_payments add column if not exists stripe_payment_id uuid references public.stripe_payments(id) on delete set null;

@@ -40,10 +40,12 @@ const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 const rich = (t: string) => esc(t).replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>").replace(/__([^_]+)__/g, "<u>$1</u>").replace(/\*([^*]+)\*/g, "<i>$1</i>");
 
 // Correo bonito con botón, en los colores de la compañía
-export function emailHtml(o: { body: string; link: string; pixel: string; doc: SalesDoc; companyName: string; logoUrl: string | null; accent: string; whiteLabel: boolean; lang?: DocLang }) {
+export function emailHtml(o: { body: string; link: string; pixel: string; doc: SalesDoc; companyName: string; logoUrl: string | null; accent: string; whiteLabel: boolean; lang?: DocLang; payLink?: string | null }) {
   const isQuote = o.doc.kind === "quote";
   const lang: DocLang = o.lang ?? "en", L = docTx(lang);
-  const btn = `<a href="${o.link}" style="display:inline-block;background:${o.accent};color:#ffffff;text-decoration:none;font-weight:600;padding:12px 26px;border-radius:8px;font-size:15px">${L.viewBtn[o.doc.kind]}</a>`;
+  // Paso 10.2: con pagos en línea activos, la factura trae también el botón "Pagar ahora"
+  const payBtn = !isQuote && o.payLink ? `<a href="${o.payLink}" style="display:inline-block;background:#ffffff;color:${o.accent};text-decoration:none;font-weight:600;padding:11px 24px;border-radius:8px;font-size:15px;border:1px solid ${o.accent};margin-left:8px">${lang === "es" ? "Pagar ahora" : "Pay now"} · ${money(balanceOf(o.doc))}</a>` : "";
+  const btn = `<a href="${o.link}" style="display:inline-block;background:${o.accent};color:#ffffff;text-decoration:none;font-weight:600;padding:12px 26px;border-radius:8px;font-size:15px">${L.viewBtn[o.doc.kind]}</a>${payBtn}`;
   const paras = o.body.split(/\n{2,}/).map((p) => p.includes("{link}")
     ? `<p style="margin:0 0 16px">${rich(p.replace("{link}", "").trim()).replace(/\n/g, "<br>")}</p><p style="margin:0 0 20px">${btn}</p>`
     : `<p style="margin:0 0 16px">${rich(p).replace(/\n/g, "<br>")}</p>`).join("");

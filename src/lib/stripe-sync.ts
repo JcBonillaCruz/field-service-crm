@@ -1,0 +1,190 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { money, round2 } from "@/lib/sales";
+import { pushToCompany } from "@/lib/push";
+import { brandOf, emailShell, sendEmail, userEmails } from "@/lib/jobs-notify";
+import { StripeAccount, accountState, stripe } from "@/lib/stripe";
+
+// =====================================================================
+// Paso 10 · Lo que pasa cuando Stripe avisa (webhook) o cuando el cliente regresa de pagar.
+// Todo con la llave de servicio (db = admin()). Cada función se puede llamar dos veces sin duplicar nada.
+// =====================================================================
+
+type Charge = {
+  id: string; payment_intent?: string | null; amount: number; amount_refunded: number; application_fee_amount?: number | null;
+  payment_method_details?: { type?: string; card?: { last4?: string; brand?: string }; us_bank_account?: { last4?: string; bank_name?: string } } | null;
+  balance_transaction?: { fee?: number } | string | null;
+};
+type PaymentIntent = { id: string; latest_charge?: Charge | string | null; application_fee_amount?: number | null };
+export type CheckoutSession = {
+  id: string; amount_total: number | null; payment_status: "paid" | "unpaid" | "no_payment_required"; status?: string; livemode?: boolean;
+  metadata?: Record<string, string> | null; payment_intent?: PaymentIntent | string | null;
+};
+
+const dateIn = (tz: string) => {
+  try { return new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()); }
+  catch { return new Date().toISOString().slice(0, 10); }
+};
+
+export async function syncAccount(db: SupabaseClient, accountId: string) {
+  const a = await stripe<StripeAccount>(`/v1/accounts/${accountId}`);
+  const state = accountState(a);
+  await db.from("stripe_accounts").update(state).eq("account_id", accountId);
+  return state;
+}
+
+export async function getSession(sessionId: string, accountId: string) {
+  return stripe<CheckoutSession>(`/v1/checkout/sessions/${sessionId}`, { account: accountId, params: { expand: ["payment_intent.latest_charge.balance_transaction"] } });
+}
+
+// Igual que refreshInvoicePaid (sales-client), pero en el servidor
+export async function refreshInvoicePaidServer(db: SupabaseClient, invoiceId: string) {
+  const [{ data: inv }, { data: rows }] = await Promise.all([
+    db.from("sales_docs").select("id, total, status").eq("id", invoiceId).maybeSingle(),
+    db.from("sales_payments").select("kind, amount").eq("invoice_id", invoiceId),
+  ]);
+  if (!inv) return;
+  const list = rows ?? [];
+  const dep = round2(list.filter((p) => p.kind === "deposit").reduce((s, p) => s + Number(p.amount), 0));
+  const paid = round2(list.filter((p) => p.kind === "payment" || p.kind === "deposit").reduce((s, p) => s + Number(p.amount), 0));
+  const off = round2(list.filter((p) => p.kind === "write_off").reduce((s, p) => s + Number(p.amount), 0));
+  const bal = round2(Number(inv.total) - paid - off);
+  let status = inv.status as string;
+  if (status !== "void") {
+    if (off > 0 && bal <= 0) status = "written_off";
+    else if (bal <= 0 && Number(inv.total) > 0) status = "paid";
+    else if (["draft", "paid", "written_off", "partially_paid", "sent", "viewed"].includes(status)) status = paid > 0 ? "partially_paid" : status === "draft" ? "draft" : status === "viewed" ? "viewed" : "sent";
+  }
+  await db.from("sales_docs").update({ amount_paid: paid, written_off: off, deposit_applied: dep, status, updated_at: new Date().toISOString() }).eq("id", invoiceId);
+}
+
+// Aviso a la oficina: push + correo a dueño, gerente y oficina (la campana sale sola de sales_activity con actor "Customer")
+async function tellOffice(db: SupabaseClient, companyId: string, o: { title: string; body: string; url: string; tag: string; heading: string; intro: string; rows: [string, string][]; origin?: string }) {
+  await pushToCompany(companyId, { title: o.title, body: o.body, url: o.url, tag: o.tag }).catch(() => 0);
+  try {
+    const { data: mem } = await db.from("company_members").select("user_id").eq("company_id", companyId).eq("is_active", true).in("role", ["owner", "manager", "office"]);
+    const ids = (mem ?? []).map((m) => m.user_id as string);
+    if (!ids.length) return;
+    const [brand, people] = await Promise.all([brandOf(db, companyId), userEmails(db, ids)]);
+    const to = Array.from(people.values()).map((p) => p.email);
+    const link = o.origin ? `${o.origin}${o.url}` : undefined;
+    await sendEmail({
+      brand, to, subject: o.title,
+      html: emailShell({ brand, heading: o.heading, intro: o.intro, rows: o.rows, button: link ? { label: "Open invoice", url: link } : undefined, footer: "BrightPro · Online payments" }),
+      text: `${o.intro}\n${o.rows.map(([k, v]) => `${k}: ${v}`).join("\n")}${link ? `\n${link}` : ""}`,
+    });
+  } catch { /* el correo es opcional */ }
+}
+
+const methodOf = (c: Charge | null) => {
+  const pm = c?.payment_method_details;
+  if (pm?.type === "us_bank_account") return { method: "bank", last4: pm.us_bank_account?.last4 ?? null, label: `${pm.us_bank_account?.bank_name ?? "Bank"} •••• ${pm.us_bank_account?.last4 ?? ""}`.trim() };
+  if (pm?.card) return { method: "card", last4: pm.card.last4 ?? null, label: `${(pm.card.brand ?? "Card").replace(/^\w/, (x) => x.toUpperCase())} •••• ${pm.card.last4 ?? ""}`.trim() };
+  return { method: pm?.type ?? "card", last4: null, label: "Online" };
+};
+
+// El cliente pagó (o empezó un pago con banco). Devuelve "paid" | "processing" | "ignored".
+export async function recordSession(db: SupabaseClient, s: CheckoutSession, accountId: string, origin?: string) {
+  const docId = s.metadata?.doc_id, companyId = s.metadata?.company_id;
+  if (!docId || !companyId || !s.amount_total) return "ignored" as const;
+  const { data: acct } = await db.from("stripe_accounts").select("company_id").eq("account_id", accountId).maybeSingle();
+  if (!acct || acct.company_id !== companyId) return "ignored" as const; // la cuenta no es de esa empresa
+  const { data: inv } = await db.from("sales_docs").select("id, number, customer_id, customer_name, company_id").eq("id", docId).eq("company_id", companyId).maybeSingle();
+  if (!inv) return "ignored" as const;
+
+  const pi = typeof s.payment_intent === "object" ? s.payment_intent : null;
+  const charge = pi && typeof pi.latest_charge === "object" ? pi.latest_charge : null;
+  const m = methodOf(charge);
+  const amount = round2(s.amount_total / 100);
+  const bt = charge && typeof charge.balance_transaction === "object" ? charge.balance_transaction : null;
+  const fee = round2((bt?.fee ?? 0) / 100);
+  const appFee = round2((charge?.application_fee_amount ?? pi?.application_fee_amount ?? 0) / 100);
+
+  await db.from("stripe_payments").upsert({
+    company_id: companyId, invoice_id: docId, account_id: accountId, checkout_session_id: s.id, amount, live: Boolean(s.livemode), status: "processing",
+  }, { onConflict: "checkout_session_id", ignoreDuplicates: true });
+  await db.from("stripe_payments").update({
+    payment_intent_id: pi?.id ?? null, charge_id: charge?.id ?? null, method: m.method, last4: m.last4, app_fee: appFee, updated_at: new Date().toISOString(),
+  }).eq("checkout_session_id", s.id);
+
+  const brand = await brandOf(db, companyId);
+  const url = `/dashboard/invoices/${docId}`;
+  if (s.payment_status !== "paid") {
+    // Pago con banco (ACH): queda "en proceso" hasta que el banco confirma
+    const { data: row } = await db.from("stripe_payments").select("id, sales_payment_id, status").eq("checkout_session_id", s.id).maybeSingle();
+    const { data: seen } = await db.from("sales_activity").select("id").eq("entity_id", docId).ilike("detail", `%${s.id}%`).limit(1);
+    if (row?.status === "processing" && !seen?.length) {
+      await db.from("sales_activity").insert({ company_id: companyId, entity: "invoice", entity_id: docId, actor_name: "Customer",
+        message: `Bank payment of ${money(amount)} started by the customer`, detail: `${inv.number} · ${m.label} · Clears in about 4 business days (${s.id})` });
+      await tellOffice(db, companyId, { title: `🏦 ${inv.customer_name} started a bank payment of ${money(amount)}`, body: `Invoice ${inv.number} · in process (about 4 business days)`, url, tag: `pay-${s.id}`,
+        heading: "Bank payment in process", intro: `${inv.customer_name} paid invoice ${inv.number} from their bank. The money usually clears in about 4 business days; BrightPro will mark it paid when it does.`,
+        rows: [["Invoice", inv.number], ["Customer", inv.customer_name], ["Amount", money(amount)], ["Method", m.label]], origin });
+    }
+    return "processing" as const;
+  }
+
+  // Solo una llamada gana: pasa de "processing" a "succeeded" y registra el pago
+  const { data: claimed } = await db.from("stripe_payments").update({ status: "succeeded", fee, updated_at: new Date().toISOString() })
+    .eq("checkout_session_id", s.id).eq("status", "processing").select("id").maybeSingle();
+  if (!claimed) return "paid" as const; // ya estaba registrado
+
+  const { data: sp } = await db.from("sales_payments").insert({
+    company_id: companyId, invoice_id: docId, kind: "payment", amount, paid_on: dateIn(brand.timezone), mode: m.method === "bank" ? "Bank Transfer" : "Credit Card",
+    reference: `Online · ${m.label}`, notes: "Paid online with Stripe", created_by_name: "Customer", stripe_payment_id: claimed.id,
+  }).select("id").single();
+  let expenseId: string | null = null;
+  if (fee > 0) {
+    const { data: ex } = await db.from("expenses").insert({
+      company_id: companyId, expense_date: dateIn(brand.timezone), category: "Bank & Card Fees", vendor: "Stripe", amount: fee, payment_mode: "Stripe",
+      reference: inv.number, notes: `Online payment fee for ${inv.number} (${m.label})${appFee > 0 ? ` · includes BrightPro fee ${money(appFee)}` : ""}`,
+      doc_id: docId, customer_id: inv.customer_id, created_by_name: "BrightPro",
+    }).select("id").single();
+    expenseId = (ex?.id as string) ?? null;
+  }
+  await db.from("stripe_payments").update({ sales_payment_id: sp?.id ?? null, expense_id: expenseId }).eq("id", claimed.id);
+  await refreshInvoicePaidServer(db, docId);
+  await db.from("sales_activity").insert({ company_id: companyId, entity: "invoice", entity_id: docId, actor_name: "Customer",
+    message: `${money(amount)} paid online by the customer`, detail: `${inv.number} · ${inv.customer_name} · ${m.label}` });
+  await tellOffice(db, companyId, { title: `💳 ${inv.customer_name} paid ${money(amount)}`, body: `Invoice ${inv.number} · ${m.label}`, url, tag: `pay-${s.id}`,
+    heading: "Payment received", intro: `${inv.customer_name} paid ${money(amount)} online for invoice ${inv.number}. It's already recorded in BrightPro.`,
+    rows: [["Invoice", inv.number], ["Customer", inv.customer_name], ["Amount", money(amount)], ["Method", m.label], ["Stripe fee", fee > 0 ? money(fee) : ""]], origin });
+  return "paid" as const;
+}
+
+// El pago con banco no pasó: se avisa (no se había registrado nada en la factura)
+export async function failSession(db: SupabaseClient, s: CheckoutSession, accountId: string, origin?: string) {
+  const docId = s.metadata?.doc_id, companyId = s.metadata?.company_id;
+  if (!docId || !companyId) return;
+  const { data: row } = await db.from("stripe_payments").update({ status: "failed", updated_at: new Date().toISOString() })
+    .eq("checkout_session_id", s.id).eq("account_id", accountId).eq("status", "processing").select("amount").maybeSingle();
+  if (!row) return;
+  const { data: inv } = await db.from("sales_docs").select("number, customer_name").eq("id", docId).maybeSingle();
+  const amount = money(Number(row.amount));
+  await db.from("sales_activity").insert({ company_id: companyId, entity: "invoice", entity_id: docId, actor_name: "Customer",
+    message: `Bank payment of ${amount} failed`, detail: `${inv?.number ?? ""} · The bank didn't approve it. The invoice is still unpaid.` });
+  await tellOffice(db, companyId, { title: `⚠️ Bank payment of ${amount} failed`, body: `Invoice ${inv?.number ?? ""} · ${inv?.customer_name ?? ""}`, url: `/dashboard/invoices/${docId}`, tag: `pay-${s.id}`,
+    heading: "Bank payment failed", intro: `The bank payment from ${inv?.customer_name ?? "the customer"} for invoice ${inv?.number ?? ""} didn't go through. The invoice is still unpaid.`,
+    rows: [["Invoice", inv?.number ?? ""], ["Customer", inv?.customer_name ?? ""], ["Amount", amount]], origin });
+}
+
+// Reembolso (desde BrightPro o desde el panel de Stripe): baja lo pagado en la factura
+export async function syncRefund(db: SupabaseClient, charge: Charge, accountId: string, actor = "Stripe") {
+  if (!charge.payment_intent) return null;
+  const { data: sp } = await db.from("stripe_payments").select("id, company_id, invoice_id, amount, refunded, sales_payment_id")
+    .eq("payment_intent_id", charge.payment_intent).eq("account_id", accountId).maybeSingle();
+  if (!sp) return null;
+  const refunded = round2(charge.amount_refunded / 100);
+  const before = round2(Number(sp.refunded));
+  if (refunded <= before) return { refunded, added: 0 };
+  const left = round2(Number(sp.amount) - refunded);
+  await db.from("stripe_payments").update({ refunded, status: left <= 0 ? "refunded" : "partially_refunded", updated_at: new Date().toISOString() }).eq("id", sp.id);
+  if (sp.sales_payment_id) {
+    if (left <= 0) await db.from("sales_payments").delete().eq("id", sp.sales_payment_id);
+    else await db.from("sales_payments").update({ amount: left, notes: `Paid online with Stripe · ${money(refunded)} refunded` }).eq("id", sp.sales_payment_id);
+  }
+  if (sp.invoice_id) {
+    await refreshInvoicePaidServer(db, sp.invoice_id);
+    await db.from("sales_activity").insert({ company_id: sp.company_id, entity: "invoice", entity_id: sp.invoice_id, actor_name: actor,
+      message: `Refund of ${money(round2(refunded - before))} sent to the customer`, detail: left <= 0 ? "Full refund" : `${money(left)} of this online payment stays paid` });
+  }
+  return { refunded, added: round2(refunded - before) };
+}

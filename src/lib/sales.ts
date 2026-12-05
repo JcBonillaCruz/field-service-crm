@@ -61,6 +61,7 @@ export type Payment = {
   id: string; invoice_id: string; kind: "payment" | "write_off" | "deposit"; amount: number; paid_on: string; mode: string | null;
   reference: string | null; notes: string | null; created_by_name: string | null; created_at: string;
   source_invoice_id?: string | null; // Paso 6.10: depósito aplicado → la factura de depósito de donde viene
+  stripe_payment_id?: string | null; // Paso 10: pago en línea (se reembolsa desde aquí, no se borra)
 };
 export type Activity = { id: string; message: string; detail: string | null; actor_name: string | null; created_at: string };
 export type Comment = { id: string; body: string; author_name: string | null; created_at: string };
