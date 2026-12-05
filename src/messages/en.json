@@ -3394,7 +3394,9 @@
       "Rentalincome": "Rental income",
       "Interest": "Interest",
       "Financedpurchase": "Financed purchase",
-      "Cardprice": "Card price"
+      "Cardprice": "Card price",
+      "Invoicepayment": "Invoice payment",
+      "Invoicepaymentcard": "Card payment"
     },
     "pay": {
       "Cash": "Cash",
@@ -4006,7 +4008,8 @@
     "notes": "Notes",
     "notesPh": "What was it for?",
     "leadSource": "Lead source",
-    "leadSourceHint": "Which source is this marketing for? (Google Ads, SEO, website…) Used to measure your marketing return."
+    "leadSourceHint": "Which source is this marketing for? (Google Ads, SEO, website…) Used to measure your marketing return.",
+    "fromInvoice": "From an invoice (tap to open it)"
   },
   "ledgerCharts": {
     "sub": "{verb} by {unit, select, day {day} week {week} month {month} other {year}} · {range}. Hover a bar to see that {unit, select, day {day} week {week} month {month} other {year}}.",
@@ -11620,6 +11623,8 @@
     "topIn": "Largest entry:",
     "topOut": "Largest expense:",
     "bestCat": "{c} is the main one: {p}% of the total.",
-    "perDay": "Average {v} per day · {n, plural, one {# day with activity} other {# days with activity}}."
+    "perDay": "Average {v} per day · {n, plural, one {# day with activity} other {# days with activity}}.",
+    "byCat": "By category",
+    "cats": "categories"
   }
 }

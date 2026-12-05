@@ -36,6 +36,7 @@ export type Entry = {
   doc_id?: string | null;      // Gastos: invoice / trabajo ligado
   cost_type?: string | null;   // Gastos: material | labor | other
   lead_source_id?: string | null; // Paso 6.16-M: gastos de Marketing → para qué fuente de clientes
+  readonly?: boolean; href?: string; // Paso 10l: cobros de facturas en Entradas de dinero (solo lectura, abren la factura)
 };
 export type PayerOption = { id: string; display_name: string; nickname?: string | null; company_name: string | null; email: string | null; phone: string | null };
 // Barras de categorías: colores MUY distintos entre sí (por puesto, no por categoría), con degradado
@@ -45,7 +46,7 @@ export const BAR_COLORS: [string, string][] = [
 ];
 export type Expense = Entry; // compatibilidad
 export type LedgerKind = "expense" | "income";
-type Cat = { name: string; icon: string; color: string };
+type Cat = { name: string; icon: string; color: string; auto?: boolean }; // auto: solo la pone el sistema (no se elige a mano)
 
 // Categorías comunes para negocios de servicio (HVAC, limpieza, restauración…)
 export const CATEGORIES: Cat[] = [
@@ -79,7 +80,10 @@ export const INCOME_CATEGORIES: Cat[] = [
   { name: "Equipment sale", icon: "M14 6l4 4-9 9H5v-4zM12 8l4 4", color: "#b45309" },
   { name: "Rental income", icon: "M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z", color: "#ca8a04" },
   { name: "Interest", icon: "M5 19 19 5M7 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM17 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z", color: "#15803d" },
-  { name: "Card price", icon: "M3 6.5h18v11H3zM3 10h18M7 14.5h3M15 14.5h2", color: "#0f766e" }, // Paso 10b: diferencia del precio con tarjeta
+  { name: "Card price", icon: "M3 6.5h18v11H3zM3 10h18M7 14.5h3M15 14.5h2", color: "#0f766e", auto: true }, // Paso 10b: diferencia del precio con tarjeta (va dentro del cobro)
+  // Paso 10l: cobros de facturas (solo lectura en Entradas de dinero)
+  { name: "Invoice payment", icon: "M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6M9 16h3", color: "#047857", auto: true },
+  { name: "Invoice payment (card)", icon: "M3 6.5h18v11H3zM3 10h18M7 14.5h3", color: "#0d9488", auto: true },
   { name: "Other", icon: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8 12h.01M12 12h.01M16 12h.01", color: "#64748b" },
 ];
 
@@ -362,7 +366,7 @@ export default function ExpensesWorkspace({ kind = "expense", companyId, actor, 
           {/* Paso 10l: resumen elegante (celular y computadora): total, barras delgadas y un mini reporte en frases */}
           <LedgerSummary kind={kind} rows={list} range={{ ...range, label: rangeLabel }} total={total} />
 
-          <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_340px] 2xl:grid-cols-[minmax(0,1fr)_420px]">
+          <div className={`mt-4 grid grid-cols-[minmax(0,1fr)] gap-4 ${kind === "expense" && financing.length > 0 ? "lg:grid-cols-[minmax(0,1fr)_340px] 2xl:grid-cols-[minmax(0,1fr)_420px]" : ""}`}>
             <div className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white">
               {list.length === 0 ? (
                 <div className="px-6 py-16 text-center">
@@ -382,7 +386,7 @@ export default function ExpensesWorkspace({ kind = "expense", companyId, actor, 
                       <ul className="divide-y divide-slate-100">
                         {items.map((r) => (
                           <li key={r.id} className={`group/row flex items-center transition-colors hover:bg-[#f6fbfa] ${removing === r.id ? "pointer-events-none opacity-40" : ""}`}>
-                            <button type="button" onClick={() => setEdit(r)} className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-4 text-left active:bg-[#e9f7f4]">
+                            <button type="button" onClick={() => (r.href ? router.push(r.href) : setEdit(r))} className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-4 text-left active:bg-[#e9f7f4]">
                               <CatIcon cats={cats} name={r.category} />
                               <span className="min-w-0 flex-1">
                                 <span className="block truncate text-[15px] font-medium text-[#0b1f3a]">{fx.cat(r.category)}</span>
@@ -399,6 +403,7 @@ export default function ExpensesWorkspace({ kind = "expense", companyId, actor, 
                               <span className="shrink-0 pl-2 font-semibold tabular-nums text-[#0b1f3a]">{amt(r.amount)}</span>
                             </button>
                             {/* Borrar directo (papelera roja con la tapa que se levanta) */}
+                            {r.readonly ? <span className="mx-2 flex h-9 w-9 shrink-0 items-center justify-center text-slate-300" title={t("fromInvoice")}>›</span> : (
                             <button type="button" onClick={() => removeEntry(r)} aria-label={t("delThis", k)} title={t("delete")}
                               className="group/trash mx-2 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-slate-400 transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#fff1f2] hover:text-[#e11d48] active:scale-90">
                               <svg viewBox="0 0 24 24" className="h-[19px] w-[19px]" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -406,6 +411,7 @@ export default function ExpensesWorkspace({ kind = "expense", companyId, actor, 
                                 <path className="transition-transform duration-300 group-hover/trash:translate-y-[0.5px]" d="M6 6.5l.9 12.4c.1 1 .9 1.6 1.8 1.6h6.6c.9 0 1.7-.7 1.8-1.6L18 6.5M10 10.5v6M14 10.5v6" />
                               </svg>
                             </button>
+                            )}
                           </li>
                         ))}
                       </ul>
@@ -414,39 +420,7 @@ export default function ExpensesWorkspace({ kind = "expense", companyId, actor, 
                 </div>
               )}
             </div>
-            <div className="grid h-fit min-w-0 gap-4">
-            {kind === "expense" && financing.length > 0 && <FinancingPanel list={financing} today={todayIso} />}
-            {byCat.length > 0 && (
-              <div className="h-fit rounded-2xl border border-slate-200 bg-white p-4 lg:p-5">
-                <div className="mb-3 flex items-center justify-between">
-                  <p className="text-[13px] font-semibold uppercase tracking-wide text-slate-500">{t("byCategory")}</p>
-                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-500">{byCat.length}</span>
-                </div>
-                <ul className="space-y-3.5">
-                  {byCat.slice(0, 8).map(([name, v], k) => {
-                    const [c1, c2] = BAR_COLORS[k % BAR_COLORS.length];
-                    const share = total > 0 ? v / total : 0;
-                    return (
-                      <li key={name} className="group animate-[bp-fade_0.4s_ease-out_both]" style={{ animationDelay: `${120 + k * 70}ms` }}>
-                        <div className="flex items-center gap-2.5 text-[14px]">
-                          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-transform duration-200 group-hover:scale-110 group-hover:-rotate-6" style={{ background: `${c1}18`, color: c1 }}>
-                            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d={catOf(cats, name).icon} /></svg>
-                          </span>
-                          <span className="flex-1 truncate text-slate-700">{fx.cat(name)}</span>
-                          <span className="text-[11.5px] font-semibold tabular-nums" style={{ color: c1 }}>{Math.round(share * 100)}%</span>
-                          <span className="font-semibold tabular-nums text-[#0b1f3a]">{amt(v)}</span>
-                        </div>
-                        <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-slate-100">
-                          <div className="h-full origin-left rounded-full animate-[bp-bar-in_0.9s_cubic-bezier(.2,.8,.2,1)_both] transition-[width] duration-700"
-                            style={{ width: `${Math.max(4, (v / (byCat[0][1] || 1)) * 100)}%`, background: c1, opacity: 0.85, animationDelay: `${150 + k * 90}ms`, ["--bp-delay" as string]: `${1 + k * 0.35}s` }} />
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            )}
-            </div>
+            {kind === "expense" && financing.length > 0 && <div className="grid h-fit min-w-0 gap-4"><FinancingPanel list={financing} today={todayIso} /></div>}
           </div>
         </div>
       </div>
@@ -658,7 +632,7 @@ function ExpenseModal({ cfg, kind, open, expense, onClose, companyId, actor, onS
               <svg viewBox="0 0 20 20" className="h-4 w-4 text-slate-400 transition-transform group-data-[open]:rotate-180" fill="currentColor"><path d="M5.3 7.3a1 1 0 0 1 1.4 0L10 10.6l3.3-3.3a1 1 0 1 1 1.4 1.4l-4 4a1 1 0 0 1-1.4 0l-4-4a1 1 0 0 1 0-1.4z" /></svg>
             </ListboxButton>
             <ListboxOptions anchor="bottom start" transition className="z-[100] mt-1 max-h-72 w-[var(--button-width)] overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-[0_16px_44px_rgba(15,40,60,0.16)] transition duration-150 data-[closed]:scale-95 data-[closed]:opacity-0 focus:outline-none">
-              {cats.map((c) => (
+              {cats.filter((c) => !c.auto).map((c) => (
                 <ListboxOption key={c.name} value={c.name} className="group flex cursor-pointer items-center gap-3 rounded-lg px-2.5 py-2 text-[14px] text-slate-700 data-[focus]:bg-[#eef8f5] data-[selected]:bg-[#d7f1eb] data-[selected]:font-semibold data-[selected]:text-[#0b3f3b]">
                   <CatIcon cats={cats} name={c.name} size={28} />{fx.cat(c.name)}
                 </ListboxOption>

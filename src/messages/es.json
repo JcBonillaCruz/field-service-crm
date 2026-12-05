@@ -3389,7 +3389,9 @@
       "Rentalincome": "Ingreso por renta",
       "Interest": "Intereses",
       "Financedpurchase": "Compra financiada",
-      "Cardprice": "Precio con tarjeta"
+      "Cardprice": "Precio con tarjeta",
+      "Invoicepayment": "Cobro de factura",
+      "Invoicepaymentcard": "Cobro con tarjeta"
     },
     "pay": {
       "Cash": "Efectivo",
@@ -4001,7 +4003,8 @@
     "notes": "Notas",
     "notesPh": "¿Para qué fue?",
     "leadSource": "¿Para qué fuente?",
-    "leadSourceHint": "¿Para qué fuente de clientes es este gasto? (Google Ads, SEO, sitio web…) Sirve para medir tu retorno de marketing."
+    "leadSourceHint": "¿Para qué fuente de clientes es este gasto? (Google Ads, SEO, sitio web…) Sirve para medir tu retorno de marketing.",
+    "fromInvoice": "Viene de una factura (toca para abrirla)"
   },
   "ledgerCharts": {
     "sub": "{verb} por {unit, select, day {día} week {semana} month {mes} other {año}} · {range}. Pasa el mouse sobre una barra para ver {unit, select, day {ese día} week {esa semana} month {ese mes} other {ese año}}.",
@@ -11615,6 +11618,8 @@
     "topIn": "La entrada más grande:",
     "topOut": "El gasto más grande:",
     "bestCat": "{c} es lo principal: {p}% del total.",
-    "perDay": "Promedio de {v} por día · {n, plural, one {# día con movimiento} other {# días con movimiento}}."
+    "perDay": "Promedio de {v} por día · {n, plural, one {# día con movimiento} other {# días con movimiento}}.",
+    "byCat": "Por categoría",
+    "cats": "categorías"
   }
 }

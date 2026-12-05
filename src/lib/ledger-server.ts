@@ -6,6 +6,7 @@ import { resolveRange, todayIn } from "@/lib/expense-range";
 import type { Entry, LedgerKind, PayerOption } from "@/components/expenses/ExpensesWorkspace";
 import { Profit, loadProfit } from "@/lib/job-costing";
 import { FinBrief, loadFinancingBrief, runFinancingAuto } from "@/lib/financing-server";
+import { loadReceived } from "@/lib/payments-report-server";
 
 const SRC = {
   expense: { table: "expenses", date: "expense_date", party: "vendor" },
@@ -40,11 +41,24 @@ export async function loadLedger(kind: LedgerKind, sp?: { range?: string; from?:
   let linkReady = !res.error;
   if (res.error) { res = await query(base, false); linkReady = false; }
   const { data, error } = res;
-  const rows: Entry[] = ((data ?? []) as unknown as Record<string, unknown>[]).map((r) => ({
+  let rows: Entry[] = ((data ?? []) as unknown as Record<string, unknown>[]).map((r) => ({
     ...(r as unknown as Entry), date: r[s.date] as string, party: (r[s.party] as string | null) ?? null,
     customer_id: (r.customer_id as string | null | undefined) ?? null, doc_id: (r.doc_id as string | null | undefined) ?? null, cost_type: (r.cost_type as string | null | undefined) ?? null,
     lead_source_id: (r.lead_source_id as string | null | undefined) ?? null,
   }));
+  // Paso 10l · Entradas de dinero = lo anotado a mano + los cobros de facturas (solo lectura; abren la factura).
+  // La diferencia del precio con tarjeta ("Card price") no sale como renglón aparte: va dentro del cobro con tarjeta.
+  if (kind === "income") {
+    rows = rows.filter((r) => r.category !== "Card price");
+    const rec = await loadReceived(supabase, current.id, range.from, range.to).catch(() => ({ rows: [], ok: false }));
+    const pays: Entry[] = rec.rows.filter((p) => !customerId || p.customer_id === customerId).map((p) => ({
+      id: `pay-${p.id}`, company_id: current.id, date: p.paid_on, category: p.online ? "Invoice payment (card)" : "Invoice payment",
+      party: p.customer || null, amount: p.amount, payment_mode: p.online ? null : p.method, reference: p.number,
+      notes: p.online && p.extra > 0 ? `${p.number} · ${p.detail ?? ""}` : p.number, receipt_path: null, receipt_name: null, created_by_name: null, created_at: p.created_at,
+      customer_id: p.customer_id, doc_id: p.invoice_id, readonly: true, href: `/dashboard/invoices/${p.invoice_id}`,
+    }));
+    rows = [...rows, ...pays].sort((a, b) => b.date.localeCompare(a.date) || b.created_at.localeCompare(a.created_at));
+  }
   // Clientes (la MISMA base de datos de Customers): buscador del formulario y filtro de la lista
   const { data: cs } = await supabase.from("customers").select("id, display_name, nickname, company_name, email, phone").eq("company_id", current.id).order("display_name").limit(5000);
   const customers = (cs ?? []) as PayerOption[];

@@ -16,6 +16,10 @@ const TONE: Record<Kind, { main: string; soft: string; text: string; bg: string 
   income: { main: "#059669", soft: "#c9efdc", text: "text-[#047857]", bg: "bg-[#ecfdf5]" },
   expense: { main: "#e11d48", soft: "#fbd3db", text: "text-[#be123c]", bg: "bg-[#fff1f3]" },
 };
+const PALETTE: Record<Kind, string[]> = {
+  income: ["#059669", "#0d9488", "#2563eb", "#7c3aed", "#ca8a04", "#64748b"],
+  expense: ["#e11d48", "#ea580c", "#d97706", "#7c3aed", "#2563eb", "#64748b"],
+};
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const utc = (s: string) => new Date(`${s}T12:00:00Z`);
 
@@ -46,6 +50,7 @@ export default function LedgerSummary({ kind, rows, range, total }: { kind: Kind
     return { mode, list: out, days };
   }, [rows, range.from, range.to]);
   const max = Math.max(1, ...buckets.list.map((x) => x.total));
+  const cats = useMemo(() => { const m = new Map<string, number>(); rows.forEach((r) => m.set(r.category, (m.get(r.category) ?? 0) + Number(r.amount))); return Array.from(m.entries()).sort((a, b) => b[1] - a[1]); }, [rows]);
 
   // Mini reporte
   const facts = useMemo(() => {
@@ -69,7 +74,7 @@ export default function LedgerSummary({ kind, rows, range, total }: { kind: Kind
   const every = Math.ceil(buckets.list.length / 8);
 
   return (
-    <div className="mt-4 grid gap-3 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
+    <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)_minmax(0,0.9fr)]">
       {/* Total + barras delgadas */}
       <section className="rounded-2xl border border-slate-200 bg-white p-4 lg:p-5">
         <div className="flex flex-wrap items-end justify-between gap-3">
@@ -82,7 +87,7 @@ export default function LedgerSummary({ kind, rows, range, total }: { kind: Kind
             {h && <><p className="text-[11.5px] font-medium capitalize text-slate-500">{label(h)}</p><p className={`text-[15px] font-bold tabular-nums ${tone.text}`}>{sign}{fx.money(h.total)} <span className="text-[11.5px] font-normal text-slate-500">· {t("records", { n: h.n })}</span></p></>}
           </div>
         </div>
-        <div className="mt-4 flex h-32 items-end gap-[3px] border-b border-slate-200" onMouseLeave={() => setHover(null)}>
+        <div className="mt-4 flex h-24 items-end gap-[3px] border-b border-slate-200" onMouseLeave={() => setHover(null)}>
           {buckets.list.map((x, i) => (
             <button key={x.key} type="button" onMouseEnter={() => setHover(i)} onFocus={() => setHover(i)} onClick={() => setHover(i)} aria-label={`${label(x)}: ${fx.money(x.total)}`}
               className="flex h-full flex-1 items-end justify-center rounded-t-md hover:bg-slate-50">
@@ -132,6 +137,30 @@ export default function LedgerSummary({ kind, rows, range, total }: { kind: Kind
               <span className="min-w-0 text-[13.5px] leading-snug text-slate-700">{t("perDay", { v: fx.money(facts.perDay), n: facts.activeDays })}</span>
             </li>
           </ul>
+        )}
+      </section>
+
+      {/* Por categoría: dona animada */}
+      <section className="rounded-2xl border border-slate-200 bg-white p-4 md:col-span-2 xl:col-span-1 lg:p-5">
+        <p className="text-[13px] font-semibold uppercase tracking-wide text-slate-500">{t("byCat")}</p>
+        {!cats.length ? <p className="mt-3 text-[13.5px] text-slate-500">{t("empty")}</p> : (
+          <div className="mt-3 flex items-center gap-4">
+            <span className="relative shrink-0">
+              <svg viewBox="0 0 36 36" className="h-28 w-28 -rotate-90" aria-hidden="true">
+                <circle cx="18" cy="18" r="14" fill="none" stroke="#eef2f6" strokeWidth="5" />
+                {(() => { const C = 2 * Math.PI * 14; let off = 0; return cats.map(([name, v], i) => { const len = (v / (total || 1)) * C; const el = <circle key={name} cx="18" cy="18" r="14" fill="none" stroke={PALETTE[kind][i % PALETTE[kind].length]} strokeWidth="5" strokeDasharray={`${len} ${C}`} strokeDashoffset={-off} className="transition-all duration-1000" style={{ animation: `bp-fade .6s ${i * 120}ms both` }} />; off += len; return el; }); })()}
+              </svg>
+              <span className="absolute inset-0 flex flex-col items-center justify-center leading-none"><b className="text-[15px] text-[#0b1f3a]">{cats.length}</b><span className="mt-0.5 text-[10px] text-slate-500">{t("cats")}</span></span>
+            </span>
+            <ul className="min-w-0 flex-1 space-y-2">
+              {cats.slice(0, 5).map(([name, v], i) => (
+                <li key={name} className="flex items-center justify-between gap-2 text-[12.5px]">
+                  <span className="flex min-w-0 items-center gap-1.5 text-slate-700"><span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: PALETTE[kind][i % PALETTE[kind].length] }} /><span className="truncate">{fx.cat(name)}</span></span>
+                  <span className="shrink-0 tabular-nums"><span className="text-slate-400">{Math.round((v / (total || 1)) * 100)}%</span> <b className="text-[#0b1f3a]">{fx.money(v)}</b></span>
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
       </section>
     </div>
