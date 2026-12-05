@@ -11213,6 +11213,27 @@
     "cardExample": "Example · $450 invoice",
     "offlineTitle": "Instructions for Zelle, check or cash",
     "offlineSub": "Shown on the payment page so customers know how to pay you without a card.",
-    "offlinePh": "Zelle: 469-000-0000 (Your Company LLC)\nChecks payable to Your Company LLC"
+    "offlinePh": "Zelle: 469-000-0000 (Your Company LLC)\nChecks payable to Your Company LLC",
+    "gTitle": "How to connect Stripe, step by step",
+    "gSub": "Takes about 10 minutes. Everything is filled in on Stripe's secure page.",
+    "gNeed": "Have these ready:",
+    "gNeed1": "Your Social Security Number (SSN) or ITIN. If your business is an LLC or corporation, also your EIN.",
+    "gNeed2": "The bank account where you want to receive the money (or your online banking login).",
+    "gNeed3": "Your cell phone, for the verification code.",
+    "g1": "Create your Stripe account",
+    "g1d": "Tap \"Connect with Stripe\". Stripe asks for your email and a password to create your account (if you already have one, sign in) and texts a code to your phone.",
+    "g2": "Choose your business type",
+    "g2d": "\"Unregistered business\" if you work under your own name (with SSN or ITIN, an EIN is optional). \"Registered business\" if you have an LLC, partnership or corporation (with EIN).",
+    "g3": "Business details",
+    "g3d": "Business name, address, phone, your website or a short description, and your industry (for example, home services or cleaning).",
+    "g4": "Owner details",
+    "g4d": "Your full name, date of birth, home address and your SSN or ITIN. Stripe uses them to verify your identity, as the law requires.",
+    "g5": "Bank account for your payouts",
+    "g5d": "Sign in with your bank or type the routing and account numbers. That's where the money you collect arrives, usually in about 2 business days.",
+    "g6": "Name your customers will see",
+    "g6d": "This is the name on your customer's card statement. Use your business name so they recognize it.",
+    "g7": "Review, submit and come back",
+    "g7d": "Stripe brings you back to BrightPro. If it says \"Under review\", Stripe is checking your information; once approved, it changes to \"Active\" and customers can pay.",
+    "gItin": "No Social Security Number? Stripe accepts an ITIN for businesses under your own name. Without an SSN or ITIN, Stripe can't open the account; you can keep collecting by Zelle, check or cash and record the payments in BrightPro."
   }
 }

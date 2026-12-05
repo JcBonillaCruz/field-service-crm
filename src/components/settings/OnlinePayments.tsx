@@ -48,6 +48,37 @@ const Art = () => (
   </svg>
 );
 
+// Paso 10c · Mini tutorial: los mismos pasos que pide Stripe, para que el dueño sepa qué tener a la mano
+function Guide({ t, open: start }: { t: ReturnType<typeof useTranslations>; open: boolean }) {
+  const [open, setOpen] = useState(start);
+  const steps = [1, 2, 3, 4, 5, 6, 7];
+  return (
+    <div className="mt-4 rounded-xl border border-slate-200 bg-[#f8fafc]">
+      <button type="button" onClick={() => setOpen((v) => !v)} className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left">
+        <span><span className="block text-[14px] font-semibold text-[#0b1f3a]">{t("gTitle")}</span><span className="block text-[12.5px] text-slate-500">{t("gSub")}</span></span>
+        <svg viewBox="0 0 20 20" className={`h-4 w-4 shrink-0 text-slate-500 transition-transform duration-200 ${open ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 8 5 5 5-5" /></svg>
+      </button>
+      {open && (
+        <div className="border-t border-slate-200 px-4 pb-4 pt-3">
+          <p className="text-[13px] font-medium text-[#0b1f3a]">{t("gNeed")}</p>
+          <ul className="mt-1.5 space-y-1 text-[13px] text-slate-600">
+            <li>• {t("gNeed1")}</li><li>• {t("gNeed2")}</li><li>• {t("gNeed3")}</li>
+          </ul>
+          <ol className="mt-4 space-y-3">
+            {steps.map((n) => (
+              <li key={n} className="flex gap-3">
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#e9f7f4] text-[12px] font-semibold text-[#0f766e]">{n}</span>
+                <span className="min-w-0"><span className="block text-[13.5px] font-semibold text-[#0b1f3a]">{t(`g${n}`)}</span><span className="block text-[12.5px] leading-snug text-slate-500">{t(`g${n}d`)}</span></span>
+              </li>
+            ))}
+          </ol>
+          <p className="mt-4 rounded-lg bg-white px-3 py-2 text-[12.5px] leading-snug text-slate-500 ring-1 ring-slate-200">{t("gItin")}</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function OnlinePayments({ role, account, feePct, test, month, back, failed }: {
   role: Role | null; account: PayAccount | null; feePct: number; test: boolean; month: { count: number; total: number }; back: boolean; failed: boolean;
 }) {
@@ -121,6 +152,7 @@ export default function OnlinePayments({ role, account, feePct, test, month, bac
               </button>
             ) : <p className="text-[13px] text-slate-500">{t("ownerOnly")}</p>}
             <p className="mt-3 text-[12.5px] text-slate-500">{t("howConnect")}</p>
+            <Guide t={t} open />
           </div>
         )}
 
@@ -132,6 +164,7 @@ export default function OnlinePayments({ role, account, feePct, test, month, bac
               <button type="button" onClick={refresh} disabled={busy === "refresh"} className={`${btn} border border-slate-200 bg-white text-[#0f766e] hover:border-[#0f766e]`}>{busy === "refresh" ? t("checking") : t("check")}</button>
             </div>
             {back && <p className="mt-2 text-[12.5px] text-slate-500">{t("backNote")}</p>}
+            <Guide t={t} open={false} />
           </div>
         )}
 

@@ -11208,6 +11208,27 @@
     "cardExample": "Ejemplo · factura de $450",
     "offlineTitle": "Instrucciones para Zelle, cheque o efectivo",
     "offlineSub": "Salen en la página de pago para que tus clientes sepan cómo pagarte sin tarjeta.",
-    "offlinePh": "Zelle: 469-000-0000 (Tu Compañía LLC)\nCheques a nombre de Tu Compañía LLC"
+    "offlinePh": "Zelle: 469-000-0000 (Tu Compañía LLC)\nCheques a nombre de Tu Compañía LLC",
+    "gTitle": "Cómo conectar Stripe paso a paso",
+    "gSub": "Toma unos 10 minutos. Todo se llena en la página segura de Stripe.",
+    "gNeed": "Ten a la mano:",
+    "gNeed1": "Tu número de seguro social (SSN) o ITIN. Si tu negocio es LLC o corporación, también tu EIN.",
+    "gNeed2": "Los datos de la cuenta de banco donde quieres recibir el dinero (o tu usuario del banco en línea).",
+    "gNeed3": "Tu celular, para el código de verificación.",
+    "g1": "Crea tu cuenta de Stripe",
+    "g1d": "Toca \"Conectar con Stripe\". Stripe te pide tu correo y una contraseña para crear tu cuenta (si ya tienes una, entra con ella) y te manda un código a tu celular.",
+    "g2": "Elige el tipo de negocio",
+    "g2d": "\"Unregistered business\" si trabajas a tu nombre (con SSN o ITIN, puedes tener EIN). \"Registered business\" si tienes LLC, sociedad o corporación (con EIN).",
+    "g3": "Datos del negocio",
+    "g3d": "Nombre del negocio, dirección, teléfono, tu sitio web o una descripción corta, y el tipo de industria (por ejemplo, servicios para el hogar o limpieza).",
+    "g4": "Datos del dueño",
+    "g4d": "Tu nombre completo, fecha de nacimiento, dirección de casa y tu SSN o ITIN. Stripe los usa para verificar tu identidad, como lo pide la ley.",
+    "g5": "Cuenta de banco para tus depósitos",
+    "g5d": "Entra con el usuario de tu banco o escribe el número de ruta (routing) y de cuenta. Ahí te llega el dinero que cobres, normalmente en unos 2 días hábiles.",
+    "g6": "Nombre que verá tu cliente",
+    "g6d": "Es el nombre que sale en el estado de cuenta de la tarjeta del cliente. Usa el nombre de tu negocio para que lo reconozcan.",
+    "g7": "Revisa, envía y regresa",
+    "g7d": "Stripe te regresa a BrightPro solo. Si sale \"En revisión\", Stripe está verificando tus datos; en cuanto aprueba, el estado cambia a \"Activo\" y tus clientes ya pueden pagar.",
+    "gItin": "¿No tienes seguro social? Stripe acepta el ITIN para negocios a tu nombre. Sin SSN ni ITIN, Stripe no puede abrir la cuenta; puedes seguir cobrando por Zelle, cheque o efectivo y registrar los pagos en BrightPro."
   }
 }
