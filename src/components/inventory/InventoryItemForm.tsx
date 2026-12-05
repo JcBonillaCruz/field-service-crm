@@ -188,7 +188,8 @@ export default function InventoryItemForm({ companyId, item, scannedSku, locatio
               </FormRow>
               <FormRow label={t("cat")} htmlFor="inv-cat" width="max-w-[360px]" hint={t("catHint")}>
                 <CategoryPicker id="inv-cat" companyId={companyId} value={category} categories={categories} onChange={setCategory}
-                  onCreated={(c) => setCategories((l) => [...l, c].sort((a, b) => a.name.localeCompare(b.name)))} />
+                  onCreated={(c) => setCategories((l) => [...l, c].sort((a, b) => a.name.localeCompare(b.name)))}
+                  onDeleted={(id) => setCategories((l) => l.filter((x) => x.id !== id))} />
               </FormRow>
               <FormRow label={t("unit")} htmlFor="inv-unit" width="max-w-[360px]" hint={t("unitHint")}>
                 <Combobox immediate value={unit} onChange={(v: string | null) => v != null && setUnit(v)}>

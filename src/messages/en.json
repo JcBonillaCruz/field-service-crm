@@ -6598,7 +6598,11 @@
     "create": "Create “{q}”",
     "pickPh": "Add an item: search by name or SKU",
     "noMatch": "No items match.",
-    "scan": "Scan barcode"
+    "scan": "Scan barcode",
+    "delCat": "Delete category",
+    "delCatQ": "Delete the category \"{name}\"?",
+    "delCatMsg": "{n, plural, one {# product uses it} other {# products use it}}. They won't be deleted — they'll just have no category.",
+    "eDelCat": "Couldn't delete the category. Only the owner or a manager can delete it."
   },
   "invAdjust": {
     "outOf": "{name} is out of stock.",
