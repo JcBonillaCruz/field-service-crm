@@ -1,5 +1,5 @@
 import { PdfSettings, SalesDoc, SalesLine, Status, addressLines, balanceOf, discountSummary, num2, pdfOf, taxRows } from "@/lib/sales";
-import { cardPriceCopy } from "@/lib/card-price";
+import { cardView, cashDiscountLabel } from "@/lib/card-price";
 import { depositAmount } from "@/lib/templates";
 import { DocLang, docDateTime, docMeta, docRibbon, docTitle, docTx, metaIcon } from "@/lib/doc-lang";
 import { TPL_ICONS, tplOf } from "@/lib/pdf-templates";
@@ -22,11 +22,12 @@ export type PaperPrefs = {
 
 // El documento como se ve en "PDF" (mismo diseño que el PDF real), en cualquiera de las 30 plantillas.
 // Paso 6.2d: `lang` = idioma del CLIENTE (Customer Language), no el de quien usa BrightPro.
-export default function DocPaper({ doc, lines, prefs, companyName, status, variant = "full", ribbon = true, compact = false, stack = true, lang = "en", cardPct = 0 }: {
+export default function DocPaper({ doc: docIn, lines: linesIn, prefs, companyName, status, variant = "full", ribbon = true, compact = false, stack = true, lang = "en", cardPct = 0 }: {
   doc: SalesDoc; lines: SalesLine[]; prefs: PaperPrefs; companyName: string; status?: Status; variant?: PaperVariant; ribbon?: boolean; compact?: boolean; lang?: DocLang;
   stack?: boolean; // en el celular, los artículos se ven en renglones (sin deslizar de lado)
-  cardPct?: number; // Paso 10b: precio con tarjeta (0 = no se muestra)
+  cardPct?: number; // Paso 10d: el cliente ve el precio normal (con tarjeta) y el descuento si pagó en efectivo
 }) {
+  const { doc, lines } = cardView(docIn, linesIn, cardPct);
   const s = pdfOf(prefs.pdf_settings);
   const tp = tplOf(s.template);
   const A = s.accent;
@@ -214,14 +215,13 @@ export default function DocPaper({ doc, lines, prefs, companyName, status, varia
                   {isQuote && depAmt > 0 && depAmt < Number(doc.total) && <tr><td className="py-1.5 pr-6 text-right text-slate-500">{L.depositRest}</td><td className="py-1.5 pr-3 text-right tabular-nums text-slate-500">{num2(Number(doc.total) - depAmt)}</td></tr>}
                   {!isQuote && depApplied > 0 && <tr><td className="py-2 pr-6 text-right">{L.depositApplied("")}</td><td className="py-2 pr-3 text-right tabular-nums text-[#e11d48]">(-) {num2(depApplied)}</td></tr>}
                   {!isQuote && Number(doc.amount_paid) - depApplied > 0.004 && <tr><td className="py-2 pr-6 text-right">{L.paymentMade}</td><td className="py-2 pr-3 text-right tabular-nums text-[#e11d48]">(-) {num2(Number(doc.amount_paid) - depApplied)}</td></tr>}
-                  {!isQuote && Number(doc.written_off) > 0 && <tr><td className="py-2 pr-6 text-right">{L.writtenOff}</td><td className="py-2 pr-3 text-right tabular-nums">(-) {num2(doc.written_off)}</td></tr>}
+                  {!isQuote && Number(doc.written_off) - Number(doc.cash_discount ?? 0) > 0.004 && <tr><td className="py-2 pr-6 text-right">{L.writtenOff}</td><td className="py-2 pr-3 text-right tabular-nums">(-) {num2(Number(doc.written_off) - Number(doc.cash_discount ?? 0))}</td></tr>}
+                  {!isQuote && Number(doc.cash_discount ?? 0) > 0 && <tr><td className="py-2 pr-6 text-right">{cashDiscountLabel(lang)}</td><td className="py-2 pr-3 text-right tabular-nums text-[#e11d48]">(-) {num2(Number(doc.cash_discount))}</td></tr>}
                   {!isQuote && <tr className="font-semibold text-[#0b1f3a]" style={finalStyle}><td className="px-3 py-3 text-right">{L.balanceDue}</td><td className="px-3 py-3 text-right tabular-nums">${num2(balanceOf(doc))}</td></tr>}
-                  {!isQuote && cardPct > 0 && balanceOf(doc) > 0 && <tr><td className="py-2 pr-6 text-right text-slate-500">{cardPriceCopy(lang, balanceOf(doc), cardPct).cardLabel}</td><td className="py-2 pr-3 text-right tabular-nums text-slate-500">${num2(cardPriceCopy(lang, balanceOf(doc), cardPct).card)}</td></tr>}
                 </tbody>
               </table>
             </div>
           )}
-          {!isQuote && cardPct > 0 && balanceOf(doc) > 0 && <p className="mt-4 text-right text-[0.92em] leading-snug text-slate-500">{cardPriceCopy(lang, balanceOf(doc), cardPct).note}</p>}
 
           {(doc.notes || doc.terms) && (
             <div className="mt-10 space-y-5">

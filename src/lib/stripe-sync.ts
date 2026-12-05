@@ -33,6 +33,20 @@ export async function cardPctFor(db: SupabaseClient | null, companyId: string) {
   return { pct: data?.charges_enabled ? cardPct(data.card_pct) : 0, active: Boolean(data?.charges_enabled) };
 }
 
+// Paso 10d: % que ve el cliente en ESTA factura. Se fija la primera vez que la factura sale al cliente
+// (con saldo pendiente), para que cambiar el ajuste después no cambie facturas ya enviadas.
+export async function docCardPct(db: SupabaseClient | null, doc: { id: string; company_id: string; kind: string; card_pct?: number | null; total: number; amount_paid: number; written_off: number }) {
+  if (doc.kind !== "invoice") return 0;
+  if (doc.card_pct != null) return cardPct(doc.card_pct);
+  const { pct } = await cardPctFor(db, doc.company_id);
+  const bal = Number(doc.total) - Number(doc.amount_paid) - Number(doc.written_off);
+  if (pct > 0 && bal > 0.004 && db) {
+    await db.from("sales_docs").update({ card_pct: pct }).eq("id", doc.id).is("card_pct", null);
+    return pct;
+  }
+  return 0;
+}
+
 export async function syncAccount(db: SupabaseClient, accountId: string) {
   const a = await stripeV2<StripeAccountV2>(`/v2/core/accounts/${accountId}`, { query: ACCOUNT_INCLUDE });
   const state = accountState(a);
@@ -161,6 +175,7 @@ export async function recordSession(db: SupabaseClient, s: CheckoutSession, acco
     incomeId = (inc?.id as string) ?? null;
   }
   await db.from("stripe_payments").update({ sales_payment_id: sp?.id ?? null, expense_id: expenseId, income_id: incomeId }).eq("id", claimed.id);
+  if (extra > 0) await bumpCardPaid(db, docId, applied); // Paso 10d: este abono entró con tarjeta (sin descuento)
   await refreshInvoicePaidServer(db, docId);
   await db.from("sales_activity").insert({ company_id: companyId, entity: "invoice", entity_id: docId, actor_name: "Customer",
     message: `${money(applied)} paid online by the customer`, detail: `${inv.number} · ${inv.customer_name} · ${m.label}${extra > 0 ? ` · card price ${money(amount)}` : ""}` });
@@ -205,6 +220,11 @@ export async function syncRefund(db: SupabaseClient, charge: Charge, accountId: 
     if (left <= 0 || appliedLeft <= 0) await db.from("sales_payments").delete().eq("id", sp.sales_payment_id);
     else await db.from("sales_payments").update({ amount: appliedLeft, notes: `Paid online with Stripe · ${money(refunded)} refunded` }).eq("id", sp.sales_payment_id);
   }
+  if (Number(sp.card_extra) > 0 && sp.invoice_id) {
+    // Lo abonado con tarjeta baja en la misma proporción del reembolso
+    const appliedBefore = round2((sp.applied == null ? total : Number(sp.applied)) * Math.max(0, 1 - before / total));
+    await bumpCardPaid(db, sp.invoice_id, round2(Math.max(0, appliedLeft) - appliedBefore));
+  }
   if (sp.income_id) {
     const extraLeft = round2(Number(sp.card_extra) * keep);
     if (extraLeft <= 0) await db.from("other_income").delete().eq("id", sp.income_id);
@@ -216,4 +236,11 @@ export async function syncRefund(db: SupabaseClient, charge: Charge, accountId: 
       message: `Refund of ${money(round2(refunded - before))} sent to the customer`, detail: left <= 0 ? "Full refund" : `${money(left)} of this online payment stays paid` });
   }
   return { refunded, added: round2(refunded - before) };
+}
+
+// Paso 10d: suma (o resta) lo abonado con tarjeta en la factura
+async function bumpCardPaid(db: SupabaseClient, docId: string, delta: number) {
+  if (!delta) return;
+  const { data } = await db.from("sales_docs").select("card_paid").eq("id", docId).maybeSingle();
+  await db.from("sales_docs").update({ card_paid: Math.max(0, round2(Number(data?.card_paid ?? 0) + delta)) }).eq("id", docId);
 }

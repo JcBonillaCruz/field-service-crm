@@ -1,5 +1,5 @@
 import { PDFDocument, PDFFont, PDFImage, PDFPage, StandardFonts, rgb } from "pdf-lib";
-import { cardPriceCopy } from "@/lib/card-price";
+import { cardView, cashDiscountLabel } from "@/lib/card-price";
 import { TPL_ICONS, tplOf } from "@/lib/pdf-templates";
 import { AddressSnap, PdfSettings, SalesDoc, SalesLine, addressLines, balanceOf, discountSummary, num2, pdfOf, taxRows } from "@/lib/sales";
 import { DocLang, docDate, docMeta, docTitle, docTx } from "@/lib/doc-lang";
@@ -39,7 +39,10 @@ async function loadImage(pdf: PDFDocument, url: string | null): Promise<PDFImage
   } catch { return null; }
 }
 
-export async function buildSalesPdf(input: PdfInput): Promise<Uint8Array> {
+export async function buildSalesPdf(inputRaw: PdfInput): Promise<Uint8Array> {
+  // Paso 10d: el cliente ve el precio normal (con tarjeta) y, si pagó en efectivo, su descuento
+  const cv = cardView(inputRaw.doc, inputRaw.lines, inputRaw.cardPct ?? 0);
+  const input: PdfInput = { ...inputRaw, doc: cv.doc, lines: cv.lines };
   const { doc, companyName, org } = input;
   const s = pdfOf(input.pdf);
   const variant = input.variant ?? "full";
@@ -283,12 +286,10 @@ export async function buildSalesPdf(input: PdfInput): Promise<Uint8Array> {
       const depApplied = Math.min(Number(doc.amount_paid) || 0, Number(doc.deposit_applied) || 0);
       if (depApplied > 0) rows.push({ k: L.depositApplied(""), v: `(-) ${num2(depApplied)}`, red: true });
       if (Number(doc.amount_paid) - depApplied > 0.004) rows.push({ k: L.paymentMade, v: `(-) ${num2(Number(doc.amount_paid) - depApplied)}`, red: true });
-      if (Number(doc.written_off) > 0) rows.push({ k: L.writtenOff, v: `(-) ${num2(doc.written_off)}` });
+      const cashOff = Number(doc.cash_discount ?? 0); // Paso 10d: descuento por pago en efectivo
+      if (Number(doc.written_off) - cashOff > 0.004) rows.push({ k: L.writtenOff, v: `(-) ${num2(Number(doc.written_off) - cashOff)}` });
+      if (cashOff > 0) rows.push({ k: cashDiscountLabel(lang), v: `(-) ${num2(cashOff)}`, red: true });
       rows.push({ k: L.balanceDue, v: `$${num2(balanceOf(doc))}`, strong: true, shade: true });
-      if ((input.cardPct ?? 0) > 0 && balanceOf(doc) > 0) {
-        const cp = cardPriceCopy(lang, balanceOf(doc), input.cardPct ?? 0);
-        rows.push({ k: cp.cardLabel, v: `$${num2(cp.card)}` });
-      }
     }
     ensure(rows.length * 22 + 10);
     y -= 8;
@@ -313,11 +314,6 @@ export async function buildSalesPdf(input: PdfInput): Promise<Uint8Array> {
     y -= 14; const off = icon(note ? TPL_ICONS.note : TPL_ICONS.shield, M, y); text(label, M + off, y, { color: MUTED }); y -= base + (tp.icons ? 8 : 5);
     ls.forEach((l) => { if (ensure(base + 3)) y -= 4; text(l, M, y, { color: INK }); y -= base + 3; });
   };
-  // Paso 10b: aviso del precio con tarjeta, siempre a la vista
-  if (!isQuote && (input.cardPct ?? 0) > 0 && balanceOf(doc) > 0) {
-    const cp = cardPriceCopy(lang, balanceOf(doc), input.cardPct ?? 0);
-    para(lang === "es" ? "Formas de pago" : "Payment options", cp.note, true);
-  }
   para(L.notes, doc.notes, true);
   para(L.termsConditions, doc.terms);
   // Firma del cliente: abajo, justo arriba del pie de página de la última hoja (se ve más profesional)

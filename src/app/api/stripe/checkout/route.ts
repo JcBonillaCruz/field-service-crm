@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 import { admin } from "@/lib/push";
-import { balanceOf, round2 } from "@/lib/sales";
+import { balanceOf, round2, type SalesDoc, type SalesLine } from "@/lib/sales";
 import { appFeeCents, originOf, stripe, stripeReady } from "@/lib/stripe";
 import { customerEmail } from "@/lib/jobs-notify";
-import { cardPct, cardPrice } from "@/lib/card-price";
+import { cardView } from "@/lib/card-price";
+import { docCardPct } from "@/lib/stripe-sync";
 
 export const dynamic = "force-dynamic";
 
@@ -21,7 +22,7 @@ export async function POST(req: Request) {
   const token = typeof body.token === "string" ? body.token.slice(0, 200) : "";
   if (!token) return NextResponse.json({ error: "Missing link." }, { status: 400 });
 
-  const { data: doc } = await db.from("sales_docs").select("id, company_id, kind, number, status, total, amount_paid, written_off, customer_id, customer_name, share_expires_on")
+  const { data: doc } = await db.from("sales_docs").select("*")
     .eq("share_token", token).maybeSingle();
   if (!doc || doc.kind !== "invoice" || doc.status === "void" || (doc.share_expires_on && doc.share_expires_on < new Date().toISOString().slice(0, 10)))
     return NextResponse.json({ error: "This invoice can't be paid online." }, { status: 404 });
@@ -31,26 +32,31 @@ export async function POST(req: Request) {
   const { data: acct } = await db.from("stripe_accounts").select("account_id, charges_enabled, accept_ach, ach_ready, allow_partial, card_pct").eq("company_id", doc.company_id).maybeSingle();
   if (!acct?.charges_enabled) return NextResponse.json({ error: "This business isn't taking online payments right now." }, { status: 409 });
 
-  let amount = balance;
+  // Paso 10d: el cliente ve el precio normal (con tarjeta). Con banco se cobra el precio de efectivo (descuento).
+  const pct = await docCardPct(db, doc);
+  const { data: lines } = pct > 0 ? await db.from("sales_lines").select("*").eq("doc_id", doc.id) : { data: [] };
+  const view = cardView(doc as SalesDoc, (lines ?? []) as SalesLine[], pct);
+  const achOk = Boolean(acct.accept_ach && acct.ach_ready);
+  const method = pct > 0 ? (body.method === "bank" && achOk ? "bank" : "card") : "any";
+  // "amount" (pago parcial) viene en el precio que ve el cliente
+  let shown = view.balance;
   if (acct.allow_partial && body.amount !== undefined) {
     const n = round2(Number(body.amount));
     if (!Number.isFinite(n) || n < 1) return NextResponse.json({ error: "Enter an amount of at least $1.00." }, { status: 400 });
-    amount = Math.min(n, balance);
+    shown = Math.min(n, view.balance);
   }
-  const pct = cardPct(acct.card_pct);
-  const achOk = Boolean(acct.accept_ach && acct.ach_ready);
-  // Con precio con tarjeta, cada forma de pago va por separado (para cobrar el precio correcto)
-  const method = pct > 0 ? (body.method === "bank" && achOk ? "bank" : "card") : "any";
-  const charge = method === "card" && pct > 0 ? cardPrice(amount, pct) : amount;
+  const full = shown >= view.balance - 0.004;
+  const applied = full ? balance : round2(shown / view.f); // lo que se abona a la factura (precio de efectivo)
+  const charge = method === "card" && pct > 0 ? (full ? view.balance : shown) : applied;
   const cents = Math.round(charge * 100);
-  const appliedCents = Math.round(amount * 100);
+  const appliedCents = Math.round(applied * 100);
   const fee = appFeeCents(cents);
   const lang = body.lang === "es" ? "es" : "en";
   const origin = originOf(req);
   const { data: company } = await db.from("companies").select("name").eq("id", doc.company_id).maybeSingle();
   const email = doc.customer_id ? await customerEmail(db, doc.customer_id).catch(() => null) : null;
   const methods = method === "card" ? ["card"] : method === "bank" ? ["us_bank_account"] : ["card", ...(achOk ? ["us_bank_account"] : [])];
-  const label = `${lang === "es" ? "Factura" : "Invoice"} ${doc.number}${method === "card" ? (lang === "es" ? " · precio con tarjeta" : " · card price") : ""}`;
+  const label = `${lang === "es" ? "Factura" : "Invoice"} ${doc.number}${method === "bank" && pct > 0 ? (lang === "es" ? " · con descuento por pago en efectivo" : " · with cash discount") : ""}`;
   const meta = { doc_id: doc.id, company_id: doc.company_id, invoice: doc.number, applied_cents: String(appliedCents) };
   try {
     const session = await stripe<{ id: string; url: string }>("/v1/checkout/sessions", {

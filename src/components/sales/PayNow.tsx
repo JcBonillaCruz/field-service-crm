@@ -2,82 +2,122 @@
 
 import { useState } from "react";
 import type { DocLang } from "@/lib/doc-lang";
-import { cardPrice, cardPriceCopy } from "@/lib/card-price";
 
 // =====================================================================
-// Paso 10.2 / 10b · "¿Cómo quiere pagar?" en el enlace público de la factura.
-//   Tarjeta (precio con tarjeta si la empresa lo activa) · Banco ACH (precio normal) · Zelle, cheque o efectivo (instrucciones)
-// Todo a la vista antes de pagar. Con pago parcial activado, el cliente escribe cuánto abonar.
+// Paso 10.2 / 10d · "¿Cómo prefiere pagar?" en el enlace público de la factura.
+// El cliente elige con círculos: Tarjeta · Desde su banco · Zelle, cheque o efectivo.
+// Las opciones no llevan precio; al elegir una se ve el resumen. Sin tarjeta se muestra el DESCUENTO
+// (la factura ya trae el precio normal; nunca se menciona un cargo por tarjeta).
 // =====================================================================
 const TX = {
-  en: { how: "How would you like to pay?", card: "Card", cardSub: "Credit or debit · Apple Pay · Google Pay", bank: "From your bank (ACH)", bankSub: "Clears in about 4 business days",
-    offline: "Zelle, check or cash", offlineSub: "No online payment needed", offlineNone: "Contact us to pay by Zelle, check or cash.", pay: "Pay", payNow: "Pay now",
-    other: "Pay a different amount", amount: "Amount to apply to this invoice", full: "Pay full balance", opening: "Opening secure payment…", err: "The payment page couldn't open. Try again.", secure: "Secure payment by Stripe" },
-  es: { how: "¿Cómo quiere pagar?", card: "Tarjeta", cardSub: "Crédito o débito · Apple Pay · Google Pay", bank: "Desde su banco (ACH)", bankSub: "Se confirma en unos 4 días hábiles",
-    offline: "Zelle, cheque o efectivo", offlineSub: "Sin pago en línea", offlineNone: "Comuníquese con nosotros para pagar por Zelle, cheque o efectivo.", pay: "Pagar", payNow: "Pagar ahora",
-    other: "Pagar otra cantidad", amount: "Cantidad a abonar a esta factura", full: "Pagar el saldo completo", opening: "Abriendo el pago seguro…", err: "No se pudo abrir el pago. Intenta otra vez.", secure: "Pago seguro con Stripe" },
+  en: { how: "How would you like to pay?", card: "Card", bank: "Bank account", offline: "Zelle, check or cash",
+    cardSub: "Credit or debit · Apple Pay · Google Pay", bankSub: "Clears in about 4 business days", offlineSub: "Pay us directly",
+    balance: "Balance due", discount: "Non-card payment discount", toPay: "Total to pay", payCard: "Pay", payBank: "Pay from my bank",
+    offlineNone: "Contact us to pay by Zelle, check or cash.", offlineHow: "How to pay us",
+    other: "Pay a different amount", full: "Pay the full balance", amount: "Amount to pay", opening: "Opening secure payment…",
+    err: "The payment page couldn't open. Try again.", secure: "Secure payment by Stripe" },
+  es: { how: "¿Cómo prefiere pagar?", card: "Tarjeta", bank: "Cuenta de banco", offline: "Zelle, cheque o efectivo",
+    cardSub: "Crédito o débito · Apple Pay · Google Pay", bankSub: "Se confirma en unos 4 días hábiles", offlineSub: "Pague directo a la empresa",
+    balance: "Saldo a pagar", discount: "Descuento por pago sin tarjeta", toPay: "Total a pagar", payCard: "Pagar", payBank: "Pagar desde mi banco",
+    offlineNone: "Comuníquese con nosotros para pagar por Zelle, cheque o efectivo.", offlineHow: "Cómo pagarnos",
+    other: "Pagar otra cantidad", full: "Pagar el saldo completo", amount: "Cantidad a pagar", opening: "Abriendo el pago seguro…",
+    err: "No se pudo abrir el pago. Intenta otra vez.", secure: "Pago seguro con Stripe" },
 };
 const usd = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const r2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
+type M = "card" | "bank" | "offline";
 
-export default function PayNow({ token, balance, partial, lang = "en", pct = 0, achOk = false, offlineNote = null }: {
-  token: string; balance: number; partial: boolean; lang?: DocLang; pct?: number; achOk?: boolean; offlineNote?: string | null;
+export default function PayNow({ token, balance, cashBalance, f = 1, partial, lang = "en", achOk = false, offlineNote = null }: {
+  token: string; balance: number; cashBalance: number; f?: number; partial: boolean; lang?: DocLang; achOk?: boolean; offlineNote?: string | null;
 }) {
   const L = TX[lang === "es" ? "es" : "en"];
-  const [busy, setBusy] = useState("");
+  const [method, setMethod] = useState<M>("card");
+  const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [custom, setCustom] = useState(false);
   const [amountText, setAmountText] = useState(balance.toFixed(2));
-  const [showOffline, setShowOffline] = useState(false);
-  const amount = custom ? Math.min(Math.max(Number(amountText) || 0, 0), balance) : balance;
-  const split = pct > 0; // con precio con tarjeta, cada forma de pago tiene su precio
-  const copy = cardPriceCopy(lang, amount, pct);
+  const shown = custom ? Math.min(Math.max(Number(amountText) || 0, 0), balance) : balance;
+  const full = shown >= balance - 0.004;
+  const cash = full ? cashBalance : r2(shown / f); // sin tarjeta, con descuento
+  const disc = f > 1 ? r2(shown - cash) : 0;
+  const toPay = method === "card" ? shown : cash;
 
-  async function go(method: "card" | "bank" | "any") {
-    if (custom && !(amount >= 1)) return;
-    setBusy(method); setErr("");
+  async function go() {
+    if (method === "offline" || (custom && !(shown >= 1))) return;
+    setBusy(true); setErr("");
     const res = await fetch("/api/stripe/checkout", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ token, lang, method, amount: custom ? amount : undefined }) });
+      body: JSON.stringify({ token, lang, method: f > 1 ? method : "any", amount: custom ? shown : undefined }) });
     const j = await res.json().catch(() => ({}));
-    if (!res.ok || !j.url) { setBusy(""); setErr(j.error || L.err); return; }
+    if (!res.ok || !j.url) { setBusy(false); setErr(j.error || L.err); return; }
     window.location.href = j.url as string;
   }
 
-  const Row = ({ icon, title, sub, price, onClick, id, active }: { icon: React.ReactNode; title: string; sub: string; price: string; onClick: () => void; id: string; active?: boolean }) => (
-    <button type="button" onClick={onClick} disabled={Boolean(busy)}
-      className={`group flex w-full items-center gap-3 rounded-xl border bg-white p-3.5 text-left transition-all duration-150 hover:-translate-y-0.5 hover:border-[#0f766e] hover:shadow-sm disabled:opacity-60 ${active ? "border-[#0f766e]" : "border-slate-200"}`}>
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#e9f7f4] text-[#0f766e]">{icon}</span>
-      <span className="min-w-0 flex-1"><span className="block text-[15px] font-semibold text-[#0b1f3a]">{title}</span><span className="block text-[12.5px] text-slate-500">{busy === id ? L.opening : sub}</span></span>
-      <span className="whitespace-nowrap text-[15px] font-semibold tabular-nums text-[#0b1f3a]">{price}</span>
-    </button>
+  // Si no hay precio con tarjeta, tarjeta y banco salen juntos en el mismo pago de Stripe
+  const opts: { k: M; label: string; sub: string }[] = [
+    { k: "card", label: L.card, sub: L.cardSub },
+    ...(achOk && f > 1 ? [{ k: "bank" as M, label: L.bank, sub: L.bankSub }] : []),
+    { k: "offline", label: L.offline, sub: L.offlineSub },
+  ];
+  const Row = ({ k, v, red, strong }: { k: string; v: string; red?: boolean; strong?: boolean }) => (
+    <div className={`flex items-center justify-between gap-3 ${strong ? "border-t border-slate-200 pt-2 text-[15px] font-semibold text-[#0b1f3a]" : "text-[13.5px] text-slate-600"}`}>
+      <span>{k}</span><span className={`tabular-nums ${red ? "text-[#e11d48]" : ""}`}>{v}</span>
+    </div>
   );
-  const ic = (d: string) => <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>;
-  const CARD = "M3 6.5h18v11H3zM3 10h18M7 14.5h3", BANK = "M3 10 12 4l9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18", CASH = "M3 7h18v10H3zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z";
 
   return (
-    <div className="w-full">
+    <div className="w-full min-w-0">
       <p className="mb-2.5 text-[14px] font-semibold text-[#0b1f3a]">{L.how}</p>
-      <div className="space-y-2">
-        {split ? (
-          <>
-            <Row id="card" icon={ic(CARD)} title={L.card} sub={L.cardSub} price={usd(cardPrice(amount, pct))} onClick={() => go("card")} />
-            {achOk && <Row id="bank" icon={ic(BANK)} title={L.bank} sub={L.bankSub} price={usd(amount)} onClick={() => go("bank")} />}
-          </>
+      {/* Círculos que se llenan al elegir (compactos, en fila) */}
+      <div role="radiogroup" aria-label={L.how} className="flex flex-wrap gap-x-5 gap-y-2">
+        {opts.map((o) => {
+          const on = method === o.k;
+          return (
+            <button key={o.k} type="button" role="radio" aria-checked={on} onClick={() => { setMethod(o.k); setErr(""); }}
+              className="group inline-flex items-center gap-2 py-1 text-left">
+              <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors duration-150 ${on ? "border-[#0f766e] bg-[#0f766e]" : "border-slate-300 bg-white group-hover:border-[#0f766e]"}`}>
+                {on && <svg viewBox="0 0 12 12" className="h-3 w-3 text-white" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m2.5 6.2 2.2 2.2 4.8-4.8" /></svg>}
+              </span>
+              <span className={`text-[14.5px] ${on ? "font-semibold text-[#0b1f3a]" : "text-slate-700"}`}>{o.label}</span>
+            </button>
+          );
+        })}
+      </div>
+      <p className="mt-1 text-[12.5px] text-slate-500">{opts.find((o) => o.k === method)?.sub}</p>
+
+      {/* Resumen de lo que va a pagar */}
+      <div className="mt-3 space-y-1.5 rounded-xl border border-slate-200 bg-[#f8fafc] p-3.5">
+        {method === "card" || disc <= 0 ? (
+          <Row k={L.toPay} v={usd(method === "card" ? shown : cash)} strong />
         ) : (
-          <Row id="any" icon={ic(CARD)} title={L.payNow} sub={achOk ? `${L.cardSub} · ${L.bank}` : L.cardSub} price={usd(amount)} onClick={() => go("any")} />
-        )}
-        <Row id="offline" icon={ic(CASH)} title={L.offline} sub={L.offlineSub} price={usd(amount)} onClick={() => setShowOffline((v) => !v)} active={showOffline} />
-        {showOffline && (
-          <div className="whitespace-pre-line rounded-xl border border-slate-200 bg-[#f8fafc] px-4 py-3 text-[14px] text-[#0b1f3a]">{offlineNote?.trim() || L.offlineNone}</div>
+          <>
+            <Row k={L.balance} v={usd(shown)} />
+            <Row k={L.discount} v={`(-) ${usd(disc)}`} red />
+            <Row k={L.toPay} v={usd(cash)} strong />
+          </>
         )}
       </div>
-      {split && <p className="mt-2.5 text-[12.5px] leading-snug text-slate-500">{copy.note}</p>}
+
+      {method === "offline" ? (
+        <div className="mt-3 rounded-xl border border-slate-200 bg-white px-4 py-3">
+          <p className="text-[12.5px] font-medium text-slate-500">{L.offlineHow}</p>
+          <p className="mt-1 whitespace-pre-line text-[14px] text-[#0b1f3a]">{offlineNote?.trim() || L.offlineNone}</p>
+        </div>
+      ) : (
+        <button type="button" onClick={go} disabled={busy}
+          className="mt-3 inline-flex h-11 w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-[#0f766e] px-5 text-[15px] font-semibold text-white shadow-sm transition-all duration-150 hover:-translate-y-0.5 hover:bg-[#0b5e57] disabled:opacity-60">
+          {busy ? L.opening : method === "bank" ? `${L.payBank} · ${usd(toPay)}` : `${L.payCard} · ${usd(toPay)}`}
+        </button>
+      )}
+
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[12.5px] text-slate-500">
-        <span className="inline-flex items-center gap-1">
-          <svg viewBox="0 0 20 20" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><rect x="4" y="9" width="12" height="8" rx="2" /><path d="M7 9V6.5a3 3 0 0 1 6 0V9" /></svg>{L.secure}
-        </span>
-        {partial && <button type="button" onClick={() => { setCustom((v) => !v); setAmountText(balance.toFixed(2)); }} className="font-medium text-[#0f766e] hover:underline">{custom ? L.full : L.other}</button>}
+        {method !== "offline" ? (
+          <span className="inline-flex items-center gap-1">
+            <svg viewBox="0 0 20 20" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><rect x="4" y="9" width="12" height="8" rx="2" /><path d="M7 9V6.5a3 3 0 0 1 6 0V9" /></svg>{L.secure}
+          </span>
+        ) : <span />}
+        {partial && method !== "offline" && <button type="button" onClick={() => { setCustom((v) => !v); setAmountText(balance.toFixed(2)); }} className="font-medium text-[#0f766e] hover:underline">{custom ? L.full : L.other}</button>}
       </div>
-      {partial && custom && (
+      {partial && custom && method !== "offline" && (
         <div className="mt-2 rounded-xl border border-slate-200 bg-white p-3">
           <label className="text-[12.5px] font-medium text-slate-600" htmlFor="pay-amount">{L.amount}</label>
           <div className="mt-1 flex items-center rounded-lg border border-slate-200 px-3 focus-within:border-[#0f766e]">

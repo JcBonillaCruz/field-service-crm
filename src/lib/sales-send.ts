@@ -1,7 +1,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { balanceOf, pdfOf } from "@/lib/sales";
 import { admin } from "@/lib/push";
-import { cardPctFor } from "@/lib/stripe-sync";
+import { cardPctFor, docCardPct } from "@/lib/stripe-sync";
+import { cardView } from "@/lib/card-price";
+import { logoSize } from "@/lib/email-logo";
 import { loadDoc } from "@/lib/sales-server";
 import { buildSalesPdf, pdfFileName } from "@/lib/sales-pdf";
 import { emailHtml, ensureToken, loadPhotos, pdfInputFrom } from "@/lib/sales-mail";
@@ -50,9 +52,12 @@ export async function sendSalesDoc(i: SendInput): Promise<SendResult> {
   const link = `${i.origin}/share/${token}${lang !== d.lang ? `?lang=${lang}` : ""}`;
   const attachments: { filename: string; content: string }[] = [];
   // Paso 10.2 / 10b: ¿la empresa cobra en línea? (botón "Pagar ahora" y precio con tarjeta a la vista)
-  const online = d.doc.kind === "invoice" ? await cardPctFor(admin(), companyId) : { pct: 0, active: false };
+  const sdb = admin();
+  const online = d.doc.kind === "invoice" ? await cardPctFor(sdb, companyId) : { pct: 0, active: false };
+  const pct = online.active ? await docCardPct(sdb, d.doc) : 0; // Paso 10d: el cliente ve el precio normal
+  const view = cardView(d.doc, d.lines, pct);
   if (i.attachPdf !== false) {
-    const bytes = await buildSalesPdf({ ...pdfInputFrom(d, undefined, lang), photos: await loadPhotos(supabase, d.doc, d.files), cardPct: online.pct });
+    const bytes = await buildSalesPdf({ ...pdfInputFrom(d, undefined, lang), photos: await loadPhotos(supabase, d.doc, d.files), cardPct: pct });
     attachments.push({ filename: pdfFileName(d.doc), content: Buffer.from(bytes).toString("base64") });
   }
   for (const f of d.files.filter((x) => (i.fileIds ?? []).includes(x.id))) {
@@ -66,7 +71,7 @@ export async function sendSalesDoc(i: SendInput): Promise<SendResult> {
   const accent = pdfOf(d.prefs.pdf_settings).accent === "#2f3437" ? "#0f766e" : pdfOf(d.prefs.pdf_settings).accent;
   // Paso 10.2: botón "Pagar ahora" si la empresa ya cobra en línea y la factura tiene saldo
   const payLink = online.active && balanceOf(d.doc) > 0 ? link : null;
-  const html = emailHtml({ body: i.body, link, pixel: `${i.origin}/api/track/${token}.gif`, doc: d.doc, companyName: d.companyName, logoUrl: d.prefs.logo_url, accent, whiteLabel: d.prefs.white_label, lang, payLink, cardPct: online.pct });
+  const html = emailHtml({ body: i.body, link, pixel: `${i.origin}/api/track/${token}.gif`, doc: view.doc, companyName: d.companyName, logoUrl: d.prefs.logo_url, accent, whiteLabel: d.prefs.white_label, lang, payLink, logoSize: await logoSize(d.prefs.logo_url) });
   // Sale con el nombre de la COMPAÑÍA (el cliente reconoce el negocio, no a una persona), desde la dirección de BrightPro
   const senderName = (d.companyName || "BrightPro").replace(/[<>"]/g, "");
 

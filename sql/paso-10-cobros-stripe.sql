@@ -75,3 +75,13 @@ alter table public.stripe_accounts add column if not exists offline_note text;
 alter table public.stripe_payments add column if not exists applied numeric;
 alter table public.stripe_payments add column if not exists card_extra numeric not null default 0;
 alter table public.stripe_payments add column if not exists income_id uuid references public.other_income(id) on delete set null;
+
+-- =====================================================================
+-- Paso 10d · Descuento por pago en efectivo (decisión de Juan, 5 dic 2026)
+--   La factura que ve el cliente muestra el precio normal (que ya incluye el costo de la tarjeta).
+--   Si paga con banco, Zelle, cheque o efectivo, se le muestra el descuento.
+--   sales_docs.card_pct  → % que quedó fijo en esa factura la primera vez que se mostró al cliente (null = sin)
+--   sales_docs.card_paid → parte del pago (en precio de efectivo) que entró con tarjeta (sin descuento)
+-- =====================================================================
+alter table public.sales_docs add column if not exists card_pct numeric;
+alter table public.sales_docs add column if not exists card_paid numeric not null default 0;

@@ -51,7 +51,7 @@ const Art = () => (
 // Paso 10c · Mini tutorial: los mismos pasos que pide Stripe, para que el dueño sepa qué tener a la mano
 function Guide({ t, open: start }: { t: ReturnType<typeof useTranslations>; open: boolean }) {
   const [open, setOpen] = useState(start);
-  const steps = [1, 2, 3, 4, 5, 6, 7];
+  const steps = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
   return (
     <div className="mt-4 rounded-xl border border-slate-200 bg-[#f8fafc]">
       <button type="button" onClick={() => setOpen((v) => !v)} className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left">
@@ -160,7 +160,7 @@ export default function OnlinePayments({ role, account, feePct, test, month, bac
           <div className="mt-4 rounded-xl border border-slate-200 bg-[#f8fafc] p-4">
             <p className="text-[13.5px] text-slate-700">{acct.details_submitted ? t("reviewing", { n: acct.due_count }) : t("unfinished")}</p>
             <div className="mt-3 flex flex-wrap gap-2">
-              {owner && <button type="button" onClick={connect} disabled={busy === "connect"} className={`${btn} bg-[#0f766e] text-white hover:bg-[#0b5e57]`}>{busy === "connect" ? t("opening") : t("continue")}</button>}
+              {owner && !acct.details_submitted && <button type="button" onClick={connect} disabled={busy === "connect"} className={`${btn} bg-[#0f766e] text-white hover:bg-[#0b5e57]`}>{busy === "connect" ? t("opening") : t("continue")}</button>}
               <button type="button" onClick={refresh} disabled={busy === "refresh"} className={`${btn} border border-slate-200 bg-white text-[#0f766e] hover:border-[#0f766e]`}>{busy === "refresh" ? t("checking") : t("check")}</button>
             </div>
             {back && <p className="mt-2 text-[12.5px] text-slate-500">{t("backNote")}</p>}

@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { SalesDoc, SalesLine, SalesPrefs, money, balanceOf } from "@/lib/sales";
-import { cardPriceCopy } from "@/lib/card-price";
+import { logoImg } from "@/lib/email-logo";
 import { DocLang, docDate, docLangOf, docTx } from "@/lib/doc-lang";
 import { PdfInput } from "@/lib/sales-pdf";
 
@@ -41,26 +41,26 @@ const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 const rich = (t: string) => esc(t).replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>").replace(/__([^_]+)__/g, "<u>$1</u>").replace(/\*([^*]+)\*/g, "<i>$1</i>");
 
 // Correo bonito con botón, en los colores de la compañía
-export function emailHtml(o: { body: string; link: string; pixel: string; doc: SalesDoc; companyName: string; logoUrl: string | null; accent: string; whiteLabel: boolean; lang?: DocLang; payLink?: string | null; cardPct?: number }) {
+export function emailHtml(o: { body: string; link: string; pixel: string; doc: SalesDoc; companyName: string; logoUrl: string | null; accent: string; whiteLabel: boolean; lang?: DocLang; payLink?: string | null; logoSize?: { w: number; h: number } | null }) {
   const isQuote = o.doc.kind === "quote";
   const lang: DocLang = o.lang ?? "en", L = docTx(lang);
-  // Paso 10.2: con pagos en línea activos, la factura trae también el botón "Pagar ahora"
-  const payBtn = !isQuote && o.payLink ? `<a href="${o.payLink}" style="display:inline-block;background:#ffffff;color:${o.accent};text-decoration:none;font-weight:600;padding:11px 24px;border-radius:8px;font-size:15px;border:1px solid ${o.accent};margin-left:8px">${lang === "es" ? "Pagar ahora" : "Pay now"} · ${money(balanceOf(o.doc))}</a>` : "";
-  const btn = `<a href="${o.link}" style="display:inline-block;background:${o.accent};color:#ffffff;text-decoration:none;font-weight:600;padding:12px 26px;border-radius:8px;font-size:15px">${L.viewBtn[o.doc.kind]}</a>${payBtn}`;
+  // Paso 10.2/10e: botones separados y centrados (en el celular uno debajo del otro, con espacio)
+  const btnCss = "display:inline-block;margin:6px 5px;text-decoration:none;font-weight:600;padding:11px 22px;border-radius:8px;font-size:14px;line-height:18px";
+  const payBtn = !isQuote && o.payLink ? `<a href="${o.payLink}" style="${btnCss};background:#ffffff;color:${o.accent};border:1px solid ${o.accent}">${lang === "es" ? "Pagar ahora" : "Pay now"} · ${money(balanceOf(o.doc))}</a>` : "";
+  const btn = `<div style="text-align:center;margin:0 -5px"><a href="${o.link}" style="${btnCss};background:${o.accent};color:#ffffff;border:1px solid ${o.accent}">${L.viewBtn[o.doc.kind]}</a>${payBtn}</div>`;
   const paras = o.body.split(/\n{2,}/).map((p) => p.includes("{link}")
-    ? `<p style="margin:0 0 16px">${rich(p.replace("{link}", "").trim()).replace(/\n/g, "<br>")}</p><p style="margin:0 0 20px">${btn}</p>`
+    ? `<p style="margin:0 0 16px">${rich(p.replace("{link}", "").trim()).replace(/\n/g, "<br>")}</p><div style="margin:0 0 20px">${btn}</div>`
     : `<p style="margin:0 0 16px">${rich(p).replace(/\n/g, "<br>")}</p>`).join("");
   const amount = isQuote ? money(o.doc.total) : money(balanceOf(o.doc));
   return `<!doctype html><html><body style="margin:0;background:#f4f6f8;font-family:Arial,Helvetica,sans-serif;color:#1f2937">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f6f8;padding:28px 12px"><tr><td align="center">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#ffffff;border-radius:14px;overflow:hidden;border:1px solid #e5e7eb">
 <tr><td style="background:${o.accent};height:6px;font-size:0">&nbsp;</td></tr>
-<tr><td style="padding:26px 32px 8px">${o.logoUrl ? `<img src="${o.logoUrl}" alt="${esc(o.companyName)}" style="max-height:70px;max-width:220px;display:block">` : `<p style="margin:0;font-size:20px;font-weight:700;color:#0b1f3a">${esc(o.companyName)}</p>`}</td></tr>
+<tr><td style="padding:26px 32px 8px">${o.logoUrl ? logoImg(o.logoUrl, o.companyName, o.logoSize, 220, 70) : `<p style="margin:0;font-size:20px;font-weight:700;color:#0b1f3a">${esc(o.companyName)}</p>`}</td></tr>
 <tr><td style="padding:8px 32px 4px"><table role="presentation" width="100%" style="background:#f8fafc;border-radius:10px"><tr>
 <td style="padding:16px 18px"><p style="margin:0;color:#64748b;font-size:12px;text-transform:uppercase;letter-spacing:.5px">${L.noun[o.doc.kind]} ${esc(o.doc.number)}</p>
 <p style="margin:4px 0 0;font-size:24px;font-weight:700;color:#0b1f3a">${amount}</p>
 ${!isQuote && o.doc.due_date ? `<p style="margin:4px 0 0;color:#64748b;font-size:13px">${L.dueOn(docDate(o.doc.due_date, lang))}</p>` : ""}
-${!isQuote && (o.cardPct ?? 0) > 0 && balanceOf(o.doc) > 0 ? `<p style="margin:8px 0 0;color:#64748b;font-size:13px;line-height:1.5">${esc(cardPriceCopy(lang, balanceOf(o.doc), o.cardPct ?? 0).note)}</p>` : ""}
 ${isQuote && o.doc.expiry_date ? `<p style="margin:4px 0 0;color:#64748b;font-size:13px">${L.validUntil(docDate(o.doc.expiry_date, lang))}</p>` : ""}</td></tr></table></td></tr>
 <tr><td style="padding:20px 32px 10px;font-size:15px;line-height:1.6">${paras}</td></tr>
 <tr><td style="padding:14px 32px 24px;border-top:1px solid #f1f5f9;color:#94a3b8;font-size:12px">${esc(o.companyName)}${o.whiteLabel ? "" : ` · ${L.sentWith} <b style="color:#0b1f3a">Bright</b><b style="color:#e8713a">Pro</b>`}</td></tr>

@@ -7,7 +7,8 @@ import ShareActions from "@/components/sales/ShareActions";
 import { shareLang } from "@/lib/sales-mail";
 import { docDate, docTx } from "@/lib/doc-lang";
 import PayNow from "@/components/sales/PayNow";
-import { cardPct, cardPrice } from "@/lib/card-price";
+import { cardPct, cardView } from "@/lib/card-price";
+import { docCardPct } from "@/lib/stripe-sync";
 import { admin } from "@/lib/push";
 import { stripeReady } from "@/lib/stripe";
 import { getSession as stripeSession, recordSession } from "@/lib/stripe-sync";
@@ -62,10 +63,12 @@ export default async function SharePage({ params, searchParams }: { params: { to
   const canRespond = doc.kind === "quote" && prefs.quote_settings.allow_customer_respond !== false && ["draft", "sent", "viewed"].includes(doc.status) && status.key !== "expired";
   const company = p.company?.name ?? "";
   // Paso 7.7: si con esta factura se mandó el reporte de servicio, el cliente lo abre desde aquí
-  const due = doc.kind === "invoice" ? balanceOf(doc) : 0;
+  // Paso 10d: el cliente ve el precio normal; si paga sin tarjeta, ve su descuento
+  const pct = sdb && acct?.charges_enabled ? await docCardPct(sdb, doc) : doc.card_pct != null ? cardPct(doc.card_pct) : 0;
+  const view = cardView(doc, p.lines ?? [], pct);
+  const due = doc.kind === "invoice" ? view.balance : 0;
   const canPay = Boolean(acct?.charges_enabled) && doc.kind === "invoice" && doc.status !== "void" && due > 0 && !paidState;
   const es = lang === "es";
-  const pct = acct?.charges_enabled ? cardPct(acct.card_pct) : 0; // Paso 10b: precio con tarjeta, siempre a la vista
   const reportTok = doc.kind === "invoice" ? ((await supabase.rpc("public_report_of_doc", { tok: params.token })).data as string | null) : null;
   return (
     <main lang={lang} className="min-h-screen bg-[#eef1f4] print:bg-white">
@@ -77,7 +80,7 @@ export default async function SharePage({ params, searchParams }: { params: { to
               <a href={`/share/${params.token}?lang=${L.share.otherLang}`} hrefLang={L.share.otherLang} className="font-medium text-[#0f766e] hover:underline">{L.share.other}</a>
             </p>
             <p className="text-lg font-semibold text-[#0b1f3a]">
-              {L.noun[doc.kind]} {doc.number} · {money(doc.kind === "invoice" ? balanceOf(doc) : doc.total)}
+              {L.noun[doc.kind]} {doc.number} · {money(doc.kind === "invoice" ? view.balance : doc.total)}
               {doc.kind === "invoice" && doc.due_date && <span className="ml-2 text-sm font-normal text-slate-500">{L.share.due(docDate(doc.due_date, lang))}</span>}
             </p>
           </div>
@@ -111,9 +114,8 @@ export default async function SharePage({ params, searchParams }: { params: { to
             <div>
               <p className="text-[12.5px] text-slate-500">{es ? "Saldo a pagar" : "Balance due"}</p>
               <p className="text-[22px] font-semibold tabular-nums text-[#0b1f3a]">{money(due)}</p>
-              {pct > 0 && <p className="mt-0.5 text-[12.5px] text-slate-500">{es ? "Con tarjeta" : "By card"}: {money(cardPrice(due, pct))}</p>}
             </div>
-            <PayNow token={params.token} balance={due} partial={Boolean(acct?.allow_partial)} lang={lang} pct={pct}
+            <PayNow token={params.token} balance={due} cashBalance={view.cashBalance} f={view.f} partial={Boolean(acct?.allow_partial)} lang={lang}
               achOk={Boolean(acct?.accept_ach && acct?.ach_ready)} offlineNote={acct?.offline_note ?? null} />
           </div>
         </div>
