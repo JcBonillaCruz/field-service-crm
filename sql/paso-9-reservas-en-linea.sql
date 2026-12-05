@@ -171,12 +171,12 @@ begin
       when 'nextdoor' then 'nextdoor' when 'web' then 'website' else 'other' end;
     perform public.lead_sources_ensure(l.company_id);
     select id into src from lead_sources where company_id = l.company_id and lead_sources.code = v_code limit 1;
-    insert into customers (company_id, customer_type, first_name, last_name, phone, phone_digits, email, language, lead_source_id, notes, created_by)
-    values (l.company_id, 'residential', v_first, v_last, l.phone, l.phone_digits, nullif(l.email, ''), l.lang, src,
+    insert into customers (company_id, customer_type, first_name, last_name, phone, email, language, lead_source_id, notes, created_by)
+    values (l.company_id, 'residential', v_first, v_last, l.phone, nullif(l.email, ''), l.lang, src,
       'Online booking · ' || coalesce(l.form_name, ''), auth.uid())
     returning id into cid;
     if coalesce(l.phone, '') <> '' then
-      insert into customer_phones (customer_id, company_id, number, digits, is_primary) values (cid, l.company_id, l.phone, l.phone_digits, true);
+      insert into customer_phones (customer_id, company_id, number, is_primary) values (cid, l.company_id, l.phone, true);
     end if;
     if coalesce(l.email, '') <> '' then
       insert into customer_emails (customer_id, company_id, email, is_primary) values (cid, l.company_id, l.email, true);
