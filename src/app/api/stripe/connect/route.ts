@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
 import { admin } from "@/lib/push";
-import { StripeAccount, StripeError, accountState, originOf, stripe, stripeLive, stripeReady } from "@/lib/stripe";
+import { StripeAccountV2, StripeError, accountState, originOf, stripeLive, stripeReady, stripeV2 } from "@/lib/stripe";
 
 export const dynamic = "force-dynamic";
 
@@ -23,17 +23,24 @@ async function onboardingUrl(req: Request) {
   if (!row) {
     const { data: prefs } = await db.from("sales_prefs").select("org_info").eq("company_id", current.id).maybeSingle();
     const org = (prefs?.org_info ?? {}) as { email?: string; website?: string };
-    const acct = await stripe<StripeAccount>("/v1/accounts", {
-      method: "POST",
-      params: {
-        country: "US",
-        email: org.email || user.email || undefined,
-        business_profile: { name: current.name, url: org.website && /^https?:\/\//.test(org.website) ? org.website : undefined },
-        // Cada empresa: panel completo de Stripe, paga sus propias tarifas, Stripe pide los datos y cubre pérdidas
-        controller: { fees: { payer: "account" }, losses: { payments: "stripe" }, requirement_collection: "stripe", stripe_dashboard: { type: "full" } },
-        metadata: { company_id: current.id, platform: "BrightPro" },
-      },
+    // Accounts v2: panel completo de Stripe; Stripe cobra sus tarifas a la empresa, cubre pérdidas y pide los datos
+    const body = (ach: boolean) => ({
+      contact_email: org.email || user.email || undefined,
+      display_name: current.name,
+      identity: { country: "us" },
+      dashboard: "full",
+      defaults: { responsibilities: { fees_collector: "stripe", losses_collector: "stripe" } },
+      configuration: { merchant: { capabilities: { card_payments: { requested: true }, ...(ach ? { ach_debit_payments: { requested: true } } : {}) } } },
+      metadata: { company_id: current.id, platform: "BrightPro", ...(org.website && /^https?:\/\//.test(org.website) ? { website: org.website } : {}) },
+      include: ["configuration.merchant", "requirements"],
     });
+    let acct: StripeAccountV2;
+    try { acct = await stripeV2<StripeAccountV2>("/v2/core/accounts", { method: "POST", json: body(true) }); }
+    catch (e) {
+      // Si Stripe no deja pedir el pago con banco de entrada, se crea solo con tarjeta (se activa después en Stripe)
+      if ((e as StripeError).status !== 400 || !/capabilit/i.test((e as Error).message)) throw e;
+      acct = await stripeV2<StripeAccountV2>("/v2/core/accounts", { method: "POST", json: body(false) });
+    }
     const { error } = await db.from("stripe_accounts").insert({ company_id: current.id, account_id: acct.id, connected_by: user.id, live: stripeLive(), ...accountState(acct) });
     if (error) {
       // Otro clic ya la creó: se usa la que quedó guardada
@@ -42,10 +49,14 @@ async function onboardingUrl(req: Request) {
       row = again.data;
     } else row = { account_id: acct.id };
   }
-  const link = await stripe<{ url: string }>("/v1/account_links", {
-    method: "POST",
-    params: { account: row.account_id, type: "account_onboarding", refresh_url: `${origin}/api/stripe/connect`, return_url: `${origin}/api/stripe/return` },
-  });
+  const onboarding = { refresh_url: `${origin}/api/stripe/connect`, return_url: `${origin}/api/stripe/return` };
+  let link: { url: string };
+  try {
+    link = await stripeV2<{ url: string }>("/v2/core/account_links", { method: "POST", json: { account: row.account_id, use_case: { type: "account_onboarding", account_onboarding: { ...onboarding, configurations: ["merchant"] } } } });
+  } catch (e) {
+    if ((e as StripeError).status !== 400) throw e;
+    link = await stripeV2<{ url: string }>("/v2/core/account_links", { method: "POST", json: { account: row.account_id, use_case: { type: "account_onboarding", account_onboarding: onboarding } } });
+  }
   return link.url;
 }
 

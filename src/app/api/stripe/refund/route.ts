@@ -17,13 +17,19 @@ export async function POST(req: Request) {
   if (current.role !== "owner" && current.role !== "manager") return NextResponse.json({ error: "Only the owner or a manager can refund." }, { status: 403 });
   const body = (await req.json().catch(() => ({}))) as { payment_id?: unknown; amount?: unknown };
   const paymentId = typeof body.payment_id === "string" ? body.payment_id : "";
-  const { data: sp } = await db.from("stripe_payments").select("id, account_id, payment_intent_id, amount, refunded, status, app_fee")
+  const { data: sp } = await db.from("stripe_payments").select("id, account_id, payment_intent_id, amount, applied, refunded, status, app_fee")
     .eq("sales_payment_id", paymentId).eq("company_id", current.id).maybeSingle();
   if (!sp?.payment_intent_id) return NextResponse.json({ error: "This payment wasn't made online." }, { status: 404 });
-  const left = round2(Number(sp.amount) - Number(sp.refunded));
-  const amount = round2(Number(body.amount));
-  if (!Number.isFinite(amount) || amount <= 0) return NextResponse.json({ error: "Enter the amount to refund." }, { status: 400 });
-  if (amount > left) return NextResponse.json({ error: `You can refund up to $${left.toFixed(2)}.` }, { status: 400 });
+  // La oficina escribe cuánto se le regresa de la FACTURA; si pagó el precio con tarjeta, Stripe regresa la parte proporcional
+  const charged = Number(sp.amount) || 0;
+  const applied = sp.applied == null ? charged : Number(sp.applied);
+  const scale = applied > 0 ? charged / applied : 1;
+  const chargedLeft = round2(charged - Number(sp.refunded));
+  const left = round2(chargedLeft / scale);
+  const asked = round2(Number(body.amount));
+  if (!Number.isFinite(asked) || asked <= 0) return NextResponse.json({ error: "Enter the amount to refund." }, { status: 400 });
+  if (asked > left + 0.004) return NextResponse.json({ error: `You can refund up to $${left.toFixed(2)}.` }, { status: 400 });
+  const amount = asked >= left - 0.004 ? chargedLeft : Math.min(round2(asked * scale), chargedLeft);
   try {
     await stripe("/v1/refunds", {
       method: "POST", account: sp.account_id, idempotency: `refund-${sp.id}-${Math.round((Number(sp.refunded) + amount) * 100)}`,

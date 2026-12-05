@@ -62,3 +62,16 @@ create table if not exists public.stripe_events (
 alter table public.stripe_events enable row level security;
 
 alter table public.sales_payments add column if not exists stripe_payment_id uuid references public.stripe_payments(id) on delete set null;
+
+-- =====================================================================
+-- Paso 10b · Precio con tarjeta (descuento por pagar con banco, Zelle, cheque o efectivo)
+--   card_pct      → % del precio con tarjeta (0 = apagado, máximo 3 como Visa)
+--   offline_note  → instrucciones de la empresa para Zelle, cheque o efectivo
+--   applied       → parte del cobro que se abona a la factura (el resto es la diferencia del precio con tarjeta)
+--   card_extra / income_id → la diferencia se anota en Entradas de dinero ("Card price")
+-- =====================================================================
+alter table public.stripe_accounts add column if not exists card_pct numeric not null default 0 check (card_pct >= 0 and card_pct <= 3);
+alter table public.stripe_accounts add column if not exists offline_note text;
+alter table public.stripe_payments add column if not exists applied numeric;
+alter table public.stripe_payments add column if not exists card_extra numeric not null default 0;
+alter table public.stripe_payments add column if not exists income_id uuid references public.other_income(id) on delete set null;

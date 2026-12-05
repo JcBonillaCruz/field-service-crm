@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { SalesDoc, SalesLine, SalesPrefs, money, balanceOf } from "@/lib/sales";
+import { cardPriceCopy } from "@/lib/card-price";
 import { DocLang, docDate, docLangOf, docTx } from "@/lib/doc-lang";
 import { PdfInput } from "@/lib/sales-pdf";
 
@@ -40,7 +41,7 @@ const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 const rich = (t: string) => esc(t).replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>").replace(/__([^_]+)__/g, "<u>$1</u>").replace(/\*([^*]+)\*/g, "<i>$1</i>");
 
 // Correo bonito con botón, en los colores de la compañía
-export function emailHtml(o: { body: string; link: string; pixel: string; doc: SalesDoc; companyName: string; logoUrl: string | null; accent: string; whiteLabel: boolean; lang?: DocLang; payLink?: string | null }) {
+export function emailHtml(o: { body: string; link: string; pixel: string; doc: SalesDoc; companyName: string; logoUrl: string | null; accent: string; whiteLabel: boolean; lang?: DocLang; payLink?: string | null; cardPct?: number }) {
   const isQuote = o.doc.kind === "quote";
   const lang: DocLang = o.lang ?? "en", L = docTx(lang);
   // Paso 10.2: con pagos en línea activos, la factura trae también el botón "Pagar ahora"
@@ -59,6 +60,7 @@ export function emailHtml(o: { body: string; link: string; pixel: string; doc: S
 <td style="padding:16px 18px"><p style="margin:0;color:#64748b;font-size:12px;text-transform:uppercase;letter-spacing:.5px">${L.noun[o.doc.kind]} ${esc(o.doc.number)}</p>
 <p style="margin:4px 0 0;font-size:24px;font-weight:700;color:#0b1f3a">${amount}</p>
 ${!isQuote && o.doc.due_date ? `<p style="margin:4px 0 0;color:#64748b;font-size:13px">${L.dueOn(docDate(o.doc.due_date, lang))}</p>` : ""}
+${!isQuote && (o.cardPct ?? 0) > 0 && balanceOf(o.doc) > 0 ? `<p style="margin:8px 0 0;color:#64748b;font-size:13px;line-height:1.5">${esc(cardPriceCopy(lang, balanceOf(o.doc), o.cardPct ?? 0).note)}</p>` : ""}
 ${isQuote && o.doc.expiry_date ? `<p style="margin:4px 0 0;color:#64748b;font-size:13px">${L.validUntil(docDate(o.doc.expiry_date, lang))}</p>` : ""}</td></tr></table></td></tr>
 <tr><td style="padding:20px 32px 10px;font-size:15px;line-height:1.6">${paras}</td></tr>
 <tr><td style="padding:14px 32px 24px;border-top:1px solid #f1f5f9;color:#94a3b8;font-size:12px">${esc(o.companyName)}${o.whiteLabel ? "" : ` · ${L.sentWith} <b style="color:#0b1f3a">Bright</b><b style="color:#e8713a">Pro</b>`}</td></tr>

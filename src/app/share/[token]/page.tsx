@@ -7,6 +7,7 @@ import ShareActions from "@/components/sales/ShareActions";
 import { shareLang } from "@/lib/sales-mail";
 import { docDate, docTx } from "@/lib/doc-lang";
 import PayNow from "@/components/sales/PayNow";
+import { cardPct, cardPrice } from "@/lib/card-price";
 import { admin } from "@/lib/push";
 import { stripeReady } from "@/lib/stripe";
 import { getSession as stripeSession, recordSession } from "@/lib/stripe-sync";
@@ -27,7 +28,7 @@ export default async function SharePage({ params, searchParams }: { params: { to
   const before = await docByToken(params.token);
   // Paso 10.2: pagos en línea. Al regresar de Stripe (?paid=cs_…) se registra el pago aquí mismo si el aviso de Stripe aún no llega.
   const sdb = stripeReady() && before?.kind === "invoice" ? admin() : null;
-  const acct = sdb && before ? (await sdb.from("stripe_accounts").select("account_id, charges_enabled, allow_partial").eq("company_id", before.company_id).maybeSingle()).data : null;
+  const acct = sdb && before ? (await sdb.from("stripe_accounts").select("account_id, charges_enabled, allow_partial, accept_ach, ach_ready, card_pct, offline_note").eq("company_id", before.company_id).maybeSingle()).data : null;
   let paidState: "paid" | "processing" | null = null;
   if (sdb && acct && before && searchParams?.paid?.startsWith("cs_")) {
     const cs = await stripeSession(searchParams.paid.slice(0, 200), acct.account_id).catch(() => null);
@@ -64,6 +65,7 @@ export default async function SharePage({ params, searchParams }: { params: { to
   const due = doc.kind === "invoice" ? balanceOf(doc) : 0;
   const canPay = Boolean(acct?.charges_enabled) && doc.kind === "invoice" && doc.status !== "void" && due > 0 && !paidState;
   const es = lang === "es";
+  const pct = acct?.charges_enabled ? cardPct(acct.card_pct) : 0; // Paso 10b: precio con tarjeta, siempre a la vista
   const reportTok = doc.kind === "invoice" ? ((await supabase.rpc("public_report_of_doc", { tok: params.token })).data as string | null) : null;
   return (
     <main lang={lang} className="min-h-screen bg-[#eef1f4] print:bg-white">
@@ -105,17 +107,19 @@ export default async function SharePage({ params, searchParams }: { params: { to
       )}
       {canPay && (
         <div className="mx-auto mt-5 max-w-[860px] px-4 print:hidden">
-          <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="grid gap-4 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-[180px_minmax(0,1fr)] sm:p-5">
             <div>
               <p className="text-[12.5px] text-slate-500">{es ? "Saldo a pagar" : "Balance due"}</p>
               <p className="text-[22px] font-semibold tabular-nums text-[#0b1f3a]">{money(due)}</p>
+              {pct > 0 && <p className="mt-0.5 text-[12.5px] text-slate-500">{es ? "Con tarjeta" : "By card"}: {money(cardPrice(due, pct))}</p>}
             </div>
-            <div className="sm:w-[300px]"><PayNow token={params.token} balance={due} partial={Boolean(acct?.allow_partial)} lang={lang} big /></div>
+            <PayNow token={params.token} balance={due} partial={Boolean(acct?.allow_partial)} lang={lang} pct={pct}
+              achOk={Boolean(acct?.accept_ach && acct?.ach_ready)} offlineNote={acct?.offline_note ?? null} />
           </div>
         </div>
       )}
       <div className="px-2 py-6 sm:px-6 print:p-0">
-        <DocPaper doc={doc} lines={p.lines ?? []} prefs={prefs} companyName={company} status={status} lang={lang} />
+        <DocPaper doc={doc} lines={p.lines ?? []} prefs={prefs} companyName={company} status={status} lang={lang} cardPct={doc.kind === "invoice" ? pct : 0} />
       </div>
       {!prefs.white_label && <p className="pb-8 text-center text-xs text-slate-400 print:hidden">{L.share.sentWith}</p>}
     </main>

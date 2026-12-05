@@ -3375,7 +3375,8 @@
       "Equipmentsale": "Equipment sale",
       "Rentalincome": "Rental income",
       "Interest": "Interest",
-      "Financedpurchase": "Financed purchase"
+      "Financedpurchase": "Financed purchase",
+      "Cardprice": "Card price"
     },
     "pay": {
       "Cash": "Cash",
@@ -11167,7 +11168,7 @@
     "title": "Online payments",
     "active": "Active",
     "pending": "Not finished",
-    "needsInfo": "Needs information",
+    "needsInfo": "Under review",
     "intro": "Let your customers pay their invoices by card, Apple Pay, Google Pay or bank transfer from the invoice link, the email or WhatsApp. Each payment is recorded in BrightPro automatically.",
     "connect": "Connect with Stripe",
     "opening": "Opening Stripe…",
@@ -11202,6 +11203,16 @@
     "testMode": "Test mode: no real money moves. Pay with the test card 4242 4242 4242 4242, any future date and any CVC.",
     "disconnect": "Disconnect Stripe",
     "discQ": "Disconnect Stripe?",
-    "discMsg": "Customers won't see the Pay now button anymore. Your Stripe account and the money already collected stay yours."
+    "discMsg": "Customers won't see the Pay now button anymore. Your Stripe account and the money already collected stay yours.",
+    "lang": "en",
+    "cardTitle": "Card price",
+    "cardOn": "Show a card price",
+    "cardOnSub": "Your prices stay the same for bank, Zelle, check or cash. Customers who pay by card see the card price, clearly shown on the invoice before they pay.",
+    "cardPct": "Card price adds",
+    "cardMax": "Maximum {n}%",
+    "cardExample": "Example · $450 invoice",
+    "offlineTitle": "Instructions for Zelle, check or cash",
+    "offlineSub": "Shown on the payment page so customers know how to pay you without a card.",
+    "offlinePh": "Zelle: 469-000-0000 (Your Company LLC)\nChecks payable to Your Company LLC"
   }
 }

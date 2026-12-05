@@ -1,5 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { balanceOf, pdfOf } from "@/lib/sales";
+import { admin } from "@/lib/push";
+import { cardPctFor } from "@/lib/stripe-sync";
 import { loadDoc } from "@/lib/sales-server";
 import { buildSalesPdf, pdfFileName } from "@/lib/sales-pdf";
 import { emailHtml, ensureToken, loadPhotos, pdfInputFrom } from "@/lib/sales-mail";
@@ -47,8 +49,10 @@ export async function sendSalesDoc(i: SendInput): Promise<SendResult> {
   const lang = isDocLang(i.lang) ? i.lang : d.lang;
   const link = `${i.origin}/share/${token}${lang !== d.lang ? `?lang=${lang}` : ""}`;
   const attachments: { filename: string; content: string }[] = [];
+  // Paso 10.2 / 10b: ¿la empresa cobra en línea? (botón "Pagar ahora" y precio con tarjeta a la vista)
+  const online = d.doc.kind === "invoice" ? await cardPctFor(admin(), companyId) : { pct: 0, active: false };
   if (i.attachPdf !== false) {
-    const bytes = await buildSalesPdf({ ...pdfInputFrom(d, undefined, lang), photos: await loadPhotos(supabase, d.doc, d.files) });
+    const bytes = await buildSalesPdf({ ...pdfInputFrom(d, undefined, lang), photos: await loadPhotos(supabase, d.doc, d.files), cardPct: online.pct });
     attachments.push({ filename: pdfFileName(d.doc), content: Buffer.from(bytes).toString("base64") });
   }
   for (const f of d.files.filter((x) => (i.fileIds ?? []).includes(x.id))) {
@@ -61,13 +65,8 @@ export async function sendSalesDoc(i: SendInput): Promise<SendResult> {
   extra.forEach((x) => attachments.push({ filename: `${String(x.filename || "service-report").replace(/[^A-Za-z0-9._-]+/g, "-").replace(/\.pdf$/i, "").slice(0, 80)}.pdf`, content: x.content }));
   const accent = pdfOf(d.prefs.pdf_settings).accent === "#2f3437" ? "#0f766e" : pdfOf(d.prefs.pdf_settings).accent;
   // Paso 10.2: botón "Pagar ahora" si la empresa ya cobra en línea y la factura tiene saldo
-  let payLink: string | null = null;
-  if (d.doc.kind === "invoice" && balanceOf(d.doc) > 0 && process.env.STRIPE_SECRET_KEY) {
-    const { admin } = await import("@/lib/push");
-    const acct = (await admin()?.from("stripe_accounts").select("charges_enabled").eq("company_id", companyId).maybeSingle())?.data;
-    if (acct?.charges_enabled) payLink = link;
-  }
-  const html = emailHtml({ body: i.body, link, pixel: `${i.origin}/api/track/${token}.gif`, doc: d.doc, companyName: d.companyName, logoUrl: d.prefs.logo_url, accent, whiteLabel: d.prefs.white_label, lang, payLink });
+  const payLink = online.active && balanceOf(d.doc) > 0 ? link : null;
+  const html = emailHtml({ body: i.body, link, pixel: `${i.origin}/api/track/${token}.gif`, doc: d.doc, companyName: d.companyName, logoUrl: d.prefs.logo_url, accent, whiteLabel: d.prefs.white_label, lang, payLink, cardPct: online.pct });
   // Sale con el nombre de la COMPAÑÍA (el cliente reconoce el negocio, no a una persona), desde la dirección de BrightPro
   const senderName = (d.companyName || "BrightPro").replace(/[<>"]/g, "");
 

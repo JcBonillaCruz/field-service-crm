@@ -3,19 +3,21 @@ import { admin } from "@/lib/push";
 import { balanceOf, round2 } from "@/lib/sales";
 import { appFeeCents, originOf, stripe, stripeReady } from "@/lib/stripe";
 import { customerEmail } from "@/lib/jobs-notify";
+import { cardPct, cardPrice } from "@/lib/card-price";
 
 export const dynamic = "force-dynamic";
 
 // =====================================================================
 // Paso 10.2 · "Pagar ahora" desde el enlace público de la factura (/share/[token]). No necesita cuenta.
-//   POST { token, amount?, lang? } → crea el Checkout de Stripe EN LA CUENTA DE LA EMPRESA y devuelve la URL
+//   POST { token, amount?, lang?, method? } → crea el Checkout de Stripe EN LA CUENTA DE LA EMPRESA y devuelve la URL
+//   Paso 10b: con "precio con tarjeta" activo, method = "card" cobra el precio con tarjeta y "bank" el precio normal (ACH)
 // El monto nunca pasa del saldo; si la empresa no permite pago parcial, siempre es el saldo completo.
 // =====================================================================
 export async function POST(req: Request) {
   if (!stripeReady()) return NextResponse.json({ error: "Online payments aren't available." }, { status: 501 });
   const db = admin();
   if (!db) return NextResponse.json({ error: "Server key missing." }, { status: 500 });
-  const body = (await req.json().catch(() => ({}))) as { token?: unknown; amount?: unknown; lang?: unknown };
+  const body = (await req.json().catch(() => ({}))) as { token?: unknown; amount?: unknown; lang?: unknown; method?: unknown };
   const token = typeof body.token === "string" ? body.token.slice(0, 200) : "";
   if (!token) return NextResponse.json({ error: "Missing link." }, { status: 400 });
 
@@ -26,7 +28,7 @@ export async function POST(req: Request) {
   const balance = balanceOf(doc as { total: number; amount_paid: number; written_off: number });
   if (balance <= 0) return NextResponse.json({ error: "This invoice is already paid." }, { status: 409 });
 
-  const { data: acct } = await db.from("stripe_accounts").select("account_id, charges_enabled, accept_ach, ach_ready, allow_partial").eq("company_id", doc.company_id).maybeSingle();
+  const { data: acct } = await db.from("stripe_accounts").select("account_id, charges_enabled, accept_ach, ach_ready, allow_partial, card_pct").eq("company_id", doc.company_id).maybeSingle();
   if (!acct?.charges_enabled) return NextResponse.json({ error: "This business isn't taking online payments right now." }, { status: 409 });
 
   let amount = balance;
@@ -35,25 +37,33 @@ export async function POST(req: Request) {
     if (!Number.isFinite(n) || n < 1) return NextResponse.json({ error: "Enter an amount of at least $1.00." }, { status: 400 });
     amount = Math.min(n, balance);
   }
-  const cents = Math.round(amount * 100);
+  const pct = cardPct(acct.card_pct);
+  const achOk = Boolean(acct.accept_ach && acct.ach_ready);
+  // Con precio con tarjeta, cada forma de pago va por separado (para cobrar el precio correcto)
+  const method = pct > 0 ? (body.method === "bank" && achOk ? "bank" : "card") : "any";
+  const charge = method === "card" && pct > 0 ? cardPrice(amount, pct) : amount;
+  const cents = Math.round(charge * 100);
+  const appliedCents = Math.round(amount * 100);
   const fee = appFeeCents(cents);
   const lang = body.lang === "es" ? "es" : "en";
   const origin = originOf(req);
   const { data: company } = await db.from("companies").select("name").eq("id", doc.company_id).maybeSingle();
   const email = doc.customer_id ? await customerEmail(db, doc.customer_id).catch(() => null) : null;
-  const methods = ["card", ...(acct.accept_ach && acct.ach_ready ? ["us_bank_account"] : [])];
+  const methods = method === "card" ? ["card"] : method === "bank" ? ["us_bank_account"] : ["card", ...(achOk ? ["us_bank_account"] : [])];
+  const label = `${lang === "es" ? "Factura" : "Invoice"} ${doc.number}${method === "card" ? (lang === "es" ? " · precio con tarjeta" : " · card price") : ""}`;
+  const meta = { doc_id: doc.id, company_id: doc.company_id, invoice: doc.number, applied_cents: String(appliedCents) };
   try {
     const session = await stripe<{ id: string; url: string }>("/v1/checkout/sessions", {
       method: "POST", account: acct.account_id,
       params: {
         mode: "payment", locale: lang, client_reference_id: doc.id, payment_method_types: methods,
         customer_email: email || undefined,
-        line_items: [{ quantity: 1, price_data: { currency: "usd", unit_amount: cents, product_data: { name: `${lang === "es" ? "Factura" : "Invoice"} ${doc.number}`, description: company?.name || undefined } } }],
+        line_items: [{ quantity: 1, price_data: { currency: "usd", unit_amount: cents, product_data: { name: label, description: company?.name || undefined } } }],
         payment_intent_data: {
           description: `Invoice ${doc.number} · ${doc.customer_name}`, receipt_email: email || undefined,
-          application_fee_amount: fee > 0 ? fee : undefined, metadata: { doc_id: doc.id, company_id: doc.company_id, invoice: doc.number },
+          application_fee_amount: fee > 0 ? fee : undefined, metadata: meta,
         },
-        metadata: { doc_id: doc.id, company_id: doc.company_id, invoice: doc.number },
+        metadata: meta,
         success_url: `${origin}/share/${token}?paid={CHECKOUT_SESSION_ID}${lang === "es" ? "&lang=es" : ""}`,
         cancel_url: `${origin}/share/${token}${lang === "es" ? "?lang=es" : ""}`,
       },

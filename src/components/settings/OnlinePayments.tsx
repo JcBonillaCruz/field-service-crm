@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { askConfirm } from "@/lib/confirm";
 import type { Role } from "@/lib/types";
+import { CARD_PCT_MAX, cardPriceCopy } from "@/lib/card-price";
 
 // =====================================================================
 // Paso 10.1 · Ajustes → Pagos en línea
@@ -14,6 +15,7 @@ import type { Role } from "@/lib/types";
 export type PayAccount = {
   account_id: string; status: "pending" | "active" | "restricted"; charges_enabled: boolean; payouts_enabled: boolean; details_submitted: boolean;
   ach_ready: boolean; due_count: number; accept_ach: boolean; allow_partial: boolean;
+  card_pct: number; offline_note: string | null; // Paso 10b
 };
 
 const Card = ({ children, className = "" }: { children: React.ReactNode; className?: string }) => (
@@ -57,6 +59,8 @@ export default function OnlinePayments({ role, account, feePct, test, month, bac
   const [busy, setBusy] = useState("");
   const [err, setErr] = useState(failed ? t("errConnect") : "");
   const [note, setNote] = useState("");
+  const [pctText, setPctText] = useState(String(Number(account?.card_pct) > 0 ? Number(account?.card_pct) : 3));
+  const [offline, setOffline] = useState(account?.offline_note ?? "");
 
   async function connect() {
     setBusy("connect"); setErr("");
@@ -65,7 +69,7 @@ export default function OnlinePayments({ role, account, feePct, test, month, bac
     if (!res.ok || !j.url) { setBusy(""); setErr(j.error || t("errConnect")); return; }
     window.location.href = j.url as string;
   }
-  async function save(patch: Partial<Pick<PayAccount, "accept_ach" | "allow_partial">>) {
+  async function save(patch: Partial<Pick<PayAccount, "accept_ach" | "allow_partial" | "card_pct" | "offline_note">>) {
     if (!acct || !boss) return;
     const prev = acct;
     setAcct({ ...acct, ...patch }); setNote("");
@@ -159,6 +163,47 @@ export default function OnlinePayments({ role, account, feePct, test, month, bac
           {note && <p className="pt-1 text-[12.5px] text-[#15803d]">{note}</p>}
         </Card>
       )}
+
+      {acct && (() => {
+        const on = Number(acct.card_pct) > 0;
+        const ex = cardPriceCopy(t("lang"), 450, on ? Number(acct.card_pct) : Number(pctText) || 3);
+        const savePct = () => { const n = Math.min(Math.max(Number(pctText) || 0, 0.5), CARD_PCT_MAX); setPctText(String(n)); if (n !== Number(acct.card_pct)) save({ card_pct: n }); };
+        return (
+          <Card>
+            <h3 className="text-[15px] font-semibold text-[#0b1f3a]">{t("cardTitle")}</h3>
+            <Toggle on={on} disabled={!boss} onChange={(v) => save({ card_pct: v ? Math.min(Math.max(Number(pctText) || 3, 0.5), CARD_PCT_MAX) : 0 })}
+              label={t("cardOn")} sub={t("cardOnSub")} />
+            {on && (
+              <div className="space-y-4 pb-1">
+                <div className="flex flex-wrap items-center gap-3">
+                  <label htmlFor="card-pct" className="text-[13.5px] text-slate-600">{t("cardPct")}</label>
+                  <div className="flex w-[104px] items-center rounded-lg border border-slate-200 px-3 focus-within:border-[#0f766e]">
+                    <input id="card-pct" inputMode="decimal" disabled={!boss} value={pctText} onChange={(e) => setPctText(e.target.value.replace(/[^0-9.]/g, ""))} onBlur={savePct}
+                      className="w-full bg-transparent py-2 text-[15px] tabular-nums focus:outline-none" />
+                    <span className="text-slate-400">%</span>
+                  </div>
+                  <span className="text-[12.5px] text-slate-500">{t("cardMax", { n: CARD_PCT_MAX })}</span>
+                </div>
+                <div className="rounded-xl border border-slate-200 bg-[#f8fafc] p-3.5">
+                  <p className="text-[12px] font-medium uppercase tracking-wide text-slate-400">{t("cardExample")}</p>
+                  <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                    <div className="rounded-lg bg-white p-3 ring-1 ring-slate-200"><p className="text-[12.5px] text-slate-500">{ex.cardLabel}</p><p className="text-[16px] font-semibold tabular-nums text-[#0b1f3a]">${ex.card.toFixed(2)}</p></div>
+                    <div className="rounded-lg bg-white p-3 ring-1 ring-slate-200"><p className="text-[12.5px] text-slate-500">{ex.cashLabel}</p><p className="text-[16px] font-semibold tabular-nums text-[#0b1f3a]">${ex.cash.toFixed(2)}</p></div>
+                  </div>
+                  <p className="mt-2 text-[12.5px] leading-snug text-slate-500">{ex.note}</p>
+                </div>
+              </div>
+            )}
+            <div className="border-t border-slate-100 pt-3">
+              <label htmlFor="offline-note" className="text-[14.5px] font-medium text-[#0b1f3a]">{t("offlineTitle")}</label>
+              <p className="text-[12.5px] text-slate-500">{t("offlineSub")}</p>
+              <textarea id="offline-note" rows={3} maxLength={500} disabled={!boss} value={offline} onChange={(e) => setOffline(e.target.value)}
+                onBlur={() => { if ((offline.trim() || null) !== (acct.offline_note || null)) save({ offline_note: offline.trim() || null }); }}
+                placeholder={t("offlinePh")} className="mt-2 w-full rounded-lg border border-slate-200 px-3 py-2 text-[14px] focus:border-[#0f766e] focus:outline-none" />
+            </div>
+          </Card>
+        );
+      })()}
 
       <Card>
         <h3 className="text-[15px] font-semibold text-[#0b1f3a]">{t("feesTitle")}</h3>

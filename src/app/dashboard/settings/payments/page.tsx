@@ -13,7 +13,7 @@ export default async function PaymentsSettingsPage({ searchParams }: { searchPar
   if (!current) redirect("/dashboard");
   if (!stripeReady()) redirect("/dashboard/settings"); // sin llave en el servidor la opción no existe
   let { data: acct } = await supabase.from("stripe_accounts")
-    .select("account_id, status, charges_enabled, payouts_enabled, details_submitted, ach_ready, due_count, accept_ach, allow_partial, updated_at")
+    .select("account_id, status, charges_enabled, payouts_enabled, details_submitted, ach_ready, due_count, accept_ach, allow_partial, card_pct, offline_note, updated_at")
     .eq("company_id", current.id).maybeSingle();
   // Si sigue pendiente, se vuelve a preguntar a Stripe (por si ya terminó y el aviso no ha llegado)
   if (acct && acct.status !== "active") {

@@ -70,16 +70,40 @@ export function originOf(req: Request) {
   return `${proto}://${host}`;
 }
 
-export type StripeAccount = {
-  id: string; charges_enabled: boolean; payouts_enabled: boolean; details_submitted: boolean;
-  capabilities?: Record<string, string>; requirements?: { currently_due?: string[]; past_due?: string[]; disabled_reason?: string | null };
+// ---------------------------------------------------------------------
+// API v2 de Stripe (JSON). Stripe ya pide crear las cuentas conectadas con /v2/core/accounts.
+// ---------------------------------------------------------------------
+export const STRIPE_V2_VERSION = "2026-11-18.endive";
+export async function stripeV2<T = Record<string, unknown>>(path: string, o: { method?: "GET" | "POST"; json?: unknown; query?: [string, string][] } = {}): Promise<T> {
+  const key = process.env.STRIPE_SECRET_KEY;
+  if (!key) throw new StripeError("Stripe isn't set up yet.", 501, "not_configured");
+  const method = o.method ?? "GET";
+  const qs = o.query?.length ? `?${o.query.map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join("&")}` : "";
+  const res = await fetch(`https://api.stripe.com${path}${qs}`, {
+    method, cache: "no-store",
+    headers: { Authorization: `Bearer ${key}`, "Stripe-Version": STRIPE_V2_VERSION, ...(method === "POST" ? { "Content-Type": "application/json" } : {}) },
+    body: method === "POST" ? JSON.stringify(o.json ?? {}) : undefined,
+  });
+  const json = (await res.json().catch(() => ({}))) as { error?: { message?: string; code?: string } } & T;
+  if (!res.ok) throw new StripeError(json.error?.message || `Stripe error ${res.status}`, res.status, json.error?.code);
+  return json as T;
+}
+
+type Cap = { status?: string } | undefined;
+export type StripeAccountV2 = {
+  id: string;
+  configuration?: { merchant?: { capabilities?: { card_payments?: Cap; ach_debit_payments?: Cap; stripe_balance?: { payouts?: Cap } } } | null } | null;
+  requirements?: { entries?: { awaiting_action_from?: string; minimum_deadline?: { status?: string } }[] | null } | null;
 };
 // Estado que guardamos de la cuenta conectada
-export function accountState(a: StripeAccount) {
-  const due = (a.requirements?.currently_due?.length ?? 0) + (a.requirements?.past_due?.length ?? 0);
-  const status: "pending" | "active" | "restricted" = a.charges_enabled ? "active" : a.details_submitted ? "restricted" : "pending";
+export function accountState(a: StripeAccountV2) {
+  const caps = a.configuration?.merchant?.capabilities ?? {};
+  const due = (a.requirements?.entries ?? []).filter((e) => e.awaiting_action_from === "user" && ["currently_due", "past_due"].includes(e.minimum_deadline?.status ?? "")).length;
+  const charges = caps.card_payments?.status === "active";
+  const status: "pending" | "active" | "restricted" = charges ? "active" : due === 0 ? "restricted" : "pending";
   return {
-    status, charges_enabled: Boolean(a.charges_enabled), payouts_enabled: Boolean(a.payouts_enabled), details_submitted: Boolean(a.details_submitted),
-    ach_ready: a.capabilities?.us_bank_account_ach_payments === "active", due_count: due, updated_at: new Date().toISOString(),
+    status, charges_enabled: charges, payouts_enabled: caps.stripe_balance?.payouts?.status === "active", details_submitted: due === 0,
+    ach_ready: caps.ach_debit_payments?.status === "active", due_count: due, updated_at: new Date().toISOString(),
   };
 }
+export const ACCOUNT_INCLUDE: [string, string][] = [["include", "configuration.merchant"], ["include", "requirements"]];

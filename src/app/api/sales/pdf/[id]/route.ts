@@ -5,6 +5,8 @@ import { loadDoc } from "@/lib/sales-server";
 import { buildSalesPdf, pdfFileName } from "@/lib/sales-pdf";
 import { loadPhotos, pdfInputFrom } from "@/lib/sales-mail";
 import { isDocLang } from "@/lib/doc-lang";
+import { admin } from "@/lib/push";
+import { cardPctFor } from "@/lib/stripe-sync";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -21,7 +23,8 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
   const variant = v === "delivery" ? "delivery" : v === "packing" ? "packing" : "full";
   const photos = variant === "full" ? await loadPhotos(supabase, d.doc, d.files) : [];
   const lq = request.nextUrl.searchParams.get("lang"); // Paso 6.2d: por defecto, el idioma del cliente
-  const bytes = await buildSalesPdf({ ...pdfInputFrom(d, variant, isDocLang(lq) ? lq : undefined), photos });
+  const online = d.doc.kind === "invoice" && variant === "full" ? await cardPctFor(admin(), current.id) : { pct: 0 }; // Paso 10b
+  const bytes = await buildSalesPdf({ ...pdfInputFrom(d, variant, isDocLang(lq) ? lq : undefined), photos, cardPct: online.pct });
   const inline = request.nextUrl.searchParams.get("inline") === "1";
   return new NextResponse(Buffer.from(bytes), {
     headers: {

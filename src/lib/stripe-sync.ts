@@ -2,7 +2,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { money, round2 } from "@/lib/sales";
 import { pushToCompany } from "@/lib/push";
 import { brandOf, emailShell, sendEmail, userEmails } from "@/lib/jobs-notify";
-import { StripeAccount, accountState, stripe } from "@/lib/stripe";
+import { cardPct } from "@/lib/card-price";
+import { ACCOUNT_INCLUDE, StripeAccountV2, accountState, stripe, stripeV2 } from "@/lib/stripe";
 
 // =====================================================================
 // Paso 10 · Lo que pasa cuando Stripe avisa (webhook) o cuando el cliente regresa de pagar.
@@ -25,8 +26,15 @@ const dateIn = (tz: string) => {
   catch { return new Date().toISOString().slice(0, 10); }
 };
 
+// Paso 10b: % del precio con tarjeta de la empresa (0 si no cobra en línea o lo tiene apagado)
+export async function cardPctFor(db: SupabaseClient | null, companyId: string) {
+  if (!db || !process.env.STRIPE_SECRET_KEY) return { pct: 0, active: false };
+  const { data } = await db.from("stripe_accounts").select("charges_enabled, card_pct").eq("company_id", companyId).maybeSingle();
+  return { pct: data?.charges_enabled ? cardPct(data.card_pct) : 0, active: Boolean(data?.charges_enabled) };
+}
+
 export async function syncAccount(db: SupabaseClient, accountId: string) {
-  const a = await stripe<StripeAccount>(`/v1/accounts/${accountId}`);
+  const a = await stripeV2<StripeAccountV2>(`/v2/core/accounts/${accountId}`, { query: ACCOUNT_INCLUDE });
   const state = accountState(a);
   await db.from("stripe_accounts").update(state).eq("account_id", accountId);
   return state;
@@ -95,12 +103,16 @@ export async function recordSession(db: SupabaseClient, s: CheckoutSession, acco
   const charge = pi && typeof pi.latest_charge === "object" ? pi.latest_charge : null;
   const m = methodOf(charge);
   const amount = round2(s.amount_total / 100);
+  // Paso 10b: lo que se abona a la factura; si pagó el precio con tarjeta, la diferencia va a Entradas de dinero
+  const appliedMeta = Number(s.metadata?.applied_cents);
+  const applied = Number.isFinite(appliedMeta) && appliedMeta > 0 && appliedMeta <= s.amount_total ? round2(appliedMeta / 100) : amount;
+  const extra = round2(amount - applied);
   const bt = charge && typeof charge.balance_transaction === "object" ? charge.balance_transaction : null;
   const fee = round2((bt?.fee ?? 0) / 100);
   const appFee = round2((charge?.application_fee_amount ?? pi?.application_fee_amount ?? 0) / 100);
 
   await db.from("stripe_payments").upsert({
-    company_id: companyId, invoice_id: docId, account_id: accountId, checkout_session_id: s.id, amount, live: Boolean(s.livemode), status: "processing",
+    company_id: companyId, invoice_id: docId, account_id: accountId, checkout_session_id: s.id, amount, applied, card_extra: extra, live: Boolean(s.livemode), status: "processing",
   }, { onConflict: "checkout_session_id", ignoreDuplicates: true });
   await db.from("stripe_payments").update({
     payment_intent_id: pi?.id ?? null, charge_id: charge?.id ?? null, method: m.method, last4: m.last4, app_fee: appFee, updated_at: new Date().toISOString(),
@@ -128,8 +140,8 @@ export async function recordSession(db: SupabaseClient, s: CheckoutSession, acco
   if (!claimed) return "paid" as const; // ya estaba registrado
 
   const { data: sp } = await db.from("sales_payments").insert({
-    company_id: companyId, invoice_id: docId, kind: "payment", amount, paid_on: dateIn(brand.timezone), mode: m.method === "bank" ? "Bank Transfer" : "Credit Card",
-    reference: `Online · ${m.label}`, notes: "Paid online with Stripe", created_by_name: "Customer", stripe_payment_id: claimed.id,
+    company_id: companyId, invoice_id: docId, kind: "payment", amount: applied, paid_on: dateIn(brand.timezone), mode: m.method === "bank" ? "Bank Transfer" : "Credit Card",
+    reference: `Online · ${m.label}`, notes: extra > 0 ? `Paid online with Stripe · card price ${money(amount)}` : "Paid online with Stripe", created_by_name: "Customer", stripe_payment_id: claimed.id,
   }).select("id").single();
   let expenseId: string | null = null;
   if (fee > 0) {
@@ -140,13 +152,21 @@ export async function recordSession(db: SupabaseClient, s: CheckoutSession, acco
     }).select("id").single();
     expenseId = (ex?.id as string) ?? null;
   }
-  await db.from("stripe_payments").update({ sales_payment_id: sp?.id ?? null, expense_id: expenseId }).eq("id", claimed.id);
+  let incomeId: string | null = null;
+  if (extra > 0) {
+    const { data: inc } = await db.from("other_income").insert({
+      company_id: companyId, income_date: dateIn(brand.timezone), category: "Card price", payer: inv.customer_name, customer_id: inv.customer_id, amount: extra,
+      payment_mode: "Stripe", reference: inv.number, notes: `Card price difference for ${inv.number} (paid ${money(amount)} by card; invoice ${money(applied)})`, created_by_name: "BrightPro",
+    }).select("id").single();
+    incomeId = (inc?.id as string) ?? null;
+  }
+  await db.from("stripe_payments").update({ sales_payment_id: sp?.id ?? null, expense_id: expenseId, income_id: incomeId }).eq("id", claimed.id);
   await refreshInvoicePaidServer(db, docId);
   await db.from("sales_activity").insert({ company_id: companyId, entity: "invoice", entity_id: docId, actor_name: "Customer",
-    message: `${money(amount)} paid online by the customer`, detail: `${inv.number} · ${inv.customer_name} · ${m.label}` });
+    message: `${money(applied)} paid online by the customer`, detail: `${inv.number} · ${inv.customer_name} · ${m.label}${extra > 0 ? ` · card price ${money(amount)}` : ""}` });
   await tellOffice(db, companyId, { title: `💳 ${inv.customer_name} paid ${money(amount)}`, body: `Invoice ${inv.number} · ${m.label}`, url, tag: `pay-${s.id}`,
     heading: "Payment received", intro: `${inv.customer_name} paid ${money(amount)} online for invoice ${inv.number}. It's already recorded in BrightPro.`,
-    rows: [["Invoice", inv.number], ["Customer", inv.customer_name], ["Amount", money(amount)], ["Method", m.label], ["Stripe fee", fee > 0 ? money(fee) : ""]], origin });
+    rows: [["Invoice", inv.number], ["Customer", inv.customer_name], ["Applied to invoice", money(applied)], ["Charged", money(amount)], ["Method", m.label], ["Stripe fee", fee > 0 ? money(fee) : ""]], origin });
   return "paid" as const;
 }
 
@@ -169,7 +189,7 @@ export async function failSession(db: SupabaseClient, s: CheckoutSession, accoun
 // Reembolso (desde BrightPro o desde el panel de Stripe): baja lo pagado en la factura
 export async function syncRefund(db: SupabaseClient, charge: Charge, accountId: string, actor = "Stripe") {
   if (!charge.payment_intent) return null;
-  const { data: sp } = await db.from("stripe_payments").select("id, company_id, invoice_id, amount, refunded, sales_payment_id")
+  const { data: sp } = await db.from("stripe_payments").select("id, company_id, invoice_id, amount, applied, card_extra, income_id, refunded, sales_payment_id")
     .eq("payment_intent_id", charge.payment_intent).eq("account_id", accountId).maybeSingle();
   if (!sp) return null;
   const refunded = round2(charge.amount_refunded / 100);
@@ -177,9 +197,18 @@ export async function syncRefund(db: SupabaseClient, charge: Charge, accountId: 
   if (refunded <= before) return { refunded, added: 0 };
   const left = round2(Number(sp.amount) - refunded);
   await db.from("stripe_payments").update({ refunded, status: left <= 0 ? "refunded" : "partially_refunded", updated_at: new Date().toISOString() }).eq("id", sp.id);
+  // Con precio con tarjeta, el reembolso se reparte en proporción entre la factura y la diferencia
+  const total = Number(sp.amount) || 1;
+  const keep = Math.max(0, 1 - refunded / total);
+  const appliedLeft = round2((sp.applied == null ? total : Number(sp.applied)) * keep);
   if (sp.sales_payment_id) {
-    if (left <= 0) await db.from("sales_payments").delete().eq("id", sp.sales_payment_id);
-    else await db.from("sales_payments").update({ amount: left, notes: `Paid online with Stripe · ${money(refunded)} refunded` }).eq("id", sp.sales_payment_id);
+    if (left <= 0 || appliedLeft <= 0) await db.from("sales_payments").delete().eq("id", sp.sales_payment_id);
+    else await db.from("sales_payments").update({ amount: appliedLeft, notes: `Paid online with Stripe · ${money(refunded)} refunded` }).eq("id", sp.sales_payment_id);
+  }
+  if (sp.income_id) {
+    const extraLeft = round2(Number(sp.card_extra) * keep);
+    if (extraLeft <= 0) await db.from("other_income").delete().eq("id", sp.income_id);
+    else await db.from("other_income").update({ amount: extraLeft }).eq("id", sp.income_id);
   }
   if (sp.invoice_id) {
     await refreshInvoicePaidServer(db, sp.invoice_id);

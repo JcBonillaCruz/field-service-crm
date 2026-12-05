@@ -3370,7 +3370,8 @@
       "Equipmentsale": "Venta de equipo",
       "Rentalincome": "Ingreso por renta",
       "Interest": "Intereses",
-      "Financedpurchase": "Compra financiada"
+      "Financedpurchase": "Compra financiada",
+      "Cardprice": "Precio con tarjeta"
     },
     "pay": {
       "Cash": "Efectivo",
@@ -11162,7 +11163,7 @@
     "title": "Pagos en línea",
     "active": "Activo",
     "pending": "Sin terminar",
-    "needsInfo": "Falta información",
+    "needsInfo": "En revisión",
     "intro": "Tus clientes pagan sus facturas con tarjeta, Apple Pay, Google Pay o desde su banco, desde el enlace de la factura, el correo o WhatsApp. Cada pago queda registrado solo en BrightPro.",
     "connect": "Conectar con Stripe",
     "opening": "Abriendo Stripe…",
@@ -11197,6 +11198,16 @@
     "testMode": "Modo de prueba: no se mueve dinero real. Paga con la tarjeta de prueba 4242 4242 4242 4242, cualquier fecha futura y cualquier CVC.",
     "disconnect": "Desconectar Stripe",
     "discQ": "¿Desconectar Stripe?",
-    "discMsg": "Tus clientes ya no verán el botón Pagar ahora. Tu cuenta de Stripe y el dinero ya cobrado siguen siendo tuyos."
+    "discMsg": "Tus clientes ya no verán el botón Pagar ahora. Tu cuenta de Stripe y el dinero ya cobrado siguen siendo tuyos.",
+    "lang": "es",
+    "cardTitle": "Precio con tarjeta",
+    "cardOn": "Mostrar precio con tarjeta",
+    "cardOnSub": "Tus precios no cambian para banco, Zelle, cheque o efectivo. Quien paga con tarjeta ve el precio con tarjeta, claro en la factura antes de pagar.",
+    "cardPct": "El precio con tarjeta suma",
+    "cardMax": "Máximo {n}%",
+    "cardExample": "Ejemplo · factura de $450",
+    "offlineTitle": "Instrucciones para Zelle, cheque o efectivo",
+    "offlineSub": "Salen en la página de pago para que tus clientes sepan cómo pagarte sin tarjeta.",
+    "offlinePh": "Zelle: 469-000-0000 (Tu Compañía LLC)\nCheques a nombre de Tu Compañía LLC"
   }
 }

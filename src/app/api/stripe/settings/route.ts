@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
 import { admin } from "@/lib/push";
 import { stripeReady } from "@/lib/stripe";
+import { cardPct } from "@/lib/card-price";
 import { syncAccount } from "@/lib/stripe-sync";
 
 export const dynamic = "force-dynamic";
@@ -17,7 +18,7 @@ export async function POST(req: Request) {
   const { current } = await getSession();
   const db = admin();
   if (!current || !db) return NextResponse.json({ error: "Not allowed" }, { status: 403 });
-  const body = (await req.json().catch(() => ({}))) as { accept_ach?: unknown; allow_partial?: unknown; refresh?: unknown };
+  const body = (await req.json().catch(() => ({}))) as { accept_ach?: unknown; allow_partial?: unknown; refresh?: unknown; card_pct?: unknown; offline_note?: unknown };
   const { data: row } = await db.from("stripe_accounts").select("account_id").eq("company_id", current.id).maybeSingle();
   if (!row) return NextResponse.json({ error: "Stripe isn't connected." }, { status: 404 });
   if (body.refresh) {
@@ -25,7 +26,10 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: Boolean(state), state });
   }
   if (current.role !== "owner" && current.role !== "manager") return NextResponse.json({ error: "Only the owner or a manager can change this." }, { status: 403 });
-  const patch: Record<string, boolean | string> = { updated_at: new Date().toISOString() };
+  const patch: Record<string, boolean | string | number | null> = { updated_at: new Date().toISOString() };
+  // Paso 10b: precio con tarjeta (0 = apagado, máximo 3%) e instrucciones para Zelle, cheque o efectivo
+  if (body.card_pct !== undefined) patch.card_pct = cardPct(body.card_pct);
+  if (typeof body.offline_note === "string") patch.offline_note = body.offline_note.trim().slice(0, 500) || null;
   if (typeof body.accept_ach === "boolean") patch.accept_ach = body.accept_ach;
   if (typeof body.allow_partial === "boolean") patch.allow_partial = body.allow_partial;
   const { error } = await db.from("stripe_accounts").update(patch).eq("company_id", current.id);

@@ -79,6 +79,7 @@ export const INCOME_CATEGORIES: Cat[] = [
   { name: "Equipment sale", icon: "M14 6l4 4-9 9H5v-4zM12 8l4 4", color: "#b45309" },
   { name: "Rental income", icon: "M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z", color: "#ca8a04" },
   { name: "Interest", icon: "M5 19 19 5M7 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM17 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z", color: "#15803d" },
+  { name: "Card price", icon: "M3 6.5h18v11H3zM3 10h18M7 14.5h3M15 14.5h2", color: "#0f766e" }, // Paso 10b: diferencia del precio con tarjeta
   { name: "Other", icon: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8 12h.01M12 12h.01M16 12h.01", color: "#64748b" },
 ];
 

@@ -26,8 +26,8 @@ export async function POST(req: Request) {
   let ev: ThinEvent;
   try { ev = JSON.parse(body) as ThinEvent; } catch { return NextResponse.json({ error: "Bad body" }, { status: 400 }); }
   const type = String(ev.type || "").replace(/^v1\./, "");
-  const account = ev.context || ev.account || null;
   const objectId = ev.related_object?.id || ev.data?.object?.id || null;
+  const account = ev.context || ev.account || (type.startsWith("v2.core.account") ? objectId : null);
   if (!account || !objectId) return NextResponse.json({ ok: true, skipped: "no account/object" });
 
   // Ya procesado: Stripe a veces repite el mismo evento
@@ -50,6 +50,9 @@ export async function POST(req: Request) {
       case "account.updated":
         await syncAccount(db, objectId.startsWith("acct_") ? objectId : account);
         break;
+      default:
+        // Eventos de Accounts v2 (v2.core.account…): se vuelve a leer el estado de la cuenta
+        if (type.startsWith("v2.core.account")) await syncAccount(db, objectId.startsWith("acct_") ? objectId : account);
     }
   } catch (e) {
     // Se borra la marca para que Stripe lo reintente

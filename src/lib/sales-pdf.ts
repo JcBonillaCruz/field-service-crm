@@ -1,4 +1,5 @@
 import { PDFDocument, PDFFont, PDFImage, PDFPage, StandardFonts, rgb } from "pdf-lib";
+import { cardPriceCopy } from "@/lib/card-price";
 import { TPL_ICONS, tplOf } from "@/lib/pdf-templates";
 import { AddressSnap, PdfSettings, SalesDoc, SalesLine, addressLines, balanceOf, discountSummary, num2, pdfOf, taxRows } from "@/lib/sales";
 import { DocLang, docDate, docMeta, docTitle, docTx } from "@/lib/doc-lang";
@@ -10,6 +11,7 @@ export type PdfInput = {
   hideZero?: boolean; variant?: "full" | "delivery" | "packing";
   photos?: { name: string; bytes: Uint8Array }[]; // fotos del trabajo (4 por hoja)
   lang?: DocLang; // Paso 6.2d: idioma del cliente
+  cardPct?: number; // Paso 10b: precio con tarjeta (0 = no se muestra)
 };
 export const MAX_PDF_PHOTOS = 12;
 
@@ -283,6 +285,10 @@ export async function buildSalesPdf(input: PdfInput): Promise<Uint8Array> {
       if (Number(doc.amount_paid) - depApplied > 0.004) rows.push({ k: L.paymentMade, v: `(-) ${num2(Number(doc.amount_paid) - depApplied)}`, red: true });
       if (Number(doc.written_off) > 0) rows.push({ k: L.writtenOff, v: `(-) ${num2(doc.written_off)}` });
       rows.push({ k: L.balanceDue, v: `$${num2(balanceOf(doc))}`, strong: true, shade: true });
+      if ((input.cardPct ?? 0) > 0 && balanceOf(doc) > 0) {
+        const cp = cardPriceCopy(lang, balanceOf(doc), input.cardPct ?? 0);
+        rows.push({ k: cp.cardLabel, v: `$${num2(cp.card)}` });
+      }
     }
     ensure(rows.length * 22 + 10);
     y -= 8;
@@ -307,6 +313,11 @@ export async function buildSalesPdf(input: PdfInput): Promise<Uint8Array> {
     y -= 14; const off = icon(note ? TPL_ICONS.note : TPL_ICONS.shield, M, y); text(label, M + off, y, { color: MUTED }); y -= base + (tp.icons ? 8 : 5);
     ls.forEach((l) => { if (ensure(base + 3)) y -= 4; text(l, M, y, { color: INK }); y -= base + 3; });
   };
+  // Paso 10b: aviso del precio con tarjeta, siempre a la vista
+  if (!isQuote && (input.cardPct ?? 0) > 0 && balanceOf(doc) > 0) {
+    const cp = cardPriceCopy(lang, balanceOf(doc), input.cardPct ?? 0);
+    para(lang === "es" ? "Formas de pago" : "Payment options", cp.note, true);
+  }
   para(L.notes, doc.notes, true);
   para(L.termsConditions, doc.terms);
   // Firma del cliente: abajo, justo arriba del pie de página de la última hoja (se ve más profesional)
