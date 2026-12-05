@@ -56,6 +56,13 @@ export default async function DashboardLayout({ children }: { children: React.Re
   }
   const pay = { prices: settings.prices, phone: settings.pay_phone, methods: settings.pay_methods };
 
+  // Paso 10k: el tour sale solo una vez por persona (se guarda en su perfil): dueño o gerente de una empresa con menos de 14 días
+  let tourAuto = Boolean(current && (current.role === "owner" || current.role === "manager") && Date.now() - new Date(current.createdAt).getTime() < 14 * 864e5);
+  if (tourAuto) {
+    const { data: prof, error: profErr } = await supabase.from("profiles").select("tour_done_at").eq("id", user.id).maybeSingle();
+    tourAuto = !profErr && !prof?.tour_done_at;
+  }
+
   return (
     <AppShell user={user} companies={companies} currentId={current?.id ?? null} access={access} pay={pay} isAdmin={isAdmin}>
       <NoticeBar notices={notices} />
@@ -72,7 +79,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       {current && canManageSales(current.role) && <PaymentAlert companyId={current.id} />}
       {current && canManageJobs(current.role) && <NewJobHost companyId={current.id} canQuote={canManageSales(current.role)} />}
       {/* Paso 10j: tour guiado en vivo (desde Ayuda; solo una vez y sola para empresas nuevas de dueño o gerente) */}
-      {current && <TourHost autoStart={(current.role === "owner" || current.role === "manager") && Date.now() - new Date(current.createdAt).getTime() < 14 * 864e5} />}
+      {current && <TourHost autoStart={tourAuto} />}
       {/* Paso 6.1: en un aparato nuevo copia el idioma guardado en el perfil */}
       <LanguageSync saved={language} />
     </AppShell>

@@ -93,3 +93,6 @@ do $$ begin
   end if;
 end $$;
 create index if not exists sales_activity_company_actor_created on public.sales_activity (company_id, actor_name, created_at desc);
+
+-- ===== Paso 10k: el tour guiado sale una sola vez por persona (en cualquier aparato) =====
+alter table public.profiles add column if not exists tour_done_at timestamptz;

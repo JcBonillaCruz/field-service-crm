@@ -11590,5 +11590,12 @@
         "text": "Replay the tour anytime from Home › Help. If anything is unclear, open a ticket and we'll help."
       }
     }
+  },
+  "mergedTabs": {
+    "team": "Team",
+    "off": "Time off",
+    "ops": "Operations",
+    "conf": "Confirmations",
+    "cancel": "Cancelled"
   }
 }

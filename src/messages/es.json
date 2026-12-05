@@ -11585,5 +11585,12 @@
         "text": "Puedes repetir el tour cuando quieras desde Inicio › Ayuda. Si algo no queda claro, abre un ticket y te ayudamos."
       }
     }
+  },
+  "mergedTabs": {
+    "team": "Equipo",
+    "off": "Días libres",
+    "ops": "Operaciones",
+    "conf": "Confirmaciones",
+    "cancel": "Cancelados"
   }
 }

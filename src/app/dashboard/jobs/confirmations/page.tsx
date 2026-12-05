@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { getSession } from "@/lib/session";
 import { canManageJobs } from "@/lib/jobs";
 import Confirmations from "@/components/jobs/Confirmations";
+import { OpsTabs } from "@/components/ui/MergedTabs";
 import { ConfState, loadConfirmations } from "@/lib/confirmations";
 
 import { getTranslations } from "next-intl/server";
@@ -25,5 +26,5 @@ export default async function ConfirmationsPage({ searchParams }: { searchParams
   );
   const set = (s ?? {}) as { cn_reminder?: boolean; cn_reminder_days?: number };
   const show = ["asked", "waiting", "not_reminded", "confirmed"].includes(searchParams?.show ?? "") ? (searchParams!.show as ConfState) : "all";
-  return <Confirmations companyId={current.id} rows={rows} autoOn={Boolean(set.cn_reminder)} days={set.cn_reminder_days === 2 ? 2 : 1} initialShow={show} />;
+  return <><OpsTabs active="conf" /><Confirmations companyId={current.id} rows={rows} autoOn={Boolean(set.cn_reminder)} days={set.cn_reminder_days === 2 ? 2 : 1} initialShow={show} /></>;
 }

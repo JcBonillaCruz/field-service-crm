@@ -45,7 +45,11 @@ export default function TourHost({ autoStart = false }: { autoStart?: boolean })
 
   const go = useCallback((n: number | null) => {
     try {
-      if (n == null || n >= STEPS.length) { localStorage.removeItem(KEY); localStorage.setItem(DONE, "1"); setStep(null); return; }
+      if (n == null || n >= STEPS.length) {
+        localStorage.removeItem(KEY); localStorage.setItem(DONE, "1"); setStep(null);
+        fetch("/api/tour/done", { method: "POST" }).catch(() => null); // queda visto en el perfil (cualquier aparato)
+        return;
+      }
       localStorage.setItem(KEY, String(n));
     } catch { /* */ }
     setBox(null); setStep(n);
