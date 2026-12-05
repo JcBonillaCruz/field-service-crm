@@ -34,6 +34,8 @@ import { useJobsTx } from "@/i18n/useJobsTx";
 import { useJobError } from "@/i18n/useFmt";
 // Paso 5.9: el mapa solo se descarga cuando alguien abre la vista Map (no pesa en el calendario)
 const LiveMap = dynamic(() => import("@/components/jobs/map/LiveMap"), { ssr: false, loading: () => <MapLoading /> });
+// Paso 11.3: la ventana de rutas también se descarga solo al abrirla
+const RouteOptimizer = dynamic(() => import("@/components/jobs/routes/RouteOptimizer"), { ssr: false });
 function MapLoading() { return <div className="flex h-full items-center justify-center text-[13.5px] text-slate-400">{useTranslations("sched")("loadingMap")}</div>; }
 
 const VIEWS: { id: CalView; label: string }[] = [
@@ -65,6 +67,7 @@ export default function ScheduleBoard({ companyId, settings, types, team, canSee
   tags?: JobTag[]; templates?: ChecklistTemplate[]; customers?: PayerOption[]; canQuote?: boolean;
 }) {
   const T = useTranslations("sched");
+  const RT = useTranslations("routes");
   const jt = useJobsTx();
   const jobError = useJobError();
   const { dayShort: fmtDayShort, time: fmtTime, rangeLabel } = jt;
@@ -84,6 +87,7 @@ export default function ScheduleBoard({ companyId, settings, types, team, canSee
   const leadParam = useRef(sp.get("lead"));
   const [offReady, setOffReady] = useState(true);
   const [ask, setAsk] = useState<{ v: CalVisit; start: Date } | null>(null);
+  const [routeOpen, setRouteOpen] = useState(false); // Paso 11.3
   const [anchor, setAnchor] = useState<Date>(() => (sp.get("date") ? fromIsoDay(sp.get("date") as string) : dayStart(new Date())));
   const [visits, setVisits] = useState<CalVisit[]>([]);
   const [tray, setTray] = useState<JobRow[]>([]);
@@ -558,6 +562,10 @@ export default function ScheduleBoard({ companyId, settings, types, team, canSee
 
   return (
     <div className="flex h-[calc(100dvh-4rem)] flex-col bg-white lg:bg-[#f4f6f8]">
+      {routeOpen && (
+        <RouteOptimizer anchor={anchor} weekStartsOn={settings.week_starts_on} businessDays={settings.business_days ?? [1, 2, 3, 4, 5]} visits={visits} team={team}
+          onClose={() => setRouteOpen(false)} onApplied={(msg) => { flash(msg); load(); }} />
+      )}
       {/* Encabezado (solo computadora): título a la izquierda y "New job" a la derecha */}
       <div className="hidden items-center justify-between gap-4 px-6 pb-4 pt-5 lg:flex xl:px-8">
         <div className="group flex min-w-0 items-center gap-3">
@@ -600,6 +608,12 @@ export default function ScheduleBoard({ companyId, settings, types, team, canSee
           <FiltersMenu statusF={statusF} setStatusF={setStatusF} counts={counts} team={techs} techF={techF} setTechF={setTechF}
             types={types.filter((t) => t.is_active)} typeF={typeF} setTypeF={setTypeF}
             colorBy={colorBy} setColorBy={(v) => { setColorBy(v); try { localStorage.setItem(COLOR_KEY, v); } catch { /* */ } }} />
+          {/* Paso 11.3: Optimizar ruta del día o de la semana */}
+          <button type="button" onClick={() => setRouteOpen(true)} aria-label={RT("optimize")} title={RT("optimize")}
+            className="group/r flex h-10 min-w-[2.5rem] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 px-2.5 text-[13px] font-semibold text-slate-700 transition-all duration-150 hover:-translate-y-px hover:border-[#14a39a] hover:bg-[#f3fbf8] hover:text-[#0f766e] sm:h-9 sm:min-w-0 sm:rounded-lg lg:h-10 lg:rounded-xl lg:px-3">
+            <svg viewBox="0 0 24 24" className="h-5 w-5 transition-transform duration-200 group-hover/r:-rotate-6 sm:h-4 sm:w-4" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><circle cx="6" cy="18" r="2.2" /><circle cx="18" cy="6" r="2.2" /><path d="M8.2 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.8" /></svg>
+            <span className="hidden xl:inline">{RT("optimize")}</span>
+          </button>
           <button type="button" onClick={toggleTray} aria-pressed={trayOpen} aria-label={T("toSchedule")} title={T("toSchedule")}
             className={`relative h-10 min-w-[2.5rem] items-center justify-center gap-1.5 rounded-xl border px-2.5 text-[13px] font-semibold transition-colors sm:flex sm:h-9 sm:min-w-0 sm:rounded-lg lg:h-10 lg:rounded-xl lg:px-3 ${trayCount > 0 ? "flex" : "hidden"} ${trayOpen ? "border-[#0f766e] bg-[#e9f7f4] text-[#0f766e]" : "border-slate-200 text-slate-700 hover:border-[#14a39a]"}`}>
             <svg viewBox="0 0 24 24" className="h-5 w-5 sm:h-4 sm:w-4" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M4 5h16v14H4zM15 5v14" /></svg>

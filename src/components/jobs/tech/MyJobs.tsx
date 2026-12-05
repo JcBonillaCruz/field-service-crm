@@ -13,6 +13,7 @@ import {
   JobStatus, SiteAddress, TechChip, VisitStatus, addDays, addressLine, dayStart, isoDay, navLink, sameDay, startOfMonth, startOfWeek,
 } from "@/lib/jobs";
 import { StatusArt } from "@/components/jobs/EventBar";
+import { fmtDrive, fmtMiles, googleRouteUrl } from "@/lib/routes";
 import { ProgressRing } from "@/components/jobs/ops/OpsBits";
 import { TimesheetArt } from "@/components/jobs/time/TimeBits";
 import { CallArt, ChatArt, ClockArt, DoneArt, EmptyArt, HoursArt, JobArt, NavArt, OpenArt, ScanArt, TabArt, ToolboxArt, VanArt } from "@/components/jobs/tech/TechArt";
@@ -36,6 +37,7 @@ const span = (min: number) => { const m = Math.max(0, Math.round(min)); return m
 // Inicio del técnico o colaborador: saludo, reloj del día, resumen, el próximo trabajo, la semana y su lista.
 // La lógica es la de siempre (misma consulta tech_my_visits, mismo Clock in / out); aquí solo cambia cómo se ve.
 export default function MyJobs({ companyId, userId, firstName = "", supplies = null, tools = null }: { companyId: string; userId: string; firstName?: string; supplies?: number | null; tools?: number | null }) {
+  const rt = useTranslations("routes");
   const [day, setDay] = useState(() => dayStart(new Date()));
   const t = useTranslations("myJobs");
   const ts = useTranslations("status");
@@ -48,6 +50,8 @@ export default function MyJobs({ companyId, userId, firstName = "", supplies = n
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState<Tab>("today");
+  // Paso 11.3: la ruta que la oficina optimizó para el día que se está viendo
+  const [route, setRoute] = useState<{ miles: number; drive_min: number; start_point: { lat: number; lng: number } | null; end_point: { lat: number; lng: number } | null } | null>(null);
   const [now, setNow] = useState(() => Date.now());
 
   const load = useCallback(async () => {
@@ -97,6 +101,14 @@ export default function MyJobs({ companyId, userId, firstName = "", supplies = n
     locCheck(); // Paso 5.9: empieza o deja de compartir la ubicación al momento
     load();
   }
+  const routeDay = isoDay(day);
+  useEffect(() => {
+    let off = false;
+    createClient().from("job_routes").select("miles, drive_min, start_point, end_point").eq("company_id", companyId).eq("user_id", userId).eq("day", routeDay).maybeSingle()
+      .then(({ data, error }) => { if (!off) setRoute(error || !data ? null : { ...(data as NonNullable<typeof route>), miles: Number((data as { miles: number }).miles) }); });
+    return () => { off = true; };
+  }, [companyId, userId, routeDay, visits]); // eslint-disable-line react-hooks/exhaustive-deps
+
   function goDay(d: Date) { setDay(d); const m = startOfMonth(d); if (m.getTime() !== month.getTime()) setMonth(m); }
   const goMonth = (dir: -1 | 1) => setMonth(new Date(month.getFullYear(), month.getMonth() + dir, 1));
 
@@ -262,7 +274,27 @@ export default function MyJobs({ companyId, userId, firstName = "", supplies = n
               <Empty title={sameDay(day, today) && todayDone > 0 && open.length === 0 ? t("allDoneToday") : t("noJobsDay")}
                 hint={sameDay(day, today) && todayDone > 0 && open.length === 0 ? t("allDoneHint") : t("noJobsDayHint")} />
             ) : (
-              <div className="space-y-2">{ofDay.map((v, i) => <JobRow key={v.visit_id} v={v} delay={i} />)}</div>
+              <>
+                {/* Paso 11.3: ruta del día en orden, de un toque a Google Maps */}
+                {(() => {
+                  const stops = ofDay.map((v) => addressLine(v.site_address)).filter(Boolean);
+                  const url = stops.length ? googleRouteUrl(route?.start_point ?? null, stops, route?.end_point ?? null) : null;
+                  if (!url || (stops.length < 2 && !route)) return null;
+                  return (
+                    <div className={`${box} mb-2 flex items-center gap-3 px-3.5 py-2.5`}>
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#e9f7f4] text-[#0f766e]">
+                        <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><circle cx="6" cy="18" r="2.2" /><circle cx="18" cy="6" r="2.2" /><path d="M8.2 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.8" /></svg>
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[13.5px] font-semibold text-[#0b1f3a]">{rt("todayRoute")}</span>
+                        <span className="block truncate text-[12px] text-slate-500">{route ? rt("routeLine", { n: ofDay.length, m: fmtMiles(route.miles), t: fmtDrive(route.drive_min) }) : rt("stops", { n: ofDay.length })}</span>
+                      </span>
+                      <a href={url} target="_blank" rel="noreferrer" className="shrink-0 whitespace-nowrap rounded-lg bg-[#0f766e] px-3 py-2 text-[12.5px] font-semibold text-white transition-transform active:scale-95">{rt("openGoogle")}</a>
+                    </div>
+                  );
+                })()}
+                <div className="space-y-2">{ofDay.map((v, i) => <JobRow key={v.visit_id} v={v} delay={i} />)}</div>
+              </>
             )}
             {/* Paso 5.11b: en un día que no es hoy también salen los terminados o en pausa de ese día */}
             {!loading && ofDayPast.length > 0 && (
