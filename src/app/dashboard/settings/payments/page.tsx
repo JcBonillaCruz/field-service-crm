@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { getSession } from "@/lib/session";
 import { admin } from "@/lib/push";
 import { feePercent, stripeLive, stripeReady } from "@/lib/stripe";
-import { syncAccount } from "@/lib/stripe-sync";
+import { backfillFees, syncAccount } from "@/lib/stripe-sync";
 import OnlinePayments, { type PayAccount } from "@/components/settings/OnlinePayments";
 
 export const dynamic = "force-dynamic";
@@ -23,6 +23,8 @@ export default async function PaymentsSettingsPage({ searchParams }: { searchPar
       if (state) acct = { ...acct, ...state };
     }
   }
+  // Paso 10g: tarifas de Stripe que faltaron anotar en Gastos
+  if (acct?.status === "active") { const db = admin(); if (db) await backfillFees(db, current.id).catch(() => null); }
   const { data: recent } = await supabase.from("stripe_payments").select("amount, refunded, status, created_at")
     .eq("company_id", current.id).gte("created_at", new Date(Date.now() - 30 * 864e5).toISOString()).limit(500);
   const ok = (recent ?? []).filter((r) => r.status === "succeeded" || r.status === "partially_refunded");

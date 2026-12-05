@@ -121,7 +121,9 @@ export async function recordSession(db: SupabaseClient, s: CheckoutSession, acco
   const appliedMeta = Number(s.metadata?.applied_cents);
   const applied = Number.isFinite(appliedMeta) && appliedMeta > 0 && appliedMeta <= s.amount_total ? round2(appliedMeta / 100) : amount;
   const extra = round2(amount - applied);
-  const bt = charge && typeof charge.balance_transaction === "object" ? charge.balance_transaction : null;
+  let bt = charge && typeof charge.balance_transaction === "object" ? charge.balance_transaction : null;
+  // Paso 10g: a veces Stripe aún no calcula la tarifa al terminar el pago; se vuelve a preguntar unos segundos
+  if (!bt && charge?.id && s.payment_status === "paid") bt = await feeLater(charge.id, accountId);
   const fee = round2((bt?.fee ?? 0) / 100);
   const appFee = round2((charge?.application_fee_amount ?? pi?.application_fee_amount ?? 0) / 100);
 
@@ -243,4 +245,34 @@ async function bumpCardPaid(db: SupabaseClient, docId: string, delta: number) {
   if (!delta) return;
   const { data } = await db.from("sales_docs").select("card_paid").eq("id", docId).maybeSingle();
   await db.from("sales_docs").update({ card_paid: Math.max(0, round2(Number(data?.card_paid ?? 0) + delta)) }).eq("id", docId);
+}
+
+// Paso 10g: tarifa de Stripe del pago (balance transaction), con unos reintentos cortos
+async function feeLater(chargeId: string, accountId: string, tries = 3): Promise<{ fee?: number } | null> {
+  for (let i = 0; i < tries; i++) {
+    await new Promise((ok) => setTimeout(ok, 1500));
+    const c = await stripe<Charge>(`/v1/charges/${chargeId}`, { account: accountId, params: { expand: ["balance_transaction"] } }).catch(() => null);
+    if (c && typeof c.balance_transaction === "object" && c.balance_transaction) return c.balance_transaction;
+  }
+  return null;
+}
+
+// Paso 10g: completa la tarifa de pagos que quedaron sin ella (se llama al abrir Ajustes → Pagos en línea)
+export async function backfillFees(db: SupabaseClient, companyId: string) {
+  const { data: rows } = await db.from("stripe_payments").select("id, account_id, charge_id, invoice_id, app_fee, method, last4")
+    .eq("company_id", companyId).eq("status", "succeeded").eq("fee", 0).is("expense_id", null).not("charge_id", "is", null).limit(10);
+  if (!rows?.length) return;
+  const brand = await brandOf(db, companyId);
+  for (const r of rows) {
+    const bt = await feeLater(r.charge_id as string, r.account_id as string, 1).catch(() => null);
+    const fee = round2((bt?.fee ?? 0) / 100);
+    if (fee <= 0) continue;
+    const { data: inv } = r.invoice_id ? await db.from("sales_docs").select("number, customer_id").eq("id", r.invoice_id).maybeSingle() : { data: null };
+    const { data: ex } = await db.from("expenses").insert({
+      company_id: companyId, expense_date: dateIn(brand.timezone), category: "Bank & Card Fees", vendor: "Stripe", amount: fee, payment_mode: "Stripe",
+      reference: inv?.number ?? null, notes: `Online payment fee for ${inv?.number ?? "invoice"} (card •••• ${r.last4 ?? ""})${Number(r.app_fee) > 0 ? ` · includes BrightPro fee ${money(Number(r.app_fee))}` : ""}`,
+      doc_id: r.invoice_id, customer_id: inv?.customer_id ?? null, created_by_name: "BrightPro",
+    }).select("id").single();
+    await db.from("stripe_payments").update({ fee, expense_id: ex?.id ?? null }).eq("id", r.id);
+  }
 }
