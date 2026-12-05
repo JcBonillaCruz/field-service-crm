@@ -31,10 +31,11 @@ export default async function VisitPage({ params, searchParams }: { params: { to
   // Paso 11.2: días y horas que puede escoger para cambiar la fecha (vacío = solo escribe una nota)
   const hours = linkState(v) === "open" ? await reschedHours(db, v.company_id) : null;
   const days = hours ? reschedDays(hours, brand.timezone, v.starts_at) : [];
-  const requested = v.customer_reply === "reschedule" && v.requested_start ? `${dayText(v.requested_start, brand.timezone, lang)} · ${arrivalText({ starts_at: v.requested_start, arrival_window_min: v.arrival_window_min }, brand.timezone, lang)}` : null;
+  const short = (iso: string) => { const [y, m, d] = new Intl.DateTimeFormat("en-CA", { timeZone: brand.timezone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(iso)).split("-").map(Number); return `${m}/${d}/${y}`; };
+  const requested = v.customer_reply === "reschedule" && v.requested_start ? `${short(v.requested_start)} · ${arrivalText({ starts_at: v.requested_start, arrival_window_min: 0 }, brand.timezone, lang)}` : null;
   return (
     <VisitRespond
-      token={params.token} lang={lang} state={linkState(v)} reply={v.customer_reply} startChange={searchParams?.a === "change"}
+      token={params.token} lang={lang} state={linkState(v)} reply={v.customer_reply} startsAt={v.starts_at} startChange={searchParams?.a === "change"}
       company={brand.companyName} logoUrl={brand.logoUrl} phone={((prefs?.org_info as { phone?: string } | null)?.phone ?? "").trim() || null}
       customer={contact.first} day={v.starts_at ? dayText(v.starts_at, brand.timezone, lang) : ""} arrival={arrivalText(v, brand.timezone, lang)}
       service={v.jobs.title} address={addressText(v.jobs.site_address)} number={v.jobs.number}

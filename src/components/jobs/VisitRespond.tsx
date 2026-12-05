@@ -7,11 +7,9 @@ import type { Slot } from "@/lib/booking";
 // Paso 11.2 · Día y hora en la zona de la compañía, en el idioma del cliente
 const tag = (l: Lang) => (l === "es" ? "es-US" : "en-US");
 const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
-const dayParts = (day: string, l: Lang) => {
-  const d = new Date(`${day}T12:00:00Z`);
-  const f = (o: Intl.DateTimeFormatOptions) => d.toLocaleDateString(tag(l), { timeZone: "UTC", ...o }).replace(".", "");
-  return { wd: cap(f({ weekday: "short" })), n: f({ day: "numeric" }), mo: cap(f({ month: "short" })), long: cap(f({ weekday: "long", month: "long", day: "numeric" })) };
-};
+// Fecha corta y sencilla: 12/7/2026
+const shortDay = (day: string) => { const [y, m, d] = day.split("-").map(Number); return `${m}/${d}/${y}`; };
+const shortOf = (iso: string, tz: string) => shortDay(new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(iso)));
 const timeOf = (iso: string, tz: string, l: Lang) => new Date(iso).toLocaleTimeString(tag(l), { timeZone: tz, hour: "numeric", minute: "2-digit" });
 
 // Paso 5.8 · Lo que ve el cliente al abrir el enlace del recordatorio (teléfono primero, sin cuenta)
@@ -19,7 +17,7 @@ const T = {
   en: {
     lead: (n: string, c: string) => `${n ? `Hi ${n}, please` : "Please"} confirm your appointment with ${c}.`, title: "Your appointment", when: "When", between: "Arriving between", at: "Arriving at", service: "Service", address: "Address", ref: "Reference",
     confirm: "Confirm appointment", change: "Change the date", ask: "What day or time works better for you?", ph: "Example: Thursday after 2 PM", send: "Send request", back: "Back",
-    pick: "Pick the day and time that work best for you.", pickDay: "Day", pickTime: "Time", noteOpt: "Note (optional)", notePh: "Anything we should know?", sendDate: "Request this date",
+    pick: "Pick the day and time that work best for you.", current: "Current", wd: ["S", "M", "T", "W", "T", "F", "S"], pickDay: "Day", pickTime: "Time", noteOpt: "Note (optional)", notePh: "Anything we should know?", sendDate: "Request this date",
     noFit: "None of these times work for me", seeCal: "See the calendar", gone: "That time is no longer available. Please pick another one.", windowNote: (m: number) => `We arrive within a ${m >= 60 ? `${m / 60}-hour` : `${m}-minute`} window from the time you pick.`,
     wantTitle: "We got your new date", wantText: (c: string, w: string) => `You asked for ${w.replace(/\.$/, "")}. ${c} will confirm it soon. Your current appointment stays as it is until then.`, pickAgain: "Pick another date",
     okTitle: "Your appointment is confirmed", okText: (c: string) => `Thank you. ${c} will see you then.`, needChange: "Need another time?",
@@ -30,7 +28,7 @@ const T = {
   es: {
     lead: (n: string, c: string) => `${n ? `Hola ${n}, por favor` : "Por favor"} confirme su cita con ${c}.`, title: "Su cita", when: "Cuándo", between: "Llegada entre", at: "Llegada", service: "Servicio", address: "Dirección", ref: "Referencia",
     confirm: "Confirmar cita", change: "Cambiar fecha", ask: "¿Qué día u hora le queda mejor?", ph: "Ejemplo: jueves después de las 2 PM", send: "Enviar solicitud", back: "Volver",
-    pick: "Escoja el día y la hora que mejor le queden.", pickDay: "Día", pickTime: "Hora", noteOpt: "Nota (opcional)", notePh: "¿Algo que debamos saber?", sendDate: "Pedir esta fecha",
+    pick: "Escoja el día y la hora que mejor le queden.", current: "Cita actual", wd: ["D", "L", "M", "M", "J", "V", "S"], pickDay: "Día", pickTime: "Hora", noteOpt: "Nota (opcional)", notePh: "¿Algo que debamos saber?", sendDate: "Pedir esta fecha",
     noFit: "Ninguna de estas horas me sirve", seeCal: "Ver el calendario", gone: "Esa hora ya no está disponible. Por favor escoja otra.", windowNote: (m: number) => `Llegamos dentro de una ventana de ${m >= 60 ? `${m / 60} ${m === 60 ? "hora" : "horas"}` : `${m} minutos`} a partir de la hora que escoja.`,
     wantTitle: "Recibimos su nueva fecha", wantText: (c: string, w: string) => `Usted pidió ${w.replace(/\.$/, "")}. ${c} se la confirmará pronto. Su cita actual sigue igual hasta entonces.`, pickAgain: "Escoger otra fecha",
     okTitle: "Su cita está confirmada", okText: (c: string) => `Gracias. El equipo de ${c} le espera ese día.`, needChange: "¿Necesita otro horario?",
@@ -43,8 +41,8 @@ const T = {
 function Art({ kind }: { kind: "calendar" | "ok" | "change" | "off" }) {
   const tone = kind === "ok" ? ["#e7f6f1", "#0f766e"] : kind === "change" ? ["#fff4e6", "#c2410c"] : kind === "off" ? ["#f1f5f9", "#64748b"] : ["#e9f7f4", "#0f766e"];
   return (
-    <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl" style={{ background: tone[0], color: tone[1] }}>
-      <svg viewBox="0 0 32 32" className="h-9 w-9" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl" style={{ background: tone[0], color: tone[1] }}>
+      <svg viewBox="0 0 32 32" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <rect x="5" y="7" width="22" height="20" rx="4" fill="#fff" /><path d="M5 13h22M11 4v6M21 4v6" />
         {kind === "ok" && <path d="m11.5 20 3.2 3.2 6-6.4" />}
         {kind === "change" && <path d="M12 21.5h8m0 0-2.6-2.6M20 21.5l-2.6 2.6" />}
@@ -55,8 +53,44 @@ function Art({ kind }: { kind: "calendar" | "ok" | "change" | "off" }) {
   );
 }
 
+// Paso 11.2 · Calendario del mes, compacto: días como circulitos; solo los días con horario libre se pueden tocar
+function MonthCal({ month, setMonth, days, value, lang, wd, onPick }: { month: string; setMonth: (m: string) => void; days: string[]; value: string; lang: Lang; wd: string[]; onPick: (d: string) => void }) {
+  const [y, m] = month.split("-").map(Number);
+  const first = new Date(Date.UTC(y, m - 1, 1)), total = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const cells: (string | null)[] = [...Array(first.getUTCDay()).fill(null), ...Array.from({ length: total }, (_, i) => `${month}-${String(i + 1).padStart(2, "0")}`)];
+  const months = Array.from(new Set(days.map((d) => d.slice(0, 7))));
+  const at = months.indexOf(month);
+  const shift = (n: number) => { const next = months[at + n]; if (next) setMonth(next); };
+  const title = cap(first.toLocaleDateString(lang === "es" ? "es-US" : "en-US", { timeZone: "UTC", month: "long", year: "numeric" }));
+  const arrow = "flex h-7 w-7 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 disabled:opacity-25 disabled:hover:bg-transparent";
+  return (
+    <div className="rounded-2xl border border-slate-200 px-2.5 pb-2 pt-2">
+      <div className="mb-1 flex items-center justify-between px-1">
+        <button type="button" onClick={() => shift(-1)} disabled={at <= 0} aria-label="‹" className={arrow}>‹</button>
+        <span className="text-[13.5px] font-semibold text-[#0b1f3a]">{title}</span>
+        <button type="button" onClick={() => shift(1)} disabled={at < 0 || at >= months.length - 1} aria-label="›" className={arrow}>›</button>
+      </div>
+      <div className="grid grid-cols-7 text-center text-[11px] font-medium text-slate-400">{wd.map((w, i) => <span key={i} className="py-1">{w}</span>)}</div>
+      <div className="grid grid-cols-7 gap-y-0.5">
+        {cells.map((d, i) => {
+          if (!d) return <span key={`e${i}`} />;
+          const ok = days.includes(d), on = d === value;
+          return (
+            <span key={d} className="flex justify-center">
+              <button type="button" disabled={!ok} onClick={() => onPick(d)} aria-pressed={on} aria-label={d}
+                className={`flex h-8 w-8 items-center justify-center rounded-full text-[13px] tabular-nums transition-colors ${on ? "bg-[#0f766e] font-semibold text-white" : ok ? "font-semibold text-[#0f766e] hover:bg-[#e9f7f4]" : "text-slate-300"}`}>
+                {Number(d.slice(8))}
+              </button>
+            </span>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 export default function VisitRespond(p: {
-  token: string; lang: Lang; state: "open" | "cancelled" | "closed"; reply: "confirmed" | "reschedule" | null; startChange: boolean;
+  token: string; lang: Lang; state: "open" | "cancelled" | "closed"; reply: "confirmed" | "reschedule" | null; startChange: boolean; startsAt: string | null;
   company: string; logoUrl: string | null; phone: string | null; customer: string; day: string; arrival: string; service: string | null; address: string; number: string; whiteLabel: boolean;
   days: { day: string; slots: Slot[] }[]; tz: string; window: number; requested: string | null;
 }) {
@@ -74,6 +108,7 @@ export default function VisitRespond(p: {
   const [slot, setSlot] = useState<Slot | null>(null);
   const [requested, setRequested] = useState(p.requested);
   const slots = days.find((d) => d.day === day)?.slots ?? [];
+  const [month, setMonth] = useState((p.days[0]?.day ?? "").slice(0, 7));
 
   async function send(action: "confirm" | "reschedule") {
     setBusy(action); setError("");
@@ -84,7 +119,7 @@ export default function VisitRespond(p: {
     if (r?.result === "confirmed" || r?.result === "reschedule") {
       setReply(r.result); setChanging(false);
       const dd = start ? days.find((d) => d.slots.some((x) => x.start === start)) : null;
-      setRequested(r.result === "reschedule" && start && dd ? `${dayParts(dd.day, p.lang).long} · ${timeOf(start, p.tz, p.lang)}` : null);
+      setRequested(r.result === "reschedule" && start && dd ? `${shortDay(dd.day)} · ${timeOf(start, p.tz, p.lang)}` : null);
       return;
     }
     if (r?.result === "slot_gone" && slot) {
@@ -96,8 +131,10 @@ export default function VisitRespond(p: {
     setError(t.error);
   }
 
-  const rows: [string, string][] = [[t.when, p.day ? `${p.day} · ${p.arrival.includes("–") ? t.between : t.at} ${p.lang === "es" ? p.arrival.replace(" – ", " y ") : p.arrival.replace(" – ", " and ")}` : ""], [t.service, p.service ?? ""], [t.address, p.address], [t.ref, p.number]];
-  const btn = "flex h-12 w-full items-center justify-center rounded-xl text-[16px] font-semibold transition-all active:scale-[0.99] disabled:opacity-60";
+  // Al cambiar la fecha: la cita actual en corto (12/7/2026 · 9:00 AM)
+  const nowShort = p.startsAt ? `${shortOf(p.startsAt, p.tz)} · ${p.arrival}` : "";
+  const rows: [string, string][] = changing ? [[t.current, nowShort], [t.service, p.service ?? ""], [t.address, p.address], [t.ref, p.number]] : [[t.when, p.day ? `${p.day} · ${p.arrival.includes("–") ? t.between : t.at} ${p.lang === "es" ? p.arrival.replace(" – ", " y ") : p.arrival.replace(" – ", " and ")}` : ""], [t.service, p.service ?? ""], [t.address, p.address], [t.ref, p.number]];
+  const btn = "flex h-11 w-full items-center justify-center rounded-xl text-[15px] font-semibold transition-all active:scale-[0.99] disabled:opacity-60";
 
   return (
     <main className="min-h-screen bg-[#f4f6f8] px-4 py-8 sm:py-14">
@@ -109,17 +146,17 @@ export default function VisitRespond(p: {
 
           <div className="mt-6 text-center">
             <Art kind={state === "cancelled" ? "off" : state === "closed" ? "calendar" : reply === "confirmed" && !changing ? "ok" : reply === "reschedule" && !changing ? "change" : "calendar"} />
-            <h1 className="mt-4 text-[19px] lg:text-[21px] font-semibold tracking-tight text-[#0b1f3a]">
+            <h1 className="mt-3 text-[18px] font-semibold tracking-tight text-[#0b1f3a]">
               {state === "cancelled" ? t.cancelled : state === "closed" ? t.closed : changing ? t.change : reply === "confirmed" ? t.okTitle : reply === "reschedule" ? (requested ? t.wantTitle : t.chTitle) : t.title}
             </h1>
-            <p className="mt-1.5 text-[15px] leading-relaxed text-slate-600">
+            <p className="mt-1 text-[14px] leading-relaxed text-slate-600">
               {state !== "open" ? t.call(p.company, p.phone) : changing ? (noteOnly ? t.ask : t.pick) : reply === "confirmed" ? t.okText(p.company) : reply === "reschedule" ? (requested ? t.wantText(p.company, requested) : t.chText(p.company)) : t.lead(p.customer, p.company)}
             </p>
           </div>
 
           <dl className="mt-5 space-y-2.5 rounded-2xl bg-[#f8fafc] px-4 py-3.5">
             {rows.filter(([, v]) => v).map(([k, v]) => (
-              <div key={k} className="flex gap-3 text-[14.5px]"><dt className="w-24 shrink-0 text-slate-500">{k}</dt><dd className={`min-w-0 flex-1 text-[#0b1f3a] ${state === "cancelled" && k === t.when ? "line-through" : ""}`}>{v}</dd></div>
+              <div key={k} className="flex gap-3 text-[13.5px]"><dt className="w-24 shrink-0 text-slate-500">{k}</dt><dd className={`min-w-0 flex-1 text-[#0b1f3a] ${state === "cancelled" && k === t.when ? "line-through" : ""}`}>{v}</dd></div>
             ))}
           </dl>
 
@@ -127,38 +164,26 @@ export default function VisitRespond(p: {
 
           {state === "open" && changing && !noteOnly && (
             <div className="mt-5">
-              {/* Paso 11.2 · Días con horario libre (se desliza de lado) y las horas del día elegido */}
-              <p className="mb-2 text-[13px] font-semibold uppercase tracking-wide text-slate-500">{t.pickDay}</p>
-              <div className="-mx-1 flex snap-x gap-2 overflow-x-auto px-1 pb-2 [scrollbar-width:none]">
-                {days.map((d) => {
-                  const x = dayParts(d.day, p.lang), on = d.day === day;
-                  return (
-                    <button key={d.day} type="button" onClick={() => { setDay(d.day); setSlot(null); setError(""); }} aria-pressed={on} aria-label={x.long}
-                      className={`flex w-[4.25rem] shrink-0 snap-start flex-col items-center rounded-2xl border py-2.5 transition-all active:scale-95 ${on ? "border-[#0f766e] bg-[#0f766e] text-white shadow-[0_6px_16px_rgba(15,118,110,0.3)]" : "border-slate-200 bg-white text-[#0b1f3a] hover:border-[#9fd8cd]"}`}>
-                      <span className={`text-[12px] font-medium ${on ? "text-white/85" : "text-slate-500"}`}>{x.wd}</span>
-                      <span className="text-[20px] font-semibold leading-tight">{x.n}</span>
-                      <span className={`text-[11.5px] ${on ? "text-white/85" : "text-slate-400"}`}>{x.mo}</span>
-                    </button>
-                  );
-                })}
-              </div>
-              <p className="mb-2 mt-3 text-[13px] font-semibold uppercase tracking-wide text-slate-500">{t.pickTime}</p>
-              <div className="grid grid-cols-3 gap-2">
+              {/* Paso 11.2 · Calendario del mes (circulitos) y abajo las horas del día elegido */}
+              <MonthCal month={month} setMonth={setMonth} days={days.map((d) => d.day)} value={day} lang={p.lang} wd={t.wd}
+                onPick={(d) => { setDay(d); setSlot(null); setError(""); }} />
+              <p className="mb-1.5 mt-3 text-[12px] font-semibold uppercase tracking-wide text-slate-500">{t.pickTime}{day ? ` · ${shortDay(day)}` : ""}</p>
+              <div className="grid grid-cols-4 gap-1.5">
                 {slots.map((x) => {
                   const on = slot?.start === x.start;
                   return (
                     <button key={x.start} type="button" onClick={() => { setSlot(x); setError(""); }} aria-pressed={on}
-                      className={`h-11 rounded-xl border text-[15px] font-medium transition-all active:scale-95 ${on ? "border-[#0f766e] bg-[#e9f7f4] text-[#0f766e] ring-2 ring-[#0f766e]/30" : "border-slate-200 bg-white text-[#0b1f3a] hover:border-[#9fd8cd]"}`}>
+                      className={`h-8 rounded-lg border text-[12.5px] font-medium transition-colors ${on ? "border-[#0f766e] bg-[#0f766e] text-white" : "border-slate-200 bg-white text-[#0b1f3a] hover:border-[#9fd8cd] hover:bg-[#f2fbf9]"}`}>
                       {timeOf(x.start, p.tz, p.lang)}
                     </button>
                   );
                 })}
               </div>
-              {p.window > 0 && <p className="mt-2 text-[12.5px] text-slate-500">{t.windowNote(p.window)}</p>}
-              <label className="mt-4 block">
-                <span className="mb-1.5 block text-[13.5px] font-medium text-slate-600">{t.noteOpt}</span>
+              {p.window > 0 && <p className="mt-1.5 text-[12px] text-slate-500">{t.windowNote(p.window)}</p>}
+              <label className="mt-3 block">
+                <span className="mb-1 block text-[12.5px] font-medium text-slate-600">{t.noteOpt}</span>
                 <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} maxLength={500} placeholder={t.notePh}
-                  className="w-full resize-none rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-[16px] text-slate-800 focus:border-[#0f766e] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#14a39a]/15" />
+                  className="w-full resize-none rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-[16px] text-slate-800 focus:border-[#0f766e] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#14a39a]/15" />
               </label>
               <button type="button" disabled={!!busy || !slot} onClick={() => send("reschedule")} className={`${btn} mt-3 bg-[#0f766e] text-white hover:bg-[#0c5f59]`}>{busy === "reschedule" ? "…" : t.sendDate}</button>
               <button type="button" onClick={() => { setNoteOnly(true); setError(""); }} className="mt-2 w-full py-2 text-[14px] font-semibold text-[#0f766e] hover:underline">{t.noFit}</button>
