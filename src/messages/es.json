@@ -4011,7 +4011,24 @@
     "notesPh": "¿Para qué fue?",
     "leadSource": "¿Para qué fuente?",
     "leadSourceHint": "¿Para qué fuente de clientes es este gasto? (Google Ads, SEO, sitio web…) Sirve para medir tu retorno de marketing.",
-    "fromInvoice": "Viene de una factura (toca para abrirla)"
+    "fromInvoice": "Viene de una factura (toca para abrirla)",
+    "scanBtn": "Escanear",
+    "reading": "Leyendo el recibo…",
+    "readingSub": "Proveedor, fecha, total, impuesto y renglones",
+    "readingShort": "Leyendo…",
+    "readReceipt": "Leer recibo",
+    "scanOk": "Leído del recibo. Revisa los datos antes de guardar.",
+    "scanPartial": "Leímos una parte del recibo. Completa lo que falte y revisa antes de guardar.",
+    "scanFail": "No se pudo leer este recibo ahora. La foto quedó adjunta; llena los datos a mano.",
+    "scanDup": "Ojo: ya hay un gasto de {amt} el {date} ({vendor}). Revisa que no sea el mismo recibo.",
+    "scannedTip": "Leído de un recibo escaneado",
+    "job": "Trabajo",
+    "jobPh": "Buscar # o cliente",
+    "jobHint": "Al elegir el trabajo se liga su cliente y su factura, y el gasto cuenta en la ganancia del trabajo.",
+    "noJob": "Sin ligar a un trabajo",
+    "taxIncl": "Impuesto incluido",
+    "cardLast4": "Tarjeta (últimos 4)",
+    "linesTitle": "Renglones del recibo ({n})"
   },
   "ledgerCharts": {
     "sub": "{verb} por {unit, select, day {día} week {semana} month {mes} other {año}} · {range}. Pasa el mouse sobre una barra para ver {unit, select, day {ese día} week {esa semana} month {ese mes} other {ese año}}.",
@@ -9593,14 +9610,16 @@
         "pay": "Formas de pago",
         "emails": "Recordatorios y correos",
         "maint": "Mantenimiento",
-        "sec": "Admins y seguridad"
+        "sec": "Admins y seguridad",
+        "scan": "Escáner de recibos"
       },
       "setSub": {
         "plans": "Precios que ven los clientes al suscribirse",
         "pay": "Cómo te pagan los clientes",
         "emails": "Avisos automáticos a los dueños y a ti",
         "maint": "Pausar la app para todos",
-        "sec": "Quién puede abrir este panel"
+        "sec": "Quién puede abrir este panel",
+        "scan": "Google Vision · topes del mes para no pasar de lo gratis"
       },
       "basePrice": "Precio base",
       "saves": "Ahorra {n}%",
@@ -9749,7 +9768,18 @@
       "versions": "Versiones",
       "prodInfo": "app.brightproapp.com · tus clientes que pagan · rama main · base de datos de producción",
       "betaInfo": "beta.brightproapp.com · trabajo nuevo y probadores · rama beta · base de datos beta (sin datos de clientes)",
-      "youAreOnBeta": "Estás en la copia beta de BrightPro."
+      "youAreOnBeta": "Estás en la copia beta de BrightPro.",
+      "scanOn": "Escáner de recibos encendido",
+      "scanOnHint": "Si lo apagas, el botón Escanear sigue adjuntando la foto y el gasto se llena a mano.",
+      "scanAllCap": "Tope de todo BrightPro al mes",
+      "scanAllHint": "Google da 1,000 lecturas gratis al mes. Deja margen (950).",
+      "scanCoCap": "Tope por compañía al mes",
+      "scanCoHint": "Cuando una compañía llega a su tope, ve \"no se pudo leer ahora\" y llena a mano. Nunca ve el conteo.",
+      "scanUsage": "Este mes",
+      "scanUsed": "{n} de {cap} lecturas",
+      "scanTop": "Compañías que más escanean",
+      "scanNone": "Nadie ha escaneado este mes.",
+      "scanKey": "Falta la llave GOOGLE_VISION_API_KEY en Vercel: el botón adjunta la foto pero no lee."
     }
   },
   "notice": {

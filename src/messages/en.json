@@ -4016,7 +4016,24 @@
     "notesPh": "What was it for?",
     "leadSource": "Lead source",
     "leadSourceHint": "Which source is this marketing for? (Google Ads, SEO, website…) Used to measure your marketing return.",
-    "fromInvoice": "From an invoice (tap to open it)"
+    "fromInvoice": "From an invoice (tap to open it)",
+    "scanBtn": "Scan",
+    "reading": "Reading the receipt…",
+    "readingSub": "Vendor, date, total, tax and line items",
+    "readingShort": "Reading…",
+    "readReceipt": "Read receipt",
+    "scanOk": "Read from the receipt. Check the details before saving.",
+    "scanPartial": "We read part of the receipt. Fill in what's missing and check before saving.",
+    "scanFail": "This receipt couldn't be read right now. The photo is attached; fill in the details by hand.",
+    "scanDup": "Heads up: there's already a {amt} expense on {date} ({vendor}). Make sure it isn't the same receipt.",
+    "scannedTip": "Read from a scanned receipt",
+    "job": "Job",
+    "jobPh": "Search # or customer",
+    "jobHint": "Picking the job links its customer and invoice, and the expense counts in that job's profit.",
+    "noJob": "Not tied to a job",
+    "taxIncl": "Tax included",
+    "cardLast4": "Card (last 4)",
+    "linesTitle": "Receipt line items ({n})"
   },
   "ledgerCharts": {
     "sub": "{verb} by {unit, select, day {day} week {week} month {month} other {year}} · {range}. Hover a bar to see that {unit, select, day {day} week {week} month {month} other {year}}.",
@@ -9598,14 +9615,16 @@
         "pay": "Payment methods",
         "emails": "Reminders & emails",
         "maint": "Maintenance",
-        "sec": "Admins & security"
+        "sec": "Admins & security",
+        "scan": "Receipt scanner"
       },
       "setSub": {
         "plans": "Prices customers see when they subscribe",
         "pay": "How customers pay you",
         "emails": "Automatic notices to owners and to you",
         "maint": "Pause the app for everyone",
-        "sec": "Who can open this panel"
+        "sec": "Who can open this panel",
+        "scan": "Google Vision · monthly caps to stay within the free tier"
       },
       "basePrice": "Base price",
       "saves": "Saves {n}%",
@@ -9754,7 +9773,18 @@
       "versions": "Versions",
       "prodInfo": "app.brightproapp.com · your paying customers · branch main · production database",
       "betaInfo": "beta.brightproapp.com · new work and testers · branch beta · beta database (no customer data)",
-      "youAreOnBeta": "You are on the beta copy of BrightPro."
+      "youAreOnBeta": "You are on the beta copy of BrightPro.",
+      "scanOn": "Receipt scanner on",
+      "scanOnHint": "If you turn it off, Scan still attaches the photo and the expense is filled in by hand.",
+      "scanAllCap": "All of BrightPro per month",
+      "scanAllHint": "Google gives 1,000 free reads per month. Leave a margin (950).",
+      "scanCoCap": "Per company per month",
+      "scanCoHint": "When a company reaches its cap it sees \"couldn't read right now\" and fills in by hand. It never sees the count.",
+      "scanUsage": "This month",
+      "scanUsed": "{n} of {cap} reads",
+      "scanTop": "Companies scanning the most",
+      "scanNone": "No one has scanned this month.",
+      "scanKey": "GOOGLE_VISION_API_KEY is missing in Vercel: Scan attaches the photo but doesn't read it."
     }
   },
   "notice": {
