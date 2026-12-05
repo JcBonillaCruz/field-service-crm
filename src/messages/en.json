@@ -11145,6 +11145,11 @@
       "duplicate": "Duplicate",
       "noAnswer": "Couldn't reach them",
       "other": "Other"
-    }
+    },
+    "text": "Text",
+    "calShort": "Calendar",
+    "hide": "Hide",
+    "openLead": "Open lead",
+    "bubble": "{n, plural, one {# new lead} other {# new leads}}"
   }
 }

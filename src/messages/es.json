@@ -11140,6 +11140,11 @@
       "duplicate": "Duplicado",
       "noAnswer": "No contestó",
       "other": "Otro"
-    }
+    },
+    "text": "Mensaje",
+    "calShort": "Calendario",
+    "hide": "Ocultar",
+    "openLead": "Abrir lead",
+    "bubble": "{n, plural, one {# lead nuevo} other {# leads nuevos}}"
   }
 }

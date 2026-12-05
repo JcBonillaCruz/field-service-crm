@@ -67,7 +67,7 @@ export default function LeadsInbox({ companyId, initial, openId, canSetup }: { c
             <button key={k} type="button" onClick={() => setTab(k)}
               className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-1.5 text-[13.5px] font-semibold transition-colors ${tab === k ? "bg-[#0f766e] text-white" : "bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50"}`}>
               {k === "all" ? tc("all") : t(`st.${k}` as never)}
-              <span className={`rounded-full px-1.5 text-[12px] ${tab === k ? "bg-white/20" : k === "new" && counts.new ? "bg-[#fff4ec] text-[#c2410c]" : "bg-slate-100 text-slate-500"}`}>{counts[k]}</span>
+              <span className={`rounded-full px-1.5 text-[12px] ${tab === k ? "bg-white/20" : k === "new" && counts.new ? "bg-[#e9f7f4] text-[#0f766e]" : "bg-slate-100 text-slate-500"}`}>{counts[k]}</span>
             </button>
           ))}
         </div>
@@ -85,7 +85,7 @@ export default function LeadsInbox({ companyId, initial, openId, canSetup }: { c
         <div className="mt-4 overflow-hidden rounded-2xl border border-slate-200 bg-white">
           {list.map((l) => (
             <button key={l.id} type="button" onClick={() => pick(l)}
-              className={`grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 border-b border-slate-100 px-4 py-3 text-left transition-colors last:border-b-0 hover:bg-[#f6fbfa] lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1.2fr)_minmax(0,1.3fr)_auto_auto] ${l.status === "new" ? "border-l-[3px] border-l-[#e8713a]" : "border-l-[3px] border-l-transparent"}`}>
+              className={`grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 border-b border-slate-100 px-4 py-3 text-left transition-colors last:border-b-0 hover:bg-[#f6fbfa] lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1.2fr)_minmax(0,1.3fr)_auto_auto] ${l.status === "new" ? "border-l-[3px] border-l-[#0f766e]" : "border-l-[3px] border-l-transparent"}`}>
               <span className="min-w-0">
                 <span className="block truncate text-[14.5px] font-semibold text-[#0b1f3a]">{l.name}</span>
                 <span className="block truncate text-[12.5px] text-slate-500">{l.phone}{l.email ? ` · ${l.email}` : ""}</span>
@@ -93,7 +93,7 @@ export default function LeadsInbox({ companyId, initial, openId, canSetup }: { c
               <span className="hidden min-w-0 lg:block"><span className="block truncate text-[14px] text-[#0b1f3a]">{l.service || l.form_name}</span><span className="block truncate text-[12.5px] text-slate-500">{leadAddress(l)}</span></span>
               <span className="col-span-2 min-w-0 truncate text-[13px] text-slate-600 lg:col-span-1">{requested(l)}<span className="lg:hidden">{l.service ? ` · ${l.service}` : ""}</span></span>
               <span className="row-start-1 flex flex-col items-end gap-1 lg:row-auto lg:flex-row lg:items-center lg:gap-2"><SourceBadge source={l.source} /><span className="hidden lg:inline"><StatusPill s={l.status} /></span></span>
-              <span className={`hidden w-20 text-right text-[12.5px] font-semibold lg:block ${l.status === "new" ? "text-[#c2410c]" : "text-slate-400"}`}>{ago(l.created_at)}</span>
+              <span className={`hidden w-20 text-right text-[12.5px] font-semibold lg:block ${l.status === "new" ? "text-[#0f766e]" : "text-slate-400"}`}>{ago(l.created_at)}</span>
             </button>
           ))}
         </div>

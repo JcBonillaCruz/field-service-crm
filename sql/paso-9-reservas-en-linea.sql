@@ -187,7 +187,7 @@ begin
     select id into aid from customer_addresses where customer_id = cid and lower(trim(street)) = lower(trim(l.address->>'street')) limit 1;
     if aid is null then
       insert into customer_addresses (customer_id, company_id, label, street, unit, city, state, zip, country, lat, lng, is_primary)
-      values (cid, l.company_id, 'Service', l.address->>'street', nullif(l.address->>'unit', ''), nullif(l.address->>'city', ''),
+      values (cid, l.company_id, 'Service', l.address->>'street', nullif(l.address->>'unit', ''), coalesce(l.address->>'city', ''),
         nullif(l.address->>'state', ''), coalesce(nullif(l.address->>'zip', ''), l.zip), 'US',
         nullif(l.address->>'lat', '')::double precision, nullif(l.address->>'lng', '')::double precision,
         not exists (select 1 from customer_addresses where customer_id = cid))

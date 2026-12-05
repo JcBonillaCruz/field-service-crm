@@ -165,6 +165,17 @@ export default function ScheduleBoard({ companyId, settings, types, team, canSee
 
   useEffect(() => { setLoading(true); load(); }, [load]);
 
+  // Paso 9.3b: "Ver en calendario" desde un lead estando ya en esta pantalla → brinca a esa semana y abre el lead
+  const spLead = sp.get("lead"), spDate = sp.get("date");
+  useEffect(() => {
+    if (!spLead) return;
+    leadParam.current = spLead;
+    setView("week");
+    if (spDate) setAnchor(fromIsoDay(spDate));
+    load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [spLead, spDate]);
+
   // Tiempo real: si alguien mueve una barra o el técnico cambia el estado, se actualiza solo
   useEffect(() => {
     const sb = createClient();

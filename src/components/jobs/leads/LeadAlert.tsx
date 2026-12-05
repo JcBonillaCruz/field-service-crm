@@ -1,60 +1,91 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { createClient } from "@/lib/supabase/client";
 import { LEAD_SELECT, Lead } from "@/lib/booking";
 import { playBeep } from "@/lib/beep";
-import LeadPanel, { snoozeLead, snoozedUntil } from "@/components/jobs/leads/LeadKit";
+import { useAgo } from "@/components/jobs/leads/LeadKit";
 
 // =====================================================================
-// Paso 9.3 · "Te cayó un nuevo lead": ventana flotante (no un aviso que se va solo).
-// Sale al entrar a la app y en vivo cuando llega uno nuevo, mientras haya leads en "Nuevo".
-// Cerrar la ventana la esconde 10 minutos; "Recordar luego", 30 minutos (en este aparato).
+// Paso 9.3b · Aviso de lead nuevo: una burbuja abajo a la derecha que parpadea (como cuando llega un chat).
+// Mientras haya leads en "Nuevo" la burbuja se queda latiendo. Cuando llega uno, sale una tarjetita al lado
+// con el nombre y el servicio. Clic → abre ese lead en la bandeja de Leads.
 // =====================================================================
+const SEEN = "bp_lead_seen";
+const seenIds = (): string[] => { try { return JSON.parse(sessionStorage.getItem(SEEN) || "[]") as string[]; } catch { return []; } };
+const markSeen = (ids: string[]) => { try { sessionStorage.setItem(SEEN, JSON.stringify(Array.from(new Set([...seenIds(), ...ids])).slice(-200))); } catch { /* sin almacenamiento */ } };
+
+function BellArt() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" aria-hidden>
+      <path d="M12 3.5a5.5 5.5 0 0 0-5.5 5.5v3.2c0 .8-.3 1.6-.8 2.2L4.8 15.6c-.6.7-.1 1.7.8 1.7h12.8c.9 0 1.4-1 .8-1.7l-.9-1.2a3.5 3.5 0 0 1-.8-2.2V9A5.5 5.5 0 0 0 12 3.5z" fill="currentColor" />
+      <path d="M9.8 19.2a2.3 2.3 0 0 0 4.4 0" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 export default function LeadAlert({ companyId }: { companyId: string }) {
+  const t = useTranslations("leads");
+  const router = useRouter();
   const path = usePathname() || "";
+  const ago = useAgo();
   const [list, setList] = useState<Lead[]>([]);
-  const [idx, setIdx] = useState(0);
+  const [card, setCard] = useState<Lead | null>(null);
   const known = useRef<Set<string> | null>(null);
-  const [, force] = useState(0);
 
   const load = useCallback(async () => {
-    const sb = createClient();
-    const { data, error } = await sb.from("leads").select(LEAD_SELECT).eq("company_id", companyId).eq("status", "new").order("created_at", { ascending: false }).limit(20);
+    const { data, error } = await createClient().from("leads").select(LEAD_SELECT).eq("company_id", companyId).eq("status", "new").order("created_at", { ascending: false }).limit(20);
     if (error) return;
     const rows = (data ?? []) as Lead[];
-    // Sonido solo cuando llega uno que no estaba (no al entrar)
+    const fresh = rows.filter((r) => !seenIds().includes(r.id));
+    // Sonido solo cuando llega uno en vivo (no al entrar); la tarjetita sale con el más reciente que no se ha visto
     if (known.current && rows.some((r) => !known.current!.has(r.id))) playBeep(true);
     known.current = new Set(rows.map((r) => r.id));
     setList(rows);
+    setCard((c) => (c && rows.some((r) => r.id === c.id) ? c : fresh[0] ?? null));
   }, [companyId]);
 
   useEffect(() => {
     load();
     const sb = createClient();
-    let t: ReturnType<typeof setTimeout>;
-    const again = () => { clearTimeout(t); t = setTimeout(load, 400); };
-    const ch = sb.channel(`leads-${companyId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "leads", filter: `company_id=eq.${companyId}` }, again)
-      .subscribe();
-    const iv = setInterval(() => { load(); force((n) => n + 1); }, 60000); // respaldo y para que vuelva después de "recordar luego"
+    let tm: ReturnType<typeof setTimeout>;
+    const again = () => { clearTimeout(tm); tm = setTimeout(load, 400); };
+    const ch = sb.channel(`leads-${companyId}`).on("postgres_changes", { event: "*", schema: "public", table: "leads", filter: `company_id=eq.${companyId}` }, again).subscribe();
+    const iv = setInterval(load, 60000);
     const onShow = () => { if (document.visibilityState === "visible") again(); };
     document.addEventListener("visibilitychange", onShow);
-    return () => { clearTimeout(t); clearInterval(iv); sb.removeChannel(ch); document.removeEventListener("visibilitychange", onShow); };
+    return () => { clearTimeout(tm); clearInterval(iv); sb.removeChannel(ch); document.removeEventListener("visibilitychange", onShow); };
   }, [companyId, load]);
 
-  // En la bandeja de Leads y mientras se convierte (nuevo trabajo / cotización) no estorba
-  if (path.startsWith("/dashboard/jobs/leads") || path.startsWith("/dashboard/jobs/new") || path.startsWith("/dashboard/quotes/new")) return null;
-  const now = Date.now();
-  const snz = snoozedUntil();
-  const shown = list.filter((l) => !(snz[l.id] > now));
-  if (!shown.length) return null;
-  const lead = shown[Math.min(idx, shown.length - 1)];
+  if (!list.length || path.startsWith("/dashboard/jobs/leads") || path.startsWith("/dashboard/jobs/new") || path.startsWith("/dashboard/quotes/new")) return null;
+  const open = (l?: Lead) => { markSeen(list.map((x) => x.id)); setCard(null); router.push(l ? `/dashboard/jobs/leads?lead=${l.id}` : "/dashboard/jobs/leads"); };
+  const n = list.length;
+
   return (
-    <LeadPanel lead={lead} alert more={shown.length - 1}
-      onNext={() => setIdx((i) => (i + 1) % shown.length)}
-      onClose={() => { if (!(snoozedUntil()[lead.id] > Date.now())) snoozeLead(lead.id, 10); setIdx(0); force((n) => n + 1); }}
-      onChanged={(l) => setList((ls) => (l.status === "new" ? ls.map((x) => (x.id === l.id ? l : x)) : ls.filter((x) => x.id !== l.id)))} />
+    <div className="fixed bottom-24 right-4 z-[85] flex items-end gap-3 lg:bottom-6 lg:right-6">
+      {card && (
+        <div role="status" className="relative mb-1 w-[272px] rounded-2xl border border-slate-200 bg-white p-3.5 pr-9 shadow-[0_14px_40px_rgba(15,40,60,0.18)] animate-[bp-pop-in_0.22s_ease-out]">
+          <button type="button" onClick={() => { markSeen([card.id]); setCard(null); }} aria-label={t("hide")} className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-700">
+            <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M5 5l10 10M15 5 5 15" /></svg>
+          </button>
+          <button type="button" onClick={() => open(card)} className="block w-full text-left">
+            <span className="block text-[11.5px] font-bold uppercase tracking-wide text-[#0f766e]">{t("newLeadAlert")}</span>
+            <span className="mt-0.5 block truncate text-[14.5px] font-semibold text-[#0b1f3a]">{card.name}</span>
+            <span className="block truncate text-[12.5px] text-slate-500">{[card.service, ago(card.created_at)].filter(Boolean).join(" · ")}</span>
+            <span className="mt-2 inline-block text-[12.5px] font-semibold text-[#0f766e]">{t("openLead")} →</span>
+          </button>
+        </div>
+      )}
+      <button type="button" onClick={() => open(n === 1 ? list[0] : undefined)} aria-label={t("bubble", { n })} title={t("bubble", { n })}
+        className="group relative flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#0f766e] text-white shadow-[0_10px_28px_rgba(15,118,110,0.45)] transition-transform hover:scale-105 active:scale-95">
+        {/* Anillos que laten mientras haya leads sin atender */}
+        <span className="absolute inset-0 animate-ping rounded-full bg-[#14a39a] opacity-40" />
+        <span className="absolute -inset-1.5 animate-[pulse_1.6s_ease-in-out_infinite] rounded-full border-2 border-[#14a39a]/50" />
+        <span className="relative transition-transform group-hover:rotate-12"><BellArt /></span>
+        <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-white px-1 text-[11.5px] font-bold text-[#0f766e] ring-2 ring-[#0f766e]">{n}</span>
+      </button>
+    </div>
   );
 }

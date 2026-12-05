@@ -150,9 +150,9 @@ export default function TimeGrid({ cols, visits, visStart, visEnd, workStart, wo
                   const s0 = Math.max(visStart, minutesOf(st)), e0 = Math.min(visEnd, sameDay(en, c.day) ? minutesOf(en) || 24 * 60 : 24 * 60);
                   return (
                     <button key={`lead-${l.id}`} type="button" onPointerDown={(e) => e.stopPropagation()} onClick={() => onLead?.(l)} title={l.name}
-                      className="absolute right-[3px] z-[5] flex w-[46%] min-w-[4.5rem] flex-col overflow-hidden rounded-[10px] border-2 border-dashed border-[#f5a878] bg-[#fff7f1]/90 px-1.5 py-1 text-left transition-all hover:z-30 hover:w-[92%] hover:shadow-md"
+                      className="absolute right-[3px] z-[5] flex w-[46%] min-w-[4.5rem] flex-col overflow-hidden rounded-[10px] border-2 border-dashed border-[#93c5fd] bg-[#eff6ff]/90 px-1.5 py-1 text-left transition-all hover:z-30 hover:w-[92%] hover:shadow-md"
                       style={{ top: (s0 - visStart) * PX + 2, height: Math.max(26, (e0 - s0) * PX - 4) }}>
-                      <span className="truncate text-[11px] font-bold uppercase tracking-wide text-[#c2410c]">{t("leadTag")}</span>
+                      <span className="truncate text-[11px] font-bold uppercase tracking-wide text-[#1d4ed8]">{t("leadTag")}</span>
                       <span className="truncate text-[12px] font-semibold text-[#0b1f3a]">{l.name}</span>
                       {(e0 - s0) * PX > 56 && <span className="truncate text-[11px] text-slate-500">{l.service}</span>}
                     </button>

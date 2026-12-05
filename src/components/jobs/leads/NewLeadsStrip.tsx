@@ -40,12 +40,12 @@ export default function NewLeadsStrip({ companyId, className = "" }: { companyId
       <div className="mt-3 grid gap-2 md:grid-cols-2">
         {show.map((l) => (
           <button key={l.id} type="button" onClick={() => setOpen(l)}
-            className={`flex min-w-0 items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition-all hover:-translate-y-0.5 hover:shadow-sm ${l.status === "new" ? "border-[#fed7aa] bg-[#fffaf6]" : "border-slate-200 bg-white"}`}>
+            className={`flex min-w-0 items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition-all hover:-translate-y-0.5 hover:shadow-sm ${l.status === "new" ? "border-[#bfe7de] bg-[#f6fbfa]" : "border-slate-200 bg-white"}`}>
             <span className="min-w-0 flex-1">
               <span className="flex items-center gap-2"><span className="truncate text-[14.5px] font-semibold text-[#0b1f3a]">{l.name}</span><SourceBadge source={l.source} /></span>
               <span className="block truncate text-[12.5px] text-slate-500">{[l.service, requested(l)].filter(Boolean).join(" · ")}</span>
             </span>
-            <span className={`shrink-0 text-[12px] font-semibold ${l.status === "new" ? "text-[#c2410c]" : "text-slate-400"}`}>{ago(l.created_at)}</span>
+            <span className={`shrink-0 text-[12px] font-semibold ${l.status === "new" ? "text-[#0f766e]" : "text-slate-400"}`}>{ago(l.created_at)}</span>
           </button>
         ))}
       </div>

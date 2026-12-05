@@ -14,14 +14,19 @@ import { LEAD_PHOTO_BUCKET, Lead, leadAddress } from "@/lib/booking";
 // =====================================================================
 
 export function LeadArt({ size = 40 }: { size?: number }) {
+  // Persona nueva con un "+" : se ve limpio en cualquier tamaño (sin colores anaranjados)
   return (
-    <svg viewBox="0 0 48 48" width={size} height={size} aria-hidden className="shrink-0 transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-105">
-      <rect x="4" y="4" width="40" height="40" rx="12" fill="#fff4ec" />
-      <path d="M12 26.5 15.5 15a2.5 2.5 0 0 1 2.4-1.8h12.2a2.5 2.5 0 0 1 2.4 1.8L36 26.5V33a2.5 2.5 0 0 1-2.5 2.5h-19A2.5 2.5 0 0 1 12 33z" fill="#fff" stroke="#e8713a" strokeWidth="1.8" strokeLinejoin="round" />
-      <path d="M12 26.5h7l1.6 3h6.8l1.6-3h7" fill="none" stroke="#e8713a" strokeWidth="1.8" strokeLinejoin="round" />
-      <circle cx="34.5" cy="13.5" r="5.5" fill="#e8713a" />
-      <path d="M34.5 11v3M34.5 16.2v.1" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" />
-      <path d="M19.5 19.5h9M21 23h6" stroke="#f5b48f" strokeWidth="1.6" strokeLinecap="round" />
+    <svg viewBox="0 0 48 48" width={size} height={size} aria-hidden className="shrink-0 transition-transform duration-300 group-hover:scale-105">
+      <defs>
+        <linearGradient id="lead-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#e9f7f4" /><stop offset="1" stopColor="#d5efe8" /></linearGradient>
+        <linearGradient id="lead-fg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#14a39a" /><stop offset="1" stopColor="#0f766e" /></linearGradient>
+      </defs>
+      <rect x="3" y="3" width="42" height="42" rx="13" fill="url(#lead-bg)" />
+      <circle cx="21" cy="19" r="6.2" fill="url(#lead-fg)" />
+      <path d="M10.5 36.5c1.4-5.6 5.6-8.8 10.5-8.8s9.1 3.2 10.5 8.8" fill="url(#lead-fg)" />
+      <circle cx="34" cy="16" r="6.5" fill="#fff" />
+      <circle cx="34" cy="16" r="5.2" fill="#0f766e" />
+      <path d="M34 13.4v5.2M31.4 16h5.2" stroke="#fff" strokeWidth="1.7" strokeLinecap="round" />
     </svg>
   );
 }
@@ -65,13 +70,13 @@ export function snoozeLead(id: string, minutes = 30) {
 
 // Convertir: crea (o enlaza) el cliente con su dirección y abre el trabajo / la cotización ya llenos
 export function useConvertLead() {
-  const router = useRouter();
   const t = useTranslations("leads");
   const tb = useTranslations("booking");
-  return async (l: Lead, kind: "job" | "quote"): Promise<string | null> => {
+  // Devuelve a dónde ir (o el error). Quien la usa cierra su ventana primero y luego navega.
+  return async (l: Lead, kind: "job" | "quote"): Promise<{ href?: string; error?: string }> => {
     const sb = createClient();
     const { data, error } = await sb.rpc("lead_customer", { p_lead: l.id });
-    if (error || !data) return error?.message ?? t("eConvert");
+    if (error || !data) return { error: t("eConvert") };
     const r = data as { customer_id: string; address_id: string | null };
     const q = new URLSearchParams({ customer: r.customer_id, lead: l.id });
     if (r.address_id) q.set("site", r.address_id);
@@ -80,15 +85,15 @@ export function useConvertLead() {
       const src = tb.has(`src.${l.source}` as never) ? tb(`src.${l.source}` as never) : l.source;
       q.set("description", [t("descFrom", { src, form: l.form_name ?? "" }), l.sqft ? t("descSqft", { n: l.sqft.toLocaleString() }) : "", l.note ?? ""].filter(Boolean).join("\n"));
       if (l.preferred_start && l.preferred_end) { q.set("start", l.preferred_start); q.set("end", l.preferred_end); }
-      router.push(`/dashboard/jobs/new?${q.toString()}`);
-    } else router.push(`/dashboard/quotes/new?${q.toString()}`);
-    return null;
+      return { href: `/dashboard/jobs/new?${q.toString()}` };
+    }
+    return { href: `/dashboard/quotes/new?${q.toString()}` };
   };
 }
 export const calendarHref = (l: Pick<Lead, "id" | "preferred_start">) =>
   l.preferred_start ? `/dashboard/jobs/schedule?view=week&date=${new Date(l.preferred_start).toLocaleDateString("en-CA")}&lead=${l.id}` : `/dashboard/jobs/schedule?lead=${l.id}`;
 
-const ST: Record<string, string> = { new: "bg-[#fff4ec] text-[#c2410c] ring-[#fed7aa]", contacted: "bg-[#eff6ff] text-[#1d4ed8] ring-[#bfdbfe]", converted: "bg-[#ecfdf5] text-[#047857] ring-[#a7f3d0]", discarded: "bg-slate-100 text-slate-500 ring-slate-200" };
+const ST: Record<string, string> = { new: "bg-[#e9f7f4] text-[#0f766e] ring-[#bfe7de]", contacted: "bg-[#eff6ff] text-[#1d4ed8] ring-[#bfdbfe]", converted: "bg-[#ecfdf5] text-[#047857] ring-[#a7f3d0]", discarded: "bg-slate-100 text-slate-500 ring-slate-200" };
 export function StatusPill({ s }: { s: string }) {
   const t = useTranslations("leads");
   return <span className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-0.5 text-[12px] font-semibold ring-1 ${ST[s] ?? ST.discarded}`}>{t(`st.${s}` as never)}</span>;
@@ -123,9 +128,17 @@ export default function LeadPanel({ lead, onClose, onChanged, alert, more = 0, o
 
   async function doConvert(kind: "job" | "quote") {
     setBusy(kind); setErr("");
-    const e = await convert(lead, kind);
-    if (e) { setBusy(""); setErr(e); } else onClose();
+    const r = await convert(lead, kind);
+    if (r.error || !r.href) { setBusy(""); setErr(r.error ?? t("eConvert")); return; }
+    go(r.href);
   }
+  // Primero se cierra la ventana y después se navega (si no, la ventana regresa la dirección y no pasa nada)
+  const go = (href: string) => { onClose(); setTimeout(() => router.push(href), 0); };
+  const digits = (lead.phone ?? "").replace(/\D/g, "");
+  const first = lead.name.split(" ")[0];
+  const smsBody = lead.lang === "es"
+    ? `Hola ${first}, le escribimos por su solicitud de ${lead.service || "servicio"}. ¿Le confirmamos la cita?`
+    : `Hi ${first}, we're reaching out about your ${lead.service || "service"} request. Can we confirm your appointment?`;
   async function contacted() {
     setBusy("contacted");
     const patch = { status: "contacted" as const, contacted_at: new Date().toISOString() };
@@ -148,16 +161,16 @@ export default function LeadPanel({ lead, onClose, onChanged, alert, more = 0, o
   const Row = ({ k, children }: { k: string; children: React.ReactNode }) => (
     <div className="grid grid-cols-[6.5rem_1fr] gap-3 py-2 text-[14px]"><span className="text-slate-500">{k}</span><span className="min-w-0 break-words text-[#0b1f3a]">{children}</span></div>
   );
-  const pri = "flex h-11 items-center justify-center gap-2 rounded-xl px-4 text-[14.5px] font-semibold transition-colors disabled:opacity-60";
+  const pri = "flex h-10 items-center justify-center gap-2 rounded-xl px-3 text-[14px] font-semibold transition-colors disabled:opacity-60";
 
   return (
     <div className="fixed inset-0 z-[96] flex items-end justify-center bg-slate-900/40 sm:items-center sm:p-6" onMouseDown={(e) => { if (e.target === e.currentTarget && !alert) onClose(); }}>
-      <div role="dialog" aria-modal className="flex max-h-[94vh] w-full max-w-[560px] flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl animate-[bp-pop-in_0.2s_ease-out] sm:rounded-3xl">
-        <div className={`flex items-start gap-3 px-5 pb-3 pt-5 ${alert ? "bg-[#fff8f3]" : ""}`}>
-          <LeadArt size={44} />
+      <div role="dialog" aria-modal className="flex max-h-[94vh] w-full max-w-[480px] flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl animate-[bp-pop-in_0.2s_ease-out] sm:rounded-3xl">
+        <div className={`flex items-start gap-3 px-5 pb-3 pt-5 `}>
+          <LeadArt size={40} />
           <div className="min-w-0 flex-1">
-            {alert && <p className="text-[12.5px] font-bold uppercase tracking-wide text-[#c2410c]">{t("newLeadAlert")}</p>}
-            <h2 className="truncate text-[19px] font-semibold text-[#0b1f3a]">{lead.name}</h2>
+            {alert && <p className="text-[12px] font-bold uppercase tracking-wide text-[#0f766e]">{t("newLeadAlert")}</p>}
+            <h2 className="truncate text-[17px] font-semibold text-[#0b1f3a]">{lead.name}</h2>
             <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[12.5px] text-slate-500">
               <StatusPill s={lead.status} /><SourceBadge source={lead.source} /><span>{ago(lead.created_at)}</span>
             </div>
@@ -190,8 +203,8 @@ export default function LeadPanel({ lead, onClose, onChanged, alert, more = 0, o
           )}
           {lead.status === "converted" && (
             <div className="mt-3 flex flex-wrap gap-2">
-              {lead.job_id && <button type="button" onClick={() => router.push(`/dashboard/jobs/${lead.job_id}`)} className="rounded-lg bg-[#ecfdf5] px-3 py-2 text-[13.5px] font-semibold text-[#047857] hover:bg-[#d1fae5]">{t("openJob")}</button>}
-              {lead.quote_id && <button type="button" onClick={() => router.push(`/dashboard/quotes/${lead.quote_id}`)} className="rounded-lg bg-[#ecfdf5] px-3 py-2 text-[13.5px] font-semibold text-[#047857] hover:bg-[#d1fae5]">{t("openQuote")}</button>}
+              {lead.job_id && <button type="button" onClick={() => go(`/dashboard/jobs/${lead.job_id}`)} className="rounded-lg bg-[#ecfdf5] px-3 py-2 text-[13.5px] font-semibold text-[#047857] hover:bg-[#d1fae5]">{t("openJob")}</button>}
+              {lead.quote_id && <button type="button" onClick={() => go(`/dashboard/quotes/${lead.quote_id}`)} className="rounded-lg bg-[#ecfdf5] px-3 py-2 text-[13.5px] font-semibold text-[#047857] hover:bg-[#d1fae5]">{t("openQuote")}</button>}
             </div>
           )}
 
@@ -219,15 +232,20 @@ export default function LeadPanel({ lead, onClose, onChanged, alert, more = 0, o
             <div className="grid grid-cols-2 gap-2">
               <button type="button" onClick={() => doConvert("job")} disabled={Boolean(busy)} className={`${pri} bg-[#0f766e] text-white hover:bg-[#0c5f59]`}>{busy === "job" ? tc("loading") : t("toJob")}</button>
               <button type="button" onClick={() => doConvert("quote")} disabled={Boolean(busy)} className={`${pri} border border-[#0f766e] text-[#0f766e] hover:bg-[#f3fbf8]`}>{busy === "quote" ? tc("loading") : t("toQuote")}</button>
-              {lead.phone && <a href={`tel:${lead.phone.replace(/[^\d+]/g, "")}`} onClick={() => { if (lead.status === "new") contacted(); }} className={`${pri} bg-[#eff6ff] text-[#1d4ed8] hover:bg-[#dbeafe]`}>
-                <svg viewBox="0 0 20 20" className="h-4 w-4" fill="currentColor"><path d="M3.6 2.5h3l1.4 3.6-1.9 1.3a10 10 0 0 0 4.5 4.5l1.3-1.9 3.6 1.4v3c0 .9-.7 1.6-1.6 1.6C8 16 4 12 3.9 4.1c0-.9.7-1.6 1.6-1.6z" /></svg>{t("call")}</a>}
-              {lead.preferred_start && <button type="button" onClick={() => { router.push(calendarHref(lead)); onClose(); }} className={`${pri} bg-slate-100 text-slate-700 hover:bg-slate-200`}>{t("seeCal")}</button>}
+            </div>
+            <div className="mt-2 grid grid-cols-3 gap-2">
+              {digits ? <a href={`tel:${digits.length === 10 ? `+1${digits}` : `+${digits}`}`} onClick={() => { if (lead.status === "new") contacted(); }} className={`${pri} bg-[#eff6ff] text-[#1d4ed8] hover:bg-[#dbeafe]`}>
+                <svg viewBox="0 0 20 20" className="h-4 w-4" fill="currentColor"><path d="M3.6 2.5h3l1.4 3.6-1.9 1.3a10 10 0 0 0 4.5 4.5l1.3-1.9 3.6 1.4v3c0 .9-.7 1.6-1.6 1.6C8 16 4 12 3.9 4.1c0-.9.7-1.6 1.6-1.6z" /></svg>{t("call")}</a> : <span />}
+              {digits ? <a href={`sms:${digits.length === 10 ? `+1${digits}` : `+${digits}`}?&body=${encodeURIComponent(smsBody)}`} onClick={() => { if (lead.status === "new") contacted(); }} className={`${pri} bg-[#eff6ff] text-[#1d4ed8] hover:bg-[#dbeafe]`}>
+                <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"><path d="M3.5 4.5h13v9h-7l-3.5 3v-3H3.5z" /><path d="M7 9h.01M10 9h.01M13 9h.01" strokeLinecap="round" strokeWidth="2.2" /></svg>{t("text")}</a> : <span />}
+              {lead.preferred_start ? <button type="button" onClick={() => go(calendarHref(lead))} className={`${pri} bg-slate-100 text-slate-700 hover:bg-slate-200`}>
+                <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><rect x="3" y="4.5" width="14" height="12" rx="2" /><path d="M3 8.5h14M7 2.5v3M13 2.5v3" /></svg>{t("calShort")}</button> : <span />}
             </div>
             <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13.5px] font-semibold">
               {lead.status === "new" && <button type="button" onClick={contacted} disabled={Boolean(busy)} className="text-[#1d4ed8] hover:underline">{t("markContacted")}</button>}
               <button type="button" onClick={() => setDiscard({ reason: "", message: lead.lang === "es" ? t("discardMsgEs") : t("discardMsgEn"), send: false })} className="text-slate-500 hover:text-slate-700 hover:underline">{t("discard")}</button>
               {alert && <button type="button" onClick={() => { snoozeLead(lead.id); onClose(); }} className="ml-auto text-slate-500 hover:text-slate-700 hover:underline">{t("later")}</button>}
-              {alert && more > 0 && onNext && <button type="button" onClick={onNext} className="text-[#c2410c] hover:underline">{t("nextLead", { n: more })}</button>}
+              {alert && more > 0 && onNext && <button type="button" onClick={onNext} className="text-[#0f766e] hover:underline">{t("nextLead", { n: more })}</button>}
             </div>
           </div>
         )}
