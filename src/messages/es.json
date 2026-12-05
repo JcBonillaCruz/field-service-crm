@@ -6593,7 +6593,11 @@
     "create": "Crear “{q}”",
     "pickPh": "Agrega un artículo: busca por nombre o SKU",
     "noMatch": "Ningún artículo coincide.",
-    "scan": "Escanear código de barras"
+    "scan": "Escanear código de barras",
+    "delCat": "Borrar categoría",
+    "delCatQ": "¿Borrar la categoría \"{name}\"?",
+    "delCatMsg": "{n, plural, one {# producto la usa} other {# productos la usan}}. No se borran: solo quedan sin categoría.",
+    "eDelCat": "No se pudo borrar la categoría. Solo el dueño o un manager pueden borrarla."
   },
   "invAdjust": {
     "outOf": "{name} está agotado.",
