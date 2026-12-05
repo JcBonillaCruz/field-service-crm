@@ -59,9 +59,7 @@ export async function POST(req: Request) {
   const label = `${lang === "es" ? "Factura" : "Invoice"} ${doc.number}`;
   const meta = { doc_id: doc.id, company_id: doc.company_id, invoice: doc.number, applied_cents: String(appliedCents) };
   try {
-    const session = await stripe<{ id: string; url: string }>("/v1/checkout/sessions", {
-      method: "POST", account: acct.account_id,
-      params: {
+    const params = {
         mode: "payment", locale: lang, client_reference_id: doc.id, allowed_payment_method_types: methods,
         customer_email: email || undefined,
         line_items: [{ quantity: 1, price_data: { currency: "usd", unit_amount: cents, product_data: { name: label, description: company?.name || undefined } } }],
@@ -72,8 +70,15 @@ export async function POST(req: Request) {
         metadata: meta,
         success_url: `${origin}/share/${token}?paid={CHECKOUT_SESSION_ID}${lang === "es" ? "&lang=es" : ""}`,
         cancel_url: `${origin}/share/${token}${lang === "es" ? "?lang=es" : ""}`,
-      },
-    });
+    };
+    // Paso 10g: solo tarjeta (y Apple/Google Pay). Se apaga Link, que además ofrece "Banco" y Klarna.
+    let session: { id: string; url: string };
+    try {
+      session = await stripe<{ id: string; url: string }>("/v1/checkout/sessions", { method: "POST", account: acct.account_id, params: { ...params, wallet_options: { link: { display: "never" } } } });
+    } catch (e) {
+      if (!/wallet_options/i.test((e as Error).message)) throw e;
+      session = await stripe<{ id: string; url: string }>("/v1/checkout/sessions", { method: "POST", account: acct.account_id, params });
+    }
     await db.from("sales_activity").insert({ company_id: doc.company_id, entity: "invoice", entity_id: doc.id, actor_name: "System", message: "Customer opened the online payment page" }).then(() => 0, () => 0);
     return NextResponse.json({ url: session.url });
   } catch (e) {

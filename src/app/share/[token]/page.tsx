@@ -36,6 +36,15 @@ export default async function SharePage({ params, searchParams }: { params: { to
     if (cs && cs.metadata?.doc_id === before.id) {
       const r = await recordSession(sdb, cs, acct.account_id).catch(() => null);
       paidState = r === "paid" || cs.payment_status === "paid" ? "paid" : "processing";
+      // Paso 10g: si el aviso de Stripe lo está registrando al mismo tiempo, se espera un momento (máx. 4 s)
+      // para que la factura ya salga pagada y no con el saldo viejo
+      if (paidState === "paid") {
+        for (let i = 0; i < 8; i++) {
+          const { data: sp } = await sdb.from("stripe_payments").select("sales_payment_id").eq("checkout_session_id", cs.id).maybeSingle();
+          if (sp?.sales_payment_id) { await new Promise((ok) => setTimeout(ok, 400)); break; }
+          await new Promise((ok) => setTimeout(ok, 500));
+        }
+      }
     }
   }
   const { data } = await supabase.rpc("public_sales_doc", { tok: params.token });
