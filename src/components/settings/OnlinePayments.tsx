@@ -189,8 +189,6 @@ export default function OnlinePayments({ role, account, feePct, test, month, bac
           <h3 className="text-[15px] font-semibold text-[#0b1f3a]">{t("options")}</h3>
           <div className="divide-y divide-slate-100">
             <Toggle on label={t("card")} sub={t("cardSub")} onChange={() => undefined} disabled />
-            <Toggle on={acct.accept_ach && acct.ach_ready} disabled={!boss || !acct.ach_ready} onChange={(v) => save({ accept_ach: v })}
-              label={t("ach")} sub={acct.ach_ready ? t("achSub") : t("achOff")} />
             <Toggle on={acct.allow_partial} disabled={!boss} onChange={(v) => save({ allow_partial: v })} label={t("partial")} sub={t("partialSub")} />
           </div>
           {note && <p className="pt-1 text-[12.5px] text-[#15803d]">{note}</p>}
@@ -242,7 +240,6 @@ export default function OnlinePayments({ role, account, feePct, test, month, bac
         <h3 className="text-[15px] font-semibold text-[#0b1f3a]">{t("feesTitle")}</h3>
         <ul className="mt-2 space-y-1.5 text-[13.5px] text-slate-600">
           <li>{t("feeCard")}</li>
-          <li>{t("feeAch")}</li>
           {feePct > 0 && <li>{t("feeBp", { p: feePct })}</li>}
           <li>{t("feeWhere")}</li>
         </ul>

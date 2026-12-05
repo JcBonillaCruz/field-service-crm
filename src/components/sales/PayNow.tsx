@@ -31,7 +31,7 @@ const usd = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits
 const r2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 type M = "card" | "bank" | "offline";
 
-export default function PayNow({ token, balance, cashBalance, f = 1, partial, lang = "en", achOk = false, offlineNote = null }: {
+export default function PayNow({ token, balance, cashBalance, f = 1, partial, lang = "en", offlineNote = null }: {
   token: string; balance: number; cashBalance: number; f?: number; partial: boolean; lang?: DocLang; achOk?: boolean; offlineNote?: string | null;
 }) {
   const L = TX[lang === "es" ? "es" : "en"];
@@ -52,7 +52,7 @@ export default function PayNow({ token, balance, cashBalance, f = 1, partial, la
     if (method === "offline" || (custom && !(shown >= 1))) return;
     setBusy(true); setErr("");
     const res = await fetch("/api/stripe/checkout", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ token, lang, method: f > 1 ? method : "any", amount: custom ? shown : undefined }) });
+      body: JSON.stringify({ token, lang, method: "card", amount: custom ? shown : undefined }) });
     const j = await res.json().catch(() => ({}));
     if (!res.ok || !j.url) { setBusy(false); setErr(j.error || L.err); return; }
     window.location.href = j.url as string;
@@ -68,9 +68,9 @@ export default function PayNow({ token, balance, cashBalance, f = 1, partial, la
   }
 
   // Si no hay precio con tarjeta, tarjeta y banco salen juntos en el mismo pago de Stripe
+  // Paso 10f: solo Tarjeta (en línea) o Zelle, cheque o efectivo (sin pago con banco)
   const opts: { k: M; label: string; sub: string }[] = [
     { k: "card", label: L.card, sub: L.cardSub },
-    ...(achOk && f > 1 ? [{ k: "bank" as M, label: L.bank, sub: L.bankSub }] : []),
     { k: "offline", label: L.offline, sub: L.offlineSub },
   ];
   const Row = ({ k, v, red, strong }: { k: string; v: string; red?: boolean; strong?: boolean }) => (

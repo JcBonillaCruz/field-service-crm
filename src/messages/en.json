@@ -11169,7 +11169,7 @@
     "active": "Active",
     "pending": "Not finished",
     "needsInfo": "Under review",
-    "intro": "Let your customers pay their invoices by card, Apple Pay, Google Pay or bank transfer from the invoice link, the email or WhatsApp. Each payment is recorded in BrightPro automatically.",
+    "intro": "Your customers pay their invoices by card, Apple Pay or Google Pay from the invoice link, the email or WhatsApp, or let you know they're paying by Zelle, check or cash. Every online payment is recorded in BrightPro automatically.",
     "connect": "Connect with Stripe",
     "opening": "Opening Stripe…",
     "continue": "Continue setup",

@@ -11164,7 +11164,7 @@
     "active": "Activo",
     "pending": "Sin terminar",
     "needsInfo": "En revisión",
-    "intro": "Tus clientes pagan sus facturas con tarjeta, Apple Pay, Google Pay o desde su banco, desde el enlace de la factura, el correo o WhatsApp. Cada pago queda registrado solo en BrightPro.",
+    "intro": "Tus clientes pagan sus facturas con tarjeta, Apple Pay o Google Pay desde el enlace de la factura, el correo o WhatsApp, o te avisan que pagan por Zelle, cheque o efectivo. Cada pago en línea queda registrado solo en BrightPro.",
     "connect": "Conectar con Stripe",
     "opening": "Abriendo Stripe…",
     "continue": "Continuar registro",

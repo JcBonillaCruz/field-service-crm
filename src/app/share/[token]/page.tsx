@@ -116,8 +116,7 @@ export default async function SharePage({ params, searchParams }: { params: { to
               <p className="text-[12.5px] text-slate-500">{es ? "Saldo a pagar" : "Balance due"}</p>
               <p className="text-[22px] font-semibold tabular-nums text-[#0b1f3a]">{money(due)}</p>
             </div>
-            <PayNow token={params.token} balance={due} cashBalance={view.cashBalance} f={view.f} partial={Boolean(acct?.allow_partial)} lang={lang}
-              achOk={Boolean(acct?.accept_ach && acct?.ach_ready)} offlineNote={acct?.offline_note ?? null} />
+            <PayNow token={params.token} balance={due} cashBalance={view.cashBalance} f={view.f} partial={Boolean(acct?.allow_partial)} lang={lang} offlineNote={acct?.offline_note ?? null} />
           </div>
         </div>
       )}

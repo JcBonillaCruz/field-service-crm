@@ -36,8 +36,7 @@ export async function POST(req: Request) {
   const pct = await docCardPct(db, doc);
   const { data: lines } = pct > 0 ? await db.from("sales_lines").select("*").eq("doc_id", doc.id) : { data: [] };
   const view = cardView(doc as SalesDoc, (lines ?? []) as SalesLine[], pct);
-  const achOk = Boolean(acct.accept_ach && acct.ach_ready);
-  const method = pct > 0 ? (body.method === "bank" && achOk ? "bank" : "card") : "any";
+  const method = "card"; // Paso 10f: solo tarjeta en línea (Juan quitó el pago con banco); sin tarjeta = Zelle, cheque o efectivo
   // "amount" (pago parcial) viene en el precio que ve el cliente
   let shown = view.balance;
   if (acct.allow_partial && body.amount !== undefined) {
@@ -55,14 +54,15 @@ export async function POST(req: Request) {
   const origin = originOf(req);
   const { data: company } = await db.from("companies").select("name").eq("id", doc.company_id).maybeSingle();
   const email = doc.customer_id ? await customerEmail(db, doc.customer_id).catch(() => null) : null;
-  const methods = method === "card" ? ["card"] : method === "bank" ? ["us_bank_account"] : ["card", ...(achOk ? ["us_bank_account"] : [])];
-  const label = `${lang === "es" ? "Factura" : "Invoice"} ${doc.number}${method === "bank" && pct > 0 ? (lang === "es" ? " · con descuento por pago en efectivo" : " · with cash discount") : ""}`;
+  // Stripe ya no acepta payment_method_types en Checkout: ahora es allowed_payment_method_types
+  const methods = ["card"];
+  const label = `${lang === "es" ? "Factura" : "Invoice"} ${doc.number}`;
   const meta = { doc_id: doc.id, company_id: doc.company_id, invoice: doc.number, applied_cents: String(appliedCents) };
   try {
     const session = await stripe<{ id: string; url: string }>("/v1/checkout/sessions", {
       method: "POST", account: acct.account_id,
       params: {
-        mode: "payment", locale: lang, client_reference_id: doc.id, payment_method_types: methods,
+        mode: "payment", locale: lang, client_reference_id: doc.id, allowed_payment_method_types: methods,
         customer_email: email || undefined,
         line_items: [{ quantity: 1, price_data: { currency: "usd", unit_amount: cents, product_data: { name: label, description: company?.name || undefined } } }],
         payment_intent_data: {
