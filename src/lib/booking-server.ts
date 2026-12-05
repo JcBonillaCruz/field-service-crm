@@ -6,14 +6,14 @@ import { BookingForm, FORM_SELECT, Lead, LEAD_SELECT, completeFields, leadAddres
 // Paso 9 (solo servidor) · formulario público, aviso a la oficina y confirmación al cliente
 // =====================================================================
 export type PublicForm = {
-  form: BookingForm; companyId: string; companySlug: string; brand: Brand; phone: string | null; whiteLabel: boolean; brandColor: string;
+  form: BookingForm; companyId: string; companySlug: string; brand: Brand; phone: string | null; whiteLabel: boolean; brandColor: string; website: string | null;
 };
 
 export async function loadPublicForm(db: SupabaseClient, companySlug: string, formSlug: string): Promise<PublicForm | null> {
   const cs = companySlug.toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 40);
   const fs = formSlug.toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 40);
   if (!cs || !fs) return null;
-  const { data: c } = await db.from("companies").select("id").eq("book_slug", cs).maybeSingle();
+  const { data: c } = await db.from("companies").select("id, website").eq("book_slug", cs).maybeSingle();
   if (!c) return null;
   const { data: f } = await db.from("booking_forms").select(FORM_SELECT).eq("company_id", c.id).eq("slug", fs).maybeSingle();
   if (!f) return null;
@@ -30,6 +30,7 @@ export async function loadPublicForm(db: SupabaseClient, companySlug: string, fo
     form: { ...form, fields: completeFields(form.fields), hours: normHours(form.hours) },
     companyId: c.id as string, companySlug: cs, brand, phone: (org.phone ?? "").trim() || null,
     whiteLabel: Boolean((plan as { white_label?: boolean } | null)?.white_label), brandColor,
+    website: typeof c.website === "string" && /^https?:\/\//i.test(c.website) ? c.website : typeof c.website === "string" && c.website.includes(".") ? `https://${c.website}` : null,
   };
 }
 

@@ -6,19 +6,23 @@
 
 export type FieldKey = "name" | "phone" | "email" | "zip" | "address" | "service" | "datetime" | "sqft" | "note" | "photos";
 export type BookField = { key: FieldKey; show: boolean; required: boolean; label_en: string; label_es: string };
-export type BookService = { en: string; es: string };
+export type BookService = { en: string; es: string; desc_en?: string; desc_es?: string; price?: number | null };
 export type BookHours = { days: number[]; start: string; end: string; step: number; min_notice_h: number; max_days: number; blocked: string[] };
 export type BookingForm = {
   id: string; company_id: string; slug: string; name: string; kind: string; is_active: boolean;
   fields: BookField[]; services: BookService[]; hours: BookHours;
   title_en: string | null; title_es: string | null; intro_en: string | null; intro_es: string | null;
-  thanks_en: string | null; thanks_es: string | null; color: string | null; default_lang: "en" | "es";
+  thanks_en: string | null; thanks_es: string | null; color: string | null; logo_url: string | null; default_lang: "en" | "es";
   submissions: number; position: number; created_at: string;
 };
-export const FORM_SELECT = "id, company_id, slug, name, kind, is_active, fields, services, hours, title_en, title_es, intro_en, intro_es, thanks_en, thanks_es, color, default_lang, submissions, position, created_at";
+export const FORM_SELECT = "id, company_id, slug, name, kind, is_active, fields, services, hours, title_en, title_es, intro_en, intro_es, thanks_en, thanks_es, color, logo_url, default_lang, submissions, position, created_at";
 
-// Nombre y teléfono siempre van y siempre son obligatorios (sin ellos no hay a quién llamar)
-export const LOCKED: FieldKey[] = ["name", "phone"];
+// Todo es editable: la empresa decide qué pide y qué es obligatorio.
+// La única regla: debe haber al menos un teléfono o un correo obligatorio (si no, no hay cómo contactar al cliente).
+export const LOCKED: FieldKey[] = [];
+export const canContact = (fields: BookField[]) => fields.some((f) => (f.key === "phone" || f.key === "email") && f.show && f.required);
+// En computadora estos campos van a media línea (dos por renglón)
+export const HALF: FieldKey[] = ["name", "phone", "email", "zip", "sqft"];
 
 export const FIELD_DEFAULTS: Record<FieldKey, { en: string; es: string }> = {
   name: { en: "Your name", es: "Su nombre" },
@@ -60,15 +64,24 @@ export function templatesFor(module: string): Template[] {
     kind: "service", name: "Book a service", title_en: "Book a service", title_es: "Reserve un servicio",
     intro_en: "Pick what you need and a time that works for you. We'll confirm shortly.", intro_es: "Elija lo que necesita y un horario. Le confirmamos en breve.",
     askTime: true,
-    services: [{ en: "Tune-up", es: "Mantenimiento (tune-up)" }, { en: "Repair", es: "Reparación" }, { en: "Estimate", es: "Estimado" }, { en: "Service call", es: "Llamada de servicio" }],
+    services: [
+      { en: "AC / Heating repair", es: "Reparación de A/C o calefacción", desc_en: "Not cooling, not heating, strange noises or leaks. We diagnose and fix it.", desc_es: "No enfría, no calienta, ruidos o fugas. Lo diagnosticamos y lo reparamos." },
+      { en: "Tune-up / Maintenance", es: "Mantenimiento (tune-up)", desc_en: "Seasonal check-up so your system runs safely and efficiently.", desc_es: "Revisión de temporada para que su equipo trabaje seguro y eficiente." },
+      { en: "New system estimate", es: "Estimado de equipo nuevo", desc_en: "Free visit to quote a new AC, furnace or heat pump.", desc_es: "Visita para cotizar un A/C, calentador o bomba de calor nuevo." },
+      { en: "Service call", es: "Llamada de servicio", desc_en: "A technician visits your home to check the problem.", desc_es: "Un técnico visita su casa para revisar el problema." }],
     fields: completeFields([f("name", true, true), f("phone", true, true), f("service", true, true), f("datetime", true, true), f("zip", true, true), f("address", true, true), f("email", true, false), f("note", true, false), f("photos", true, false)]),
   };
   const cleaning: Template = {
     kind: "cleaning", name: "Book a cleaning", title_en: "Book your cleaning", title_es: "Reserve su limpieza",
     intro_en: "Choose the type of cleaning and a day. We'll confirm your price and time.", intro_es: "Elija el tipo de limpieza y el día. Le confirmamos precio y horario.",
     askTime: true,
-    services: [{ en: "Regular cleaning", es: "Limpieza regular" }, { en: "Deep cleaning", es: "Limpieza profunda" }, { en: "Move-in / Move-out", es: "Mudanza (entrada / salida)" },
-      { en: "Airbnb / Short-term rental", es: "Airbnb / renta corta" }, { en: "Office cleaning", es: "Limpieza de oficina" }, { en: "Post-construction", es: "Después de construcción" }],
+    services: [
+      { en: "Regular cleaning", es: "Limpieza regular", desc_en: "Weekly, every 2 weeks or monthly upkeep of your home.", desc_es: "Mantenimiento semanal, cada 2 semanas o mensual de su casa." },
+      { en: "Deep cleaning", es: "Limpieza profunda", desc_en: "Top-to-bottom detail: baseboards, inside appliances, buildup.", desc_es: "Limpieza a detalle: zócalos, dentro de aparatos, suciedad acumulada." },
+      { en: "Move-in / Move-out", es: "Mudanza (entrada / salida)", desc_en: "Empty home, ready for the next owner or tenant.", desc_es: "Casa vacía, lista para el siguiente dueño o inquilino." },
+      { en: "Airbnb / Short-term rental", es: "Airbnb / renta corta", desc_en: "Turnover cleaning between guests.", desc_es: "Limpieza entre huéspedes." },
+      { en: "Office cleaning", es: "Limpieza de oficina", desc_en: "Offices and small commercial spaces.", desc_es: "Oficinas y locales comerciales pequeños." },
+      { en: "Post-construction", es: "Después de construcción", desc_en: "Dust and debris removal after a remodel or new build.", desc_es: "Retiro de polvo y residuos después de una remodelación u obra." }],
     fields: completeFields([f("name", true, true), f("phone", true, true), f("service", true, true, "Type of cleaning", "Tipo de limpieza"), f("datetime", true, true), f("address", true, true), f("zip", true, false), f("sqft", true, false), f("email", true, true), f("note", true, false), f("photos", true, false)]),
   };
   const general: Template = {
@@ -84,7 +97,7 @@ export function defaultHours(s?: { business_days?: number[] | null; day_start?: 
   return {
     days: s?.business_days?.length ? s.business_days : [1, 2, 3, 4, 5],
     start: (s?.day_start ?? "08:00").slice(0, 5), end: (s?.day_end ?? "17:00").slice(0, 5),
-    step: 120, min_notice_h: 2, max_days: 30, blocked: [],
+    step: 60, min_notice_h: 2, max_days: 60, blocked: [],
   };
 }
 export function normHours(h: Partial<BookHours> | null | undefined): BookHours {

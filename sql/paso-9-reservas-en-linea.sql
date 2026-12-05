@@ -234,3 +234,6 @@ begin
 end $$;
 revoke all on function public.places_take_booking(uuid, text, integer) from public, anon, authenticated;
 grant execute on function public.places_take_booking(uuid, text, integer) to service_role;
+
+-- 9b: logo propio del formulario (si no, usa el logo de la empresa)
+alter table public.booking_forms add column if not exists logo_url text;

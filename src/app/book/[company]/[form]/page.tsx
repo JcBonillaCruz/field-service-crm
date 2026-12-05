@@ -40,7 +40,7 @@ export default async function BookPage({ params, searchParams }: P) {
   const askTime = pf.form.fields.some((f) => f.key === "datetime" && f.show);
   return (
     <BookingPublic
-      companySlug={pf.companySlug} form={pf.form} company={pf.brand.companyName} logoUrl={pf.brand.logoUrl} phone={pf.phone}
+      companySlug={pf.companySlug} form={pf.form} company={pf.brand.companyName} logoUrl={pf.form.logo_url || pf.brand.logoUrl} phone={pf.phone} website={pf.website}
       accent={pf.form.color || pf.brandColor} whiteLabel={pf.whiteLabel} initialLang={lang} source={cleanSource(searchParams?.src)}
       embed={searchParams?.embed === "1"} days={askTime ? bookableDays(pf.form.hours, pf.brand.timezone) : []} timezone={pf.brand.timezone} today={dayInTz(new Date(), pf.brand.timezone)}
     />

@@ -33,8 +33,7 @@ export async function POST(req: NextRequest) {
   const need = (k: string) => Boolean(F.get(k as never)?.required);
 
   const lang = str(fd.get("lang"), 2) === "es" ? "es" : "en";
-  const name = str(fd.get("name"), 80);
-  const phone = str(fd.get("phone"), 30);
+  const phone = F.has("phone") ? str(fd.get("phone"), 30) : "";
   const digits = phone.replace(/\D/g, "");
   const email = F.has("email") ? str(fd.get("email"), 120).toLowerCase() : "";
   const zip = F.has("zip") ? str(fd.get("zip"), 10).replace(/[^\d-]/g, "") : "";
@@ -43,9 +42,12 @@ export async function POST(req: NextRequest) {
   const sqftRaw = F.has("sqft") ? Number(str(fd.get("sqft"), 8).replace(/\D/g, "")) : 0;
   const start = F.has("datetime") ? str(fd.get("start"), 40) : "";
 
+  // Si la empresa no pide nombre, el lead se guarda con el teléfono o el correo
+  const name = (F.has("name") ? str(fd.get("name"), 80) : "") || phone || email || "Customer";
   const errors: string[] = [];
-  if (name.length < 2) errors.push("name");
-  if (digits.length < 10 || digits.length > 15) errors.push("phone");
+  if (F.has("name") && need("name") && name.length < 2) errors.push("name");
+  if ((digits && (digits.length < 10 || digits.length > 15)) || (!digits && need("phone"))) errors.push("phone");
+  if (!digits && !email) errors.push(F.has("phone") ? "phone" : "email");
   if ((email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) || (!email && need("email"))) errors.push("email");
   if ((zip && !/^\d{5}(-\d{4})?$/.test(zip)) || (!zip && need("zip"))) errors.push("zip");
   if (!note && need("note")) errors.push("note");
@@ -85,13 +87,13 @@ export async function POST(req: NextRequest) {
   const hourAgo = new Date(Date.now() - 3600_000).toISOString();
   const [byIp, byPhone] = await Promise.all([
     db.from("leads").select("id", { count: "exact", head: true }).eq("ip_hash", ipHash).gt("created_at", hourAgo),
-    db.from("leads").select("id", { count: "exact", head: true }).eq("company_id", pf.companyId).eq("phone_digits", digits).gt("created_at", hourAgo),
+    digits ? db.from("leads").select("id", { count: "exact", head: true }).eq("company_id", pf.companyId).eq("phone_digits", digits).gt("created_at", hourAgo) : Promise.resolve({ count: 0 }),
   ]);
   if ((byIp.count ?? 0) >= 6 || (byPhone.count ?? 0) >= 3) return bad("too_many", 429);
 
   const src = cleanSource(str(fd.get("src"), 20));
   const { data: row, error } = await db.from("leads").insert({
-    company_id: pf.companyId, form_id: pf.form.id, form_name: pf.form.name, source: src, name, phone, phone_digits: digits,
+    company_id: pf.companyId, form_id: pf.form.id, form_name: pf.form.name, source: src, name, phone: phone || null, phone_digits: digits || null,
     email: email || null, zip: zip || (address?.zip as string) || null, address, service: service || null,
     preferred_start: slot?.start ?? null, preferred_end: slot?.end ?? null, note: note || null, sqft: sqftRaw || null, lang, ip_hash: ipHash,
   }).select(LEAD_SELECT).single();

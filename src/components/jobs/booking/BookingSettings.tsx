@@ -10,7 +10,7 @@ import ColorPicker from "@/components/ui/ColorPicker";
 import { confirmDelete } from "@/lib/confirm";
 import { useJobsTx } from "@/i18n/useJobsTx";
 import {
-  BookField, BookHours, BookService, BookingForm, FORM_SELECT, LOCKED, completeFields, defaultHours, normHours, slugify, templatesFor, Template,
+  BookField, BookHours, BookService, BookingForm, FORM_SELECT, canContact, completeFields, defaultHours, normHours, slugify, templatesFor, Template,
 } from "@/lib/booking";
 import type { JobSettings } from "@/lib/jobs";
 
@@ -76,6 +76,12 @@ export default function BookingSettings({ companyId, module, settings, patch, ca
   const [share, setShare] = useState<BookingForm | null>(null);
   const [msg, setMsg] = useState<{ text: string; error?: boolean } | null>(null);
   const [saving, setSaving] = useState(false);
+  const [open, setOpen] = useState("services"); // sección abierta del editor (una a la vez)
+  const [svcOpen, setSvcOpen] = useState<number | null>(null);
+  const [labelOpen, setLabelOpen] = useState<string | null>(null);
+  const [brand, setBrand] = useState<{ logo: string | null; color: string }>({ logo: null, color: "#0f766e" });
+  const [uploading, setUploading] = useState(false);
+  const logoInput = useRef<HTMLInputElement>(null);
   const say = (text: string, error = false) => { setMsg({ text, error }); setTimeout(() => setMsg((m) => (m?.text === text ? null : m)), 2600); };
   const origin = typeof window !== "undefined" ? window.location.origin : "https://app.brightproapp.com";
 
@@ -86,6 +92,9 @@ export default function BookingSettings({ companyId, module, settings, patch, ca
         sb.from("booking_forms").select(FORM_SELECT).eq("company_id", companyId).order("position").order("created_at"),
         sb.rpc("booking_company_slug", { p_company: companyId }),
       ]);
+      const { data: p } = await sb.from("sales_prefs").select("logo_url, pdf_settings").eq("company_id", companyId).maybeSingle();
+      const acc = (p?.pdf_settings as { accent?: string } | null)?.accent;
+      if (live) setBrand({ logo: (p?.logo_url as string | null) ?? null, color: acc && /^#[0-9a-f]{6}$/i.test(acc) ? acc : "#0f766e" });
       if (!live) return;
       if (error) { setForms([]); say(T("needsSql"), true); return; }
       setForms(((data ?? []) as BookingForm[]).map((f) => ({ ...f, fields: completeFields(f.fields), hours: normHours(f.hours) })));
@@ -105,9 +114,9 @@ export default function BookingSettings({ companyId, module, settings, patch, ca
     setDraft({
       slug: s, name: t.name, kind: t.kind, is_active: true, fields: t.fields.map((f) => (f.key === "datetime" ? { ...f, show: t.askTime && f.show } : f)), services: t.services,
       hours: defaultHours(settings), title_en: t.title_en, title_es: t.title_es, intro_en: t.intro_en, intro_es: t.intro_es,
-      thanks_en: null, thanks_es: null, color: null, default_lang: "en",
+      thanks_en: null, thanks_es: null, color: null, logo_url: null, default_lang: "en",
     });
-    setDirty(true); setPicking(false);
+    setDirty(true); setPicking(false); setOpen("services"); setSvcOpen(null);
   }
   async function save() {
     if (!draft) return;
@@ -115,15 +124,17 @@ export default function BookingSettings({ companyId, module, settings, patch, ca
     const svc = draft.fields.find((f) => f.key === "service");
     if (svc?.show && !draft.services.filter((s) => s.en.trim() || s.es.trim()).length) return say(T("eServices"), true);
     if (draft.fields.find((f) => f.key === "datetime")?.show && !draft.hours.days.length) return say(T("eDays"), true);
+    if (!canContact(draft.fields)) { setOpen("fields"); return say(T("needContact"), true); }
+    if (draft.color && !/^#[0-9a-f]{6}$/i.test(draft.color)) { setOpen("look"); return say(T("eColor"), true); }
     const s = slugify(draft.slug || draft.name);
     if ((forms ?? []).some((f) => f.slug === s && f.id !== draft.id)) return say(T("eSlug"), true);
     setSaving(true);
     const row = {
       company_id: companyId, slug: s, name: draft.name.trim(), kind: draft.kind, is_active: draft.is_active, fields: draft.fields,
-      services: draft.services.map((x) => ({ en: x.en.trim() || x.es.trim(), es: x.es.trim() || x.en.trim() })).filter((x) => x.en),
+      services: draft.services.map((x) => ({ en: x.en.trim() || x.es.trim(), es: x.es.trim() || x.en.trim(), desc_en: x.desc_en?.trim() || undefined, desc_es: x.desc_es?.trim() || undefined, price: x.price && x.price > 0 ? x.price : null })).filter((x) => x.en),
       hours: draft.hours, title_en: draft.title_en?.trim() || null, title_es: draft.title_es?.trim() || null, intro_en: draft.intro_en?.trim() || null,
       intro_es: draft.intro_es?.trim() || null, thanks_en: draft.thanks_en?.trim() || null, thanks_es: draft.thanks_es?.trim() || null,
-      color: draft.color, default_lang: draft.default_lang,
+      color: draft.color, logo_url: draft.logo_url, default_lang: draft.default_lang,
     };
     const { data, error } = draft.id
       ? await sb.from("booking_forms").update(row).eq("id", draft.id).select(FORM_SELECT).single()
@@ -147,6 +158,22 @@ export default function BookingSettings({ companyId, module, settings, patch, ca
     if (error) return say(error.message, true);
     setForms((l) => (l ?? []).filter((x) => x.id !== f.id));
   }
+  // Logo del formulario (si la empresa todavía no tiene logo, también queda como logo de la empresa)
+  async function uploadLogo(f: File) {
+    if (!/^image\//.test(f.type) || f.size > 3 * 1024 * 1024) return say(T("eLogo"), true);
+    setUploading(true);
+    const ext = f.type === "image/png" ? "png" : f.type === "image/webp" ? "webp" : f.type === "image/svg+xml" ? "svg" : "jpg";
+    const path = `${companyId}/booking-logo-${Date.now()}.${ext}`;
+    const { error } = await sb.storage.from("org-logos").upload(path, f, { upsert: true, contentType: f.type });
+    setUploading(false);
+    if (error) return say(error.message, true);
+    const url = sb.storage.from("org-logos").getPublicUrl(path).data.publicUrl;
+    set({ logo_url: url });
+    if (!brand.logo) {
+      await sb.from("sales_prefs").upsert({ company_id: companyId, logo_url: url, updated_at: new Date().toISOString() }, { onConflict: "company_id" });
+      setBrand((b) => ({ ...b, logo: url }));
+    }
+  }
   async function saveSlug() {
     if (slugEdit === null) return;
     const { data, error } = await sb.rpc("booking_set_slug", { p_company: companyId, p_slug: slugEdit });
@@ -163,169 +190,202 @@ export default function BookingSettings({ companyId, module, settings, patch, ca
 
   if (forms === null) return <div className={`${card} p-6 text-[14px] text-slate-500`}>{tc("loading")}</div>;
 
-  // ============ Editor ============
+  // ============ Editor (secciones que se abren de una en una) ============
   if (draft) {
     const askTime = draft.fields.find((f) => f.key === "datetime")?.show;
     const svcOn = draft.fields.find((f) => f.key === "service")?.show;
     const HOURS = Array.from({ length: 25 }, (_, h) => ({ value: `${String(h % 24).padStart(2, "0")}:00`, label: h === 24 ? T("midnight") : jt.hour(h * 60) }));
+    const shownCount = draft.fields.filter((f) => f.show).length;
+    const color = draft.color || brand.color;
+    const logo = draft.logo_url || brand.logo;
+    const lbl = "mb-1 block text-[12.5px] font-medium text-slate-600";
+    const small = `${inputClass} !py-2 !text-[14px]`;
     return (
-      <div className="grid gap-5">
+      <div className="grid gap-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <button type="button" onClick={async () => { if (dirty && !(await confirmDelete({ title: T("discardQ"), message: T("discardMsg"), confirmLabel: T("discard") }))) return; setDraft(null); setDirty(false); }}
             className="flex items-center gap-1.5 text-[14px] font-semibold text-slate-600 hover:text-[#0b1f3a]">
             <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M12 5 7 10l5 5" /></svg>{T("allForms")}
           </button>
-          {/* El botón de guardar aparece en cuanto hay un cambio (sin bajar hasta el final) */}
-          {dirty && <button type="button" onClick={save} disabled={saving} className={`${btn} animate-[bp-pop-in_0.2s_ease-out]`}>{saving ? tc("saving") : T("saveForm")}</button>}
+          <div className="flex items-center gap-2">
+            {draft.id && <a href={`${origin}/book/${slug}/${draft.slug}?src=web`} target="_blank" rel="noreferrer" className={ghost}>{T("preview")}</a>}
+            {dirty && <button type="button" onClick={save} disabled={saving} className={`${btn} animate-[bp-pop-in_0.2s_ease-out]`}>{saving ? tc("saving") : T("saveForm")}</button>}
+          </div>
         </div>
 
-        <section className={`${card} p-5`}>
+        <Sec open={open} setOpen={setOpen} k="general" title={T("secGeneral")} sub={`${draft.name || "—"} · ${draft.is_active ? T("liveTag") : T("pausedTag")}`}>
           <div className="grid gap-4 sm:grid-cols-2">
-            <label className="block"><span className="mb-1.5 block text-[13px] font-medium text-slate-600">{T("formName")}</span>
-              <input value={draft.name} onChange={(e) => set({ name: e.target.value })} maxLength={60} className={inputClass} /></label>
-            <label className="block"><span className="mb-1.5 block text-[13px] font-medium text-slate-600">{T("formLink")}</span>
-              <div className="flex items-center rounded-lg border border-slate-200 bg-slate-50 pl-3 text-[13.5px] text-slate-400 focus-within:border-[#0f766e] focus-within:bg-white">
+            <label className="block"><span className={lbl}>{T("formName")}</span>
+              <input value={draft.name} onChange={(e) => set({ name: e.target.value })} maxLength={60} className={small} /></label>
+            <label className="block"><span className={lbl}>{T("formLink")}</span>
+              <div className="flex items-center rounded-lg border border-slate-200 bg-slate-50 pl-3 text-[13px] text-slate-400 focus-within:border-[#0f766e] focus-within:bg-white">
                 <span className="truncate">/book/{slug}/</span>
-                <input value={draft.slug} onChange={(e) => set({ slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "") })} maxLength={40} className="min-w-0 flex-1 bg-transparent py-2.5 pr-3 text-[15px] text-slate-800 focus:outline-none" />
+                <input value={draft.slug} onChange={(e) => set({ slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "") })} maxLength={40} className="min-w-0 flex-1 bg-transparent py-2 pr-3 text-[14px] text-slate-800 focus:outline-none" />
               </div></label>
           </div>
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-4 rounded-xl bg-slate-50 px-4 py-3">
-            <span><span className="block text-[14.5px] font-medium text-[#0b1f3a]">{T("active")}</span><span className="block text-[12.5px] text-slate-500">{T("activeText")}</span></span>
+          <div className="mt-4 flex items-center justify-between gap-4 rounded-xl bg-slate-50 px-4 py-3">
+            <span><span className="block text-[14px] font-medium text-[#0b1f3a]">{T("active")}</span><span className="block text-[12.5px] text-slate-500">{T("activeText")}</span></span>
             <Toggle on={draft.is_active} onChange={(v) => set({ is_active: v })} label={T("active")} />
           </div>
-        </section>
+        </Sec>
 
-        {/* ---------- Campos ---------- */}
-        <section className={`${card} p-5`}>
-          <h3 className="text-[16px] font-semibold text-[#0b1f3a]">{T("fields")}</h3>
-          <p className="text-[13px] text-slate-500">{T("fieldsText")}</p>
-          <div className="mt-4 space-y-2">
-            {draft.fields.map((f, i) => {
-              const locked = LOCKED.includes(f.key);
-              return (
-                <div key={f.key} draggable onDragStart={() => { dragFrom.current = i; }} onDragOver={(e) => e.preventDefault()}
-                  onDrop={() => { if (dragFrom.current !== null) move(dragFrom.current, i); dragFrom.current = null; }}
-                  className={`rounded-xl border px-3 py-2.5 transition-colors ${f.show ? "border-slate-200 bg-white" : "border-slate-100 bg-slate-50/70"}`}>
-                  <div className="flex items-center gap-2">
-                    <span className="cursor-grab text-slate-300 active:cursor-grabbing" aria-hidden>
-                      <svg viewBox="0 0 20 20" className="h-5 w-5" fill="currentColor"><circle cx="7.5" cy="5" r="1.4" /><circle cx="12.5" cy="5" r="1.4" /><circle cx="7.5" cy="10" r="1.4" /><circle cx="12.5" cy="10" r="1.4" /><circle cx="7.5" cy="15" r="1.4" /><circle cx="12.5" cy="15" r="1.4" /></svg>
-                    </span>
-                    <span className={`min-w-0 flex-1 truncate text-[14.5px] font-medium ${f.show ? "text-[#0b1f3a]" : "text-slate-400"}`}>{T(`f.${f.key}` as never)}</span>
-                    <div className="flex shrink-0 items-center">
-                      <button type="button" onClick={() => move(i, i - 1)} disabled={i === 0} aria-label={T("up")} className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-30"><svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="m5 12 5-5 5 5" /></svg></button>
-                      <button type="button" onClick={() => move(i, i + 1)} disabled={i === draft.fields.length - 1} aria-label={T("down")} className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-30"><svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="m5 8 5 5 5-5" /></svg></button>
-                    </div>
-                    <Toggle on={f.show} disabled={locked} onChange={(v) => setField(i, { show: v, required: v ? f.required : false })} label={T("show")} />
-                  </div>
-                  {f.show && (
-                    <div className="mt-2.5 grid gap-2 pl-7 sm:grid-cols-[1fr_1fr_auto] sm:items-center">
-                      <input value={f.label_en} onChange={(e) => setField(i, { label_en: e.target.value })} maxLength={60} aria-label={T("labelEn")} placeholder="English" className={`${inputClass} !py-2 !text-[14px]`} />
-                      <input value={f.label_es} onChange={(e) => setField(i, { label_es: e.target.value })} maxLength={60} aria-label={T("labelEs")} placeholder="Español" className={`${inputClass} !py-2 !text-[14px]`} />
-                      <label className={`flex items-center gap-2 whitespace-nowrap text-[13px] font-medium ${locked ? "text-slate-400" : "text-slate-600"}`}>
-                        <input type="checkbox" checked={f.required} disabled={locked} onChange={(e) => setField(i, { required: e.target.checked })} className="h-4 w-4 rounded border-slate-300 accent-[#0f766e]" />{T("required")}
-                      </label>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
+        <Sec open={open} setOpen={setOpen} k="services" title={T("services")} sub={svcOn ? T("nServices", { n: draft.services.length }) : T("servicesOff")}>
+          <div className="mb-3 flex items-center justify-between gap-4 rounded-xl bg-slate-50 px-4 py-3">
+            <span><span className="block text-[14px] font-medium text-[#0b1f3a]">{T("askService")}</span><span className="block text-[12.5px] text-slate-500">{T("servicesText")}</span></span>
+            <Toggle on={Boolean(svcOn)} onChange={(v) => set({ fields: draft.fields.map((f) => (f.key === "service" ? { ...f, show: v, required: v } : f)) })} label={T("askService")} />
           </div>
-        </section>
-
-        {/* ---------- Servicios ---------- */}
-        {svcOn && (
-          <section className={`${card} p-5`}>
-            <h3 className="text-[16px] font-semibold text-[#0b1f3a]">{T("services")}</h3>
-            <p className="text-[13px] text-slate-500">{T("servicesText")}</p>
-            <div className="mt-3 space-y-2">
-              {draft.services.map((s, i) => (
-                <div key={i} className="grid grid-cols-[1fr_1fr_auto] items-center gap-2">
-                  <input value={s.en} onChange={(e) => set({ services: draft.services.map((x, j) => (j === i ? { ...x, en: e.target.value } : x)) })} placeholder="English" maxLength={60} className={`${inputClass} !py-2 !text-[14px]`} />
-                  <input value={s.es} onChange={(e) => set({ services: draft.services.map((x, j) => (j === i ? { ...x, es: e.target.value } : x)) })} placeholder="Español" maxLength={60} className={`${inputClass} !py-2 !text-[14px]`} />
-                  <button type="button" onClick={() => set({ services: draft.services.filter((_, j) => j !== i) })} aria-label={tc("delete")} className="flex h-8 w-8 items-center justify-center rounded-full text-slate-400 transition-all hover:rotate-90 hover:bg-red-50 hover:text-red-600">
-                    <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M5 5l10 10M15 5 5 15" /></svg>
-                  </button>
-                </div>
-              ))}
-              <button type="button" onClick={() => set({ services: [...draft.services, { en: "", es: "" } as BookService] })} className="rounded-lg border border-dashed border-slate-300 px-4 py-2 text-[14px] font-semibold text-[#0f766e] hover:border-[#0f766e] hover:bg-[#f3fbf8]">{T("addService")}</button>
+          {svcOn && (
+            <div className="space-y-2">
+              {draft.services.map((s, i) => {
+                const up = (p: Partial<BookService>) => set({ services: draft.services.map((x, j) => (j === i ? { ...x, ...p } : x)) });
+                const isOpen = svcOpen === i;
+                return (
+                  <div key={i} className="rounded-xl border border-slate-200">
+                    <div className="flex items-center gap-2 px-3 py-2">
+                      <button type="button" onClick={() => setSvcOpen(isOpen ? null : i)} className="min-w-0 flex-1 text-left">
+                        <span className="block truncate text-[14px] font-medium text-[#0b1f3a]">{s.en || s.es || T("newService")}</span>
+                        <span className="block truncate text-[12px] text-slate-500">{[s.es, s.price ? `$${s.price}` : ""].filter(Boolean).join(" · ") || T("tapToEdit")}</span>
+                      </button>
+                      <button type="button" onClick={() => setSvcOpen(isOpen ? null : i)} className="rounded-lg px-2.5 py-1.5 text-[12.5px] font-semibold text-[#0f766e] hover:bg-[#f3fbf8]">{isOpen ? T("doneEdit") : tc("edit")}</button>
+                      <button type="button" onClick={() => { set({ services: draft.services.filter((_, j) => j !== i) }); setSvcOpen(null); }} aria-label={tc("delete")} className="flex h-8 w-8 items-center justify-center rounded-full text-slate-400 transition-all hover:rotate-90 hover:bg-red-50 hover:text-red-600">
+                        <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M5 5l10 10M15 5 5 15" /></svg>
+                      </button>
+                    </div>
+                    {isOpen && (
+                      <div className="grid gap-2.5 border-t border-slate-100 px-3 pb-3 pt-3 sm:grid-cols-2">
+                        <label className="block"><span className={lbl}>{T("svcNameEn")}</span><input value={s.en} onChange={(e) => up({ en: e.target.value })} maxLength={60} className={small} /></label>
+                        <label className="block"><span className={lbl}>{T("svcNameEs")}</span><input value={s.es} onChange={(e) => up({ es: e.target.value })} maxLength={60} className={small} /></label>
+                        <label className="block"><span className={lbl}>{T("svcDescEn")}</span><textarea value={s.desc_en ?? ""} onChange={(e) => up({ desc_en: e.target.value })} rows={2} maxLength={160} className={`${small} resize-none`} /></label>
+                        <label className="block"><span className={lbl}>{T("svcDescEs")}</span><textarea value={s.desc_es ?? ""} onChange={(e) => up({ desc_es: e.target.value })} rows={2} maxLength={160} className={`${small} resize-none`} /></label>
+                        <label className="block"><span className={lbl}>{T("svcPrice")}</span>
+                          <div className="relative w-40"><span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">$</span>
+                            <input inputMode="decimal" value={s.price ?? ""} onChange={(e) => { const n = e.target.value.replace(/[^\d.]/g, ""); up({ price: n ? Number(n) : null }); }} placeholder={T("noPrice")} className={`${small} pl-7`} /></div>
+                          <span className="mt-1 block text-[11.5px] text-slate-400">{T("svcPriceHint")}</span></label>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+              <button type="button" onClick={() => { set({ services: [...draft.services, { en: "", es: "" }] }); setSvcOpen(draft.services.length); }} className="rounded-lg border border-dashed border-slate-300 px-4 py-2 text-[13.5px] font-semibold text-[#0f766e] hover:border-[#0f766e] hover:bg-[#f3fbf8]">{T("addService")}</button>
             </div>
-          </section>
-        )}
+          )}
+        </Sec>
 
-        {/* ---------- Horarios ---------- */}
-        {askTime && (
-          <section className={`${card} p-5`}>
-            <h3 className="text-[16px] font-semibold text-[#0b1f3a]">{T("hours")}</h3>
-            <p className="text-[13px] text-slate-500">{T("hoursText")}</p>
-            <p className="mb-1.5 mt-4 text-[13px] font-medium text-slate-600">{T("days")}</p>
+        <Sec open={open} setOpen={setOpen} k="fields" title={T("fields")} sub={T("nFields", { n: shownCount })}>
+          <p className="mb-3 text-[12.5px] text-slate-500">{T("fieldsText")}</p>
+          {!canContact(draft.fields) && <p className="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-[12.5px] text-amber-800">{T("needContact")}</p>}
+          <div className="overflow-hidden rounded-xl border border-slate-200">
+            <div className="hidden grid-cols-[1.25rem_minmax(0,1fr)_5.5rem_6rem_3.5rem] items-center gap-2 border-b border-slate-100 bg-slate-50 px-3 py-2 text-[11.5px] font-semibold uppercase tracking-wide text-slate-400 sm:grid">
+              <span /><span>{T("colField")}</span><span className="text-center">{T("show")}</span><span className="text-center">{T("required")}</span><span />
+            </div>
+            {draft.fields.map((f, i) => f.key === "service" ? null : (
+              <div key={f.key} draggable onDragStart={() => { dragFrom.current = i; }} onDragOver={(e) => e.preventDefault()}
+                onDrop={() => { if (dragFrom.current !== null) move(dragFrom.current, i); dragFrom.current = null; }}
+                className="border-b border-slate-100 last:border-b-0">
+                <div className={`grid grid-cols-[1.25rem_minmax(0,1fr)_auto_auto_auto] items-center gap-2 px-3 py-2 sm:grid-cols-[1.25rem_minmax(0,1fr)_5.5rem_6rem_3.5rem] ${f.show ? "" : "bg-slate-50/70"}`}>
+                  <span className="cursor-grab text-slate-300 active:cursor-grabbing" aria-hidden>
+                    <svg viewBox="0 0 20 20" className="h-4 w-4" fill="currentColor"><circle cx="7.5" cy="5" r="1.3" /><circle cx="12.5" cy="5" r="1.3" /><circle cx="7.5" cy="10" r="1.3" /><circle cx="12.5" cy="10" r="1.3" /><circle cx="7.5" cy="15" r="1.3" /><circle cx="12.5" cy="15" r="1.3" /></svg>
+                  </span>
+                  <span className="min-w-0"><span className={`block truncate text-[14px] font-medium ${f.show ? "text-[#0b1f3a]" : "text-slate-400"}`}>{T(`f.${f.key}` as never)}</span>
+                    {f.show && <span className="block truncate text-[11.5px] text-slate-400">{f.label_en} · {f.label_es}</span>}</span>
+                  <span className="flex justify-center"><Toggle on={f.show} onChange={(v) => setField(i, { show: v, required: v ? f.required : false })} label={T("show")} /></span>
+                  <label className={`flex items-center justify-center gap-1.5 text-[12.5px] ${f.show ? "text-slate-600" : "text-slate-300"}`}>
+                    <input type="checkbox" checked={f.required} disabled={!f.show} onChange={(e) => setField(i, { required: e.target.checked })} className="h-4 w-4 rounded border-slate-300 accent-[#0f766e]" /><span className="sm:hidden">{T("required")}</span>
+                  </label>
+                  <span className="flex justify-end">
+                    <button type="button" onClick={() => setLabelOpen(labelOpen === f.key ? null : f.key)} disabled={!f.show} aria-label={T("editLabels")} title={T("editLabels")} className="flex h-8 w-8 items-center justify-center rounded-full text-slate-400 hover:bg-[#f3fbf8] hover:text-[#0f766e] disabled:opacity-30">
+                      <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M13.5 3.5l3 3L7 16H4v-3z" /></svg>
+                    </button>
+                  </span>
+                </div>
+                {labelOpen === f.key && f.show && (
+                  <div className="grid gap-2 bg-slate-50/60 px-3 pb-3 pt-1 sm:grid-cols-2 sm:pl-9">
+                    <label className="block"><span className={lbl}>{T("labelEn")}</span><input value={f.label_en} onChange={(e) => setField(i, { label_en: e.target.value })} maxLength={60} className={small} /></label>
+                    <label className="block"><span className={lbl}>{T("labelEs")}</span><input value={f.label_es} onChange={(e) => setField(i, { label_es: e.target.value })} maxLength={60} className={small} /></label>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </Sec>
+
+        <Sec open={open} setOpen={setOpen} k="hours" title={T("hours")} sub={askTime ? `${jt.dayNames("short").filter((_, i) => draft.hours.days.includes(i)).join(", ")} · ${jt.hour(Number(draft.hours.start.slice(0, 2)) * 60)}–${jt.hour(Number(draft.hours.end.slice(0, 2)) * 60)}` : T("hoursOff")}>
+          <div className="mb-3 flex items-center justify-between gap-4 rounded-xl bg-slate-50 px-4 py-3">
+            <span><span className="block text-[14px] font-medium text-[#0b1f3a]">{T("askTime")}</span><span className="block text-[12.5px] text-slate-500">{T("hoursText")}</span></span>
+            <Toggle on={Boolean(askTime)} onChange={(v) => set({ fields: draft.fields.map((f) => (f.key === "datetime" ? { ...f, show: v, required: v } : f)) })} label={T("askTime")} />
+          </div>
+          {askTime && (<>
+            <p className={lbl}>{T("days")}</p>
             <div className="flex flex-wrap gap-1.5">
               {jt.dayNames("short").map((d, i) => {
                 const on = draft.hours.days.includes(i);
                 return <button key={d} type="button" onClick={() => setHours({ days: on ? draft.hours.days.filter((x) => x !== i) : [...draft.hours.days, i].sort() })}
-                  className={`h-10 min-w-[3.25rem] rounded-xl border px-3 text-[14px] font-semibold transition-all ${on ? "border-[#0f766e] bg-[#e9f7f4] text-[#0f766e]" : "border-slate-200 text-slate-500 hover:border-slate-300"}`}>{d}</button>;
+                  className={`h-9 min-w-[3rem] rounded-lg border px-2.5 text-[13px] font-semibold transition-all ${on ? "border-[#0f766e] bg-[#e9f7f4] text-[#0f766e]" : "border-slate-200 text-slate-500 hover:border-slate-300"}`}>{d}</button>;
               })}
             </div>
-            <div className="mt-4 grid gap-4 sm:grid-cols-2">
-              <label className="block"><span className="mb-1.5 block text-[13px] font-medium text-slate-600">{T("from")}</span>
-                <SelectMenu value={draft.hours.start} options={HOURS.slice(0, 24)} onChange={(v) => setHours({ start: v })} /></label>
-              <label className="block"><span className="mb-1.5 block text-[13px] font-medium text-slate-600">{T("to")}</span>
-                <SelectMenu value={draft.hours.end} options={HOURS.slice(1).map((h) => (h.label === T("midnight") ? { value: "23:59", label: T("midnight") } : h))} onChange={(v) => setHours({ end: v })} /></label>
-              <label className="block"><span className="mb-1.5 block text-[13px] font-medium text-slate-600">{T("window")}</span>
-                <SelectMenu value={String(draft.hours.step)} options={[30, 60, 120, 180, 240].map((m) => ({ value: String(m), label: T("windowN", { n: m >= 60 ? `${m / 60}h` : `${m} min` }) }))} onChange={(v) => setHours({ step: Number(v) })} />
-                <span className="mt-1 block text-[12px] text-slate-400">{T("windowHint")}</span></label>
-              <label className="block"><span className="mb-1.5 block text-[13px] font-medium text-slate-600">{T("notice")}</span>
-                <SelectMenu value={String(draft.hours.min_notice_h)} options={[0, 1, 2, 4, 12, 24, 48].map((h) => ({ value: String(h), label: h === 0 ? T("noNotice") : T("noticeN", { n: h }) }))} onChange={(v) => setHours({ min_notice_h: Number(v) })} /></label>
-              <label className="block"><span className="mb-1.5 block text-[13px] font-medium text-slate-600">{T("ahead")}</span>
-                <SelectMenu value={String(draft.hours.max_days)} options={[7, 14, 30, 60, 90].map((d) => ({ value: String(d), label: T("aheadN", { n: d }) }))} onChange={(v) => setHours({ max_days: Number(v) })} /></label>
-              <label className="block"><span className="mb-1.5 block text-[13px] font-medium text-slate-600">{T("blocked")}</span>
-                <input type="date" min={new Date().toISOString().slice(0, 10)} onChange={(e) => { const v = e.target.value; if (v && !draft.hours.blocked.includes(v)) setHours({ blocked: [...draft.hours.blocked, v].sort() }); e.target.value = ""; }} className={inputClass} />
-              </label>
+            <div className="mt-4 grid gap-3 sm:grid-cols-3">
+              <label className="block"><span className={lbl}>{T("from")}</span><SelectMenu value={draft.hours.start} options={HOURS.slice(0, 24)} onChange={(v) => setHours({ start: v })} /></label>
+              <label className="block"><span className={lbl}>{T("to")}</span><SelectMenu value={draft.hours.end} options={HOURS.slice(1).map((h) => (h.label === T("midnight") ? { value: "23:59", label: T("midnight") } : h))} onChange={(v) => setHours({ end: v })} /></label>
+              <label className="block"><span className={lbl}>{T("window")}</span><SelectMenu value={String(draft.hours.step)} options={[30, 60, 120, 180, 240].map((m) => ({ value: String(m), label: T("windowN", { n: m >= 60 ? `${m / 60}h` : `${m} min` }) }))} onChange={(v) => setHours({ step: Number(v) })} /></label>
+              <label className="block"><span className={lbl}>{T("notice")}</span><SelectMenu value={String(draft.hours.min_notice_h)} options={[0, 1, 2, 4, 12, 24, 48].map((h) => ({ value: String(h), label: h === 0 ? T("noNotice") : T("noticeN", { n: h }) }))} onChange={(v) => setHours({ min_notice_h: Number(v) })} /></label>
+              <label className="block"><span className={lbl}>{T("ahead")}</span><SelectMenu value={String(draft.hours.max_days)} options={[14, 30, 60, 90].map((d) => ({ value: String(d), label: T("aheadN", { n: d }) }))} onChange={(v) => setHours({ max_days: Number(v) })} /></label>
+              <label className="block"><span className={lbl}>{T("blocked")}</span>
+                <input type="date" min={new Date().toISOString().slice(0, 10)} onChange={(e) => { const v = e.target.value; if (v && !draft.hours.blocked.includes(v)) setHours({ blocked: [...draft.hours.blocked, v].sort() }); e.target.value = ""; }} className={small} /></label>
             </div>
             {draft.hours.blocked.length > 0 && (
               <div className="mt-3 flex flex-wrap gap-2">
                 {draft.hours.blocked.map((d) => (
-                  <span key={d} className="flex items-center gap-1 rounded-full bg-slate-100 py-1 pl-3 pr-1 text-[13px] font-medium text-slate-700">
+                  <span key={d} className="flex items-center gap-1 rounded-full bg-slate-100 py-1 pl-3 pr-1 text-[12.5px] font-medium text-slate-700">
                     {jt.dayShort(new Date(`${d}T12:00:00`))}
                     <button type="button" onClick={() => setHours({ blocked: draft.hours.blocked.filter((x) => x !== d) })} aria-label={tc("delete")} className="flex h-5 w-5 items-center justify-center rounded-full hover:bg-white"><svg viewBox="0 0 20 20" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M5 5l10 10M15 5 5 15" /></svg></button>
                   </span>
                 ))}
               </div>
             )}
-          </section>
-        )}
+          </>)}
+        </Sec>
 
-        {/* ---------- Textos y marca ---------- */}
-        <section className={`${card} p-5`}>
-          <h3 className="text-[16px] font-semibold text-[#0b1f3a]">{T("look")}</h3>
-          <p className="text-[13px] text-slate-500">{T("lookText")}</p>
-          <div className="mt-4 grid gap-4 sm:grid-cols-2">
-            <label className="block"><span className="mb-1.5 block text-[13px] font-medium text-slate-600">{T("titleEn")}</span>
-              <input value={draft.title_en ?? ""} onChange={(e) => set({ title_en: e.target.value })} maxLength={70} className={inputClass} /></label>
-            <label className="block"><span className="mb-1.5 block text-[13px] font-medium text-slate-600">{T("titleEs")}</span>
-              <input value={draft.title_es ?? ""} onChange={(e) => set({ title_es: e.target.value })} maxLength={70} className={inputClass} /></label>
-            <label className="block"><span className="mb-1.5 block text-[13px] font-medium text-slate-600">{T("introEn")}</span>
-              <textarea value={draft.intro_en ?? ""} onChange={(e) => set({ intro_en: e.target.value })} rows={2} maxLength={240} className={`${inputClass} resize-y`} /></label>
-            <label className="block"><span className="mb-1.5 block text-[13px] font-medium text-slate-600">{T("introEs")}</span>
-              <textarea value={draft.intro_es ?? ""} onChange={(e) => set({ intro_es: e.target.value })} rows={2} maxLength={240} className={`${inputClass} resize-y`} /></label>
-            <label className="block"><span className="mb-1.5 block text-[13px] font-medium text-slate-600">{T("thanksEn")}</span>
-              <textarea value={draft.thanks_en ?? ""} onChange={(e) => set({ thanks_en: e.target.value })} rows={2} maxLength={240} placeholder={T("thanksPh")} className={`${inputClass} resize-y`} /></label>
-            <label className="block"><span className="mb-1.5 block text-[13px] font-medium text-slate-600">{T("thanksEs")}</span>
-              <textarea value={draft.thanks_es ?? ""} onChange={(e) => set({ thanks_es: e.target.value })} rows={2} maxLength={240} placeholder={T("thanksPhEs")} className={`${inputClass} resize-y`} /></label>
-          </div>
-          <div className="mt-5 grid gap-5 sm:grid-cols-2">
-            <div><p className="mb-2 text-[13px] font-medium text-slate-600">{T("lang")}</p>
-              <Circles value={draft.default_lang} onChange={(v) => set({ default_lang: v })} options={[{ v: "en", label: "English" }, { v: "es", label: "Español" }]} />
-              <p className="mt-1.5 text-[12px] text-slate-400">{T("langHint")}</p></div>
-            <div><p className="mb-2 text-[13px] font-medium text-slate-600">{T("color")}</p>
-              <div className="flex flex-wrap items-center gap-3">
-                <Circles value={draft.color ? "own" : "brand"} onChange={(v) => set({ color: v === "brand" ? null : draft.color ?? "#0f766e" })} options={[{ v: "brand", label: T("brandColor") }, { v: "own", label: T("ownColor") }]} />
+        <Sec open={open} setOpen={setOpen} k="look" title={T("look")} sub={T("lookSub")}>
+          <div className="grid gap-5 sm:grid-cols-[13rem_minmax(0,1fr)]">
+            <div>
+              <p className={lbl}>{T("logo")}</p>
+              <div className="flex h-24 items-center justify-center rounded-xl border border-dashed border-slate-300 bg-slate-50 p-2">
+                {logo ? <img src={logo} alt="Logo" className="max-h-full max-w-full object-contain" /> : <span className="px-3 text-center text-[12.5px] text-slate-400">{T("noLogo")}</span>}
               </div>
-              {draft.color && <div className="mt-3 max-w-[16rem]"><ColorPicker label={T("color")} value={draft.color} onChange={(c) => set({ color: c })} /></div>}
+              <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1">
+                <button type="button" onClick={() => logoInput.current?.click()} disabled={uploading} className="text-[13px] font-semibold text-[#0f766e] hover:underline">{uploading ? tc("saving") : logo ? T("changeLogo") : T("uploadLogo")}</button>
+                {draft.logo_url && <button type="button" onClick={() => set({ logo_url: null })} className="text-[13px] font-semibold text-slate-500 hover:underline">{T("useCompanyLogo")}</button>}
+              </div>
+              <input ref={logoInput} type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) uploadLogo(f); e.target.value = ""; }} />
+              {!brand.logo && !draft.logo_url && <p className="mt-1 text-[11.5px] text-amber-700">{T("logoMissing")}</p>}
+            </div>
+            <div>
+              <p className={lbl}>{T("color")}</p>
+              <Circles value={draft.color ? "own" : "brand"} onChange={(v) => set({ color: v === "brand" ? null : draft.color ?? brand.color })} options={[{ v: "brand", label: T("brandColor") }, { v: "own", label: T("ownColor") }]} />
+              <div className="mt-3 flex flex-wrap items-center gap-3">
+                <span className="h-9 w-9 rounded-lg ring-1 ring-slate-200" style={{ background: color }} />
+                {draft.color ? (
+                  <>
+                    <input value={draft.color} onChange={(e) => { const v = e.target.value.trim(); set({ color: v.startsWith("#") ? v.slice(0, 7) : `#${v.slice(0, 6)}` }); }} className={`${small} !w-28 font-mono`} />
+                    <div className="w-64"><ColorPicker label={T("color")} value={/^#[0-9a-f]{6}$/i.test(draft.color) ? draft.color : brand.color} onChange={(c) => set({ color: c })} /></div>
+                  </>
+                ) : <span className="text-[12.5px] text-slate-500">{T("brandColorHint")}</span>}
+              </div>
+              <p className="mb-2 mt-4 text-[12.5px] font-medium text-slate-600">{T("lang")}</p>
+              <Circles value={draft.default_lang} onChange={(v) => set({ default_lang: v })} options={[{ v: "en", label: "English" }, { v: "es", label: "Español" }]} />
             </div>
           </div>
-        </section>
+          <div className="mt-5 grid gap-3 sm:grid-cols-2">
+            <label className="block"><span className={lbl}>{T("titleEn")}</span><input value={draft.title_en ?? ""} onChange={(e) => set({ title_en: e.target.value })} maxLength={70} className={small} /></label>
+            <label className="block"><span className={lbl}>{T("titleEs")}</span><input value={draft.title_es ?? ""} onChange={(e) => set({ title_es: e.target.value })} maxLength={70} className={small} /></label>
+            <label className="block"><span className={lbl}>{T("introEn")}</span><textarea value={draft.intro_en ?? ""} onChange={(e) => set({ intro_en: e.target.value })} rows={2} maxLength={240} className={`${small} resize-y`} /></label>
+            <label className="block"><span className={lbl}>{T("introEs")}</span><textarea value={draft.intro_es ?? ""} onChange={(e) => set({ intro_es: e.target.value })} rows={2} maxLength={240} className={`${small} resize-y`} /></label>
+            <label className="block"><span className={lbl}>{T("thanksEn")}</span><textarea value={draft.thanks_en ?? ""} onChange={(e) => set({ thanks_en: e.target.value })} rows={2} maxLength={240} placeholder={T("thanksPh")} className={`${small} resize-y`} /></label>
+            <label className="block"><span className={lbl}>{T("thanksEs")}</span><textarea value={draft.thanks_es ?? ""} onChange={(e) => set({ thanks_es: e.target.value })} rows={2} maxLength={240} placeholder={T("thanksPhEs")} className={`${small} resize-y`} /></label>
+          </div>
+        </Sec>
 
-        {dirty && <div className="flex justify-end"><button type="button" onClick={save} disabled={saving} className={btn}>{saving ? tc("saving") : T("saveForm")}</button></div>}
+        {dirty && <div className="flex justify-end pt-1"><button type="button" onClick={save} disabled={saving} className={btn}>{saving ? tc("saving") : T("saveForm")}</button></div>}
         {msg && <Toast {...msg} />}
       </div>
     );
@@ -388,7 +448,7 @@ export default function BookingSettings({ companyId, module, settings, patch, ca
               </span>
               <div className="flex items-center gap-1">
                 <button type="button" onClick={() => setShare(f)} className={ghost}>{T("share")}</button>
-                {canEdit && <button type="button" onClick={() => { setDraft({ ...f }); setDirty(false); }} className={ghost}>{tc("edit")}</button>}
+                {canEdit && <button type="button" onClick={() => { setDraft({ ...f }); setDirty(false); setOpen("general"); setSvcOpen(null); setLabelOpen(null); }} className={ghost}>{tc("edit")}</button>}
                 {canEdit && <Toggle on={f.is_active} onChange={() => toggleActive(f)} label={T("active")} />}
                 {canEdit && <button type="button" onClick={() => del(f)} aria-label={tc("delete")} className="ml-1 flex h-8 w-8 items-center justify-center rounded-full text-slate-400 hover:bg-red-50 hover:text-red-600">
                   <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 6h12M8 6V4.5h4V6M6 6l.7 10h6.6L14 6" /></svg>
@@ -412,6 +472,20 @@ export default function BookingSettings({ companyId, module, settings, patch, ca
       {share && <ShareDialog form={share} companySlug={slug} origin={origin} onClose={() => setShare(null)} />}
       {msg && <Toast {...msg} />}
     </div>
+  );
+}
+
+// Sección del editor que se abre y se cierra (fuera del componente para que los campos no pierdan el cursor al escribir)
+function Sec({ k, title, sub, children, open, setOpen }: { k: string; title: string; sub: string; children: React.ReactNode; open: string; setOpen: (k: string) => void }) {
+  const on = open === k;
+  return (
+    <section className={`${card} overflow-hidden transition-shadow ${on ? "shadow-[0_8px_28px_rgba(15,40,60,0.08)] ring-1 ring-[#bfe7de]" : "bg-slate-50/60"}`}>
+      <button type="button" onClick={() => setOpen(on ? "" : k)} aria-expanded={on} className="flex w-full items-center gap-3 px-5 py-3.5 text-left">
+        <span className="min-w-0 flex-1"><span className="block text-[15px] font-semibold text-[#0b1f3a]">{title}</span><span className="block truncate text-[12.5px] text-slate-500">{sub}</span></span>
+        <svg viewBox="0 0 20 20" className={`h-5 w-5 shrink-0 text-slate-400 transition-transform duration-200 ${on ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="m5 8 5 5 5-5" /></svg>
+      </button>
+      {on && <div className="border-t border-slate-100 bg-white px-5 pb-5 pt-4 animate-[bp-pop-in_0.18s_ease-out]">{children}</div>}
+    </section>
   );
 }
 
