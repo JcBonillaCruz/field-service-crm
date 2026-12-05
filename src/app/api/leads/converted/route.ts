@@ -3,6 +3,8 @@ import { getSession } from "@/lib/session";
 import { canManageJobs } from "@/lib/jobs";
 import { admin } from "@/lib/push";
 import { addressText, brandOf, emailShell, sendEmail, whenText, customerEmail } from "@/lib/jobs-notify";
+import { ensureToken } from "@/lib/customer-notices";
+import { appOrigin } from "@/lib/team";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -37,13 +39,19 @@ export async function POST(req: NextRequest) {
         const es = lead.lang === "es";
         const first = String(lead.name).split(" ")[0];
         const when = whenText(visit as never, brand.timezone);
+        // Paso 11.2: botón "Cambiar fecha" (el cliente escoge otra fecha en el calendario) en lugar de "responda a este correo"
+        const token = await ensureToken(db, visit.id as string);
+        const changeUrl = token ? `${appOrigin(req.headers.get("origin") || `https://${req.headers.get("host")}`)}/visit/${token}?a=change` : null;
         emailed = await sendEmail({
           brand, to: [to], subject: es ? `Su cita está confirmada · ${brand.companyName}` : `Your appointment is confirmed · ${brand.companyName}`,
           html: emailShell({
             brand, heading: es ? "¡Su cita está confirmada!" : "Your appointment is confirmed!",
             intro: es ? `Hola ${first}, confirmamos su servicio con ${brand.companyName}.` : `Hi ${first}, your service with ${brand.companyName} is confirmed.`,
             rows: [[es ? "Cuándo" : "When", when], [es ? "Servicio" : "Service", (job.title as string) ?? ""], [es ? "Dirección" : "Address", addressText(job.site_address as never)], [es ? "Referencia" : "Reference", job.number as string]],
-            footer: es ? `${brand.companyName} · Responda a este correo si necesita cambiar la hora.` : `${brand.companyName} · Reply to this email if you need to change the time.`,
+            button: changeUrl ? { label: es ? "Cambiar fecha" : "Change the date", url: changeUrl } : undefined,
+            footer: changeUrl
+              ? (es ? `${brand.companyName} · Si necesita otra fecha, toque Cambiar fecha.` : `${brand.companyName} · If you need another date, tap Change the date.`)
+              : (es ? `${brand.companyName} · Responda a este correo si necesita cambiar la hora.` : `${brand.companyName} · Reply to this email if you need to change the time.`),
           }),
           text: `${es ? "Cita confirmada" : "Appointment confirmed"}: ${when}`,
         });

@@ -50,6 +50,7 @@ export type JobSettings = {
   // Paso 5.9: compartir ubicación con el día iniciado (sin el SQL nuevo llega vacío = encendido)
   track_location?: boolean;
   cn_on_my_way?: boolean; cn_reminder?: boolean; cn_reminder_days?: number; cn_review?: boolean; review_url?: string | null; review_msg_en?: string | null; review_msg_es?: string | null;
+  cn_reminder2_days?: number | null; cn_resched_online?: boolean; // Paso 11
   // Paso 7.7: reporte para el cliente (lo de fábrica de la empresa y si sale marcado al mandar la factura)
   report_defaults?: { template?: string; brand?: string | null; show?: Record<string, boolean>; message?: string } | null; report_with_invoice?: boolean;
   lead_realert_hours?: number; // Paso 9: re-aviso de leads sin atender (0 = no)

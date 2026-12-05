@@ -2,12 +2,26 @@
 
 import { useState } from "react";
 import type { Lang } from "@/lib/customer-notice-text";
+import type { Slot } from "@/lib/booking";
+
+// Paso 11.2 · Día y hora en la zona de la compañía, en el idioma del cliente
+const tag = (l: Lang) => (l === "es" ? "es-US" : "en-US");
+const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
+const dayParts = (day: string, l: Lang) => {
+  const d = new Date(`${day}T12:00:00Z`);
+  const f = (o: Intl.DateTimeFormatOptions) => d.toLocaleDateString(tag(l), { timeZone: "UTC", ...o }).replace(".", "");
+  return { wd: cap(f({ weekday: "short" })), n: f({ day: "numeric" }), mo: cap(f({ month: "short" })), long: cap(f({ weekday: "long", month: "long", day: "numeric" })) };
+};
+const timeOf = (iso: string, tz: string, l: Lang) => new Date(iso).toLocaleTimeString(tag(l), { timeZone: tz, hour: "numeric", minute: "2-digit" });
 
 // Paso 5.8 · Lo que ve el cliente al abrir el enlace del recordatorio (teléfono primero, sin cuenta)
 const T = {
   en: {
     lead: (n: string, c: string) => `${n ? `Hi ${n}, please` : "Please"} confirm your appointment with ${c}.`, title: "Your appointment", when: "When", between: "Arriving between", at: "Arriving at", service: "Service", address: "Address", ref: "Reference",
-    confirm: "Confirm appointment", change: "Request another time", ask: "What day or time works better for you?", ph: "Example: Thursday after 2 PM", send: "Send request", back: "Back",
+    confirm: "Confirm appointment", change: "Change the date", ask: "What day or time works better for you?", ph: "Example: Thursday after 2 PM", send: "Send request", back: "Back",
+    pick: "Pick the day and time that work best for you.", pickDay: "Day", pickTime: "Time", noteOpt: "Note (optional)", notePh: "Anything we should know?", sendDate: "Request this date",
+    noFit: "None of these times work for me", seeCal: "See the calendar", gone: "That time is no longer available. Please pick another one.", windowNote: (m: number) => `We arrive within a ${m >= 60 ? `${m / 60}-hour` : `${m}-minute`} window from the time you pick.`,
+    wantTitle: "We got your new date", wantText: (c: string, w: string) => `You asked for ${w.replace(/\.$/, "")}. ${c} will confirm it soon. Your current appointment stays as it is until then.`, pickAgain: "Pick another date",
     okTitle: "Your appointment is confirmed", okText: (c: string) => `Thank you. ${c} will see you then.`, needChange: "Need another time?",
     chTitle: "We got your request", chText: (c: string) => `${c} will contact you to set a new time. Your appointment stays as it is until then.`, keep: "Keep my appointment as it is",
     cancelled: "This appointment was cancelled", closed: "This appointment can't be changed here anymore", call: (c: string, p: string | null) => `Please contact ${c}${p ? ` at ${p}` : ""}.`,
@@ -15,7 +29,10 @@ const T = {
   },
   es: {
     lead: (n: string, c: string) => `${n ? `Hola ${n}, por favor` : "Por favor"} confirme su cita con ${c}.`, title: "Su cita", when: "Cuándo", between: "Llegada entre", at: "Llegada", service: "Servicio", address: "Dirección", ref: "Referencia",
-    confirm: "Confirmar cita", change: "Pedir otro horario", ask: "¿Qué día u hora le queda mejor?", ph: "Ejemplo: jueves después de las 2 PM", send: "Enviar solicitud", back: "Volver",
+    confirm: "Confirmar cita", change: "Cambiar fecha", ask: "¿Qué día u hora le queda mejor?", ph: "Ejemplo: jueves después de las 2 PM", send: "Enviar solicitud", back: "Volver",
+    pick: "Escoja el día y la hora que mejor le queden.", pickDay: "Día", pickTime: "Hora", noteOpt: "Nota (opcional)", notePh: "¿Algo que debamos saber?", sendDate: "Pedir esta fecha",
+    noFit: "Ninguna de estas horas me sirve", seeCal: "Ver el calendario", gone: "Esa hora ya no está disponible. Por favor escoja otra.", windowNote: (m: number) => `Llegamos dentro de una ventana de ${m >= 60 ? `${m / 60} ${m === 60 ? "hora" : "horas"}` : `${m} minutos`} a partir de la hora que escoja.`,
+    wantTitle: "Recibimos su nueva fecha", wantText: (c: string, w: string) => `Usted pidió ${w.replace(/\.$/, "")}. ${c} se la confirmará pronto. Su cita actual sigue igual hasta entonces.`, pickAgain: "Escoger otra fecha",
     okTitle: "Su cita está confirmada", okText: (c: string) => `Gracias. El equipo de ${c} le espera ese día.`, needChange: "¿Necesita otro horario?",
     chTitle: "Recibimos su solicitud", chText: (c: string) => `${c} se comunicará con usted para acordar el nuevo horario. Su cita sigue igual hasta entonces.`, keep: "Dejar mi cita como está",
     cancelled: "Esta cita fue cancelada", closed: "Esta cita ya no se puede cambiar desde aquí", call: (c: string, p: string | null) => `Por favor comuníquese con ${c}${p ? ` al ${p}` : ""}.`,
@@ -41,6 +58,7 @@ function Art({ kind }: { kind: "calendar" | "ok" | "change" | "off" }) {
 export default function VisitRespond(p: {
   token: string; lang: Lang; state: "open" | "cancelled" | "closed"; reply: "confirmed" | "reschedule" | null; startChange: boolean;
   company: string; logoUrl: string | null; phone: string | null; customer: string; day: string; arrival: string; service: string | null; address: string; number: string; whiteLabel: boolean;
+  days: { day: string; slots: Slot[] }[]; tz: string; window: number; requested: string | null;
 }) {
   const t = T[p.lang];
   const [reply, setReply] = useState(p.reply);
@@ -49,13 +67,31 @@ export default function VisitRespond(p: {
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [state, setState] = useState(p.state);
+  // Paso 11.2: calendario (si la compañía lo tiene encendido) o solo la nota
+  const [days, setDays] = useState(p.days);
+  const [noteOnly, setNoteOnly] = useState(!p.days.length);
+  const [day, setDay] = useState(p.days[0]?.day ?? "");
+  const [slot, setSlot] = useState<Slot | null>(null);
+  const [requested, setRequested] = useState(p.requested);
+  const slots = days.find((d) => d.day === day)?.slots ?? [];
 
   async function send(action: "confirm" | "reschedule") {
     setBusy(action); setError("");
-    const r = await fetch("/api/visit/respond", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: p.token, action, note }) })
-      .then((x) => x.json()).catch(() => null) as { result?: string } | null;
+    const start = action === "reschedule" && !noteOnly ? slot?.start : undefined;
+    const r = await fetch("/api/visit/respond", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: p.token, action, note, start }) })
+      .then((x) => x.json()).catch(() => null) as { result?: string; requested?: string | null } | null;
     setBusy("");
-    if (r?.result === "confirmed" || r?.result === "reschedule") { setReply(r.result); setChanging(false); return; }
+    if (r?.result === "confirmed" || r?.result === "reschedule") {
+      setReply(r.result); setChanging(false);
+      const dd = start ? days.find((d) => d.slots.some((x) => x.start === start)) : null;
+      setRequested(r.result === "reschedule" && start && dd ? `${dayParts(dd.day, p.lang).long} · ${timeOf(start, p.tz, p.lang)}` : null);
+      return;
+    }
+    if (r?.result === "slot_gone" && slot) {
+      // Ya no está libre: se quita y se pide otra
+      setDays((l) => l.map((d) => ({ ...d, slots: d.slots.filter((x) => x.start !== slot.start) })).filter((d) => d.slots.length));
+      setSlot(null); setError(t.gone); return;
+    }
     if (r?.result === "cancelled" || r?.result === "closed") { setState(r.result); return; }
     setError(t.error);
   }
@@ -74,10 +110,10 @@ export default function VisitRespond(p: {
           <div className="mt-6 text-center">
             <Art kind={state === "cancelled" ? "off" : state === "closed" ? "calendar" : reply === "confirmed" && !changing ? "ok" : reply === "reschedule" && !changing ? "change" : "calendar"} />
             <h1 className="mt-4 text-[19px] lg:text-[21px] font-semibold tracking-tight text-[#0b1f3a]">
-              {state === "cancelled" ? t.cancelled : state === "closed" ? t.closed : changing ? t.change : reply === "confirmed" ? t.okTitle : reply === "reschedule" ? t.chTitle : t.title}
+              {state === "cancelled" ? t.cancelled : state === "closed" ? t.closed : changing ? t.change : reply === "confirmed" ? t.okTitle : reply === "reschedule" ? (requested ? t.wantTitle : t.chTitle) : t.title}
             </h1>
             <p className="mt-1.5 text-[15px] leading-relaxed text-slate-600">
-              {state !== "open" ? t.call(p.company, p.phone) : changing ? t.ask : reply === "confirmed" ? t.okText(p.company) : reply === "reschedule" ? t.chText(p.company) : t.lead(p.customer, p.company)}
+              {state !== "open" ? t.call(p.company, p.phone) : changing ? (noteOnly ? t.ask : t.pick) : reply === "confirmed" ? t.okText(p.company) : reply === "reschedule" ? (requested ? t.wantText(p.company, requested) : t.chText(p.company)) : t.lead(p.customer, p.company)}
             </p>
           </div>
 
@@ -89,12 +125,53 @@ export default function VisitRespond(p: {
 
           {error && <p role="alert" className="mt-4 rounded-xl bg-red-50 px-4 py-2.5 text-[14px] text-red-700">{error}</p>}
 
-          {state === "open" && changing && (
+          {state === "open" && changing && !noteOnly && (
+            <div className="mt-5">
+              {/* Paso 11.2 · Días con horario libre (se desliza de lado) y las horas del día elegido */}
+              <p className="mb-2 text-[13px] font-semibold uppercase tracking-wide text-slate-500">{t.pickDay}</p>
+              <div className="-mx-1 flex snap-x gap-2 overflow-x-auto px-1 pb-2 [scrollbar-width:none]">
+                {days.map((d) => {
+                  const x = dayParts(d.day, p.lang), on = d.day === day;
+                  return (
+                    <button key={d.day} type="button" onClick={() => { setDay(d.day); setSlot(null); setError(""); }} aria-pressed={on} aria-label={x.long}
+                      className={`flex w-[4.25rem] shrink-0 snap-start flex-col items-center rounded-2xl border py-2.5 transition-all active:scale-95 ${on ? "border-[#0f766e] bg-[#0f766e] text-white shadow-[0_6px_16px_rgba(15,118,110,0.3)]" : "border-slate-200 bg-white text-[#0b1f3a] hover:border-[#9fd8cd]"}`}>
+                      <span className={`text-[12px] font-medium ${on ? "text-white/85" : "text-slate-500"}`}>{x.wd}</span>
+                      <span className="text-[20px] font-semibold leading-tight">{x.n}</span>
+                      <span className={`text-[11.5px] ${on ? "text-white/85" : "text-slate-400"}`}>{x.mo}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="mb-2 mt-3 text-[13px] font-semibold uppercase tracking-wide text-slate-500">{t.pickTime}</p>
+              <div className="grid grid-cols-3 gap-2">
+                {slots.map((x) => {
+                  const on = slot?.start === x.start;
+                  return (
+                    <button key={x.start} type="button" onClick={() => { setSlot(x); setError(""); }} aria-pressed={on}
+                      className={`h-11 rounded-xl border text-[15px] font-medium transition-all active:scale-95 ${on ? "border-[#0f766e] bg-[#e9f7f4] text-[#0f766e] ring-2 ring-[#0f766e]/30" : "border-slate-200 bg-white text-[#0b1f3a] hover:border-[#9fd8cd]"}`}>
+                      {timeOf(x.start, p.tz, p.lang)}
+                    </button>
+                  );
+                })}
+              </div>
+              {p.window > 0 && <p className="mt-2 text-[12.5px] text-slate-500">{t.windowNote(p.window)}</p>}
+              <label className="mt-4 block">
+                <span className="mb-1.5 block text-[13.5px] font-medium text-slate-600">{t.noteOpt}</span>
+                <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} maxLength={500} placeholder={t.notePh}
+                  className="w-full resize-none rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-[16px] text-slate-800 focus:border-[#0f766e] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#14a39a]/15" />
+              </label>
+              <button type="button" disabled={!!busy || !slot} onClick={() => send("reschedule")} className={`${btn} mt-3 bg-[#0f766e] text-white hover:bg-[#0c5f59]`}>{busy === "reschedule" ? "…" : t.sendDate}</button>
+              <button type="button" onClick={() => { setNoteOnly(true); setError(""); }} className="mt-2 w-full py-2 text-[14px] font-semibold text-[#0f766e] hover:underline">{t.noFit}</button>
+              <button type="button" disabled={!!busy} onClick={() => setChanging(false)} className="w-full py-1.5 text-[14px] font-semibold text-slate-500 hover:text-[#0b1f3a]">{t.back}</button>
+            </div>
+          )}
+          {state === "open" && changing && noteOnly && (
             <div className="mt-5">
               <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={3} maxLength={500} placeholder={t.ph} aria-label={t.ask}
                 className="w-full resize-none rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-[16px] text-slate-800 focus:border-[#0f766e] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#14a39a]/15" />
               <button type="button" disabled={!!busy} onClick={() => send("reschedule")} className={`${btn} mt-3 bg-[#0f766e] text-white hover:bg-[#0c5f59]`}>{busy === "reschedule" ? "…" : t.send}</button>
-              <button type="button" disabled={!!busy} onClick={() => setChanging(false)} className="mt-2 w-full py-2 text-[14.5px] font-semibold text-slate-500 hover:text-[#0b1f3a]">{t.back}</button>
+              {days.length > 0 && <button type="button" onClick={() => setNoteOnly(false)} className="mt-2 w-full py-2 text-[14px] font-semibold text-[#0f766e] hover:underline">{t.seeCal}</button>}
+              <button type="button" disabled={!!busy} onClick={() => setChanging(false)} className="mt-1 w-full py-2 text-[14.5px] font-semibold text-slate-500 hover:text-[#0b1f3a]">{t.back}</button>
             </div>
           )}
           {state === "open" && !changing && !reply && (
@@ -107,7 +184,10 @@ export default function VisitRespond(p: {
             <button type="button" onClick={() => setChanging(true)} className="mt-5 w-full py-2 text-[14.5px] font-semibold text-[#0f766e] hover:underline">{t.needChange}</button>
           )}
           {state === "open" && !changing && reply === "reschedule" && (
-            <button type="button" disabled={!!busy} onClick={() => send("confirm")} className="mt-5 w-full py-2 text-[14.5px] font-semibold text-[#0f766e] hover:underline">{t.keep}</button>
+            <div className="mt-5">
+              {days.length > 0 && <button type="button" onClick={() => { setNoteOnly(false); setChanging(true); }} className="w-full py-2 text-[14.5px] font-semibold text-[#0f766e] hover:underline">{t.pickAgain}</button>}
+              <button type="button" disabled={!!busy} onClick={() => send("confirm")} className="w-full py-2 text-[14.5px] font-semibold text-slate-500 hover:text-[#0b1f3a]">{t.keep}</button>
+            </div>
           )}
         </div>
       </div>

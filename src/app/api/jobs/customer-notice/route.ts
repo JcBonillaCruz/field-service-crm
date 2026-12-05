@@ -50,10 +50,13 @@ export async function GET(request: NextRequest) {
   const review = reviewOk ? await buildNotice(db, { kind: "review", job, visit: null, brand, origin, reviewUrl: settings.review_url, reviewMsg: { en: settings.review_msg_en, es: settings.review_msg_es }, contact: reminder?.contact }) : null;
   const contact = reminder?.contact ?? review?.contact ?? await customerContact(db, job);
   const allowed = job.review_asked_at ? { ok: false, reason: "already_asked" } : await reviewAllowed(db, job);
+  // Paso 11.2: la fecha que escogió el cliente (si el SQL del Paso 11 no se ha corrido, no hay)
+  const rq = next?.customer_reply === "reschedule" ? (await db.from("job_visits").select("requested_start, requested_end").eq("id", next.id).maybeSingle()).data as { requested_start: string | null; requested_end: string | null } | null : null;
   return NextResponse.json({
     needsSql: false, settings: { ...settings, review_ok: reviewOk },
     contact: { email: contact.email, phone: contact.phone, lang: contact.lang },
-    visit: next ? { id: next.id, when: whenText(next, brand.timezone), reminder_sent_at: next.reminder_sent_at, reply: next.customer_reply, reply_at: next.customer_reply_at, reply_note: next.customer_reply_note } : null,
+    visit: next ? { id: next.id, when: whenText(next, brand.timezone), reminder_sent_at: next.reminder_sent_at, reply: next.customer_reply, reply_at: next.customer_reply_at, reply_note: next.customer_reply_note,
+      requested: rq?.requested_start ? whenText({ ...next, starts_at: rq.requested_start, ends_at: rq.requested_end }, brand.timezone) : null } : null,
     review: { asked_at: job.review_asked_at, can_ask: job.status === "completed" && !job.cancelled_at, recently: allowed.reason === "asked_recently" },
     texts: { reminder: reminder?.copy.sms ?? null, review: review?.copy.sms ?? null },
   });

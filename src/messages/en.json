@@ -1501,7 +1501,7 @@
     "omwTitle": "On my way",
     "omwText": "When the technician taps On my way and picks the arrival time, the customer gets an email with the technician's name and the estimated arrival.",
     "remTitle": "Appointment reminder",
-    "remText": "Sent in the morning with Confirm and Request another time buttons. You get an alert if the customer asks for another time.",
+    "remText": "Goes out in the morning with Confirm and Change the date buttons. You get an alert if the customer asks for another date.",
     "sendIt": "Send it",
     "whenAria": "When to send the reminder",
     "day1": "1 day before the visit",
@@ -1517,7 +1517,14 @@
     "noPreview": "The preview isn't available right now.",
     "emailPreview": "Email preview",
     "subject": "Subject: {s}",
-    "sample": "Sample data"
+    "sample": "Sample data",
+    "daysBefore": "{n, plural, one {# day before the visit} other {# days before the visit}}",
+    "second": "Second reminder",
+    "secondNone": "No second reminder",
+    "secondHint": "The second one goes out closer to the visit, on a different day. Customers who already confirmed just get a reminder of the appointment.",
+    "reschedTitle": "Customer picks the new date",
+    "reschedText": "With Change the date, the customer sees a calendar with your work hours and picks a day and time. You get a window to accept it in one click. Off: they just write which day works better.",
+    "saved": "Saved"
   },
   "conf": {
     "next3": "Next 3 days",
@@ -7567,7 +7574,8 @@
       "jobs": "Jobs",
       "inventory": "Inventory",
       "ai": "AI assistant",
-      "payments": "Online payments"
+      "payments": "Online payments",
+      "notices": "Customer notices"
     },
     "d": {
       "account": "Your photo, name, email, password, organizations and deleting your account.",
@@ -7585,7 +7593,8 @@
       "jobs": "Business hours, job types, phases, forms and customer notices.",
       "inventory": "Categories, alerts, minimums, vans and PDF design.",
       "ai": "Connect BrightPro to your own Claude and ask about your business.",
-      "payments": "Let customers pay invoices by card or bank with Stripe."
+      "payments": "Let customers pay invoices by card or bank with Stripe.",
+      "notices": "Appointment reminders (how many days before), change the date, on my way and Google review."
     }
   },
   "branding": {
@@ -11626,5 +11635,24 @@
     "perDay": "Average {v} per day · {n, plural, one {# day with activity} other {# days with activity}}.",
     "byCat": "By category",
     "cats": "categories"
+  },
+  "resched": {
+    "title": "Customer wants to reschedule",
+    "now": "Now",
+    "wants": "Wants",
+    "note": "Note",
+    "noDate": "No date picked: call them",
+    "accept": "Accept date",
+    "call": "Call",
+    "other": "Other time",
+    "hide": "Hide",
+    "prev": "Previous",
+    "next": "Next",
+    "count": "{n} of {total}",
+    "accepted": "Date accepted. The customer has no email: let them know by text or call.",
+    "acceptedMail": "Date accepted. We sent the confirmation to the customer.",
+    "past": "That date already passed. Open the job to pick another one.",
+    "error": "Couldn't change the date. Please try again.",
+    "pending": "Asked to move it to {when}"
   }
 }

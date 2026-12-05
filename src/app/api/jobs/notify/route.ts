@@ -1,7 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getSession } from "@/lib/session";
 import { canManageJobs } from "@/lib/jobs";
-import { JobInfo, VisitInfo, admin, brandOf, notifyCustomer, notifyTechs, pushToUsers, whenText } from "@/lib/jobs-notify";
+import { JobInfo, VisitInfo, admin, brandOf, notifyTechs, pushToUsers, whenText } from "@/lib/jobs-notify";
+import { sendCustomerNotice } from "@/lib/customer-notices";
+import { appOrigin } from "@/lib/team";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -40,7 +42,8 @@ export async function POST(request: NextRequest) {
     if (b.moved && stayed.length) add(await notifyTechs(db, { job: job as JobInfo, visit: v, userIds: stayed, kind: "rescheduled", brand, origin, email: false }));
     if (b.unassigned?.length) add(await notifyTechs(db, { job: job as JobInfo, visit: v, userIds: b.unassigned.filter((id) => !techsNow.includes(id)), kind: "unassigned", brand, origin, email: false }));
   } else result.skipped = "setting_off";
-  if (b.notifyCustomer) result.customer = await notifyCustomer(db, { job: job as JobInfo, visit: v, brand });
+  // Paso 11.2: el correo de "nueva fecha" sale en el idioma del cliente y con el botón Cambiar fecha (ya no "responda a este correo")
+  if (b.notifyCustomer) { const r = await sendCustomerNotice(db, { kind: "rescheduled", job: job as JobInfo, visit: v, brand, origin: appOrigin(origin) }); result.customer = { ok: r.ok, reason: r.reason }; }
   // Fuera de horario (Paso 5.3b): push al dueño para que decida si cobra el extra (el aviso de la campana lo crea la base de datos)
   if (b.moved || b.assignAll || assigned.length) {
     const { data: ah } = await db.from("job_visits").select("after_hours").eq("id", v.id).maybeSingle();

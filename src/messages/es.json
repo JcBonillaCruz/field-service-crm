@@ -1496,7 +1496,7 @@
     "omwTitle": "En camino",
     "omwText": "Cuando el técnico toca En camino y elige la hora de llegada, el cliente recibe un correo con el nombre del técnico y la llegada estimada.",
     "remTitle": "Recordatorio de la cita",
-    "remText": "Sale en la mañana con los botones Confirmar y Pedir otro horario. Te llega una alerta si el cliente pide otro horario.",
+    "remText": "Sale en la mañana con los botones Confirmar y Cambiar fecha. Te llega una alerta si el cliente pide otra fecha.",
     "sendIt": "Mandarlo",
     "whenAria": "Cuándo mandar el recordatorio",
     "day1": "1 día antes de la visita",
@@ -1512,7 +1512,14 @@
     "noPreview": "La vista previa no está disponible ahora.",
     "emailPreview": "Vista previa del correo",
     "subject": "Asunto: {s}",
-    "sample": "Datos de ejemplo"
+    "sample": "Datos de ejemplo",
+    "daysBefore": "{n, plural, one {# día antes de la visita} other {# días antes de la visita}}",
+    "second": "Segundo recordatorio",
+    "secondNone": "Sin segundo recordatorio",
+    "secondHint": "El segundo sale más cerca de la visita, en otro día. A los clientes que ya confirmaron solo les recuerda la cita.",
+    "reschedTitle": "El cliente escoge la nueva fecha",
+    "reschedText": "Con Cambiar fecha, el cliente ve un calendario con tus horas de trabajo y escoge día y hora. Te sale una ventana para aceptarla con un clic. Apagado: solo escribe qué día le queda mejor.",
+    "saved": "Guardado"
   },
   "conf": {
     "next3": "Próximos 3 días",
@@ -7562,7 +7569,8 @@
       "jobs": "Trabajos",
       "inventory": "Inventario",
       "ai": "Asistente IA",
-      "payments": "Pagos en línea"
+      "payments": "Pagos en línea",
+      "notices": "Avisos al cliente"
     },
     "d": {
       "account": "Tu foto, nombre, correo, contraseña, organizaciones y borrar tu cuenta.",
@@ -7580,7 +7588,8 @@
       "jobs": "Horario, tipos de trabajo, fases, formularios y avisos al cliente.",
       "inventory": "Categorías, avisos, mínimos, camionetas y diseño del PDF.",
       "ai": "Conecta BrightPro a tu propio Claude y pregúntale por tu negocio.",
-      "payments": "Que tus clientes paguen sus facturas con tarjeta o banco con Stripe."
+      "payments": "Que tus clientes paguen sus facturas con tarjeta o banco con Stripe.",
+      "notices": "Recordatorios de la cita (cuántos días antes), cambiar fecha, en camino y reseña de Google."
     }
   },
   "branding": {
@@ -11621,5 +11630,24 @@
     "perDay": "Promedio de {v} por día · {n, plural, one {# día con movimiento} other {# días con movimiento}}.",
     "byCat": "Por categoría",
     "cats": "categorías"
+  },
+  "resched": {
+    "title": "Cliente pidió reagendar",
+    "now": "Ahora",
+    "wants": "Pide",
+    "note": "Nota",
+    "noDate": "No escogió fecha: llámalo",
+    "accept": "Aceptar fecha",
+    "call": "Llamar",
+    "other": "Otra hora",
+    "hide": "Ocultar",
+    "prev": "Anterior",
+    "next": "Siguiente",
+    "count": "{n} de {total}",
+    "accepted": "Fecha aceptada. El cliente no tiene correo: avísale por texto o llamada.",
+    "acceptedMail": "Fecha aceptada. Le mandamos la confirmación al cliente.",
+    "past": "Esa fecha ya pasó. Abre el trabajo para escoger otra.",
+    "error": "No se pudo cambiar la fecha. Inténtalo otra vez.",
+    "pending": "Pidió cambiar a {when}"
   }
 }

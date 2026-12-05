@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import { askConfirm } from "@/lib/confirm";
 import SelectMenu from "@/components/ui/SelectMenu";
 import CustomerNotices, { useCustomerNotices } from "@/components/jobs/CustomerNotices";
+import { acceptNewDate, useWhen } from "@/components/jobs/RescheduleAlert";
 import { CONF_META, CONF_ORDER, ConfRow, ConfState, countStates } from "@/lib/confirmations";
 
 import { useTranslations } from "next-intl";
@@ -58,6 +59,9 @@ export default function Confirmations({ companyId, rows, autoOn, days, initialSh
   const SHOWS: { value: Show; label: string }[] = [{ value: "all", label: t("allVisits") }, ...CONF_ORDER.map((s) => ({ value: s as Show, label: label(s) }))];
   const tc = useTranslations("common");
   const tn = useTranslations("cnotice");
+  const tr = useTranslations("resched");
+  const whenR = useWhen();
+  const [accepting, setAccepting] = useState("");
   const router = useRouter();
   const [show, setShow] = useState<Show>(initialShow);
   const [period, setPeriod] = useState("7");
@@ -165,11 +169,16 @@ export default function Confirmations({ companyId, rows, autoOn, days, initialSh
                     <div className="min-w-0 flex-1 basis-40">
                       <Link prefetch={false} href={`/dashboard/jobs/${r.job_id}`} className="block truncate text-[15px] font-semibold text-[#0b1f3a] hover:text-[#0f766e]">{r.customer_name || t("customer")}</Link>
                       <p className="truncate text-[12.5px] text-slate-500">{time(r)}{r.title ? ` · ${r.title}` : ""} · <span className="text-[11.5px]">{r.number}</span></p>
+                      {r.state === "asked" && r.requested_start && <p className="mt-0.5 text-[12.5px] font-semibold text-[#0b1f3a]">{tr("pending", { when: whenR(r.requested_start) })}</p>}
                       {r.state === "asked" && r.reply_note && <p className="mt-0.5 text-[12.5px] text-[#be123c]">“{r.reply_note}”</p>}
                     </div>
                     <span className={`shrink-0 rounded-full px-2.5 py-1 text-[12px] font-semibold ring-1 ${m.pill}`} title={r.state === "waiting" ? t("reminded", { when: ago(r.reminder_sent_at) }) : r.reply_at ? ago(r.reply_at) : undefined}>{short(r.state)}</span>
                     <div className="flex shrink-0 items-center gap-1.5">
                       {r.customer_phone && <a href={`tel:${r.customer_phone.replace(/[^\d+]/g, "")}`} className="flex h-9 items-center rounded-lg border border-slate-200 bg-white px-3 text-[13px] font-semibold text-slate-700 transition-colors hover:border-[#b6dcd5] hover:bg-[#e9f7f4] hover:text-[#0f766e]">{tc("call")}</a>}
+                      {r.state === "asked" && r.requested_start && (
+                        <button type="button" disabled={accepting === r.visit_id} onClick={async () => { setAccepting(r.visit_id); const x = await acceptNewDate(r.visit_id); setAccepting(""); if (x.ok) { flash(x.emailed ? tr("acceptedMail") : tr("accepted")); router.refresh(); } else flash(x.error === "past" ? tr("past") : x.error || tr("error"), true); }}
+                          className="flex h-9 items-center whitespace-nowrap rounded-lg bg-[#0f766e] px-3 text-[13px] font-semibold text-white transition-colors hover:bg-[#0c5f59] disabled:opacity-60">{accepting === r.visit_id ? "…" : tr("accept")}</button>
+                      )}
                       {r.state === "asked"
                         ? <Link prefetch={false} href={`/dashboard/jobs/${r.job_id}/edit`} className="flex h-9 items-center rounded-lg bg-[#be123c] px-3 text-[13px] font-semibold text-white transition-colors hover:bg-[#9f1239]">{tn("reschedule")}</Link>
                         : r.state !== "confirmed" && <button type="button" onClick={() => setOpen(isOpen ? null : r.visit_id)} aria-expanded={isOpen}

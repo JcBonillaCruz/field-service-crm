@@ -33,6 +33,7 @@ const ic = {
   jobs: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M8 14h3M8 17h6",
   box: "M12 3 20 7.5v9L12 21l-8-4.5v-9zM4 7.5 12 12l8-4.5M12 12v9",
   card: "M3 6.5h18v11H3zM3 10h18M7 14.5h3M15 14.5h2",
+  bell: "M12 4a5 5 0 0 0-5 5v3.5L5.5 15h13L17 12.5V9a5 5 0 0 0-5-5zM10 18.5a2 2 0 0 0 4 0",
   ai: "M12 3l1.8 4.6L18.5 9l-4.7 1.4L12 15l-1.8-4.6L5.5 9l4.7-1.4zM18.5 15l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z",
 };
 const S = "/dashboard/settings";
@@ -50,6 +51,8 @@ export const SETTINGS_GROUPS: SetGroup[] = [
     // Paso 10: cobrar facturas con tarjeta o banco (Stripe). Solo donde el servidor ya tiene Stripe.
     { key: "payments", href: `${S}/payments`, icon: ic.card, roles: MANAGE, hidden: process.env.NEXT_PUBLIC_ONLINE_PAY !== "1" },
     { key: "email", href: `${S}/email`, icon: ic.mail, roles: MANAGE },
+    // Paso 11.1: recordatorios de la cita, cambiar fecha, en camino y reseña (todos los módulos)
+    { key: "notices", href: `${S}/notices`, icon: ic.bell, roles: BOSS },
     { key: "pdf", href: `${S}/pdf-templates`, icon: ic.pdf, roles: MANAGE },
     { key: "templates", href: `${S}/templates`, icon: ic.tpl, roles: MANAGE },
   ] },

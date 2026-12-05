@@ -2,13 +2,14 @@ import { admin } from "@/lib/push";
 import { addressText, brandOf } from "@/lib/jobs-notify";
 import { customerContact } from "@/lib/customer-notices";
 import { arrivalText, dayText } from "@/lib/customer-notice-text";
-import { linkState, visitByToken } from "@/lib/visit-link";
+import { linkState, reschedDays, reschedHours, visitByToken } from "@/lib/visit-link";
 import VisitRespond from "@/components/jobs/VisitRespond";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Your appointment", robots: { index: false, follow: false } };
 
 // Paso 5.8 · Enlace del recordatorio: el cliente confirma su cita o pide otro horario (no necesita cuenta).
+// Paso 11.2: para cambiar la fecha escoge día y hora en un calendario con los horarios libres de la compañía.
 // Abrir el enlace NO confirma nada: siempre hay que tocar un botón (los filtros de correo abren los enlaces solos).
 export default async function VisitPage({ params, searchParams }: { params: { token: string }; searchParams?: { a?: string } }) {
   const db = admin();
@@ -27,6 +28,10 @@ export default async function VisitPage({ params, searchParams }: { params: { to
     db.from("company_plans").select("white_label").eq("company_id", v.company_id).maybeSingle(),
   ]);
   const lang = contact.lang;
+  // Paso 11.2: días y horas que puede escoger para cambiar la fecha (vacío = solo escribe una nota)
+  const hours = linkState(v) === "open" ? await reschedHours(db, v.company_id) : null;
+  const days = hours ? reschedDays(hours, brand.timezone, v.starts_at) : [];
+  const requested = v.customer_reply === "reschedule" && v.requested_start ? `${dayText(v.requested_start, brand.timezone, lang)} · ${arrivalText({ starts_at: v.requested_start, arrival_window_min: v.arrival_window_min }, brand.timezone, lang)}` : null;
   return (
     <VisitRespond
       token={params.token} lang={lang} state={linkState(v)} reply={v.customer_reply} startChange={searchParams?.a === "change"}
@@ -34,6 +39,7 @@ export default async function VisitPage({ params, searchParams }: { params: { to
       customer={contact.first} day={v.starts_at ? dayText(v.starts_at, brand.timezone, lang) : ""} arrival={arrivalText(v, brand.timezone, lang)}
       service={v.jobs.title} address={addressText(v.jobs.site_address)} number={v.jobs.number}
       whiteLabel={Boolean((plan as { white_label?: boolean } | null)?.white_label)}
+      days={days} tz={brand.timezone} window={v.arrival_window_min} requested={requested}
     />
   );
 }

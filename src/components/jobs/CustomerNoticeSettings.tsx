@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { inputClass } from "@/components/customers/ui";
 import SelectMenu from "@/components/ui/SelectMenu";
 import type { JobSettings } from "@/lib/jobs";
-import { CnKind, REVIEW_MSG_MAX, validReviewUrl } from "@/lib/customer-notice-text";
+import { CnKind, REMINDER2_DAYS, REMINDER_DAYS, REVIEW_MSG_MAX, rem2Days, remDays, validReviewUrl } from "@/lib/customer-notice-text";
 
 import { useTranslations } from "next-intl";
 // =====================================================================
@@ -84,11 +84,34 @@ export default function CustomerNoticeSettings({ s, patch }: { s: JobSettings; p
             text={t("omwText")} />
           <Row kind="reminder" onPreview={setPreview} title={t("remTitle")} on={Boolean(s.cn_reminder)} onChange={(v) => patch({ cn_reminder: v })}
             text={t("remText")}>
-            <label className="flex flex-wrap items-center gap-3">
-              <span className="text-[13px] font-medium text-slate-600">{t("sendIt")}</span>
-              <span className="w-52"><SelectMenu value={String(s.cn_reminder_days === 2 ? 2 : 1)} ariaLabel={t("whenAria")}
-                options={[{ value: "1", label: t("day1") }, { value: "2", label: t("day2") }]} onChange={(v) => patch({ cn_reminder_days: Number(v) })} /></span>
-            </label>
+            {/* Paso 11.1: 1, 2, 3, 5 o 7 días antes, y un segundo recordatorio opcional más cerca de la visita */}
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="block">
+                <span className="mb-1.5 block text-[13px] font-medium text-slate-600">{t("sendIt")}</span>
+                <SelectMenu value={String(remDays(s.cn_reminder_days))} ariaLabel={t("whenAria")}
+                  options={REMINDER_DAYS.map((n) => ({ value: String(n), label: t("daysBefore", { n }) }))}
+                  onChange={(v) => { const first = Number(v); patch({ cn_reminder_days: first, ...(rem2Days(s.cn_reminder2_days, first) === null && s.cn_reminder2_days ? { cn_reminder2_days: null } : {}) }); }} />
+              </label>
+              {s.cn_reminder2_days !== undefined && (
+                <label className="block">
+                  <span className="mb-1.5 block text-[13px] font-medium text-slate-600">{t("second")}</span>
+                  <SelectMenu value={String(rem2Days(s.cn_reminder2_days, remDays(s.cn_reminder_days)) ?? "0")} ariaLabel={t("second")}
+                    options={[{ value: "0", label: t("secondNone") }, ...REMINDER2_DAYS.filter((n) => n < remDays(s.cn_reminder_days)).map((n) => ({ value: String(n), label: t("daysBefore", { n }) }))]}
+                    onChange={(v) => patch({ cn_reminder2_days: Number(v) || null })} />
+                </label>
+              )}
+            </div>
+            <p className="mt-1.5 text-[12px] text-slate-400">{t("secondHint")}</p>
+            {/* Paso 11.2: el cliente escoge la nueva fecha en un calendario con tus horarios libres */}
+            {s.cn_resched_online !== undefined && (
+              <div className="mt-4 flex items-start gap-3 rounded-xl bg-[#f8fafc] px-4 py-3">
+                <div className="min-w-0 flex-1">
+                  <p className="text-[14px] font-medium text-[#0b1f3a]">{t("reschedTitle")}</p>
+                  <p className="text-[12.5px] text-slate-500">{t("reschedText")}</p>
+                </div>
+                <Toggle on={s.cn_resched_online !== false} onChange={(v) => patch({ cn_resched_online: v })} label={t("reschedTitle")} />
+              </div>
+            )}
           </Row>
           <Row kind="review" onPreview={setPreview} title={t("revTitle")} on={Boolean(s.cn_review) && linkOk}
             onChange={(v) => { if (v && !linkOk) { setUrlError(t("addLinkFirst")); return; } patch({ cn_review: v }); }}
