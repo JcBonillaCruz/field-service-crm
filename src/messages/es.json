@@ -148,7 +148,7 @@
     "tools": "Herramientas",
     "myTools": "Mis herramientas",
     "leads": "Leads",
-    "money": "Dinero"
+    "money": "Ingresos y gastos"
   },
   "navAdd": {
     "customers": "Nuevo cliente",
@@ -11598,7 +11598,7 @@
     "cancel": "Cancelados"
   },
   "moneyTabs": {
-    "aria": "Dinero",
+    "aria": "Ingresos y gastos",
     "income": "Entradas de dinero",
     "expenses": "Gastos",
     "payroll": "Nómina",

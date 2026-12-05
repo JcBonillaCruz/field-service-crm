@@ -148,7 +148,7 @@
     "tools": "Tools",
     "myTools": "My Tools",
     "leads": "Leads",
-    "money": "Money"
+    "money": "Income & expenses"
   },
   "navAdd": {
     "customers": "New Customer",
@@ -11603,7 +11603,7 @@
     "cancel": "Cancelled"
   },
   "moneyTabs": {
-    "aria": "Money",
+    "aria": "Income & expenses",
     "income": "Money in",
     "expenses": "Expenses",
     "payroll": "Payroll",
