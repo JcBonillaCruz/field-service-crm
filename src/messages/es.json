@@ -10957,7 +10957,7 @@
     "embed": "Código para tu página web",
     "empty": "Todavía no hay formularios. Crea el primero y comparte su link.",
     "fields": "Campos",
-    "fieldsText": "Enciende solo lo necesario: formularios cortos reciben más reservas. Arrastra para cambiar el orden. Nombre y teléfono siempre se piden.",
+    "fieldsText": "Enciende solo lo necesario: formularios cortos reciben más reservas. El cliente elige primero el servicio, luego el día y después llena lo demás en este orden. Nombre y teléfono siempre se piden.",
     "formLink": "Link del formulario",
     "formName": "Nombre del formulario (interno)",
     "forms": "Formularios de reserva",

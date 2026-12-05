@@ -52,16 +52,14 @@ export default function BookingPublic({ companySlug, form, company, logoUrl, pho
   const label = (f?: BookField) => (f ? (lang === "es" ? f.label_es || f.label_en : f.label_en || f.label_es) : "");
   const t0 = useRef(Date.now());
 
-  // Pasos según el orden que eligió la empresa (servicio y horario son pantallas propias; lo demás va junto)
+  // Pasos: primero lo que necesita, luego día y hora, al final sus datos (en el orden que eligió la empresa)
   const steps = useMemo(() => {
     const out: ("service" | "datetime" | "details")[] = [];
-    for (const f of shown) {
-      if (f.key === "service" && form.services.length) out.push("service");
-      else if (f.key === "datetime") out.push("datetime");
-      else if (!out.includes("details")) out.push("details");
-    }
+    if (form.fields.some((f) => f.show && f.key === "service") && form.services.length) out.push("service");
+    if (form.fields.some((f) => f.show && f.key === "datetime")) out.push("datetime");
+    out.push("details");
     return out;
-  }, [shown, form.services.length]);
+  }, [form.fields, form.services.length]);
   const [step, setStep] = useState(0);
   const cur = steps[step];
 

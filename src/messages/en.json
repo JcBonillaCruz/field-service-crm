@@ -10962,7 +10962,7 @@
     "embed": "Code for your website",
     "empty": "No booking forms yet. Create your first one and share its link.",
     "fields": "Fields",
-    "fieldsText": "Turn on only what you need — short forms get more bookings. Drag to change the order. Name and phone are always asked.",
+    "fieldsText": "Turn on only what you need — short forms get more bookings. The customer picks the service first, then the day, then fills in the rest in this order. Name and phone are always asked.",
     "formLink": "Form link",
     "formName": "Form name (internal)",
     "forms": "Booking forms",
