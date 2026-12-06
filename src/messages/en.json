@@ -2520,7 +2520,8 @@
     "priceManual": "Manual price: type it in Estimate.",
     "priceNeedSqft": "Type the square feet to save.",
     "crew": "Work team",
-    "crewHint": "Pick a work team and its members with the app are added below (lead first)."
+    "crewHint": "Pick a work team and its members with the app are added below (lead first).",
+    "priceKeep": "Current price {amt} · tap to recalculate"
   },
   "jobDetail": {
     "steps": {

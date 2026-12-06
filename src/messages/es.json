@@ -2515,7 +2515,8 @@
     "priceManual": "Precio a mano: escríbelo en Estimado.",
     "priceNeedSqft": "Escribe los pies cuadrados para guardar.",
     "crew": "Equipo de trabajo",
-    "crewHint": "Elige un equipo de trabajo y sus miembros con app se agregan abajo (la encargada primero)."
+    "crewHint": "Elige un equipo de trabajo y sus miembros con app se agregan abajo (la encargada primero).",
+    "priceKeep": "Precio actual {amt} · toca para recalcular"
   },
   "jobDetail": {
     "steps": {

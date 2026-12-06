@@ -183,7 +183,8 @@ export default function JobForm({ companyId, settings, types, tags, team, templa
   }
   function pickType(id: string) {
     applyType(id);
-    if (!editing && id !== typeId) {
+    // Paso 10.5e: también al editar (ej. trabajo que viene de una cotización) se abre la calculadora al cambiar el tipo
+    if (id !== typeId) {
       setCalcPrice(null);
       if (hasCalc(id)) { priceSnap.current = { calcPrice: null, calcState, estimate: "" }; setPriceOpen(true); }
     }
@@ -289,6 +290,12 @@ export default function JobForm({ companyId, settings, types, tags, team, templa
       office_notes: officeNotes.trim() || null, tech_notes: techNotes.trim() || null, estimated_total: Number(estimate) || 0, updated_at: new Date().toISOString(),
     }).eq("id", job.id);
     if (upErr) { setSaving(false); return setError(jobError(upErr)); }
+    // Paso 10.5e: precio de la calculadora → renglones del trabajo (cambia los de oficina/cotización) y estimado
+    if (calcPrice) {
+      const { error: lnErr } = await sb.rpc("job_replace_lines", { p_job: job.id, p_lines: calcPrice.lines, p_total: calcPrice.total });
+      if (lnErr && !/does not exist|schema cache/i.test(lnErr.message)) { setSaving(false); return setError(jobError(lnErr)); }
+      if (calcPrice.coupon) await sb.rpc("coupon_apply", { p_company: companyId, p_code: calcPrice.coupon.code, p_kind: "job", p_ref: job.id, p_amount: calcPrice.coupon.off }).then(() => null, () => null);
+    }
 
     // Etiquetas
     const gone = job.tag_ids.filter((x) => !tagIds.includes(x)), added = tagIds.filter((x) => !job.tag_ids.includes(x));
@@ -431,9 +438,9 @@ export default function JobForm({ companyId, settings, types, tags, team, templa
             <SelectMenu value={typeId} ariaLabel={t("type")} placeholder={t("chooseType")}
               options={[{ value: "", label: t("noType") }, ...activeTypes.map((x) => ({ value: x.id, label: `${x.name}${x.form_kind === "tune_up" ? t("tuneForm") : ""}` }))]} onChange={pickType} />
           </FormRow>
-          {!editing && typeId && hasCalc(typeId) && cleanPrices && (
+          {typeId && hasCalc(typeId) && cleanPrices && (
             <>
-              <PriceSummary total={calcPrice?.total ?? null} lines={calcPrice?.lines ?? []} onEdit={openPrice} emptyText={calcState && !calcState.on ? t("priceManual") : undefined} />
+              <PriceSummary total={calcPrice?.total ?? null} lines={calcPrice?.lines ?? []} onEdit={openPrice} emptyText={calcState && !calcState.on ? t("priceManual") : editing ? t("priceKeep", { amt: `$${(Number(estimate) || 0).toFixed(2)}` }) : undefined} />
               <PriceModal open={priceOpen} title={types.find((x) => x.id === typeId)?.name ?? ""} subtitle={t("priceSub")} onClose={cancelPrice} onSave={savePrice}
                 canSave={!(calcState?.on && !calcPrice)} saveHint={t("priceNeedSqft")}>
                 <JobCleaningPrice companyId={companyId} typeName={types.find((x) => x.id === typeId)?.name ?? ""} onChange={setCalcPrice}
