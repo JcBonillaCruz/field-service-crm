@@ -76,9 +76,10 @@ export default function PaymentAlert({ companyId }: { companyId: string }) {
   const paid = a.kind === "paid";
   const howLabel = paid ? tm("m.OnlineCard") : tm(`m.${a.how}` as never);
 
-  // Paso 10i: abajo a la derecha (como el de leads), pequeño y angosto; encima de la burbuja de leads
+  // Paso 10i: en la computadora abajo a la derecha (encima de la burbuja de leads).
+  // Paso 10.5b: en el celular arriba, justo debajo de la barra superior (como las notificaciones del teléfono)
   return (
-    <div className="fixed bottom-[10.5rem] right-4 z-[86] w-[min(300px,calc(100vw-2rem))] lg:bottom-24 lg:right-6">
+    <div className="fixed inset-x-3 top-[calc(4.25rem+env(safe-area-inset-top))] z-[86] mx-auto max-w-[420px] lg:inset-x-auto lg:bottom-24 lg:right-6 lg:top-auto lg:mx-0 lg:w-[300px]">
       <div role="alert" className={`relative overflow-hidden rounded-2xl border bg-white shadow-[0_14px_40px_rgba(15,40,60,0.2)] animate-[bp-pop-in_0.25s_ease-out] ${paid ? "border-emerald-200" : "border-amber-200"}`}>
         <button type="button" onClick={close} aria-label={t("close")} className="absolute right-1.5 top-1.5 flex h-7 w-7 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-700">
           <svg viewBox="0 0 20 20" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M5 5l10 10M15 5 5 15" /></svg>
