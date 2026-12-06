@@ -61,7 +61,7 @@ export default function DocDetail({ data, actor }: { data: DocData; actor: strin
   const close = () => setModal(null);
   // Cotización aceptada (según preferencia) o factura pagada / anulada: ya no se edita
   const paidOff = !isQuote && Number(doc.total) > 0 && bal <= 0;
-  const locked = (isQuote && ["accepted", "invoiced"].includes(doc.status) && !prefs.quote_settings.allow_edit_accepted)
+  const locked = (isQuote && ["accepted", "invoiced", "paid"].includes(doc.status) && !prefs.quote_settings.allow_edit_accepted)
     || (!isQuote && (paidOff || doc.status === "void" || doc.status === "written_off"));
   const lockReason = isQuote ? t("lockQuote") : doc.status === "void" ? t("lockVoid") : t("lockPaid");
   const [payOpen, setPayOpen] = useState(false);
@@ -111,7 +111,7 @@ export default function DocDetail({ data, actor }: { data: DocData; actor: strin
       .then(({ data: rows }) => { if (alive) setJob(((rows ?? [])[0] as { id: string; number: string } | undefined) ?? null); }, () => undefined);
     return () => { alive = false; };
   }, [isQuote, doc.id]);
-  const jobReady = isQuote && ["accepted", "invoiced"].includes(doc.status);
+  const jobReady = isQuote && ["accepted", "invoiced", "paid"].includes(doc.status);
   async function toJob() {
     if (job) { router.push(`/dashboard/jobs/${job.id}`); return; }
     if (!jobReady) return flash(t("eJobReady"));
@@ -130,7 +130,7 @@ export default function DocDetail({ data, actor }: { data: DocData; actor: strin
   // ---------- Paso 6.10: depósitos ----------
   const depAmt = isQuote ? depositAmount(Number(doc.total), doc.deposit_type, doc.deposit_value) : 0;
   const depInvoice = isQuote ? data.related.find((r) => r.is_deposit) ?? null : null;
-  const canDeposit = isQuote && depAmt > 0 && !depInvoice && !["declined", "invoiced"].includes(doc.status);
+  const canDeposit = isQuote && depAmt > 0 && !depInvoice && !["declined", "invoiced", "paid"].includes(doc.status);
   async function makeDeposit() {
     if (depInvoice) { router.push(`/dashboard/invoices/${depInvoice.id}`); return; }
     setBusy(true);
@@ -233,7 +233,7 @@ export default function DocDetail({ data, actor }: { data: DocData; actor: strin
     { label: tc("delete"), icon: I.trash, onClick: remove, danger: true },
     { label: t("invoicePrefs"), icon: I.prefs, onClick: () => setModal("prefs"), divider: true },
   ];
-  const canConvert = isQuote && !["invoiced", "declined"].includes(doc.status);
+  const canConvert = isQuote && !["invoiced", "paid", "declined"].includes(doc.status);
   const canPay = !isQuote && doc.status !== "void" && bal > 0;
 
   // ---------- Pestañas ----------

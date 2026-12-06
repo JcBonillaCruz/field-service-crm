@@ -214,6 +214,7 @@ export function quoteStatus(d: Pick<SalesDoc, "status" | "expiry_date">): Status
     draft: { key: "draft", label: "Draft", tone: "draft" }, sent: { key: "sent", label: "Sent", tone: "sent" },
     viewed: { key: "viewed", label: "Customer Viewed", tone: "viewed" }, accepted: { key: "accepted", label: "Accepted", tone: "accepted" },
     declined: { key: "declined", label: "Declined", tone: "declined" }, invoiced: { key: "invoiced", label: "Invoiced", tone: "invoiced" },
+    paid: { key: "paid", label: "Paid", tone: "paid" }, // Paso 10.5g: todas sus facturas pagadas
   };
   return { ...(map[s] ?? map.draft), quote: true };
 }

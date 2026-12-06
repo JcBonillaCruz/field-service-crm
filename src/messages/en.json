@@ -5041,6 +5041,7 @@
         "viewed": "Customer Viewed Quotes",
         "accepted": "Accepted Quotes",
         "invoiced": "Invoiced Quotes",
+        "paid": "Paid Quotes",
         "declined": "Declined Quotes",
         "expired": "Expired Quotes"
       },

@@ -97,7 +97,7 @@ export async function loadDashboard(supabase: SupabaseClient, companyId: string)
   const q = (qts ?? []) as { status: string; total: number; expiry_date: string | null }[];
   const openQ = q.filter((x) => ["sent", "viewed"].includes(x.status) && (!x.expiry_date || x.expiry_date >= t));
   const quoteStats = {
-    sent: q.filter((x) => x.status !== "draft").length, accepted: q.filter((x) => ["accepted", "invoiced"].includes(x.status)).length,
+    sent: q.filter((x) => x.status !== "draft").length, accepted: q.filter((x) => ["accepted", "invoiced", "paid"].includes(x.status)).length,
     declined: q.filter((x) => x.status === "declined").length, open: openQ.length, openValue: openQ.reduce((a, x) => a + Number(x.total), 0),
   };
   // Compras a pagos abiertas (Financing). Sin permiso o sin el SQL: null y la tarjeta no lo muestra.

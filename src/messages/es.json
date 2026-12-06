@@ -5036,6 +5036,7 @@
         "viewed": "Cotizaciones vistas por el cliente",
         "accepted": "Cotizaciones aceptadas",
         "invoiced": "Cotizaciones facturadas",
+        "paid": "Cotizaciones pagadas",
         "declined": "Cotizaciones rechazadas",
         "expired": "Cotizaciones vencidas"
       },

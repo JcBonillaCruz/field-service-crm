@@ -123,7 +123,7 @@ export const BUILTIN_VIEWS: Record<CatalogModule, ViewDef[]> = {
   quotes: [
     v("all", "All Quotes", [], QUOTE_COLS), v("draft", "Draft", [st("draft")], QUOTE_COLS), v("sent", "Sent", [st("sent")], QUOTE_COLS),
     v("viewed", "Customer Viewed", [st("viewed")], QUOTE_COLS), v("accepted", "Accepted", [st("accepted")], QUOTE_COLS),
-    v("invoiced", "Invoiced", [st("invoiced")], QUOTE_COLS), v("declined", "Declined", [st("declined")], QUOTE_COLS), v("expired", "Expired", [st("expired")], QUOTE_COLS),
+    v("invoiced", "Invoiced", [st("invoiced")], QUOTE_COLS), v("paid", "Paid", [st("paid")], QUOTE_COLS), v("declined", "Declined", [st("declined")], QUOTE_COLS), v("expired", "Expired", [st("expired")], QUOTE_COLS),
   ],
   invoices: [
     v("all", "All Invoices", [], INVOICE_COLS), v("draft", "Draft", [st("draft")], INVOICE_COLS),
