@@ -97,6 +97,29 @@ export default async function AdminOnline() {
         )}
       </Card>
 
+      {(() => {
+        // Paso 10.6: empresas que aún no cobran con tarjeta → ayudar a conectar desde su ficha
+        const byId = new Map(A.map((a) => [a.company_id, a]));
+        const todo = ((cos ?? []) as { id: string; name: string }[]).filter((c) => !byId.get(c.id)?.charges_enabled).sort((x, y) => x.name.localeCompare(y.name));
+        if (!todo.length) return null;
+        return (
+          <Card title={t("todoTitle", { n: todo.length })} icon="alert" className="mt-4">
+            <ul className="divide-y divide-[#f1f3f5]">
+              {todo.map((c) => {
+                const a = byId.get(c.id);
+                return (
+                  <li key={c.id} className="flex flex-wrap items-center gap-3 px-5 py-2.5">
+                    <span className="min-w-0 flex-1 truncate text-[13.5px] font-semibold">{c.name}</span>
+                    {!a ? pill("slate", t("notStarted")) : a.due_count > 0 ? pill("amber", t("dueN", { n: a.due_count })) : pill("slate", t("review"))}
+                    <Link href={`/admin/companies/${c.id}#stripe`} prefetch={false} className="rounded-lg bg-[#e2f3ef] px-2.5 py-1.5 text-[12px] font-semibold text-[#0f766e] hover:bg-[#cfece5]">{t("help")}</Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </Card>
+        );
+      })()}
+
       <Card title={t("autoTitle")} icon="calendar" className="mt-4">
         {U.length === 0 ? <p className="px-5 py-8 text-center text-[14px] text-[#5b6675]">{t("noAuto")}</p> : (
           <div className="overflow-x-auto">

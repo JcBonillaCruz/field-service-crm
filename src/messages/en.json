@@ -9885,7 +9885,8 @@
       "promoNote": "Promotion note (customer sees it)",
       "promoNotePh": "E.g. Founder price",
       "promoHint": "The special price applies to the next card payment the customer picks."
-    }
+    },
+    "stripeTitle": "Card payments (Stripe)"
   },
   "notice": {
     "soon": "Coming soon",
@@ -12100,7 +12101,10 @@
     "stEnd": "Won't renew",
     "stFail": "Card declined",
     "stTrial": "First charge pending",
-    "billingFee": "Stripe charges BrightPro 2.9% + 30¢ per plan payment plus 0.7% for automatic billing."
+    "billingFee": "Stripe charges BrightPro 2.9% + 30¢ per plan payment plus 0.7% for automatic billing.",
+    "todoTitle": "Not taking cards yet ({n})",
+    "notStarted": "Not started",
+    "help": "Help connect"
   },
   "billingPage": {
     "title": "Billing",
@@ -12369,5 +12373,50 @@
     "note": "This session is separate: your work account stays signed in on your other tabs.",
     "eNotAdmin": "This account can't open the panel.",
     "eNetwork": "Couldn't connect. Try again."
+  },
+  "adminStripe": {
+    "st": {
+      "none": "Not started",
+      "missing": "Missing info",
+      "review": "Stripe reviewing",
+      "ready": "Ready to take cards"
+    },
+    "stText": {
+      "none": "This company hasn't started its Stripe registration.",
+      "missing": "The owner started but Stripe still needs some information. Send a new link so they can finish.",
+      "review": "The owner sent everything. Stripe usually approves in minutes; sometimes a day.",
+      "ready": "Customers can pay this company's invoices by card. Nothing else to do."
+    },
+    "test": "Test",
+    "check": "Check status",
+    "checking": "Checking…",
+    "cards": "Card payments",
+    "payouts": "Bank payouts",
+    "asks": "What Stripe is asking for",
+    "asksNote": "Stripe's own wording. The owner fills it in on Stripe's page.",
+    "linkTitle": "Registration link",
+    "copy": "Copy",
+    "copied": "Copied",
+    "expires": "Expires {d}",
+    "opened": "Opened {n} times · last {d}",
+    "notOpened": "Not opened yet",
+    "text": "Text",
+    "email": "Email",
+    "copyMsg": "Copy message",
+    "together": "Open together",
+    "noPhone": "No phone on file: copy the message or send it by email.",
+    "newLink": "New link",
+    "revoke": "Cancel link",
+    "creating": "Creating…",
+    "create": "Create registration link",
+    "howTo": "Create a secure link and send it by text or WhatsApp, or open it together in person or on a call. The link works for 14 days.",
+    "privacy": "The owner types their SSN, date of birth and bank directly on Stripe's page — BrightPro never sees or stores them. Without a bank account they can't take cards, but can keep collecting by Zelle, check or cash.",
+    "okInvite": "Link ready",
+    "okRevoke": "Link cancelled",
+    "okSync": "Status updated",
+    "error": "Something went wrong. Try again.",
+    "notSetUp": "Stripe isn't set up on this server.",
+    "onlyHere": "You're viewing the Beta database. To help with a Beta company, open beta.brightproapp.com/admin.",
+    "mailSubject": "Turn on card payments in BrightPro"
   }
 }

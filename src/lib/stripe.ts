@@ -93,17 +93,20 @@ type Cap = { status?: string } | undefined;
 export type StripeAccountV2 = {
   id: string;
   configuration?: { merchant?: { capabilities?: { card_payments?: Cap; ach_debit_payments?: Cap; stripe_balance?: { payouts?: Cap } } } | null } | null;
-  requirements?: { entries?: { awaiting_action_from?: string; minimum_deadline?: { status?: string } }[] | null } | null;
+  requirements?: { entries?: { awaiting_action_from?: string; description?: string; minimum_deadline?: { status?: string } }[] | null } | null;
 };
 // Estado que guardamos de la cuenta conectada
 export function accountState(a: StripeAccountV2) {
   const caps = a.configuration?.merchant?.capabilities ?? {};
-  const due = (a.requirements?.entries ?? []).filter((e) => e.awaiting_action_from === "user" && ["currently_due", "past_due"].includes(e.minimum_deadline?.status ?? "")).length;
+  const dueList = (a.requirements?.entries ?? []).filter((e) => e.awaiting_action_from === "user" && ["currently_due", "past_due"].includes(e.minimum_deadline?.status ?? ""));
+  const due = dueList.length;
+  // Paso 10.6: lo que Stripe le pide al dueño (texto de Stripe), para verlo en el panel de admin
+  const due_items = Array.from(new Set(dueList.map((e) => (e.description || "").trim()).filter(Boolean))).slice(0, 15);
   const charges = caps.card_payments?.status === "active";
   const status: "pending" | "active" | "restricted" = charges ? "active" : due === 0 ? "restricted" : "pending";
   return {
     status, charges_enabled: charges, payouts_enabled: caps.stripe_balance?.payouts?.status === "active", details_submitted: due === 0,
-    ach_ready: caps.ach_debit_payments?.status === "active", due_count: due, updated_at: new Date().toISOString(),
+    ach_ready: caps.ach_debit_payments?.status === "active", due_count: due, due_items, updated_at: new Date().toISOString(),
   };
 }
 export const ACCOUNT_INCLUDE: [string, string][] = [["include", "configuration.merchant"], ["include", "requirements"]];

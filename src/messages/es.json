@@ -9880,7 +9880,8 @@
       "promoNote": "Nota de la promoción (la ve el cliente)",
       "promoNotePh": "Ej.: Precio de fundador",
       "promoHint": "El precio especial se aplica en el próximo pago con tarjeta que elija el cliente."
-    }
+    },
+    "stripeTitle": "Cobros con tarjeta (Stripe)"
   },
   "notice": {
     "soon": "Próximamente",
@@ -12095,7 +12096,10 @@
     "stEnd": "No se renovará",
     "stFail": "Tarjeta rechazada",
     "stTrial": "Primer cobro pendiente",
-    "billingFee": "Stripe le cobra a BrightPro 2.9% + 30¢ por cada pago de plan, más 0.7% por el cobro automático."
+    "billingFee": "Stripe le cobra a BrightPro 2.9% + 30¢ por cada pago de plan, más 0.7% por el cobro automático.",
+    "todoTitle": "Aún no cobran con tarjeta ({n})",
+    "notStarted": "Sin empezar",
+    "help": "Ayudar a conectar"
   },
   "billingPage": {
     "title": "Facturación",
@@ -12364,5 +12368,50 @@
     "note": "Esta sesión es aparte: tu cuenta de trabajo sigue abierta en las otras pestañas.",
     "eNotAdmin": "Esta cuenta no tiene acceso al panel.",
     "eNetwork": "No se pudo conectar. Inténtalo otra vez."
+  },
+  "adminStripe": {
+    "st": {
+      "none": "Sin empezar",
+      "missing": "Falta información",
+      "review": "Stripe revisando",
+      "ready": "Lista para cobrar"
+    },
+    "stText": {
+      "none": "Esta compañía no ha empezado su registro en Stripe.",
+      "missing": "El dueño empezó, pero a Stripe le falta información. Mándale un enlace nuevo para que termine.",
+      "review": "El dueño ya envió todo. Stripe suele aprobar en minutos; a veces tarda un día.",
+      "ready": "Sus clientes ya pueden pagar sus facturas con tarjeta. No hay nada más que hacer."
+    },
+    "test": "Prueba",
+    "check": "Revisar estado",
+    "checking": "Revisando…",
+    "cards": "Cobros con tarjeta",
+    "payouts": "Depósitos al banco",
+    "asks": "Lo que pide Stripe",
+    "asksNote": "Texto de Stripe. El dueño lo llena en la página de Stripe.",
+    "linkTitle": "Enlace de registro",
+    "copy": "Copiar",
+    "copied": "Copiado",
+    "expires": "Vence el {d}",
+    "opened": "Abierto {n} veces · última {d}",
+    "notOpened": "Aún no lo abre",
+    "text": "Texto",
+    "email": "Correo",
+    "copyMsg": "Copiar mensaje",
+    "together": "Abrir juntos",
+    "noPhone": "No tiene teléfono guardado: copia el mensaje o mándalo por correo.",
+    "newLink": "Enlace nuevo",
+    "revoke": "Anular enlace",
+    "creating": "Creando…",
+    "create": "Crear enlace de registro",
+    "howTo": "Crea un enlace seguro y mándalo por texto o WhatsApp, o ábranlo juntos en persona o por teléfono. El enlace sirve 14 días.",
+    "privacy": "El dueño escribe su SSN, fecha de nacimiento y banco directo en la página de Stripe; BrightPro nunca los ve ni los guarda. Sin cuenta de banco no puede cobrar con tarjeta, pero sigue cobrando por Zelle, cheque o efectivo.",
+    "okInvite": "Enlace listo",
+    "okRevoke": "Enlace anulado",
+    "okSync": "Estado actualizado",
+    "error": "Algo falló. Intenta de nuevo.",
+    "notSetUp": "Stripe no está configurado en este servidor.",
+    "onlyHere": "Estás viendo la base de Beta. Para ayudar a una compañía de Beta, abre beta.brightproapp.com/admin.",
+    "mailSubject": "Activa los pagos con tarjeta en BrightPro"
   }
 }

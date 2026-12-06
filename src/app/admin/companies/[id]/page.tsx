@@ -10,6 +10,10 @@ import RemindLinks from "@/components/admin/RemindLinks";
 import { AccessActions, AccountActions, ContactActions, PromoActions } from "@/components/admin/CompanyActions";
 import { Card } from "@/components/admin/ui";
 import AdminIcon from "@/components/admin/AdminIcon";
+import StripeHelp, { StripeHelpAcct, StripeHelpInvite } from "@/components/admin/StripeHelp";
+import { stripeReady } from "@/lib/stripe";
+import { StripeInvite, inviteMessage, inviteOk } from "@/lib/stripe-connect";
+import { headers } from "next/headers";
 
 type U = { user_id: string; email: string | null; full_name: string | null; role: string; is_active: boolean; last_login: string | null; joined: string };
 type P = { id: string; amount: number; months: number; plan: string; method: string | null; note: string | null; paid_on: string; period_to: string | null };
@@ -17,7 +21,7 @@ type D = { user_id: string; label: string | null; last_used_at: string | null };
 type N = { id: string; title: string; via_app: boolean; via_email: boolean; created_at: string };
 
 export default async function AdminCompanyPage({ params }: { params: { id: string } }) {
-  const { db } = await requireAdminPage();
+  const { db, env } = await requireAdminPage();
   const t = await getTranslations("admin");
   const locale = await getLocale();
   const [{ data: all }, { data: users }, { data: pays }, { data: notices }, settings] = await Promise.all([
@@ -36,6 +40,16 @@ export default async function AdminCompanyPage({ params }: { params: { id: strin
   const people = (users ?? []) as U[];
   const { data: devs } = people.length ? await db.from("trusted_devices").select("user_id, label, last_used_at").in("user_id", people.map((u) => u.user_id)).is("revoked_at", null) : { data: [] };
   const devices = (devs ?? []) as D[];
+  // Paso 10.6: cuenta de Stripe de la empresa y su enlace de registro vigente (si el SQL aún no corre, no se muestra)
+  const [{ data: sa }, { data: invs, error: invErr }] = await Promise.all([
+    db.from("stripe_accounts").select("status, charges_enabled, payouts_enabled, due_count, due_items, updated_at, live").eq("company_id", params.id).maybeSingle(),
+    db.from("stripe_invites").select("*").eq("company_id", params.id).order("created_at", { ascending: false }).limit(1),
+  ]);
+  const stripeAcct: StripeHelpAcct = sa ? { ...(sa as Omit<NonNullable<StripeHelpAcct>, "due_items">), due_items: Array.isArray((sa as { due_items?: unknown }).due_items) ? ((sa as { due_items: string[] }).due_items) : [] } : null;
+  const lastInv = ((invs ?? []) as StripeInvite[])[0];
+  const h = headers();
+  const host = h.get("x-forwarded-host") || h.get("host") || "app.brightproapp.com";
+  const origin = `${h.get("x-forwarded-proto") || "https"}://${host}`;
   const dt = (iso: string | null) => iso ? new Date(iso).toLocaleDateString(locale, { month: "short", day: "numeric", year: "numeric", timeZone: "America/Chicago" }) : "—";
 
   return (
@@ -106,6 +120,22 @@ export default async function AdminCompanyPage({ params }: { params: { id: strin
         </div>
 
         <div className="space-y-5">
+          {!invErr && (() => {
+            const dl = (iso: string, l: string) => new Date(iso).toLocaleDateString(l, { month: "short", day: "numeric", year: "numeric", timeZone: "America/Chicago" });
+            const inv: StripeHelpInvite = inviteOk(lastInv) ? {
+              url: `${origin}/connect/${lastInv.token}`, lang: lastInv.lang, expires: dl(lastInv.expires_at, locale), until: dl(lastInv.expires_at, lastInv.lang),
+              opened: lastInv.open_count, lastOpened: lastInv.last_opened_at ? ago(lastInv.last_opened_at, locale) : null,
+              message: inviteMessage(lastInv.lang, { name: c.owner_name || c.name, url: `${origin}/connect/${lastInv.token}`, until: dl(lastInv.expires_at, lastInv.lang) }),
+            } : null;
+            return (
+              <div id="stripe" className="scroll-mt-20">
+                <Card title={t("stripeTitle")} icon="card">
+                  <div className="p-5"><StripeHelp id={c.id} acct={stripeAcct} invite={inv} phone={c.phone} email={c.owner_email} ownerLang={c.owner_language === "en" ? "en" : "es"}
+                    blocked={!stripeReady() ? "none" : env !== "prod" ? "beta" : null} /></div>
+                </Card>
+              </div>
+            );
+          })()}
           <Card title={t("contact")} icon="send">
             <div className="space-y-3 p-5">
               <ContactActions id={c.id} />
