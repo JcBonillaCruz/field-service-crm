@@ -33,7 +33,7 @@ const toDraft = (e: Equipment): Draft => ({
   tonnage: e.tonnage != null ? String(e.tonnage) : "", seer: e.seer != null ? String(e.seer) : "", refrigerant: e.refrigerant ?? "", notes: e.notes ?? "", is_active: e.is_active,
 });
 
-export default function SiteEquipment({ companyId, jobId, addressId, customerId, sites, variant = "office", readOnly = false, onToast }: {
+function SiteEquipmentInner({ companyId, jobId, addressId, customerId, sites, variant = "office", readOnly = false, onToast }: {
   companyId: string; jobId?: string; addressId?: string | null; customerId?: string; sites?: Site[];
   variant?: "tech" | "office" | "customer"; readOnly?: boolean; onToast?: (m: string, err?: boolean) => void;
 }) {
@@ -265,4 +265,22 @@ export function EquipmentEditor({ draft: d, setDraft, companyId, jobId, customer
       </span>
     </div>
   );
+}
+
+// Paso 10.5f · "Equipos en esta dirección" (modelo, serie, garantía) es cosa de HVAC y servicios técnicos.
+// Las compañías de limpieza o restauración no lo ven (ni en el trabajo, ni en la app del técnico, ni en el cliente).
+type Props = Parameters<typeof SiteEquipmentInner>[0];
+const industryCache = new Map<string, string | null>();
+export default function SiteEquipment(props: Props) {
+  const [ind, setInd] = useState<string | null | undefined>(industryCache.has(props.companyId) ? industryCache.get(props.companyId) : undefined);
+  useEffect(() => {
+    if (ind !== undefined) return;
+    let alive = true;
+    createClient().from("companies").select("industry").eq("id", props.companyId).maybeSingle()
+      .then(({ data }) => { const v = (data as { industry: string | null } | null)?.industry ?? null; industryCache.set(props.companyId, v); if (alive) setInd(v); }, () => { if (alive) setInd(null); });
+    return () => { alive = false; };
+  }, [ind, props.companyId]);
+  if (ind === undefined) return null;
+  if (/clean|limpi|janitor|maid|restor|water|flood|mold/i.test(ind ?? "")) return null;
+  return <SiteEquipmentInner {...props} />;
 }
