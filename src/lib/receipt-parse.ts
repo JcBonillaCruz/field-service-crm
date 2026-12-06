@@ -6,7 +6,7 @@
 
 export type ReceiptLine = { d: string; q?: number; a: number };
 export type ReceiptScan = {
-  vendor: string | null; date: string | null; total: number | null; subtotal: number | null; tax: number | null;
+  vendor: string | null; date: string | null; time: string | null; total: number | null; subtotal: number | null; tax: number | null;
   reference: string | null; last4: string | null; payMode: string | null; category: string | null; lines: ReceiptLine[];
 };
 
@@ -46,6 +46,25 @@ export function findDate(rows: string[], today = new Date().toISOString().slice(
     for (const m of Array.from(s.matchAll(/\b(20\d{2})[/\-.](\d{1,2})[/\-.](\d{1,2})\b/g))) push(iso(Number(m[1]), Number(m[2]), Number(m[3])));
     for (const m of Array.from(s.matchAll(/\b([a-z]{3,9})\.?\s+(\d{1,2}),?\s+(20\d{2})\b/g))) { const mo = MONTHS[m[1].slice(0, 4)] ?? MONTHS[m[1].slice(0, 3)]; if (mo) push(iso(Number(m[3]), mo, Number(m[2]))); }
     for (const m of Array.from(s.matchAll(/\b(\d{1,2})\s+([a-z]{3,9})\.?,?\s+(20\d{2})\b/g))) { const mo = MONTHS[m[2].slice(0, 4)] ?? MONTHS[m[2].slice(0, 3)]; if (mo) push(iso(Number(m[3]), mo, Number(m[1]))); }
+  });
+  found.sort((a, b) => b.score - a.score);
+  return found[0]?.v ?? null;
+}
+
+// Paso 10.5b · Hora impresa en el recibo → "HH:MM" (24 h). Prefiere la fila de la fecha o la que dice "time/hora".
+export function findTime(rows: string[]): string | null {
+  const found: { v: string; score: number }[] = [];
+  rows.forEach((row, i) => {
+    const s = row.toLowerCase();
+    if (/due|vence|open|abierto|hours|horario|mon|lun\b/.test(s) && !/time|hora/.test(s)) return; // horario de la tienda
+    const near = (/time|hora/.test(s) ? 10 : 0) + (/\d{1,2}[/\-.]\d{1,2}[/\-.]\d{2,4}|20\d{2}[/\-.]\d/.test(s) ? 6 : 0);
+    for (const m of Array.from(s.matchAll(/\b(\d{1,2}):(\d{2})(?::\d{2})?\s*([ap])?\.?\s?m?\.?(?![\d.,])/g))) {
+      let h = Number(m[1]); const mi = Number(m[2]);
+      if (mi > 59 || h > 23) continue;
+      if (m[3] === "p" && h < 12) h += 12;
+      if (m[3] === "a" && h === 12) h = 0;
+      found.push({ v: `${String(h).padStart(2, "0")}:${String(mi).padStart(2, "0")}`, score: near + (m[3] ? 3 : 0) - i * 0.01 });
+    }
   });
   found.sort((a, b) => b.score - a.score);
   return found[0]?.v ?? null;
@@ -124,6 +143,7 @@ export function parseReceipt(rows: string[], plain?: string): ReceiptScan {
   const text = rows.join("\n");
   const { vendor, category } = findVendor(rows);
   const date = findDate(rows);
+  const time = findTime(rows);
 
   // Total: primero las etiquetas fuertes, luego "TOTAL" (no subtotal, ni total de impuesto o ahorro)
   const noise = /sub|tax|saving|saved|item|qty|count|discount|point|before|pre-?tax|tip\s*$/i;
@@ -176,12 +196,12 @@ export function parseReceipt(rows: string[], plain?: string): ReceiptScan {
     if (lines.length >= 40) break;
   }
 
-  const out: ReceiptScan = { vendor, date, total: total != null ? r2(total) : null, subtotal: subtotal != null ? r2(subtotal) : null, tax: tax != null ? r2(tax) : null,
+  const out: ReceiptScan = { vendor, date, time, total: total != null ? r2(total) : null, subtotal: subtotal != null ? r2(subtotal) : null, tax: tax != null ? r2(tax) : null,
     reference, last4, payMode, category, lines };
   // Si las filas no dieron total, se intenta con el texto sencillo de Google
   if (out.total == null && plain) {
     const alt = parseReceipt(plain.split("\n"));
-    return { ...alt, vendor: out.vendor ?? alt.vendor, date: out.date ?? alt.date };
+    return { ...alt, vendor: out.vendor ?? alt.vendor, date: out.date ?? alt.date, time: out.time ?? alt.time };
   }
   return out;
 }

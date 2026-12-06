@@ -37,7 +37,9 @@ export async function loadLedger(kind: LedgerKind, sp?: { range?: string; from?:
   };
   // Paso 6.16-M: y la fuente de clientes de los gastos de Marketing (si ya se corrió su SQL)
   // Paso 11.4: + trabajo, impuesto, tarjeta y renglones del recibo escaneado
-  let res = kind === "expense" ? await query(`${base}, ${linkCols}, lead_source_id, job_id, tax_amount, card_last4, line_items, scanned_at`, true) : await query(`${base}, ${linkCols}`, true);
+  let res = kind === "expense" ? await query(`${base}, ${linkCols}, lead_source_id, job_id, tax_amount, card_last4, line_items, scanned_at, receipt_time`, true) : await query(`${base}, ${linkCols}`, true);
+  // Paso 10.5b: sin la hora del recibo si aún no se corrió su SQL
+  if (res.error && kind === "expense") res = await query(`${base}, ${linkCols}, lead_source_id, job_id, tax_amount, card_last4, line_items, scanned_at`, true);
   if (res.error && kind === "expense") res = await query(`${base}, ${linkCols}, lead_source_id`, true);
   if (res.error && kind === "expense") res = await query(`${base}, ${linkCols}`, true);
   let linkReady = !res.error;
@@ -48,7 +50,7 @@ export async function loadLedger(kind: LedgerKind, sp?: { range?: string; from?:
     customer_id: (r.customer_id as string | null | undefined) ?? null, doc_id: (r.doc_id as string | null | undefined) ?? null, cost_type: (r.cost_type as string | null | undefined) ?? null,
     lead_source_id: (r.lead_source_id as string | null | undefined) ?? null,
     job_id: (r.job_id as string | null | undefined) ?? null, tax_amount: r.tax_amount == null ? null : Number(r.tax_amount),
-    card_last4: (r.card_last4 as string | null | undefined) ?? null, line_items: (r.line_items as Entry["line_items"]) ?? null, scanned_at: (r.scanned_at as string | null | undefined) ?? null,
+    card_last4: (r.card_last4 as string | null | undefined) ?? null, line_items: (r.line_items as Entry["line_items"]) ?? null, scanned_at: (r.scanned_at as string | null | undefined) ?? null, receipt_time: (r.receipt_time as string | null | undefined) ?? null,
   }));
   // Paso 10l · Entradas de dinero = lo anotado a mano + los cobros de facturas (solo lectura; abren la factura).
   // La diferencia del precio con tarjeta ("Card price") no sale como renglón aparte: va dentro del cobro con tarjeta.

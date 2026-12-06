@@ -869,14 +869,15 @@ function RevenueCard({ data }: { data: RevenueData }) {
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-4 lg:p-5" aria-label={D.T("revOverview")}>
       <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 text-[17px] font-semibold text-[#0f766e]">$</span>
-          <div>
-            <h2 className="text-[17px] font-semibold leading-tight text-[#0b1f3a] lg:text-[18px]">{D.T("revOverview")}</h2>
-            <p className="text-[12px] text-slate-500">{D.T("ownerOnly")}</p>
+        {/* Paso 10.5b · el título va en un solo renglón y el periodo no se corta (en español es más largo) */}
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 text-[17px] font-semibold text-[#0f766e] min-[420px]:flex">$</span>
+          <div className="min-w-0">
+            <h2 className="truncate whitespace-nowrap text-[16px] font-semibold leading-tight text-[#0b1f3a] sm:text-[17px] lg:text-[18px]">{D.T("revOverview")}</h2>
+            <p className="truncate text-[12px] text-slate-500">{D.T("ownerOnly")}</p>
           </div>
         </div>
-        <Pick value={range} options={REV_OPTS.map((o) => ({ ...o, label: D.T(`rev.${o.v}` as never) }))} onChange={(v) => setRange(v as RevenueRange)} ariaLabel={D.T("revPeriod")} />
+        <div className="shrink-0"><Pick value={range} options={REV_OPTS.map((o) => ({ ...o, label: D.T(`rev.${o.v}` as never) }))} onChange={(v) => setRange(v as RevenueRange)} ariaLabel={D.T("revPeriod")} /></div>
       </div>
       <div className="mt-3 grid gap-4 lg:grid-cols-[15rem_minmax(0,1fr)] lg:items-end">
       <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5 sm:grid-cols-5 lg:grid-cols-1">

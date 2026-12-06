@@ -4051,7 +4051,8 @@
     "scanHold": "4 esquinas listas · mantén quieto…",
     "scanTip": "Pon el recibo sobre algo oscuro. Cuando las esquinas se ponen verdes, la foto se toma sola.",
     "scanGallery": "Elegir de la galería",
-    "scanShoot": "Tomar foto"
+    "scanShoot": "Tomar foto",
+    "receiptTime": "Hora"
   },
   "ledgerCharts": {
     "sub": "{verb} por {unit, select, day {día} week {semana} month {mes} other {año}} · {range}. Pasa el mouse sobre una barra para ver {unit, select, day {ese día} week {esa semana} month {ese mes} other {ese año}}.",
@@ -12316,6 +12317,15 @@
     "expense": "Gasto",
     "payment": "Cobro de factura",
     "otherIncome": "Entrada de dinero",
-    "yes": "Sí"
+    "yes": "Sí",
+    "receiptTime": "Hora del recibo",
+    "enteredAt": "Anotado el",
+    "entered": "Anotado",
+    "scannedOn": "Escaneado",
+    "zip": "Recibos ZIP ({n})",
+    "zipBusy": "Bajando {n} de {total}…",
+    "zipNone": "No hay recibos con estos filtros",
+    "zipList": "lista-de-recibos",
+    "file": "Archivo"
   }
 }

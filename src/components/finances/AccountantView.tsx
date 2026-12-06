@@ -13,6 +13,7 @@ import PdfViewer from "@/components/ui/PdfViewer";
 import type { PdfDoc, PdfRow } from "@/lib/report-pdf";
 import { pdfFileName } from "@/lib/report-pdf";
 import { vendorLabel } from "@/lib/vendor-key";
+import { makeZip, safeName, type ZipFile } from "@/lib/zip-store";
 import type { AccData, AccExpense, AccIncome } from "@/lib/accountant-server";
 
 // =====================================================================
@@ -36,7 +37,11 @@ export default function AccountantView({ data, period, company, preparedBy, base
   const [receipt, setReceipt] = useState(false);
   const [q, setQ] = useState("");
   const [pdf, setPdf] = useState<PdfDoc | null>(null);
-  const tm = (iso: string) => new Date(iso).toLocaleTimeString(fx.tag, { hour: "numeric", minute: "2-digit", timeZone: "America/Chicago" });
+  const tmd = (iso: string) => new Date(iso).toLocaleString(fx.tag, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/Chicago" });
+  // Paso 10.5b · hora impresa en el recibo ("14:14" → "2:14 p.m.") y hora en que se anotó
+  const rt = (hm: string | null) => { if (!hm) return ""; const [h, m] = hm.split(":").map(Number); return new Date(2000, 0, 1, h, m).toLocaleTimeString(fx.tag, { hour: "numeric", minute: "2-digit" }); };
+  const enteredTxt = (e: AccExpense) => `${t(e.scanned ? "scannedOn" : "entered")} ${tmd(e.at)}`;
+  const [zip, setZip] = useState<{ n: number; total: number } | null>(null);
 
   // Proveedores agrupados (mismo proveedor aunque se escriba distinto)
   const vendors = useMemo(() => {
@@ -79,7 +84,7 @@ export default function AccountantView({ data, period, company, preparedBy, base
   const filterText = [vendor && `${t("vendor")}: ${vName(vendor)}`, cat && `${t("category")}: ${fx.cat(cat)}`, mode && `${t("payMode")}: ${fx.pay(mode)}`, receipt && t("onlyReceipt"), term && `"${q.trim()}"`].filter(Boolean).join(" · ");
 
   function printPdf() {
-    const exRows: PdfRow[] = ex.map((e) => ({ cells: [`${fx.fmtD(e.date)} ${tm(e.at)}`, e.vendor || "—", { text: fx.cat(e.category), sub: [e.job, e.customer].filter(Boolean).join(" · ") || undefined }, [e.mode, e.card ? `**${e.card}` : ""].filter(Boolean).join(" "), e.receipt ? t("yes") : "—", e.tax ? fx.money(e.tax) : "", fx.money(e.amount)] }));
+    const exRows: PdfRow[] = ex.map((e) => ({ cells: [{ text: `${fx.fmtD(e.date)}${e.rtime ? ` ${rt(e.rtime)}` : ""}`, sub: enteredTxt(e) }, e.vendor || "—", { text: fx.cat(e.category), sub: [e.job, e.customer].filter(Boolean).join(" · ") || undefined }, [e.mode, e.card ? `**${e.card}` : ""].filter(Boolean).join(" "), e.receipt ? t("yes") : "—", e.tax ? fx.money(e.tax) : "", fx.money(e.amount)] }));
     exRows.push({ style: "total", cells: [t("total"), "", "", "", "", fx.money(taxEx), fx.money(totalEx)] });
     const inRows: PdfRow[] = inc.map((i) => ({ cells: [fx.fmtD(i.date), i.who || "—", i.kind === "payment" ? (i.what ? `${t("invoice")} ${i.what}` : t("invoice")) : fx.cat(i.what), i.mode ?? "—", i.ref ?? "", fx.money(i.amount)] }));
     inRows.push({ style: "total", cells: [t("total"), "", "", "", "", fx.money(totalIn)] });
@@ -113,14 +118,51 @@ export default function AccountantView({ data, period, company, preparedBy, base
 
   function csv() {
     const esc = (v: unknown) => { const s = String(v ?? ""); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
-    const lines = [[t("type"), t("date"), t("time"), t("vendorCustomer"), t("category"), t("job"), t("paidWith"), t("card"), t("ref"), t("tax"), t("amount"), t("receipt"), t("notes")].map(esc).join(",")];
-    ex.forEach((e) => lines.push([t("expense"), e.date, tm(e.at), e.vendor, e.category, [e.job, e.customer].filter(Boolean).join(" · "), e.mode, e.card, e.ref, e.tax.toFixed(2), (-e.amount).toFixed(2), e.receipt ? t("yes") : "", e.notes].map(esc).join(",")));
-    inc.forEach((i) => lines.push([i.kind === "payment" ? t("payment") : t("otherIncome"), i.date, tm(i.at), i.who, i.kind === "payment" ? `${t("invoice")} ${i.what}` : i.what, "", i.mode, "", i.ref, "", i.amount.toFixed(2), "", ""].map(esc).join(",")));
+    const lines = [[t("type"), t("date"), t("receiptTime"), t("enteredAt"), t("vendorCustomer"), t("category"), t("job"), t("paidWith"), t("card"), t("ref"), t("tax"), t("amount"), t("receipt"), t("notes")].map(esc).join(",")];
+    ex.forEach((e) => lines.push([t("expense"), e.date, rt(e.rtime), tmd(e.at), e.vendor, e.category, [e.job, e.customer].filter(Boolean).join(" · "), e.mode, e.card, e.ref, e.tax.toFixed(2), (-e.amount).toFixed(2), e.receipt ? t("yes") : "", e.notes].map(esc).join(",")));
+    inc.forEach((i) => lines.push([i.kind === "payment" ? t("payment") : t("otherIncome"), i.date, "", tmd(i.at), i.who, i.kind === "payment" ? `${t("invoice")} ${i.what}` : i.what, "", i.mode, "", i.ref, "", i.amount.toFixed(2), "", ""].map(esc).join(",")));
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob(["﻿" + lines.join("\n")], { type: "text/csv;charset=utf-8" }));
     a.download = pdfFileName(company, "contador", period.from, period.to).replace(/\.pdf$/, ".csv");
     a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   }
+
+  // Paso 10.5b · Todos los recibos de lo filtrado en un ZIP (+ una lista en CSV para el contador)
+  async function downloadZip() {
+    const withR = ex.filter((e) => e.receipt);
+    if (!withR.length || zip) return;
+    setZip({ n: 0, total: withR.length });
+    const sb = createClient().storage.from("sales-attachments");
+    const { data: urls } = await sb.createSignedUrls(withR.map((e) => e.receipt!), 600);
+    const files: ZipFile[] = [];
+    const used = new Set<string>();
+    const esc = (v: unknown) => { const s = String(v ?? ""); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+    const list = [[t("file"), t("date"), t("receiptTime"), t("enteredAt"), t("vendor"), t("category"), t("job"), t("paidWith"), t("tax"), t("amount")].map(esc).join(",")];
+    for (let i = 0; i < withR.length; i++) {
+      const e = withR[i];
+      setZip({ n: i + 1, total: withR.length });
+      const url = urls?.[i]?.signedUrl;
+      if (!url) continue;
+      try {
+        const res = await fetch(url);
+        if (!res.ok) continue;
+        const data = new Uint8Array(await res.arrayBuffer());
+        const ext = (e.rname?.match(/\.([a-z0-9]{2,5})$/i)?.[1] ?? e.receipt!.match(/\.([a-z0-9]{2,5})$/i)?.[1] ?? "jpg").toLowerCase();
+        let name = `${e.date}${e.rtime ? `_${e.rtime.replace(":", "")}` : ""}_${safeName(e.vendor || t("noVendor"))}_${e.amount.toFixed(2)}`;
+        let k = 2; while (used.has(name)) name = `${name.replace(/_\d+$/, "")}_${k++}`;
+        used.add(name);
+        files.push({ name: `${name}.${ext}`, data, date: new Date(e.at) });
+        list.push([`${name}.${ext}`, e.date, rt(e.rtime), tmd(e.at), e.vendor, fx.cat(e.category), [e.job, e.customer].filter(Boolean).join(" · "), e.mode ? fx.pay(e.mode) : "", e.tax.toFixed(2), e.amount.toFixed(2)].map(esc).join(","));
+      } catch { /* se salta el que no baje */ }
+    }
+    files.push({ name: `${t("zipList")}.csv`, data: new TextEncoder().encode("\ufeff" + list.join("\n")) });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(makeZip(files));
+    a.download = pdfFileName(company, "recibos", period.from, period.to).replace(/\.pdf$/, ".zip");
+    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    setZip(null);
+  }
+  const nReceipts = ex.filter((e) => e.receipt).length;
 
   const card = "rounded-2xl border border-[#e6e9ed] bg-white";
   const tabs: Tab[] = ["summary", "expenses", "income", "vendors", "categories"];
@@ -133,7 +175,7 @@ export default function AccountantView({ data, period, company, preparedBy, base
           </tr></thead>
           <tbody>{rows.map((e) => (
             <tr key={e.id} className="border-t border-[#f1f3f5]">
-              <td className="whitespace-nowrap px-4 py-2.5">{fx.fmtD(e.date)}<span className="block text-[12px] text-slate-500">{tm(e.at)}{e.scanned ? ` · ${t("scanned")}` : ""}</span></td>
+              <td className="whitespace-nowrap px-4 py-2.5">{fx.fmtD(e.date)}{e.rtime && <span className="font-semibold"> · {rt(e.rtime)}</span>}<span className="block text-[12px] text-slate-500">{enteredTxt(e)}</span></td>
               <td className="px-4 py-2.5"><button type="button" onClick={() => setVendor(e.vkey || "—")} className="text-left font-semibold hover:text-[#0f766e] hover:underline">{e.vendor || "—"}</button></td>
               <td className="px-4 py-2.5">{fx.cat(e.category)}{(e.job || e.customer) && <span className="block text-[12px] text-slate-500">{[e.job, e.customer].filter(Boolean).join(" · ")}</span>}</td>
               <td className="whitespace-nowrap px-4 py-2.5">{e.mode ? fx.pay(e.mode) : "—"}{e.card && <span className="block text-[12px] text-slate-500">•••• {e.card}</span>}</td>
@@ -146,7 +188,8 @@ export default function AccountantView({ data, period, company, preparedBy, base
       <ul className="divide-y divide-[#f1f3f5] md:hidden">{rows.map((e) => (
         <li key={e.id} className="flex items-start gap-3 px-4 py-3">
           <span className="min-w-0 flex-1"><b className="block truncate text-[14px]">{e.vendor || "—"}</b>
-            <span className="block text-[12px] text-slate-500">{fx.fmtD(e.date)} · {tm(e.at)} · {fx.cat(e.category)}</span>
+            <span className="block text-[12px] text-slate-500">{fx.fmtD(e.date)}{e.rtime ? ` · ${rt(e.rtime)}` : ""} · {fx.cat(e.category)}</span>
+            <span className="block text-[11.5px] text-slate-400">{enteredTxt(e)}</span>
             {(e.job || e.customer) && <span className="block truncate text-[12px] text-slate-500">{[e.job, e.customer].filter(Boolean).join(" · ")}</span>}</span>
           <span className="text-right"><b className="block text-[14px]">{fx.money(e.amount)}</b>{e.receipt && <button type="button" onClick={() => openReceipt(e.receipt!)} className="text-[12.5px] font-bold text-[#0f766e]">{t("receipt")}</button>}</span>
         </li>))}</ul>
@@ -169,7 +212,11 @@ export default function AccountantView({ data, period, company, preparedBy, base
     <div className="mx-auto max-w-[1200px] space-y-4 px-4 py-5 sm:px-6 lg:py-7">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div><h1 className="text-[21px] font-extrabold text-[#0b1f3a]">{t("title")}</h1><p className="mt-1 max-w-[62ch] text-[14px] text-slate-500">{t("sub")}</p></div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={downloadZip} disabled={!nReceipts || Boolean(zip)} title={nReceipts ? undefined : t("zipNone")} className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#dfe4e8] bg-white px-4 py-2.5 text-[14px] font-bold text-[#0b1f3a] hover:border-[#14a39a] disabled:opacity-50">
+            <svg viewBox="0 0 24 24" className="h-4 w-4 text-[#0f766e]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M12 3v12M7 10l5 5 5-5M5 21h14" /></svg>
+            {zip ? t("zipBusy", { n: zip.n, total: zip.total }) : t("zip", { n: nReceipts })}
+          </button>
           <button type="button" onClick={csv} className="whitespace-nowrap rounded-xl border border-[#dfe4e8] bg-white px-4 py-2.5 text-[14px] font-bold text-[#0b1f3a] hover:border-[#14a39a]">{t("csv")}</button>
           <button type="button" onClick={printPdf} className="whitespace-nowrap rounded-xl bg-[#0f766e] px-4 py-2.5 text-[14px] font-bold text-white hover:bg-[#0c5f59]">{t("print")}</button>
         </div>

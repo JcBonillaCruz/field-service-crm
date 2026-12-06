@@ -41,12 +41,12 @@ export default function SectionTabs({ tabs, active, aria }: { tabs: SectionTab[]
         </button>
         <FloatModal open={menu} onClose={() => setMenu(false)} label={aria} width={420}>
           <div className="flex items-center justify-between px-4 pb-2 pt-4"><b className="text-[16px] text-[#0b1f3a]">{aria}</b><FloatClose onClick={() => setMenu(false)} label={t("close")} /></div>
-          <div className="grid grid-cols-2 gap-2.5 overflow-y-auto px-4 pb-4">
+          <div className="grid grid-cols-2 gap-2 overflow-y-auto px-3.5 pb-4 min-[360px]:grid-cols-3">
             {tabs.map((x) => (
               <Link key={x.key} prefetch href={x.href} onClick={(e) => { setMenu(false); go(e, x); }}
-                className={`rounded-2xl p-3 text-left ${on === x.key ? "border-2 border-[#14a39a] bg-[#f3fbf8]" : "border border-slate-200 bg-white active:bg-slate-50"}`}>
-                <span className={`flex ${big}`}>{x.art}</span>
-                <b className="mt-1.5 block text-[13.5px] leading-tight text-[#0b1f3a]">{x.label}</b>
+                className={`flex flex-col items-center rounded-xl px-1.5 pb-2 pt-2.5 text-center ${on === x.key ? "border-2 border-[#14a39a] bg-[#f3fbf8]" : "border border-slate-200 bg-white active:bg-slate-50"}`}>
+                <span className="flex [&_svg]:h-[34px] [&_svg]:w-[34px]">{x.art}</span>
+                <b className="mt-1 block text-[12px] font-bold leading-[1.15] text-[#0b1f3a] [text-wrap:balance]">{x.label}</b>
               </Link>
             ))}
           </div>

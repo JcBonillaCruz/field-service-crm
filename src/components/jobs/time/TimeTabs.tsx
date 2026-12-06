@@ -67,15 +67,15 @@ export default function TimeTabs({ tab: raw, canManage = true, canPay, canMoney 
       </button>
       <FloatModal open={menu} onClose={() => setMenu(false)} label={t("pick")} width={420}>
         <div className="flex items-center justify-between px-4 pb-2 pt-4"><b className="text-[16px] text-[#0b1f3a]">{t("pick")}</b><FloatClose onClick={() => setMenu(false)} label={t("close")} /></div>
-        <div className="grid grid-cols-2 gap-2.5 overflow-y-auto px-4 pb-4">
+        {/* Paso 10.5b · tarjetas compactas: 3 por línea (2 en pantallas muy angostas); el nombre puede ir en dos renglones */}
+        <div className="grid grid-cols-2 gap-2 overflow-y-auto px-3.5 pb-4 min-[360px]:grid-cols-3">
           {tabs.map((k) => {
             const on = tab === k;
             return (
-              <Link key={k} prefetch href={TAB_HREF[k]} onClick={(e) => { setMenu(false); go(e, k); }}
-                className={`rounded-2xl p-3 text-left transition-colors ${on ? "border-2 border-[#14a39a] bg-[#f3fbf8]" : "border border-slate-200 bg-white active:bg-slate-50"}`}>
-                <Illustrated k={k} size={46} />
-                <b className="mt-1.5 block text-[13.5px] leading-tight text-[#0b1f3a]">{t(k)}</b>
-                <span className="mt-0.5 block text-[11.5px] leading-snug text-slate-500">{desc[k]}</span>
+              <Link key={k} prefetch href={TAB_HREF[k]} onClick={(e) => { setMenu(false); go(e, k); }} title={desc[k]}
+                className={`flex flex-col items-center rounded-xl px-1.5 pb-2 pt-2.5 text-center transition-colors ${on ? "border-2 border-[#14a39a] bg-[#f3fbf8]" : "border border-slate-200 bg-white active:bg-slate-50"}`}>
+                <Illustrated k={k} size={34} />
+                <b className="mt-1 block text-[12px] font-bold leading-[1.15] text-[#0b1f3a] [text-wrap:balance]">{t(k)}</b>
               </Link>
             );
           })}

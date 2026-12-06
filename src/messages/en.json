@@ -4056,7 +4056,8 @@
     "scanHold": "4 corners ready · hold still…",
     "scanTip": "Put the receipt on something dark. When the corners turn green, the photo is taken automatically.",
     "scanGallery": "Pick from gallery",
-    "scanShoot": "Take photo"
+    "scanShoot": "Take photo",
+    "receiptTime": "Time"
   },
   "ledgerCharts": {
     "sub": "{verb} by {unit, select, day {day} week {week} month {month} other {year}} · {range}. Hover a bar to see that {unit, select, day {day} week {week} month {month} other {year}}.",
@@ -12321,6 +12322,15 @@
     "expense": "Expense",
     "payment": "Invoice payment",
     "otherIncome": "Money in",
-    "yes": "Yes"
+    "yes": "Yes",
+    "receiptTime": "Receipt time",
+    "enteredAt": "Entered on",
+    "entered": "Entered",
+    "scannedOn": "Scanned",
+    "zip": "Receipts ZIP ({n})",
+    "zipBusy": "Downloading {n} of {total}…",
+    "zipNone": "No receipts with these filters",
+    "zipList": "receipt-list",
+    "file": "File"
   }
 }

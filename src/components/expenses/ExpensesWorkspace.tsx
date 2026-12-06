@@ -45,7 +45,7 @@ export type Entry = {
   doc_id?: string | null;      // Gastos: invoice / trabajo ligado
   cost_type?: string | null;   // Gastos: material | labor | other
   lead_source_id?: string | null; // Paso 6.16-M: gastos de Marketing → para qué fuente de clientes
-  job_id?: string | null; tax_amount?: number | null; card_last4?: string | null; line_items?: ReceiptLine[] | null; scanned_at?: string | null; // Paso 11.4
+  job_id?: string | null; tax_amount?: number | null; card_last4?: string | null; line_items?: ReceiptLine[] | null; scanned_at?: string | null; receipt_time?: string | null; // Paso 11.4 · 10.5b
   readonly?: boolean; href?: string; // Paso 10l: cobros de facturas en Entradas de dinero (solo lectura, abren la factura)
 };
 export type PayerOption = { id: string; display_name: string; nickname?: string | null; company_name: string | null; email: string | null; phone: string | null };
@@ -598,6 +598,7 @@ function ExpenseModal({ cfg, kind, open, expense, onClose, companyId, actor, onS
   const [typeTouched, setTypeTouched] = useState(false);
   const [jobs, setJobs] = useState<{ id: string; number: string; doc_date: string; total: number; status: string }[]>([]);
   const [date, setDate] = useState(today());
+  const [rTime, setRTime] = useState(""); // Paso 10.5b · hora impresa en el recibo
   const cats = cfg.cats;
   const [cat, setCat] = useState<string>(cats[0].name);
   const [custom, setCustom] = useState("");
@@ -649,7 +650,7 @@ function ExpenseModal({ cfg, kind, open, expense, onClose, companyId, actor, onS
     setCostType((expense ? (["material", "labor"].includes(expense.cost_type ?? "") ? expense.cost_type : "other") : guessType(defaultCategory ?? cats[0].name)) as CostType);
     setTypeTouched(Boolean(expense));
     setTax(expense?.tax_amount != null ? String(expense.tax_amount) : ""); setLast4(expense?.card_last4 ?? "");
-    setLines(expense?.line_items ?? []); setShowLines(false); setScannedAt(expense?.scanned_at ?? null); setScanNote(null); setDup(null); setDupKey("");
+    setLines(expense?.line_items ?? []); setShowLines(false); setScannedAt(expense?.scanned_at ?? null); setRTime(expense?.receipt_time ?? ""); setScanNote(null); setDup(null); setDupKey("");
     setJobId(expense?.job_id ?? null);
     if (!expense && seed) { setFile(seed.file); if (seed.scan) applyScan(seed.scan); else setScanNote("fail"); }
   }
@@ -659,6 +660,7 @@ function ExpenseModal({ cfg, kind, open, expense, onClose, companyId, actor, onS
   function applyScan(sc: ReceiptScan) {
     if (sc.total != null) setAmount(String(sc.total));
     if (sc.date) setDate(sc.date);
+    if (sc.time) setRTime(sc.time);
     if (sc.vendor) setVendor(sc.vendor);
     if (sc.category && cats.some((c) => c.name === sc.category)) { setCat(sc.category); setCustom(""); if (jobCosting) setCostType(guessType(sc.category)); }
     if (sc.payMode && PAYMENT_MODES.includes(sc.payMode)) setMode(sc.payMode);
@@ -751,12 +753,12 @@ function ExpenseModal({ cfg, kind, open, expense, onClose, companyId, actor, onS
     // Paso 11.4: trabajo, impuesto, tarjeta y renglones del recibo (si el SQL nuevo aún no está, se guarda sin ellos)
     const tx = round2(Number(tax.replace(/[^0-9.]/g, "")));
     const scanCols = !isIncome ? { job_id: jobCosting ? jobId : null, tax_amount: tax.trim() && tx > 0 ? tx : null, card_last4: /^\d{4}$/.test(last4) ? last4 : null,
-      line_items: lines.length ? lines : null, scanned_at: scannedAt } : null;
+      line_items: lines.length ? lines : null, scanned_at: scannedAt, receipt_time: /^\d{2}:\d{2}$/.test(rTime) ? rTime : null } : null;
     // Paso 6.16-M: la fuente solo se guarda en gastos de Marketing (si la columna aún no existe, se guarda sin ella)
     const src = !isIncome ? { lead_source_id: isMarketing && leadSource ? leadSource : null } : null;
     const full = { ...row, ...(link ?? {}), ...(src ?? {}), ...(scanCols ?? {}) };
     let { error: e } = await write(full);
-    if (e && scanCols && /job_id|tax_amount|card_last4|line_items|scanned_at/i.test(e.message)) ({ error: e } = await write({ ...row, ...(link ?? {}), ...(src ?? {}) }));
+    if (e && scanCols && /job_id|tax_amount|card_last4|line_items|scanned_at|receipt_time/i.test(e.message)) ({ error: e } = await write({ ...row, ...(link ?? {}), ...(src ?? {}) }));
     if (e && src && /lead_source_id/i.test(e.message)) ({ error: e } = await write({ ...row, ...(link ?? {}) }));
     if (e && link && /customer_id|doc_id|cost_type/i.test(e.message)) ({ error: e } = await write(row));
     setBusy(false);
@@ -874,7 +876,13 @@ function ExpenseModal({ cfg, kind, open, expense, onClose, companyId, actor, onS
           <label className="block"><span className="mb-1.5 block text-sm font-medium text-red-600">{t("amountReq")}</span>
             <div className="flex"><span className="flex items-center rounded-l-lg border border-r-0 border-slate-200 bg-slate-100 px-3 text-sm text-slate-600">USD</span>
               <input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))} placeholder="0.00" className={`${inputClass} rounded-l-none`} /></div></label>
-          <div><span className="mb-1.5 block text-sm font-medium text-slate-700">{t("date")}</span><DatePicker value={date} onChange={setDate} /></div>
+          {isIncome ? <div><span className="mb-1.5 block text-sm font-medium text-slate-700">{t("date")}</span><DatePicker value={date} onChange={setDate} /></div> : (
+            <div className="grid grid-cols-[minmax(0,1fr)_118px] gap-2">
+              <div className="min-w-0"><span className="mb-1.5 block text-sm font-medium text-slate-700">{t("date")}</span><DatePicker value={date} onChange={setDate} /></div>
+              <label className="block"><span className="mb-1.5 block truncate text-sm font-medium text-slate-700">{t("receiptTime")}</span>
+                <input type="time" value={rTime} onChange={(e) => setRTime(e.target.value)} aria-label={t("receiptTime")} className={inputClass} /></label>
+            </div>
+          )}
           {isIncome ? (
             <div className="sm:col-span-2"><span className="mb-1.5 block text-sm font-medium text-slate-700">{L.partyLabel}</span>
               <PayerPicker companyId={companyId} people={people} customerId={customerId} name={vendor}
