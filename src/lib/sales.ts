@@ -47,6 +47,8 @@ export type SalesDoc = {
   signature_data?: string | null; signed_name?: string | null; signed_at?: string | null; last_email_at?: string | null; email_opened_at?: string | null;
   // Paso 10d: descuento por pago en efectivo (precio normal = precio con tarjeta)
   card_pct?: number | null; card_paid?: number | null;
+  // Paso 11.6: pipeline de ventas
+  followups_sent?: number | null; last_followup_at?: string | null; pipeline_followup?: boolean | null; lost_reason?: string | null;
   cash_discount?: number | null; // solo en la vista para el cliente (no se guarda)
 };
 
@@ -74,6 +76,8 @@ export type QuoteSettings = {
   allow_edit_accepted?: boolean; allow_customer_respond?: boolean; auto_convert?: "none" | "draft" | "send";
   hide_zero_lines?: boolean; retain_notes?: boolean; retain_terms?: boolean; retain_address?: boolean;
   default_notes?: string; default_terms?: string;
+  // Paso 11.6: seguimiento automático de cotizaciones sin respuesta (días después de enviarla; 1 a 3 correos)
+  followup_on?: boolean; followup_days?: number[];
 };
 export type InvoiceSettings = { hide_zero_lines?: boolean; default_notes?: string; default_terms?: string; overdue_reminder_days?: number };
 export type OrgInfo = { address?: string; phone?: string; email?: string; website?: string };

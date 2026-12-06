@@ -20,6 +20,7 @@ export type SendInput = {
   via?: string; // Paso 8: "AI assistant" → queda anotado en la actividad
   // Paso 8b: el token de una app de IA es de solo lectura; el enlace y el "enviado" se guardan con funciones de la base (mcp_*)
   rpc?: boolean;
+  followup?: number; // Paso 11.6: seguimiento automático N.º (queda así en la actividad)
 };
 export type SendResult = { ok: true; to: string[] } | { ok: false; status: number; error: string; code?: string };
 
@@ -80,7 +81,7 @@ export async function sendSalesDoc(i: SendInput): Promise<SendResult> {
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
     body: JSON.stringify({
       from: `${senderName} <${fromAddr}>`, to, cc: cc.length ? cc : undefined, bcc: bcc.length ? bcc : undefined,
-      reply_to: d.prefs.org_info?.email || i.actor.email, subject: i.subject.trim(), html,
+      reply_to: d.prefs.org_info?.email || i.actor.email || undefined, subject: i.subject.trim(), html,
       text: i.body.replace(/\{link\}/g, link), attachments: attachments.length ? attachments : undefined,
     }),
   });
@@ -89,7 +90,7 @@ export async function sendSalesDoc(i: SendInput): Promise<SendResult> {
     return { ok: false, status: 502, error: `The email couldn't be sent: ${(j as { message?: string }).message ?? res.statusText}` };
   }
   const noun = d.doc.kind === "quote" ? "Quote" : "Invoice";
-  const message = `${i.reminder ? `Payment reminder emailed to ${to.join(", ")}` : `${noun} emailed to ${to.join(", ")}`}${i.via ? ` (${i.via})` : ""}`;
+  const message = `${i.followup ? `Automatic follow-up ${i.followup} emailed to ${to.join(", ")}` : i.reminder ? `Payment reminder emailed to ${to.join(", ")}` : `${noun} emailed to ${to.join(", ")}`}${i.via ? ` (${i.via})` : ""}`;
   const detail = attachments.length ? `Attachments: ${attachments.map((a) => a.filename).join(", ")}` : null;
   if (i.rpc) {
     await supabase.rpc("mcp_mark_sent", { p_doc: d.doc.id, p_to: to, p_message: message, p_detail: detail });

@@ -148,7 +148,8 @@
     "tools": "Tools",
     "myTools": "My Tools",
     "leads": "Leads",
-    "money": "Income & expenses"
+    "money": "Income & expenses",
+    "pipeline": "Pipeline"
   },
   "navAdd": {
     "customers": "New Customer",
@@ -11241,7 +11242,8 @@
     "calShort": "Calendar",
     "hide": "Hide",
     "openLead": "Open lead",
-    "bubble": "{n, plural, one {# new lead} other {# new leads}}"
+    "bubble": "{n, plural, one {# new lead} other {# new leads}}",
+    "pipeline": "Pipeline"
   },
   "onlinePay": {
     "title": "Online payments",
@@ -11825,5 +11827,119 @@
     "exitBody": "The marks you made will be lost.",
     "keep": "Keep editing",
     "exit": "Leave"
+  },
+  "pipeline": {
+    "title": "Sales pipeline",
+    "intro": "Every lead and quote moves on its own as things happen. Drag to move it.",
+    "followSettings": "Follow-up",
+    "newQuote": "Quote",
+    "kOpen": "In play",
+    "kOpenSub": "{n} open",
+    "kWon": "Won",
+    "kWonSub": "{n} closed",
+    "kRate": "Close rate",
+    "kRateSub": "{w} won · {l} lost",
+    "kFollow": "Need follow-up",
+    "kFollowAuto": "Automatic follow-up on",
+    "kFollowManual": "Automatic follow-up off",
+    "kFollowNone": "All caught up",
+    "search": "Search customer, quote, phone…",
+    "closedIn": "Won and lost:",
+    "turnOnHint": "Turn on automatic follow-up",
+    "per": {
+      "30": "Last 30 days",
+      "90": "Last 90 days",
+      "365": "Last year",
+      "year": "This year"
+    },
+    "st": {
+      "new": "New lead",
+      "contacted": "Contacted",
+      "sent": "Quote sent",
+      "followup": "Follow-up",
+      "won": "Won",
+      "lost": "Lost"
+    },
+    "hint": {
+      "new": "Requests not answered yet. Call fast.",
+      "contacted": "You talked to them or have a draft.",
+      "sent": "Waiting for the customer.",
+      "followup": "No answer after a few days.",
+      "won": "Accepted or turned into a job.",
+      "lost": "Declined, expired or discarded."
+    },
+    "empty": {
+      "new": "No new leads",
+      "contacted": "Nothing here",
+      "sent": "No quotes waiting",
+      "followup": "Nothing to follow up",
+      "won": "Nothing won in this period yet",
+      "lost": "Nothing lost in this period"
+    },
+    "noPriceYet": "No price yet",
+    "kindQuote": "Quote",
+    "kindLead": "Lead",
+    "tag": {
+      "draft": "Draft",
+      "viewed": "Viewed",
+      "expired": "Expired",
+      "fu1": "1 follow-up",
+      "fu2": "2 follow-ups",
+      "fu3": "3 follow-ups",
+      "manual": "Moved by hand",
+      "noEmail": "No email"
+    },
+    "moveTo": "Move to…",
+    "act": {
+      "leadNew": "Move back",
+      "leadReopen": "Reopen",
+      "leadContacted": "Mark",
+      "leadQuote": "Create quote",
+      "leadJob": "Convert",
+      "leadLost": "Discard",
+      "quoteSend": "Open and send",
+      "quoteUnfollow": "Remove follow-up",
+      "quoteReopen": "Reopen",
+      "quoteFollow": "Mark",
+      "quoteWon": "Accepted",
+      "quoteLost": "With reason"
+    },
+    "cantMove": "This can't move to “{to}” from here. Open it to make the change.",
+    "wonAsk": "Mark quote {n} as accepted?",
+    "wonAskText": "Use this when the customer accepted by phone or in person. You can turn it into an invoice or job from the quote.",
+    "wonYes": "Yes, accepted",
+    "wonDone": "Quote accepted",
+    "lostTitle": "Why was it lost?",
+    "lostNote": "Note (optional)",
+    "lostSave": "Mark lost",
+    "lostQuoteHint": "The quote is marked declined and follow-ups stop.",
+    "why": {
+      "price": "Price",
+      "competitor": "Chose someone else",
+      "noAnswer": "No answer",
+      "notNeeded": "No longer needed",
+      "timing": "Maybe later",
+      "other": "Other reason"
+    },
+    "eSave": "It couldn't be saved. Try again.",
+    "saved": "Settings saved",
+    "setTitle": "Automatic follow-up",
+    "setIntro": "Friendly emails for quotes with no answer",
+    "setOn": "Send automatic follow-up",
+    "setOnHint": "If the customer doesn't accept or decline the quote, we email them the link and the PDF.",
+    "first": "First email",
+    "second": "Second email",
+    "third": "Third email",
+    "dontSend": "Don't send",
+    "daysAfter": "{n} days after sending",
+    "rule1": "Stops on its own when the customer accepts, declines or the quote expires.",
+    "rule2": "Goes out with your company name and in the customer's language.",
+    "rule3": "After the last email we let you know so you can call.",
+    "preview": "What the customer gets",
+    "previewHint": "Every email is logged in the quote's activity.",
+    "pvSubjectEs": "Seguimiento de su cotización QT-000123",
+    "pvBodyEs": "Hola María,\n\nQueremos dar seguimiento a la cotización QT-000123 que le enviamos. Si tiene alguna pregunta o quiere ajustar algo, con gusto le ayudamos.\n\nPuede verla y aceptarla aquí:\n[Ver cotización]\n\nGracias,\nTu compañía",
+    "pvSubjectEn": "Following up on your quote QT-000123",
+    "pvBodyEn": "Hi Maria,\n\nWe wanted to follow up on quote QT-000123 we sent you. If you have any questions or would like to adjust anything, we're happy to help.\n\nYou can view and accept it here:\n[View quote]\n\nThank you,\nYour company"
   }
 }

@@ -58,7 +58,10 @@ export default function LeadsInbox({ companyId, initial, openId, canSetup }: { c
             <p className="text-[13.5px] text-slate-500">{t("intro")}</p>
           </div>
         </div>
+        <div className="flex items-center gap-2">
+        <Link prefetch={false} href="/dashboard/pipeline" className="inline-flex h-10 items-center gap-2 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-4 text-[14px] font-semibold text-slate-700 transition-colors hover:border-[#0f766e] hover:text-[#0f766e]">{t("pipeline")}</Link>
         {canSetup && <Link prefetch={false} href="/dashboard/jobs/settings?sec=booking" className="inline-flex h-10 items-center gap-2 rounded-xl border border-[#0f766e] px-4 text-[14px] font-semibold text-[#0f766e] transition-colors hover:bg-[#f3fbf8]">{t("forms")}</Link>}
+        </div>
       </div>
 
       <div className="mt-5 flex flex-wrap items-center gap-3">

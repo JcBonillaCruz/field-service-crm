@@ -148,7 +148,8 @@
     "tools": "Herramientas",
     "myTools": "Mis herramientas",
     "leads": "Leads",
-    "money": "Ingresos y gastos"
+    "money": "Ingresos y gastos",
+    "pipeline": "Pipeline"
   },
   "navAdd": {
     "customers": "Nuevo cliente",
@@ -11236,7 +11237,8 @@
     "calShort": "Calendario",
     "hide": "Ocultar",
     "openLead": "Abrir lead",
-    "bubble": "{n, plural, one {# lead nuevo} other {# leads nuevos}}"
+    "bubble": "{n, plural, one {# lead nuevo} other {# leads nuevos}}",
+    "pipeline": "Pipeline"
   },
   "onlinePay": {
     "title": "Pagos en línea",
@@ -11820,5 +11822,119 @@
     "exitBody": "Se perderán las marcas que hiciste.",
     "keep": "Seguir editando",
     "exit": "Salir"
+  },
+  "pipeline": {
+    "title": "Pipeline de ventas",
+    "intro": "Cada lead y cotización avanza solo según lo que pasa. Arrastra para moverlo.",
+    "followSettings": "Seguimiento",
+    "newQuote": "Cotización",
+    "kOpen": "En juego",
+    "kOpenSub": "{n} abiertos",
+    "kWon": "Ganado",
+    "kWonSub": "{n} cerrados",
+    "kRate": "Tasa de cierre",
+    "kRateSub": "{w} ganados · {l} perdidos",
+    "kFollow": "Por dar seguimiento",
+    "kFollowAuto": "Seguimiento automático encendido",
+    "kFollowManual": "Seguimiento automático apagado",
+    "kFollowNone": "Todo al día",
+    "search": "Buscar cliente, cotización, teléfono…",
+    "closedIn": "Ganados y perdidos:",
+    "turnOnHint": "Enciende el seguimiento automático",
+    "per": {
+      "30": "Últimos 30 días",
+      "90": "Últimos 90 días",
+      "365": "Último año",
+      "year": "Este año"
+    },
+    "st": {
+      "new": "Lead nuevo",
+      "contacted": "Contactado",
+      "sent": "Cotización enviada",
+      "followup": "Seguimiento",
+      "won": "Ganado",
+      "lost": "Perdido"
+    },
+    "hint": {
+      "new": "Solicitudes sin contestar. Llama rápido.",
+      "contacted": "Ya hablaste con ellos o tienen un borrador.",
+      "sent": "Esperando respuesta del cliente.",
+      "followup": "Sin respuesta después de unos días.",
+      "won": "Aceptadas o convertidas en trabajo.",
+      "lost": "Rechazadas, vencidas o descartadas."
+    },
+    "empty": {
+      "new": "No hay leads nuevos",
+      "contacted": "Nada aquí",
+      "sent": "No hay cotizaciones esperando",
+      "followup": "Nada pendiente de seguimiento",
+      "won": "Aún nada ganado en este periodo",
+      "lost": "Nada perdido en este periodo"
+    },
+    "noPriceYet": "Sin precio aún",
+    "kindQuote": "Cotización",
+    "kindLead": "Lead",
+    "tag": {
+      "draft": "Borrador",
+      "viewed": "La vio",
+      "expired": "Vencida",
+      "fu1": "1 seguimiento",
+      "fu2": "2 seguimientos",
+      "fu3": "3 seguimientos",
+      "manual": "Movida a mano",
+      "noEmail": "Sin correo"
+    },
+    "moveTo": "Mover a…",
+    "act": {
+      "leadNew": "Regresar",
+      "leadReopen": "Reabrir",
+      "leadContacted": "Marcar",
+      "leadQuote": "Crear cotización",
+      "leadJob": "Convertir",
+      "leadLost": "Descartar",
+      "quoteSend": "Abrir y enviar",
+      "quoteUnfollow": "Quitar seguimiento",
+      "quoteReopen": "Reabrir",
+      "quoteFollow": "Marcar",
+      "quoteWon": "Aceptada",
+      "quoteLost": "Con razón"
+    },
+    "cantMove": "No se puede mover aquí a «{to}». Ábrelo para hacer el cambio.",
+    "wonAsk": "¿Marcar la cotización {n} como aceptada?",
+    "wonAskText": "Úsalo cuando el cliente aceptó por teléfono o en persona. Después puedes convertirla en factura o trabajo desde la cotización.",
+    "wonYes": "Sí, aceptada",
+    "wonDone": "Cotización aceptada",
+    "lostTitle": "¿Por qué se perdió?",
+    "lostNote": "Nota (opcional)",
+    "lostSave": "Marcar perdido",
+    "lostQuoteHint": "La cotización queda como rechazada y ya no se le da seguimiento.",
+    "why": {
+      "price": "Precio",
+      "competitor": "Eligió a otro",
+      "noAnswer": "No contestó",
+      "notNeeded": "Ya no lo necesita",
+      "timing": "Más adelante",
+      "other": "Otra razón"
+    },
+    "eSave": "No se pudo guardar. Intenta otra vez.",
+    "saved": "Ajustes guardados",
+    "setTitle": "Seguimiento automático",
+    "setIntro": "Correos amables para cotizaciones sin respuesta",
+    "setOn": "Enviar seguimiento automático",
+    "setOnHint": "Si el cliente no acepta ni rechaza la cotización, le mandamos un correo con el enlace y el PDF.",
+    "first": "Primer correo",
+    "second": "Segundo correo",
+    "third": "Tercer correo",
+    "dontSend": "No enviar",
+    "daysAfter": "{n} días después de enviarla",
+    "rule1": "Se detiene solo cuando el cliente acepta, rechaza o la cotización vence.",
+    "rule2": "Sale con el nombre de tu compañía y en el idioma del cliente.",
+    "rule3": "Después del último correo te avisamos para que llames.",
+    "preview": "Así le llega al cliente",
+    "previewHint": "Cada envío queda en la actividad de la cotización.",
+    "pvSubjectEs": "Seguimiento de su cotización QT-000123",
+    "pvBodyEs": "Hola María,\n\nQueremos dar seguimiento a la cotización QT-000123 que le enviamos. Si tiene alguna pregunta o quiere ajustar algo, con gusto le ayudamos.\n\nPuede verla y aceptarla aquí:\n[Ver cotización]\n\nGracias,\nTu compañía",
+    "pvSubjectEn": "Following up on your quote QT-000123",
+    "pvBodyEn": "Hi Maria,\n\nWe wanted to follow up on quote QT-000123 we sent you. If you have any questions or would like to adjust anything, we're happy to help.\n\nYou can view and accept it here:\n[View quote]\n\nThank you,\nYour company"
   }
 }
