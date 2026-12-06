@@ -60,7 +60,7 @@ export async function POST(req: Request) {
   const meta = { doc_id: doc.id, company_id: doc.company_id, invoice: doc.number, applied_cents: String(appliedCents) };
   try {
     const params = {
-        mode: "payment", locale: lang, client_reference_id: doc.id, allowed_payment_method_types: methods,
+        mode: "payment", locale: lang, client_reference_id: doc.id, allowed_payment_method_types: methods, billing_address_collection: "required", // Paso 10.5m: nombre y dirección de quien paga (ayuda contra fraude y contracargos)
         customer_email: email || undefined,
         line_items: [{ quantity: 1, price_data: { currency: "usd", unit_amount: cents, product_data: { name: label, description: company?.name || undefined } } }],
         payment_intent_data: {
