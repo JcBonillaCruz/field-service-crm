@@ -119,7 +119,7 @@ export async function startCheckout(db: SupabaseClient, o: Ctx & { plan: PaidPla
       mode: "subscription", customer, client_reference_id: o.companyId, locale: o.lang,
       line_items: items(q, o.lang),
       subscription_data: { metadata: meta, ...(deferred ? { trial_end: deferred, trial_settings: { end_behavior: { missing_payment_method: "cancel" } } } : {}) },
-      payment_method_types: ["card"], payment_method_collection: "always", allow_promotion_codes: true,
+      allowed_payment_method_types: ["card"], payment_method_collection: "always", allow_promotion_codes: true,
       metadata: meta,
       success_url: `${o.origin}/api/billing/return?session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${o.origin}/dashboard/billing?billing=cancel`,
@@ -142,7 +142,7 @@ export async function startFounder(db: SupabaseClient, o: Ctx) {
   const s = await stripe<{ url: string }>("/v1/checkout/sessions", {
     method: "POST",
     params: {
-      mode: "payment", customer, client_reference_id: o.companyId, locale: o.lang, payment_method_types: ["card"],
+      mode: "payment", customer, client_reference_id: o.companyId, locale: o.lang, allowed_payment_method_types: ["card"],
       invoice_creation: { enabled: true },
       line_items: [{ quantity: 1, price_data: { currency: "usd", unit_amount: Math.round(st.founder_price * 100), product_data: { name: o.lang === "es" ? "BrightPro · Fundador de por vida" : "BrightPro · Lifetime founder" } } }],
       metadata: { company_id: o.companyId, plan: "founder" },
@@ -304,7 +304,7 @@ export async function listCards(db: SupabaseClient, companyId: string): Promise<
 export async function addCardUrl(db: SupabaseClient, o: Ctx) {
   const customer = await customerFor(db, o.companyId, o.companyName, o.email);
   const s = await stripe<{ url: string }>("/v1/checkout/sessions", { method: "POST", params: {
-    mode: "setup", customer, currency: "usd", locale: o.lang, payment_method_types: ["card"], metadata: { company_id: o.companyId, purpose: "card" },
+    mode: "setup", customer, currency: "usd", locale: o.lang, allowed_payment_method_types: ["card"], metadata: { company_id: o.companyId, purpose: "card" },
     success_url: `${o.origin}/api/billing/return?session_id={CHECKOUT_SESSION_ID}`, cancel_url: `${o.origin}/dashboard/billing/methods`,
   } });
   return s.url;

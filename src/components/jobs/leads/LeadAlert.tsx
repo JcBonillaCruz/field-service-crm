@@ -13,9 +13,16 @@ import { useAgo } from "@/components/jobs/leads/LeadKit";
 // Mientras haya leads en "Nuevo" la burbuja se queda latiendo. Cuando llega uno, sale una tarjetita al lado
 // con el nombre y el servicio. Clic → abre ese lead en la bandeja de Leads.
 // =====================================================================
+// Paso 10.5l: lo visto se guarda en el aparato (antes solo en la pestaña) y al cerrar el aviso se pospone 2 horas:
+// ni la tarjetita ni la burbuja vuelven a salir al cambiar de pantalla, salvo que llegue un lead NUEVO. Pasadas las 2 h, vuelve a recordar.
 const SEEN = "bp_lead_seen";
-const seenIds = (): string[] => { try { return JSON.parse(sessionStorage.getItem(SEEN) || "[]") as string[]; } catch { return []; } };
-const markSeen = (ids: string[]) => { try { sessionStorage.setItem(SEEN, JSON.stringify(Array.from(new Set([...seenIds(), ...ids])).slice(-200))); } catch { /* sin almacenamiento */ } };
+const SNOOZE = "bp_lead_snooze";
+const SNOOZE_MS = 2 * 60 * 60 * 1000;
+const seenIds = (): string[] => { try { return JSON.parse(localStorage.getItem(SEEN) || "[]") as string[]; } catch { return []; } };
+const markSeen = (ids: string[]) => { try { localStorage.setItem(SEEN, JSON.stringify(Array.from(new Set([...seenIds(), ...ids])).slice(-200))); } catch { /* sin almacenamiento */ } };
+type Snooze = { until: number; ids: string[] };
+const getSnooze = (co: string): Snooze | null => { try { const v = JSON.parse(localStorage.getItem(`${SNOOZE}:${co}`) || "null") as Snooze | null; return v && v.until > Date.now() ? v : null; } catch { return null; } };
+const setSnooze = (co: string, ids: string[]) => { try { localStorage.setItem(`${SNOOZE}:${co}`, JSON.stringify({ until: Date.now() + SNOOZE_MS, ids })); } catch { /* sin almacenamiento */ } };
 
 function BellArt() {
   return (
@@ -34,6 +41,7 @@ export default function LeadAlert({ companyId }: { companyId: string }) {
   const [list, setList] = useState<Lead[]>([]);
   const [card, setCard] = useState<Lead | null>(null);
   const known = useRef<Set<string> | null>(null);
+  const [snoozed, setSnoozed] = useState(false);
 
   const load = useCallback(async () => {
     const { data, error } = await createClient().from("leads").select(LEAD_SELECT).eq("company_id", companyId).eq("status", "new").order("created_at", { ascending: false }).limit(20);
@@ -44,6 +52,9 @@ export default function LeadAlert({ companyId }: { companyId: string }) {
     if (known.current && rows.some((r) => !known.current!.has(r.id))) playBeep(true);
     known.current = new Set(rows.map((r) => r.id));
     setList(rows);
+    // Pospuesto: sigue escondido mientras no haya un lead que no estaba cuando se cerró
+    const sz = getSnooze(companyId);
+    setSnoozed(Boolean(sz && rows.every((r) => sz.ids.includes(r.id))));
     setCard((c) => (c && rows.some((r) => r.id === c.id) ? c : fresh[0] ?? null));
   }, [companyId]);
 
@@ -53,13 +64,13 @@ export default function LeadAlert({ companyId }: { companyId: string }) {
     let tm: ReturnType<typeof setTimeout>;
     const again = () => { clearTimeout(tm); tm = setTimeout(load, 400); };
     const ch = sb.channel(`leads-${companyId}`).on("postgres_changes", { event: "*", schema: "public", table: "leads", filter: `company_id=eq.${companyId}` }, again).subscribe();
-    const iv = setInterval(load, 60000);
+    const iv = setInterval(load, 60000); // también revisa si ya pasaron las 2 horas
     const onShow = () => { if (document.visibilityState === "visible") again(); };
     document.addEventListener("visibilitychange", onShow);
     return () => { clearTimeout(tm); clearInterval(iv); sb.removeChannel(ch); document.removeEventListener("visibilitychange", onShow); };
   }, [companyId, load]);
 
-  if (!list.length || path.startsWith("/dashboard/jobs/leads") || path.startsWith("/dashboard/jobs/new") || path.startsWith("/dashboard/quotes/new")) return null;
+  if (!list.length || snoozed || path.startsWith("/dashboard/jobs/leads") || path.startsWith("/dashboard/jobs/new") || path.startsWith("/dashboard/quotes/new")) return null;
   const open = (l?: Lead) => { markSeen(list.map((x) => x.id)); setCard(null); router.push(l ? `/dashboard/jobs/leads?lead=${l.id}` : "/dashboard/jobs/leads"); };
   const n = list.length;
 
@@ -67,7 +78,7 @@ export default function LeadAlert({ companyId }: { companyId: string }) {
     <div className="fixed bottom-24 right-4 z-[85] flex items-end gap-3 lg:bottom-6 lg:right-6">
       {card && (
         <div role="status" className="relative mb-1 w-[272px] rounded-2xl border border-slate-200 bg-white p-3.5 pr-9 shadow-[0_14px_40px_rgba(15,40,60,0.18)] animate-[bp-pop-in_0.22s_ease-out]">
-          <button type="button" onClick={() => { markSeen([card.id]); setCard(null); }} aria-label={t("hide")} className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-700">
+          <button type="button" onClick={() => { markSeen(list.map((x) => x.id)); setSnooze(companyId, list.map((x) => x.id)); setCard(null); setSnoozed(true); }} aria-label={t("hide")} className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-700">
             <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M5 5l10 10M15 5 5 15" /></svg>
           </button>
           <button type="button" onClick={() => open(card)} className="block w-full text-left">
@@ -78,6 +89,14 @@ export default function LeadAlert({ companyId }: { companyId: string }) {
           </button>
         </div>
       )}
+      <span className="relative">
+      {/* Paso 10.5l: X chiquita para esconder la burbuja 2 horas */}
+      {!card && (
+        <button type="button" onClick={() => { markSeen(list.map((x) => x.id)); setSnooze(companyId, list.map((x) => x.id)); setSnoozed(true); }} aria-label={t("hide")} title={t("hide")}
+          className="absolute -left-1.5 -top-1.5 z-10 flex h-5 w-5 items-center justify-center rounded-full bg-white text-slate-500 shadow ring-1 ring-slate-200 hover:text-slate-800">
+          <svg viewBox="0 0 20 20" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M5 5l10 10M15 5 5 15" /></svg>
+        </button>
+      )}
       <button type="button" onClick={() => open(n === 1 ? list[0] : undefined)} aria-label={t("bubble", { n })} title={t("bubble", { n })}
         className="group relative flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#0f766e] text-white shadow-[0_10px_28px_rgba(15,118,110,0.45)] transition-transform hover:scale-105 active:scale-95">
         {/* Anillos que laten mientras haya leads sin atender */}
@@ -86,6 +105,7 @@ export default function LeadAlert({ companyId }: { companyId: string }) {
         <span className="relative transition-transform group-hover:rotate-12"><BellArt /></span>
         <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-white px-1 text-[11.5px] font-bold text-[#0f766e] ring-2 ring-[#0f766e]">{n}</span>
       </button>
+      </span>
     </div>
   );
 }
