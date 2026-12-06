@@ -617,7 +617,7 @@ function ExpenseModal({ cfg, kind, open, expense, onClose, companyId, actor, onS
   const [scannedAt, setScannedAt] = useState<string | null>(null);
   const [scanNote, setScanNote] = useState<"ok" | "partial" | "fail" | null>(null);
   const [scanBusy, setScanBusy] = useState(false);
-  const [dup, setDup] = useState<{ vendor: string | null; amount: number; date: string } | null>(null);
+  const [dup, setDup] = useState<{ vendor: string | null; amount: number; date: string; sure?: boolean } | null>(null);
   const [dupKey, setDupKey] = useState("");
   const [jobId, setJobId] = useState<string | null>(null);
   const [jobList, setJobList] = useState<JobOpt[] | null>(null);
@@ -669,15 +669,20 @@ function ExpenseModal({ cfg, kind, open, expense, onClose, companyId, actor, onS
     if (sc.lines.length) setNotes((n) => n.trim() ? n : sc.lines.slice(0, 4).map((l) => l.d).join(", ").slice(0, 160));
     setScannedAt(new Date().toISOString());
     setScanNote(sc.total != null && sc.vendor && sc.date ? "ok" : "partial");
-    setDupKey(sc.total != null && sc.date ? `${sc.date}|${sc.total}` : "");
+    setDupKey(sc.total != null && sc.date ? `${sc.date}|${sc.total}|${(sc.reference ?? "").replace(/[^A-Za-z0-9-]/g, "")}` : "");
   }
-  // ¿Ya se anotó este mismo recibo? (mismo monto el mismo día)
+  // ¿Ya se anotó este mismo recibo? Paso 10.5k: mismo No. de recibo (seguro) o mismo monto el mismo día (posible)
   useEffect(() => {
     if (!open || expense || !dupKey) { setDup(null); return; }
-    const [d0, a0] = dupKey.split("|");
+    const [d0, a0, ref0] = dupKey.split("|");
     let alive = true;
-    createClient().from("expenses").select("vendor, amount, expense_date").eq("company_id", companyId).eq("expense_date", d0).eq("amount", Number(a0)).limit(1)
-      .then(({ data }) => { const d = data?.[0] as { vendor: string | null; amount: number; expense_date: string } | undefined; if (alive) setDup(d ? { vendor: d.vendor, amount: Number(d.amount), date: d.expense_date } : null); });
+    const q = createClient().from("expenses").select("vendor, amount, expense_date, reference, receipt_time").eq("company_id", companyId);
+    (ref0 && ref0.length >= 4 ? q.or(`reference.eq.${ref0},and(expense_date.eq.${d0},amount.eq.${Number(a0)})`) : q.eq("expense_date", d0).eq("amount", Number(a0))).limit(5)
+      .then(({ data }) => {
+        const rows = (data ?? []) as { vendor: string | null; amount: number; expense_date: string; reference: string | null }[];
+        const d = rows.find((x) => ref0 && x.reference === ref0) ?? rows[0];
+        if (alive) setDup(d ? { vendor: d.vendor, amount: Number(d.amount), date: d.expense_date, sure: Boolean(ref0 && d.reference === ref0) } : null);
+      }, () => undefined);
     return () => { alive = false; };
   }, [open, expense, dupKey, companyId]);
   // Leer la foto que se adjuntó a mano (botón "Leer recibo")
@@ -795,11 +800,16 @@ function ExpenseModal({ cfg, kind, open, expense, onClose, companyId, actor, onS
             <span>{t(scanNote === "ok" ? "scanOk" : scanNote === "partial" ? "scanPartial" : "scanFail")}</span>
           </div>
         )}
-        {dup && (
+        {dup && (dup.sure ? (
+          <p role="alert" className="flex items-start gap-2 rounded-xl border border-[#fecdd3] bg-[#fff1f2] px-3 py-2.5 text-[13px] font-semibold leading-snug text-[#be123c] animate-[bp-fade_0.2s_ease-out]">
+            <svg viewBox="0 0 24 24" className="mt-px h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M12 9v4M12 17h.01M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" /></svg>
+            {t("scanDupSure", { amt: fx.money(dup.amount), date: fx.fmtD(dup.date), vendor: dup.vendor ?? "—" })}
+          </p>
+        ) : (
           <p className="rounded-xl border border-[#f1e2c4] bg-[#fffbf2] px-3 py-2.5 text-[13px] leading-snug text-[#7a4b07]">
             {t("scanDup", { amt: fx.money(dup.amount), date: fx.fmtD(dup.date), vendor: dup.vendor ?? "—" })}
           </p>
-        )}
+        ))}
         <div>
           <p className="mb-1.5 text-sm font-medium text-slate-700">{t("category")}</p>
           <Listbox value={isCustom ? "Other" : cat} onChange={onCategory}>

@@ -4053,7 +4053,8 @@
     "scanTip": "Pon el recibo sobre algo oscuro. Cuando las esquinas se ponen verdes, la foto se toma sola.",
     "scanGallery": "Elegir de la galería",
     "scanShoot": "Tomar foto",
-    "receiptTime": "Hora"
+    "receiptTime": "Hora",
+    "scanDupSure": "Este recibo ya fue escaneado: {vendor} · {amt} · {date}. Si lo guardas, quedará repetido."
   },
   "ledgerCharts": {
     "sub": "{verb} por {unit, select, day {día} week {semana} month {mes} other {año}} · {range}. Pasa el mouse sobre una barra para ver {unit, select, day {ese día} week {esa semana} month {ese mes} other {ese año}}.",

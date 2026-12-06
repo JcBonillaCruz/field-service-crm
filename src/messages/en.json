@@ -4058,7 +4058,8 @@
     "scanTip": "Put the receipt on something dark. When the corners turn green, the photo is taken automatically.",
     "scanGallery": "Pick from gallery",
     "scanShoot": "Take photo",
-    "receiptTime": "Time"
+    "receiptTime": "Time",
+    "scanDupSure": "This receipt was already scanned: {vendor} · {amt} · {date}. If you save it, it will be duplicated."
   },
   "ledgerCharts": {
     "sub": "{verb} by {unit, select, day {day} week {week} month {month} other {year}} · {range}. Hover a bar to see that {unit, select, day {day} week {week} month {month} other {year}}.",
