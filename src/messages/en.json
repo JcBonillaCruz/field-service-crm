@@ -678,7 +678,19 @@
       "document": "PDF",
       "other": "Photo"
     },
-    "editSql": "Editing needs paso-5.8e in Supabase."
+    "editSql": "Editing needs paso-5.8e in Supabase.",
+    "mark": "Mark",
+    "changeMarks": "Change marks",
+    "changeMarksShort": "Change",
+    "markTitle": "Mark the problem",
+    "markHint": "Draw arrows, circles or text on this photo",
+    "markedBy": "Marked by {who} · {when}",
+    "removeMarks": "Remove marks",
+    "markedTag": "Marked",
+    "original": "Original",
+    "marked": "Photo marked",
+    "unmarked": "Marks removed",
+    "markSql": "Photo marking isn't set up yet in the database."
   },
   "chat": {
     "you": "You",
@@ -10318,7 +10330,8 @@
       "link": "Link",
       "native": "Shared",
       "invoice": "With invoice"
-    }
+    },
+    "markedTag": "Marked"
   },
   "deductions": {
     "title": "Deductions",
@@ -11769,5 +11782,48 @@
     "routeLine": "{n, plural, one {# stop} other {# stops}} · {m} · {t} driving",
     "openGoogle": "Open in Google Maps",
     "optimized": "Optimized route · {m} · {t}"
+  },
+  "markup": {
+    "title": "Mark the problem",
+    "close": "Close",
+    "undo": "Undo",
+    "redo": "Redo",
+    "save": "Save",
+    "saving": "Saving…",
+    "cantLoad": "The photo couldn't be loaded.",
+    "tool": {
+      "move": "Move",
+      "arrow": "Arrow",
+      "circle": "Circle",
+      "box": "Box",
+      "text": "Text",
+      "pen": "Pencil"
+    },
+    "color": {
+      "red": "Red",
+      "orange": "Orange",
+      "yellow": "Yellow",
+      "green": "Green",
+      "blue": "Blue",
+      "white": "White",
+      "black": "Black"
+    },
+    "size": {
+      "1": "Thin",
+      "2": "Medium",
+      "3": "Thick"
+    },
+    "changeText": "Change text",
+    "deleteMark": "Delete mark",
+    "clearAll": "Clear all",
+    "moveHint": "Tap a mark to move it or change its color",
+    "addText": "Add text",
+    "textPh": "e.g. Leak here",
+    "cancel": "Cancel",
+    "ok": "OK",
+    "exitQ": "Leave without saving?",
+    "exitBody": "The marks you made will be lost.",
+    "keep": "Keep editing",
+    "exit": "Leave"
   }
 }

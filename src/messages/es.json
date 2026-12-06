@@ -678,7 +678,19 @@
       "document": "PDF",
       "other": "Foto"
     },
-    "editSql": "Para editar falta correr paso-5.8e en Supabase."
+    "editSql": "Para editar falta correr paso-5.8e en Supabase.",
+    "mark": "Marcar",
+    "changeMarks": "Cambiar marcas",
+    "changeMarksShort": "Cambiar",
+    "markTitle": "Marcar el problema",
+    "markHint": "Dibuja flechas, círculos o texto sobre la foto",
+    "markedBy": "Marcada por {who} · {when}",
+    "removeMarks": "Quitar marcas",
+    "markedTag": "Marcada",
+    "original": "Original",
+    "marked": "Foto marcada",
+    "unmarked": "Marcas quitadas",
+    "markSql": "Falta preparar en la base de datos el marcado de fotos."
   },
   "chat": {
     "you": "Tú",
@@ -10313,7 +10325,8 @@
       "link": "Enlace",
       "native": "Compartido",
       "invoice": "Con la factura"
-    }
+    },
+    "markedTag": "Marcada"
   },
   "deductions": {
     "title": "Descuentos",
@@ -11764,5 +11777,48 @@
     "routeLine": "{n, plural, one {# parada} other {# paradas}} · {m} · {t} manejando",
     "openGoogle": "Abrir en Google Maps",
     "optimized": "Ruta optimizada · {m} · {t}"
+  },
+  "markup": {
+    "title": "Marcar el problema",
+    "close": "Cerrar",
+    "undo": "Deshacer",
+    "redo": "Rehacer",
+    "save": "Guardar",
+    "saving": "Guardando…",
+    "cantLoad": "No se pudo abrir la foto.",
+    "tool": {
+      "move": "Mover",
+      "arrow": "Flecha",
+      "circle": "Círculo",
+      "box": "Cuadro",
+      "text": "Texto",
+      "pen": "Lápiz"
+    },
+    "color": {
+      "red": "Rojo",
+      "orange": "Naranja",
+      "yellow": "Amarillo",
+      "green": "Verde",
+      "blue": "Azul",
+      "white": "Blanco",
+      "black": "Negro"
+    },
+    "size": {
+      "1": "Delgado",
+      "2": "Medio",
+      "3": "Grueso"
+    },
+    "changeText": "Cambiar texto",
+    "deleteMark": "Borrar marca",
+    "clearAll": "Borrar todo",
+    "moveHint": "Toca una marca para moverla o cambiarle el color",
+    "addText": "Agregar texto",
+    "textPh": "Ej. Fuga aquí",
+    "cancel": "Cancelar",
+    "ok": "Listo",
+    "exitQ": "¿Salir sin guardar?",
+    "exitBody": "Se perderán las marcas que hiciste.",
+    "keep": "Seguir editando",
+    "exit": "Salir"
   }
 }

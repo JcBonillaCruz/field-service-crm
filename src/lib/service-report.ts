@@ -38,7 +38,7 @@ type Raw = {
   parts: { name: string; qty: number }[];
   checklist: { id: string; label: string; is_required: boolean; done: boolean; done_by_name: string | null; done_at: string | null }[];
   forms: { kind: FormKind; data: Record<string, unknown>; submitted_by_name: string | null; submitted_at: string | null }[];
-  photos: { id: string; path: string; kind: string; caption: string | null; created_at: string; uploaded_by_name?: string | null; file_type?: string | null }[];
+  photos: { id: string; path: string; kind: string; caption: string | null; created_at: string; uploaded_by_name?: string | null; file_type?: string | null; marked_path?: string | null }[];
   equipment: { kind: string; brand: string | null; model: string | null; serial: string | null; location_note: string | null; is_active: boolean }[];
   events: { id: string; kind: string; message: string; detail: string | null; actor_name: string | null; created_at: string }[];
 };
@@ -49,7 +49,7 @@ type Clean = { enabled: boolean; review?: { arrival_status: "ok" | "issues" | nu
 export type ReportSource = {
   raw: Raw; clean: Clean; companyName: string; companyLines: string[]; logo: Uint8Array | null; custLang: DocLang;
   brandColor: string | null; // color de marca de la empresa (el mismo de cotizaciones y facturas, si lo eligió)
-  photos: { path: string; kind: string; caption: string | null; created_at: string; by: string | null }[];
+  photos: { path: string; kind: string; caption: string | null; created_at: string; by: string | null; marked: boolean }[];
   notes: { id: string; text: string; by: string | null; at: string }[];
   urls: Record<string, string>; jpgs: Map<string, Uint8Array | null>;
 };
@@ -146,7 +146,8 @@ export async function loadReportSource(jobId: string): Promise<ReportSource | { 
   const clean = (cleanRes.error || !cleanRes.data ? { enabled: false } : cleanRes.data) as Clean;
   const org = ((prefs.data?.org_info ?? {}) as { address?: string; phone?: string; email?: string; website?: string });
   const photos = (raw.photos ?? []).filter((p) => isImage(p.path) && p.file_type !== "pdf")
-    .map((p) => ({ path: p.path, kind: p.kind, caption: p.caption, created_at: p.created_at, by: p.uploaded_by_name ?? null }));
+    // Paso 11.5: si la foto tiene marcas, al reporte va la versión marcada
+    .map((p) => ({ path: p.marked_path || p.path, kind: p.kind, caption: p.caption, created_at: p.created_at, by: p.uploaded_by_name ?? null, marked: Boolean(p.marked_path) }));
   const notes = (raw.events ?? []).filter((e) => e.kind === "note" && (e.message || e.detail)).map((e) => ({ id: e.id, text: (e.detail || e.message || "").trim(), by: e.actor_name, at: e.created_at }));
   const paths = [...photos.map((p) => p.path), ...(clean.issues ?? []).flatMap((i) => i.photos), ...(clean.review?.sign_path ? [clean.review.sign_path] : [])];
   const urls = paths.length ? await signJobFiles(jobId, paths) : {};
@@ -169,7 +170,8 @@ async function jpgOf(src: ReportSource, path: string, max = 1000) {
 // Fotos que entran: lo elegido, o por omisión las primeras (Antes / Después primero)
 export function defaultPhotoOrder(src: ReportSource) {
   const order = ["before", "after", "during", "serial"];
-  return [...src.photos].sort((a, b) => (order.indexOf(a.kind) + 9) % 9 - (order.indexOf(b.kind) + 9) % 9 || a.created_at.localeCompare(b.created_at));
+  // Las marcadas primero (muestran el problema), luego Antes / Después
+  return [...src.photos].sort((a, b) => Number(b.marked) - Number(a.marked) || (order.indexOf(a.kind) + 9) % 9 - (order.indexOf(b.kind) + 9) % 9 || a.created_at.localeCompare(b.created_at));
 }
 
 export async function buildServiceReportDoc(src: ReportSource, opts: SROptions, lang: DocLang): Promise<SRDoc> {

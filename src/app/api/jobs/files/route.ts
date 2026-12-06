@@ -63,11 +63,13 @@ export async function POST(request: NextRequest) {
   }
   if (b.action === "remove") {
     // Solo se borra del almacenamiento lo que ya no está en ningún registro (lo que la base ya dejó borrar, o una subida que no se guardó)
-    const [{ data: used }, { data: inChat }] = await Promise.all([
+    const [{ data: used }, { data: usedMarked }, { data: inChat }] = await Promise.all([
       db.from("job_photos").select("path").eq("job_id", job.id).in("path", paths.length ? paths : ["-"]),
+      // Paso 11.5: la versión marcada que sigue en uso tampoco se borra
+      db.from("job_photos").select("marked_path").eq("job_id", job.id).in("marked_path", paths.length ? paths : ["-"]),
       db.from("job_messages").select("photo_path").eq("job_id", job.id).in("photo_path", paths.length ? paths : ["-"]),
     ]);
-    const keep = new Set([...(used ?? []).map((x) => x.path as string), ...(inChat ?? []).map((x) => x.photo_path as string)]);
+    const keep = new Set([...(used ?? []).map((x) => x.path as string), ...(usedMarked ?? []).map((x) => x.marked_path as string), ...(inChat ?? []).map((x) => x.photo_path as string)]);
     const gone = paths.filter((p) => !keep.has(p));
     if (gone.length) await store.remove(gone);
     return NextResponse.json({ removed: gone.length });

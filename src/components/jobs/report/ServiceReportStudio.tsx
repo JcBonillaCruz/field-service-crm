@@ -341,6 +341,7 @@ export default function ServiceReportStudio({ jobId, onClose, mode = "view", ini
                   <button key={p.path} type="button" onClick={() => togglePhoto(p.path)} aria-pressed={on}
                     className={`relative aspect-square overflow-hidden rounded-lg bg-slate-100 transition-all ${on ? "ring-2 ring-[#0f766e]" : "opacity-60 hover:opacity-100"}`}>
                     {url && <img src={url} alt="" className="h-full w-full object-cover" />}
+                    {p.marked && <span className="absolute bottom-1 left-1 rounded-full bg-white/95 px-1.5 py-px text-[10px] font-semibold text-[#ef4444] shadow-sm">{t("markedTag")}</span>}
                     <span className={`absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full border-2 border-white shadow ${on ? "bg-[#0f766e] text-white" : "bg-white/80"}`}>
                       {on && <Icon d={I.check} className="h-3 w-3" />}</span>
                   </button>

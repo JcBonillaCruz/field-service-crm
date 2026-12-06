@@ -9,7 +9,9 @@ import { compressPhoto, fileId, kb, uploadReason } from "@/lib/photo-compress";
 import { removeJobFiles, signJobFiles, uploadJobFile } from "@/lib/job-storage";
 import { Listbox, ListboxButton, ListboxOption, ListboxOptions } from "@headlessui/react";
 import { Check, Chevron, optionClass, panelClass } from "@/components/ui/SearchSelect";
-import { CameraArt, GalleryArt, PdfArt, ReportArt } from "@/components/jobs/FileArt";
+import { CameraArt, GalleryArt, MarkupArt, PdfArt, ReportArt } from "@/components/jobs/FileArt";
+import PhotoMarkup from "@/components/jobs/PhotoMarkup";
+import type { Mark } from "@/lib/photo-marks";
 
 // Selector que SIEMPRE muestra el texto completo (en el teléfono los nombres de fase no se cortan)
 function Pick({ label, value, options, onChange }: { label: string; value: string; options: { value: string; label: string }[]; onChange: (v: string) => void }) {
@@ -42,7 +44,8 @@ function Pick({ label, value, options, onChange }: { label: string; value: strin
 //  · Borrar: el autor lo suyo, el dueño cualquiera, manager/oficina solo escribiendo el motivo (queda en el historial).
 // =====================================================================
 type Phase = { id: string; name: string; status: string };
-type FileRow = { id: string; path: string; kind: string; caption: string | null; phase_id: string | null; file_type: "image" | "pdf"; file_name: string | null; bytes: number | null; uploaded_by: string | null; uploaded_by_name: string | null; created_at: string };
+type FileRow = { id: string; path: string; kind: string; caption: string | null; phase_id: string | null; file_type: "image" | "pdf"; file_name: string | null; bytes: number | null; uploaded_by: string | null; uploaded_by_name: string | null; created_at: string;
+  marked_path?: string | null; marks?: unknown; marked_at?: string | null; marked_by_name?: string | null };
 type Report = { id: string; phase_id: string | null; body: string; author_id: string | null; author_name: string | null; created_at: string; updated_at: string | null };
 type Comment = { id: string; target_type: "file" | "report"; target_id: string; body: string; author_id: string | null; author_name: string | null; created_at: string };
 type Data = { me: string; role: string | null; company_id: string; phases: Phase[]; files: FileRow[]; reports: Report[]; comments: Comment[] };
@@ -94,6 +97,10 @@ export default function JobFiles({ jobId, variant = "office", readOnly = false, 
   const [note, setNote] = useState<string | null>(null); // nota de la foto abierta (null = no se está editando)
   // Paso 5.9a: menú de clic derecho sobre una foto o archivo (Open / Edit note / Select / Delete)
   const [menu, setMenu] = useState<{ x: number; y: number; f: FileRow } | null>(null);
+  // Paso 11.5: marcar el problema en una foto (la original no se toca)
+  const [marking, setMarking] = useState<FileRow | null>(null);
+  const [markBusy, setMarkBusy] = useState(false);
+  const [showOrig, setShowOrig] = useState(false);
   const camRef = useRef<HTMLInputElement>(null);
   const upRef = useRef<HTMLInputElement>(null);
   const pdfRef = useRef<HTMLInputElement>(null);
@@ -111,7 +118,7 @@ export default function JobFiles({ jobId, variant = "office", readOnly = false, 
     if (error || !data) { setOff(true); return; }
     const x = data as Data;
     setOff(false); setD(x);
-    const need = x.files.map((f) => f.path).filter((p) => !signed.current.has(p));
+    const need = x.files.flatMap((f) => [f.path, ...(f.marked_path ? [f.marked_path] : [])]).filter((p) => !signed.current.has(p));
     if (need.length) {
       need.forEach((p) => signed.current.add(p));
       const m = await signJobFiles(jobId, need);
@@ -221,7 +228,8 @@ export default function JobFiles({ jobId, variant = "office", readOnly = false, 
     if (t.type === "file") {
       const { data: path, error } = await sb.rpc("job_file_delete", { p_id: t.id, p_reason: why || null });
       if (error) return say(jobErr(error), true);
-      if (path) await removeJobFiles(jobId, [path as string]);
+      const mk = d?.files.find((f) => f.id === t.id)?.marked_path;
+      await removeJobFiles(jobId, [...(path ? [path as string] : []), ...(mk ? [mk] : [])]);
       setView(null);
     } else {
       const { error } = await sb.rpc("job_report_delete", { p_id: t.id, p_reason: why || null });
@@ -249,15 +257,17 @@ export default function JobFiles({ jobId, variant = "office", readOnly = false, 
     if (bulkNeedsReason && !why) return say(tf("whyDeleteMany"), true);
     if (!(await confirmDelete({ title: tf("delManyQ", { count: picked.length }), message: tf("delManyBody") }))) return;
     setBulkBusy(true);
-    const sb = createClient(); const paths: string[] = []; let failed = "";
+    const sb = createClient(); const paths: string[] = []; let failed = "", done = 0;
     for (const f of picked) {
       const { data: path, error } = await sb.rpc("job_file_delete", { p_id: f.id, p_reason: why || null });
       if (error) { failed = jobErr(error); continue; }
+      done++;
       if (path) paths.push(path as string);
+      if (f.marked_path) paths.push(f.marked_path);
     }
     await removeJobFiles(jobId, paths);
     setBulkBusy(false); stopSelect();
-    say(failed ? tf("deletedSome", { n: paths.length, err: failed }) : tf("deletedN", { n: paths.length }), Boolean(failed));
+    say(failed ? tf("deletedSome", { n: done, err: failed }) : tf("deletedN", { n: done }), Boolean(failed));
     load();
   }
   async function editFiles(ids: string[], change: { kind?: string; caption?: string }) {
@@ -278,6 +288,33 @@ export default function JobFiles({ jobId, variant = "office", readOnly = false, 
     const ok = await editFiles([view.id], { caption: note });
     if (ok) { setView({ ...view, caption: note.trim() || null }); setNote(null); say(tf("noteSaved")); load(); }
   }
+
+  // ---------- Marcar el problema (Paso 11.5) ----------
+  const canMark = (f: FileRow) => !readOnly && f.file_type === "image";
+  const openMark = (f: FileRow) => { setMenu(null); setDel(null); setNote(null); setMarking(f); };
+  async function saveMarks(f: FileRow, out: { blob: Blob; ext: "webp" | "jpg"; mime: string; marks: Mark[] }) {
+    if (!d) return;
+    setMarkBusy(true);
+    try {
+      const up = await uploadJobFile({ companyId: d.company_id, jobId, body: out.blob, ext: out.ext, mime: out.mime });
+      if ("error" in up) return say(up.error, true);
+      const { data: old, error } = await createClient().rpc("job_file_mark", { p_id: f.id, p_path: up.path, p_marks: out.marks });
+      if (error) { await removeJobFiles(jobId, [up.path]); return say(/job_file_mark|does not exist|Could not find/i.test(error.message) ? tf("markSql") : jobErr(error), true); }
+      if (old) await removeJobFiles(jobId, [old as string]);
+      const m = await signJobFiles(jobId, [up.path]);
+      signed.current.add(up.path); setUrls((u) => ({ ...u, ...m }));
+      const nf: FileRow = { ...f, marked_path: up.path, marks: out.marks, marked_at: new Date().toISOString() };
+      setMarking(null); setShowOrig(false); setView(nf); say(tf("marked")); load();
+    } finally { setMarkBusy(false); }
+  }
+  async function unmark(f: FileRow) {
+    if (!f.marked_path) return;
+    const { data: old, error } = await createClient().rpc("job_file_mark", { p_id: f.id, p_path: null, p_marks: null });
+    if (error) return say(jobErr(error), true);
+    if (old) await removeJobFiles(jobId, [old as string]);
+    setShowOrig(false); setView({ ...f, marked_path: null, marks: null, marked_at: null }); say(tf("unmarked")); load();
+  }
+  const shown = (f: FileRow) => (f.marked_path && urls[f.marked_path] ? f.marked_path : f.path);
 
   if (off || !d) return null;
 
@@ -451,14 +488,17 @@ export default function JobFiles({ jobId, variant = "office", readOnly = false, 
                       </button>
                     )}
                     <button type="button" disabled={Boolean(sel) && !mine} aria-label={f.file_type === "pdf" ? f.file_name ?? "PDF" : kl(f.kind)}
-                      onClick={() => { if (sel) toggle(f.id); else { setView(f); setDel(null); setNote(null); } }} className="absolute inset-0 block h-full w-full text-left">
+                      onClick={() => { if (sel) toggle(f.id); else { setView(f); setDel(null); setNote(null); setShowOrig(false); } }} className="absolute inset-0 block h-full w-full text-left">
                     {f.file_type === "pdf" ? (
                       <span className="flex h-full w-full flex-col items-center justify-center gap-1 bg-[#fff7f2] px-2 text-[#e8713a]"><I d={DOC} className="h-8 w-8 transition-transform duration-150 group-hover:scale-110" />
                         <span className="line-clamp-2 break-all text-center text-[11px] font-medium text-slate-600">{f.file_name ?? "PDF"}</span></span>
-                    ) : urls[f.path] ? <img src={urls[f.path]} alt={f.caption ?? kl(f.kind)} loading="lazy" className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105" />
+                    ) : urls[f.path] ? <img src={urls[shown(f)]} alt={f.caption ?? kl(f.kind)} loading="lazy" className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105" />
                       : <span className="block h-full w-full animate-pulse bg-slate-200" />}
                     <span className="absolute inset-x-0 bottom-0 flex items-end justify-between bg-gradient-to-t from-black/60 to-transparent px-1.5 pb-1 pt-5 text-[10.5px] font-semibold text-white">
-                      <span>{kl(f.kind)}</span>{n > 0 && <span className="rounded-full bg-white/90 px-1.5 text-[10px] text-[#0f766e]">{n}</span>}
+                      <span className="flex items-center gap-1">{kl(f.kind)}{f.marked_path && (
+                        <span title={tf("markedTag")} className="flex h-4 w-4 items-center justify-center rounded-full bg-white/95 shadow-sm">
+                          <svg viewBox="0 0 16 16" className="h-2.5 w-2.5" fill="none" stroke="#ef4444" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M3 13 12.5 3.5M7 3.5h5.5V9" /></svg></span>)}</span>
+                      {n > 0 && <span className="rounded-full bg-white/90 px-1.5 text-[10px] text-[#0f766e]">{n}</span>}
                     </span>
                     </button>
                   </div>
@@ -474,11 +514,12 @@ export default function JobFiles({ jobId, variant = "office", readOnly = false, 
         const f = menu.f, mine = canDelete(f.uploaded_by);
         const item = "flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13.5px] font-medium text-[#0b1f3a] transition-colors duration-100 hover:bg-[#e9f7f4] hover:text-[#0f766e]";
         const left = Math.max(8, Math.min(menu.x, (typeof window === "undefined" ? 9999 : window.innerWidth) - 196));
-        const top = Math.max(8, Math.min(menu.y, (typeof window === "undefined" ? 9999 : window.innerHeight) - (mine ? 176 : 56)));
+        const top = Math.max(8, Math.min(menu.y, (typeof window === "undefined" ? 9999 : window.innerHeight) - (mine ? 176 : 56) - (canMark(f) ? 40 : 0)));
         return (
           <div className="fixed inset-0 z-[97]" onClick={() => setMenu(null)} onContextMenu={(e) => { e.preventDefault(); setMenu(null); }}>
             <div role="menu" style={{ left, top }} onClick={(e) => e.stopPropagation()} className="absolute w-[11.5rem] rounded-xl border border-[#cfe9e3] bg-white p-1 shadow-[0_12px_28px_rgba(15,40,60,0.18)]">
-              <button type="button" role="menuitem" className={item} onClick={() => { setMenu(null); setView(f); setDel(null); setNote(null); }}><I d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12s-3.5 6.5-9.5 6.5S2.5 12 2.5 12zM12 14.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z" className="h-4 w-4" />{tc("open")}</button>
+              <button type="button" role="menuitem" className={item} onClick={() => { setMenu(null); setView(f); setDel(null); setNote(null); setShowOrig(false); }}><I d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12s-3.5 6.5-9.5 6.5S2.5 12 2.5 12zM12 14.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z" className="h-4 w-4" />{tc("open")}</button>
+              {canMark(f) && <button type="button" role="menuitem" className={item} onClick={() => openMark(f)}><I d="M5 19 19 5M10 5h9v9" className="h-4 w-4" />{f.marked_path ? tf("changeMarks") : tf("mark")}</button>}
               {mine && <button type="button" role="menuitem" className={item} onClick={() => { setMenu(null); setDel(null); setView(f); setNote(f.caption ?? ""); }}><I d={PEN} className="h-4 w-4" />{f.caption ? tf("editNote") : tf("addNote")}</button>}
               {mine && <button type="button" role="menuitem" className={item} onClick={() => { setMenu(null); toggle(f.id); }}><I d="M4 12.5 9 17.5 20 6.5" className="h-4 w-4" />{sel?.has(f.id) ? tf("unselect") : tf("select")}</button>}
               {mine && <button type="button" role="menuitem" className={`${item} !text-[#be123c] hover:!bg-[#fff1f2] hover:!text-[#be123c]`} onClick={() => { setMenu(null); quickDelete(f); }}><I d={TRASH} className="h-4 w-4" />{tc("delete")}</button>}
@@ -502,7 +543,7 @@ export default function JobFiles({ jobId, variant = "office", readOnly = false, 
               <a href={urls[view.path]} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="flex flex-col items-center gap-3 rounded-2xl bg-white px-8 py-10 text-[#0b1f3a] transition-transform duration-150 hover:-translate-y-0.5">
                 <I d={DOC} className="h-14 w-14 text-[#e8713a]" /><span className="max-w-[16rem] break-all text-center text-[14px] font-semibold">{view.file_name ?? "PDF"}</span>
                 <span className="rounded-lg bg-[#0f766e] px-4 py-2 text-[13.5px] font-semibold text-white">{tf("openPdf")}</span></a>
-            ) : urls[view.path] ? <img src={urls[view.path]} alt={view.caption ?? tf("short.other")} onClick={(e) => e.stopPropagation()} className="max-h-full max-w-full rounded-xl object-contain" /> : null}
+            ) : urls[view.path] ? <img src={urls[showOrig ? view.path : shown(view)]} alt={view.caption ?? tf("short.other")} onClick={(e) => e.stopPropagation()} className="max-h-full max-w-full rounded-xl object-contain" /> : null}
           </div>
           <div onClick={(e) => e.stopPropagation()} className="max-h-[48vh] shrink-0 overflow-y-auto rounded-t-2xl bg-white p-4 pb-[max(1rem,env(safe-area-inset-bottom))] lg:max-h-none lg:w-[22rem] lg:rounded-none">
             <div className="flex items-start justify-between gap-3">
@@ -513,6 +554,26 @@ export default function JobFiles({ jobId, variant = "office", readOnly = false, 
               <button type="button" onClick={() => setView(null)} aria-label={tc("close")} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-slate-500 transition-all duration-200 hover:rotate-90 hover:bg-red-50 hover:text-red-600">
                 <svg viewBox="0 0 20 20" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M5 5l10 10M15 5 5 15" /></svg></button>
             </div>
+            {view.file_type === "image" && view.marked_path && (
+              <div className="mt-3 inline-flex rounded-lg bg-slate-100 p-0.5 text-[12.5px] font-semibold" role="group" aria-label={tf("markedTag")}>
+                {[{ k: false, l: tf("markedTag") }, { k: true, l: tf("original") }].map((o) => (
+                  <button key={o.l} type="button" onClick={() => setShowOrig(o.k)} aria-pressed={showOrig === o.k}
+                    className={`rounded-md px-3 py-1 transition-colors ${showOrig === o.k ? "bg-white text-[#0f766e] shadow-sm" : "text-slate-500 hover:text-[#0f766e]"}`}>{o.l}</button>
+                ))}
+              </div>
+            )}
+            {canMark(view) && note === null && (
+              <div className="mt-3 flex items-center gap-3 rounded-xl border border-slate-200 bg-[#fbfdfc] px-3 py-2.5">
+                <MarkupArt size={40} className="shrink-0" />
+                <div className="min-w-0 flex-1">
+                  <p className="text-[13.5px] font-semibold text-[#0b1f3a]">{tf("markTitle")}</p>
+                  <p className="text-[12px] text-slate-500">{view.marked_path ? tf("markedBy", { who: view.marked_by_name ?? tf("member"), when: view.marked_at ? when(view.marked_at) : "" }) : tf("markHint")}</p>
+                  {view.marked_path && <button type="button" onClick={() => unmark(view)} className="mt-0.5 text-[12px] font-semibold text-slate-400 transition-colors hover:text-[#be123c]">{tf("removeMarks")}</button>}
+                </div>
+                <button type="button" onClick={() => openMark(view)} className="shrink-0 whitespace-nowrap rounded-lg bg-[#0f766e] px-3 py-1.5 text-[13px] font-semibold text-white transition-all duration-150 hover:bg-[#0c5f59] active:scale-95">
+                  {view.marked_path ? tf("changeMarksShort") : tf("mark")}</button>
+              </div>
+            )}
             {note === null ? (
               <>
                 {view.caption && <p className="mt-2 text-[14px] text-slate-700">{view.caption}</p>}
@@ -543,6 +604,11 @@ export default function JobFiles({ jobId, variant = "office", readOnly = false, 
             {commentBox("file", view.id)}
           </div>
         </div>
+      )}
+
+      {marking && urls[marking.path] && (
+        <PhotoMarkup url={urls[marking.path]} initial={marking.marks} busy={markBusy}
+          onClose={() => setMarking(null)} onSave={(out) => saveMarks(marking, out)} />
       )}
     </section>
   );
