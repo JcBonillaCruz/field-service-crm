@@ -1,5 +1,7 @@
 "use client";
 
+import { useScrollLock } from "@/lib/use-scroll-lock";
+
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -167,6 +169,7 @@ export default function LeadPanel({ lead, onClose, onChanged, alert, more = 0, o
   const [photos, setPhotos] = useState<string[]>([]);
   const [discard, setDiscard] = useState<{ reason: string; message: string; send: boolean } | null>(null);
   const sb = useMemo(() => createClient(), []);
+  useScrollLock(true);
   const addr = leadAddress(lead);
   const open = lead.status === "new" || lead.status === "contacted";
 
@@ -222,8 +225,9 @@ export default function LeadPanel({ lead, onClose, onChanged, alert, more = 0, o
   const pri = "flex h-10 items-center justify-center gap-2 rounded-xl px-3 text-[14px] font-semibold transition-colors disabled:opacity-60";
 
   return (
-    <div className="fixed inset-0 z-[96] flex items-end justify-center bg-slate-900/40 sm:items-center sm:p-6" onMouseDown={(e) => { if (e.target === e.currentTarget && !alert) onClose(); }}>
-      <div role="dialog" aria-modal className="flex max-h-[94vh] w-full max-w-[480px] flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl animate-[bp-pop-in_0.2s_ease-out] sm:rounded-3xl">
+    // Paso 10.5o: ventana flotante en el centro también en el celular (ya no sube desde abajo); lo de atrás no se mueve
+    <div className="fixed inset-0 z-[96] flex items-center justify-center overscroll-contain bg-[#0b1f3a]/70 p-4 sm:p-6" onMouseDown={(e) => { if (e.target === e.currentTarget && !alert) onClose(); }}>
+      <div role="dialog" aria-modal className="flex max-h-[calc(100dvh-2rem)] w-full max-w-[480px] flex-col overflow-hidden rounded-[22px] bg-white shadow-[0_30px_80px_rgba(0,0,0,0.35)] animate-[bpPop_.16s_ease-out]">
         <div className={`flex items-start gap-3 px-5 pb-3 pt-5 `}>
           <LeadArt size={40} />
           <div className="min-w-0 flex-1">

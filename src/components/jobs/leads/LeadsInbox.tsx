@@ -21,7 +21,9 @@ export default function LeadsInbox({ companyId, initial, openId, canSetup }: { c
   const ago = useAgo();
   const requested = useRequested();
   const [rows, setRows] = useState<Lead[]>(initial);
-  const [tab, setTab] = useState<Tab>(() => (initial.some((l) => l.status === "new") ? "new" : initial.some((l) => l.status === "contacted") ? "contacted" : "all"));
+  // Paso 10.5o: si llegas desde el aviso (?lead=…), se abre la pestaña de ese lead
+  const [tab, setTab] = useState<Tab>(() => { const o = initial.find((l) => l.id === openId); return o ? (o.status as Tab) : initial.some((l) => l.status === "new") ? "new" : initial.some((l) => l.status === "contacted") ? "contacted" : "all"; });
+  const [hl, setHl] = useState<string | null>(openId ?? null); // el lead que late en ámbar
   const [q, setQ] = useState("");
   const [open, setOpen] = useState<Lead | null>(() => initial.find((l) => l.id === openId) ?? null);
 
@@ -45,8 +47,10 @@ export default function LeadsInbox({ companyId, initial, openId, canSetup }: { c
     return rows.filter((r) => (tab === "all" || r.status === tab) &&
       words.every((w) => [r.name, r.phone, r.email, r.service, r.form_name, r.zip, leadAddress(r)].join(" ").toLowerCase().includes(w)));
   }, [rows, tab, q]);
-  const pick = (l: Lead) => { setOpen(l); router.replace(`/dashboard/jobs/leads?lead=${l.id}`, { scroll: false }); };
-  const closePanel = () => { setOpen(null); router.replace("/dashboard/jobs/leads", { scroll: false }); };
+  const pick = (l: Lead) => { setHl(l.id); setOpen(l); router.replace(`/dashboard/jobs/leads?lead=${l.id}`, { scroll: false }); };
+  // Al cerrar la ventana, el renglón sigue latiendo unos segundos para que se vea cuál era
+  const closePanel = () => { setOpen(null); router.replace("/dashboard/jobs/leads", { scroll: false }); setTimeout(() => setHl(null), 4000); };
+  useEffect(() => { if (openId) document.getElementById(`lead-${openId}`)?.scrollIntoView({ block: "center" }); }, [openId]);
 
   return (
     <div className="px-4 pb-24 pt-5 lg:px-8 lg:pb-10 lg:pt-7">
@@ -87,7 +91,7 @@ export default function LeadsInbox({ companyId, initial, openId, canSetup }: { c
       ) : (
         <div className="mt-4 overflow-hidden rounded-2xl border border-slate-200 bg-white">
           {list.map((l) => (
-            <button key={l.id} type="button" onClick={() => pick(l)}
+            <button key={l.id} id={`lead-${l.id}`} type="button" onClick={() => pick(l)} style={hl === l.id ? { animation: "bp-lead-hl 1.1s ease-in-out infinite" } : undefined}
               className={`grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 border-b border-slate-100 px-4 py-3 text-left transition-colors last:border-b-0 hover:bg-[#f6fbfa] lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1.2fr)_minmax(0,1.3fr)_auto_auto] ${l.status === "new" ? "border-l-[3px] border-l-[#0f766e]" : "border-l-[3px] border-l-transparent"}`}>
               <span className="min-w-0">
                 <span className="block truncate text-[14.5px] font-semibold text-[#0b1f3a]">{l.name}</span>

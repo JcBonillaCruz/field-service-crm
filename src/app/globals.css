@@ -57,6 +57,8 @@
 @keyframes bp-progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @keyframes bp-bar-in { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @keyframes bp-shimmer { 0% { transform: translateX(-120%); } 55%, 100% { transform: translateX(260%); } }
+/* Paso 10.5o: el lead que tocaste/abriste late en ámbar para ubicarlo */
+@keyframes bp-lead-hl { 0%, 100% { background-color: #fff7e6; box-shadow: inset 4px 0 0 #f59e0b; } 50% { background-color: #ffe8b8; box-shadow: inset 4px 0 0 #d97706; } }
 @keyframes bp-pop-in { 0% { opacity: 0; transform: translateY(8px) scale(.96); } 100% { opacity: 1; transform: none; } }
 @keyframes bp-scanmove { 0% { top: 0; } 50% { top: calc(100% - 2px); } 100% { top: 0; } } /* Paso 11.4: línea del escáner */
 @keyframes bp-scanline { 0%, 100% { transform: translateY(-9px); } 50% { transform: translateY(9px); } }

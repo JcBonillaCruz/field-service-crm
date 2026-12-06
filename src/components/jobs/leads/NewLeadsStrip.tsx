@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { createClient } from "@/lib/supabase/client";
 import { LEAD_SELECT, Lead } from "@/lib/booking";
-import LeadPanel, { LeadArt, SourceBadge, useAgo, useRequested } from "@/components/jobs/leads/LeadKit";
+import { LeadArt, SourceBadge, useAgo, useRequested } from "@/components/jobs/leads/LeadKit";
 
 // Paso 9.3 · Tarjeta "Nuevos leads" en el Inicio y en el Dashboard de Jobs: origen, servicio, fecha pedida y tiempo sin atender
 // Paso 10i: compact = tarjeta pequeña con lista vertical (va en una fila de 3 junto a Confirmaciones y Fuera hoy)
@@ -14,7 +15,7 @@ export default function NewLeadsStrip({ companyId, className = "", compact = fal
   const ago = useAgo();
   const requested = useRequested();
   const [rows, setRows] = useState<Lead[] | null>(null);
-  const [open, setOpen] = useState<Lead | null>(null);
+  const router = useRouter(); // Paso 10.5o: tocar un lead lleva a la pantalla de Leads con ese lead abierto y marcado
   useEffect(() => {
     let live = true;
     const sb = createClient();
@@ -29,7 +30,7 @@ export default function NewLeadsStrip({ companyId, className = "", compact = fal
   const all = rows ?? [];
   const fresh = all.filter((r) => r.status === "new");
   const show = [...fresh, ...all.filter((r) => r.status !== "new")].slice(0, compact ? 3 : 4);
-  const panel = open && <LeadPanel lead={open} onClose={() => setOpen(null)} onChanged={(l) => setRows((r) => (r ?? []).map((x) => (x.id === l.id ? l : x)).filter((x) => x.status === "new" || x.status === "contacted"))} />;
+  const panel = null;
   if (compact) return (
     <section aria-label={t("title")} className={`flex flex-col rounded-2xl border border-slate-200 bg-white p-3.5 ${className}`}>
       <div className="flex items-center justify-between gap-2">
@@ -44,7 +45,7 @@ export default function NewLeadsStrip({ companyId, className = "", compact = fal
       ) : (
         <div className="mt-2.5 flex flex-col gap-1.5">
           {show.map((l) => (
-            <button key={l.id} type="button" onClick={() => setOpen(l)}
+            <button key={l.id} type="button" onClick={() => router.push(`/dashboard/jobs/leads?lead=${l.id}`)}
               className={`flex min-w-0 items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-slate-100 ${l.status === "new" ? "bg-[#f0faf7]" : "bg-slate-50"}`}>
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-1.5"><span className="truncate text-[13.5px] font-semibold text-[#0b1f3a]">{l.name}</span><SourceBadge source={l.source} /></span>
@@ -70,7 +71,7 @@ export default function NewLeadsStrip({ companyId, className = "", compact = fal
       </div>
       <div className="mt-3 grid gap-2 md:grid-cols-2">
         {show.map((l) => (
-          <button key={l.id} type="button" onClick={() => setOpen(l)}
+          <button key={l.id} type="button" onClick={() => router.push(`/dashboard/jobs/leads?lead=${l.id}`)}
             className={`flex min-w-0 items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition-all hover:-translate-y-0.5 hover:shadow-sm ${l.status === "new" ? "border-[#bfe7de] bg-[#f6fbfa]" : "border-slate-200 bg-white"}`}>
             <span className="min-w-0 flex-1">
               <span className="flex items-center gap-2"><span className="truncate text-[14.5px] font-semibold text-[#0b1f3a]">{l.name}</span><SourceBadge source={l.source} /></span>
