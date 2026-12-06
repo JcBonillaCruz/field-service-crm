@@ -41,6 +41,8 @@ export const SETTINGS_GROUPS: SetGroup[] = [
   { key: "account", items: [
     { key: "account", href: `${S}/account`, icon: ic.user },
     { key: "ai", href: `${S}/ai`, icon: ic.ai }, // Paso 8: conector MCP (Claude, ChatGPT)
+    // Paso 10.4b: tu plan de BrightPro, facturas y tarjetas (apartado propio)
+    { key: "billing", href: "/dashboard/billing", icon: ic.invoice, roles: BOSS, out: true },
   ] },
   { key: "org", items: [
     { key: "branding", href: `${S}/branding`, icon: ic.org, roles: MANAGE },

@@ -1,5 +1,6 @@
 "use client";
 
+import { lockScroll } from "@/lib/use-scroll-lock";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { PdfDoc, buildReportPdf } from "@/lib/report-pdf";
 
@@ -30,8 +31,8 @@ export default function PdfViewer({ doc, onClose }: { doc: PdfDoc; onClose: () =
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
     document.addEventListener("keydown", onKey);
-    document.body.style.overflow = "hidden";
-    return () => { document.removeEventListener("keydown", onKey); document.body.style.overflow = ""; };
+    const unlock = lockScroll();
+    return () => { document.removeEventListener("keydown", onKey); unlock(); };
   }, [onClose]);
 
   const download = () => {

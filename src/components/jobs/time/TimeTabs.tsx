@@ -5,6 +5,7 @@ import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import Illustrated from "@/components/jobs/time/TabArt";
+import FloatModal, { FloatClose } from "@/components/ui/FloatModal";
 
 // =====================================================================
 // Paso 10h/10i · Reportes: interfaz de pestañas (tab panel).
@@ -34,6 +35,7 @@ export default function TimeTabs({ tab: raw, canManage = true, canPay, canMoney 
   const router = useRouter();
   const [busy, start] = useTransition();
   const [want, setWant] = useState<Tab | null>(null);
+  const [menu, setMenu] = useState(false);
   useEffect(() => setWant(null), [raw]);
   if (!canManage) return null;
   // La pestaña que tocas se marca al instante; la pantalla llega enseguida (ya estaba precargada)
@@ -49,8 +51,37 @@ export default function TimeTabs({ tab: raw, canManage = true, canPay, canMoney 
   // Solo la pestaña elegida se dibuja como pestaña (azul grisáceo fuerte); las demás son su ícono a color y su nombre.
   // Alineadas a la izquierda, después del menú lateral (a todo lo ancho).
   // prefetch: la pantalla de cada pestaña se carga por adelantado, así el cambio es inmediato.
+  const desc: Record<Tab, string> = { overview: t("d.overview"), payments: t("d.payments"), pnl: t("d.pnl"), team: t("d.team"), parts: t("d.parts"), hours: t("d.hours"), pay: t("d.pay"), mine: t("d.mine") };
   return (
-    <div className="relative bg-white pt-2.5" data-noswipe>
+    <>
+    {/* Paso 10.4b · Celular: un botón grande con el reporte actual que abre una ventana flotante con todos los reportes */}
+    <div className="bg-white px-4 pb-3 pt-3 md:hidden" data-noswipe>
+      <p className="mb-2 text-[12px] font-bold uppercase tracking-[0.06em] text-slate-500">{t("available", { n: tabs.length })}</p>
+      <button type="button" onClick={() => setMenu(true)} aria-haspopup="dialog"
+        className="flex w-full items-center gap-3 rounded-2xl border border-[#d7e2df] bg-white px-3.5 py-2.5 text-left shadow-[0_4px_14px_rgba(11,31,58,0.06)] active:scale-[0.99]">
+        <Illustrated k={tab} size={44} />
+        <span className="min-w-0 flex-1"><b className="block truncate text-[16px] text-[#0b1f3a]">{t(tab)}</b><span className="text-[12.5px] text-slate-500">{t("tapOther")}</span></span>
+        {busy ? <span className="h-5 w-5 animate-spin rounded-full border-2 border-[#14a39a]/30 border-t-[#14a39a]" />
+          : <svg viewBox="0 0 24 24" className="h-5 w-5 text-[#0f766e]" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>}
+      </button>
+      <FloatModal open={menu} onClose={() => setMenu(false)} label={t("pick")} width={420}>
+        <div className="flex items-center justify-between px-4 pb-2 pt-4"><b className="text-[16px] text-[#0b1f3a]">{t("pick")}</b><FloatClose onClick={() => setMenu(false)} label={t("close")} /></div>
+        <div className="grid grid-cols-2 gap-2.5 overflow-y-auto px-4 pb-4">
+          {tabs.map((k) => {
+            const on = tab === k;
+            return (
+              <Link key={k} prefetch href={TAB_HREF[k]} onClick={(e) => { setMenu(false); go(e, k); }}
+                className={`rounded-2xl p-3 text-left transition-colors ${on ? "border-2 border-[#14a39a] bg-[#f3fbf8]" : "border border-slate-200 bg-white active:bg-slate-50"}`}>
+                <Illustrated k={k} size={46} />
+                <b className="mt-1.5 block text-[13.5px] leading-tight text-[#0b1f3a]">{t(k)}</b>
+                <span className="mt-0.5 block text-[11.5px] leading-snug text-slate-500">{desc[k]}</span>
+              </Link>
+            );
+          })}
+        </div>
+      </FloatModal>
+    </div>
+    <div className="relative hidden bg-white pt-2.5 md:block" data-noswipe>
       <span className="absolute inset-x-0 bottom-0 h-px bg-slate-200" />
       {busy && <span className="absolute inset-x-0 bottom-0 z-20 h-0.5 origin-left animate-[bp-load_1.2s_ease-in-out_infinite] bg-[#14a39a]" />}
       <nav role="tablist" aria-label={t("aria")} data-tour="report-tabs" className="relative flex items-end gap-1 overflow-x-auto px-3 [scrollbar-width:none] lg:px-6">
@@ -68,5 +99,6 @@ export default function TimeTabs({ tab: raw, canManage = true, canPay, canMoney 
         })}
       </nav>
     </div>
+    </>
   );
 }

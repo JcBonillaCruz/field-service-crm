@@ -157,3 +157,35 @@ export function AccountActions({ id, industry, language, founder, suspended, not
     </div>
   );
 }
+
+// ---------- Paso 10.4b · Promoción de esta empresa: usuarios de regalo, precio especial y nota ----------
+export function PromoActions({ id, giftUsers, customMonthly, promoNote, included, extraUsers, seats, auto }: {
+  id: string; giftUsers: number; customMonthly: number | null; promoNote: string | null; included: number; extraUsers: number; seats: number;
+  auto: { on: boolean; plan: string | null; last4: string | null; next: string | null; cancelAtEnd: boolean; failed: boolean } | null;
+}) {
+  const t = useTranslations("admin");
+  const { busy, send, note } = useSend(id);
+  const [gift, setGift] = useState(String(giftUsers));
+  const [price, setPrice] = useState(customMonthly == null ? "" : String(customMonthly));
+  const [txt, setTxt] = useState(promoNote ?? "");
+  const limit = included + extraUsers + (Number(gift) || 0);
+  return (
+    <div className="space-y-4">
+      <div className="rounded-xl bg-slate-50 px-3.5 py-3 text-[13.5px]">
+        <p><b>{t("x.seatsUsed", { n: seats, max: limit })}</b> · {t("x.seatsBreak", { inc: included, extra: extraUsers, gift: Number(gift) || 0 })}</p>
+        <p className="mt-1 text-slate-600">{auto ? (auto.failed ? t("x.autoFailed") : auto.cancelAtEnd ? t("x.autoEnds") : t("x.autoOnPlan", { plan: auto.plan ? t(`plan.${auto.plan}`) : "—", card: auto.last4 ? `•••• ${auto.last4}` : "—" })) : t("x.autoNone")}</p>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="text-[13px] text-slate-600">{t("x.giftUsers")}
+          <input className={input} inputMode="numeric" value={gift} onChange={(e) => setGift(e.target.value.replace(/\D/g, ""))} /></label>
+        <label className="text-[13px] text-slate-600">{t("x.customMonthly")}
+          <input className={input} inputMode="decimal" placeholder={t("x.normalPrice")} value={price} onChange={(e) => setPrice(e.target.value.replace(/[^\d.]/g, ""))} /></label>
+      </div>
+      <label className="block text-[13px] text-slate-600">{t("x.promoNote")}
+        <input className={input} value={txt} onChange={(e) => setTxt(e.target.value)} placeholder={t("x.promoNotePh")} maxLength={200} /></label>
+      <p className="text-[12.5px] text-slate-500">{t("x.promoHint")}</p>
+      <button type="button" disabled={busy} onClick={() => send({ action: "promo", gift_users: Number(gift) || 0, custom_monthly: price === "" ? null : Number(price), promo_note: txt })} className={primary}>{t("save")}</button>
+      {note}
+    </div>
+  );
+}

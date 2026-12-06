@@ -1,5 +1,6 @@
 "use client";
 
+import { lockScroll } from "@/lib/use-scroll-lock";
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 
@@ -35,8 +36,8 @@ function PdfViewer({ bytes, fileName, onClose }: { bytes: Uint8Array; fileName: 
     setMobile(window.matchMedia("(max-width: 767px), (pointer: coarse)").matches);
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
     window.addEventListener("keydown", esc);
-    document.body.style.overflow = "hidden";
-    return () => { window.removeEventListener("keydown", esc); document.body.style.overflow = ""; setTimeout(() => URL.revokeObjectURL(u), 1000); };
+    const unlock = lockScroll();
+    return () => { window.removeEventListener("keydown", esc); unlock(); setTimeout(() => URL.revokeObjectURL(u), 1000); };
   }, [bytes, onClose]);
 
   const download = () => { const a = document.createElement("a"); a.href = url; a.download = fileName; document.body.appendChild(a); a.click(); a.remove(); };

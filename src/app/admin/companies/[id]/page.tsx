@@ -7,7 +7,7 @@ import { AdminCompany, MODULE_ICON, accessOfRow, ago, lastSeen, moduleOf } from 
 import { lastDay, usd0 } from "@/lib/billing";
 import { StateBadge } from "@/components/admin/AdminCompanies";
 import RemindLinks from "@/components/admin/RemindLinks";
-import { AccessActions, AccountActions, ContactActions } from "@/components/admin/CompanyActions";
+import { AccessActions, AccountActions, ContactActions, PromoActions } from "@/components/admin/CompanyActions";
 import { Card } from "@/components/admin/ui";
 import AdminIcon from "@/components/admin/AdminIcon";
 
@@ -27,6 +27,9 @@ export default async function AdminCompanyPage({ params }: { params: { id: strin
     db.from("platform_notices").select("id, title, via_app, via_email, created_at").eq("company_id", params.id).order("created_at", { ascending: false }).limit(5),
     platformSettings(db),
   ]);
+  // Paso 10.4b: promoción, extras y pago automático de esta empresa (si el SQL aún no corre, no se muestra)
+  const { data: promo, error: promoErr } = await db.from("company_billing").select("gift_users, custom_monthly, promo_note, extra_users, stripe_subscription_id, auto_renew, sub_status, sub_plan, card_last4, next_charge_at, cancel_at_period_end, last_charge_error").eq("company_id", params.id).maybeSingle();
+  const pr = promoErr ? null : (promo as { gift_users: number; custom_monthly: number | null; promo_note: string | null; extra_users: number; stripe_subscription_id: string | null; auto_renew: boolean; sub_status: string | null; sub_plan: string | null; card_last4: string | null; next_charge_at: string | null; cancel_at_period_end: boolean; last_charge_error: string | null } | null);
   const c = ((all ?? []) as AdminCompany[]).find((x) => x.id === params.id);
   if (!c) notFound();
   const a = accessOfRow(c);
@@ -64,6 +67,13 @@ export default async function AdminCompanyPage({ params }: { params: { id: strin
             </div>
           </Card>
 
+          {pr && (
+            <Card title={t("x.promoTitle")} icon="star">
+              <div className="p-5"><PromoActions id={c.id} giftUsers={pr.gift_users} customMonthly={pr.custom_monthly} promoNote={pr.promo_note} included={settings.included_users ?? 5} extraUsers={pr.extra_users}
+                seats={people.filter((u) => u.is_active).length}
+                auto={pr.stripe_subscription_id && !["canceled", "incomplete_expired", "incomplete"].includes(pr.sub_status || "") ? { on: pr.auto_renew, plan: pr.sub_plan, last4: pr.card_last4, next: pr.next_charge_at, cancelAtEnd: pr.cancel_at_period_end, failed: Boolean(pr.last_charge_error) || pr.sub_status === "past_due" } : null} /></div>
+            </Card>
+          )}
           <Card title={t("payments")} icon="receipt" action={<span className="text-[14px] font-semibold tabular-nums text-[#0f766e]">{usd0(Number(c.paid_total || 0))}</span>}>
             {((pays ?? []) as P[]).length === 0 ? <p className="px-5 py-6 text-[14px] text-slate-500">{t("noPayments")}</p> : (
               <ul className="divide-y divide-slate-100">

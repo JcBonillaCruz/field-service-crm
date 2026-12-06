@@ -12,7 +12,7 @@ export default async function PlanBanner({ access, canPay, phone, company, auto 
   if (failed && canPay) return (
     <div className="px-3 pt-3 sm:px-6"><div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[14.5px] text-red-800">
       <span className="min-w-0 flex-1">{t("cardFailed")}</span>
-      <a href="/dashboard?billing=card" className="whitespace-nowrap font-semibold underline underline-offset-2">{t("updateCard")}</a>
+      <a href="/dashboard/billing/methods" className="whitespace-nowrap font-semibold underline underline-offset-2">{t("updateCard")}</a>
     </div></div>
   );
   const locale = await getLocale();

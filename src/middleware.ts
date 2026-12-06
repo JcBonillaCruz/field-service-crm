@@ -30,6 +30,8 @@ export async function middleware(request: NextRequest) {
   headers.delete(KEY_HEADER);
 
   const path = request.nextUrl.pathname;
+  // Paso 10.4b: el layout del panel necesita saber la ruta (Facturación se abre aunque la cuenta esté bloqueada)
+  headers.set("x-bp-path", path);
   // Las rutas /api verifican la sesión ellas mismas: aquí solo se limpian los encabezados (sin llamar a Supabase)
   if (path.startsWith("/api/")) return NextResponse.next({ request: { headers } });
 

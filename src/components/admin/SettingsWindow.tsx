@@ -1,5 +1,6 @@
 "use client";
 
+import { lockScroll } from "@/lib/use-scroll-lock";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -32,8 +33,8 @@ export default function SettingsWindow({ initial, admins, env, onClose }: { init
   const allCap = s.scan_monthly_cap ?? 950;
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
-    window.addEventListener("keydown", k); document.body.style.overflow = "hidden";
-    return () => { window.removeEventListener("keydown", k); document.body.style.overflow = ""; };
+    window.addEventListener("keydown", k); const unlock = lockScroll();
+    return () => { window.removeEventListener("keydown", k); unlock(); };
   }, [onClose]);
 
   async function save() {
@@ -89,6 +90,22 @@ export default function SettingsWindow({ initial, admins, env, onClose }: { init
               <label className="block max-w-xs text-[12.5px] font-bold text-[#0b1f3a]">{t("trialDays")}
                 <input className={`${fld} mt-1.5`} inputMode="numeric" value={s.trial_days} onChange={(e) => setS({ ...s, trial_days: Number(e.target.value) || 0 })} />
               </label>
+              {/* Paso 10.4b: plan único con extras y oferta de fundador */}
+              <div className="grid gap-3 sm:grid-cols-3">
+                <label className="block text-[12.5px] font-bold text-[#0b1f3a]">{t("x.includedUsers")}
+                  <input className={`${fld} mt-1.5`} inputMode="numeric" value={s.included_users ?? 5} onChange={(e) => setS({ ...s, included_users: Number(e.target.value.replace(/\D/g, "")) || 1 })} /></label>
+                <label className="block text-[12.5px] font-bold text-[#0b1f3a]">{t("x.extraUserPrice")}
+                  <input className={`${fld} mt-1.5`} inputMode="decimal" value={s.extra_user_price ?? 5} onChange={(e) => setS({ ...s, extra_user_price: Number(e.target.value) || 0 })} /></label>
+                <label className="block text-[12.5px] font-bold text-[#0b1f3a]">{t("x.extraCompanyPrice")}
+                  <input className={`${fld} mt-1.5`} inputMode="decimal" value={s.extra_company_price ?? 15} onChange={(e) => setS({ ...s, extra_company_price: Number(e.target.value) || 0 })} /></label>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="block text-[12.5px] font-bold text-[#0b1f3a]">{t("x.founderPrice")}
+                  <input className={`${fld} mt-1.5`} inputMode="decimal" placeholder={t("x.founderOff")} value={s.founder_price ?? ""} onChange={(e) => setS({ ...s, founder_price: e.target.value === "" ? null : Number(e.target.value) || 0 })} /></label>
+                <label className="block text-[12.5px] font-bold text-[#0b1f3a]">{t("x.founderLimit")}
+                  <input className={`${fld} mt-1.5`} inputMode="numeric" value={s.founder_limit ?? 50} onChange={(e) => setS({ ...s, founder_limit: Number(e.target.value.replace(/\D/g, "")) || 0 })} /></label>
+              </div>
+              <p className="text-[12.5px] text-[#5b6675]">{t("x.founderHint")}</p>
               <p className="text-[12.5px] text-[#5b6675]">{t("x.lockHint")}</p>
             </>}
             {sec === "pay" && <>

@@ -1,5 +1,6 @@
 "use client";
 
+import { lockScroll } from "@/lib/use-scroll-lock";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { createClient } from "@/lib/supabase/client";
@@ -132,8 +133,8 @@ export default function ServiceReportStudio({ jobId, onClose, mode = "view", ini
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
     document.addEventListener("keydown", onKey);
-    document.body.style.overflow = "hidden";
-    return () => { document.removeEventListener("keydown", onKey); document.body.style.overflow = ""; printFrame.current?.remove(); };
+    const unlock = lockScroll();
+    return () => { document.removeEventListener("keydown", onKey); unlock(); printFrame.current?.remove(); };
   }, [onClose]);
 
   const set = (k: keyof SRShow, v: boolean) => setOpts((o) => ({ ...o, show: { ...o.show, [k]: v } }));

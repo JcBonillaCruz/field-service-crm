@@ -1,5 +1,6 @@
 "use client";
 
+import { lockScroll } from "@/lib/use-scroll-lock";
 import { createClient } from "@/lib/supabase/client";
 
 import { createContext, useContext, useEffect, useRef, useState } from "react";
@@ -535,8 +536,7 @@ export default function AppShell({
   useEffect(() => setMenuOpen(false), [pathname]);
 
   useEffect(() => {
-    document.body.style.overflow = menuOpen ? "hidden" : "";
-    return () => { document.body.style.overflow = ""; };
+    return menuOpen ? lockScroll() : undefined;
   }, [menuOpen]);
 
   return (

@@ -35,7 +35,7 @@ export async function POST(req: Request) {
     if (r?.failed) {
       const { data: owners } = await db.from("company_members").select("user_id").eq("company_id", r.failed).in("role", ["owner", "manager"]).eq("is_active", true);
       const ids = ((owners ?? []) as { user_id: string }[]).map((o) => o.user_id);
-      if (ids.length) await pushToUsers(r.failed, ids, { title: "BrightPro", body: "We couldn't charge your card for BrightPro. Tap to update it. · No pudimos cobrar tu tarjeta. Toca para cambiarla.", url: "/dashboard?billing=card", tag: `bp-card-${r.failed}` }).catch(() => 0);
+      if (ids.length) await pushToUsers(r.failed, ids, { title: "BrightPro", body: "We couldn't charge your card for BrightPro. Tap to update it. · No pudimos cobrar tu tarjeta. Toca para cambiarla.", url: "/dashboard/billing/methods", tag: `bp-card-${r.failed}` }).catch(() => 0);
     }
   } catch (e) {
     await db.from("stripe_events").delete().eq("id", ev.id);

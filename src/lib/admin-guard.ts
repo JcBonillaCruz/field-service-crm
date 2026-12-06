@@ -20,6 +20,8 @@ export type AdminEnv = "prod" | "beta";
 export function betaReady() { return Boolean(process.env.BETA_SUPABASE_URL && process.env.BETA_SUPABASE_SERVICE_ROLE_KEY); }
 // Esta copia del programa ¿es la beta? (beta.brightproapp.com)
 export function isBetaDeploy() { return /beta/i.test(process.env.NEXT_PUBLIC_APP_VERSION || ""); }
+// Paso 10.4b: viendo la base de la beta (botón Beta o beta.brightproapp.com) se muestran también las empresas de prueba
+export function showsTestCompanies(env: AdminEnv) { return env === "beta" || isBetaDeploy(); }
 export function adminEnv(): AdminEnv { return betaReady() && cookies().get(ENV_COOKIE)?.value === "beta" ? "beta" : "prod"; }
 function betaDb() {
   return createSb(process.env.BETA_SUPABASE_URL!, process.env.BETA_SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false, autoRefreshToken: false } });

@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getSession } from "@/lib/session";
+import { seatCheck, seatMessage } from "@/lib/seats";
 import { admin } from "@/lib/push";
 import { appOrigin, canManageTeam } from "@/lib/team";
 
@@ -24,6 +25,9 @@ export async function POST(request: NextRequest) {
   if (password.length < 8) return NextResponse.json({ error: "The temporary password needs at least 8 characters." }, { status: 400 });
   if (!["manager", "office", "technician"].includes(b.role ?? "")) return NextResponse.json({ error: "Choose a role." }, { status: 400 });
   if (b.role === "manager" && current.role !== "owner") return NextResponse.json({ error: "Only the owner can add managers." }, { status: 403 });
+  // Paso 10.4b: límite de usuarios del plan
+  const seats = await seatCheck(current.id);
+  if (!seats.ok) return NextResponse.json({ error: seatMessage(seats.limit, seats.price ?? 5), seats: true }, { status: 402 });
 
   const { data: created, error } = await db.auth.admin.createUser({
     email, password, email_confirm: true, user_metadata: { full_name: name, must_change_password: true },

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
-import { requireAdminPage } from "@/lib/admin-guard";
+import { requireAdminPage, showsTestCompanies } from "@/lib/admin-guard";
 import { platformSettings } from "@/lib/platform";
 import { AdminCompany, accessOfRow, ago, idleDays, live, lastSeen, moduleOf } from "@/lib/admin-data";
 import { PAID_PLANS, lastDay, perMonth, usd0 } from "@/lib/billing";
@@ -15,7 +15,7 @@ const ym = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(
 
 // Paso 6.27 · Overview: números del negocio, cobros por mes, estados, lo urgente y lo que pasa en vivo
 export default async function AdminHome() {
-  const { db } = await requireAdminPage();
+  const { db, env } = await requireAdminPage();
   const t = await getTranslations("admin");
   const locale = await getLocale();
   const now = new Date();
@@ -25,7 +25,7 @@ export default async function AdminHome() {
     platformSettings(db),
     db.from("billing_payments").select("id, company_id, amount, plan, method, paid_on, created_at").gte("paid_on", ym(from) + "-01").order("created_at", { ascending: false }),
   ]);
-  const rows = ((data ?? []) as AdminCompany[]).filter((c) => !c.is_demo);
+  const rows = ((data ?? []) as AdminCompany[]).filter((c) => showsTestCompanies(env) || !c.is_demo);
   const pays = (payData ?? []) as Pay[];
   const acc = rows.map((c) => ({ c, a: accessOfRow(c) }));
   const name = new Map(rows.map((c) => [c.id, c.name]));

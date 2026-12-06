@@ -1,5 +1,5 @@
 import { getTranslations } from "next-intl/server";
-import { betaReady, isBetaDeploy, requireAdminPage } from "@/lib/admin-guard";
+import { betaReady, isBetaDeploy, requireAdminPage, showsTestCompanies } from "@/lib/admin-guard";
 import { platformSettings } from "@/lib/platform";
 import { admin } from "@/lib/push";
 import AdminSidebar from "@/components/admin/AdminSidebar";
@@ -13,7 +13,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const t = await getTranslations("admin");
   const [settings, { data: cos }, { data: adm }] = await Promise.all([
     platformSettings(db),
-    db.from("companies").select("id").eq("is_demo", false),
+    showsTestCompanies(env) ? db.from("companies").select("id") : db.from("companies").select("id").eq("is_demo", false), // Paso 10.4b: en la beta cuentan las de prueba
     admin()!.from("platform_admins").select("email"),
   ]);
   const version = process.env.NEXT_PUBLIC_APP_VERSION || "1.2";

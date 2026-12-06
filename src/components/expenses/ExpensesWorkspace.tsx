@@ -27,12 +27,13 @@ import type { LeadSource } from "@/lib/lead-sources";
 import { MARKETING_CATEGORY } from "@/lib/marketing-roi";
 import type { ReceiptLine, ReceiptScan } from "@/lib/receipt-parse";
 import { scanReceipt } from "@/lib/receipt-scan-client";
+import ReceiptCamera from "@/components/expenses/ReceiptCamera";
 import SearchSelect from "@/components/ui/SearchSelect";
 import { PAYMENT_MODES } from "@/lib/sales";
 
 // Paso 11.4: lo que trae el escáner al abrir "Nuevo gasto"
 type Seed = { file: File; scan: ReceiptScan | null; off?: string };
-type JobOpt = { id: string; number: string | null; title: string | null; customer_id: string | null; customer_name: string | null; scheduled_at: string | null; created_at: string; invoice_id: string | null };
+type JobOpt = { id: string; number: string | null; title: string | null; customer_id: string | null; customer_name: string | null; scheduled_at: string | null; created_at: string; invoice_id: string | null; site_address?: string | null };
 
 // =====================================================================
 // Libro de Finanzas: el mismo diseño sirve para Gastos (rojo) y Entradas de dinero (verde).
@@ -495,16 +496,17 @@ function NewButton({ label, kind, onClick }: { label: string; kind: LedgerKind; 
 }
 
 // Paso 11.4 · "Escanear": en el celular abre la cámara directo; en la computadora, elegir foto o PDF
+// Paso 10.4b: en el celular abre la cámara de BrightPro (esquinas + láser + foto automática)
 function ScanButton({ label, onFile }: { label: string; onFile: (f?: File) => void }) {
-  const cam = useRef<HTMLInputElement>(null);
   const pick = useRef<HTMLInputElement>(null);
+  const [cam, setCam] = useState(false);
   const open = () => {
     const touch = typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches;
-    (touch ? cam : pick).current?.click();
+    if (touch && typeof navigator.mediaDevices?.getUserMedia === "function") setCam(true); else pick.current?.click();
   };
   return (
     <>
-      <input ref={cam} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => { onFile(e.target.files?.[0]); e.target.value = ""; }} />
+      <ReceiptCamera open={cam} onClose={() => setCam(false)} onFile={(f) => onFile(f)} />
       <input ref={pick} type="file" accept="image/*,application/pdf" className="hidden" onChange={(e) => { onFile(e.target.files?.[0]); e.target.value = ""; }} />
       <button type="button" onClick={open} aria-label={label} className="group flex shrink-0 flex-col items-center gap-1 rounded-2xl px-1 transition-transform duration-150 active:scale-95 focus:outline-none">
         <span className="relative flex h-[52px] w-[52px] items-center justify-center rounded-full bg-white shadow-[0_6px_16px_rgba(15,118,110,0.22)] ring-1 ring-[#bfe7de] transition-all duration-200 group-hover:-translate-y-0.5 group-hover:shadow-[0_10px_22px_rgba(15,118,110,0.3)] group-focus-visible:ring-2 group-focus-visible:ring-[#0f766e]">
@@ -689,7 +691,7 @@ function ExpenseModal({ cfg, kind, open, expense, onClose, companyId, actor, onS
   useEffect(() => {
     if (!open || !jobCosting || jobList) return;
     let alive = true;
-    createClient().from("jobs").select("id, number, title, customer_id, customer_name, scheduled_at, created_at, invoice_id").eq("company_id", companyId)
+    createClient().from("jobs").select("id, number, title, customer_id, customer_name, scheduled_at, created_at, invoice_id, site_address").eq("company_id", companyId)
       .neq("status", "cancelled").order("created_at", { ascending: false }).limit(400)
       .then(({ data }) => { if (alive) setJobList((data ?? []) as JobOpt[]); });
     return () => { alive = false; };
@@ -701,10 +703,15 @@ function ExpenseModal({ cfg, kind, open, expense, onClose, companyId, actor, onS
     if (j.customer_id) { setCustomerId(j.customer_id); setCustName(people.find((p) => p.id === j.customer_id)?.display_name ?? j.customer_name ?? ""); }
     setDocId(j.invoice_id ?? null);
   }
-  const jobOpts = useMemo(() => [{ value: "", label: t("noJob") }, ...(jobList ?? []).filter((j) => !customerId || j.customer_id === customerId || j.id === jobId).map((j) => ({
-    value: j.id, label: `#${j.number ?? "—"} · ${j.customer_name ?? j.title ?? ""}`.trim(),
-    hint: fx.fmtD((j.scheduled_at ?? j.created_at).slice(0, 10)), search: `${j.title ?? ""} ${j.customer_name ?? ""}`,
-  }))], [jobList, customerId, jobId, t, fx]);
+  // Paso 10.4b: se busca por cliente, dirección, tipo o número; agrupado por cliente y el más reciente primero
+  const jobOpts = useMemo(() => [{ value: "", label: t("noJob") }, ...(jobList ?? []).filter((j) => !customerId || j.customer_id === customerId || j.id === jobId)
+    .map((j) => ({ j, at: j.scheduled_at ?? j.created_at }))
+    .sort((a, b) => (a.j.customer_name ?? "").localeCompare(b.j.customer_name ?? "") || b.at.localeCompare(a.at))
+    .map(({ j, at }) => ({
+      value: j.id, group: j.customer_name || t("noCustomerGroup"),
+      label: [j.title, j.site_address?.split(",").slice(0, 2).join(",")].filter(Boolean).join(" · ") || `#${j.number ?? "—"}`,
+      hint: fx.fmtD(at.slice(0, 10)), search: `${j.number ?? ""} ${j.customer_name ?? ""} ${j.site_address ?? ""}`,
+    }))], [jobList, customerId, jobId, t, fx]);
 
   // Invoices (trabajos) del cliente elegido, para ligar el gasto a uno
   useEffect(() => {

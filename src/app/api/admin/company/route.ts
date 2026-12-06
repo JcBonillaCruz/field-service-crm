@@ -43,6 +43,11 @@ export async function POST(req: NextRequest) {
     ({ error } = await db.from("company_billing").update({ notes: String(b.notes || "").slice(0, 4000) || null, updated_at: new Date().toISOString() }).eq("company_id", id));
   } else if (b.action === "founder") {
     ({ error } = await db.from("company_billing").update({ founder: Boolean(b.founder), updated_at: new Date().toISOString() }).eq("company_id", id));
+  } else if (b.action === "promo") {
+    // Paso 10.4b: usuarios de regalo, precio mensual especial (vale para el próximo pago con tarjeta) y nota
+    const gift = Math.max(0, Math.min(500, Math.round(Number(b.gift_users) || 0)));
+    const cm = b.custom_monthly === null || b.custom_monthly === "" || b.custom_monthly === undefined ? null : Math.max(0, Number(b.custom_monthly) || 0);
+    ({ error } = await db.from("company_billing").update({ gift_users: gift, custom_monthly: cm, promo_note: String(b.promo_note || "").slice(0, 200) || null, updated_at: new Date().toISOString() }).eq("company_id", id));
   } else return NextResponse.json({ error: "Bad action" }, { status: 400 });
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });

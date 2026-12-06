@@ -1,5 +1,6 @@
 "use client";
 
+import { lockScroll } from "@/lib/use-scroll-lock";
 import { createPortal } from "react-dom";
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -127,8 +128,8 @@ function useEsc(open: boolean, onClose: () => void, lock = true) {
     const r = requestAnimationFrame(() => setShown(true));
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
     document.addEventListener("keydown", onKey);
-    if (lock) document.body.style.overflow = "hidden";
-    return () => { cancelAnimationFrame(r); document.removeEventListener("keydown", onKey); if (lock) document.body.style.overflow = ""; };
+    const unlock = lock ? lockScroll() : () => undefined;
+    return () => { cancelAnimationFrame(r); document.removeEventListener("keydown", onKey); unlock(); };
   }, [open, onClose, lock]);
   return shown;
 }

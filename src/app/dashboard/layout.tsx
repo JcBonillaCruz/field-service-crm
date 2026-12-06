@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
+import { headers } from "next/headers";
 import AppShell from "@/components/AppShell";
 import { getSession } from "@/lib/session";
 import LocationPinger from "@/components/jobs/tech/LocationPinger";
@@ -18,6 +19,8 @@ import { isPlatformAdmin, platformSettings } from "@/lib/platform";
 import PlanLock from "@/components/billing/PlanLock";
 import BillingToast from "@/components/billing/BillingToast";
 import { autoPayFor } from "@/lib/bp-billing";
+import { pickerFor } from "@/lib/billing-data";
+import { admin } from "@/lib/push";
 import { stripeReady } from "@/lib/stripe";
 import Maintenance from "@/components/billing/Maintenance";
 import PlanBanner from "@/components/billing/PlanBanner";
@@ -47,21 +50,29 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const card = stripeReady();
   const canPay = Boolean(current && (current.role === "owner" || current.role === "manager"));
   const auto = current && card && canPay && access?.state !== "courtesy" ? await autoPayFor(supabase, current.id) : null;
-  if (current && access && blocked(access) && !isAdmin) {
+  // Paso 10.4b: con la cuenta bloqueada, el dueño o gerente sí puede entrar a Facturación (cambiar la tarjeta, pagar)
+  const inBilling = (headers().get("x-bp-path") || "").startsWith("/dashboard/billing");
+  if (current && access && blocked(access) && !isAdmin && !(inBilling && canPay)) {
     const others = companies.filter((c) => c.id !== current.id && !blocked(accessOf(billOf(c.id)))).map((c) => ({ id: c.id, name: c.name }));
-    return <PlanLock access={access} settings={settings} companyName={current.name} isOwner={canPay} others={others} card={card} auto={auto} />;
+    const db = card && canPay ? admin() : null;
+    const picker = db ? await pickerFor(db, current.id).catch(() => null) : null;
+    return <PlanLock access={access} settings={settings} companyName={current.name} isOwner={canPay} others={others} card={card} auto={auto} picker={picker} />;
   }
   // Paso 6.26: avisos de BrightPro para esta empresa (o para todas) que el usuario no ha cerrado
   let notices: Notice[] = [];
   if (current) {
     const [{ data: ns }, { data: ds }] = await Promise.all([
-      supabase.from("platform_notices").select("id, title, body, tone, company_id, kind, placement, countdown, cta_label, cta_url, video_url, expires_at")
+      supabase.from("platform_notices").select("id, title, body, tone, company_id, kind, placement, countdown, cta_label, cta_url, video_url, expires_at, bg_color, text_color, accent_color, icon, image_url, repeat_daily")
         .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`).order("created_at", { ascending: false }).limit(10),
-      supabase.from("platform_notice_dismissals").select("notice_id").eq("user_id", user.id),
+      supabase.from("platform_notice_dismissals").select("notice_id, created_at").eq("user_id", user.id),
     ]);
-    const gone = new Set(((ds ?? []) as { notice_id: string }[]).map((d) => d.notice_id));
-    notices = ((ns ?? []) as (Notice & { company_id: string | null })[])
-      .filter((n) => !gone.has(n.id) && (n.company_id === null || n.company_id === current.id)).slice(0, 5);
+    // Paso 10.4b: un anuncio "diario" que se cerró ayer vuelve a salir hoy (día de Dallas)
+    const day = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: "America/Chicago" });
+    const today = day(new Date().toISOString());
+    const closed = new Map(((ds ?? []) as { notice_id: string; created_at: string }[]).map((d) => [d.notice_id, d.created_at]));
+    notices = ((ns ?? []) as (Notice & { company_id: string | null; repeat_daily?: boolean | null })[])
+      .filter((n) => { const c = closed.get(n.id); return !c || (n.repeat_daily && day(c) !== today); })
+      .filter((n) => n.company_id === null || n.company_id === current.id).slice(0, 5);
   }
   const pay = { prices: settings.prices, phone: settings.pay_phone, methods: settings.pay_methods, card, auto };
 

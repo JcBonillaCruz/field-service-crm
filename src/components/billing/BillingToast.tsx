@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 
-// Paso 10.4 · Aviso pequeño al regresar de Stripe (?billing=ok | check | cancel). ?billing=card abre el portal para cambiar la tarjeta.
+// Paso 10.4 · Aviso pequeño al regresar de Stripe (?billing=ok | founder | card-ok | check | cancel). ?billing=card lleva a Formas de pago.
 export default function BillingToast() {
   const t = useTranslations("billing");
   const q = useSearchParams();
@@ -16,9 +16,10 @@ export default function BillingToast() {
     const v = q?.get("billing");
     if (!v) return;
     if (v === "card") {
-      fetch("/api/billing/portal", { method: "POST" }).then((r) => r.json()).then((j: { url?: string }) => { if (j.url) window.location.href = j.url; }).catch(() => undefined);
+      router.replace("/dashboard/billing/methods");
     } else {
-      setMsg(v === "ok" ? { text: t("toastOk"), ok: true } : v === "cancel" ? { text: t("toastCancel"), ok: false } : { text: t("toastCheck"), ok: false });
+      setMsg(v === "ok" ? { text: t("toastOk"), ok: true } : v === "founder" ? { text: t("toastFounder"), ok: true } : v === "card-ok" ? { text: t("toastCard"), ok: true }
+        : v === "cancel" ? { text: t("toastCancel"), ok: false } : { text: t("toastCheck"), ok: false });
       router.replace(path || "/dashboard", { scroll: false });
       if (v === "check") setTimeout(() => router.refresh(), 4000);
     }

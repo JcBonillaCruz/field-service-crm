@@ -1,5 +1,6 @@
 "use client";
 
+import { lockScroll } from "@/lib/use-scroll-lock";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Combobox, ComboboxInput, ComboboxOption, ComboboxOptions } from "@headlessui/react";
 import { HALF, type BookField, type BookingForm, type BookService, type FieldKey, type Slot } from "@/lib/booking";
@@ -88,7 +89,7 @@ export default function BookingPublic({ companySlug, form, company, logoUrl, pho
   const timesRef = useRef<HTMLDivElement>(null);
   useEffect(() => { body.current?.scrollTo({ top: 0 }); }, [step, done]);
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
-  useEffect(() => { document.body.style.overflow = embed ? "" : "hidden"; return () => { document.body.style.overflow = ""; }; }, [embed]);
+  useEffect(() => (embed ? undefined : lockScroll()), [embed]);
 
   // La X regresa a donde estaba (Google, Facebook, la página…); si se abrió en otra pestaña, la cierra; si no, va a la página de la empresa
   function close() {

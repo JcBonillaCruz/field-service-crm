@@ -1,23 +1,25 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { PAID_PLANS, PLAN_MONTHS, type PlanId } from "@/lib/billing";
+import { PAID_PLANS, PLAN_MONTHS, type PlanId, type PlatformSettings } from "@/lib/billing";
 import { platformSettings } from "@/lib/platform";
 import { stripe } from "@/lib/stripe";
 
 // =====================================================================
-// Paso 10.4 · Suscripción de BrightPro con cobro automático (Stripe Billing en la cuenta de la PLATAFORMA, no Connect).
-//  - El dueño o gerente escoge un plan → Checkout en modo suscripción → Stripe cobra solo cada periodo.
-//  - Si la empresa todavía tiene días (prueba o plan pagado), el primer cobro se hace 1 día antes de que se bloquee,
-//    así no paga dos veces y nunca se queda sin acceso. Sin días → se cobra en ese momento.
-//  - Cada cobro pagado extiende el acceso con billing_extend_stripe() (una sola vez por factura de Stripe).
-//  - Cambiar tarjeta o cancelar: portal de Stripe. Cancelar = no se renueva; el acceso dura hasta su fecha.
+// Paso 10.4 → 10.4b · Plan de BrightPro con cobro automático (Stripe Billing en la cuenta de la PLATAFORMA, no Connect).
+//  - Un solo plan todo incluido: 1 empresa + N usuarios (platform_settings.included_users). Periodos: 1, 3, 6 o 12 meses.
+//  - Extras: usuarios ($/mes c/u, renglón con cantidad) y empresa extra (si el dueño ya paga otra empresa, esta cuesta menos).
+//  - Precio especial por empresa (custom_monthly) que pone el super admin; los otros periodos guardan el mismo descuento.
+//  - Si la empresa tiene días (prueba o plan pagado), el primer cobro es 1 día antes del bloqueo. Sin días → se cobra ya.
+//  - Cada cobro pagado deja el acceso hasta el fin del periodo pagado + 1 día (billing_extend_stripe, una vez por factura).
+//  - Fundador de por vida: pago único (solo si el super admin le puso precio), deja la empresa como cortesía para siempre.
 // =====================================================================
 export type PaidPlan = (typeof PAID_PLANS)[number];
 export const isPaidPlan = (p: unknown): p is PaidPlan => typeof p === "string" && (PAID_PLANS as readonly string[]).includes(p);
+const DAY = 86400000;
 
 export type AutoPay = { on: boolean; status: string | null; plan: PlanId | null; brand: string | null; last4: string | null; next: string | null; cancelAtEnd: boolean; error: string | null };
 
-type Row = { company_id: string; plan: PlanId; access_until: string; stripe_customer_id: string | null; stripe_subscription_id: string | null; auto_renew: boolean | null;
-  sub_status: string | null; sub_plan: PlanId | null; card_brand: string | null; card_last4: string | null; cancel_at_period_end: boolean | null; next_charge_at: string | null; last_charge_error: string | null };
+type Row = { stripe_subscription_id: string | null; auto_renew: boolean | null; sub_status: string | null; sub_plan: PlanId | null; card_brand: string | null; card_last4: string | null;
+  cancel_at_period_end: boolean | null; next_charge_at: string | null; last_charge_error: string | null };
 
 export function autoPayOf(r: Partial<Row> | null | undefined): AutoPay | null {
   // Suscripción terminada o que nunca se completó: se vuelven a mostrar los planes
@@ -26,7 +28,7 @@ export function autoPayOf(r: Partial<Row> | null | undefined): AutoPay | null {
     next: r.next_charge_at ?? null, cancelAtEnd: Boolean(r.cancel_at_period_end), error: r.last_charge_error ?? null };
 }
 
-// Lee los datos del cobro automático (si el SQL 10.4 aún no corre en esa base, devuelve null sin romper nada)
+// Lee los datos del cobro automático (si el SQL aún no corre en esa base, devuelve null sin romper nada)
 export async function autoPayFor(db: SupabaseClient, companyId: string) {
   const { data, error } = await db.from("company_billing")
     .select("stripe_subscription_id, auto_renew, sub_status, sub_plan, card_brand, card_last4, cancel_at_period_end, next_charge_at, last_charge_error")
@@ -34,119 +36,165 @@ export async function autoPayFor(db: SupabaseClient, companyId: string) {
   return error ? null : autoPayOf(data as Partial<Row> | null);
 }
 
-type Customer = { id: string };
-type Sub = {
-  id: string; status: string; customer: string; cancel_at_period_end: boolean; current_period_end?: number;
-  items?: { data?: { current_period_end?: number; price?: { recurring?: { interval_count?: number } } }[] };
-  metadata?: Record<string, string>; trial_end?: number | null;
-  default_payment_method?: string | { card?: { brand?: string; last4?: string } } | null;
-};
-type Invoice = { id: string; status: string; amount_paid: number; subscription?: string | null; customer: string; billing_reason?: string;
-  parent?: { subscription_details?: { subscription?: string; metadata?: Record<string, string> } } | null;
-  lines?: { data?: { metadata?: Record<string, string>; period?: { end?: number } }[] } };
-type Session = { id: string; mode: string; status: string; customer: string | null; subscription: string | null; metadata?: Record<string, string>; client_reference_id?: string | null };
+// ---------------------------------------------------------------------
+// Precios
+// ---------------------------------------------------------------------
+export type Quote = { plan: PaidPlan; months: number; base: number; extraUsers: number; extraUserEach: number; total: number; extraCompany: boolean; custom: boolean };
+const r2 = (n: number) => Math.round(n * 100) / 100;
 
-const subIdOfInvoice = (inv: Invoice) => inv.subscription || inv.parent?.subscription_details?.subscription || null;
-const subEnd = (s: Sub) => s.current_period_end ?? s.items?.data?.[0]?.current_period_end ?? null;
+// ¿El dueño ya paga otra empresa? Entonces esta es "empresa extra"
+async function ownsOtherPaid(db: SupabaseClient, companyId: string) {
+  const { data: co } = await db.from("companies").select("owner_id").eq("id", companyId).maybeSingle();
+  const owner = (co as { owner_id: string } | null)?.owner_id;
+  if (!owner) return false;
+  const { data: others } = await db.from("companies").select("id").eq("owner_id", owner).neq("id", companyId);
+  const ids = ((others ?? []) as { id: string }[]).map((o) => o.id);
+  if (!ids.length) return false;
+  const { data: bills } = await db.from("company_billing").select("plan, access_until, auto_renew").in("company_id", ids);
+  return ((bills ?? []) as { plan: string; access_until: string; auto_renew: boolean | null }[])
+    .some((b) => isPaidPlan(b.plan) && (b.auto_renew || new Date(b.access_until).getTime() > Date.now()));
+}
+
+export async function quoteFor(db: SupabaseClient, companyId: string, plan: PaidPlan, settings?: PlatformSettings, extraUsersOverride?: number): Promise<Quote> {
+  const s = settings ?? await platformSettings(db);
+  const { data } = await db.from("company_billing").select("custom_monthly, extra_users").eq("company_id", companyId).maybeSingle();
+  const b = (data ?? {}) as { custom_monthly?: number | null; extra_users?: number | null };
+  const months = PLAN_MONTHS[plan];
+  const extraCompany = await ownsOtherPaid(db, companyId);
+  const custom = b.custom_monthly != null;
+  // El mismo descuento del periodo se aplica a la empresa extra y al precio especial
+  const ratio = s.prices.monthly > 0 ? s.prices[plan] / s.prices.monthly : months;
+  const monthly = custom ? Number(b.custom_monthly) : extraCompany ? (s.extra_company_price ?? 15) : s.prices.monthly;
+  const base = custom || extraCompany ? r2(monthly * ratio) : s.prices[plan];
+  const extraUsers = Math.max(0, extraUsersOverride ?? Number(b.extra_users ?? 0));
+  const extraUserEach = r2((s.extra_user_price ?? 5) * months);
+  return { plan, months, base, extraUsers, extraUserEach, total: r2(base + extraUsers * extraUserEach), extraCompany, custom };
+}
+
+const label = (plan: PaidPlan, lang: "en" | "es") => (lang === "es"
+  ? { monthly: "Plan mensual", quarterly: "Plan de 3 meses", semiannual: "Plan de 6 meses", annual: "Plan anual" }
+  : { monthly: "Monthly plan", quarterly: "3-month plan", semiannual: "6-month plan", annual: "Annual plan" })[plan];
+const extraLabel = (lang: "en" | "es") => (lang === "es" ? "Usuario extra" : "Extra user");
+function items(q: Quote, lang: "en" | "es") {
+  const recurring = { interval: "month", interval_count: q.months };
+  const list: Record<string, unknown>[] = [{ quantity: 1, price_data: { currency: "usd", unit_amount: Math.round(q.base * 100), recurring, product_data: { name: `BrightPro · ${label(q.plan, lang)}` } } }];
+  if (q.extraUsers > 0) list.push({ quantity: q.extraUsers, price_data: { currency: "usd", unit_amount: Math.round(q.extraUserEach * 100), recurring, product_data: { name: `BrightPro · ${extraLabel(lang)}` } } });
+  return list;
+}
+
+// Al cambiar una suscripción, Stripe pide un producto ya creado (no product_data)
+async function productFor(name: string) {
+  return (await stripe<{ id: string }>("/v1/products", { method: "POST", params: { name } })).id;
+}
 
 // Cliente de Stripe de la empresa (se crea la primera vez y se guarda)
 async function customerFor(db: SupabaseClient, companyId: string, name: string, email: string) {
   const { data } = await db.from("company_billing").select("stripe_customer_id").eq("company_id", companyId).maybeSingle();
   const saved = (data as { stripe_customer_id: string | null } | null)?.stripe_customer_id;
   if (saved) return saved;
-  const c = await stripe<Customer>("/v1/customers", { method: "POST", params: { name, email: email || undefined, metadata: { company_id: companyId, platform: "BrightPro" } }, idempotency: `bp-cust-${companyId}` });
+  const c = await stripe<{ id: string }>("/v1/customers", { method: "POST", params: { name, email: email || undefined, metadata: { company_id: companyId, platform: "BrightPro" } }, idempotency: `bp-cust-${companyId}` });
   await db.from("company_billing").update({ stripe_customer_id: c.id, updated_at: new Date().toISOString() }).eq("company_id", companyId);
   return c.id;
 }
 
-export async function startCheckout(db: SupabaseClient, o: { companyId: string; companyName: string; email: string; plan: PaidPlan; origin: string; lang: "en" | "es" }) {
+type Ctx = { companyId: string; companyName: string; email: string; origin: string; lang: "en" | "es" };
+
+export async function startCheckout(db: SupabaseClient, o: Ctx & { plan: PaidPlan; extraUsers?: number }) {
   const { data: b } = await db.from("company_billing").select("plan, access_until, stripe_subscription_id, sub_status").eq("company_id", o.companyId).maybeSingle();
   const bill = b as { plan: PlanId; access_until: string; stripe_subscription_id: string | null; sub_status: string | null } | null;
   if (!bill) throw new Error("This company has no billing record.");
   if (bill.plan === "courtesy") throw new Error("This account doesn't need a plan.");
-  if (bill.stripe_subscription_id && ["active", "trialing", "past_due"].includes(bill.sub_status || "")) throw new Error("Automatic payment is already on. Use “Manage card” to change it.");
+  if (bill.stripe_subscription_id && ["active", "trialing", "past_due"].includes(bill.sub_status || "")) throw new Error("Automatic payment is already on. Change the plan in Billing.");
+  if (o.extraUsers != null) await db.from("company_billing").update({ extra_users: Math.max(0, Math.min(500, Math.round(o.extraUsers))) }).eq("company_id", o.companyId);
 
-  const settings = await platformSettings(db);
-  const price = settings.prices[o.plan];
-  const months = PLAN_MONTHS[o.plan];
+  const q = await quoteFor(db, o.companyId, o.plan);
   const customer = await customerFor(db, o.companyId, o.companyName, o.email);
   // Primer cobro: 1 día antes del bloqueo si quedan más de 3 días; si no, en este momento
-  const until = new Date(bill.access_until).getTime();
-  const firstCharge = until - 86400000;
-  const deferred = firstCharge - Date.now() > 3 * 86400000 ? Math.floor(firstCharge / 1000) : undefined;
-  const label = o.lang === "es"
-    ? { monthly: "Plan mensual", quarterly: "Plan de 3 meses", semiannual: "Plan de 6 meses", annual: "Plan anual" }[o.plan]
-    : { monthly: "Monthly plan", quarterly: "3-month plan", semiannual: "6-month plan", annual: "Annual plan" }[o.plan];
-  const meta = { company_id: o.companyId, plan: o.plan, months: String(months) };
-
-  const s = await stripe<{ url: string; id: string }>("/v1/checkout/sessions", {
+  const firstCharge = new Date(bill.access_until).getTime() - DAY;
+  const deferred = firstCharge - Date.now() > 3 * DAY ? Math.floor(firstCharge / 1000) : undefined;
+  const meta = { company_id: o.companyId, plan: o.plan, months: String(q.months) };
+  const s = await stripe<{ url: string }>("/v1/checkout/sessions", {
     method: "POST",
     params: {
-      mode: "subscription",
-      customer,
-      client_reference_id: o.companyId,
-      locale: o.lang === "es" ? "es" : "en",
-      line_items: [{ quantity: 1, price_data: { currency: "usd", unit_amount: Math.round(price * 100), recurring: { interval: "month", interval_count: months }, product_data: { name: `BrightPro · ${label}` } } }],
+      mode: "subscription", customer, client_reference_id: o.companyId, locale: o.lang,
+      line_items: items(q, o.lang),
       subscription_data: { metadata: meta, ...(deferred ? { trial_end: deferred, trial_settings: { end_behavior: { missing_payment_method: "cancel" } } } : {}) },
-      payment_method_types: ["card"],
-      payment_method_collection: "always",
+      payment_method_types: ["card"], payment_method_collection: "always", allow_promotion_codes: true,
       metadata: meta,
       success_url: `${o.origin}/api/billing/return?session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${o.origin}/dashboard?billing=cancel`,
+      cancel_url: `${o.origin}/dashboard/billing?billing=cancel`,
     },
   });
   return s.url;
 }
 
-// Portal de Stripe: cambiar tarjeta, ver recibos y cancelar al final del periodo
-async function portalConfig(db: SupabaseClient) {
-  const { data } = await db.from("platform_settings").select("stripe_portal_config").eq("id", 1).maybeSingle();
-  const saved = (data as { stripe_portal_config: string | null } | null)?.stripe_portal_config;
-  if (saved) return saved;
-  const c = await stripe<{ id: string }>("/v1/billing_portal/configurations", {
+// Fundador de por vida: un solo pago (solo si el super admin le puso precio y quedan lugares)
+export async function founderLeft(db: SupabaseClient, s?: PlatformSettings) {
+  const st = s ?? await platformSettings(db);
+  if (!st.founder_price) return 0;
+  const { count } = await db.from("billing_payments").select("id", { count: "exact", head: true }).eq("plan", "founder");
+  return Math.max(0, (st.founder_limit ?? 50) - (count ?? 0));
+}
+export async function startFounder(db: SupabaseClient, o: Ctx) {
+  const st = await platformSettings(db);
+  if (!st.founder_price || (await founderLeft(db, st)) <= 0) throw new Error("The founder offer is not available.");
+  const customer = await customerFor(db, o.companyId, o.companyName, o.email);
+  const s = await stripe<{ url: string }>("/v1/checkout/sessions", {
     method: "POST",
     params: {
-      business_profile: { headline: "BrightPro" },
-      features: {
-        payment_method_update: { enabled: true },
-        invoice_history: { enabled: true },
-        customer_update: { enabled: true, allowed_updates: ["email", "name", "address"] },
-        subscription_cancel: { enabled: true, mode: "at_period_end", cancellation_reason: { enabled: true, options: ["too_expensive", "missing_features", "switched_service", "unused", "other"] } },
-      },
+      mode: "payment", customer, client_reference_id: o.companyId, locale: o.lang, payment_method_types: ["card"],
+      invoice_creation: { enabled: true },
+      line_items: [{ quantity: 1, price_data: { currency: "usd", unit_amount: Math.round(st.founder_price * 100), product_data: { name: o.lang === "es" ? "BrightPro · Fundador de por vida" : "BrightPro · Lifetime founder" } } }],
+      metadata: { company_id: o.companyId, plan: "founder" },
+      success_url: `${o.origin}/api/billing/return?session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${o.origin}/dashboard/billing?billing=cancel`,
     },
   });
-  await db.from("platform_settings").update({ stripe_portal_config: c.id }).eq("id", 1);
-  return c.id;
+  return s.url;
 }
 
-export async function portalUrl(db: SupabaseClient, companyId: string, origin: string, lang: "en" | "es") {
-  const { data } = await db.from("company_billing").select("stripe_customer_id").eq("company_id", companyId).maybeSingle();
-  const customer = (data as { stripe_customer_id: string | null } | null)?.stripe_customer_id;
-  if (!customer) throw new Error("No card on file yet.");
-  const p = await stripe<{ url: string }>("/v1/billing_portal/sessions", { method: "POST", params: { customer, configuration: await portalConfig(db), return_url: `${origin}/dashboard`, locale: lang } });
-  return p.url;
+// ---------------------------------------------------------------------
+// Suscripción: leer, guardar, cambiar de plan, extras, cancelar / volver a renovar
+// ---------------------------------------------------------------------
+type Sub = {
+  id: string; status: string; customer: string; cancel_at_period_end: boolean; current_period_end?: number; trial_end?: number | null;
+  items: { data: { id: string; quantity: number; current_period_end?: number; price: { unit_amount: number | null; product: string; recurring?: { interval_count?: number } } }[] };
+  metadata?: Record<string, string>;
+  default_payment_method?: string | { id: string; card?: { brand?: string; last4?: string; exp_month?: number; exp_year?: number } } | null;
+};
+type Invoice = { id: string; number: string | null; status: string; amount_paid: number; amount_due: number; total: number; created: number; subscription?: string | null; customer: string; billing_reason?: string;
+  hosted_invoice_url?: string | null; invoice_pdf?: string | null; status_transitions?: { paid_at?: number | null };
+  parent?: { subscription_details?: { subscription?: string } } | null;
+  lines?: { data?: { period?: { end?: number }; description?: string | null }[] } };
+type Session = { id: string; mode: string; status: string; payment_status?: string; customer: string | null; subscription: string | null; invoice?: string | null; amount_total?: number | null; metadata?: Record<string, string>; client_reference_id?: string | null };
+
+const subIdOfInvoice = (inv: Invoice) => inv.subscription || inv.parent?.subscription_details?.subscription || null;
+const subEnd = (s: Sub) => s.current_period_end ?? s.items?.data?.[0]?.current_period_end ?? null;
+
+async function companyOfSub(db: SupabaseClient, s: Sub) {
+  if (s.metadata?.company_id) return s.metadata.company_id;
+  const { data } = await db.from("company_billing").select("company_id").eq("stripe_customer_id", s.customer).maybeSingle();
+  return (data as { company_id: string } | null)?.company_id ?? null;
 }
 
-// Guarda el estado de la suscripción (plan, tarjeta, próxima fecha, cancelada al final…)
 export async function syncSubscription(db: SupabaseClient, subId: string) {
   const s = await stripe<Sub>(`/v1/subscriptions/${subId}`, { params: { expand: ["default_payment_method"] } });
-  let companyId = s.metadata?.company_id;
-  if (!companyId) {
-    const { data } = await db.from("company_billing").select("company_id").eq("stripe_customer_id", s.customer).maybeSingle();
-    companyId = (data as { company_id: string } | null)?.company_id;
-  }
+  const companyId = await companyOfSub(db, s);
   if (!companyId) return null;
-  const card = typeof s.default_payment_method === "object" && s.default_payment_method ? s.default_payment_method.card : undefined;
+  let card = typeof s.default_payment_method === "object" && s.default_payment_method ? s.default_payment_method.card : undefined;
+  if (!card) {
+    const c = await stripe<{ invoice_settings?: { default_payment_method?: { card?: { brand?: string; last4?: string } } | null } }>(`/v1/customers/${s.customer}`, { params: { expand: ["invoice_settings.default_payment_method"] } }).catch(() => null);
+    card = c?.invoice_settings?.default_payment_method?.card;
+  }
   const alive = ["active", "trialing", "past_due", "incomplete"].includes(s.status);
   const end = subEnd(s);
   const plan = isPaidPlan(s.metadata?.plan) ? s.metadata!.plan : null;
+  const extra = s.items.data.find((i) => i.price && s.items.data.indexOf(i) > 0);
   await db.from("company_billing").update({
-    stripe_customer_id: s.customer,
-    stripe_subscription_id: s.id,
-    auto_renew: alive && !s.cancel_at_period_end,
-    sub_status: s.status,
-    sub_plan: plan,
+    stripe_customer_id: s.customer, stripe_subscription_id: s.id,
+    auto_renew: alive && !s.cancel_at_period_end, sub_status: s.status, sub_plan: plan,
     ...(card ? { card_brand: card.brand ?? null, card_last4: card.last4 ?? null } : {}),
+    ...(alive ? { extra_users: extra?.quantity ?? 0 } : {}),
     cancel_at_period_end: Boolean(s.cancel_at_period_end),
     next_charge_at: alive && !s.cancel_at_period_end && end ? new Date(end * 1000).toISOString() : null,
     updated_at: new Date().toISOString(),
@@ -154,7 +202,142 @@ export async function syncSubscription(db: SupabaseClient, subId: string) {
   return { companyId, sub: s };
 }
 
-// Un cobro pagado → extiende el acceso (una sola vez por factura)
+async function liveSub(db: SupabaseClient, companyId: string) {
+  const { data } = await db.from("company_billing").select("stripe_subscription_id, sub_status").eq("company_id", companyId).maybeSingle();
+  const r = data as { stripe_subscription_id: string | null; sub_status: string | null } | null;
+  if (!r?.stripe_subscription_id || ["canceled", "incomplete_expired"].includes(r.sub_status || "")) return null;
+  return stripe<Sub>(`/v1/subscriptions/${r.stripe_subscription_id}`);
+}
+
+// Cambiar de plan (o de periodo) con la suscripción activa: se cobra la diferencia y el periodo nuevo empieza hoy
+export async function changePlan(db: SupabaseClient, companyId: string, plan: PaidPlan, lang: "en" | "es") {
+  const sub = await liveSub(db, companyId);
+  if (!sub) throw new Error("There's no automatic payment to change.");
+  const q = await quoteFor(db, companyId, plan);
+  const [main, extra] = sub.items.data;
+  const recurring = { interval: "month", interval_count: q.months };
+  const its: Record<string, unknown>[] = [{ id: main.id, quantity: 1, price_data: { currency: "usd", unit_amount: Math.round(q.base * 100), recurring, product: main.price.product } }];
+  if (extra) its.push(q.extraUsers > 0 ? { id: extra.id, quantity: q.extraUsers, price_data: { currency: "usd", unit_amount: Math.round(q.extraUserEach * 100), recurring, product: extra.price.product } } : { id: extra.id, deleted: true });
+  else if (q.extraUsers > 0) its.push({ quantity: q.extraUsers, price_data: { currency: "usd", unit_amount: Math.round(q.extraUserEach * 100), recurring, product: await productFor(`BrightPro · ${extraLabel(lang)}`) } });
+  const trialing = sub.status === "trialing";
+  await stripe(`/v1/subscriptions/${sub.id}`, { method: "POST", params: {
+    items: its, metadata: { ...(sub.metadata ?? {}), plan, months: String(q.months) }, cancel_at_period_end: false,
+    ...(trialing ? { proration_behavior: "none" } : { proration_behavior: "always_invoice", billing_cycle_anchor: "now", payment_behavior: "pending_if_incomplete" }),
+  } });
+  await syncSubscription(db, sub.id);
+}
+
+// Usuarios extra: con suscripción se ajusta el renglón (se prorratea en el próximo cobro); sin ella solo se guarda
+export async function setExtraUsers(db: SupabaseClient, companyId: string, n: number, lang: "en" | "es") {
+  const qty = Math.max(0, Math.min(500, Math.round(n)));
+  const sub = await liveSub(db, companyId);
+  if (!sub) { await db.from("company_billing").update({ extra_users: qty }).eq("company_id", companyId); return; }
+  const plan = isPaidPlan(sub.metadata?.plan) ? sub.metadata!.plan : "monthly";
+  const q = await quoteFor(db, companyId, plan, undefined, qty);
+  const extra = sub.items.data[1];
+  const recurring = { interval: "month", interval_count: q.months };
+  const its = extra
+    ? [qty > 0 ? { id: extra.id, quantity: qty } : { id: extra.id, deleted: true }]
+    : qty > 0 ? [{ quantity: qty, price_data: { currency: "usd", unit_amount: Math.round(q.extraUserEach * 100), recurring, product: await productFor(`BrightPro · ${extraLabel(lang)}`) } }] : [];
+  if (its.length) await stripe(`/v1/subscriptions/${sub.id}`, { method: "POST", params: { items: its, proration_behavior: "create_prorations" } });
+  await db.from("company_billing").update({ extra_users: qty }).eq("company_id", companyId);
+  await syncSubscription(db, sub.id);
+}
+
+export async function setRenewal(db: SupabaseClient, companyId: string, renew: boolean) {
+  const sub = await liveSub(db, companyId);
+  if (!sub) throw new Error("There's no automatic payment.");
+  await stripe(`/v1/subscriptions/${sub.id}`, { method: "POST", params: { cancel_at_period_end: !renew } });
+  await syncSubscription(db, sub.id);
+}
+
+// Nombre y dirección para las facturas de BrightPro (también en el cliente de Stripe, que las imprime)
+export async function setDetails(db: SupabaseClient, companyId: string, name: string, address: string) {
+  const n = name.trim().slice(0, 120), a = address.trim().slice(0, 240);
+  await db.from("company_billing").update({ billing_name: n || null, billing_address: a || null, updated_at: new Date().toISOString() }).eq("company_id", companyId);
+  const customer = await customerOf(db, companyId);
+  if (customer) await stripe(`/v1/customers/${customer}`, { method: "POST", params: { ...(n ? { name: n } : {}), ...(a ? { address: { line1: a } } : {}) } }).catch(() => null);
+}
+
+// ---------------------------------------------------------------------
+// Facturas y tarjetas (para el apartado Facturación)
+// ---------------------------------------------------------------------
+async function customerOf(db: SupabaseClient, companyId: string) {
+  const { data } = await db.from("company_billing").select("stripe_customer_id").eq("company_id", companyId).maybeSingle();
+  return (data as { stripe_customer_id: string | null } | null)?.stripe_customer_id ?? null;
+}
+
+export type BillInvoice = { id: string; number: string; status: string; amount: number; date: string; pdf: string | null; url: string | null; what: string };
+export async function listInvoices(db: SupabaseClient, companyId: string): Promise<BillInvoice[]> {
+  const customer = await customerOf(db, companyId);
+  if (!customer) return [];
+  const r = await stripe<{ data: Invoice[] }>("/v1/invoices", { params: { customer, limit: 100 } });
+  return r.data.filter((i) => i.status !== "draft" && (i.total > 0 || i.amount_paid > 0)).map((i) => ({
+    id: i.id, number: i.number || i.id.slice(-8).toUpperCase(),
+    status: i.status === "paid" ? "paid" : i.status === "open" ? (i.amount_due > 0 ? "due" : "open") : i.status,
+    amount: (i.status === "paid" ? i.amount_paid : i.total) / 100,
+    date: new Date(((i.status_transitions?.paid_at ?? null) || i.created) * 1000).toISOString(),
+    pdf: i.invoice_pdf ?? null, url: i.hosted_invoice_url ?? null, what: i.lines?.data?.[0]?.description ?? "",
+  }));
+}
+
+export type BillCard = { id: string; brand: string; last4: string; exp: string; isDefault: boolean; expiresBeforeRenewal: boolean };
+export async function listCards(db: SupabaseClient, companyId: string): Promise<BillCard[]> {
+  const customer = await customerOf(db, companyId);
+  if (!customer) return [];
+  const [pms, cust, ap] = await Promise.all([
+    stripe<{ data: { id: string; card?: { brand: string; last4: string; exp_month: number; exp_year: number } }[] }>(`/v1/customers/${customer}/payment_methods`, { params: { type: "card", limit: 20 } }),
+    stripe<{ invoice_settings?: { default_payment_method?: string | null } }>(`/v1/customers/${customer}`),
+    autoPayFor(db, companyId),
+  ]);
+  const def = cust.invoice_settings?.default_payment_method ?? null;
+  const next = ap?.next ? new Date(ap.next).getTime() : null;
+  return pms.data.filter((p) => p.card).map((p, i) => {
+    const c = p.card!;
+    const endOfExp = new Date(c.exp_year, c.exp_month, 1).getTime(); // primer día del mes siguiente
+    return { id: p.id, brand: c.brand, last4: c.last4, exp: `${String(c.exp_month).padStart(2, "0")}/${c.exp_year}`,
+      isDefault: def ? p.id === def : i === 0, expiresBeforeRenewal: next != null && endOfExp <= next };
+  });
+}
+
+// Agregar tarjeta: Checkout en modo "setup" (Stripe guarda la tarjeta; BrightPro nunca la ve)
+export async function addCardUrl(db: SupabaseClient, o: Ctx) {
+  const customer = await customerFor(db, o.companyId, o.companyName, o.email);
+  const s = await stripe<{ url: string }>("/v1/checkout/sessions", { method: "POST", params: {
+    mode: "setup", customer, currency: "usd", locale: o.lang, payment_method_types: ["card"], metadata: { company_id: o.companyId, purpose: "card" },
+    success_url: `${o.origin}/api/billing/return?session_id={CHECKOUT_SESSION_ID}`, cancel_url: `${o.origin}/dashboard/billing/methods`,
+  } });
+  return s.url;
+}
+
+export async function setDefaultCard(db: SupabaseClient, companyId: string, pm: string) {
+  const customer = await customerOf(db, companyId);
+  if (!customer) throw new Error("No card on file yet.");
+  const p = await stripe<{ customer: string | null }>(`/v1/payment_methods/${pm}`);
+  if (p.customer !== customer) throw new Error("Card not found.");
+  await stripe(`/v1/customers/${customer}`, { method: "POST", params: { invoice_settings: { default_payment_method: pm } } });
+  const sub = await liveSub(db, companyId);
+  if (sub) { await stripe(`/v1/subscriptions/${sub.id}`, { method: "POST", params: { default_payment_method: pm } }); await syncSubscription(db, sub.id); }
+  // Si un cobro quedó pendiente por tarjeta rechazada, se intenta otra vez con la nueva
+  if (sub && sub.status === "past_due") {
+    const open = await stripe<{ data: { id: string }[] }>("/v1/invoices", { params: { subscription: sub.id, status: "open", limit: 3 } });
+    for (const inv of open.data) await stripe(`/v1/invoices/${inv.id}/pay`, { method: "POST", params: { payment_method: pm } }).catch(() => null);
+  }
+}
+
+export async function removeCard(db: SupabaseClient, companyId: string, pm: string) {
+  const cards = await listCards(db, companyId);
+  const c = cards.find((x) => x.id === pm);
+  if (!c) throw new Error("Card not found.");
+  const ap = await autoPayFor(db, companyId);
+  if (c.isDefault && ap?.on && cards.length === 1) throw new Error("Add another card first: automatic payment needs one.");
+  if (c.isDefault && cards.length > 1) await setDefaultCard(db, companyId, cards.find((x) => x.id !== pm)!.id);
+  await stripe(`/v1/payment_methods/${pm}/detach`, { method: "POST" });
+}
+
+// ---------------------------------------------------------------------
+// Cobros: extender el acceso, fallas, regreso del Checkout y webhook
+// ---------------------------------------------------------------------
 export async function recordInvoice(db: SupabaseClient, inv: Invoice) {
   if (inv.status !== "paid" || !inv.amount_paid) return false; // la factura de $0 del periodo de espera no extiende nada
   const subId = subIdOfInvoice(inv);
@@ -162,13 +345,15 @@ export async function recordInvoice(db: SupabaseClient, inv: Invoice) {
   const synced = await syncSubscription(db, subId);
   if (!synced) return false;
   const plan = isPaidPlan(synced.sub.metadata?.plan) ? synced.sub.metadata!.plan : "monthly";
-  const months = PLAN_MONTHS[plan];
-  const { error } = await db.rpc("billing_extend_stripe", { p_company: synced.companyId, p_months: months, p_amount: inv.amount_paid / 100, p_plan: plan, p_invoice: inv.id, p_note: `Stripe ${inv.billing_reason === "subscription_cycle" ? "renewal" : "first charge"}` });
+  const end = Math.max(...(inv.lines?.data ?? []).map((l) => l.period?.end ?? 0), subEnd(synced.sub) ?? 0);
+  const until = new Date(end * 1000 + DAY).toISOString(); // 1 día de colchón para que el siguiente cobro llegue antes del bloqueo
+  const note = inv.billing_reason === "subscription_cycle" ? "Stripe renewal" : inv.billing_reason === "subscription_update" ? "Stripe plan change" : "Stripe first charge";
+  const { error } = await db.rpc("billing_extend_stripe", { p_company: synced.companyId, p_until: until, p_amount: inv.amount_paid / 100, p_plan: plan, p_invoice: inv.id, p_note: note, p_months: PLAN_MONTHS[plan] });
   if (error) throw new Error(error.message);
   return true;
 }
 
-export async function recordFailure(db: SupabaseClient, inv: Invoice & { last_finalization_error?: { message?: string } | null }) {
+export async function recordFailure(db: SupabaseClient, inv: Invoice) {
   const subId = subIdOfInvoice(inv);
   if (!subId) return null;
   const synced = await syncSubscription(db, subId);
@@ -177,21 +362,48 @@ export async function recordFailure(db: SupabaseClient, inv: Invoice & { last_fi
   return synced.companyId;
 }
 
+async function recordFounder(db: SupabaseClient, s: Session) {
+  const companyId = s.metadata?.company_id || s.client_reference_id;
+  if (!companyId || s.payment_status !== "paid") return false;
+  const ref = s.invoice || s.id;
+  const { data: dupe } = await db.from("billing_payments").select("id").eq("stripe_invoice_id", ref).maybeSingle();
+  if (dupe) return true;
+  await db.from("company_billing").update({ plan: "courtesy", founder: true, access_until: "2099-12-31T06:00:00Z", suspended: false, suspended_reason: null, updated_at: new Date().toISOString() }).eq("company_id", companyId);
+  await db.from("billing_payments").insert({ company_id: companyId, amount: (s.amount_total ?? 0) / 100, months: 0, plan: "founder", method: "Card", note: "Lifetime founder", recorded_by: "Stripe", stripe_invoice_id: ref });
+  // Si tenía pago automático, se cancela: ya no tiene que pagar más
+  const sub = await liveSub(db, companyId).catch(() => null);
+  if (sub) { await stripe(`/v1/subscriptions/${sub.id}`, { method: "DELETE" }).catch(() => null); await syncSubscription(db, sub.id).catch(() => null); }
+  return true;
+}
+
+// Tarjeta nueva desde "Añadir método de pago": queda como predeterminada
+async function recordSetup(db: SupabaseClient, s: Session & { setup_intent?: string | null }) {
+  const companyId = s.metadata?.company_id;
+  if (!companyId || !s.setup_intent) return false;
+  const si = await stripe<{ payment_method: string | null }>(`/v1/setup_intents/${s.setup_intent}`);
+  if (si.payment_method) await setDefaultCard(db, companyId, si.payment_method);
+  return true;
+}
+
 // Regreso del Checkout: no espera al webhook (por si tarda o aún no está puesto)
 export async function finishCheckout(db: SupabaseClient, sessionId: string, companyId: string) {
-  const s = await stripe<Session>(`/v1/checkout/sessions/${sessionId}`);
-  if (s.mode !== "subscription" || (s.metadata?.company_id || s.client_reference_id) !== companyId || !s.subscription) return false;
+  const s = await stripe<Session & { setup_intent?: string | null }>(`/v1/checkout/sessions/${sessionId}`);
+  if ((s.metadata?.company_id || s.client_reference_id) !== companyId) return null;
+  if (s.mode === "setup") return (await recordSetup(db, s)) ? "card" : null;
+  if (s.mode === "payment" && s.metadata?.plan === "founder") return (await recordFounder(db, s)) ? "founder" : null;
+  if (s.mode !== "subscription" || !s.subscription) return null;
   await syncSubscription(db, s.subscription);
   const invs = await stripe<{ data: Invoice[] }>("/v1/invoices", { params: { subscription: s.subscription, limit: 3 } });
   for (const inv of invs.data) await recordInvoice(db, inv);
-  return true;
+  return "ok";
 }
 
 export async function handleBillingEvent(db: SupabaseClient, type: string, objectId: string) {
   if (type === "checkout.session.completed") {
-    const s = await stripe<Session>(`/v1/checkout/sessions/${objectId}`);
-    if (s.mode !== "subscription" || !s.subscription) return;
-    await syncSubscription(db, s.subscription);
+    const s = await stripe<Session & { setup_intent?: string | null }>(`/v1/checkout/sessions/${objectId}`);
+    if (s.mode === "subscription" && s.subscription) await syncSubscription(db, s.subscription);
+    else if (s.mode === "payment" && s.metadata?.plan === "founder") await recordFounder(db, s);
+    else if (s.mode === "setup") await recordSetup(db, s);
   } else if (type === "invoice.paid" || type === "invoice.payment_succeeded") {
     await recordInvoice(db, await stripe<Invoice>(`/v1/invoices/${objectId}`));
   } else if (type === "invoice.payment_failed") {
