@@ -11,13 +11,22 @@ import { CoinArt } from "@/components/reports/PayBits";
 // Paso 10h · Aviso de PAGO RECIBIDO: distinto al de leads (verde con $ arriba al centro, en todas las pantallas).
 //   · "Entró un nuevo pago": el cliente pagó en línea con tarjeta (ya está registrado).
 //   · "Un cliente dice que ya pagó": avisó que paga por Zelle, cheque o efectivo (hay que registrarlo al recibirlo).
-// Se queda hasta que lo cierras o lo abres. Lo ya visto se recuerda en este navegador.
+// Se queda hasta que lo cierras o lo abres. Paso 10.5i: lo visto se guarda en la base por usuario (tabla alert_seen),
+// así al verlo en la computadora desaparece también en el celular (en vivo). El navegador guarda una copia por si falla.
 // =====================================================================
 type Act = { id: string; entity_id: string; message: string; detail: string | null; created_at: string };
 type Alert = { id: string; invoice: string; kind: "paid" | "promise"; amount: string; customer: string; number: string; how: string; at: string };
 const KEY = "bp_pay_seen";
 const seen = (): string[] => { try { return JSON.parse(localStorage.getItem(KEY) || "[]") as string[]; } catch { return []; } };
-const markSeen = (ids: string[]) => { try { localStorage.setItem(KEY, JSON.stringify(Array.from(new Set([...seen(), ...ids])).slice(-300))); } catch { /* sin almacenamiento */ } };
+const markLocal = (ids: string[]) => { try { localStorage.setItem(KEY, JSON.stringify(Array.from(new Set([...seen(), ...ids])).slice(-300))); } catch { /* sin almacenamiento */ } };
+const markSeen = (ids: string[]) => {
+  markLocal(ids);
+  const sb = createClient();
+  sb.auth.getUser().then(({ data }) => {
+    const uid = data.user?.id;
+    if (uid && ids.length) sb.from("alert_seen").upsert(ids.map((alert_id) => ({ user_id: uid, alert_id })), { onConflict: "user_id,alert_id", ignoreDuplicates: true }).then(() => null, () => null);
+  }, () => null);
+};
 
 function parse(a: Act): Alert | null {
   const parts = (a.detail ?? "").split(" · ");
@@ -49,7 +58,14 @@ export default function PaymentAlert({ companyId }: { companyId: string }) {
       const done = new Set((docs ?? []).filter((d) => d.status === "paid" || d.status === "void").map((d) => d.id as string));
       rows = rows.filter((r) => r.kind !== "promise" || !done.has(r.invoice));
     }
-    const fresh = rows.filter((r) => !seen().includes(r.id));
+    // Vistos en cualquier aparato de este usuario
+    let shared: string[] = [];
+    if (rows.length) {
+      const { data: sv } = await createClient().from("alert_seen").select("alert_id").in("alert_id", rows.map((r) => r.id));
+      shared = ((sv ?? []) as { alert_id: string }[]).map((x) => x.alert_id);
+      if (shared.length) markLocal(shared);
+    }
+    const fresh = rows.filter((r) => !seen().includes(r.id) && !shared.includes(r.id));
     if (known.current && fresh.some((r) => !known.current!.has(r.id))) { playBeep(true); setTimeout(() => playBeep(true), 220); }
     known.current = new Set(rows.map((r) => r.id));
     setList(fresh);
@@ -60,7 +76,9 @@ export default function PaymentAlert({ companyId }: { companyId: string }) {
     const sb = createClient();
     let tm: ReturnType<typeof setTimeout>;
     const again = () => { clearTimeout(tm); tm = setTimeout(load, 500); };
-    const ch = sb.channel(`pay-${companyId}`).on("postgres_changes", { event: "INSERT", schema: "public", table: "sales_activity", filter: `company_id=eq.${companyId}` }, again).subscribe();
+    const ch = sb.channel(`pay-${companyId}`).on("postgres_changes", { event: "INSERT", schema: "public", table: "sales_activity", filter: `company_id=eq.${companyId}` }, again)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "alert_seen" }, again) // lo cerró en otro aparato → se quita aquí
+      .subscribe();
     const iv = setInterval(load, 20000);
     const onShow = () => { if (document.visibilityState === "visible") again(); };
     document.addEventListener("visibilitychange", onShow);
