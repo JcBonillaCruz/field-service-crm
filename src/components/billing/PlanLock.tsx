@@ -2,13 +2,16 @@ import { getTranslations } from "next-intl/server";
 import SignOutButton from "@/components/SignOutButton";
 import { Access, PAID_PLANS, PLAN_MONTHS, PlatformSettings, lastDay, perMonth, phoneDigits, savingPct, usd0 } from "@/lib/billing";
 import SwitchCompanyLinks from "@/components/billing/SwitchCompanyLinks";
+import type { AutoPay } from "@/lib/bp-billing";
+import { AutoPayBox, CardPlans } from "@/components/billing/CardPay";
 
 // =====================================================================
 // Paso 6.25 · Pantalla "Activa tu plan" cuando la prueba o el plan vencieron (o la cuenta está pausada).
 // Sus datos NO se borran: al pagar, el superusuario activa y todo vuelve tal cual.
 // =====================================================================
-export default async function PlanLock({ access, settings, companyName, isOwner, others }: {
+export default async function PlanLock({ access, settings, companyName, isOwner, others, card = false, auto = null }: {
   access: Access; settings: PlatformSettings; companyName: string; isOwner: boolean; others: { id: string; name: string }[];
+  card?: boolean; auto?: AutoPay | null; // Paso 10.4: pagar con tarjeta (cobro automático)
 }) {
   const t = await getTranslations("planLock");
   const p = settings.prices;
@@ -28,7 +31,20 @@ export default async function PlanLock({ access, settings, companyName, isOwner,
             {access.state === "suspended" ? t("pausedSub") : t("expiredSub", { date: access.until ? lastDay(access.until) : "" })} {t("dataSafe")}
           </p>
 
-          {isOwner ? (
+          {isOwner && card && access.state !== "suspended" ? (
+            <>
+              <div className="mt-7">
+                {auto ? <AutoPayBox auto={auto} until={access.until} /> : <CardPlans prices={p} until={null} wide />}
+              </div>
+              <div className="mt-6 rounded-xl border border-slate-200 bg-slate-50/60 p-4 sm:flex sm:items-center sm:justify-between sm:gap-6">
+                <p className="text-[14px] text-slate-600">{t("howToPay")} {settings.pay_methods} · <b className="tabular-nums text-[#0b1f3a]">{settings.pay_phone}</b></p>
+                <div className="mt-3 flex flex-wrap gap-2 sm:mt-0">
+                  <a href={`sms:+${digits}?&body=${text}`} className="whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-[14px] font-semibold text-[#0b1f3a] hover:border-slate-300">{t("sendText")}</a>
+                  <a href={`https://wa.me/${digits}?text=${text}`} target="_blank" rel="noreferrer" className="whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-[14px] font-semibold text-[#0b1f3a] hover:border-slate-300">WhatsApp</a>
+                </div>
+              </div>
+            </>
+          ) : isOwner ? (
             <>
               <div className="mt-7 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 {PAID_PLANS.map((k) => {

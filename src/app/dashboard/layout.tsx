@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import AppShell from "@/components/AppShell";
 import { getSession } from "@/lib/session";
@@ -15,6 +16,9 @@ import { canManageSales } from "@/lib/sales";
 import { Billing, accessOf, blocked } from "@/lib/billing";
 import { isPlatformAdmin, platformSettings } from "@/lib/platform";
 import PlanLock from "@/components/billing/PlanLock";
+import BillingToast from "@/components/billing/BillingToast";
+import { autoPayFor } from "@/lib/bp-billing";
+import { stripeReady } from "@/lib/stripe";
 import Maintenance from "@/components/billing/Maintenance";
 import PlanBanner from "@/components/billing/PlanBanner";
 import NoticeBar, { type Notice } from "@/components/billing/NoticeBar";
@@ -39,9 +43,13 @@ export default async function DashboardLayout({ children }: { children: React.Re
   if (isAdmin && companies.length === 0) redirect("/admin");
   if (settings.maintenance && !isAdmin) return <Maintenance message={settings.maintenance_msg} />;
   const access = current ? accessOf(billOf(current.id)) : null;
+  // Paso 10.4: pago con tarjeta (cobro automático) si el servidor tiene Stripe; estado del cobro de esta empresa
+  const card = stripeReady();
+  const canPay = Boolean(current && (current.role === "owner" || current.role === "manager"));
+  const auto = current && card && canPay && access?.state !== "courtesy" ? await autoPayFor(supabase, current.id) : null;
   if (current && access && blocked(access) && !isAdmin) {
     const others = companies.filter((c) => c.id !== current.id && !blocked(accessOf(billOf(c.id)))).map((c) => ({ id: c.id, name: c.name }));
-    return <PlanLock access={access} settings={settings} companyName={current.name} isOwner={current.role === "owner" || current.role === "manager"} others={others} />;
+    return <PlanLock access={access} settings={settings} companyName={current.name} isOwner={canPay} others={others} card={card} auto={auto} />;
   }
   // Paso 6.26: avisos de BrightPro para esta empresa (o para todas) que el usuario no ha cerrado
   let notices: Notice[] = [];
@@ -55,7 +63,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
     notices = ((ns ?? []) as (Notice & { company_id: string | null })[])
       .filter((n) => !gone.has(n.id) && (n.company_id === null || n.company_id === current.id)).slice(0, 5);
   }
-  const pay = { prices: settings.prices, phone: settings.pay_phone, methods: settings.pay_methods };
+  const pay = { prices: settings.prices, phone: settings.pay_phone, methods: settings.pay_methods, card, auto };
 
   // Paso 10k: el tour sale solo una vez por persona (se guarda en su perfil): dueño o gerente de una empresa con menos de 14 días
   let tourAuto = Boolean(current && (current.role === "owner" || current.role === "manager") && Date.now() - new Date(current.createdAt).getTime() < 14 * 864e5);
@@ -67,7 +75,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
   return (
     <AppShell user={user} companies={companies} currentId={current?.id ?? null} access={access} pay={pay} isAdmin={isAdmin}>
       <NoticeBar notices={notices} />
-      {access && current && <PlanBanner access={access} canPay={current.role === "owner" || current.role === "manager"} phone={settings.pay_phone} company={current.name} />}
+      {access && current && <PlanBanner access={access} canPay={canPay} phone={settings.pay_phone} company={current.name} auto={auto} />}
+      {canPay && <Suspense fallback={null}><BillingToast /></Suspense>}
       <StatusColorsProvider stored={stored}>
         {children}
       </StatusColorsProvider>

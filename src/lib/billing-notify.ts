@@ -32,8 +32,12 @@ export async function processBillingNotices(db: SupabaseClient, origin: string) 
   const today = new Date().toISOString().slice(0, 10);
   const brand: Brand = { companyName: "BrightPro", logoUrl: `${origin}/logo-brightpro.png`, replyTo: s.summary_emails[0] ?? null, timezone: "America/Chicago" };
   const { data: bills } = await db.from("company_billing").select("company_id, plan, access_until, suspended, suspended_reason, founder, notes, companies ( name )").neq("plan", "courtesy").eq("suspended", false);
+  // Paso 10.4: con cobro automático al día no se avisa "tu acceso termina" (Stripe cobra solo un día antes)
+  const { data: autos } = await db.from("company_billing").select("company_id").eq("auto_renew", true).is("last_charge_error", null);
+  const autoIds = new Set(((autos ?? []) as { company_id: string }[]).map((r) => r.company_id));
   let sent = 0;
   for (const raw of (bills ?? []) as unknown as (Billing & { companies: { name: string } | null })[]) {
+    if (autoIds.has(raw.company_id)) continue;
     const a = accessOf(raw);
     const ended = a.state === "expired" && Date.now() - new Date(raw.access_until).getTime() < 86400000;
     const d = ended ? 0 : a.daysLeft;

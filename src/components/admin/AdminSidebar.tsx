@@ -13,6 +13,7 @@ const ITEMS = [
   { href: "/admin", key: "overview", icon: "dashboard" },
   { href: "/admin/companies", key: "companies", icon: "building" },
   { href: "/admin/payments", key: "payments", icon: "cash" },
+  { href: "/admin/online", key: "online", icon: "card" },
   { href: "/admin/messages", key: "messages", icon: "send" },
   { href: "/admin/lab", key: "lab", icon: "flask" },
 ] as const;
