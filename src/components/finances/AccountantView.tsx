@@ -1,0 +1,256 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import DatePicker from "@/components/ui/DatePicker";
+import { useTranslations } from "next-intl";
+import { createClient } from "@/lib/supabase/client";
+import { useFinTx } from "@/i18n/useFinTx";
+import SelectMenu from "@/components/ui/SelectMenu";
+import SearchSelect from "@/components/ui/SearchSelect";
+import PdfViewer from "@/components/ui/PdfViewer";
+import type { PdfDoc, PdfRow } from "@/lib/report-pdf";
+import { pdfFileName } from "@/lib/report-pdf";
+import { vendorLabel } from "@/lib/vendor-key";
+import type { AccData, AccExpense, AccIncome } from "@/lib/accountant-server";
+
+// =====================================================================
+// Paso 10.5 · Reporte para el contador (Finanzas y Trabajos lo abren igual).
+// Periodo arriba; filtros por proveedor (Home Depot = THE HOME DEPOT #6512), categoría, forma de pago y "solo con recibo".
+// Pestañas: Resumen · Gastos · Cobros · Por proveedor · Por categoría. Imprimir PDF y bajar CSV de lo que está filtrado.
+// =====================================================================
+type Tab = "summary" | "expenses" | "income" | "vendors" | "categories";
+type Period = { p: string; title: string; from: string; to: string; prevHref: string; nextHref: string; links: { p: string; href: string }[] };
+
+export default function AccountantView({ data, period, company, preparedBy, base }: { data: AccData; period: Period; company: string; preparedBy: string; base: string }) {
+  const t = useTranslations("acct");
+  const router = useRouter();
+  const [from, setFrom] = useState(period.from);
+  const [to, setTo] = useState(period.to);
+  const fx = useFinTx();
+  const [tab, setTab] = useState<Tab>("summary");
+  const [vendor, setVendor] = useState("");
+  const [cat, setCat] = useState("");
+  const [mode, setMode] = useState("");
+  const [receipt, setReceipt] = useState(false);
+  const [q, setQ] = useState("");
+  const [pdf, setPdf] = useState<PdfDoc | null>(null);
+  const tm = (iso: string) => new Date(iso).toLocaleTimeString(fx.tag, { hour: "numeric", minute: "2-digit", timeZone: "America/Chicago" });
+
+  // Proveedores agrupados (mismo proveedor aunque se escriba distinto)
+  const vendors = useMemo(() => {
+    const m = new Map<string, { key: string; names: string[]; n: number; total: number; cats: Set<string> }>();
+    data.expenses.forEach((e) => {
+      const k = e.vkey || "—";
+      const v = m.get(k) ?? { key: k, names: [], n: 0, total: 0, cats: new Set<string>() };
+      v.names.push(e.vendor); v.n++; v.total += e.amount; v.cats.add(e.category); m.set(k, v);
+    });
+    return Array.from(m.values()).map((v) => ({ ...v, label: v.key === "—" ? t("noVendor") : vendorLabel(v.names) })).sort((a, b) => b.total - a.total);
+  }, [data.expenses, t]);
+  const vName = (k: string) => vendors.find((v) => v.key === k)?.label ?? k;
+
+  const term = q.trim().toLowerCase();
+  const ex = useMemo(() => data.expenses.filter((e) => (!vendor || (e.vkey || "—") === vendor) && (!cat || e.category === cat) && (!mode || e.mode === mode) && (!receipt || e.receipt)
+    && (!term || `${e.vendor} ${e.category} ${e.notes ?? ""} ${e.job ?? ""} ${e.customer ?? ""} ${e.ref ?? ""}`.toLowerCase().includes(term))), [data.expenses, vendor, cat, mode, receipt, term]);
+  const inc = useMemo(() => (vendor || cat || receipt ? [] : data.income.filter((i) => (!mode || i.mode === mode)
+    && (!term || `${i.who} ${i.what} ${i.ref ?? ""}`.toLowerCase().includes(term)))), [data.income, vendor, cat, mode, receipt, term]);
+  const sum = (xs: { amount: number }[]) => xs.reduce((a, x) => a + x.amount, 0);
+  const totalEx = sum(ex), totalIn = sum(inc), taxEx = ex.reduce((a, e) => a + e.tax, 0);
+  const filtered = Boolean(vendor || cat || mode || receipt || term);
+  const byCat = useMemo(() => {
+    const m = new Map<string, { n: number; total: number }>();
+    ex.forEach((e) => { const v = m.get(e.category) ?? { n: 0, total: 0 }; v.n++; v.total += e.amount; m.set(e.category, v); });
+    return Array.from(m.entries()).map(([k, v]) => ({ k, ...v })).sort((a, b) => b.total - a.total);
+  }, [ex]);
+  const vendorRows = useMemo(() => {
+    const m = new Map<string, { n: number; total: number; receipts: number }>();
+    ex.forEach((e) => { const k = e.vkey || "—"; const v = m.get(k) ?? { n: 0, total: 0, receipts: 0 }; v.n++; v.total += e.amount; if (e.receipt) v.receipts++; m.set(k, v); });
+    return Array.from(m.entries()).map(([k, v]) => ({ k, ...v })).sort((a, b) => b.total - a.total);
+  }, [ex]);
+  const cats = useMemo(() => Array.from(new Set(data.expenses.map((e) => e.category))).sort(), [data.expenses]);
+  const modes = useMemo(() => Array.from(new Set([...data.expenses.map((e) => e.mode), ...data.income.map((i) => i.mode)].filter(Boolean) as string[])).sort(), [data]);
+
+  async function openReceipt(path: string) {
+    const { data: d } = await createClient().storage.from("sales-attachments").createSignedUrl(path, 300);
+    if (d?.signedUrl) window.open(d.signedUrl, "_blank", "noopener");
+  }
+
+  const filterText = [vendor && `${t("vendor")}: ${vName(vendor)}`, cat && `${t("category")}: ${fx.cat(cat)}`, mode && `${t("payMode")}: ${fx.pay(mode)}`, receipt && t("onlyReceipt"), term && `"${q.trim()}"`].filter(Boolean).join(" · ");
+
+  function printPdf() {
+    const exRows: PdfRow[] = ex.map((e) => ({ cells: [`${fx.fmtD(e.date)} ${tm(e.at)}`, e.vendor || "—", { text: fx.cat(e.category), sub: [e.job, e.customer].filter(Boolean).join(" · ") || undefined }, [e.mode, e.card ? `**${e.card}` : ""].filter(Boolean).join(" "), e.receipt ? t("yes") : "—", e.tax ? fx.money(e.tax) : "", fx.money(e.amount)] }));
+    exRows.push({ style: "total", cells: [t("total"), "", "", "", "", fx.money(taxEx), fx.money(totalEx)] });
+    const inRows: PdfRow[] = inc.map((i) => ({ cells: [fx.fmtD(i.date), i.who || "—", i.kind === "payment" ? (i.what ? `${t("invoice")} ${i.what}` : t("invoice")) : fx.cat(i.what), i.mode ?? "—", i.ref ?? "", fx.money(i.amount)] }));
+    inRows.push({ style: "total", cells: [t("total"), "", "", "", "", fx.money(totalIn)] });
+    const doc: PdfDoc = {
+      title: t("title"), subtitle: `${period.title}${filterText ? ` · ${filterText}` : ""}`, company, fileName: pdfFileName(company, "contador", period.from, period.to),
+      footer: t("pdfFooter", { who: preparedBy }), lang: fx.locale === "es" ? "es" : "en",
+      blocks: [
+        { type: "kpis", items: [
+          ...(filtered && !inc.length ? [] : [{ label: t("kIn"), value: fx.money(totalIn), tone: "pos" as const }]),
+          { label: t("kOut"), value: fx.money(totalEx), tone: "neg" as const },
+          ...(filtered && !inc.length ? [] : [{ label: t("kNet"), value: fx.money(totalIn - totalEx) }]),
+          { label: t("kTax"), value: fx.money(taxEx) },
+        ] },
+        { type: "heading", text: t("byCategory") },
+        { type: "table", columns: [{ label: t("category"), width: 5 }, { label: t("count"), width: 1.4, align: "right" }, { label: t("amount"), width: 2, align: "right" }],
+          rows: byCat.map((c) => ({ cells: [fx.cat(c.k), String(c.n), fx.money(c.total)] })) },
+        { type: "heading", text: t("byVendor") },
+        { type: "table", columns: [{ label: t("vendor"), width: 5 }, { label: t("count"), width: 1.4, align: "right" }, { label: t("receipts"), width: 1.6, align: "right" }, { label: t("amount"), width: 2, align: "right" }],
+          rows: vendorRows.map((v) => ({ cells: [vName(v.k), String(v.n), String(v.receipts), fx.money(v.total)] })) },
+        { type: "heading", text: t("expensesH", { n: ex.length }) },
+        { type: "table", columns: [{ label: t("dateTime"), width: 2.2 }, { label: t("vendor"), width: 2.4 }, { label: t("categoryJob"), width: 3 }, { label: t("paidWith"), width: 2 }, { label: t("receipt"), width: 1.1 }, { label: t("tax"), width: 1.3, align: "right" }, { label: t("amount"), width: 1.6, align: "right" }], rows: exRows },
+        ...(inc.length ? [
+          { type: "heading" as const, text: t("incomeH", { n: inc.length }) },
+          { type: "table" as const, columns: [{ label: t("date"), width: 1.6 }, { label: t("customer"), width: 3 }, { label: t("concept"), width: 2.6 }, { label: t("paidWith"), width: 2 }, { label: t("ref"), width: 1.6 }, { label: t("amount"), width: 1.6, align: "right" as const }], rows: inRows },
+        ] : []),
+        ...(data.capped ? [{ type: "note" as const, text: t("capped") }] : []),
+      ],
+    };
+    setPdf(doc);
+  }
+
+  function csv() {
+    const esc = (v: unknown) => { const s = String(v ?? ""); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+    const lines = [[t("type"), t("date"), t("time"), t("vendorCustomer"), t("category"), t("job"), t("paidWith"), t("card"), t("ref"), t("tax"), t("amount"), t("receipt"), t("notes")].map(esc).join(",")];
+    ex.forEach((e) => lines.push([t("expense"), e.date, tm(e.at), e.vendor, e.category, [e.job, e.customer].filter(Boolean).join(" · "), e.mode, e.card, e.ref, e.tax.toFixed(2), (-e.amount).toFixed(2), e.receipt ? t("yes") : "", e.notes].map(esc).join(",")));
+    inc.forEach((i) => lines.push([i.kind === "payment" ? t("payment") : t("otherIncome"), i.date, tm(i.at), i.who, i.kind === "payment" ? `${t("invoice")} ${i.what}` : i.what, "", i.mode, "", i.ref, "", i.amount.toFixed(2), "", ""].map(esc).join(",")));
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob(["﻿" + lines.join("\n")], { type: "text/csv;charset=utf-8" }));
+    a.download = pdfFileName(company, "contador", period.from, period.to).replace(/\.pdf$/, ".csv");
+    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+
+  const card = "rounded-2xl border border-[#e6e9ed] bg-white";
+  const tabs: Tab[] = ["summary", "expenses", "income", "vendors", "categories"];
+  const ExpTable = ({ rows }: { rows: AccExpense[] }) => rows.length === 0 ? <p className="px-5 py-10 text-center text-[14px] text-slate-500">{t("noExpenses")}</p> : (
+    <>
+      <div className="hidden overflow-x-auto md:block">
+        <table className="w-full min-w-[820px] border-collapse text-[13.5px]">
+          <thead><tr className="bg-[#fafbfc] text-left text-[11.5px] font-bold uppercase tracking-[0.05em] text-slate-500">
+            <th className="px-4 py-2.5">{t("dateTime")}</th><th className="px-4 py-2.5">{t("vendor")}</th><th className="px-4 py-2.5">{t("categoryJob")}</th><th className="px-4 py-2.5">{t("paidWith")}</th><th className="px-4 py-2.5 text-right">{t("tax")}</th><th className="px-4 py-2.5 text-right">{t("amount")}</th><th className="px-4 py-2.5 text-right">{t("receipt")}</th>
+          </tr></thead>
+          <tbody>{rows.map((e) => (
+            <tr key={e.id} className="border-t border-[#f1f3f5]">
+              <td className="whitespace-nowrap px-4 py-2.5">{fx.fmtD(e.date)}<span className="block text-[12px] text-slate-500">{tm(e.at)}{e.scanned ? ` · ${t("scanned")}` : ""}</span></td>
+              <td className="px-4 py-2.5"><button type="button" onClick={() => setVendor(e.vkey || "—")} className="text-left font-semibold hover:text-[#0f766e] hover:underline">{e.vendor || "—"}</button></td>
+              <td className="px-4 py-2.5">{fx.cat(e.category)}{(e.job || e.customer) && <span className="block text-[12px] text-slate-500">{[e.job, e.customer].filter(Boolean).join(" · ")}</span>}</td>
+              <td className="whitespace-nowrap px-4 py-2.5">{e.mode ? fx.pay(e.mode) : "—"}{e.card && <span className="block text-[12px] text-slate-500">•••• {e.card}</span>}</td>
+              <td className="px-4 py-2.5 text-right text-slate-500">{e.tax ? fx.money(e.tax) : ""}</td>
+              <td className="px-4 py-2.5 text-right font-bold">{fx.money(e.amount)}</td>
+              <td className="px-4 py-2.5 text-right">{e.receipt ? <button type="button" onClick={() => openReceipt(e.receipt!)} className="whitespace-nowrap rounded-lg border border-[#dfe4e8] px-2.5 py-1 text-[12.5px] font-bold text-[#0f766e] hover:border-[#14a39a]">{t("see")}</button> : <span className="text-slate-400">—</span>}</td>
+            </tr>))}</tbody>
+        </table>
+      </div>
+      <ul className="divide-y divide-[#f1f3f5] md:hidden">{rows.map((e) => (
+        <li key={e.id} className="flex items-start gap-3 px-4 py-3">
+          <span className="min-w-0 flex-1"><b className="block truncate text-[14px]">{e.vendor || "—"}</b>
+            <span className="block text-[12px] text-slate-500">{fx.fmtD(e.date)} · {tm(e.at)} · {fx.cat(e.category)}</span>
+            {(e.job || e.customer) && <span className="block truncate text-[12px] text-slate-500">{[e.job, e.customer].filter(Boolean).join(" · ")}</span>}</span>
+          <span className="text-right"><b className="block text-[14px]">{fx.money(e.amount)}</b>{e.receipt && <button type="button" onClick={() => openReceipt(e.receipt!)} className="text-[12.5px] font-bold text-[#0f766e]">{t("receipt")}</button>}</span>
+        </li>))}</ul>
+      <div className="flex justify-between border-t border-[#e6e9ed] px-4 py-3 text-[14px]"><b>{t("countExpenses", { n: rows.length, r: rows.filter((e) => e.receipt).length })}</b><b>{fx.money(sum(rows))}</b></div>
+    </>
+  );
+  const IncTable = ({ rows }: { rows: AccIncome[] }) => rows.length === 0 ? <p className="px-5 py-10 text-center text-[14px] text-slate-500">{filtered && (vendor || cat || receipt) ? t("incomeHidden") : t("noIncome")}</p> : (
+    <>
+      <ul className="divide-y divide-[#f1f3f5]">{rows.map((i) => (
+        <li key={i.id} className="flex items-center gap-3 px-4 py-3 text-[13.5px]">
+          <span className="w-[92px] shrink-0 text-slate-500">{fx.fmtD(i.date)}</span>
+          <span className="min-w-0 flex-1"><b className="block truncate">{i.who || "—"}</b><span className="text-[12px] text-slate-500">{i.kind === "payment" ? `${t("invoice")} ${i.what}` : fx.cat(i.what)}{i.mode ? ` · ${fx.pay(i.mode)}` : ""}{i.ref ? ` · ${i.ref}` : ""}</span></span>
+          {i.doc ? <Link prefetch={false} href={`/dashboard/invoices/${i.doc}`} className="font-bold text-[#0f766e] hover:underline">{fx.money(i.amount)}</Link> : <b>{fx.money(i.amount)}</b>}
+        </li>))}</ul>
+      <div className="flex justify-between border-t border-[#e6e9ed] px-4 py-3 text-[14px]"><b>{t("countIncome", { n: rows.length })}</b><b className="text-[#0f766e]">{fx.money(sum(rows))}</b></div>
+    </>
+  );
+
+  return (
+    <div className="mx-auto max-w-[1200px] space-y-4 px-4 py-5 sm:px-6 lg:py-7">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div><h1 className="text-[21px] font-extrabold text-[#0b1f3a]">{t("title")}</h1><p className="mt-1 max-w-[62ch] text-[14px] text-slate-500">{t("sub")}</p></div>
+        <div className="flex gap-2">
+          <button type="button" onClick={csv} className="whitespace-nowrap rounded-xl border border-[#dfe4e8] bg-white px-4 py-2.5 text-[14px] font-bold text-[#0b1f3a] hover:border-[#14a39a]">{t("csv")}</button>
+          <button type="button" onClick={printPdf} className="whitespace-nowrap rounded-xl bg-[#0f766e] px-4 py-2.5 text-[14px] font-bold text-white hover:bg-[#0c5f59]">{t("print")}</button>
+        </div>
+      </div>
+
+      <section className={`${card} flex flex-wrap items-center gap-2.5 p-3.5`}>
+        <div className="flex gap-[3px] rounded-[10px] bg-[#f1f3f5] p-[3px] text-[13px] font-bold">
+          {period.links.map((l) => <Link key={l.p} prefetch={false} href={l.href} className={`whitespace-nowrap rounded-lg px-3 py-1.5 ${period.p === l.p ? "bg-white text-[#0f766e] shadow-sm" : "text-slate-500"}`}>{t(`per.${l.p}`)}</Link>)}
+        </div>
+        {period.p === "custom" ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="w-[150px]"><DatePicker value={from} onChange={setFrom} /></div><span className="text-slate-400">–</span>
+            <div className="w-[150px]"><DatePicker value={to} onChange={setTo} /></div>
+            <button type="button" onClick={() => router.push(`${base}?p=custom&from=${from}&to=${to}`)} className="whitespace-nowrap rounded-[10px] bg-[#0f766e] px-3 py-2 text-[13px] font-bold text-white">{t("apply")}</button>
+          </div>
+        ) : (
+        <div className="flex items-center gap-1 rounded-[10px] border border-[#dfe4e8] px-1">
+          <Link prefetch={false} href={period.prevHref} aria-label={t("prev")} className="px-2 py-1.5 text-[16px] text-slate-500">‹</Link>
+          <span className="whitespace-nowrap px-1 text-[13.5px] font-bold">{period.title}</span>
+          <Link prefetch={false} href={period.nextHref} aria-label={t("next")} className="px-2 py-1.5 text-[16px] text-slate-500">›</Link>
+        </div>
+        )}
+        <div className="min-w-[190px] flex-1 sm:max-w-[240px]"><SearchSelect value={vendor} onChange={setVendor} ariaLabel={t("vendor")} placeholder={t("allVendors")}
+          options={[{ value: "", label: t("allVendors") }, ...vendors.map((v) => ({ value: v.key, label: v.label, hint: String(v.n), search: v.names.join(" ") }))]} /></div>
+        <div className="min-w-[170px] sm:w-[200px]"><SelectMenu value={cat} onChange={setCat} ariaLabel={t("category")} options={[{ value: "", label: t("allCategories") }, ...cats.map((c) => ({ value: c, label: fx.cat(c) }))]} /></div>
+        <div className="min-w-[150px] sm:w-[170px]"><SelectMenu value={mode} onChange={setMode} ariaLabel={t("payMode")} options={[{ value: "", label: t("allModes") }, ...modes.map((m) => ({ value: m, label: fx.pay(m) }))]} /></div>
+        <button type="button" onClick={() => setReceipt(!receipt)} aria-pressed={receipt} className={`whitespace-nowrap rounded-[10px] border px-3 py-2 text-[13px] font-bold ${receipt ? "border-[#14a39a] bg-[#f3fbf8] text-[#0f766e]" : "border-[#dfe4e8] text-slate-600"}`}>{t("onlyReceipt")}</button>
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("search")} aria-label={t("search")} className="h-10 min-w-[150px] flex-1 rounded-[10px] border border-[#dfe4e8] px-3 text-[14px] outline-none focus:border-[#0f766e]" />
+        {filtered && <button type="button" onClick={() => { setVendor(""); setCat(""); setMode(""); setReceipt(false); setQ(""); }} className="whitespace-nowrap text-[13px] font-bold text-red-600">{t("clear")}</button>}
+      </section>
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {[[t("kIn"), fx.money(totalIn), t("nPays", { n: inc.length }), "text-[#0f766e]"], [t("kOut"), fx.money(totalEx), t("nExp", { n: ex.length, r: ex.filter((e) => e.receipt).length }), "text-[#be123c]"],
+          [t("kNet"), fx.money(totalIn - totalEx), totalIn > 0 ? t("margin", { n: Math.round(((totalIn - totalEx) / totalIn) * 100) }) : "—", "text-[#0b1f3a]"], [t("kTax"), fx.money(taxEx), t("taxHint"), "text-[#0b1f3a]"]].map(([l, v, h, c]) => (
+          <section key={l} className={`${card} px-4 py-3.5`}><p className="text-[12.5px] font-semibold text-slate-500">{l}</p><p className={`mt-1 text-[19px] font-extrabold ${c}`}>{v}</p><p className="mt-0.5 truncate text-[12px] text-slate-500">{h}</p></section>
+        ))}
+      </div>
+
+      <nav className="flex gap-1 overflow-x-auto border-b border-[#e6e9ed] [scrollbar-width:none]" aria-label={t("title")}>
+        {tabs.map((k) => <button key={k} type="button" onClick={() => setTab(k)} className={`whitespace-nowrap border-b-[3px] px-3.5 py-2.5 text-[14px] ${tab === k ? "border-[#0f766e] font-extrabold text-[#0f766e]" : "border-transparent font-semibold text-slate-500"}`}>{t(`tab.${k}`)}</button>)}
+      </nav>
+
+      {tab === "summary" && (
+        <div className="grid gap-4 lg:grid-cols-2">
+          <section className={`${card} overflow-hidden`}>
+            <h2 className="px-4 py-3.5 text-[15px] font-extrabold">{t("byCategory")}</h2>
+            {byCat.length === 0 ? <p className="border-t border-[#f1f3f5] px-4 py-8 text-center text-[14px] text-slate-500">{t("noExpenses")}</p> : byCat.map((c) => (
+              <button type="button" key={c.k} onClick={() => { setCat(c.k); setTab("expenses"); }} className="flex w-full items-center gap-3 border-t border-[#f1f3f5] px-4 py-2.5 text-left text-[13.5px] hover:bg-[#f7faf9]">
+                <span className="min-w-0 flex-1"><b>{fx.cat(c.k)}</b> <span className="text-slate-500">· {c.n}</span></span><b>{fx.money(c.total)}</b>
+              </button>))}
+          </section>
+          <section className={`${card} overflow-hidden`}>
+            <h2 className="px-4 py-3.5 text-[15px] font-extrabold">{t("byVendor")}</h2>
+            {vendorRows.slice(0, 12).map((v) => (
+              <button type="button" key={v.k} onClick={() => { setVendor(v.k); setTab("expenses"); }} className={`flex w-full items-center gap-3 border-t border-[#f1f3f5] px-4 py-2.5 text-left text-[13.5px] hover:bg-[#f7faf9] ${vendor === v.k ? "bg-[#f3fbf8]" : ""}`}>
+                <span className="min-w-0 flex-1"><b>{vName(v.k)}</b> <span className="text-slate-500">· {t("nExp", { n: v.n, r: v.receipts })}</span></span><b>{fx.money(v.total)}</b>
+              </button>))}
+            <p className="border-t border-[#f1f3f5] px-4 py-2.5 text-[12px] text-slate-500">{t("vendorHint")}</p>
+          </section>
+        </div>
+      )}
+      {tab === "expenses" && <section className={`${card} overflow-hidden`}><ExpTable rows={ex} /></section>}
+      {tab === "income" && <section className={`${card} overflow-hidden`}><IncTable rows={inc} /></section>}
+      {tab === "vendors" && (
+        <section className={`${card} overflow-hidden`}>
+          {vendorRows.length === 0 ? <p className="px-4 py-10 text-center text-[14px] text-slate-500">{t("noExpenses")}</p> : vendorRows.map((v) => (
+            <button type="button" key={v.k} onClick={() => { setVendor(v.k); setTab("expenses"); }} className="flex w-full items-center gap-3 border-b border-[#f1f3f5] px-4 py-3 text-left text-[14px] hover:bg-[#f7faf9]">
+              <span className="min-w-0 flex-1"><b>{vName(v.k)}</b><span className="block text-[12px] text-slate-500">{t("nExp", { n: v.n, r: v.receipts })}</span></span><b>{fx.money(v.total)}</b>
+            </button>))}
+        </section>
+      )}
+      {tab === "categories" && (
+        <section className={`${card} overflow-hidden`}>
+          {byCat.length === 0 ? <p className="px-4 py-10 text-center text-[14px] text-slate-500">{t("noExpenses")}</p> : byCat.map((c) => (
+            <button type="button" key={c.k} onClick={() => { setCat(c.k); setTab("expenses"); }} className="flex w-full items-center gap-3 border-b border-[#f1f3f5] px-4 py-3 text-left text-[14px] hover:bg-[#f7faf9]">
+              <span className="min-w-0 flex-1"><b>{fx.cat(c.k)}</b><span className="block text-[12px] text-slate-500">{c.n} · {totalEx ? Math.round((c.total / totalEx) * 100) : 0}%</span></span><b>{fx.money(c.total)}</b>
+            </button>))}
+        </section>
+      )}
+      {data.capped && <p className="text-[12.5px] text-amber-700">{t("capped")}</p>}
+      {pdf && <PdfViewer doc={pdf} onClose={() => setPdf(null)} />}
+    </div>
+  );
+}

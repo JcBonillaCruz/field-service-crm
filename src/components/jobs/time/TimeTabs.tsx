@@ -13,16 +13,17 @@ import FloatModal, { FloatClose } from "@/components/ui/FloatModal";
 // La pestaña elegida queda resaltada (fondo oscuro y una flechita que la une al panel de abajo).
 // Íconos propios, planos y minimalistas (TabArt). El colaborador sin permisos de oficina no ve pestañas.
 // =====================================================================
-export type TimeTab = "overview" | "pnl" | "payments" | "team" | "parts" | "hours" | "pay" | "mine" | "reports";
+export type TimeTab = "overview" | "pnl" | "payments" | "team" | "parts" | "hours" | "pay" | "mine" | "accountant" | "reports";
 export type ReportTab = Exclude<TimeTab, "reports">;
 type Tab = ReportTab;
 export const TAB_HREF: Record<Tab, string> = {
   overview: "/dashboard/jobs/reports", pnl: "/dashboard/jobs/reports?tab=pnl", payments: "/dashboard/jobs/reports?tab=payments",
   team: "/dashboard/jobs/reports?tab=team", parts: "/dashboard/jobs/reports?tab=parts",
   hours: "/dashboard/jobs/timesheets", pay: "/dashboard/jobs/timesheets?tab=pay", mine: "/dashboard/jobs/my-timesheet",
+  accountant: "/dashboard/jobs/accountant", // Paso 10.5
 };
 export const TAB_COLOR: Record<Tab, string> = {
-  overview: "#0f766e", payments: "#059669", pnl: "#16a34a", team: "#2563eb", parts: "#d97706", hours: "#7c3aed", pay: "#db2777", mine: "#475569",
+  overview: "#0f766e", payments: "#059669", pnl: "#16a34a", team: "#2563eb", parts: "#d97706", hours: "#7c3aed", pay: "#db2777", mine: "#475569", accountant: "#3b7fd1",
 };
 
 // Paso 10j: íconos ilustrados (mismo estilo que los de las apps)
@@ -46,12 +47,12 @@ export default function TimeTabs({ tab: raw, canManage = true, canPay, canMoney 
   };
   const tabs: Tab[] = [
     "overview", ...(canMoney ? ["payments" as Tab] : []), ...(canPay ? ["pnl" as Tab] : []),
-    "team", "parts", "hours", ...(canPay ? ["pay" as Tab] : []), "mine",
+    "team", "parts", "hours", ...(canPay ? ["pay" as Tab] : []), "mine", ...(canMoney ? ["accountant" as Tab] : []),
   ];
   // Solo la pestaña elegida se dibuja como pestaña (azul grisáceo fuerte); las demás son su ícono a color y su nombre.
   // Alineadas a la izquierda, después del menú lateral (a todo lo ancho).
   // prefetch: la pantalla de cada pestaña se carga por adelantado, así el cambio es inmediato.
-  const desc: Record<Tab, string> = { overview: t("d.overview"), payments: t("d.payments"), pnl: t("d.pnl"), team: t("d.team"), parts: t("d.parts"), hours: t("d.hours"), pay: t("d.pay"), mine: t("d.mine") };
+  const desc: Record<Tab, string> = { overview: t("d.overview"), payments: t("d.payments"), pnl: t("d.pnl"), team: t("d.team"), parts: t("d.parts"), hours: t("d.hours"), pay: t("d.pay"), mine: t("d.mine"), accountant: t("d.accountant") };
   return (
     <>
     {/* Paso 10.4b · Celular: un botón grande con el reporte actual que abre una ventana flotante con todos los reportes */}

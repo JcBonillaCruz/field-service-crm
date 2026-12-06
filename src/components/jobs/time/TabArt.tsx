@@ -2,7 +2,7 @@
 // Paso 10j · Íconos ilustrados de las pestañas de Reportes, con el mismo estilo que los íconos de las apps
 // (Finanzas, Trabajos, Inventario, QR…): círculo pastel de fondo, figuras a color y un detalle que se mueve al pasar el mouse.
 // =====================================================================
-export type TabArtKind = "overview" | "payments" | "pnl" | "team" | "parts" | "hours" | "pay" | "mine" | "income" | "expenses" | "financing";
+export type TabArtKind = "overview" | "payments" | "pnl" | "team" | "parts" | "hours" | "pay" | "mine" | "income" | "expenses" | "financing" | "accountant";
 const hov = "transition-transform duration-300 group-hover:scale-110";
 
 export default function TabArt({ k, size = 28, className = "" }: { k: TabArtKind; size?: number; className?: string }) {
@@ -113,6 +113,19 @@ export default function TabArt({ k, size = 28, className = "" }: { k: TabArtKind
         <g className={hov} style={{ transformOrigin: "34px 32px" }}>
           <circle cx="34" cy="32" r="7.5" fill="#e11d48" />
           <path d="M34 28v8.5M30.6 33.1 34 36.5l3.4-3.4" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+        </g>
+      </>}
+      {k === "accountant" && <>
+        <circle cx="24" cy="25" r="20" fill="#e9eefb" />
+        <path d="M7 14a2 2 0 0 1 2-2h8l3 3h14a2 2 0 0 1 2 2v19a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2z" fill="#3b7fd1" />
+        <rect x="11" y="9" width="17" height="21" rx="1.6" fill="#fff" stroke="#c7d6ea" strokeWidth="1.2" />
+        <path d="M14 14h11M14 18h11M14 22h7" stroke="#9cc3f2" strokeWidth="1.8" strokeLinecap="round" />
+        <path d="M7 20h34v16a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2z" fill="#24305e" />
+        <g className={hov} style={{ transformOrigin: "35px 32px" }}>
+          <rect x="28" y="22" width="14" height="19" rx="2.4" fill="#e8713a" stroke="#fff" strokeWidth="1.4" />
+          <rect x="30.5" y="24.5" width="9" height="4" rx="1" fill="#fff3dc" />
+          <circle cx="32" cy="32" r="1.1" fill="#fff" /><circle cx="35" cy="32" r="1.1" fill="#fff" /><circle cx="38" cy="32" r="1.1" fill="#fff" />
+          <circle cx="32" cy="36" r="1.1" fill="#fff" /><circle cx="35" cy="36" r="1.1" fill="#fff" /><circle cx="38" cy="36" r="1.1" fill="#ffd25e" />
         </g>
       </>}
       {k === "financing" && <>
