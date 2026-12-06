@@ -6262,7 +6262,9 @@
     "refundBtn": "Refund",
     "refunding": "Refunding…",
     "refundDone": "Refund sent",
-    "refundErr": "The refund couldn't be made. Try again."
+    "refundErr": "The refund couldn't be made. Try again.",
+    "jobBtn": "Job",
+    "jobOpenBtn": "Open job"
   },
   "docModals": {
     "main": "Main",

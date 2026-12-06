@@ -6257,7 +6257,9 @@
     "refundBtn": "Reembolsar",
     "refunding": "Reembolsando…",
     "refundDone": "Reembolso enviado",
-    "refundErr": "No se pudo hacer el reembolso. Intenta otra vez."
+    "refundErr": "No se pudo hacer el reembolso. Intenta otra vez.",
+    "jobBtn": "Trabajo",
+    "jobOpenBtn": "Ver trabajo"
   },
   "docModals": {
     "main": "Principal",

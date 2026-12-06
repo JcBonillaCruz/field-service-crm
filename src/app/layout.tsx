@@ -4,6 +4,7 @@ import "./globals.css";
 import SplashScreen from "@/components/SplashScreen";
 import ConfirmHost from "@/components/ConfirmHost";
 import InstallPrompt from "@/components/InstallPrompt";
+import DropdownRoom from "@/components/DropdownRoom";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale } from "next-intl/server";
 
@@ -44,6 +45,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <ConfirmHost />
           <InstallPrompt />
           {children}
+          <DropdownRoom />
         </NextIntlClientProvider>
       </body>
     </html>

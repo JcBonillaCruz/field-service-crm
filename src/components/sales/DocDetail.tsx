@@ -411,12 +411,17 @@ export default function DocDetail({ data, actor }: { data: DocData; actor: strin
         {!isQuote && bal !== Number(doc.total) && <p className="text-sm text-slate-500">{t("of", { amount: money(doc.total) })}</p>}
         <p className="mt-1 text-[15px] text-slate-700">{doc.customer_name}</p>
         <p className="text-[13px] text-slate-500">{fmtD(doc.doc_date)}{isQuote ? (doc.expiry_date ? ` · ${t("expires", { date: fmtD(doc.expiry_date) })}` : "") : doc.due_date ? ` · ${t("due", { date: fmtD(doc.due_date) })}` : ""}</p>
-        <div className="mt-4 grid grid-cols-3 gap-2">
+        <div className={`mt-4 grid gap-2 ${isQuote ? "grid-cols-4" : "grid-cols-3"}`}>
           <button type="button" onClick={() => setModal("email")} className="flex flex-col items-center gap-1 rounded-xl bg-[#f3fbf8] py-2.5 text-[12px] font-medium text-[#0f766e]"><Ico d={I.mail} className="h-5 w-5" />{t("send")}</button>
           <button type="button" onClick={() => setModal("share")} className="flex flex-col items-center gap-1 rounded-xl bg-[#f3fbf8] py-2.5 text-[12px] font-medium text-[#0f766e]"><Ico d={I.share} className="h-5 w-5" />{t("share")}</button>
           {isQuote ? (
             <button type="button" onClick={convert} disabled={!canConvert || busy} className="flex flex-col items-center gap-1 rounded-xl bg-[#f3fbf8] py-2.5 text-[12px] font-medium text-[#0f766e] disabled:opacity-40"><Ico d={I.convert} className="h-5 w-5" />{t("invoiceBtn")}</button>
-          ) : (
+          ) : null}
+          {/* Paso 10.5d: botón rápido de trabajo en el celular (crear o abrir el trabajo de esta cotización) */}
+          {isQuote && (
+            <button type="button" onClick={toJob} disabled={busy || (!job && !jobReady)} title={job || jobReady ? undefined : t("acceptFirst")} className="flex flex-col items-center gap-1 rounded-xl bg-[#f3fbf8] py-2.5 text-[12px] font-medium text-[#0f766e] disabled:opacity-40"><Ico d={JOB_ICON} className="h-5 w-5" />{job ? t("jobOpenBtn") : t("jobBtn")}</button>
+          )}
+          {isQuote ? null : (
             <button type="button" onClick={() => setModal("payment")} disabled={!canPay} className="flex flex-col items-center gap-1 rounded-xl bg-[#f3fbf8] py-2.5 text-[12px] font-medium text-[#0f766e] disabled:opacity-40"><Ico d={I.money} className="h-5 w-5" />{t("paymentBtn")}</button>
           )}
         </div>
