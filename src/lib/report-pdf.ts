@@ -11,7 +11,7 @@ export type PdfRow = { cells: PdfCell[]; style?: "section" | "sub" | "total" | "
 export type PdfColumn = { label: string; width: number; align?: "left" | "right" }; // width = parte del ancho (se reparten en proporción)
 export type PdfBlock =
   | { type: "kpis"; items: { label: string; value: string; tone?: PdfTone }[] }
-  | { type: "heading"; text: string }
+  | { type: "heading"; text: string; mark?: string } // mark: color (hex) de la rayita a la izquierda (ej. gastos vs cobros)
   | { type: "bullets"; items: string[] }
   | { type: "table"; columns: PdfColumn[]; rows: PdfRow[]; hideHeader?: boolean }
   | { type: "note"; text: string }
@@ -19,6 +19,14 @@ export type PdfBlock =
   | { type: "photos"; items: { jpg: Uint8Array; caption?: string }[] };
 export type PdfDoc = { title: string; subtitle: string; company: string; blocks: PdfBlock[]; footer?: string; fileName: string;
   lang?: "en" | "es"; // Paso 6.2d: idioma del pie de página (el reporte de servicio sale en el idioma del cliente)
+  // Paso 10.5j: hoja horizontal, tamaño de letra de las tablas y color de acento (por defecto azul marino; ya no verde)
+  landscape?: boolean; fontSize?: number; accent?: string;
+};
+const hex = (h: string | undefined, rgbFn: (r: number, g: number, b: number) => ReturnType<typeof import("pdf-lib").rgb>) => {
+  const m = /^#?([0-9a-f]{6})$/i.exec(h ?? "");
+  if (!m) return null;
+  const n = parseInt(m[1], 16);
+  return rgbFn(((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255);
 };
 
 // Las fuentes estándar del PDF no traen flechas ni el signo menos tipográfico: se cambian por su equivalente
@@ -31,10 +39,12 @@ export async function buildReportPdf(doc: PdfDoc): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
   pdf.setTitle(`${doc.title} · ${doc.company}`); pdf.setAuthor(doc.company); pdf.setCreator("BrightPro");
   const font = await pdf.embedFont(StandardFonts.Helvetica), bold = await pdf.embedFont(StandardFonts.HelveticaBold);
-  const W = 612, H = 792, M = 42, CW = W - M * 2;
+  const W = doc.landscape ? 792 : 612, H = doc.landscape ? 612 : 792, M = doc.landscape ? 28 : 42, CW = W - M * 2;
+  const BASE = doc.fontSize ?? 9.2;
+  // Paso 10.5j: el acento ya no es verde — azul marino (o el color que se elija). El color solo se usa en ganancias y pérdidas.
   const C = {
-    ink: rgb(0.043, 0.122, 0.227), teal: rgb(0.059, 0.463, 0.431), gray: rgb(0.392, 0.455, 0.545), light: rgb(0.58, 0.64, 0.72),
-    line: rgb(0.886, 0.91, 0.941), soft: rgb(0.945, 0.973, 0.965), neg: rgb(0.745, 0.071, 0.235), pos: rgb(0.082, 0.502, 0.239), softNeg: rgb(1, 0.945, 0.949),
+    ink: rgb(0.043, 0.122, 0.227), teal: hex(doc.accent, rgb) ?? rgb(0.043, 0.122, 0.227), gray: rgb(0.392, 0.455, 0.545), light: rgb(0.58, 0.64, 0.72),
+    line: rgb(0.886, 0.91, 0.941), soft: rgb(0.953, 0.961, 0.973), neg: rgb(0.745, 0.071, 0.235), pos: rgb(0.082, 0.502, 0.239), softNeg: rgb(1, 0.945, 0.949),
   };
   const toneColor = (t?: PdfTone) => (t === "neg" ? C.neg : t === "pos" ? C.pos : t === "muted" ? C.gray : C.ink);
   let page: PDFPage = pdf.addPage([W, H]);
@@ -70,19 +80,24 @@ export async function buildReportPdf(doc: PdfDoc): Promise<Uint8Array> {
 
   for (const b of doc.blocks) {
     if (b.type === "kpis") {
-      const n = b.items.length, gap = 8, w = (CW - gap * (n - 1)) / n, h = 44;
+      // Paso 10.5j: sin cuadros — el número grande arriba y lo que es, abajo en gris; separados por una rayita delgada
+      const n = b.items.length, w = CW / n, h = 36;
       need(h + 10);
       b.items.forEach((k, i) => {
-        const x = M + i * (w + gap);
-        page.drawRectangle({ x, y: y - h, width: w, height: h, borderColor: C.line, borderWidth: 1, color: rgb(1, 1, 1) });
-        text(fit(k.label, 8, w - 16), x + 8, y - 15, 8, font, C.gray);
-        const size = widthOf(k.value, 13, bold) > w - 16 ? 10.5 : 13;
-        text(fit(k.value, size, w - 16, bold), x + 8, y - 33, size, bold, toneColor(k.tone));
+        const x = M + i * w + (i ? 12 : 0);
+        if (i) page.drawLine({ start: { x: M + i * w, y: y - 3 }, end: { x: M + i * w, y: y - h + 3 }, thickness: 0.6, color: C.line });
+        const size = widthOf(k.value, 15, bold) > w - 20 ? 12 : 15;
+        text(fit(k.value, size, w - 20, bold), x, y - 16, size, bold, toneColor(k.tone));
+        text(fit(k.label, 8, w - 20), x, y - 30, 8, font, C.gray);
       });
-      y -= h + 14;
+      y -= h + 8;
+      page.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: 0.6, color: C.line }); y -= 10;
     } else if (b.type === "heading") {
       need(48);
-      y -= 6; text(b.text, M, y - 11, 11.5, bold, C.teal); y -= 20;
+      y -= 6;
+      const mk = hex(b.mark, rgb);
+      if (mk) page.drawRectangle({ x: M, y: y - 12, width: 3, height: 12, color: mk });
+      text(b.text, M + (mk ? 8 : 0), y - 11, 11, bold, mk ? C.ink : C.teal); y -= 19;
     } else if (b.type === "bullets") {
       for (const item of b.items) {
         const lines = wrap(item, 9.5, CW - 14);
@@ -127,7 +142,7 @@ export async function buildReportPdf(doc: PdfDoc): Promise<Uint8Array> {
       };
       need(40); header();
       for (const r of b.rows) {
-        const st = r.style, size = st === "result" ? 10.5 : st === "sub" ? 8.5 : 9.2;
+        const st = r.style, size = st === "result" ? BASE + 1.3 : st === "sub" ? BASE - 0.7 : BASE;
         const f = st === "total" || st === "result" || st === "section" ? bold : font;
         const hasSub = r.cells.some((c) => typeof c !== "string" && c.sub);
         // La primera columna puede ocupar varias líneas; las demás van en una
@@ -136,7 +151,7 @@ export async function buildReportPdf(doc: PdfDoc): Promise<Uint8Array> {
         const span = st === "section" ? CW : ws[0];
         const lines = wrap(firstText, size, span - indent - 4, f).slice(0, 3);
         const subLines = hasSub && typeof first !== "string" && first?.sub ? wrap(first.sub, 7.8, ws[0] - indent - 4).slice(0, 3) : [];
-        const h = (st === "result" ? 9 : st === "section" ? 10 : 6) + lines.length * (size + 2.6) + subLines.length * 10;
+        const h = (st === "result" ? 9 : st === "section" ? 10 : BASE < 9.2 ? 5 : 6) + lines.length * (size + 2.6) + subLines.length * 10;
         if (y - h < M + 26) { newPage(); header(); }
         if (st === "result") {
           const v = r.cells.find((c) => typeof c !== "string" && c.tone === "neg");
@@ -166,7 +181,7 @@ export async function buildReportPdf(doc: PdfDoc): Promise<Uint8Array> {
   const pages = pdf.getPages();
   pages.forEach((p, i) => {
     p.drawLine({ start: { x: M, y: M + 14 }, end: { x: W - M, y: M + 14 }, thickness: 0.5, color: C.line });
-    p.drawText(safe(`${doc.company} · ${doc.title}${doc.footer ? ` · ${doc.footer}` : ""}`).slice(0, 110), { x: M, y: M + 2, size: 7.5, font, color: C.light });
+    p.drawText(safe(`${doc.company} · ${doc.title}${doc.footer ? ` · ${doc.footer}` : ""}`).slice(0, doc.landscape ? 150 : 110), { x: M, y: M + 2, size: 7.5, font, color: C.light });
     const right = safe(`${made} · ${es ? "Página" : "Page"} ${i + 1} ${es ? "de" : "of"} ${pages.length}`);
     p.drawText(right, { x: W - M - font.widthOfTextAtSize(right, 7.5), y: M + 2, size: 7.5, font, color: C.light });
   });

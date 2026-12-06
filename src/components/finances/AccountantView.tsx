@@ -14,6 +14,8 @@ import type { PdfDoc, PdfRow } from "@/lib/report-pdf";
 import { pdfFileName } from "@/lib/report-pdf";
 import { vendorLabel } from "@/lib/vendor-key";
 import { makeZip, safeName, type ZipFile } from "@/lib/zip-store";
+import { makeXlsx, type XSheet } from "@/lib/xlsx-lite";
+import { Popover, PopoverButton, PopoverPanel } from "@headlessui/react";
 import type { AccData, AccExpense, AccIncome } from "@/lib/accountant-server";
 
 // =====================================================================
@@ -22,7 +24,7 @@ import type { AccData, AccExpense, AccIncome } from "@/lib/accountant-server";
 // Pestañas: Resumen · Gastos · Cobros · Por proveedor · Por categoría. Imprimir PDF y bajar CSV de lo que está filtrado.
 // =====================================================================
 type Tab = "summary" | "expenses" | "income" | "vendors" | "categories";
-type Period = { p: string; title: string; from: string; to: string; prevHref: string; nextHref: string; links: { p: string; href: string }[] };
+type Period = { p: string; m: string; n: number; title: string; from: string; to: string; prevHref: string; nextHref: string; links: { p: string; href: string }[] };
 
 export default function AccountantView({ data, period, company, preparedBy, base }: { data: AccData; period: Period; company: string; preparedBy: string; base: string }) {
   const t = useTranslations("acct");
@@ -42,6 +44,11 @@ export default function AccountantView({ data, period, company, preparedBy, base
   const rt = (hm: string | null) => { if (!hm) return ""; const [h, m] = hm.split(":").map(Number); return new Date(2000, 0, 1, h, m).toLocaleTimeString(fx.tag, { hour: "numeric", minute: "2-digit" }); };
   const enteredTxt = (e: AccExpense) => `${t(e.scanned ? "scannedOn" : "entered")} ${tmd(e.at)}`;
   const [zip, setZip] = useState<{ n: number; total: number } | null>(null);
+  // Paso 10.5j: color del reporte (PDF y Excel). Por defecto azul marino; se recuerda en este aparato.
+  const [accent, setAccentRaw] = useState(() => { try { return localStorage.getItem("bp_acct_accent") || ACCENTS[0].hex; } catch { return ACCENTS[0].hex; } });
+  const setAccent = (h: string) => { setAccentRaw(h); try { localStorage.setItem("bp_acct_accent", h); } catch { /* sin almacenamiento */ } };
+  const usDate = (iso: string) => { const [y, mo, d] = iso.slice(0, 10).split("-"); return `${mo}/${d}/${y}`; };
+  const shortAt = (iso: string) => new Date(iso).toLocaleString("en-US", { month: "2-digit", day: "2-digit", hour: "numeric", minute: "2-digit", timeZone: "America/Chicago" }).replace(",", "");
 
   // Proveedores agrupados (mismo proveedor aunque se escriba distinto)
   const vendors = useMemo(() => {
@@ -83,48 +90,78 @@ export default function AccountantView({ data, period, company, preparedBy, base
 
   const filterText = [vendor && `${t("vendor")}: ${vName(vendor)}`, cat && `${t("category")}: ${fx.cat(cat)}`, mode && `${t("payMode")}: ${fx.pay(mode)}`, receipt && t("onlyReceipt"), term && `"${q.trim()}"`].filter(Boolean).join(" · ");
 
+  // Paso 10.5j: PDF horizontal, letra de 9 pt, todas las columnas que pide el contador, sin cuadros y sin verde
   function printPdf() {
-    const exRows: PdfRow[] = ex.map((e) => ({ cells: [{ text: `${fx.fmtD(e.date)}${e.rtime ? ` ${rt(e.rtime)}` : ""}`, sub: enteredTxt(e) }, e.vendor || "—", { text: fx.cat(e.category), sub: [e.job, e.customer].filter(Boolean).join(" · ") || undefined }, [e.mode, e.card ? `**${e.card}` : ""].filter(Boolean).join(" "), e.receipt ? t("yes") : "—", e.tax ? fx.money(e.tax) : "", fx.money(e.amount)] }));
-    exRows.push({ style: "total", cells: [t("total"), "", "", "", "", fx.money(taxEx), fx.money(totalEx)] });
-    const inRows: PdfRow[] = inc.map((i) => ({ cells: [fx.fmtD(i.date), i.who || "—", i.kind === "payment" ? (i.what ? `${t("invoice")} ${i.what}` : t("invoice")) : fx.cat(i.what), i.mode ?? "—", i.ref ?? "", fx.money(i.amount)] }));
-    inRows.push({ style: "total", cells: [t("total"), "", "", "", "", fx.money(totalIn)] });
+    const EXP = "#9f1239", INC = "#1e3a8a"; // rayita de Gastos (vino) y de Cobros (azul): se distinguen de un vistazo
+    const exRows: PdfRow[] = ex.map((e) => ({ cells: [usDate(e.date), rt(e.rtime) || "—", shortAt(e.at), e.vendor || "—", fx.cat(e.category), [e.job, e.customer].filter(Boolean).join(" · ") || "—",
+      e.mode ? fx.pay(e.mode) : "—", e.card ? `x${e.card}` : "", e.ref ?? "", e.receipt ? t("yes") : "—", e.tax ? fx.money(e.tax) : "", fx.money(e.amount)] }));
+    exRows.push({ style: "total", cells: [t("total"), "", "", "", "", "", "", "", "", "", fx.money(taxEx), fx.money(totalEx)] });
+    const inRows: PdfRow[] = inc.map((i) => ({ cells: [usDate(i.date), shortAt(i.at), i.who || "—", i.kind === "payment" ? (i.what ? `${t("invoice")} ${i.what}` : t("invoice")) : fx.cat(i.what), i.mode ? fx.pay(i.mode) : "—", i.ref ?? "", fx.money(i.amount)] }));
+    inRows.push({ style: "total", cells: [t("total"), "", "", "", "", "", fx.money(totalIn)] });
+    const net = totalIn - totalEx;
     const doc: PdfDoc = {
       title: t("title"), subtitle: `${period.title}${filterText ? ` · ${filterText}` : ""}`, company, fileName: pdfFileName(company, "contador", period.from, period.to),
-      footer: t("pdfFooter", { who: preparedBy }), lang: fx.locale === "es" ? "es" : "en",
+      footer: t("pdfFooter", { who: preparedBy }), lang: fx.locale === "es" ? "es" : "en", landscape: true, fontSize: 9, accent,
       blocks: [
         { type: "kpis", items: [
-          ...(filtered && !inc.length ? [] : [{ label: t("kIn"), value: fx.money(totalIn), tone: "pos" as const }]),
-          { label: t("kOut"), value: fx.money(totalEx), tone: "neg" as const },
-          ...(filtered && !inc.length ? [] : [{ label: t("kNet"), value: fx.money(totalIn - totalEx) }]),
+          ...(filtered && !inc.length ? [] : [{ label: t("kIn"), value: fx.money(totalIn) }]),
+          { label: t("kOut"), value: fx.money(totalEx) },
+          ...(filtered && !inc.length ? [] : [{ label: t("kNet"), value: fx.money(net), tone: (net < 0 ? "neg" : "pos") as "neg" | "pos" }]),
           { label: t("kTax"), value: fx.money(taxEx) },
+          { label: t("kReceipts"), value: `${ex.filter((e) => e.receipt).length} / ${ex.length}` },
         ] },
         { type: "heading", text: t("byCategory") },
-        { type: "table", columns: [{ label: t("category"), width: 5 }, { label: t("count"), width: 1.4, align: "right" }, { label: t("amount"), width: 2, align: "right" }],
-          rows: byCat.map((c) => ({ cells: [fx.cat(c.k), String(c.n), fx.money(c.total)] })) },
+        { type: "table", columns: [{ label: t("category"), width: 6 }, { label: t("count"), width: 1.4, align: "right" }, { label: t("tax"), width: 1.6, align: "right" }, { label: t("amount"), width: 2, align: "right" }, { label: "%", width: 1, align: "right" }],
+          rows: byCat.map((c) => ({ cells: [fx.cat(c.k), String(c.n), fx.money(ex.filter((e) => e.category === c.k).reduce((a, e) => a + e.tax, 0)), fx.money(c.total), totalEx ? `${Math.round((c.total / totalEx) * 100)}%` : ""] })) },
         { type: "heading", text: t("byVendor") },
-        { type: "table", columns: [{ label: t("vendor"), width: 5 }, { label: t("count"), width: 1.4, align: "right" }, { label: t("receipts"), width: 1.6, align: "right" }, { label: t("amount"), width: 2, align: "right" }],
-          rows: vendorRows.map((v) => ({ cells: [vName(v.k), String(v.n), String(v.receipts), fx.money(v.total)] })) },
-        { type: "heading", text: t("expensesH", { n: ex.length }) },
-        { type: "table", columns: [{ label: t("dateTime"), width: 2.2 }, { label: t("vendor"), width: 2.4 }, { label: t("categoryJob"), width: 3 }, { label: t("paidWith"), width: 2 }, { label: t("receipt"), width: 1.1 }, { label: t("tax"), width: 1.3, align: "right" }, { label: t("amount"), width: 1.6, align: "right" }], rows: exRows },
+        { type: "table", columns: [{ label: t("vendor"), width: 6 }, { label: t("count"), width: 1.4, align: "right" }, { label: t("receipts"), width: 1.6, align: "right" }, { label: t("amount"), width: 2, align: "right" }, { label: "%", width: 1, align: "right" }],
+          rows: vendorRows.map((v) => ({ cells: [vName(v.k), String(v.n), String(v.receipts), fx.money(v.total), totalEx ? `${Math.round((v.total / totalEx) * 100)}%` : ""] })) },
+        { type: "heading", text: t("expensesH", { n: ex.length }), mark: EXP },
+        // anchos en puntos aproximados (hoja horizontal de 736 pt): que quepa todo en una línea a 9 pt
+        { type: "table", columns: [{ label: t("date"), width: 56 }, { label: t("receiptTimeS"), width: 44 }, { label: t("entered"), width: 66 }, { label: t("merchant"), width: 82 },
+          { label: t("category"), width: 92 }, { label: t("job"), width: 96 }, { label: t("payS"), width: 66 }, { label: t("cardS"), width: 38 }, { label: t("receiptNoS"), width: 60 },
+          { label: t("receiptS"), width: 32 }, { label: t("taxS"), width: 42, align: "right" }, { label: t("amount"), width: 50, align: "right" }], rows: exRows },
         ...(inc.length ? [
-          { type: "heading" as const, text: t("incomeH", { n: inc.length }) },
-          { type: "table" as const, columns: [{ label: t("date"), width: 1.6 }, { label: t("customer"), width: 3 }, { label: t("concept"), width: 2.6 }, { label: t("paidWith"), width: 2 }, { label: t("ref"), width: 1.6 }, { label: t("amount"), width: 1.6, align: "right" as const }], rows: inRows },
+          { type: "heading" as const, text: t("incomeH", { n: inc.length }), mark: INC },
+          { type: "table" as const, columns: [{ label: t("date"), width: 56 }, { label: t("entered"), width: 66 }, { label: t("customer"), width: 150 }, { label: t("concept"), width: 140 },
+            { label: t("payMethod"), width: 100 }, { label: t("ref"), width: 160 }, { label: t("amount"), width: 64, align: "right" as const }], rows: inRows },
         ] : []),
+        { type: "note", text: t("pdfNote") },
         ...(data.capped ? [{ type: "note" as const, text: t("capped") }] : []),
       ],
     };
     setPdf(doc);
   }
 
-  function csv() {
-    const esc = (v: unknown) => { const s = String(v ?? ""); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
-    const lines = [[t("type"), t("date"), t("receiptTime"), t("enteredAt"), t("vendorCustomer"), t("category"), t("job"), t("paidWith"), t("card"), t("ref"), t("tax"), t("amount"), t("receipt"), t("notes")].map(esc).join(",")];
-    ex.forEach((e) => lines.push([t("expense"), e.date, rt(e.rtime), tmd(e.at), e.vendor, e.category, [e.job, e.customer].filter(Boolean).join(" · "), e.mode, e.card, e.ref, e.tax.toFixed(2), (-e.amount).toFixed(2), e.receipt ? t("yes") : "", e.notes].map(esc).join(",")));
-    inc.forEach((i) => lines.push([i.kind === "payment" ? t("payment") : t("otherIncome"), i.date, "", tmd(i.at), i.who, i.kind === "payment" ? `${t("invoice")} ${i.what}` : i.what, "", i.mode, "", i.ref, "", i.amount.toFixed(2), "", ""].map(esc).join(",")));
+  // Paso 10.5j: Excel de verdad (.xlsx) con varias hojas, listo para el contador
+  function excel() {
+    const sub = `${company} · ${period.title}${filterText ? ` · ${filterText}` : ""}`;
+    const sheets: XSheet[] = [
+      { name: t("tab.summary"), title: t("title"), subtitle: sub, cols: [{ label: t("concept"), width: 34 }, { label: t("amount"), width: 16, kind: "money" }],
+        rows: [[t("kIn"), totalIn], [t("kOut"), totalEx], [t("kNet"), totalIn - totalEx], [t("kTax"), taxEx], [t("kReceipts"), `${ex.filter((e) => e.receipt).length} / ${ex.length}`]] },
+      { name: t("tab.expenses"), title: t("expensesH", { n: ex.length }), subtitle: sub,
+        cols: [{ label: t("date"), width: 11, kind: "date" }, { label: t("receiptTime"), width: 10 }, { label: t("enteredAt"), width: 17 }, { label: t("merchant"), width: 26 },
+          { label: t("category"), width: 22 }, { label: t("job"), width: 28 }, { label: t("payMethod"), width: 15 }, { label: t("card"), width: 8 }, { label: t("receiptNo"), width: 15 },
+          { label: t("receipt"), width: 8 }, { label: t("tax"), width: 11, kind: "money" }, { label: t("amount"), width: 12, kind: "money" }, { label: t("notes"), width: 36 }],
+        rows: ex.map((e) => [e.date, rt(e.rtime), shortAt(e.at), e.vendor, fx.cat(e.category), [e.job, e.customer].filter(Boolean).join(" · "), e.mode ? fx.pay(e.mode) : "",
+          e.card ? `x${e.card}` : "", e.ref ?? "", e.receipt ? t("yes") : "", e.tax || null, e.amount, e.notes ?? ""]),
+        total: [t("total"), "", "", "", "", "", "", "", "", "", taxEx, totalEx, ""] },
+      { name: t("tab.income"), title: t("incomeH", { n: inc.length }), subtitle: sub,
+        cols: [{ label: t("date"), width: 11, kind: "date" }, { label: t("enteredAt"), width: 17 }, { label: t("customer"), width: 28 }, { label: t("concept"), width: 26 },
+          { label: t("payMethod"), width: 16 }, { label: t("ref"), width: 22 }, { label: t("amount"), width: 13, kind: "money" }],
+        rows: inc.map((i) => [i.date, shortAt(i.at), i.who, i.kind === "payment" ? `${t("invoice")} ${i.what}` : fx.cat(i.what), i.mode ? fx.pay(i.mode) : "", i.ref ?? "", i.amount]),
+        total: [t("total"), "", "", "", "", "", totalIn] },
+      { name: t("tab.categories"), title: t("byCategory"), subtitle: sub,
+        cols: [{ label: t("category"), width: 30 }, { label: t("count"), width: 10, kind: "number" }, { label: t("tax"), width: 13, kind: "money" }, { label: t("amount"), width: 14, kind: "money" }],
+        rows: byCat.map((c) => [fx.cat(c.k), c.n, ex.filter((e) => e.category === c.k).reduce((a, e) => a + e.tax, 0), c.total]), total: [t("total"), ex.length, taxEx, totalEx] },
+      { name: t("tab.vendors"), title: t("byVendor"), subtitle: sub,
+        cols: [{ label: t("vendor"), width: 30 }, { label: t("count"), width: 10, kind: "number" }, { label: t("receipts"), width: 10, kind: "number" }, { label: t("amount"), width: 14, kind: "money" }],
+        rows: vendorRows.map((v) => [vName(v.k), v.n, v.receipts, v.total]), total: [t("total"), ex.length, ex.filter((e) => e.receipt).length, totalEx] },
+    ];
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob(["﻿" + lines.join("\n")], { type: "text/csv;charset=utf-8" }));
-    a.download = pdfFileName(company, "contador", period.from, period.to).replace(/\.pdf$/, ".csv");
-    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    a.href = URL.createObjectURL(makeXlsx(sheets, accent));
+    a.download = pdfFileName(company, "contador", period.from, period.to).replace(/\.pdf$/, ".xlsx");
+    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 3000);
   }
 
   // Paso 10.5b · Todos los recibos de lo filtrado en un ZIP (+ una lista en CSV para el contador)
@@ -217,28 +254,39 @@ export default function AccountantView({ data, period, company, preparedBy, base
             <svg viewBox="0 0 24 24" className="h-4 w-4 text-[#0f766e]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M12 3v12M7 10l5 5 5-5M5 21h14" /></svg>
             {zip ? t("zipBusy", { n: zip.n, total: zip.total }) : t("zip", { n: nReceipts })}
           </button>
-          <button type="button" onClick={csv} className="whitespace-nowrap rounded-xl border border-[#dfe4e8] bg-white px-4 py-2.5 text-[14px] font-bold text-[#0b1f3a] hover:border-[#14a39a]">{t("csv")}</button>
+          <button type="button" onClick={excel} className="whitespace-nowrap rounded-xl border border-[#dfe4e8] bg-white px-4 py-2.5 text-[14px] font-bold text-[#0b1f3a] hover:border-[#14a39a]">{t("excel")}</button>
           <button type="button" onClick={printPdf} className="whitespace-nowrap rounded-xl bg-[#0f766e] px-4 py-2.5 text-[14px] font-bold text-white hover:bg-[#0c5f59]">{t("print")}</button>
         </div>
       </div>
 
       <section className={`${card} flex flex-wrap items-center gap-2.5 p-3.5`}>
-        <div className="flex gap-[3px] rounded-[10px] bg-[#f1f3f5] p-[3px] text-[13px] font-bold">
-          {period.links.map((l) => <Link key={l.p} prefetch={false} href={l.href} className={`whitespace-nowrap rounded-lg px-3 py-1.5 ${period.p === l.p ? "bg-white text-[#0f766e] shadow-sm" : "text-slate-500"}`}>{t(`per.${l.p}`)}</Link>)}
-        </div>
-        {period.p === "custom" ? (
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="w-[150px]"><DatePicker value={from} onChange={setFrom} /></div><span className="text-slate-400">–</span>
-            <div className="w-[150px]"><DatePicker value={to} onChange={setTo} /></div>
-            <button type="button" onClick={() => router.push(`${base}?p=custom&from=${from}&to=${to}`)} className="whitespace-nowrap rounded-[10px] bg-[#0f766e] px-3 py-2 text-[13px] font-bold text-white">{t("apply")}</button>
+        {/* Paso 10.5j: el mes que quieras (calendario) y cuántos meses: 1 · 3 · 6 · 12, o fechas libres */}
+        <div className="flex w-full flex-wrap items-center gap-2.5">
+          {period.p !== "custom" && (
+            <div className="flex items-center rounded-[10px] border border-[#dfe4e8]">
+              <Link prefetch={false} href={period.prevHref} aria-label={t("prev")} className="px-2.5 py-2 text-[16px] text-slate-500 hover:text-[#0b1f3a]">‹</Link>
+              <MonthPicker value={period.m} title={period.title} base={base} n={period.n} />
+              <Link prefetch={false} href={period.nextHref} aria-label={t("next")} className="px-2.5 py-2 text-[16px] text-slate-500 hover:text-[#0b1f3a]">›</Link>
+            </div>
+          )}
+          <div className="flex gap-[3px] overflow-x-auto rounded-[10px] bg-[#f1f3f5] p-[3px] text-[13px] font-bold [scrollbar-width:none]">
+            {period.links.map((l) => <Link key={l.p} prefetch={false} href={l.href} className={`whitespace-nowrap rounded-lg px-3 py-1.5 ${period.p === l.p ? "bg-white text-[#0b1f3a] shadow-sm" : "text-slate-500"}`}>{l.p === "custom" ? t("per.custom") : t("months", { n: Number(l.p) })}</Link>)}
           </div>
-        ) : (
-        <div className="flex items-center gap-1 rounded-[10px] border border-[#dfe4e8] px-1">
-          <Link prefetch={false} href={period.prevHref} aria-label={t("prev")} className="px-2 py-1.5 text-[16px] text-slate-500">‹</Link>
-          <span className="whitespace-nowrap px-1 text-[13.5px] font-bold">{period.title}</span>
-          <Link prefetch={false} href={period.nextHref} aria-label={t("next")} className="px-2 py-1.5 text-[16px] text-slate-500">›</Link>
+          {period.p === "custom" && (
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="w-[150px]"><DatePicker value={from} onChange={setFrom} /></div><span className="text-slate-400">–</span>
+              <div className="w-[150px]"><DatePicker value={to} onChange={setTo} /></div>
+              <button type="button" onClick={() => router.push(`${base}?p=custom&from=${from}&to=${to}`)} className="whitespace-nowrap rounded-[10px] bg-[#0b1f3a] px-3 py-2 text-[13px] font-bold text-white">{t("apply")}</button>
+            </div>
+          )}
+          <div className="ml-auto flex items-center gap-1.5" role="radiogroup" aria-label={t("color")}>
+            <span className="mr-0.5 text-[12px] font-semibold text-slate-500">{t("color")}</span>
+            {ACCENTS.map((c) => (
+              <button key={c.hex} type="button" role="radio" aria-checked={accent === c.hex} aria-label={t(`colors.${c.k}`)} title={t(`colors.${c.k}`)} onClick={() => setAccent(c.hex)}
+                className={`h-6 w-6 rounded-full ring-offset-2 transition ${accent === c.hex ? "ring-2 ring-[#0b1f3a]" : "hover:scale-110"}`} style={{ background: c.hex }} />
+            ))}
+          </div>
         </div>
-        )}
         <div className="min-w-[190px] flex-1 sm:max-w-[240px]"><SearchSelect value={vendor} onChange={setVendor} ariaLabel={t("vendor")} placeholder={t("allVendors")}
           options={[{ value: "", label: t("allVendors") }, ...vendors.map((v) => ({ value: v.key, label: v.label, hint: String(v.n), search: v.names.join(" ") }))]} /></div>
         <div className="min-w-[170px] sm:w-[200px]"><SelectMenu value={cat} onChange={setCat} ariaLabel={t("category")} options={[{ value: "", label: t("allCategories") }, ...cats.map((c) => ({ value: c, label: fx.cat(c) }))]} /></div>
@@ -299,5 +347,46 @@ export default function AccountantView({ data, period, company, preparedBy, base
       {data.capped && <p className="text-[12.5px] text-amber-700">{t("capped")}</p>}
       {pdf && <PdfViewer doc={pdf} onClose={() => setPdf(null)} />}
     </div>
+  );
+}
+
+// Paso 10.5j · Colores del reporte (PDF y Excel). Sin verde; el color solo se nota en títulos y encabezados.
+const ACCENTS = [{ k: "navy", hex: "#0b1f3a" }, { k: "black", hex: "#111827" }, { k: "blue", hex: "#1e3a8a" }, { k: "wine", hex: "#7f1d1d" }, { k: "slate", hex: "#475569" }];
+
+// Calendario de meses: se elige cualquier mes; el periodo termina en ese mes (1, 3, 6 o 12 meses)
+function MonthPicker({ value, title, base, n }: { value: string; title: string; base: string; n: number }) {
+  const t = useTranslations("acct");
+  const router = useRouter();
+  const [year, setYear] = useState(Number(value.slice(0, 4)));
+  const months = Array.from({ length: 12 }, (_, i) => new Date(Date.UTC(2026, i, 15)).toLocaleDateString(undefined, { month: "short", timeZone: "UTC" }).replace(".", ""));
+  return (
+    <Popover className="relative">
+      <PopoverButton className="flex items-center gap-1.5 whitespace-nowrap px-1.5 py-2 text-[13.5px] font-bold text-[#0b1f3a] focus:outline-none" aria-label={t("pickMonth")}>
+        <svg viewBox="0 0 20 20" className="h-4 w-4 text-slate-500" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden><rect x="3" y="4.5" width="14" height="12.5" rx="2" /><path d="M3 8.5h14M7 3v3M13 3v3" /></svg>
+        {title}
+      </PopoverButton>
+      <PopoverPanel anchor="bottom start" className="z-50 mt-1.5 w-[17rem] rounded-2xl border border-slate-200 bg-white p-3 shadow-[0_16px_40px_rgba(15,40,60,0.18)]">
+        {({ close }) => (
+          <>
+            <div className="mb-2 flex items-center justify-between">
+              <button type="button" onClick={() => setYear(year - 1)} aria-label={t("prev")} className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100">‹</button>
+              <b className="text-[14px] text-[#0b1f3a]">{year}</b>
+              <button type="button" onClick={() => setYear(year + 1)} aria-label={t("next")} className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100">›</button>
+            </div>
+            <div className="grid grid-cols-3 gap-1.5">
+              {months.map((label, i) => {
+                const ym = `${year}-${String(i + 1).padStart(2, "0")}`;
+                const on = ym === value;
+                return (
+                  <button key={ym} type="button" onClick={() => { close(); router.push(`${base}?m=${ym}&n=${n}`); }}
+                    className={`rounded-lg py-2 text-[13px] font-semibold capitalize ${on ? "bg-[#0b1f3a] text-white" : "text-slate-700 hover:bg-slate-100"}`}>{label}</button>
+                );
+              })}
+            </div>
+            <p className="mt-2 text-[11.5px] leading-snug text-slate-500">{t("pickHint")}</p>
+          </>
+        )}
+      </PopoverPanel>
+    </Popover>
   );
 }
