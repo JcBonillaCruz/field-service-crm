@@ -17,8 +17,8 @@ export default function BillingShell({ children }: { children: React.ReactNode }
   const path = usePathname() || "";
   const on = (h: string) => (h === "/dashboard/billing" ? path === h : path.startsWith(h));
   return (
-    <div className="min-h-full bg-[#f4f6f8] lg:flex">
-      <nav aria-label={t("title")} className="hidden w-[240px] shrink-0 flex-col gap-1 border-r border-[#e6e9ed] bg-[#eef1f4] px-3 py-6 lg:flex">
+    <div className="bg-[#f4f6f8] lg:flex lg:min-h-[calc(100dvh-64px)] lg:items-stretch">
+      <nav aria-label={t("title")} className="hidden w-[240px] shrink-0 flex-col gap-1 self-stretch border-r border-[#e6e9ed] bg-[#eef1f4] px-3 py-6 lg:flex">
         <p className="mb-3 px-3 text-[15px] font-extrabold text-[#0b1f3a]">{t("title")}</p>
         {ITEMS.map((i) => (
           <Link key={i.key} href={i.href} prefetch={false}

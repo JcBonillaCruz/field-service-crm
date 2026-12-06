@@ -19,7 +19,7 @@ import Avatar from "@/components/Avatar";
 import NotificationsProvider from "@/components/NotificationsProvider";
 import { AppsGrid } from "@/components/AppsMenu";
 import { useInstallApp } from "@/components/InstallPrompt";
-import { FinanceArt, InventoryArt, JobsArt, QrArt, SettingsArt, TeamAppArt } from "@/components/AppIcons";
+import { BillingAppArt, FinanceArt, InventoryArt, JobsArt, QrArt, SettingsArt, TeamAppArt } from "@/components/AppIcons";
 import { DashboardArt } from "@/components/home/DashArt";
 import { canManageSales } from "@/lib/sales";
 import { groupsFor, itemAt } from "@/components/settings/SettingsHub";
@@ -150,6 +150,7 @@ const appHome = (id: AppId, role: Role | null) =>
     : id === "finance" ? "/dashboard" : id === "jobs" ? "/dashboard/jobs" : id === "inventory" ? "/dashboard/inventory/dashboard" : "/dashboard/tools/qr";
 const GLOBAL_SETTINGS = "/dashboard/settings";
 const GLOBAL_TEAM = "/dashboard/team";
+const GLOBAL_BILLING = "/dashboard/billing"; // Paso 10.4b: Facturación como una app más (dueño y gerente)
 const ACCOUNT = "/dashboard/account";
 
 // Paso 6.3d / 6.17: Settings general en el menú izquierdo, con las mismas opciones de la ventana de Settings
@@ -205,7 +206,7 @@ function DesktopNav({ role, onNavigate }: { role: Role | null; onNavigate?: () =
   const pathname = usePathname() || "";
   // En Team o Settings generales no se abre ninguna app
   const inSettings = pathname.startsWith(GLOBAL_SETTINGS) || pathname.startsWith(ACCOUNT);
-  const standalone = pathname.startsWith(GLOBAL_TEAM) || inSettings;
+  const standalone = pathname.startsWith(GLOBAL_TEAM) || pathname.startsWith(GLOBAL_BILLING) || inSettings;
   const current: AppId | null = standalone ? null : appOf(pathname);
   type Open = AppId | "settings" | null;
   const now: Open = inSettings ? "settings" : current;
@@ -216,6 +217,7 @@ function DesktopNav({ role, onNavigate }: { role: Role | null; onNavigate?: () =
   const installApp = useInstallApp();
   const showGlobal = Boolean(role && SETTINGS.roles?.includes(role));
   const extras = showGlobal ? [
+    { key: "billing", href: GLOBAL_BILLING, label: tn("billing"), art: <BillingAppArt size={artSize} /> },
     { key: "team", href: GLOBAL_TEAM, label: tn("team"), art: <TeamAppArt size={artSize} /> },
     { key: "settings", href: GLOBAL_SETTINGS, label: tn("settings"), art: <SettingsArt size={artSize} /> },
   ] : [];

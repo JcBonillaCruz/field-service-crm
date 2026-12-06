@@ -149,7 +149,8 @@
     "myTools": "My Tools",
     "leads": "Leads",
     "money": "Income & expenses",
-    "pipeline": "Pipeline"
+    "pipeline": "Pipeline",
+    "billing": "Billing"
   },
   "navAdd": {
     "customers": "New Customer",

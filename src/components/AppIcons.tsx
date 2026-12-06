@@ -139,3 +139,22 @@ export function TeamAppArt({ size = 48, className = "" }: { size?: number; class
     </svg>
   );
 }
+
+// Paso 10.4b · App "Facturación" (tu plan de BrightPro): tarjeta + recibo + moneda, mismo estilo que las otras apps
+export function BillingAppArt({ size = 48, className = "" }: { size?: number; className?: string }) {
+  return (
+    <svg viewBox="0 0 48 48" width={size} height={size} className={className} aria-hidden="true">
+      <circle cx="24" cy="25" r="20" fill="#fff1e6" />
+      <path d="M20 7h17a1.5 1.5 0 0 1 1.5 1.5V33l-3-1.9-3 1.9-3-1.9-3 1.9-3-1.9-3 1.9V8.5A1.5 1.5 0 0 1 20 7z" fill="#fff" stroke="#f2b089" strokeWidth="1.4" strokeLinejoin="round" />
+      <path d="M23 13h11M23 17.5h11M23 22h7" stroke="#f6cfb6" strokeWidth="2" strokeLinecap="round" />
+      <rect x="6" y="20" width="26" height="17" rx="3" fill="#24305e" />
+      <rect x="6" y="24" width="26" height="3.4" fill="#e8713a" />
+      <rect x="9.5" y="30.5" width="8" height="2.6" rx="1.3" fill="#9cc3f2" />
+      <rect x="20" y="30.5" width="5" height="2.6" rx="1.3" fill="#56708f" />
+      <g className="origin-[37px_35px] transition-transform duration-300 group-hover/app:scale-110 group-hover:scale-110">
+        <circle cx="37" cy="35" r="6.5" fill="#14a39a" stroke="#fff" strokeWidth="1.8" />
+        <path d="M38.3 32.9c-.4-.5-1-.7-1.6-.6-.8.1-1.2.6-1.1 1.1.1 1.1 2.9.6 3 2 .1.7-.5 1.2-1.4 1.2-.7 0-1.3-.3-1.7-.8M37 31.6v.8M37 37.6v.8" fill="none" stroke="#fff" strokeWidth="1.1" strokeLinecap="round" />
+      </g>
+    </svg>
+  );
+}
