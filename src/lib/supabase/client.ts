@@ -1,8 +1,14 @@
 import { createBrowserClient } from "@supabase/ssr";
 
-export function createClient() {
+import { ADMIN_AUTH_COOKIE, isAdminPath } from "@/lib/supabase/admin-cookie";
+
+// Paso 10.5c · En /admin (y su inicio de sesión) se usa la sesión propia del panel.
+
+export function createClient(opts?: { admin?: boolean }) {
+  const inAdmin = opts?.admin ?? (typeof window !== "undefined" && isAdminPath(window.location.pathname));
   return createBrowserClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    inAdmin ? { cookieOptions: { name: ADMIN_AUTH_COOKIE }, isSingleton: false } : undefined,
   );
 }

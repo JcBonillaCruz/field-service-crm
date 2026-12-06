@@ -7,10 +7,14 @@ import { admin } from "@/lib/push";
 import { isPlatformAdmin } from "@/lib/platform";
 
 // Paso 6.25: solo los correos en platform_admins entran a /admin y a /api/admin/*
+// Paso 10.5c: primero la sesión propia del panel (cookie aparte); si no hay, la sesión normal (como antes)
 async function adminUser() {
-  const { data } = await createClient().auth.getUser();
-  const email = data.user?.email ?? null;
-  return email && data.user && (await isPlatformAdmin(email)) ? { email, userId: data.user.id } : null;
+  for (const admin of [true, false]) {
+    const { data } = await createClient({ admin }).auth.getUser();
+    const email = data.user?.email ?? null;
+    if (email && data.user && (await isPlatformAdmin(email))) return { email, userId: data.user.id };
+  }
+  return null;
 }
 
 // Paso 6.27 · Botón Production / Beta: con una sola sesión, el panel lee la base de datos que elijas.
@@ -30,7 +34,7 @@ function dataDb(env: AdminEnv) { return env === "beta" ? betaDb() : admin(); }
 
 export async function requireAdminPage() {
   const u = await adminUser();
-  if (!u) redirect("/dashboard");
+  if (!u) redirect("/admin-login");
   const env = adminEnv();
   const db = dataDb(env);
   if (!db) throw new Error("SUPABASE_SERVICE_ROLE_KEY is missing");

@@ -12327,5 +12327,14 @@
     "zipNone": "No hay recibos con estos filtros",
     "zipList": "lista-de-recibos",
     "file": "Archivo"
+  },
+  "adminLogin": {
+    "badge": "Panel de BrightPro",
+    "title": "Entrar al panel",
+    "sub": "Solo para superusuarios.",
+    "go": "Continuar",
+    "note": "Esta sesión es aparte: tu cuenta de trabajo sigue abierta en las otras pestañas.",
+    "eNotAdmin": "Esta cuenta no tiene acceso al panel.",
+    "eNetwork": "No se pudo conectar. Inténtalo otra vez."
   }
 }

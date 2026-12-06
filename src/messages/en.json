@@ -12332,5 +12332,14 @@
     "zipNone": "No receipts with these filters",
     "zipList": "receipt-list",
     "file": "File"
+  },
+  "adminLogin": {
+    "badge": "BrightPro panel",
+    "title": "Sign in to the panel",
+    "sub": "Superusers only.",
+    "go": "Continue",
+    "note": "This session is separate: your work account stays signed in on your other tabs.",
+    "eNotAdmin": "This account can't open the panel.",
+    "eNetwork": "Couldn't connect. Try again."
   }
 }

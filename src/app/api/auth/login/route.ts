@@ -12,8 +12,8 @@ import { isPlatformAdmin } from "@/lib/platform";
 //    Quien solo tenga la contraseña no puede entrar sin el código.
 // =====================================================================
 export async function POST(req: Request) {
-  let email = "", password = "";
-  try { const b = await req.json(); email = String(b.email || "").trim().toLowerCase(); password = String(b.password || ""); }
+  let email = "", password = "", panel = false;
+  try { const b = await req.json(); email = String(b.email || "").trim().toLowerCase(); password = String(b.password || ""); panel = b.admin === true; }
   catch { return NextResponse.json({ error: "bad" }, { status: 400 }); }
   if (!email.includes("@") || !password) return NextResponse.json({ error: "bad" }, { status: 400 });
 
@@ -26,9 +26,13 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: code }, { status: code === "rate" ? 429 : 401 });
   }
 
+  // Paso 10.5c: inicio de sesión del panel /admin (sesión aparte). Solo superusuarios; siempre con código del correo.
+  const isAdmin = await isPlatformAdmin(data.user.email);
+  if (panel && !isAdmin) { await plain.auth.signOut({ scope: "local" }).catch(() => undefined); return NextResponse.json({ error: "notAdmin" }, { status: 403 }); }
+
   const id = deviceId();
   // Paso 6.25: la cuenta del superusuario SIEMPRE pide el código del correo, aunque el aparato sea conocido
-  if (!(await isPlatformAdmin(data.user.email)) && await isTrusted(data.user.id, id)) {
+  if (!panel && !isAdmin && await isTrusted(data.user.id, id)) {
     // Abre la sesión en este navegador (cookies de @supabase/ssr)
     const { error: e2 } = await createClient().auth.setSession({ access_token: data.session.access_token, refresh_token: data.session.refresh_token });
     if (e2) return NextResponse.json({ error: "network" }, { status: 500 });
