@@ -75,7 +75,7 @@ export default function AdminSidebar({ email, companies, envInfo, settings, admi
       <nav className="flex flex-col gap-0.5 px-3 py-3">
         <p className="px-2.5 pb-1.5 pt-2 text-[10.5px] font-bold tracking-[0.1em] text-[#6b7583]">{t("x.platform")}</p>
         {ITEMS.map((i) => (
-          <Link key={i.href} href={i.href} prefetch={false}
+          <Link key={i.href} href={i.href} prefetch={false} onMouseEnter={() => router.prefetch(i.href)} onTouchStart={() => router.prefetch(i.href)}
             className={`${item} ${on(i.href) ? "bg-white text-[#0f766e] shadow-[0_1px_2px_rgba(11,31,58,0.06)]" : "text-[#334155] hover:bg-[#e3ece9] hover:text-[#0b1f3a]"}`}>
             <AdminIcon name={i.icon} size={18} className="transition-transform duration-150 group-hover:scale-110" />
             <span className="flex-1">{t(`nav.${i.key}`)}</span>

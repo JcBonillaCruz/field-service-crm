@@ -11,16 +11,17 @@ export const dynamic = "force-dynamic";
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const { email, db, env } = await requireAdminPage();
   const t = await getTranslations("admin");
-  const [settings, { data: cos }, { data: adm }] = await Promise.all([
+  const [settings, { count: coCount }, { data: adm }] = await Promise.all([
     platformSettings(db),
-    showsTestCompanies(env) ? db.from("companies").select("id") : db.from("companies").select("id").eq("is_demo", false), // Paso 10.4b: en la beta cuentan las de prueba
+    // Paso 10.7: solo el número (antes bajaba la lista completa de compañías en cada pantalla)
+    showsTestCompanies(env) ? db.from("companies").select("id", { count: "exact", head: true }) : db.from("companies").select("id", { count: "exact", head: true }).eq("is_demo", false), // Paso 10.4b: en la beta cuentan las de prueba
     admin()!.from("platform_admins").select("email"),
   ]);
   const version = process.env.NEXT_PUBLIC_APP_VERSION || "1.2";
   const envInfo = { env, betaReady: betaReady(), betaDeploy: isBetaDeploy(), version };
   return (
     <div className="min-h-screen bg-[#f6f7f9] text-[#0b1f3a]">
-      <AdminSidebar email={email} companies={(cos ?? []).length} envInfo={envInfo} settings={settings}
+      <AdminSidebar email={email} companies={coCount ?? 0} envInfo={envInfo} settings={settings}
         admins={((adm ?? []) as { email: string }[]).map((a) => a.email)} />
       <div className="lg:pl-[264px]">
         <AdminTopBar env={env} betaDeploy={envInfo.betaDeploy} searchLabel={t("x.searchAll")} />

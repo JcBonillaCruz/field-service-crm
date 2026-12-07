@@ -25,7 +25,7 @@ export default async function AdminCompanyPage({ params }: { params: { id: strin
   const t = await getTranslations("admin");
   const locale = await getLocale();
   const [{ data: all }, { data: users }, { data: pays }, { data: notices }, settings] = await Promise.all([
-    db.rpc("admin_companies"),
+    db.rpc("admin_companies", { p_company: params.id }), // Paso 10.7: solo esta compañía
     db.rpc("admin_company_users", { p_company: params.id }),
     db.from("billing_payments").select("*").eq("company_id", params.id).order("created_at", { ascending: false }),
     db.from("platform_notices").select("id, title, via_app, via_email, created_at").eq("company_id", params.id).order("created_at", { ascending: false }).limit(5),

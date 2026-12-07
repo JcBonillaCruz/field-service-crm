@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { cache } from "react";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { createClient as createSb } from "@supabase/supabase-js";
@@ -8,14 +9,15 @@ import { isPlatformAdmin } from "@/lib/platform";
 
 // Paso 6.25: solo los correos en platform_admins entran a /admin y a /api/admin/*
 // Paso 10.5c: primero la sesión propia del panel (cookie aparte); si no hay, la sesión normal (como antes)
-async function adminUser() {
+// Paso 10.7: una sola vez por petición (el layout del panel y la página lo piden los dos)
+const adminUser = cache(async () => {
   for (const admin of [true, false]) {
     const { data } = await createClient({ admin }).auth.getUser();
     const email = data.user?.email ?? null;
     if (email && data.user && (await isPlatformAdmin(email))) return { email, userId: data.user.id };
   }
   return null;
-}
+});
 
 // Paso 6.27 · Botón Production / Beta: con una sola sesión, el panel lee la base de datos que elijas.
 // La beta solo se puede ver si este servidor tiene BETA_SUPABASE_URL y BETA_SUPABASE_SERVICE_ROLE_KEY.
