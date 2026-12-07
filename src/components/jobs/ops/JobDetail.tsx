@@ -302,24 +302,28 @@ export default function JobDetail({ companyId, data, docs, photoUrls, isOwner, s
             </div>
             <ul className="mt-3 space-y-2.5">
               {data.visits.map((v) => (
-                <li key={v.id} className={`flex flex-wrap items-center gap-3 rounded-xl border px-3.5 py-3 ${v.id === cv?.id ? "border-[#bfe6da] bg-[#f6fcfa]" : "border-slate-100"}`}>
-                  {["on_my_way", "in_progress", "paused", "on_hold", "completed"].includes(v.status) ? <StatusArt s={v.status} size={34} /> :
-                    <span className="flex h-[34px] w-[34px] items-center justify-center rounded-full bg-slate-100 text-[12px] font-bold text-slate-500">{v.visit_no}</span>}
+                // Paso 10.8f: tarjeta de visita compacta (2 líneas): número · título y estado · fecha y hora; a la derecha las caras del equipo y Cambiar
+                <li key={v.id} className={`flex items-center gap-3 rounded-xl border px-3 py-2.5 ${v.id === cv?.id ? "border-[#bfe6da] bg-[#f6fcfa]" : "border-slate-100"}`}>
+                  {["on_my_way", "in_progress", "paused", "on_hold", "completed"].includes(v.status) ? <StatusArt s={v.status} size={30} /> :
+                    <span className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full bg-slate-100 text-[12px] font-bold text-slate-500">{v.visit_no}</span>}
                   <div className="min-w-0 flex-1">
-                    <p className="text-[14.5px] font-semibold text-[#0b1f3a]">{T("visitN", { n: v.visit_no })} · <span className="font-medium text-slate-600">{jt.visitStatus(v.status)}</span></p>
-                    <p className="text-[13px] text-slate-500">{v.starts_at ? `${fmtDayShort(new Date(v.starts_at))} · ${fmtTime(new Date(v.starts_at))}${v.ends_at ? ` – ${fmtTime(new Date(v.ends_at))}` : ""}` : T("notScheduled")}</p>
+                    <p className="flex min-w-0 items-center gap-1.5">
+                      <span className="whitespace-nowrap text-[14px] font-semibold text-[#0b1f3a]">{T("visitN", { n: v.visit_no })}</span>
+                      <span className="truncate rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">{jt.visitStatus(v.status)}</span>
+                    </p>
+                    <p className="mt-0.5 truncate text-[12.5px] text-slate-500">{v.starts_at ? `${fmtDayShort(new Date(v.starts_at))} · ${fmtTime(new Date(v.starts_at))}${v.ends_at ? `–${fmtTime(new Date(v.ends_at))}` : ""}` : T("notScheduled")}</p>
                     {(v.on_my_way_at || v.started_at || v.finished_at) && (
-                      <p className="mt-0.5 text-[12px] text-slate-400">{[v.on_my_way_at && T("onWayAt", { when: when(v.on_my_way_at) ?? "" }), v.started_at && T("startedAt", { when: when(v.started_at) ?? "" }), v.finished_at && T("endedAt", { when: when(v.finished_at) ?? "" })].filter(Boolean).join(" · ")}</p>
+                      <p className="truncate text-[11.5px] text-slate-400">{[v.on_my_way_at && T("onWayAt", { when: when(v.on_my_way_at) ?? "" }), v.started_at && T("startedAt", { when: when(v.started_at) ?? "" }), v.finished_at && T("endedAt", { when: when(v.finished_at) ?? "" })].filter(Boolean).join(" · ")}</p>
                     )}
                   </div>
-                  <div className="flex items-center gap-1.5">
-                    {v.techs.length === 0 ? <Link prefetch={false} href={assignHref(v)} className="rounded-full border border-dashed border-slate-300 px-2.5 py-1 text-[12px] font-semibold text-slate-500 hover:border-[#14a39a] hover:text-[#0f766e]">{T("assign")}</Link>
-                      : v.techs.map((t) => (
-                        <span key={t.user_id} className="flex items-center gap-1.5 rounded-full bg-white py-0.5 pl-0.5 pr-2.5 ring-1 ring-slate-200" title={t.is_lead ? T("lead") : undefined}>
-                          <TechDot t={t} size={22} ring={false} /><span className="text-[12.5px] font-medium text-slate-700">{t.name.split(" ")[0]}</span>
-                          {t.is_lead && v.techs.length > 1 && <span className="text-[9.5px] font-bold uppercase text-[#0f766e]">{T("lead")}</span>}
-                        </span>
-                      ))}
+                  <div className="flex shrink-0 items-center gap-1">
+                    {v.techs.length === 0 ? <Link prefetch={false} href={assignHref(v)} className="rounded-full border border-dashed border-slate-300 px-2.5 py-1 text-[12px] font-semibold text-slate-500 hover:border-[#14a39a] hover:text-[#0f766e]">{T("assign")}</Link> : (
+                      <span className="flex items-center -space-x-1.5" title={v.techs.map((t) => t.name).join(", ")}>
+                        {v.techs.slice(0, 3).map((t) => <span key={t.user_id} className="rounded-full ring-2 ring-white"><TechDot t={t} size={26} ring={false} /></span>)}
+                        {v.techs.length > 3 && <span className="flex h-[26px] w-[26px] items-center justify-center rounded-full bg-slate-100 text-[10.5px] font-bold text-slate-600 ring-2 ring-white">+{v.techs.length - 3}</span>}
+                      </span>
+                    )}
+                    {v.techs.length === 1 && <span className="hidden max-w-[90px] truncate pl-1 text-[12.5px] font-medium text-slate-700 sm:inline">{v.techs[0].name.split(" ")[0]}</span>}
                     {v.techs.length > 0 && !["completed", "cancelled"].includes(v.status) && (
                       <Link prefetch={false} href={assignHref(v)} className="rounded-full px-2 py-1 text-[12px] font-semibold text-[#0f766e] hover:bg-[#eefaf6]">{T("change")}</Link>
                     )}
