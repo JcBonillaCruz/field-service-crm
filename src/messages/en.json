@@ -12473,6 +12473,9 @@
     "pushOffShort": "Turn on alerts",
     "label": "Help with Stripe",
     "bubble": "{n} asking for help",
-    "pushFail": "Couldn't turn on alerts. Try again."
+    "pushFail": "Couldn't turn on alerts. Try again.",
+    "blockedTitle": "Notifications are blocked on this phone",
+    "blockedSteps": "Press and hold the Admin Beta icon → App info → Notifications → Allow. Then come back and tap the bell again.",
+    "blockedOk": "Got it"
   }
 }

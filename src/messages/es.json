@@ -12468,6 +12468,9 @@
     "pushOffShort": "Activar alertas",
     "label": "Pide ayuda con Stripe",
     "bubble": "{n} piden ayuda",
-    "pushFail": "No se pudieron activar las alertas. Intenta de nuevo."
+    "pushFail": "No se pudieron activar las alertas. Intenta de nuevo.",
+    "blockedTitle": "Las notificaciones están bloqueadas en este teléfono",
+    "blockedSteps": "Mantén presionado el ícono de Admin Beta → Información de la app → Notificaciones → Permitir. Luego vuelve aquí y toca otra vez la campana.",
+    "blockedOk": "Entendido"
   }
 }
