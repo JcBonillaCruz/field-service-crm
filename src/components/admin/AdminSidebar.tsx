@@ -105,7 +105,7 @@ export default function AdminSidebar({ email, companies, envInfo, settings, admi
       <button type="button" onClick={() => setOpen(true)} aria-label={t("x.menu")} className="fixed left-3 top-3 z-40 flex h-10 w-10 items-center justify-center rounded-[10px] border border-[#e1e5ea] bg-white text-[#334155] lg:hidden">
         <AdminIcon name="menu" size={20} />
       </button>
-      <div className={`fixed inset-0 z-50 lg:hidden ${open ? "" : "pointer-events-none"}`}>
+      <div style={{ height: "100lvh" }} className={`fixed inset-0 z-50 overscroll-none lg:hidden ${open ? "" : "pointer-events-none"}`}>
         <div onClick={() => setOpen(false)} className={`absolute inset-0 bg-[#0b1f3a]/30 transition-opacity ${open ? "opacity-100" : "opacity-0"}`} />
         <aside className={`absolute inset-y-0 left-0 w-[284px] max-w-[85vw] bg-[#f1f3f5] shadow-xl transition-transform duration-200 ${open ? "translate-x-0" : "-translate-x-full"}`}>{panel}</aside>
       </div>

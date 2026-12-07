@@ -224,7 +224,7 @@ function DesktopNav({ role, onNavigate }: { role: Role | null; onNavigate?: () =
 
   return (
     <>
-      <nav className="flex-1 overflow-y-auto px-2.5 py-3" data-tour="apps">
+      <nav className="flex-1 overflow-y-auto overscroll-contain px-2.5 py-3" data-tour="apps">
         <p className="px-2.5 pb-1 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-slate-400">{t("apps")}</p>
         <ul className="space-y-0.5">
           {apps.map((id) => {
@@ -420,7 +420,7 @@ function NavList({ role, onNavigate, forApp, embedded = false }: { role: Role | 
   if (embedded) return list;
 
   return (
-    <nav className="flex-1 overflow-y-auto px-2.5 py-3">
+    <nav className="flex-1 overflow-y-auto overscroll-contain px-2.5 py-3">
       {/* Ícono de la app actual (sencillo, sin borde ni sombreado).
           Celular: al lado, "Apps" abre la pantalla completa para cambiar de app.
           Computadora (paso 6.3): DesktopNav (acordeón de apps). */}
@@ -557,7 +557,8 @@ export default function AppShell({
 
       {/* Menú deslizable en celular */}
       {menuOpen && (
-        <div className="fixed inset-0 z-40 lg:hidden">
+        // Paso 10.8d: alto de pantalla "grande" (100lvh) para que no quede hueco abajo cuando la barra de Chrome se esconde al hacer scroll rápido
+        <div className="fixed inset-0 z-40 overscroll-none lg:hidden" style={{ height: "100lvh" }}>
           <button type="button" aria-label={t("closeMenu")} onClick={() => setMenuOpen(false)} className="absolute inset-0 bg-slate-900/30" />
           <aside className="absolute inset-y-0 left-0 flex w-[74%] max-w-[290px] flex-col bg-[#f4f7fa] shadow-2xl">
             <div className="flex h-16 items-center justify-between border-b border-[#cde8e0] bg-[#e7f5f1] px-5">
