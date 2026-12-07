@@ -133,7 +133,7 @@ function ProfitDetail({ p, currency, view }: { p: Profit; currency: string; view
   const pts: Pt[] = useMemo(() => view === "collected"
     ? inc.map((r) => ({ date: r.date, amount: r.amount, label: r.kind === "invoice" ? t("invoicePay", { n: r.label }) : fx.cat(r.label || "Other"), group: r.mode ? fx.pay(r.mode) : t("noMethod") }))
     : view === "costs"
-      ? cos.map((r) => ({ date: r.date, amount: r.amount, label: [fx.cat(r.category), r.vendor].filter(Boolean).join(" · "), group: fx.cat(r.category) }))
+      ? cos.map((r) => ({ date: r.date, amount: r.amount, label: [r.job, r.vendor].filter(Boolean).join(" · ") || fx.cat(r.category), group: fx.cat(r.category) }))
       : p.jobs.map((j) => ({ date: j.date, amount: j.profit, label: j.number, group: "" })),
   [view, inc, cos, p.jobs, t, fx]);
 
@@ -312,8 +312,8 @@ function CostList({ p, currency }: { p: Profit; currency: string }) {
         return (
           <div key={r.id} className="flex items-center gap-3 border-t border-slate-100 px-4 py-2.5">
             <GrayIco d={ct.icon} />
-            <span className="min-w-0 flex-1"><span className="block truncate text-[14px] font-medium text-[#0b1f3a]">{fx.cat(r.category)}</span>
-              <span className="block truncate text-[12px] text-slate-500"><b className="font-semibold text-slate-600">{fx.costShort(r.costType)}</b>{[r.vendor, r.job, r.note].filter(Boolean).map((x) => ` · ${x}`).join("")}</span></span>
+            <span className="min-w-0 flex-1"><span className="block truncate text-[14px] font-medium text-[#0b1f3a]">{[r.job, r.vendor].filter(Boolean).join(" · ") || fx.cat(r.category)}</span>
+              <span className="block truncate text-[12px] text-slate-500">{[fx.cat(r.category), fx.costShort(r.costType), r.note].filter(Boolean).join(" · ")}</span></span>
             <span className="shrink-0 text-[14px] font-semibold tabular-nums" style={{ color: RED }}>-{f$(r.amount)}</span>
           </div>
         );
@@ -337,12 +337,12 @@ function JobList({ p, currency }: { p: Profit; currency: string }) {
           <Link key={j.id} prefetch={false} href={`/dashboard/invoices/${j.id}`} className="flex items-center gap-3 border-t border-slate-100 px-4 py-2.5 transition-colors first:border-t-0 hover:bg-[#f6fbfa]">
             <GrayIco d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6" />
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-[14px] font-semibold text-[#0f766e]">{j.number} <span className="font-normal text-slate-400">· {fx.fmtD(j.date)}</span></span>
+              <span className="block truncate text-[14px] font-semibold text-[#0b1f3a]">{j.number} <span className="font-normal text-slate-400">· {fx.fmtD(j.date)}</span></span>
               <span className="block truncate text-[12px] text-slate-500">
-                <span style={{ color: GREEN }}>+{f$(j.collected)}</span>
-                {j.material > 0 && <> · {fx.costShort("material")} -{f$(j.material)}</>}
-                {j.labor > 0 && <> · {fx.costShort("labor")} -{f$(j.labor)}</>}
-                {j.other > 0 && <> · {fx.costShort("other")} -{f$(j.other)}</>}
+                {t("colCollected")} {f$(j.collected)}
+                {j.material > 0 && <> · {fx.costShort("material")} {f$(j.material)}</>}
+                {j.labor > 0 && <> · {fx.costShort("labor")} {f$(j.labor)}</>}
+                {j.other > 0 && <> · {fx.costShort("other")} {f$(j.other)}</>}
                 {j.costs === 0 && <> · {t("noCostsShort")}</>}
               </span>
             </span>
