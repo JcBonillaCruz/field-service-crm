@@ -21,7 +21,7 @@ export const metadata: Metadata = {
   title: "Sign in | BrightPro",
   description:
     "BrightPro: invoicing, van inventory and dispatch for field service companies.",
-  manifest: "/manifest.json",
+  manifest: "/pwa/app.json", // Paso 10.8c: ícono según ambiente (producción azul marino, beta blanco)
   
   appleWebApp: { capable: true, statusBarStyle: "default", title: "BrightPro" },
 };

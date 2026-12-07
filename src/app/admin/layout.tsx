@@ -4,8 +4,19 @@ import { platformSettings } from "@/lib/platform";
 import { admin } from "@/lib/push";
 import AdminSidebar from "@/components/admin/AdminSidebar";
 import AdminTopBar from "@/components/admin/AdminTopBar";
+import type { Metadata, Viewport } from "next";
 
 export const dynamic = "force-dynamic";
+
+// Paso 10.8c: el panel se instala como su propia app ("BrightPro Admin", ícono negro), aparte de la app normal
+const BETA = /beta/i.test(process.env.NEXT_PUBLIC_APP_VERSION || "");
+export const metadata: Metadata = {
+  title: BETA ? "Admin Beta | BrightPro" : "Admin | BrightPro",
+  manifest: "/pwa/admin.json",
+  appleWebApp: { capable: true, statusBarStyle: "default", title: BETA ? "Admin Beta" : "BP Admin" },
+  icons: { apple: BETA ? "/icon-admin-beta-apple.png" : "/icon-admin-apple.png" },
+};
+export const viewport: Viewport = { themeColor: BETA ? "#34393f" : "#0a0a0c" };
 
 // Paso 6.27 · Panel del superusuario: menú gris a la izquierda y pantallas a todo lo ancho
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
