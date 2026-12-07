@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { phoneDigits } from "@/lib/billing";
 import AdminIcon from "@/components/admin/AdminIcon";
@@ -26,6 +26,17 @@ export default function StripeHelp({ id, acct, invite, phone: ownerPhone, email,
   const [lang, setLang] = useState<"es" | "en">(invite?.lang ?? ownerLang);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [copied, setCopied] = useState(false);
+  // Paso 10.8b: llegando desde el aviso (?flash=help) el recuadro de ayuda baja a la vista y late
+  const flash = useSearchParams()?.get("flash") === "help";
+  const askRef = useRef<HTMLDivElement>(null);
+  const [beat, setBeat] = useState(flash);
+  useEffect(() => {
+    if (!flash) return;
+    const el = askRef.current;
+    if (el) setTimeout(() => el.scrollIntoView({ behavior: "smooth", block: "center" }), 150);
+    const id = setTimeout(() => setBeat(false), 6000);
+    return () => clearTimeout(id);
+  }, [flash]);
 
   async function act(action: string, extra: Record<string, unknown> = {}) {
     setBusy(action); setMsg(null);
@@ -48,7 +59,7 @@ export default function StripeHelp({ id, acct, invite, phone: ownerPhone, email,
   // Teléfono para mandar el enlace: el de la solicitud de ayuda si lo dejó, si no el de la compañía
   const phone = ask?.phone || ownerPhone;
   const askBox = ask && (
-    <div className="mb-4 rounded-xl border border-[#f3c9ad] bg-[#fff6f0] px-4 py-3">
+    <div ref={askRef} className={`mb-4 scroll-mt-24 rounded-xl border border-[#f3c9ad] bg-[#fff6f0] px-4 py-3 ${beat ? "animate-[bp-help-hl_1.1s_ease-in-out_infinite]" : ""}`}>
       <p className="flex items-center gap-2 text-[13.5px] font-semibold text-[#b4531d]"><AdminIcon name="bell" size={15} />{t("helpAsked", { d: ask.ago })}</p>
       <p className="mt-1 text-[13px] text-[#5b4636]">{[ask.name, ask.phone, t("helpBest", { t: t(`bt.${ask.best}`) })].filter(Boolean).join(" · ")}</p>
       {ask.note && <p className="mt-1.5 rounded-lg bg-white/70 px-2.5 py-1.5 text-[13px] text-[#5b4636]">{ask.note}</p>}

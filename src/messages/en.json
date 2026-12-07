@@ -12470,6 +12470,9 @@
     "pushOff": "Turn on alerts on this phone",
     "pushBlocked": "Notifications are blocked in this browser's settings",
     "pushOnShort": "Alerts on",
-    "pushOffShort": "Turn on alerts"
+    "pushOffShort": "Turn on alerts",
+    "label": "Help with Stripe",
+    "bubble": "{n} asking for help",
+    "pushFail": "Couldn't turn on alerts. Try again."
   }
 }

@@ -15,12 +15,13 @@ export default function AdminPushButton() {
   const t = useTranslations("adminAlerts");
   const [state, setState] = useState<"loading" | "off" | "on" | "blocked" | "unsupported">("loading");
   const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState(false);
 
   useEffect(() => {
     if (!("serviceWorker" in navigator) || !("PushManager" in window) || !VAPID) { setState("unsupported"); return; }
     if (Notification.permission === "denied") { setState("blocked"); return; }
-    navigator.serviceWorker.getRegistration("/admin/").then(async (reg) => {
-      const sub = reg && reg.scope.endsWith("/admin/") ? await reg.pushManager.getSubscription() : null;
+    navigator.serviceWorker.getRegistration("/admin").then(async (reg) => {
+      const sub = reg && /\/admin\/?$/.test(reg.scope) ? await reg.pushManager.getSubscription() : null;
       if (sub && Notification.permission === "granted") {
         setState("on");
         // Se vuelve a guardar por si el teléfono renovó la suscripción
@@ -30,21 +31,27 @@ export default function AdminPushButton() {
   }, []);
 
   async function turnOn() {
-    setBusy(true);
+    setBusy(true); setErr(false);
     try {
       const perm = await Notification.requestPermission();
       if (perm !== "granted") { setState(perm === "denied" ? "blocked" : "off"); return; }
-      const reg = await navigator.serviceWorker.register("/sw.js", { scope: "/admin/" });
-      await navigator.serviceWorker.ready;
+      // Alcance /admin (sin diagonal final) para que también cubra la pantalla /admin
+      const reg = await navigator.serviceWorker.register("/sw.js", { scope: "/admin" });
+      // Hay que esperar a que ESTE registro quede activo antes de suscribirse (antes fallaba aquí)
+      if (!reg.active) {
+        const w = reg.installing || reg.waiting;
+        if (w) await new Promise<void>((ok) => { const f = () => { if (w.state === "activated") { w.removeEventListener("statechange", f); ok(); } }; w.addEventListener("statechange", f); setTimeout(ok, 8000); });
+      }
       const sub = (await reg.pushManager.getSubscription()) ?? await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(VAPID) });
       const r = await fetch("/api/admin/push", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(sub.toJSON()) });
       setState(r.ok ? "on" : "off");
-    } catch { setState("off"); } finally { setBusy(false); }
+      if (!r.ok) setErr(true);
+    } catch { setState("off"); setErr(true); } finally { setBusy(false); }
   }
   async function turnOff() {
     setBusy(true);
     try {
-      const reg = await navigator.serviceWorker.getRegistration("/admin/");
+      const reg = await navigator.serviceWorker.getRegistration("/admin");
       const sub = reg ? await reg.pushManager.getSubscription() : null;
       if (sub) { await fetch("/api/admin/push", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ endpoint: sub.endpoint }) }); await sub.unsubscribe(); }
       setState("off");
@@ -60,6 +67,7 @@ export default function AdminPushButton() {
       <AdminIcon name="bell" size={15} />
       <span className="hidden sm:inline">{t(on ? "pushOnShort" : "pushOffShort")}</span>
       {!on && <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 animate-pulse rounded-full bg-[#e8713a]" />}
+      {err && <span role="alert" className="absolute right-0 top-11 z-30 w-[220px] rounded-lg border border-red-200 bg-white px-3 py-2 text-left text-[12px] font-medium text-red-600 shadow-lg">{t("pushFail")}</span>}
     </button>
   );
 }

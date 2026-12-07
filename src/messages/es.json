@@ -12465,6 +12465,9 @@
     "pushOff": "Activa las alertas en este teléfono",
     "pushBlocked": "Las notificaciones están bloqueadas en este navegador",
     "pushOnShort": "Alertas activas",
-    "pushOffShort": "Activar alertas"
+    "pushOffShort": "Activar alertas",
+    "label": "Pide ayuda con Stripe",
+    "bubble": "{n} piden ayuda",
+    "pushFail": "No se pudieron activar las alertas. Intenta de nuevo."
   }
 }
