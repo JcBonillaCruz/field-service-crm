@@ -22,9 +22,9 @@ const Ico = ({ d, className = "h-5 w-5" }: { d: string; className?: string }) =>
   <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
 );
 export type ProfitView = "collected" | "costs" | "profit";
-const GREEN = "#047857", RED = "#be123c";
+const GREEN = "#047857", RED = "#be123c", NAVY = "#0b1f3a"; // cobrado = azul marino · gastos = rojo · ganancia = verde
 const PAL: Record<ProfitView, string[]> = {
-  collected: ["#059669", "#0d9488", "#2563eb", "#7c3aed", "#ca8a04", "#64748b"],
+  collected: ["#0b1f3a", "#2563eb", "#0d9488", "#7c3aed", "#ca8a04", "#94a3b8"],
   costs: ["#e11d48", "#ea580c", "#d97706", "#7c3aed", "#2563eb", "#64748b"],
   profit: ["#059669", "#e11d48", "#64748b"],
 };
@@ -65,7 +65,7 @@ export function ProfitSummary({ p, currency = "USD", period, initial = null }: {
     <div className="space-y-3">
       <div className="grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-3">
         <Card delay={0} on={view === "collected"} label={t("collected")} tip={t("collectedTip")} onClick={() => pick("collected")}>
-          <span className="mt-1.5 text-[24px] font-bold leading-tight tracking-tight tabular-nums" style={{ color: GREEN }}>{f$(col)}</span>
+          <span className="mt-1.5 text-[24px] font-bold leading-tight tracking-tight tabular-nums" style={{ color: NAVY }}>{f$(col)}</span>
           <span className="text-[12.5px] text-slate-500">{t("records", { n: nIn })}{period ? ` · ${period}` : ""}</span>
           <span className="mt-3 flex flex-col gap-1 text-[12.5px]">
             <span className="flex justify-between gap-2"><span className="text-slate-500">{t("paidInvoices")}</span><span className="font-semibold tabular-nums text-[#0b1f3a]">{f$(p.fromInvoices)}</span></span>
@@ -126,7 +126,7 @@ function ProfitDetail({ p, currency, view }: { p: Profit; currency: string; view
   const fx = useFinTx();
   const f$ = (v: number) => fmt(v, currency, fx.tag);
   const inc = p.history?.income ?? [], cos = p.history?.costs ?? [];
-  const color = view === "costs" ? RED : view === "collected" ? GREEN : p.profit >= 0 ? GREEN : RED;
+  const color = view === "costs" ? RED : view === "collected" ? NAVY : p.profit >= 0 ? GREEN : RED;
   const sign = view === "costs" ? "-" : "";
 
   // Puntos de la vista elegida (fecha, monto, qué es, grupo para el círculo)
@@ -280,14 +280,14 @@ function IncomeList({ p, currency }: { p: Profit; currency: string }) {
   if (!inc.length) return <p className="px-4 py-10 text-center text-[13.5px] text-slate-500">{t("noIncome")}</p>;
   return <>{byDate(inc).map(([d, rows]) => (
     <div key={d}>
-      <DayRow d={d} c={GREEN} total={`+${f$(rows.reduce((a, r) => a + r.amount, 0))}`} />
+      <DayRow d={d} c={NAVY} total={`+${f$(rows.reduce((a, r) => a + r.amount, 0))}`} />
       {rows.map((r) => {
         const body = (
           <>
             <GrayIco d={r.kind === "invoice" ? "M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6" : "M12 1v22M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"} />
             <span className="min-w-0 flex-1"><span className="block truncate text-[14px] font-medium text-[#0b1f3a]">{r.kind === "invoice" ? t("invoicePay", { n: r.label }) : fx.cat(r.label || "Other")}</span>
               <span className="block truncate text-[12px] text-slate-500">{[r.kind === "invoice" ? t("paidInvoices") : t("moneyIn"), r.mode ? fx.pay(r.mode) : ""].filter(Boolean).join(" · ")}</span></span>
-            <span className="shrink-0 text-[14px] font-semibold tabular-nums" style={{ color: GREEN }}>+{f$(r.amount)}</span>
+            <span className="shrink-0 text-[14px] font-semibold tabular-nums" style={{ color: NAVY }}>+{f$(r.amount)}</span>
           </>
         );
         return r.href

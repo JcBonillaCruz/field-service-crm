@@ -323,8 +323,8 @@ export default function AccountantView({ data, period, company, preparedBy, base
       </section>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {[[t("kIn"), fx.money(totalIn), t("nPays", { n: inc.length }), "text-[#0f766e]"], [t("kOut"), fx.money(totalEx), t("nExp", { n: ex.length, r: ex.filter((e) => e.receipt).length }), "text-[#be123c]"],
-          [t("kNet"), fx.money(totalIn - totalEx), totalIn > 0 ? t("margin", { n: Math.round(((totalIn - totalEx) / totalIn) * 100) }) : "—", "text-[#0b1f3a]"], [t("kTax"), fx.money(taxEx), t("taxHint"), "text-[#0b1f3a]"]].map(([l, v, h, c]) => (
+        {[[t("kIn"), fx.money(totalIn), t("nPays", { n: inc.length }), "text-[#0b1f3a]"], [t("kOut"), fx.money(totalEx), t("nExp", { n: ex.length, r: ex.filter((e) => e.receipt).length }), "text-[#be123c]"],
+          [t("kNet"), fx.money(totalIn - totalEx), totalIn > 0 ? t("margin", { n: Math.round(((totalIn - totalEx) / totalIn) * 100) }) : "—", (totalIn - totalEx < 0 ? "text-[#be123c]" : "text-[#047857]")], [t("kTax"), fx.money(taxEx), t("taxHint"), "text-[#0b1f3a]"]].map(([l, v, h, c]) => (
           <section key={l} className={`${card} px-4 py-3.5`}><p className="text-[12.5px] font-semibold text-slate-500">{l}</p><p className={`mt-1 text-[19px] font-extrabold ${c}`}>{v}</p><p className="mt-0.5 truncate text-[12px] text-slate-500">{h}</p></section>
         ))}
       </div>
@@ -366,7 +366,7 @@ export default function AccountantView({ data, period, company, preparedBy, base
                   {custRows.map((c) => (
                     <tr key={c.k} onClick={() => { if (c.k !== "—") { setCust(c.k); setTab("income"); } }} className={`border-t border-[#f1f3f5] ${c.k === "—" ? "text-slate-500" : "cursor-pointer hover:bg-[#f7faf9]"}`}>
                       <td className="px-4 py-2.5"><b className={c.k === "—" ? "font-semibold italic" : ""}>{c.name}</b><span className="block text-[12px] text-slate-500">{t("custCounts", { i: c.nIn, e: c.nEx })}</span></td>
-                      <td className="px-4 py-2.5 text-right font-semibold tabular-nums text-[#047857]">{fx.money(c.inc)}</td>
+                      <td className="px-4 py-2.5 text-right font-semibold tabular-nums text-[#0b1f3a]">{fx.money(c.inc)}</td>
                       <td className="px-4 py-2.5 text-right font-semibold tabular-nums text-[#be123c]">{c.ex ? `-${fx.money(c.ex)}` : fx.money(0)}</td>
                       <td className="px-4 py-2.5 text-right"><b className={`tabular-nums ${c.profit >= 0 ? "text-[#047857]" : "text-[#be123c]"}`}>{fx.money(c.profit)}</b>{c.margin !== null && <span className="ml-1.5 text-[11.5px] font-bold text-slate-500">{c.margin}%</span>}</td>
                     </tr>
