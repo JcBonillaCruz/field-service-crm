@@ -15,9 +15,9 @@ export const metadata: Metadata = {
   title: BETA ? "Admin Beta | BrightPro" : "Admin | BrightPro",
   manifest: "/pwa/admin.json",
   appleWebApp: { capable: true, statusBarStyle: "default", title: BETA ? "Admin Beta" : "BP Admin" },
-  icons: { apple: "/icon-admin-192.png" },
+  icons: { apple: BETA ? "/icon-admin-beta-apple.png" : "/icon-admin-apple.png" },
 };
-export const viewport: Viewport = { themeColor: BETA ? "#c2571f" : "#0b1f3a" };
+export const viewport: Viewport = { themeColor: BETA ? "#34393f" : "#0a0a0c" };
 
 // Paso 6.27 · Panel del superusuario: menú gris a la izquierda y pantallas a todo lo ancho
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
