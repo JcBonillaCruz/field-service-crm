@@ -56,25 +56,36 @@ export default async function AdminCompanyPage({ params }: { params: { id: strin
     <>
       <Link href="/admin/companies" className="inline-flex items-center gap-1.5 text-[14px] font-medium text-slate-500 hover:text-[#0f766e]"><AdminIcon name="back" size={16} />{t("back")}</Link>
 
-      <div className="mt-3 flex flex-wrap items-center gap-4 rounded-2xl border border-slate-200 bg-white p-5">
-        <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#fff1e8] text-[#e8713a]"><AdminIcon name={MODULE_ICON[moduleOf(c.industry)]} size={28} strokeWidth={1.6} /></span>
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-[1.6rem] font-semibold tracking-tight">{c.name}</h1>
-            <StateBadge a={a} />
-            {c.founder && <span className="inline-flex items-center gap-1 rounded-full bg-[#fff1e8] px-2.5 py-0.5 text-[12px] font-semibold text-[#c2571f]"><AdminIcon name="star" size={13} />{t("founder")}</span>}
+      {/* Paso 10.6b: encabezado que se lee bien en el celular — nombre arriba, datos abajo, botón abajo a la derecha */}
+      <div className="mt-3 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
+        <div className="flex items-start gap-3 sm:gap-4">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#fff1e8] text-[#e8713a] sm:h-14 sm:w-14 sm:rounded-2xl"><AdminIcon name={MODULE_ICON[moduleOf(c.industry)]} size={22} strokeWidth={1.6} /></span>
+          <div className="min-w-0 flex-1">
+            <h1 className="break-words text-[1.2rem] font-semibold leading-tight tracking-tight sm:text-[1.45rem]">{c.name}</h1>
+            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+              <StateBadge a={a} />
+              {c.founder && <span className="inline-flex items-center gap-1 rounded-full bg-[#fff1e8] px-2.5 py-0.5 text-[12px] font-semibold text-[#c2571f]"><AdminIcon name="star" size={13} />{t("founder")}</span>}
+            </div>
           </div>
-          <p className="mt-1 text-[14px] text-slate-500">{c.industry || "—"} · {c.owner_name || "—"} · {c.owner_email || "—"}{c.phone ? ` · ${c.phone}` : ""} · {t("since")} {dt(c.created_at)}</p>
         </div>
-        <Link href={`/admin/companies/${c.id}/view`} className="flex items-center gap-2 whitespace-nowrap rounded-xl border border-slate-200 px-4 py-2.5 text-[14px] font-semibold hover:border-[#14a39a] hover:text-[#0f766e]"><AdminIcon name="eye" size={17} />{t("viewAccount")}</Link>
+        <dl className="mt-3 grid gap-x-6 gap-y-1 text-[13px] text-slate-500 sm:grid-cols-2 sm:text-[13.5px]">
+          <div className="flex min-w-0 gap-1.5"><dt className="sr-only">Industry</dt><AdminIcon name="briefcase" size={15} className="mt-0.5" /><dd className="min-w-0 truncate">{c.industry || "—"}</dd></div>
+          <div className="flex min-w-0 gap-1.5"><dt className="sr-only">Owner</dt><AdminIcon name="users" size={15} className="mt-0.5" /><dd className="min-w-0 truncate">{c.owner_name || "—"}</dd></div>
+          <div className="flex min-w-0 gap-1.5"><dt className="sr-only">Email</dt><AdminIcon name="mail" size={15} className="mt-0.5" /><dd className="min-w-0 break-all">{c.owner_email || "—"}</dd></div>
+          {c.phone && <div className="flex min-w-0 gap-1.5"><dt className="sr-only">Phone</dt><AdminIcon name="message" size={15} className="mt-0.5" /><dd className="min-w-0 truncate">{c.phone}</dd></div>}
+          <div className="flex min-w-0 gap-1.5"><dt className="sr-only">Since</dt><AdminIcon name="calendar" size={15} className="mt-0.5" /><dd className="min-w-0 truncate">{t("since")} {dt(c.created_at)}</dd></div>
+        </dl>
+        <div className="mt-3 flex justify-end border-t border-slate-100 pt-3">
+          <Link href={`/admin/companies/${c.id}/view`} className="flex items-center gap-2 whitespace-nowrap rounded-xl border border-slate-200 px-3.5 py-2 text-[13.5px] font-semibold hover:border-[#14a39a] hover:text-[#0f766e]"><AdminIcon name="eye" size={16} />{t("viewAccount")}</Link>
+        </div>
       </div>
 
       <div className="mt-5 grid gap-5 xl:grid-cols-[1.15fr_1fr]">
         <div className="space-y-5">
           <Card title={t("access")} icon="calendar">
             <div className="p-5">
-              <div className="mb-5 flex flex-wrap items-end gap-x-6 gap-y-2">
-                <p className="text-[22px] font-semibold leading-none tabular-nums">{a.state === "courtesy" ? <AdminIcon name="infinity" size={34} className="text-[#0f766e]" /> : t("daysLeft", { n: a.daysLeft })}</p>
+              <div className="mb-4 flex flex-wrap items-end gap-x-6 gap-y-2">
+                <p className="text-[17px] font-semibold leading-none tabular-nums">{a.state === "courtesy" ? <AdminIcon name="infinity" size={24} className="text-[#0f766e]" /> : t("daysLeft", { n: a.daysLeft })}</p>
                 {a.until && a.state !== "courtesy" && <p className="text-[13.5px] text-slate-500">{t("lastDay")} {lastDay(a.until, locale)} · {t("blocksMidnight")}</p>}
               </div>
               <AccessActions id={c.id} lifetime={a.state === "courtesy"} prices={settings.prices} />
@@ -149,12 +160,12 @@ export default async function AdminCompanyPage({ params }: { params: { id: strin
           </Card>
 
           <Card title={t("usageTitle")} icon="trend">
-            <div className="grid grid-cols-4 gap-2 p-5 text-center">
+            <div className="grid grid-cols-4 gap-1.5 p-4 text-center sm:gap-2 sm:p-5">
               {([["users", c.members], ["customers", c.customers], ["jobs", c.jobs], ["invoices", c.invoices]] as const).map(([k, v]) => (
-                <div key={k} className="rounded-xl bg-slate-50 py-3"><p className="text-[22px] font-semibold tabular-nums">{v}</p><p className="text-[12px] text-slate-500">{t(`u.${k}`)}</p></div>
+                <div key={k} className="min-w-0 rounded-lg bg-slate-50 px-1 py-2"><p className="text-[15px] font-semibold tabular-nums">{v}</p><p className="truncate text-[11px] text-slate-500">{t(`u.${k}`)}</p></div>
               ))}
             </div>
-            <p className="px-5 pb-5 text-[13.5px] text-slate-500">{t("lastActivity")}: {ago(lastSeen(c), locale)}</p>
+            <p className="px-4 pb-4 text-[13px] text-slate-500 sm:px-5 sm:pb-5">{t("lastActivity")}: {ago(lastSeen(c), locale)}</p>
           </Card>
 
           <Card title={t("accountTitle")} icon="settings">

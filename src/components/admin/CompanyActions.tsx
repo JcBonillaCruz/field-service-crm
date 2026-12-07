@@ -55,10 +55,14 @@ export function AccessActions({ id, lifetime, prices }: { id: string; lifetime: 
           <div className="grid grid-cols-3 gap-2">
             {[7, 14, 30].map((d) => <button key={d} type="button" disabled={busy} onClick={() => send({ action: "days", days: d })} className={ghost}><AdminIcon name="plus" size={15} />{t("plusDays", { n: d })}</button>)}
           </div>
-          <div className="flex flex-wrap gap-2">
-            <input type="date" className={`${input} w-auto flex-1`} value={day} onChange={(e) => setDay(e.target.value)} aria-label={t("lastDayInput")} />
-            <button type="button" disabled={busy || !day} onClick={() => send({ action: "date", plan: "beta", day })} className={ghost}>{t("setBeta")}</button>
-            <button type="button" disabled={busy || !day} onClick={() => send({ action: "date", plan: "trial", day })} className={ghost}>{t("setTrial")}</button>
+          <div className="space-y-2">
+            <label className="block text-[12.5px] font-medium text-slate-500">{t("lastDayInput")}
+              <input type="date" className={`${input} mt-1`} value={day} onChange={(e) => setDay(e.target.value)} />
+            </label>
+            <div className="grid grid-cols-2 gap-2">
+              <button type="button" disabled={busy || !day} onClick={() => send({ action: "date", plan: "beta", day })} className={ghost}>{t("setBeta")}</button>
+              <button type="button" disabled={busy || !day} onClick={() => send({ action: "date", plan: "trial", day })} className={ghost}>{t("setTrial")}</button>
+            </div>
           </div>
           {lifetime
             ? <p className="flex items-center gap-2 rounded-xl bg-[#e9f7f4] px-3.5 py-2.5 text-[14px] font-medium text-[#0f766e]"><AdminIcon name="infinity" size={18} />{t("isLifetime")}</p>
@@ -78,11 +82,13 @@ export function AccessActions({ id, lifetime, prices }: { id: string; lifetime: 
           </div>
           <div className="grid gap-2 sm:grid-cols-3">
             <label className="text-[13px] text-slate-600">{t("amount")}<input className={input} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
-            <label className="text-[13px] text-slate-600">{t("method")}
-              <select className={input} value={method} onChange={(e) => setMethod(e.target.value)}>
-                {["Zelle", "Cel", "Cash", "Check"].map((m) => <option key={m} value={m}>{t(`m.${m}`)}</option>)}
-              </select>
-            </label>
+            <div className="text-[13px] text-slate-600">{t("method")}
+              <span className="mt-1 grid grid-cols-4 gap-1">
+                {["Zelle", "Cel", "Cash", "Check"].map((m) => (
+                  <button key={m} type="button" onClick={() => setMethod(m)} className={`h-10 truncate rounded-lg border px-1 text-[12.5px] font-semibold ${method === m ? "border-[#14a39a] bg-[#f3fbf8] text-[#0f766e]" : "border-slate-200 bg-white text-slate-600"}`}>{t(`m.${m}`)}</button>
+                ))}
+              </span>
+            </div>
             <label className="text-[13px] text-slate-600">{t("note")}<input className={input} value={ref} onChange={(e) => setRef(e.target.value)} placeholder={t("notePh")} /></label>
           </div>
           <button type="button" disabled={busy || !(Number(amount) >= 0)} onClick={async () => { if (await send({ action: "pay", months: PLAN_MONTHS[k], plan: k, amount: Number(amount), method, note: ref })) setRef(""); }} className={`${primary} w-full`}><AdminIcon name="check" size={16} />{t("registerPay")}</button>
