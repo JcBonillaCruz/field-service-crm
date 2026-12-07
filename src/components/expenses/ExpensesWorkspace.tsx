@@ -33,7 +33,14 @@ import { PAYMENT_MODES } from "@/lib/sales";
 
 // Paso 11.4: lo que trae el escáner al abrir "Nuevo gasto"
 type Seed = { file: File; scan: ReceiptScan | null; off?: string };
-type JobOpt = { id: string; number: string | null; title: string | null; customer_id: string | null; customer_name: string | null; scheduled_at: string | null; created_at: string; invoice_id: string | null; site_address?: string | null };
+type JobOpt = { id: string; number: string | null; title: string | null; customer_id: string | null; customer_name: string | null; scheduled_at: string | null; created_at: string; invoice_id: string | null; site_address?: string | Record<string, unknown> | null };
+// Paso 11.7b: jobs.site_address es un objeto (street, city…), no texto → "1201 W Belt Line Rd, Carrollton"
+function siteText(a: JobOpt["site_address"]): string {
+  if (!a) return "";
+  if (typeof a === "string") return a.split(",").slice(0, 2).join(",").trim();
+  const v = (k: string) => (typeof a[k] === "string" ? (a[k] as string).trim() : "");
+  return [v("street"), v("city")].filter(Boolean).join(", ");
+}
 
 // =====================================================================
 // Libro de Finanzas: el mismo diseño sirve para Gastos (rojo) y Entradas de dinero (verde).
@@ -716,8 +723,8 @@ function ExpenseModal({ cfg, kind, open, expense, onClose, companyId, actor, onS
     .sort((a, b) => (a.j.customer_name ?? "").localeCompare(b.j.customer_name ?? "") || b.at.localeCompare(a.at))
     .map(({ j, at }) => ({
       value: j.id, group: j.customer_name || t("noCustomerGroup"),
-      label: [j.title, j.site_address?.split(",").slice(0, 2).join(",")].filter(Boolean).join(" · ") || `#${j.number ?? "—"}`,
-      hint: fx.fmtD(at.slice(0, 10)), search: `${j.number ?? ""} ${j.customer_name ?? ""} ${j.site_address ?? ""}`,
+      label: [j.title, siteText(j.site_address)].filter(Boolean).join(" · ") || `#${j.number ?? "—"}`,
+      hint: fx.fmtD(at.slice(0, 10)), search: `${j.number ?? ""} ${j.customer_name ?? ""} ${siteText(j.site_address)}`,
     }))], [jobList, customerId, jobId, t, fx]);
 
   // Invoices (trabajos) del cliente elegido, para ligar el gasto a uno
