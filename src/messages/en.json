@@ -4143,17 +4143,53 @@
     "colCollected": "Collected",
     "colProfit": "Profit",
     "notTied": "Not tied to an invoice",
-    "history": "History",
     "records": "{n, plural, one {# record} other {# records}}",
     "jobsN": "{n, plural, one {# job} other {# jobs}}",
-    "historyTitle": "Customer history",
-    "allTime": "All time",
-    "close": "Close",
     "noIncome": "No payments from this customer yet.",
     "noCosts": "No expenses assigned to this customer yet.",
     "invoicePay": "Payment · {n}",
     "noCostsShort": "no expenses",
-    "notTiedHint": "Expenses of this customer not linked to an invoice or job"
+    "notTiedHint": "Expenses of this customer not linked to an invoice or job",
+    "noMethod": "No method",
+    "byMonth": "by month",
+    "byDay": "by day",
+    "quick": "Quick report",
+    "margin": "margin",
+    "groups": "{n, plural, one {group} other {groups}}",
+    "dash": {
+      "collected": "Collected",
+      "costs": "Spent",
+      "profit": "Profit per job"
+    },
+    "ring": {
+      "collected": "By payment method",
+      "costs": "By category",
+      "profit": "Where each dollar went"
+    },
+    "list": {
+      "collected": "Payments from this customer",
+      "costs": "Expenses for this customer",
+      "profit": "Profit by job"
+    },
+    "fact": {
+      "best": {
+        "collected": "They paid the most on {day}:",
+        "costs": "You spent the most on {day}:",
+        "profit": "Best day: {day}:"
+      },
+      "top": {
+        "collected": "Largest payment:",
+        "costs": "Largest expense:",
+        "profit": "Most profitable job:"
+      },
+      "worst": "Least profitable job:",
+      "avg": {
+        "collected": "Average per payment ({n}):",
+        "costs": "Average per expense ({n}):",
+        "profit": "Average profit per job ({n}):"
+      },
+      "since": "Customer activity since {day}."
+    }
   },
   "charts": {
     "noData": "No data found.",

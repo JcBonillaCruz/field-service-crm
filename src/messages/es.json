@@ -4138,17 +4138,53 @@
     "colCollected": "Cobrado",
     "colProfit": "Ganancia",
     "notTied": "Sin ligar a una factura",
-    "history": "Historial",
     "records": "{n, plural, one {# registro} other {# registros}}",
     "jobsN": "{n, plural, one {# trabajo} other {# trabajos}}",
-    "historyTitle": "Historial del cliente",
-    "allTime": "Todo el tiempo",
-    "close": "Cerrar",
     "noIncome": "Este cliente todavía no tiene cobros.",
     "noCosts": "Todavía no hay gastos ligados a este cliente.",
     "invoicePay": "Pago · {n}",
     "noCostsShort": "sin gastos",
-    "notTiedHint": "Gastos de este cliente sin factura ni trabajo ligado"
+    "notTiedHint": "Gastos de este cliente sin factura ni trabajo ligado",
+    "noMethod": "Sin forma de pago",
+    "byMonth": "por mes",
+    "byDay": "por día",
+    "quick": "Reporte rápido",
+    "margin": "margen",
+    "groups": "{n, plural, one {grupo} other {grupos}}",
+    "dash": {
+      "collected": "Cobrado",
+      "costs": "Gastado",
+      "profit": "Ganancia por trabajo"
+    },
+    "ring": {
+      "collected": "Por forma de pago",
+      "costs": "Por categoría",
+      "profit": "A dónde se fue cada dólar"
+    },
+    "list": {
+      "collected": "Cobros de este cliente",
+      "costs": "Gastos con este cliente",
+      "profit": "Ganancia por trabajo"
+    },
+    "fact": {
+      "best": {
+        "collected": "El día que más pagó fue el {day}:",
+        "costs": "El día que más gastaste fue el {day}:",
+        "profit": "Mejor día: {day}:"
+      },
+      "top": {
+        "collected": "Pago más grande:",
+        "costs": "Gasto más grande:",
+        "profit": "Trabajo que más dejó:"
+      },
+      "worst": "Trabajo que menos dejó:",
+      "avg": {
+        "collected": "Promedio por cobro ({n}):",
+        "costs": "Promedio por gasto ({n}):",
+        "profit": "Ganancia promedio por trabajo ({n}):"
+      },
+      "since": "Movimientos con este cliente desde el {day}."
+    }
   },
   "charts": {
     "noData": "No hay datos.",
