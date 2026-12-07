@@ -1079,7 +1079,17 @@
       "expired": "Garantía vencida",
       "unknown": "Garantía no registrada"
     },
-    "addEquip": "+ Agregar equipo"
+    "addEquip": "+ Agregar equipo",
+    "scanPlate": "Escanear la etiqueta",
+    "scanPlateHint": "Toma una foto de la placa del equipo: marca, modelo, serie, año y refrigerante se llenan solos.",
+    "readingPlate": "Leyendo la etiqueta…",
+    "readingPlateSub": "Marca, modelo, serie, año y refrigerante",
+    "readOk": "Leído de la etiqueta. Revisa los datos antes de guardar.",
+    "readPartial": "Leímos parte de la etiqueta. Llena lo que falta y revisa antes de guardar.",
+    "readFail": "No se pudo leer la etiqueta. Toma la foto más cerca, sin reflejo, o escribe los datos.",
+    "mfgYear": "Año de fabricación",
+    "yearFromSerial": "Sacado del número de serie",
+    "badYear": "Escribe el año de fabricación con 4 dígitos (como 2021)."
   },
   "van": {
     "enterQty": "Escribe una cantidad.",

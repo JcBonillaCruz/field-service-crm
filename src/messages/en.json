@@ -1084,7 +1084,17 @@
       "expired": "Warranty expired",
       "unknown": "Warranty not on file"
     },
-    "addEquip": "+ Add equipment"
+    "addEquip": "+ Add equipment",
+    "scanPlate": "Scan the label",
+    "scanPlateHint": "Take a photo of the unit's data plate: brand, model, serial, year and refrigerant fill in by themselves.",
+    "readingPlate": "Reading the label…",
+    "readingPlateSub": "Brand, model, serial, year and refrigerant",
+    "readOk": "Read from the label. Check the details before saving.",
+    "readPartial": "We read part of the label. Fill in what's missing and check before saving.",
+    "readFail": "The label couldn't be read. Take the photo closer, without glare, or type the details.",
+    "mfgYear": "Year made",
+    "yearFromSerial": "Taken from the serial number",
+    "badYear": "Write the year made with 4 digits (like 2021)."
   },
   "van": {
     "enterQty": "Enter a quantity.",
