@@ -4142,7 +4142,18 @@
     "job": "Job",
     "colCollected": "Collected",
     "colProfit": "Profit",
-    "notTied": "Not tied to an invoice"
+    "notTied": "Not tied to an invoice",
+    "history": "History",
+    "records": "{n, plural, one {# record} other {# records}}",
+    "jobsN": "{n, plural, one {# job} other {# jobs}}",
+    "historyTitle": "Customer history",
+    "allTime": "All time",
+    "close": "Close",
+    "noIncome": "No payments from this customer yet.",
+    "noCosts": "No expenses assigned to this customer yet.",
+    "invoicePay": "Payment · {n}",
+    "noCostsShort": "no expenses",
+    "notTiedHint": "Expenses of this customer not linked to an invoice or job"
   },
   "charts": {
     "noData": "No data found.",
@@ -12328,7 +12339,8 @@
       "expenses": "Expenses",
       "income": "Payments in",
       "vendors": "By vendor",
-      "categories": "By category"
+      "categories": "By category",
+      "customers": "By customer"
     },
     "byCategory": "By category",
     "byVendor": "By vendor",
@@ -12399,7 +12411,15 @@
     "cardS": "Card",
     "receiptNoS": "Receipt #",
     "receiptS": "Photo",
-    "taxS": "Tax"
+    "taxS": "Tax",
+    "byCustomer": "By customer",
+    "allCustomers": "All customers",
+    "colCollected": "Collected",
+    "colCosts": "Spent",
+    "colProfit": "Profit",
+    "noCustomer": "No customer",
+    "custCounts": "{i, plural, one {# payment} other {# payments}} · {e, plural, one {# expense} other {# expenses}}",
+    "custHint": "What each customer paid, what you spent on them (expenses linked to the customer or one of their jobs) and what you kept. Tap a customer to see their payments."
   },
   "adminLogin": {
     "badge": "BrightPro panel",

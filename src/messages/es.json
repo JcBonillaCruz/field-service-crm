@@ -4137,7 +4137,18 @@
     "job": "Trabajo",
     "colCollected": "Cobrado",
     "colProfit": "Ganancia",
-    "notTied": "Sin ligar a una factura"
+    "notTied": "Sin ligar a una factura",
+    "history": "Historial",
+    "records": "{n, plural, one {# registro} other {# registros}}",
+    "jobsN": "{n, plural, one {# trabajo} other {# trabajos}}",
+    "historyTitle": "Historial del cliente",
+    "allTime": "Todo el tiempo",
+    "close": "Cerrar",
+    "noIncome": "Este cliente todavía no tiene cobros.",
+    "noCosts": "Todavía no hay gastos ligados a este cliente.",
+    "invoicePay": "Pago · {n}",
+    "noCostsShort": "sin gastos",
+    "notTiedHint": "Gastos de este cliente sin factura ni trabajo ligado"
   },
   "charts": {
     "noData": "No hay datos.",
@@ -12323,7 +12334,8 @@
       "expenses": "Gastos",
       "income": "Cobros",
       "vendors": "Por proveedor",
-      "categories": "Por categoría"
+      "categories": "Por categoría",
+      "customers": "Por cliente"
     },
     "byCategory": "Por categoría",
     "byVendor": "Por proveedor",
@@ -12394,7 +12406,15 @@
     "cardS": "Tarj.",
     "receiptNoS": "No. recibo",
     "receiptS": "Foto",
-    "taxS": "Imp."
+    "taxS": "Imp.",
+    "byCustomer": "Por cliente",
+    "allCustomers": "Todos los clientes",
+    "colCollected": "Cobrado",
+    "colCosts": "Gastado",
+    "colProfit": "Ganancia",
+    "noCustomer": "Sin cliente",
+    "custCounts": "{i, plural, one {# cobro} other {# cobros}} · {e, plural, one {# gasto} other {# gastos}}",
+    "custHint": "Lo que pagó cada cliente, lo que gastaste con él (gastos ligados al cliente o a uno de sus trabajos) y lo que te quedó. Toca un cliente para ver sus cobros."
   },
   "adminLogin": {
     "badge": "Panel de BrightPro",

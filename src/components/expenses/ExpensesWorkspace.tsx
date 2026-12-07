@@ -379,7 +379,7 @@ export default function ExpensesWorkspace({ kind = "expense", companyId, actor, 
         <div className={`transition-opacity duration-200 ${pending ? "opacity-50" : "opacity-100"}`}>
           {/* Filtrado por un cliente: resumen de rentabilidad arriba */}
           {filterCustomer && (
-            <div className="mt-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_6px_20px_rgba(15,40,60,0.04)] animate-[bp-pop-in_0.35s_ease-out] sm:p-5">
+            <div className="mt-4 animate-[bp-pop-in_0.35s_ease-out]">
               <div className="mb-3 flex flex-wrap items-center gap-2">
                 <p className="text-[13px] font-semibold uppercase tracking-wide text-slate-500">{t("profitability")}</p>
                 <span className="inline-flex min-w-0 items-center gap-1.5 rounded-full bg-[#e9f7f4] py-1 pl-3 pr-1 text-[13.5px] font-semibold text-[#0b1f3a]">

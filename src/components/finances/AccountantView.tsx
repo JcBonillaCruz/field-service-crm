@@ -23,7 +23,7 @@ import type { AccData, AccExpense, AccIncome } from "@/lib/accountant-server";
 // Periodo arriba; filtros por proveedor (Home Depot = THE HOME DEPOT #6512), categoría, forma de pago y "solo con recibo".
 // Pestañas: Resumen · Gastos · Cobros · Por proveedor · Por categoría. Imprimir PDF y bajar CSV de lo que está filtrado.
 // =====================================================================
-type Tab = "summary" | "expenses" | "income" | "vendors" | "categories";
+type Tab = "summary" | "expenses" | "income" | "customers" | "vendors" | "categories";
 type Period = { p: string; m: string; n: number; title: string; from: string; to: string; prevHref: string; nextHref: string; links: { p: string; href: string }[] };
 
 export default function AccountantView({ data, period, company, preparedBy, base }: { data: AccData; period: Period; company: string; preparedBy: string; base: string }) {
@@ -37,6 +37,7 @@ export default function AccountantView({ data, period, company, preparedBy, base
   const [cat, setCat] = useState("");
   const [mode, setMode] = useState("");
   const [receipt, setReceipt] = useState(false);
+  const [cust, setCust] = useState(""); // Paso 11.9: filtrar por cliente
   const [q, setQ] = useState("");
   const [pdf, setPdf] = useState<PdfDoc | null>(null);
   const tmd = (iso: string) => new Date(iso).toLocaleString(fx.tag, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/Chicago" });
@@ -63,13 +64,28 @@ export default function AccountantView({ data, period, company, preparedBy, base
   const vName = (k: string) => vendors.find((v) => v.key === k)?.label ?? k;
 
   const term = q.trim().toLowerCase();
-  const ex = useMemo(() => data.expenses.filter((e) => (!vendor || (e.vkey || "—") === vendor) && (!cat || e.category === cat) && (!mode || e.mode === mode) && (!receipt || e.receipt)
-    && (!term || `${e.vendor} ${e.category} ${e.notes ?? ""} ${e.job ?? ""} ${e.customer ?? ""} ${e.ref ?? ""}`.toLowerCase().includes(term))), [data.expenses, vendor, cat, mode, receipt, term]);
-  const inc = useMemo(() => (vendor || cat || receipt ? [] : data.income.filter((i) => (!mode || i.mode === mode)
-    && (!term || `${i.who} ${i.what} ${i.ref ?? ""}`.toLowerCase().includes(term)))), [data.income, vendor, cat, mode, receipt, term]);
+  const ex = useMemo(() => data.expenses.filter((e) => (!vendor || (e.vkey || "—") === vendor) && (!cat || e.category === cat) && (!mode || e.mode === mode) && (!receipt || e.receipt) && (!cust || e.cid === cust)
+    && (!term || `${e.vendor} ${e.category} ${e.notes ?? ""} ${e.job ?? ""} ${e.customer ?? ""} ${e.ref ?? ""}`.toLowerCase().includes(term))), [data.expenses, vendor, cat, mode, receipt, term, cust]);
+  const inc = useMemo(() => (vendor || cat || receipt ? [] : data.income.filter((i) => (!mode || i.mode === mode) && (!cust || i.cid === cust)
+    && (!term || `${i.who} ${i.what} ${i.ref ?? ""}`.toLowerCase().includes(term)))), [data.income, vendor, cat, mode, receipt, term, cust]);
   const sum = (xs: { amount: number }[]) => xs.reduce((a, x) => a + x.amount, 0);
   const totalEx = sum(ex), totalIn = sum(inc), taxEx = ex.reduce((a, e) => a + e.tax, 0);
-  const filtered = Boolean(vendor || cat || mode || receipt || term);
+  const filtered = Boolean(vendor || cat || mode || receipt || term || cust);
+  // Paso 11.9 · Por cliente: cuánto pagó, cuánto se gastó con él y la ganancia (todos los módulos)
+  const custNames = useMemo(() => {
+    const m = new Map<string, string>();
+    data.expenses.forEach((e) => { if (e.cid && e.customer) m.set(e.cid, e.customer); });
+    data.income.forEach((i) => { if (i.cid && i.who) m.set(i.cid, i.who); });
+    return m;
+  }, [data]);
+  const custRows = useMemo(() => {
+    const m = new Map<string, { k: string; name: string; inc: number; ex: number; nIn: number; nEx: number }>();
+    const row = (cid: string | null) => { const k = cid ?? "—"; const v = m.get(k) ?? { k, name: cid ? custNames.get(cid) || "—" : t("noCustomer"), inc: 0, ex: 0, nIn: 0, nEx: 0 }; m.set(k, v); return v; };
+    inc.forEach((i) => { const v = row(i.cid); v.inc += i.amount; v.nIn++; });
+    ex.forEach((e) => { const v = row(e.cid); v.ex += e.amount; v.nEx++; });
+    return Array.from(m.values()).map((v) => ({ ...v, profit: v.inc - v.ex, margin: v.inc > 0 ? Math.round(((v.inc - v.ex) / v.inc) * 100) : null }))
+      .sort((a, b) => (a.k === "—" ? 1 : b.k === "—" ? -1 : b.inc - a.inc || b.ex - a.ex));
+  }, [inc, ex, custNames, t]);
   const byCat = useMemo(() => {
     const m = new Map<string, { n: number; total: number }>();
     ex.forEach((e) => { const v = m.get(e.category) ?? { n: 0, total: 0 }; v.n++; v.total += e.amount; m.set(e.category, v); });
@@ -88,7 +104,7 @@ export default function AccountantView({ data, period, company, preparedBy, base
     if (d?.signedUrl) window.open(d.signedUrl, "_blank", "noopener");
   }
 
-  const filterText = [vendor && `${t("vendor")}: ${vName(vendor)}`, cat && `${t("category")}: ${fx.cat(cat)}`, mode && `${t("payMode")}: ${fx.pay(mode)}`, receipt && t("onlyReceipt"), term && `"${q.trim()}"`].filter(Boolean).join(" · ");
+  const filterText = [vendor && `${t("vendor")}: ${vName(vendor)}`, cat && `${t("category")}: ${fx.cat(cat)}`, mode && `${t("payMode")}: ${fx.pay(mode)}`, receipt && t("onlyReceipt"), cust && `${t("customer")}: ${custNames.get(cust) ?? ""}`, term && `"${q.trim()}"`].filter(Boolean).join(" · ");
 
   // Paso 10.5j: PDF horizontal, letra de 9 pt, todas las columnas que pide el contador, sin cuadros y sin verde
   function printPdf() {
@@ -116,6 +132,11 @@ export default function AccountantView({ data, period, company, preparedBy, base
         { type: "heading", text: t("byVendor") },
         { type: "table", columns: [{ label: t("vendor"), width: 6 }, { label: t("count"), width: 1.4, align: "right" }, { label: t("receipts"), width: 1.6, align: "right" }, { label: t("amount"), width: 2, align: "right" }, { label: "%", width: 1, align: "right" }],
           rows: vendorRows.map((v) => ({ cells: [vName(v.k), String(v.n), String(v.receipts), fx.money(v.total), totalEx ? `${Math.round((v.total / totalEx) * 100)}%` : ""] })) },
+        ...(custRows.length ? [
+          { type: "heading" as const, text: t("byCustomer") },
+          { type: "table" as const, columns: [{ label: t("customer"), width: 6 }, { label: t("colCollected"), width: 2, align: "right" as const }, { label: t("colCosts"), width: 2, align: "right" as const }, { label: t("colProfit"), width: 2, align: "right" as const }, { label: "%", width: 1, align: "right" as const }],
+            rows: custRows.map((c) => ({ cells: [c.name, fx.money(c.inc), fx.money(c.ex), fx.money(c.profit), c.margin === null ? "" : `${c.margin}%`] })) },
+        ] : []),
         { type: "heading", text: t("expensesH", { n: ex.length }), mark: EXP },
         // anchos en puntos aproximados (hoja horizontal de 736 pt): que quepa todo en una línea a 9 pt
         { type: "table", columns: [{ label: t("date"), width: 56 }, { label: t("receiptTimeS"), width: 44 }, { label: t("entered"), width: 66 }, { label: t("merchant"), width: 82 },
@@ -157,6 +178,9 @@ export default function AccountantView({ data, period, company, preparedBy, base
       { name: t("tab.vendors"), title: t("byVendor"), subtitle: sub,
         cols: [{ label: t("vendor"), width: 30 }, { label: t("count"), width: 10, kind: "number" }, { label: t("receipts"), width: 10, kind: "number" }, { label: t("amount"), width: 14, kind: "money" }],
         rows: vendorRows.map((v) => [vName(v.k), v.n, v.receipts, v.total]), total: [t("total"), ex.length, ex.filter((e) => e.receipt).length, totalEx] },
+      { name: t("tab.customers"), title: t("byCustomer"), subtitle: sub,
+        cols: [{ label: t("customer"), width: 30 }, { label: t("colCollected"), width: 14, kind: "money" }, { label: t("colCosts"), width: 14, kind: "money" }, { label: t("colProfit"), width: 14, kind: "money" }],
+        rows: custRows.map((c) => [c.name, c.inc, c.ex, c.profit]), total: [t("total"), totalIn, totalEx, totalIn - totalEx] },
     ];
     const a = document.createElement("a");
     a.href = URL.createObjectURL(makeXlsx(sheets, accent));
@@ -202,7 +226,7 @@ export default function AccountantView({ data, period, company, preparedBy, base
   const nReceipts = ex.filter((e) => e.receipt).length;
 
   const card = "rounded-2xl border border-[#e6e9ed] bg-white";
-  const tabs: Tab[] = ["summary", "expenses", "income", "vendors", "categories"];
+  const tabs: Tab[] = ["summary", "expenses", "income", "customers", "vendors", "categories"];
   const ExpTable = ({ rows }: { rows: AccExpense[] }) => rows.length === 0 ? <p className="px-5 py-10 text-center text-[14px] text-slate-500">{t("noExpenses")}</p> : (
     <>
       <div className="hidden overflow-x-auto md:block">
@@ -289,11 +313,13 @@ export default function AccountantView({ data, period, company, preparedBy, base
         </div>
         <div className="min-w-[190px] flex-1 sm:max-w-[240px]"><SearchSelect value={vendor} onChange={setVendor} ariaLabel={t("vendor")} placeholder={t("allVendors")}
           options={[{ value: "", label: t("allVendors") }, ...vendors.map((v) => ({ value: v.key, label: v.label, hint: String(v.n), search: v.names.join(" ") }))]} /></div>
+        <div className="min-w-[190px] flex-1 sm:max-w-[240px]"><SearchSelect value={cust} onChange={setCust} ariaLabel={t("customer")} placeholder={t("allCustomers")}
+          options={[{ value: "", label: t("allCustomers") }, ...Array.from(custNames.entries()).sort((a, b) => a[1].localeCompare(b[1])).map(([k, n]) => ({ value: k, label: n }))]} /></div>
         <div className="min-w-[170px] sm:w-[200px]"><SelectMenu value={cat} onChange={setCat} ariaLabel={t("category")} options={[{ value: "", label: t("allCategories") }, ...cats.map((c) => ({ value: c, label: fx.cat(c) }))]} /></div>
         <div className="min-w-[150px] sm:w-[170px]"><SelectMenu value={mode} onChange={setMode} ariaLabel={t("payMode")} options={[{ value: "", label: t("allModes") }, ...modes.map((m) => ({ value: m, label: fx.pay(m) }))]} /></div>
         <button type="button" onClick={() => setReceipt(!receipt)} aria-pressed={receipt} className={`whitespace-nowrap rounded-[10px] border px-3 py-2 text-[13px] font-bold ${receipt ? "border-[#14a39a] bg-[#f3fbf8] text-[#0f766e]" : "border-[#dfe4e8] text-slate-600"}`}>{t("onlyReceipt")}</button>
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("search")} aria-label={t("search")} className="h-10 min-w-[150px] flex-1 rounded-[10px] border border-[#dfe4e8] px-3 text-[14px] outline-none focus:border-[#0f766e]" />
-        {filtered && <button type="button" onClick={() => { setVendor(""); setCat(""); setMode(""); setReceipt(false); setQ(""); }} className="whitespace-nowrap text-[13px] font-bold text-red-600">{t("clear")}</button>}
+        {filtered && <button type="button" onClick={() => { setVendor(""); setCat(""); setMode(""); setReceipt(false); setQ(""); setCust(""); }} className="whitespace-nowrap text-[13px] font-bold text-red-600">{t("clear")}</button>}
       </section>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -328,6 +354,30 @@ export default function AccountantView({ data, period, company, preparedBy, base
       )}
       {tab === "expenses" && <section className={`${card} overflow-hidden`}><ExpTable rows={ex} /></section>}
       {tab === "income" && <section className={`${card} overflow-hidden`}><IncTable rows={inc} /></section>}
+      {tab === "customers" && (
+        <section className={`${card} overflow-hidden`}>
+          {custRows.length === 0 ? <p className="px-4 py-10 text-center text-[14px] text-slate-500">{t("noIncome")}</p> : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[620px] border-collapse text-[13.5px]">
+                <thead><tr className="bg-[#f8fafb] text-left text-[11.5px] font-bold uppercase tracking-wide text-slate-500">
+                  <th className="px-4 py-2.5">{t("customer")}</th><th className="px-4 py-2.5 text-right">{t("colCollected")}</th><th className="px-4 py-2.5 text-right">{t("colCosts")}</th><th className="px-4 py-2.5 text-right">{t("colProfit")}</th>
+                </tr></thead>
+                <tbody>
+                  {custRows.map((c) => (
+                    <tr key={c.k} onClick={() => { if (c.k !== "—") { setCust(c.k); setTab("income"); } }} className={`border-t border-[#f1f3f5] ${c.k === "—" ? "text-slate-500" : "cursor-pointer hover:bg-[#f7faf9]"}`}>
+                      <td className="px-4 py-2.5"><b className={c.k === "—" ? "font-semibold italic" : ""}>{c.name}</b><span className="block text-[12px] text-slate-500">{t("custCounts", { i: c.nIn, e: c.nEx })}</span></td>
+                      <td className="px-4 py-2.5 text-right font-semibold tabular-nums text-[#047857]">{fx.money(c.inc)}</td>
+                      <td className="px-4 py-2.5 text-right font-semibold tabular-nums text-[#be123c]">{c.ex ? `-${fx.money(c.ex)}` : fx.money(0)}</td>
+                      <td className="px-4 py-2.5 text-right"><b className={`tabular-nums ${c.profit >= 0 ? "text-[#047857]" : "text-[#be123c]"}`}>{fx.money(c.profit)}</b>{c.margin !== null && <span className="ml-1.5 text-[11.5px] font-bold text-slate-500">{c.margin}%</span>}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <p className="border-t border-[#f1f3f5] px-4 py-2.5 text-[12px] text-slate-500">{t("custHint")}</p>
+        </section>
+      )}
       {tab === "vendors" && (
         <section className={`${card} overflow-hidden`}>
           {vendorRows.length === 0 ? <p className="px-4 py-10 text-center text-[14px] text-slate-500">{t("noExpenses")}</p> : vendorRows.map((v) => (
