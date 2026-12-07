@@ -29,8 +29,13 @@ export default async function PaymentsSettingsPage({ searchParams }: { searchPar
     .eq("company_id", current.id).gte("created_at", new Date(Date.now() - 30 * 864e5).toISOString()).limit(500);
   const ok = (recent ?? []).filter((r) => r.status === "succeeded" || r.status === "partially_refunded");
   const month = { count: ok.length, total: ok.reduce((s, r) => s + Number(r.amount) - Number(r.refunded), 0) };
+  // Paso 10.6c: ¿ya pidió ayuda para conectar (sin atender, últimos 7 días)?
+  const hdb = admin();
+  const { data: help } = hdb && acct?.status !== "active"
+    ? await hdb.from("stripe_help_requests").select("created_at").eq("company_id", current.id).is("handled_at", null).gte("created_at", new Date(Date.now() - 7 * 864e5).toISOString()).order("created_at", { ascending: false }).limit(1)
+    : { data: null };
   return (
-    <OnlinePayments role={current.role} account={(acct as PayAccount | null) ?? null} feePct={feePercent()} test={!stripeLive()} month={month}
+    <OnlinePayments helpAt={(help?.[0]?.created_at as string | undefined) ?? null} role={current.role} account={(acct as PayAccount | null) ?? null} feePct={feePercent()} test={!stripeLive()} month={month}
       back={Boolean(searchParams?.back)} failed={Boolean(searchParams?.error)} />
   );
 }

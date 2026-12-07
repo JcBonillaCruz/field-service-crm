@@ -29,12 +29,14 @@ export default async function AdminOnline() {
   const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
   const yearStart = new Date(now.getFullYear(), 0, 1).toISOString();
 
-  const [{ data: accts }, { data: pays }, { data: autos }, { data: cos }] = await Promise.all([
+  const [{ data: accts }, { data: pays }, { data: autos }, { data: cos }, { data: asks }] = await Promise.all([
     db.from("stripe_accounts").select("company_id, status, charges_enabled, payouts_enabled, due_count, live, updated_at"),
     db.from("stripe_payments").select("company_id, amount, fee, app_fee, refunded, status, created_at").in("status", ["succeeded", "partially_refunded", "refunded"]).order("created_at", { ascending: false }).limit(5000),
     db.from("company_billing").select("company_id, sub_plan, sub_status, card_brand, card_last4, cancel_at_period_end, next_charge_at, last_charge_error, auto_renew, stripe_subscription_id").not("stripe_subscription_id", "is", null),
     db.from("companies").select("id, name"),
+    db.from("stripe_help_requests").select("company_id").is("handled_at", null),
   ]);
+  const asked = new Set(((asks ?? []) as { company_id: string }[]).map((r) => r.company_id));
   const name = new Map(((cos ?? []) as { id: string; name: string }[]).map((c) => [c.id, c.name]));
   const A = (accts ?? []) as Acct[];
   const P = (pays ?? []) as Pay[];
@@ -100,7 +102,7 @@ export default async function AdminOnline() {
       {(() => {
         // Paso 10.6: empresas que aún no cobran con tarjeta → ayudar a conectar desde su ficha
         const byId = new Map(A.map((a) => [a.company_id, a]));
-        const todo = ((cos ?? []) as { id: string; name: string }[]).filter((c) => !byId.get(c.id)?.charges_enabled).sort((x, y) => x.name.localeCompare(y.name));
+        const todo = ((cos ?? []) as { id: string; name: string }[]).filter((c) => !byId.get(c.id)?.charges_enabled).sort((x, y) => Number(asked.has(y.id)) - Number(asked.has(x.id)) || x.name.localeCompare(y.name));
         if (!todo.length) return null;
         return (
           <Card title={t("todoTitle", { n: todo.length })} icon="alert" className="mt-4">
@@ -110,6 +112,7 @@ export default async function AdminOnline() {
                 return (
                   <li key={c.id} className="flex flex-wrap items-center gap-3 px-5 py-2.5">
                     <span className="min-w-0 flex-1 truncate text-[13.5px] font-semibold">{c.name}</span>
+                    {asked.has(c.id) && pill("red", t("helpPill"))}
                     {!a ? pill("slate", t("notStarted")) : a.due_count > 0 ? pill("amber", t("dueN", { n: a.due_count })) : pill("slate", t("review"))}
                     <Link href={`/admin/companies/${c.id}#stripe`} prefetch={false} className="rounded-lg bg-[#e2f3ef] px-2.5 py-1.5 text-[12px] font-semibold text-[#0f766e] hover:bg-[#cfece5]">{t("help")}</Link>
                   </li>

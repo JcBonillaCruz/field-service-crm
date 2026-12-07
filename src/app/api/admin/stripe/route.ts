@@ -20,8 +20,8 @@ export async function POST(req: NextRequest) {
   const b = (await req.json().catch(() => ({}))) as Record<string, unknown>;
   const id = String(b.id || "");
   if (!/^[0-9a-f-]{36}$/i.test(id)) return NextResponse.json({ error: "Bad company" }, { status: 400 });
-  if (!stripeReady()) return NextResponse.json({ error: "Stripe isn't set up on this server." }, { status: 501 });
-  if (env !== "prod") return NextResponse.json({ error: "beta" }, { status: 409 });
+  if (b.action !== "handled" && !stripeReady()) return NextResponse.json({ error: "Stripe isn't set up on this server." }, { status: 501 });
+  if (b.action !== "handled" && env !== "prod") return NextResponse.json({ error: "beta" }, { status: 409 });
   const now = new Date().toISOString();
 
   if (b.action === "invite") {
@@ -35,6 +35,11 @@ export async function POST(req: NextRequest) {
   }
   if (b.action === "revoke") {
     const { error } = await db.from("stripe_invites").update({ revoked_at: now }).eq("company_id", id).is("revoked_at", null);
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ ok: true });
+  }
+  if (b.action === "handled") {
+    const { error } = await db.from("stripe_help_requests").update({ handled_at: now, handled_by: email }).eq("company_id", id).is("handled_at", null);
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
     return NextResponse.json({ ok: true });
   }

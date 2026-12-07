@@ -10,7 +10,7 @@ import RemindLinks from "@/components/admin/RemindLinks";
 import { AccessActions, AccountActions, ContactActions, PromoActions } from "@/components/admin/CompanyActions";
 import { Card } from "@/components/admin/ui";
 import AdminIcon from "@/components/admin/AdminIcon";
-import StripeHelp, { StripeHelpAcct, StripeHelpInvite } from "@/components/admin/StripeHelp";
+import StripeHelp, { StripeHelpAcct, StripeHelpAsk, StripeHelpInvite } from "@/components/admin/StripeHelp";
 import { stripeReady } from "@/lib/stripe";
 import { StripeInvite, inviteMessage, inviteOk } from "@/lib/stripe-connect";
 import { headers } from "next/headers";
@@ -41,9 +41,10 @@ export default async function AdminCompanyPage({ params }: { params: { id: strin
   const { data: devs } = people.length ? await db.from("trusted_devices").select("user_id, label, last_used_at").in("user_id", people.map((u) => u.user_id)).is("revoked_at", null) : { data: [] };
   const devices = (devs ?? []) as D[];
   // Paso 10.6: cuenta de Stripe de la empresa y su enlace de registro vigente (si el SQL aún no corre, no se muestra)
-  const [{ data: sa }, { data: invs, error: invErr }] = await Promise.all([
+  const [{ data: sa }, { data: invs, error: invErr }, { data: asks }] = await Promise.all([
     db.from("stripe_accounts").select("status, charges_enabled, payouts_enabled, due_count, due_items, updated_at, live").eq("company_id", params.id).maybeSingle(),
     db.from("stripe_invites").select("*").eq("company_id", params.id).order("created_at", { ascending: false }).limit(1),
+    db.from("stripe_help_requests").select("name, phone, best_time, note, created_at").eq("company_id", params.id).is("handled_at", null).order("created_at", { ascending: false }).limit(1),
   ]);
   const stripeAcct: StripeHelpAcct = sa ? { ...(sa as Omit<NonNullable<StripeHelpAcct>, "due_items">), due_items: Array.isArray((sa as { due_items?: unknown }).due_items) ? ((sa as { due_items: string[] }).due_items) : [] } : null;
   const lastInv = ((invs ?? []) as StripeInvite[])[0];
@@ -141,7 +142,7 @@ export default async function AdminCompanyPage({ params }: { params: { id: strin
             return (
               <div id="stripe" className="scroll-mt-20">
                 <Card title={t("stripeTitle")} icon="card">
-                  <div className="p-5"><StripeHelp id={c.id} acct={stripeAcct} invite={inv} phone={c.phone} email={c.owner_email} ownerLang={c.owner_language === "en" ? "en" : "es"}
+                  <div className="p-5"><StripeHelp ask={((asks ?? []) as { name: string | null; phone: string | null; best_time: string | null; note: string | null; created_at: string }[]).map((r): StripeHelpAsk => ({ ago: ago(r.created_at, locale), phone: r.phone, best: r.best_time || "any", note: r.note, name: r.name }))[0] ?? null} id={c.id} acct={stripeAcct} invite={inv} phone={c.phone} email={c.owner_email} ownerLang={c.owner_language === "en" ? "en" : "es"}
                     blocked={!stripeReady() ? "none" : env !== "prod" ? "beta" : null} /></div>
                 </Card>
               </div>

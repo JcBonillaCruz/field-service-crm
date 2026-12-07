@@ -11429,7 +11429,31 @@
     "g9": "Clima e impuestos",
     "g9d": "En \"Climate\" toca \"No thanks\" (es una donación que se descuenta de tus ventas). En \"Tax\" toca \"Not right now\": BrightPro ya calcula el sales tax en tus facturas.",
     "g10": "Revisa y envía",
-    "g10d": "Si algún apartado dice \"Incomplete\", toca \"Edit\" y llena lo que falte. Luego \"Agree and submit\". Regresas solo a BrightPro: \"En revisión\" cambia a \"Activo\" en cuanto Stripe aprueba."
+    "g10d": "Si algún apartado dice \"Incomplete\", toca \"Edit\" y llena lo que falte. Luego \"Agree and submit\". Regresas solo a BrightPro: \"En revisión\" cambia a \"Activo\" en cuanto Stripe aprueba.",
+    "hButton": "¿Quieres que te ayudemos a conectar?",
+    "hTitle": "Ayuda para conectar Stripe",
+    "hSub": "Alguien de BrightPro te llama y te guía paso a paso.",
+    "hPhone": "Tu teléfono",
+    "hBest": "Mejor hora para llamarte",
+    "hT": {
+      "morning": "Mañana",
+      "afternoon": "Tarde",
+      "evening": "Noche",
+      "any": "Cualquiera"
+    },
+    "hNote": "¿Algo que debamos saber? (opcional)",
+    "hNotePh": "Ej.: No tengo EIN, solo mi seguro social",
+    "hSafe": "Para la llamada ten a la mano los datos de tu banco y tu SSN o ITIN. Tú mismo los escribes en la página segura de Stripe; nunca te los pediremos por teléfono ni por mensaje.",
+    "hCancel": "Cancelar",
+    "hSend": "Pedir ayuda",
+    "hSending": "Enviando…",
+    "hClose": "Cerrar",
+    "hDoneTitle": "¡Recibimos tu solicitud!",
+    "hDoneText": "En breve nos ponemos en contacto contigo para ayudarte a conectar tu cuenta. Ten tu teléfono a la mano.",
+    "hOk": "Entendido",
+    "hSentNote": "Pediste ayuda el {d}. En breve te contactamos.",
+    "hPhoneErr": "Escribe un teléfono donde podamos llamarte.",
+    "hRate": "Ya enviaste varias solicitudes hoy. Te contactamos pronto."
   },
   "collections": {
     "title": "Cobros",
@@ -12099,7 +12123,8 @@
     "billingFee": "Stripe le cobra a BrightPro 2.9% + 30¢ por cada pago de plan, más 0.7% por el cobro automático.",
     "todoTitle": "Aún no cobran con tarjeta ({n})",
     "notStarted": "Sin empezar",
-    "help": "Ayudar a conectar"
+    "help": "Ayudar a conectar",
+    "helpPill": "Pidió ayuda"
   },
   "billingPage": {
     "title": "Facturación",
@@ -12412,6 +12437,18 @@
     "error": "Algo falló. Intenta de nuevo.",
     "notSetUp": "Stripe no está configurado en este servidor.",
     "onlyHere": "Estás viendo la base de Beta. Para ayudar a una compañía de Beta, abre beta.brightproapp.com/admin.",
-    "mailSubject": "Activa los pagos con tarjeta en BrightPro"
+    "mailSubject": "Activa los pagos con tarjeta en BrightPro",
+    "helpAsked": "Pidió ayuda {d}",
+    "helpBest": "Mejor hora: {t}",
+    "handled": "Marcar como atendido",
+    "okHandled": "Marcado como atendido",
+    "helpPill": "Pidió ayuda",
+    "bt": {
+      "morning": "mañana",
+      "afternoon": "tarde",
+      "evening": "noche",
+      "any": "cualquier hora"
+    },
+    "call": "Llamar"
   }
 }

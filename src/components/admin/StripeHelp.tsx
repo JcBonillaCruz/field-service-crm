@@ -11,13 +11,14 @@ import AdminIcon from "@/components/admin/AdminIcon";
 // Estado de su cuenta, lo que pide Stripe, y el enlace de registro para mandarlo o abrirlo juntos.
 // =====================================================================
 export type StripeHelpAcct = { status: string; charges_enabled: boolean; payouts_enabled: boolean; due_count: number; due_items: string[]; updated_at: string; live: boolean } | null;
+export type StripeHelpAsk = { ago: string; phone: string | null; best: string; note: string | null; name: string | null } | null;
 export type StripeHelpInvite = { url: string; lang: "es" | "en"; expires: string; until: string; opened: number; lastOpened: string | null; message: string } | null;
 
 const ghost = "flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 py-2 text-[13.5px] font-semibold text-[#0b1f3a] transition-all hover:-translate-y-px hover:border-[#14a39a] hover:text-[#0f766e] disabled:opacity-50";
 const primary = "flex items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#0f766e] px-4 py-2.5 text-[14px] font-semibold text-white transition-colors hover:bg-[#0c5f59] disabled:opacity-50";
 
-export default function StripeHelp({ id, acct, invite, phone, email, ownerLang, blocked }: {
-  id: string; acct: StripeHelpAcct; invite: StripeHelpInvite; phone: string | null; email: string | null; ownerLang: "es" | "en"; blocked: "none" | "beta" | null;
+export default function StripeHelp({ id, acct, invite, phone: ownerPhone, email, ownerLang, blocked, ask = null }: {
+  id: string; acct: StripeHelpAcct; invite: StripeHelpInvite; phone: string | null; email: string | null; ownerLang: "es" | "en"; blocked: "none" | "beta" | null; ask?: StripeHelpAsk;
 }) {
   const t = useTranslations("adminStripe");
   const router = useRouter();
@@ -32,7 +33,7 @@ export default function StripeHelp({ id, acct, invite, phone, email, ownerLang, 
     const j = r ? await r.json().catch(() => ({})) : {};
     setBusy(null);
     if (r?.ok) {
-      setMsg({ ok: true, text: t(action === "invite" ? "okInvite" : action === "revoke" ? "okRevoke" : "okSync") });
+      setMsg({ ok: true, text: t(action === "invite" ? "okInvite" : action === "revoke" ? "okRevoke" : action === "handled" ? "okHandled" : "okSync") });
       router.refresh();
     } else setMsg({ ok: false, text: j.error === "beta" ? t("onlyHere") : j.error || t("error") });
   }
@@ -44,8 +45,22 @@ export default function StripeHelp({ id, acct, invite, phone, email, ownerLang, 
   const state = !acct ? "none" : acct.charges_enabled ? "ready" : acct.due_count > 0 ? "missing" : "review";
   const pill = { none: "bg-[#eef1f5] text-[#475569]", missing: "bg-amber-50 text-amber-700", review: "bg-[#eaf1fb] text-[#2b5c9e]", ready: "bg-[#e2f3ef] text-[#0f766e]" }[state];
 
+  // Teléfono para mandar el enlace: el de la solicitud de ayuda si lo dejó, si no el de la compañía
+  const phone = ask?.phone || ownerPhone;
+  const askBox = ask && (
+    <div className="mb-4 rounded-xl border border-[#f3c9ad] bg-[#fff6f0] px-4 py-3">
+      <p className="flex items-center gap-2 text-[13.5px] font-semibold text-[#b4531d]"><AdminIcon name="bell" size={15} />{t("helpAsked", { d: ask.ago })}</p>
+      <p className="mt-1 text-[13px] text-[#5b4636]">{[ask.name, ask.phone, t("helpBest", { t: t(`bt.${ask.best}`) })].filter(Boolean).join(" · ")}</p>
+      {ask.note && <p className="mt-1.5 rounded-lg bg-white/70 px-2.5 py-1.5 text-[13px] text-[#5b4636]">{ask.note}</p>}
+      <div className="mt-2.5 flex flex-wrap gap-1.5">
+        {ask.phone && <a href={`tel:+${phoneDigits(ask.phone)}`} className={ghost}><AdminIcon name="message" size={15} />{t("call")}</a>}
+        <button type="button" onClick={() => act("handled")} disabled={busy !== null} className={ghost}><AdminIcon name="check" size={15} />{t("handled")}</button>
+      </div>
+    </div>
+  );
+
   if (blocked) {
-    return <p className="text-[13.5px] text-slate-500">{t(blocked === "none" ? "notSetUp" : "onlyHere")}</p>;
+    return <div>{askBox}<p className="text-[13.5px] text-slate-500">{t(blocked === "none" ? "notSetUp" : "onlyHere")}</p></div>;
   }
 
   const d = phone ? phoneDigits(phone) : "";
@@ -54,6 +69,7 @@ export default function StripeHelp({ id, acct, invite, phone, email, ownerLang, 
 
   return (
     <div>
+      {askBox}
       <div className="flex flex-wrap items-center gap-2">
         <span className={`inline-block rounded-full px-2.5 py-0.5 text-[12.5px] font-semibold ${pill}`}>{t(`st.${state}`)}</span>
         {acct && !acct.live && <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[11.5px] font-semibold text-amber-700">{t("test")}</span>}

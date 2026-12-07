@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { askConfirm } from "@/lib/confirm";
 import type { Role } from "@/lib/types";
 import { CARD_PCT_MAX, cardPriceCopy } from "@/lib/card-price";
+import FloatModal, { FloatClose } from "@/components/ui/FloatModal";
 
 // =====================================================================
 // Paso 10.1 · Ajustes → Pagos en línea
@@ -79,8 +80,80 @@ function Guide({ t, open: start }: { t: ReturnType<typeof useTranslations>; open
   );
 }
 
-export default function OnlinePayments({ role, account, feePct, test, month, back, failed }: {
-  role: Role | null; account: PayAccount | null; feePct: number; test: boolean; month: { count: number; total: number }; back: boolean; failed: boolean;
+// Paso 10.6c · "Pedir ayuda para conectar": el equipo de BrightPro llama y lo guía (o lo hace junto con él).
+function HelpRequest({ t, sentAt }: { t: ReturnType<typeof useTranslations>; sentAt: string | null }) {
+  const [open, setOpen] = useState(false);
+  const [phone, setPhone] = useState("");
+  const [best, setBest] = useState("any");
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const [done, setDone] = useState<string | null>(sentAt);
+  async function send() {
+    setBusy(true); setErr("");
+    const r = await fetch("/api/stripe/help", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ phone, best_time: best, note }) }).catch(() => null);
+    const j = r ? await r.json().catch(() => ({})) : {};
+    setBusy(false);
+    if (!r?.ok) { setErr(j.error === "phone" ? t("hPhoneErr") : j.error === "rate" ? t("hRate") : t("errSave")); return; }
+    setDone(String(j.at || new Date().toISOString()));
+  }
+  const when = done ? new Date(done).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "";
+  return (
+    <>
+      {done && !open ? (
+        <p className="mt-3 flex items-start gap-2 rounded-xl border border-[#cfe9e2] bg-[#f3fbf8] px-3.5 py-2.5 text-[13px] text-[#0f5f58]">
+          <svg viewBox="0 0 24 24" className="mt-0.5 h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>
+          {t("hSentNote", { d: when })}
+        </p>
+      ) : (
+        <button type="button" onClick={() => setOpen(true)} className="mt-3 inline-flex items-center gap-2 text-[13.5px] font-semibold text-[#0f766e] hover:underline">
+          <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z" /></svg>
+          {t("hButton")}
+        </button>
+      )}
+      <FloatModal open={open} onClose={() => setOpen(false)} label={t("hTitle")}>
+        <div className="flex items-start justify-between gap-3 px-5 pt-5">
+          <div><h3 className="text-[16px] font-semibold text-[#0b1f3a]">{done ? t("hDoneTitle") : t("hTitle")}</h3>{!done && <p className="mt-1 text-[13px] text-slate-500">{t("hSub")}</p>}</div>
+          <FloatClose onClick={() => setOpen(false)} label={t("hClose")} />
+        </div>
+        {done ? (
+          <div className="px-5 pb-5 pt-3">
+            <p className="text-[14px] leading-relaxed text-slate-600">{t("hDoneText")}</p>
+            <div className="mt-4 flex justify-end"><button type="button" onClick={() => setOpen(false)} className="h-10 rounded-lg bg-[#0f766e] px-5 text-[14px] font-semibold text-white">{t("hOk")}</button></div>
+          </div>
+        ) : (
+          <div className="space-y-3 overflow-y-auto px-5 pb-5 pt-3">
+            <label className="block text-[13px] font-medium text-slate-600">{t("hPhone")}
+              <input type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="(469) 000-0000"
+                className="mt-1 h-11 w-full rounded-lg border border-slate-200 px-3 text-[15px] outline-none focus:border-[#14a39a]" />
+            </label>
+            <div className="text-[13px] font-medium text-slate-600">{t("hBest")}
+              <div className="mt-1.5 grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+                {(["morning", "afternoon", "evening", "any"] as const).map((k) => (
+                  <button key={k} type="button" onClick={() => setBest(k)} className={`flex h-10 items-center justify-center gap-1.5 rounded-lg border text-[13px] font-semibold ${best === k ? "border-[#14a39a] bg-[#f3fbf8] text-[#0f766e]" : "border-slate-200 text-slate-600"}`}>
+                    <span className={`h-3.5 w-3.5 rounded-full border-2 ${best === k ? "border-[#0f766e] bg-[#0f766e] shadow-[inset_0_0_0_2px_#fff]" : "border-slate-300"}`} />{t(`hT.${k}`)}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <label className="block text-[13px] font-medium text-slate-600">{t("hNote")}
+              <textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder={t("hNotePh")} className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-[14px] outline-none focus:border-[#14a39a]" />
+            </label>
+            <p className="rounded-lg bg-[#f1f6fb] px-3 py-2 text-[12.5px] text-slate-600">{t("hSafe")}</p>
+            {err && <p role="alert" className="text-[13px] text-red-600">{err}</p>}
+            <div className="flex justify-end gap-2 pt-1">
+              <button type="button" onClick={() => setOpen(false)} className="h-10 rounded-lg border border-slate-200 px-4 text-[14px] font-semibold text-slate-600">{t("hCancel")}</button>
+              <button type="button" onClick={send} disabled={busy} className="h-10 rounded-lg bg-[#0f766e] px-5 text-[14px] font-semibold text-white disabled:opacity-60">{busy ? t("hSending") : t("hSend")}</button>
+            </div>
+          </div>
+        )}
+      </FloatModal>
+    </>
+  );
+}
+
+export default function OnlinePayments({ role, account, feePct, test, month, back, failed, helpAt = null }: {
+  role: Role | null; account: PayAccount | null; feePct: number; test: boolean; month: { count: number; total: number }; back: boolean; failed: boolean; helpAt?: string | null;
 }) {
   const t = useTranslations("onlinePay");
   const router = useRouter();
@@ -151,6 +224,7 @@ export default function OnlinePayments({ role, account, feePct, test, month, bac
                 {busy === "connect" ? t("opening") : t("connect")}
               </button>
             ) : <p className="text-[13px] text-slate-500">{t("ownerOnly")}</p>}
+            <HelpRequest t={t} sentAt={helpAt} />
             <p className="mt-3 text-[12.5px] text-slate-500">{t("howConnect")}</p>
             <Guide t={t} open />
           </div>
@@ -164,6 +238,7 @@ export default function OnlinePayments({ role, account, feePct, test, month, bac
               <button type="button" onClick={refresh} disabled={busy === "refresh"} className={`${btn} border border-slate-200 bg-white text-[#0f766e] hover:border-[#0f766e]`}>{busy === "refresh" ? t("checking") : t("check")}</button>
             </div>
             {back && <p className="mt-2 text-[12.5px] text-slate-500">{t("backNote")}</p>}
+            <HelpRequest t={t} sentAt={helpAt} />
             <Guide t={t} open={false} />
           </div>
         )}

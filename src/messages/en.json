@@ -11434,7 +11434,31 @@
     "g9": "Climate and tax",
     "g9d": "For \"Climate\" tap \"No thanks\" (it's a donation taken from your sales). For \"Tax\" tap \"Not right now\": BrightPro already calculates sales tax on your invoices.",
     "g10": "Review and submit",
-    "g10d": "If a section says \"Incomplete\", tap \"Edit\" and fill in what's missing. Then \"Agree and submit\". You're brought back to BrightPro: \"Under review\" changes to \"Active\" once Stripe approves."
+    "g10d": "If a section says \"Incomplete\", tap \"Edit\" and fill in what's missing. Then \"Agree and submit\". You're brought back to BrightPro: \"Under review\" changes to \"Active\" once Stripe approves.",
+    "hButton": "Want us to help you connect?",
+    "hTitle": "Get help connecting Stripe",
+    "hSub": "Someone from BrightPro will call you and walk you through it, step by step.",
+    "hPhone": "Your phone",
+    "hBest": "Best time to call",
+    "hT": {
+      "morning": "Morning",
+      "afternoon": "Afternoon",
+      "evening": "Evening",
+      "any": "Any time"
+    },
+    "hNote": "Anything we should know? (optional)",
+    "hNotePh": "E.g. I don't have an EIN, I only have my SSN",
+    "hSafe": "Have your bank details and SSN or ITIN ready for the call. You'll type them on Stripe's secure page yourself; we never ask for them by phone or text.",
+    "hCancel": "Cancel",
+    "hSend": "Request help",
+    "hSending": "Sending…",
+    "hClose": "Close",
+    "hDoneTitle": "Request received!",
+    "hDoneText": "We'll get in touch with you shortly to help you connect your account. Keep your phone handy.",
+    "hOk": "Got it",
+    "hSentNote": "You asked for help on {d}. We'll contact you shortly.",
+    "hPhoneErr": "Type a phone number where we can reach you.",
+    "hRate": "You already sent a few requests today. We'll contact you soon."
   },
   "collections": {
     "title": "Payments received",
@@ -12104,7 +12128,8 @@
     "billingFee": "Stripe charges BrightPro 2.9% + 30¢ per plan payment plus 0.7% for automatic billing.",
     "todoTitle": "Not taking cards yet ({n})",
     "notStarted": "Not started",
-    "help": "Help connect"
+    "help": "Help connect",
+    "helpPill": "Asked for help"
   },
   "billingPage": {
     "title": "Billing",
@@ -12417,6 +12442,18 @@
     "error": "Something went wrong. Try again.",
     "notSetUp": "Stripe isn't set up on this server.",
     "onlyHere": "You're viewing the Beta database. To help with a Beta company, open beta.brightproapp.com/admin.",
-    "mailSubject": "Turn on card payments in BrightPro"
+    "mailSubject": "Turn on card payments in BrightPro",
+    "helpAsked": "Asked for help {d}",
+    "helpBest": "Best time: {t}",
+    "handled": "Mark as handled",
+    "okHandled": "Marked as handled",
+    "helpPill": "Asked for help",
+    "bt": {
+      "morning": "morning",
+      "afternoon": "afternoon",
+      "evening": "evening",
+      "any": "any time"
+    },
+    "call": "Call"
   }
 }
