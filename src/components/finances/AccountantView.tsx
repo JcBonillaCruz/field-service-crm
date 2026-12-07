@@ -32,7 +32,7 @@ export default function AccountantView({ data, period, company, preparedBy, base
   const [from, setFrom] = useState(period.from);
   const [to, setTo] = useState(period.to);
   const fx = useFinTx();
-  const [tab, setTab] = useState<Tab>("summary");
+  const [tab, setTab] = useState<Tab>("expenses"); // Paso 11.9e: abre en Gastos; el resumen va arriba
   const [vendor, setVendor] = useState("");
   const [cat, setCat] = useState("");
   const [mode, setMode] = useState("");
@@ -226,7 +226,7 @@ export default function AccountantView({ data, period, company, preparedBy, base
   const nReceipts = ex.filter((e) => e.receipt).length;
 
   const card = "rounded-2xl border border-[#e6e9ed] bg-white";
-  const tabs: Tab[] = ["summary", "expenses", "income", "customers", "vendors", "categories"];
+  const tabs: Tab[] = ["expenses", "income", "customers", "vendors", "categories"];
   const ExpTable = ({ rows }: { rows: AccExpense[] }) => rows.length === 0 ? <p className="px-5 py-10 text-center text-[14px] text-slate-500">{t("noExpenses")}</p> : (
     <>
       <div className="hidden overflow-x-auto md:block">
@@ -241,7 +241,7 @@ export default function AccountantView({ data, period, company, preparedBy, base
               <td className="px-4 py-2.5">{fx.cat(e.category)}{(e.job || e.customer) && <span className="block text-[12px] text-slate-500">{[e.job, e.customer].filter(Boolean).join(" · ")}</span>}</td>
               <td className="whitespace-nowrap px-4 py-2.5">{e.mode ? fx.pay(e.mode) : "—"}{e.card && <span className="block text-[12px] text-slate-500">•••• {e.card}</span>}</td>
               <td className="px-4 py-2.5 text-right text-slate-500">{e.tax ? fx.money(e.tax) : ""}</td>
-              <td className="px-4 py-2.5 text-right font-bold">{fx.money(e.amount)}</td>
+              <td className="px-4 py-2.5 text-right font-bold text-[#be123c]">{fx.money(e.amount)}</td>
               <td className="px-4 py-2.5 text-right">{e.receipt ? <button type="button" onClick={() => openReceipt(e.receipt!)} className="whitespace-nowrap rounded-lg border border-[#dfe4e8] px-2.5 py-1 text-[12.5px] font-bold text-[#0f766e] hover:border-[#14a39a]">{t("see")}</button> : <span className="text-slate-400">—</span>}</td>
             </tr>))}</tbody>
         </table>
@@ -252,7 +252,7 @@ export default function AccountantView({ data, period, company, preparedBy, base
             <span className="block text-[12px] text-slate-500">{fx.fmtD(e.date)}{e.rtime ? ` · ${rt(e.rtime)}` : ""} · {fx.cat(e.category)}</span>
             <span className="block text-[11.5px] text-slate-400">{enteredTxt(e)}</span>
             {(e.job || e.customer) && <span className="block truncate text-[12px] text-slate-500">{[e.job, e.customer].filter(Boolean).join(" · ")}</span>}</span>
-          <span className="text-right"><b className="block text-[14px]">{fx.money(e.amount)}</b>{e.receipt && <button type="button" onClick={() => openReceipt(e.receipt!)} className="text-[12.5px] font-bold text-[#0f766e]">{t("receipt")}</button>}</span>
+          <span className="text-right"><b className="block text-[14px] text-[#be123c]">{fx.money(e.amount)}</b>{e.receipt && <button type="button" onClick={() => openReceipt(e.receipt!)} className="text-[12.5px] font-bold text-[#0f766e]">{t("receipt")}</button>}</span>
         </li>))}</ul>
       <div className="flex justify-between border-t border-[#e6e9ed] px-4 py-3 text-[14px]"><b>{t("countExpenses", { n: rows.length, r: rows.filter((e) => e.receipt).length })}</b><b>{fx.money(sum(rows))}</b></div>
     </>
@@ -263,14 +263,14 @@ export default function AccountantView({ data, period, company, preparedBy, base
         <li key={i.id} className="flex items-center gap-3 px-4 py-3 text-[13.5px]">
           <span className="w-[92px] shrink-0 text-slate-500">{fx.fmtD(i.date)}</span>
           <span className="min-w-0 flex-1"><b className="block truncate">{i.who || "—"}</b><span className="text-[12px] text-slate-500">{i.kind === "payment" ? `${t("invoice")} ${i.what}` : fx.cat(i.what)}{i.mode ? ` · ${fx.pay(i.mode)}` : ""}{i.ref ? ` · ${i.ref}` : ""}</span></span>
-          {i.doc ? <Link prefetch={false} href={`/dashboard/invoices/${i.doc}`} className="font-bold text-[#0f766e] hover:underline">{fx.money(i.amount)}</Link> : <b>{fx.money(i.amount)}</b>}
+          {i.doc ? <Link prefetch={false} href={`/dashboard/invoices/${i.doc}`} className="font-bold text-[#0b1f3a] hover:underline">{fx.money(i.amount)}</Link> : <b className="text-[#0b1f3a]">{fx.money(i.amount)}</b>}
         </li>))}</ul>
-      <div className="flex justify-between border-t border-[#e6e9ed] px-4 py-3 text-[14px]"><b>{t("countIncome", { n: rows.length })}</b><b className="text-[#0f766e]">{fx.money(sum(rows))}</b></div>
+      <div className="flex justify-between border-t border-[#e6e9ed] px-4 py-3 text-[14px]"><b>{t("countIncome", { n: rows.length })}</b><b className="text-[#0b1f3a]">{fx.money(sum(rows))}</b></div>
     </>
   );
 
   return (
-    <div className="mx-auto max-w-[1200px] space-y-4 px-4 py-5 sm:px-6 lg:py-7">
+    <div className="space-y-4 px-4 py-5 sm:px-6 lg:px-7 lg:py-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div><h1 className="text-[21px] font-extrabold text-[#0b1f3a]">{t("title")}</h1><p className="mt-1 max-w-[62ch] text-[14px] text-slate-500">{t("sub")}</p></div>
         <div className="flex flex-wrap gap-2">
@@ -279,7 +279,7 @@ export default function AccountantView({ data, period, company, preparedBy, base
             {zip ? t("zipBusy", { n: zip.n, total: zip.total }) : t("zip", { n: nReceipts })}
           </button>
           <button type="button" onClick={excel} className="whitespace-nowrap rounded-xl border border-[#dfe4e8] bg-white px-4 py-2.5 text-[14px] font-bold text-[#0b1f3a] hover:border-[#14a39a]">{t("excel")}</button>
-          <button type="button" onClick={printPdf} className="whitespace-nowrap rounded-xl bg-[#0f766e] px-4 py-2.5 text-[14px] font-bold text-white hover:bg-[#0c5f59]">{t("print")}</button>
+          <button type="button" onClick={printPdf} className="whitespace-nowrap rounded-xl bg-[#0f766e] px-4 py-2.5 text-[14px] font-bold text-white hover:bg-[#0c5f59]">{t("viewPdf")}</button>
         </div>
       </div>
 
@@ -322,36 +322,53 @@ export default function AccountantView({ data, period, company, preparedBy, base
         {filtered && <button type="button" onClick={() => { setVendor(""); setCat(""); setMode(""); setReceipt(false); setQ(""); setCust(""); }} className="whitespace-nowrap text-[13px] font-bold text-red-600">{t("clear")}</button>}
       </section>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {[[t("kIn"), fx.money(totalIn), t("nPays", { n: inc.length }), "text-[#0b1f3a]"], [t("kOut"), fx.money(totalEx), t("nExp", { n: ex.length, r: ex.filter((e) => e.receipt).length }), "text-[#be123c]"],
-          [t("kNet"), fx.money(totalIn - totalEx), totalIn > 0 ? t("margin", { n: Math.round(((totalIn - totalEx) / totalIn) * 100) }) : "—", (totalIn - totalEx < 0 ? "text-[#be123c]" : "text-[#047857]")], [t("kTax"), fx.money(taxEx), t("taxHint"), "text-[#0b1f3a]"]].map(([l, v, h, c]) => (
-          <section key={l} className={`${card} px-4 py-3.5`}><p className="text-[12.5px] font-semibold text-slate-500">{l}</p><p className={`mt-1 text-[19px] font-extrabold ${c}`}>{v}</p><p className="mt-0.5 truncate text-[12px] text-slate-500">{h}</p></section>
-        ))}
+      {/* Paso 11.9e · Resumen arriba: a la izquierda categorías y proveedores (con gráficas), a la derecha los 4 totales en columna */}
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_300px]">
+        <section className={`${card} p-4 lg:p-5`}>
+          <div className="flex items-center justify-between"><h2 className="text-[13px] font-bold uppercase tracking-wide text-slate-500">{t("byCategory")}</h2><button type="button" onClick={() => setTab("categories")} className="text-[12.5px] font-bold text-[#0f766e] hover:underline">{t("seeAll")}</button></div>
+          {byCat.length === 0 ? <p className="py-8 text-center text-[14px] text-slate-500">{t("noExpenses")}</p> : (
+            <div className="mt-3 flex items-center gap-4">
+              <CatDonut rows={byCat.slice(0, 6).map((c) => c.total)} total={totalEx} n={byCat.length} label={t("categoriesN", { n: byCat.length })} />
+              <ul className="min-w-0 flex-1 space-y-1.5 text-[13px]">
+                {byCat.slice(0, 6).map((c, i) => (
+                  <li key={c.k}><button type="button" onClick={() => { setCat(c.k); setTab("expenses"); }} className="flex w-full items-center gap-2 text-left hover:text-[#0f766e]">
+                    <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: DONUT[i % DONUT.length] }} />
+                    <span className="min-w-0 flex-1 truncate text-slate-600">{fx.cat(c.k)}</span>
+                    <span className="shrink-0 text-slate-400">{totalEx ? Math.round((c.total / totalEx) * 100) : 0}%</span>
+                    <b className="shrink-0 tabular-nums text-[#be123c]">{fx.money(c.total)}</b></button></li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </section>
+        <section className={`${card} p-4 lg:p-5`}>
+          <div className="flex items-center justify-between"><h2 className="text-[13px] font-bold uppercase tracking-wide text-slate-500">{t("byVendor")}</h2><button type="button" onClick={() => setTab("vendors")} className="text-[12.5px] font-bold text-[#0f766e] hover:underline">{t("seeAll")}</button></div>
+          {vendorRows.length === 0 ? <p className="py-8 text-center text-[14px] text-slate-500">{t("noExpenses")}</p> : (
+            <ul className="mt-3 space-y-2.5">
+              {vendorRows.slice(0, 6).map((v) => (
+                <li key={v.k}><button type="button" onClick={() => { setVendor(v.k); setTab("expenses"); }} className="block w-full text-left">
+                  <span className="flex items-center justify-between gap-2 text-[13px]"><span className="min-w-0 truncate font-semibold text-[#0b1f3a]">{vName(v.k)}</span><b className="shrink-0 tabular-nums text-[#be123c]">{fx.money(v.total)}</b></span>
+                  <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-slate-100"><span className="block h-full rounded-full bg-[#e11d48]/70" style={{ width: `${Math.max(3, (v.total / (vendorRows[0]?.total || 1)) * 100)}%` }} /></span>
+                  <span className="mt-0.5 block text-[11.5px] text-slate-500">{t("nExp", { n: v.n, r: v.receipts })}</span>
+                </button></li>
+              ))}
+            </ul>
+          )}
+        </section>
+        <div className="grid grid-cols-2 gap-3 xl:grid-cols-1">
+          {[[t("kIn"), fx.money(totalIn), t("nPays", { n: inc.length }), "text-[#0b1f3a]", "income"], [t("kOut"), fx.money(totalEx), t("nExp", { n: ex.length, r: ex.filter((e) => e.receipt).length }), "text-[#be123c]", "expenses"],
+            [t("kNet"), fx.money(totalIn - totalEx), totalIn > 0 ? t("margin", { n: Math.round(((totalIn - totalEx) / totalIn) * 100) }) : "—", (totalIn - totalEx < 0 ? "text-[#be123c]" : "text-[#047857]"), "customers"], [t("kTax"), fx.money(taxEx), t("taxHint"), "text-[#0b1f3a]", "expenses"]].map(([l, v, h, c, go]) => (
+            <button type="button" key={l} onClick={() => setTab(go as Tab)} className={`${card} px-4 py-3 text-left transition-all hover:-translate-y-0.5 hover:border-[#b9e3da] hover:shadow-[0_10px_24px_rgba(15,40,60,0.07)]`}>
+              <p className="text-[12.5px] font-semibold text-slate-500">{l}</p><p className={`mt-0.5 text-[19px] font-extrabold tabular-nums ${c}`}>{v}</p><p className="mt-0.5 truncate text-[12px] text-slate-500">{h}</p>
+            </button>
+          ))}
+        </div>
       </div>
 
       <nav className="flex gap-1 overflow-x-auto border-b border-[#e6e9ed] [scrollbar-width:none]" aria-label={t("title")}>
         {tabs.map((k) => <button key={k} type="button" onClick={() => setTab(k)} className={`whitespace-nowrap border-b-[3px] px-3.5 py-2.5 text-[14px] ${tab === k ? "border-[#0f766e] font-extrabold text-[#0f766e]" : "border-transparent font-semibold text-slate-500"}`}>{t(`tab.${k}`)}</button>)}
       </nav>
 
-      {tab === "summary" && (
-        <div className="grid gap-4 lg:grid-cols-2">
-          <section className={`${card} overflow-hidden`}>
-            <h2 className="px-4 py-3.5 text-[15px] font-extrabold">{t("byCategory")}</h2>
-            {byCat.length === 0 ? <p className="border-t border-[#f1f3f5] px-4 py-8 text-center text-[14px] text-slate-500">{t("noExpenses")}</p> : byCat.map((c) => (
-              <button type="button" key={c.k} onClick={() => { setCat(c.k); setTab("expenses"); }} className="flex w-full items-center gap-3 border-t border-[#f1f3f5] px-4 py-2.5 text-left text-[13.5px] hover:bg-[#f7faf9]">
-                <span className="min-w-0 flex-1"><b>{fx.cat(c.k)}</b> <span className="text-slate-500">· {c.n}</span></span><b>{fx.money(c.total)}</b>
-              </button>))}
-          </section>
-          <section className={`${card} overflow-hidden`}>
-            <h2 className="px-4 py-3.5 text-[15px] font-extrabold">{t("byVendor")}</h2>
-            {vendorRows.slice(0, 12).map((v) => (
-              <button type="button" key={v.k} onClick={() => { setVendor(v.k); setTab("expenses"); }} className={`flex w-full items-center gap-3 border-t border-[#f1f3f5] px-4 py-2.5 text-left text-[13.5px] hover:bg-[#f7faf9] ${vendor === v.k ? "bg-[#f3fbf8]" : ""}`}>
-                <span className="min-w-0 flex-1"><b>{vName(v.k)}</b> <span className="text-slate-500">· {t("nExp", { n: v.n, r: v.receipts })}</span></span><b>{fx.money(v.total)}</b>
-              </button>))}
-            <p className="border-t border-[#f1f3f5] px-4 py-2.5 text-[12px] text-slate-500">{t("vendorHint")}</p>
-          </section>
-        </div>
-      )}
       {tab === "expenses" && <section className={`${card} overflow-hidden`}><ExpTable rows={ex} /></section>}
       {tab === "income" && <section className={`${card} overflow-hidden`}><IncTable rows={inc} /></section>}
       {tab === "customers" && (
@@ -438,5 +455,20 @@ function MonthPicker({ value, title, base, n }: { value: string; title: string; 
         )}
       </PopoverPanel>
     </Popover>
+  );
+}
+
+// Paso 11.9e · Círculo de categorías del resumen
+const DONUT = ["#e11d48", "#ea580c", "#d97706", "#7c3aed", "#2563eb", "#64748b"];
+function CatDonut({ rows, total, n, label }: { rows: number[]; total: number; n: number; label: string }) {
+  const r = 38, c = 2 * Math.PI * r;
+  let acc = 0;
+  return (
+    <svg viewBox="0 0 100 100" className="h-[110px] w-[110px] shrink-0" aria-hidden="true">
+      <circle cx="50" cy="50" r={r} fill="none" stroke="#eef2f4" strokeWidth="12" />
+      {total > 0 && rows.map((v, i) => { const len = (v / total) * c; const el = <circle key={i} cx="50" cy="50" r={r} fill="none" stroke={DONUT[i % DONUT.length]} strokeWidth="12" strokeDasharray={`${len} ${c - len}`} strokeDashoffset={-acc} transform="rotate(-90 50 50)" />; acc += len; return el; })}
+      <text x="50" y="52" textAnchor="middle" fontSize="18" fontWeight="700" fill="#0b1f3a">{n}</text>
+      <text x="50" y="65" textAnchor="middle" fontSize="8" fill="#64748b">{label}</text>
+    </svg>
   );
 }

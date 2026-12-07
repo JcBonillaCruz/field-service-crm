@@ -12450,7 +12450,10 @@
     "colProfit": "Ganancia",
     "noCustomer": "Sin cliente",
     "custCounts": "{i, plural, one {# cobro} other {# cobros}} · {e, plural, one {# gasto} other {# gastos}}",
-    "custHint": "Lo que pagó cada cliente, lo que gastaste con él (gastos ligados al cliente o a uno de sus trabajos) y lo que te quedó. Toca un cliente para ver sus cobros."
+    "custHint": "Lo que pagó cada cliente, lo que gastaste con él (gastos ligados al cliente o a uno de sus trabajos) y lo que te quedó. Toca un cliente para ver sus cobros.",
+    "viewPdf": "Ver PDF",
+    "seeAll": "Ver todo",
+    "categoriesN": "{n, plural, one {categoría} other {categorías}}"
   },
   "adminLogin": {
     "badge": "Panel de BrightPro",
@@ -12539,5 +12542,16 @@
     "blockedTitle": "Las notificaciones están bloqueadas en este teléfono",
     "blockedSteps": "Mantén presionado el ícono de Admin Beta → Información de la app → Notificaciones → Permitir. Luego vuelve aquí y toca otra vez la campana.",
     "blockedOk": "Entendido"
+  },
+  "pdfViewer": {
+    "view": "Ver PDF",
+    "download": "Descargar PDF",
+    "print": "Imprimir",
+    "close": "Cerrar",
+    "creating": "Creando el PDF…",
+    "error": "No se pudo crear el PDF. Intenta de nuevo.",
+    "ready": "Tu PDF está listo",
+    "readyHint": "Ábrelo para verlo e imprimirlo desde tu teléfono, o compártelo por mensaje, WhatsApp o correo.",
+    "share": "Compartir"
   }
 }

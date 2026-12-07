@@ -12455,7 +12455,10 @@
     "colProfit": "Profit",
     "noCustomer": "No customer",
     "custCounts": "{i, plural, one {# payment} other {# payments}} · {e, plural, one {# expense} other {# expenses}}",
-    "custHint": "What each customer paid, what you spent on them (expenses linked to the customer or one of their jobs) and what you kept. Tap a customer to see their payments."
+    "custHint": "What each customer paid, what you spent on them (expenses linked to the customer or one of their jobs) and what you kept. Tap a customer to see their payments.",
+    "viewPdf": "View PDF",
+    "seeAll": "See all",
+    "categoriesN": "{n, plural, one {category} other {categories}}"
   },
   "adminLogin": {
     "badge": "BrightPro panel",
@@ -12544,5 +12547,16 @@
     "blockedTitle": "Notifications are blocked on this phone",
     "blockedSteps": "Press and hold the Admin Beta icon → App info → Notifications → Allow. Then come back and tap the bell again.",
     "blockedOk": "Got it"
+  },
+  "pdfViewer": {
+    "view": "View PDF",
+    "download": "Download PDF",
+    "print": "Print",
+    "close": "Close",
+    "creating": "Creating the PDF…",
+    "error": "The PDF couldn't be created. Try again.",
+    "ready": "Your PDF is ready",
+    "readyHint": "Open it to see it and print it from your phone, or share it by text, WhatsApp or email.",
+    "share": "Share"
   }
 }

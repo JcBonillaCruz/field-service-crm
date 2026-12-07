@@ -279,6 +279,8 @@ export default function ExpensesWorkspace({ kind = "expense", companyId, actor, 
     router.refresh(); flash(t("deleted"));
   }
   const amt = (v: number) => `${cfg.sign}${money(v)}`;
+  // Paso 11.9e: solo los montos llevan color — lo que entra en azul marino, lo que sale en rojo
+  const amtColor = kind === "expense" ? "text-[#be123c]" : "text-[#0b1f3a]";
   const shownTotal = useCountUp(total, 1000); // el número grande sube hasta el total
   const [people, setPeople] = useState<PayerOption[]>(customers);
 
@@ -414,7 +416,7 @@ export default function ExpensesWorkspace({ kind = "expense", companyId, actor, 
                       {/* Encabezado de fecha (normal, no pegajoso: así nunca tapa los montos) */}
                       <div className="flex items-center justify-between border-y border-slate-100 bg-slate-50 px-4 py-2 text-[12px] font-semibold uppercase tracking-wide text-slate-500 first:border-t-0">
                         <span>{fmtD(day)}</span>
-                        <span className="tabular-nums text-[#0b1f3a]">{amt(items.reduce((a, r) => a + Number(r.amount), 0))}</span>
+                        <span className={`tabular-nums ${amtColor}`}>{amt(items.reduce((a, r) => a + Number(r.amount), 0))}</span>
                       </div>
                       <ul className="divide-y divide-slate-100">
                         {items.map((r) => (
@@ -425,7 +427,7 @@ export default function ExpensesWorkspace({ kind = "expense", companyId, actor, 
                                 <span className="block truncate text-[15px] font-medium text-[#0b1f3a]">{fx.cat(r.category)}</span>
                                 <span className="flex min-w-0 items-center gap-1.5 text-[13px] text-slate-500">
                                   {kind === "expense" && r.cost_type && r.cost_type !== "other" && (
-                                    <span className="shrink-0 rounded-md px-1.5 py-px text-[10.5px] font-bold uppercase tracking-wide" style={{ background: costTypeOf(r.cost_type).soft, color: costTypeOf(r.cost_type).color }}>{fx.costShort(r.cost_type)}</span>
+                                    <span className="shrink-0 rounded-md bg-slate-100 px-1.5 py-px text-[10.5px] font-bold uppercase tracking-wide text-slate-500">{fx.costShort(r.cost_type)}</span>
                                   )}
                                   {kind === "expense" && r.scanned_at && (
                                     <span title={t("scannedTip")} className="flex h-4 w-4 shrink-0 items-center justify-center rounded text-[#0f766e]">
@@ -433,12 +435,12 @@ export default function ExpensesWorkspace({ kind = "expense", companyId, actor, 
                                     </span>
                                   )}
                                   {kind === "expense" && r.customer_id && nameOf.get(r.customer_id) && !filterCustomer && (
-                                    <span className="max-w-[45%] shrink-0 truncate rounded-md bg-[#e9f7f4] px-1.5 py-px text-[11.5px] font-semibold text-[#0f766e]">{nameOf.get(r.customer_id)}</span>
+                                    <span className="max-w-[45%] shrink-0 truncate rounded-md bg-slate-100 px-1.5 py-px text-[11.5px] font-semibold text-slate-600">{nameOf.get(r.customer_id)}</span>
                                   )}
                                   <span className="truncate">{[r.party, r.payment_mode ? `${fx.pay(r.payment_mode)}${r.card_last4 ? ` ••${r.card_last4}` : ""}` : r.card_last4 ? `••${r.card_last4}` : null, r.notes].filter(Boolean).join(" · ") || "—"}</span>
                                 </span>
                               </span>
-                              <span className="shrink-0 pl-2 font-semibold tabular-nums text-[#0b1f3a]">{amt(r.amount)}</span>
+                              <span className={`shrink-0 pl-2 font-semibold tabular-nums ${amtColor}`}>{amt(r.amount)}</span>
                             </button>
                             {/* Borrar directo (papelera roja con la tapa que se levanta) */}
                             {r.readonly ? <span className="mx-2 flex h-9 w-9 shrink-0 items-center justify-center text-slate-300" title={t("fromInvoice")}>›</span> : (
