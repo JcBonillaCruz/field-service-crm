@@ -42,7 +42,7 @@ export default async function BillingSubscription() {
   return (
     <>
       <div>
-        <h1 className="text-[21px] font-extrabold text-[#0b1f3a]">{t("nav.subscription")}</h1>
+        <h1 className="text-[18px] font-bold text-[#0b1f3a]">{t("nav.subscription")}</h1>
         <p className="mt-1 text-[14px] text-[#5b6675]">{t("subSub")}</p>
       </div>
 
@@ -57,12 +57,12 @@ export default async function BillingSubscription() {
         <section className={card}>
           <div className="flex items-start justify-between gap-3">
             <div><p className={kicker}>{t("yourPlanK")}</p>
-              <h2 className="mt-1.5 text-[19px] font-extrabold text-[#0b1f3a]">{courtesy ? t("courtesyPlan") : plan ? `BrightPro · ${t(`p.${plan}`)}` : access.state === "trial" || access.state === "beta" ? t("trialPlan") : t("phonePlan")}</h2></div>
+              <h2 className="mt-1 text-[15.5px] font-semibold text-[#0b1f3a]">{courtesy ? t("courtesyPlan") : plan ? `BrightPro · ${t(`p.${plan}`)}` : access.state === "trial" || access.state === "beta" ? t("trialPlan") : t("phonePlan")}</h2></div>
             <span className={`whitespace-nowrap rounded-full px-2.5 py-1 text-[12px] font-bold ${failed ? "bg-red-50 text-red-700" : access.state === "expired" ? "bg-red-50 text-red-700" : "bg-[#e9f7f4] text-[#0f766e]"}`}>
               {failed ? t("st.failed") : courtesy ? t("st.courtesy") : t(`st.${access.state}`)}</span>
           </div>
           {courtesy ? <p className="mt-3 text-[14px] text-[#5b6675]">{t("courtesyText")}</p> : <>
-            {q && <p className="mt-3 text-[24px] font-extrabold text-[#0b1f3a]">{money(q.total)} <span className="text-[14px] font-semibold text-[#5b6675]">{t(`per.${q.plan}`)}</span></p>}
+            {q && <p className="mt-2.5 text-[19px] font-bold text-[#0b1f3a]">{money(q.total)} <span className="text-[13px] font-medium text-[#5b6675]">{t(`per.${q.plan}`)}</span></p>}
             <p className="mt-1 text-[13.5px] text-[#5b6675]">
               {auto ? (auto.cancelAtEnd ? t("wontRenew", { d: lastDay(row.access_until, locale) }) : t("autoRenews", { d: d(auto.next) }))
                 : access.until ? (access.state === "trial" || access.state === "beta" ? t("trialEnds", { d: lastDay(access.until, locale), n: access.daysLeft }) : t("paidThrough", { d: lastDay(access.until, locale) })) : ""}

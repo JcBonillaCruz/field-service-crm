@@ -12455,5 +12455,21 @@
       "any": "any time"
     },
     "call": "Call"
+  },
+  "adminAlerts": {
+    "title": "{c} asked for help connecting Stripe",
+    "more": "+{n} more waiting",
+    "open": "Open",
+    "call": "Call",
+    "close": "Close",
+    "now": "just now",
+    "min": "{n} min ago",
+    "hrs": "{n} h ago",
+    "days": "{n} d ago",
+    "pushOn": "Alerts on this phone are on. Tap to turn them off.",
+    "pushOff": "Turn on alerts on this phone",
+    "pushBlocked": "Notifications are blocked in this browser's settings",
+    "pushOnShort": "Alerts on",
+    "pushOffShort": "Turn on alerts"
   }
 }

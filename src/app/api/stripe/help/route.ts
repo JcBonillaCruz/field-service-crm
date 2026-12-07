@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
-import { admin } from "@/lib/push";
+import { admin, pushToAdmins } from "@/lib/push";
 import { originOf } from "@/lib/stripe";
 
 export const dynamic = "force-dynamic";
@@ -51,5 +51,6 @@ export async function POST(req: Request) {
         subject: `Ayuda con Stripe — ${current.name}`, html, text: `${current.name} pidió ayuda para conectar Stripe.\n${rows.map(([k, v]) => `${k}: ${v}`).join("\n")}${note ? `\nNota: ${note}` : ""}\n${link}` }),
     }).catch(() => null);
   }
+  await pushToAdmins({ title: `🔔 ${current.name} pidió ayuda con Stripe`, body: `${name} · ${phone} · ${TIMES[best]}`, url: `/admin/companies/${current.id}#stripe`, tag: `help-${row.id}` }).catch(() => 0);
   return NextResponse.json({ ok: true, at: row.created_at });
 }

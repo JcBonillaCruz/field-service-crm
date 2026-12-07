@@ -12450,5 +12450,21 @@
       "any": "cualquier hora"
     },
     "call": "Llamar"
+  },
+  "adminAlerts": {
+    "title": "{c} pidió ayuda para conectar Stripe",
+    "more": "+{n} más esperando",
+    "open": "Ver",
+    "call": "Llamar",
+    "close": "Cerrar",
+    "now": "ahora",
+    "min": "hace {n} min",
+    "hrs": "hace {n} h",
+    "days": "hace {n} d",
+    "pushOn": "Las alertas en este teléfono están activas. Toca para apagarlas.",
+    "pushOff": "Activa las alertas en este teléfono",
+    "pushBlocked": "Las notificaciones están bloqueadas en este navegador",
+    "pushOnShort": "Alertas activas",
+    "pushOffShort": "Activar alertas"
   }
 }

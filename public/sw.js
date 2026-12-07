@@ -1,4 +1,4 @@
-// BrightPro · alertas en el teléfono y la computadora (Web Push) · v2 (ícono "B" en la barra de estado)
+// BrightPro · alertas en el teléfono y la computadora (Web Push) · v3 (ícono "B" en la barra de estado; avisos del admin abren el admin)
 const OFFLINE = "bp-offline-v1";
 self.addEventListener("install", (e) => {
   self.skipWaiting();
@@ -38,7 +38,10 @@ self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const url = (event.notification.data && event.notification.data.url) || "/dashboard";
   event.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
-    for (const c of list) { if ("focus" in c) { c.navigate(url); return c.focus(); } }
+    // Paso 10.8: un aviso del admin abre la ventana del admin (y uno de la app, la de la app)
+    const adminUrl = url.startsWith("/admin");
+    const same = list.filter((c) => { try { return new URL(c.url).pathname.startsWith("/admin") === adminUrl; } catch (_) { return false; } });
+    for (const c of same) { if ("focus" in c) { c.navigate(url); return c.focus(); } }
     return self.clients.openWindow(url);
   }));
 });
