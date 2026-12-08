@@ -7855,6 +7855,8 @@
       "Propertymanagement": "Property management",
       "Realestate": "Real estate",
       "Remodeling": "Remodeling",
+      "Construction": "Construction",
+      "Cabinetmaking": "Cabinet making",
       "Residentialcleaning": "Residential cleaning",
       "Restaurant": "Restaurant",
       "Retailstore": "Retail store",
@@ -9704,12 +9706,14 @@
       "hvac": "HVAC",
       "cleaning": "Cleaning",
       "restoration": "Restoration",
+      "construction": "Construction",
       "general": "General"
     },
     "modHint": {
       "hvac": "Jobs, maintenance plans, equipment, van stock",
       "cleaning": "Recurring visits, room checklists, work teams",
       "restoration": "Water and mold jobs, drying logs, photos",
+      "construction": "Projects by stage, payments by stage, change orders",
       "general": "Base app for any service business"
     },
     "modStatus": {
@@ -9718,6 +9722,10 @@
       "planned": "Planned"
     },
     "newDemo": "New test company",
+    "newDemoBtn": "Create test company",
+    "newDemoSub": "Goes through the same steps as a customer who just signed up: name, industry, contact, details and logo.",
+    "demoWelcome": "What a new customer sees",
+    "demoTitle": "Set up the company",
     "demoNamePh": "Demo HVAC Dallas",
     "createDemo": "Create",
     "demoHint": "It's yours, free forever, and hidden from the companies list. Open it to see the app as a customer would.",

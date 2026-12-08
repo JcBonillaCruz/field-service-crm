@@ -7850,6 +7850,8 @@
       "Propertymanagement": "Administración de propiedades",
       "Realestate": "Bienes raíces",
       "Remodeling": "Remodelación",
+      "Construction": "Construcción",
+      "Cabinetmaking": "Fábrica de gabinetes",
       "Residentialcleaning": "Limpieza residencial",
       "Restaurant": "Restaurante",
       "Retailstore": "Tienda minorista",
@@ -9699,12 +9701,14 @@
       "hvac": "HVAC",
       "cleaning": "Limpieza",
       "restoration": "Restauración",
+      "construction": "Construcción",
       "general": "General"
     },
     "modHint": {
       "hvac": "Trabajos, planes de mantenimiento, equipos, inventario de van",
       "cleaning": "Visitas recurrentes, checklist por cuarto, equipos de trabajo",
       "restoration": "Agua y moho, bitácora de secado, fotos",
+      "construction": "Proyectos por etapas, pagos por etapa, órdenes de cambio",
       "general": "App base para cualquier negocio de servicio"
     },
     "modStatus": {
@@ -9713,6 +9717,10 @@
       "planned": "Planeado"
     },
     "newDemo": "Nueva empresa de prueba",
+    "newDemoBtn": "Crear empresa de prueba",
+    "newDemoSub": "Pasa por los mismos pasos que un cliente que se acaba de registrar: nombre, rubro, contacto, detalles y logo.",
+    "demoWelcome": "Así lo ve un cliente nuevo",
+    "demoTitle": "Configura la compañía",
     "demoNamePh": "Demo HVAC Dallas",
     "createDemo": "Crear",
     "demoHint": "Es tuya, gratis siempre, y no sale en la lista de empresas. Ábrela para ver la app como la vería un cliente.",

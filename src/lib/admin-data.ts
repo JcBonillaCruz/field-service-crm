@@ -32,6 +32,8 @@ export function moduleOf(industry: string | null) {
   if (/hvac|air|heat|cool/.test(i)) return "hvac";
   if (/clean|limpi|janitor|maid/.test(i)) return "cleaning";
   if (/restor|water|flood|mold/.test(i)) return "restoration";
+  // Módulo Construcción (C.1 en adelante): construcción, remodelación, pintura, gabinetes
+  if (/construct|remodel|paint|cabinet/.test(i)) return "construction";
   return "general";
 }
-export const MODULE_ICON: Record<string, string> = { hvac: "wind", cleaning: "sparkles", restoration: "droplets", general: "wrench" };
+export const MODULE_ICON: Record<string, string> = { hvac: "wind", cleaning: "sparkles", restoration: "droplets", construction: "building", general: "wrench" };

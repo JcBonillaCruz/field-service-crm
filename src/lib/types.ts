@@ -28,7 +28,7 @@ export const INDUSTRY_GROUPS: { group: string; items: string[] }[] = [
     group: "Home services",
     items: [
       "HVAC", "Plumbing", "Electrical", "Roofing", "General contractor", "Handyman",
-      "Painting", "Flooring", "Remodeling", "Garage doors", "Appliance repair",
+      "Painting", "Flooring", "Remodeling", "Construction", "Cabinet making", "Garage doors", "Appliance repair",
       "Locksmith", "Pool service", "Solar installation", "Security systems",
     ],
   },

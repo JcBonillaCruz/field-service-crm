@@ -77,7 +77,7 @@ export default function AdminCompanies({ rows, locale, prices, initialQ = "", in
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("search")} aria-label={t("search")} className="min-w-0 flex-1 bg-transparent text-[#0b1f3a] outline-none" />
           </label>
           <div className="w-44"><SelectMenu value={ind} onChange={setInd} ariaLabel={t("module")}
-            options={[{ value: "all", label: t("x.allIndustries") }, ...(["hvac", "cleaning", "restoration", "general"] as const).map((k) => ({ value: k, label: t(`mod.${k}`) }))]} /></div>
+            options={[{ value: "all", label: t("x.allIndustries") }, ...(["hvac", "cleaning", "restoration", "construction", "general"] as const).map((k) => ({ value: k, label: t(`mod.${k}`) }))]} /></div>
           <div className="w-48"><SelectMenu value={sort} onChange={setSort} ariaLabel={t("x.sortBy")}
             options={(["days", "recent", "newest", "name"] as const).map((k) => ({ value: k, label: t(`x.sort.${k}`) }))} /></div>
           <button type="button" onClick={exportCsv} className={`${btn} ml-auto`}><AdminIcon name="note" size={15} />{t("x.export")}</button>

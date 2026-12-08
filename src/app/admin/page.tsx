@@ -60,7 +60,7 @@ export default async function AdminHome() {
   const arcs = parts.filter((p) => p.n > 0).map((p) => { const len = (p.n / total) * 100; const a = { ...p, len, off }; off = (off - len + 100) % 100; return a; });
 
   // Industria
-  const inds = (["hvac", "cleaning", "restoration", "general"] as const).map((k, i) => ({ k, n: rows.filter((c) => moduleOf(c.industry) === k).length, c: ["#0f766e", "#14a39a", "#3b82c4", "#cbd2da"][i] }));
+  const inds = (["hvac", "cleaning", "restoration", "construction", "general"] as const).map((k, i) => ({ k, n: rows.filter((c) => moduleOf(c.industry) === k).length, c: ["#0f766e", "#14a39a", "#3b82c4", "#e8713a", "#cbd2da"][i] }));
 
   // Actividad en vivo: pagos, empresas nuevas y uso de la app
   type Ev = { at: string; who: string; what: string; tone: string };

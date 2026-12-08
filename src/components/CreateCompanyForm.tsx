@@ -17,7 +17,8 @@ function Label({ children, opt }: { children: React.ReactNode; opt?: boolean }) 
 }
 
 // Nueva compañía en 3 pasos (nombre · rubro y contacto · detalles y logo), con vista previa en vivo y celebración al final
-export default function CreateCompanyForm({ onDone, onCancel }: { onDone?: () => void; onCancel?: () => void }) {
+// demo: la crea el superusuario desde Zona de pruebas (mismos pasos que un cliente nuevo); se guarda por /api/admin/lab
+export default function CreateCompanyForm({ onDone, onCancel, demo, onDemoCreated }: { onDone?: () => void; onCancel?: () => void; demo?: boolean; onDemoCreated?: (id: string) => void }) {
   const t = useTranslations("company");
   const tc = useTranslations("common");
   const ind = useIndustry();
@@ -59,6 +60,17 @@ export default function CreateCompanyForm({ onDone, onCancel }: { onDone?: () =>
     if (f.phone && f.phone.replace(/\D/g, "").length !== 10) return setError(t("ePhone"));
     if (f.email && !/^\S+@\S+\.\S+$/.test(f.email)) return setError(t("eEmail"));
     setSaving(true); setError("");
+    if (demo) {
+      const logoData = logo ? await new Promise<string>((res) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = () => res(""); r.readAsDataURL(logo); }) : "";
+      const r = await fetch("/api/admin/lab", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "create", ...f, logo: logoData }) }).catch(() => null);
+      const j = r ? await r.json().catch(() => ({})) as { id?: string; error?: string } : {};
+      if (!r?.ok || !j.id) { setSaving(false); return setError(j.error || t("eCreate")); }
+      setCelebrate(true);
+      await new Promise((res) => setTimeout(res, 1400));
+      setSaving(false);
+      onDemoCreated?.(j.id);
+      return;
+    }
     const s = createClient();
     const { data, error } = await s.rpc("create_company", { p_name: f.name.trim(), p_industry: f.industry, p_phone: f.phone });
     if (error || !data) { setSaving(false); return setError(t("eCreate")); }
