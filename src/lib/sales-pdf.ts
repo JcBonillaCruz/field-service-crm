@@ -4,6 +4,7 @@ import { TPL_ICONS, tplOf } from "@/lib/pdf-templates";
 import { AddressSnap, PdfSettings, SalesDoc, SalesLine, addressLines, balanceOf, discountSummary, num2, pdfOf, taxRows } from "@/lib/sales";
 import { DocLang, docDate, docMeta, docTitle, docTx } from "@/lib/doc-lang";
 import { depositAmount } from "@/lib/templates";
+import { isSnap, progressView, remainingText } from "@/lib/progress-invoice";
 
 export type PdfInput = {
   doc: SalesDoc; lines: SalesLine[]; companyName: string; logoUrl: string | null;
@@ -304,6 +305,72 @@ export async function buildSalesPdf(inputRaw: PdfInput): Promise<Uint8Array> {
       text(r.v, cAmt, y - 10, { f: r.strong ? bold : font, color: acc ? white : r.red ? RED : r.strong ? INK : TEXT, align: "right" });
       y -= 24;
     });
+  }
+
+  // ---------- Paso C.3: "Project progress" de la factura de avance (misma plantilla, solo se agrega contenido) ----------
+  if (!isQuote && priced && isSnap(doc.progress)) {
+    const snap = doc.progress;
+    const v = progressView(snap, lang, Number(doc.total) || 0);
+    const GREEN = rgb(0.02, 0.59, 0.41), TEAL = rgb(0.06, 0.46, 0.43), GRAY = rgb(0.8, 0.84, 0.88), SOFT = rgb(0.48, 0.53, 0.6), MINT = rgb(0.914, 0.969, 0.957);
+    const check = (x: number, yy: number, sz: number) => {
+      page.drawLine({ start: { x: x + sz * 0.22, y: yy + sz * 0.5 }, end: { x: x + sz * 0.42, y: yy + sz * 0.28 }, thickness: 1.4, color: rgb(1, 1, 1) });
+      page.drawLine({ start: { x: x + sz * 0.42, y: yy + sz * 0.28 }, end: { x: x + sz * 0.8, y: yy + sz * 0.72 }, thickness: 1.4, color: rgb(1, 1, 1) });
+    };
+    ensure(60); y -= 22;
+    text(v.title, M, y, { f: bold, size: base - 1.5, color: MUTED }); y -= 16;
+    v.steps.forEach((g) => {
+      const need = 30 + g.stages.length * (base + 5);
+      ensure(Math.min(need, 200));
+      const cx = M + 9, top = y, startPage = page;
+      const col = g.state === "paid" ? GREEN : g.state === "now" ? TEAL : GRAY;
+      page.drawCircle({ x: cx, y: top - 4, size: 8, color: g.state === "wait" ? rgb(1, 1, 1) : col, borderColor: col, borderWidth: 1.5 });
+      if (g.state === "paid") check(cx - 6, top - 10, 12);
+      if (g.state === "now") text(String(g.n), cx, top - 7.5, { f: bold, size: base - 1, color: rgb(1, 1, 1), align: "center" });
+      const tx = M + 26, tc = g.state === "wait" ? SOFT : INK;
+      text(g.title, tx, top - 7, { f: bold, size: base, color: tc });
+      text(`$${num2(g.amount)}`, right, top - 7, { f: bold, size: base, color: tc, align: "right" });
+      let yy = top - 7 - base - 4;
+      text(g.status, tx, yy, { f: bold, size: base - 1, color: g.state === "paid" ? GREEN : g.state === "now" ? TEAL : SOFT }); yy -= base + 4;
+      g.stages.forEach((x) => {
+        if (yy < MV + 36) { // la etapa no cabe: hoja nueva
+          newPage(); yy = y - 6;
+        }
+        const bc = x.state === "done" ? GREEN : x.state === "run" ? rgb(0.08, 0.64, 0.6) : GRAY;
+        page.drawRectangle({ x: tx, y: yy - 2, width: 9, height: 9, color: x.state === "done" ? GREEN : x.state === "run" ? MINT : rgb(1, 1, 1), borderColor: bc, borderWidth: 1 });
+        if (x.state === "done") check(tx, yy - 2, 9);
+        const c2 = x.state === "wait" ? SOFT : INK;
+        text(x.label, tx + 14, yy, { f: bold, size: base - 1, color: c2 });
+        const lw = widthOf(x.label, bold, base - 1) + 3;
+        const nm = wrap(x.name, font, base - 1, right - tx - 14 - lw - 60)[0] ?? "";
+        text(nm, tx + 14 + lw, yy, { size: base - 1, color: c2 });
+        if (x.note) text(x.note, tx + 14 + lw + widthOf(nm, font, base - 1) + 5, yy, { size: base - 1, color: SOFT });
+        yy -= base + 5;
+      });
+      if (!g.last && page === startPage) page.drawLine({ start: { x: cx, y: top - 13 }, end: { x: cx, y: yy + 4 }, thickness: 1.5, color: g.state === "paid" ? GREEN : rgb(0.89, 0.91, 0.93) });
+      y = yy - 6;
+    });
+    // Resumen del contrato
+    const sum: [string, string, boolean][] = [[v.T.original, `$${num2(snap.contract)}`, false]];
+    if (snap.change_orders !== 0) { sum.push([v.T.co, `+$${num2(snap.change_orders)}`, false]); sum.push([v.T.revised, `$${num2(v.revised)}`, true]); }
+    sum.push([v.T.prev, `-$${num2(v.prev)}`, false], [v.T.thisLine, `-$${num2(Number(doc.total) || 0)}`, false], [v.T.after, `$${num2(v.after)}`, true]);
+    ensure(sum.length * (base + 9) + 30);
+    y -= 6;
+    const half = tp.receipt ? right : M + (right - M) / 2 - 12;
+    text(v.T.summary, M, y, { f: bold, size: base - 1.5, color: MUTED }); y -= 8;
+    const remY = y;
+    sum.forEach(([k, val, strong], i) => {
+      page.drawLine({ start: { x: M, y }, end: { x: half, y }, thickness: i === sum.length - 1 ? 0.9 : 0.5, color: i === sum.length - 1 ? INK : LINE });
+      y -= base + 4;
+      text(k, M, y, { f: strong ? bold : font, color: strong ? INK : TEXT });
+      text(val, half, y, { f: strong ? bold : font, color: strong ? INK : TEXT, align: "right" });
+      y -= 5;
+    });
+    const rem = remainingText(v, (n) => `$${num2(n)}`);
+    if (rem && !tp.receipt) {
+      let ry = remY - base - 4;
+      wrap(rem, font, base - 1, right - half - 24).forEach((l) => { text(l, half + 24, ry, { size: base - 1, color: TEXT }); ry -= base + 3; });
+    } else if (rem) { y -= 6; wrap(rem, font, base - 1, right - M).forEach((l) => { text(l, M, y, { size: base - 1, color: TEXT }); y -= base + 3; }); }
+    y -= 10;
   }
 
   // ---------- Notas, términos y firma ----------

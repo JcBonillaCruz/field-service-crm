@@ -16,6 +16,8 @@ import SelectMenu from "@/components/ui/SelectMenu";
 import MoneyInput from "@/components/ui/MoneyInput";
 import DatePicker from "@/components/ui/DatePicker";
 import { Toast } from "@/components/sales/SalesBits";
+import { invoiceStatus } from "@/lib/sales";
+import { invoiceArgs } from "@/lib/progress-invoice";
 import { Icon, NumInput, WhoPicker, btn, btnPri, card, fld, lbl } from "@/components/construction/TemplatesWorkspace";
 
 // =====================================================================
@@ -70,10 +72,12 @@ function StatusChoice({ value, onChange, label }: { value: StageStatus; onChange
 }
 
 type StageDraft = ProjectStage & { shift: boolean };
+// Paso C.3: factura de avance ligada a un pago
+export type ProjInvoice = { id: string; number: string; status: string; total: number; amount_paid: number; written_off: number; due_date: string | null; construction_payment_id: string | null };
 type InfoDraft = { name: string; address_id: string; start_date: string; contract_amount: number; est_cost: number; reference: string; notes: string; shift: boolean };
 
-export default function ProjectView({ project, addresses, canCost, canDelete, estCost }: {
-  project: Project; addresses: AddressOpt[]; canCost: boolean; canDelete: boolean; estCost: number | null;
+export default function ProjectView({ project, addresses, canCost, canDelete, estCost, invoices = [], actor = "" }: {
+  project: Project; addresses: AddressOpt[]; canCost: boolean; canDelete: boolean; estCost: number | null; invoices?: ProjInvoice[]; actor?: string;
 }) {
   const t = useTranslations("cproj");
   const tc = useTranslations("construction");
@@ -97,6 +101,20 @@ export default function ProjectView({ project, addresses, canCost, canDelete, es
   const profit = p.contract_amount - cost;
   const whoText = (w: Who) => tc(`who.${w}`);
   const stLabel = (s: StageStatus) => t(`st.${s}`);
+  const invOf = (payId: string, invId: string | null) => invoices.find((x) => x.id === invId) ?? invoices.find((x) => x.construction_payment_id === payId) ?? null;
+  const invLabel = (x: ProjInvoice) => { const st = invoiceStatus(x); return t("invLine", { n: x.number, st: t.has(`invSt.${st.key}`) ? t(`invSt.${st.key}`) : st.label }); };
+
+  // ---------- Paso C.3: factura de avance ----------
+  // Crea la factura (o, si ya existe en borrador, le pone al día el avance) y la abre
+  async function openInvoice(r: ReturnType<typeof moneySummary>["rows"][number]) {
+    const ex = invOf(r.id, r.invoice_id);
+    if (ex && ex.status !== "draft") { router.push(`/dashboard/invoices/${ex.id}`); return; }
+    setBusy(true);
+    const { data, error } = await createClient().rpc("construction_progress_invoice", { ...invoiceArgs(p, r), p_actor: actor });
+    setBusy(false);
+    if (error || !data) { setToast(t("invErr")); return; }
+    router.push(`/dashboard/invoices/${data as string}`);
+  }
 
   async function persist(patch: Partial<Project>, okText?: string) {
     setBusy(true);
@@ -439,6 +457,7 @@ export default function ProjectView({ project, addresses, canCost, canDelete, es
                   {r.state === "paid" ? t("paidOn", { d: shortDay(r.paid_at!.slice(0, 10)) }) : r.state === "ready" ? (r.stageIdx == null ? t("readySign") : t("readyStages", { r: range })) : t("missingN", { n: r.missing.length })}
                 </div>
                 <div className="text-[11.5px] text-[#5b6b80]">{t("released")}: {r.stageIdx == null ? tc("paySign") : tc("payAfter", { n: r.stageIdx + 1, name: p.stages[r.stageIdx]?.name ?? "" })}</div>
+                {(() => { const x = invOf(r.id, r.invoice_id); return x ? <div className="truncate text-[11.5px] font-semibold" style={{ color: r.state === "paid" ? "#047857" : "#0f766e" }}>{invLabel(x)}</div> : null; })()}
               </button>
             );
           })}
@@ -456,6 +475,23 @@ export default function ProjectView({ project, addresses, canCost, canDelete, es
                 <h3 className="text-[14px] font-bold text-[#0b1f3a]">{t("payN", { n: r.n })} · {money(r.amount)}</h3>
                 <span className="text-[12px] text-[#5b6b80]">{r.state === "ready" ? t("readyNext") : r.state === "paid" ? t("paidOn", { d: shortDay(r.paid_at!.slice(0, 10)) }) : t("whenDone")}</span>
               </div>
+              {(() => {
+                const x = invOf(r.id, r.invoice_id);
+                const bal = x ? Math.round((Number(x.total) - Number(x.amount_paid) - Number(x.written_off)) * 100) / 100 : 0;
+                if (!x && r.state === "paid") return null;
+                return (
+                  <div className={`mt-3 flex flex-wrap items-center gap-3 rounded-xl border px-3 py-2.5 ${r.state === "wait" && !x ? "border-[#e3e9ec] bg-white" : "border-[#bfe6d6] bg-[#f3fbf8]"}`}>
+                    <div className="min-w-0 flex-1 text-[12.5px] text-[#3b4c63]">
+                      {x ? <><b className="text-[#0b1f3a]">{invLabel(x)}</b>{bal > 0 && x.status !== "draft" ? <span> · {t("invBal", { a: money(bal) })}</span> : null}</>
+                        : r.state === "ready" ? t("invNote") : t("earlyNote")}
+                    </div>
+                    <button type="button" disabled={busy} onClick={() => openInvoice(r)}
+                      className={`${x || r.state === "ready" ? btnPri : btn} whitespace-nowrap`}>
+                      {busy ? t("invCreating") : x ? t("invOpen", { n: x.number }) : r.state === "ready" ? `${t("invCreate")} · ${money(r.amount)}` : t("invEarly")}
+                    </button>
+                  </div>
+                );
+              })()}
               {list.length === 0
                 ? <p className="mt-2 text-[12.5px] text-[#5b6b80]">{t("signPayText")}</p>
                 : <div className="mt-2 grid gap-1.5 sm:grid-cols-2">

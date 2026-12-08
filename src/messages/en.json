@@ -6383,7 +6383,8 @@
     "refundDone": "Refund sent",
     "refundErr": "The refund couldn't be made. Try again.",
     "jobBtn": "Job",
-    "jobOpenBtn": "Open job"
+    "jobOpenBtn": "Open job",
+    "fromProject": "Progress invoice for project <a>{n}</a>"
   },
   "docModals": {
     "main": "Main",
@@ -12865,7 +12866,7 @@
     "readyStages": "Ready to collect · stages {r} finished",
     "missingN": "{n, plural, one {# stage left} other {# stages left}}",
     "released": "Released",
-    "readyNext": "Invoice it from here in the next step (progress invoice).",
+    "readyNext": "Ready to collect: create the progress invoice and send it.",
     "whenDone": "Released when these stages are finished",
     "signPayText": "This payment is the deposit: it's collected when the customer signs.",
     "now": {
@@ -12874,6 +12875,25 @@
       "wait": "Next"
     },
     "readyToCollect": "Ready to collect · {amount}",
-    "payTotal": "Total · {pct}% of the contract"
+    "payTotal": "Total · {pct}% of the contract",
+    "invCreate": "Create progress invoice",
+    "invCreating": "Creating…",
+    "invOpen": "Open invoice {n}",
+    "invErr": "Couldn't create the invoice. Try again.",
+    "invLine": "Invoice {n} · {st}",
+    "invBal": "{a} left",
+    "invSt": {
+      "draft": "draft",
+      "sent": "sent",
+      "viewed": "viewed by customer",
+      "partially_paid": "partially paid",
+      "overdue": "overdue",
+      "paid": "paid",
+      "void": "void",
+      "written_off": "written off"
+    },
+    "invNote": "It uses your usual template plus the project progress. Once it's paid, this payment turns green on its own.",
+    "earlyNote": "Some stages are still open. If the customer wants to pay early, you can still create the invoice.",
+    "invEarly": "Invoice early"
   }
 }

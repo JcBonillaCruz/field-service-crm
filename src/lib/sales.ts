@@ -50,6 +50,8 @@ export type SalesDoc = {
   // Paso 11.6: pipeline de ventas
   followups_sent?: number | null; last_followup_at?: string | null; pipeline_followup?: boolean | null; lost_reason?: string | null;
   cash_discount?: number | null; // solo en la vista para el cliente (no se guarda)
+  // Paso C.3: factura de avance de un proyecto de construcción (foto del avance para el PDF)
+  construction_project_id?: string | null; construction_payment_id?: string | null; progress?: unknown;
 };
 
 export type Subscription = {

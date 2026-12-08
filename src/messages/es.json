@@ -6378,7 +6378,8 @@
     "refundDone": "Reembolso enviado",
     "refundErr": "No se pudo hacer el reembolso. Intenta otra vez.",
     "jobBtn": "Trabajo",
-    "jobOpenBtn": "Ver trabajo"
+    "jobOpenBtn": "Ver trabajo",
+    "fromProject": "Factura de avance del proyecto <a>{n}</a>"
   },
   "docModals": {
     "main": "Principal",
@@ -12860,7 +12861,7 @@
     "readyStages": "Listo para cobrar · etapas {r} terminadas",
     "missingN": "{n, plural, one {Falta # etapa} other {Faltan # etapas}}",
     "released": "Se libera",
-    "readyNext": "Se factura desde aquí en el siguiente paso (factura de avance).",
+    "readyNext": "Listo para cobrar: crea la factura de avance y mándala.",
     "whenDone": "Se libera al terminar estas etapas",
     "signPayText": "Este pago es el anticipo: se cobra cuando el cliente firma.",
     "now": {
@@ -12869,6 +12870,25 @@
       "wait": "Sigue"
     },
     "readyToCollect": "Listo para cobrar · {amount}",
-    "payTotal": "Total · {pct}% del contrato"
+    "payTotal": "Total · {pct}% del contrato",
+    "invCreate": "Crear factura de avance",
+    "invCreating": "Creando…",
+    "invOpen": "Abrir factura {n}",
+    "invErr": "No se pudo crear la factura. Intenta otra vez.",
+    "invLine": "Factura {n} · {st}",
+    "invBal": "Falta {a}",
+    "invSt": {
+      "draft": "borrador",
+      "sent": "enviada",
+      "viewed": "vista por el cliente",
+      "partially_paid": "pago parcial",
+      "overdue": "vencida",
+      "paid": "pagada",
+      "void": "anulada",
+      "written_off": "cancelada"
+    },
+    "invNote": "Sale en la plantilla de siempre con el avance del proyecto. Al cobrarla, este pago se pone verde solo.",
+    "earlyNote": "Todavía faltan etapas. Si el cliente quiere pagar antes, puedes crear la factura de todos modos.",
+    "invEarly": "Facturar antes"
   }
 }

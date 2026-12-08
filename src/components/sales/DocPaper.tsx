@@ -4,6 +4,66 @@ import { depositAmount } from "@/lib/templates";
 import { DocLang, docDateTime, docMeta, docRibbon, docTitle, docTx, metaIcon } from "@/lib/doc-lang";
 import { TPL_ICONS, tplOf } from "@/lib/pdf-templates";
 import { Ribbon } from "@/components/sales/SalesBits";
+import { isSnap, progressView, remainingText } from "@/lib/progress-invoice";
+
+// Paso C.3: bloque "Project progress" de la factura de avance (pantalla 6 del diseño)
+function ProgressBlock({ snap, lang, amount }: { snap: unknown; lang: DocLang; amount: number }) {
+  if (!isSnap(snap)) return null;
+  const v = progressView(snap, lang, amount);
+  const DOT = { paid: { bg: "#059669", bd: "#059669", tc: "#0b1f3a", sc: "#047857" }, now: { bg: "#0f766e", bd: "#0f766e", tc: "#0b1f3a", sc: "#0f766e" }, wait: { bg: "#fff", bd: "#cbd5e1", tc: "#7a8899", sc: "#7a8899" } };
+  const BOX = { done: { bg: "#059669", bd: "#059669", c: "#0b1f3a" }, run: { bg: "#e9f7f4", bd: "#14a39a", c: "#0b1f3a" }, wait: { bg: "#fff", bd: "#cbd5e1", c: "#7a8899" } };
+  const ln = "flex justify-between border-t border-[#edf1f3] py-1.5";
+  const rem = remainingText(v, (n) => `$${num2(n)}`);
+  return (
+    <div className="mt-8 break-inside-avoid">
+      <p className="mb-2 text-[0.75em] font-semibold tracking-[0.06em] text-[#5b6b80]">{v.title}</p>
+      <div className="flex flex-col">
+        {v.steps.map((g) => {
+          const d = DOT[g.state];
+          return (
+            <div key={g.key} className="grid grid-cols-[26px_minmax(0,1fr)] gap-3">
+              <div className="flex flex-col items-center">
+                <span className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full border-2 text-[11px] font-extrabold text-white" style={{ background: d.bg, borderColor: d.bd }}>
+                  {g.state === "paid" ? <svg viewBox="0 0 24 24" className="h-3 w-3" fill="none" stroke="#fff" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10" /></svg> : g.state === "now" ? g.n : ""}
+                </span>
+                {!g.last && <span className="min-h-[12px] w-[2px] flex-1" style={{ background: g.state === "paid" ? "#059669" : "#e3e9ec" }} />}
+              </div>
+              <div className="pb-3.5">
+                <div className="flex items-baseline justify-between gap-3"><b style={{ color: d.tc }}>{g.title}</b><span className="font-bold tabular-nums" style={{ color: d.tc }}>${num2(g.amount)}</span></div>
+                <div className="mb-1 text-[0.85em] font-semibold" style={{ color: d.sc }}>{g.status}</div>
+                <div className="flex flex-col gap-1">
+                  {g.stages.map((x, i) => {
+                    const b = BOX[x.state];
+                    return (
+                      <div key={i} className="flex items-center gap-2 text-[0.88em]" style={{ color: b.c }}>
+                        <span className="inline-flex h-[15px] w-[15px] shrink-0 items-center justify-center rounded-[4px] border-[1.5px]" style={{ background: b.bg, borderColor: b.bd }}>
+                          {x.state === "done" && <svg viewBox="0 0 24 24" className="h-2.5 w-2.5" fill="none" stroke="#fff" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10" /></svg>}
+                        </span>
+                        <span><b>{x.label}</b> {x.name} {x.note && <span className="text-[#7a8899]">{x.note}</span>}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <div className="mt-2 grid gap-6 sm:grid-cols-2">
+        <div className="text-[0.92em]">
+          <p className="mb-1 text-[0.82em] font-semibold tracking-[0.06em] text-[#5b6b80]">{v.T.summary}</p>
+          <div className={ln}><span>{v.T.original}</span><span className="tabular-nums">${num2(snap.contract)}</span></div>
+          {snap.change_orders !== 0 && <div className={ln}><span>{v.T.co}</span><span className="tabular-nums">+${num2(snap.change_orders)}</span></div>}
+          {snap.change_orders !== 0 && <div className={ln}><b>{v.T.revised}</b><b className="tabular-nums">${num2(v.revised)}</b></div>}
+          <div className={ln}><span>{v.T.prev}</span><span className="tabular-nums">−${num2(v.prev)}</span></div>
+          <div className={ln}><span>{v.T.thisLine}</span><span className="tabular-nums">−${num2(amount)}</span></div>
+          <div className="flex justify-between border-t border-[#0b1f3a] py-1.5 text-[#0b1f3a]"><b>{v.T.after}</b><b className="tabular-nums">${num2(v.after)}</b></div>
+        </div>
+        {rem && <p className="self-end text-[0.85em] leading-relaxed text-[#34465c]">{rem}</p>}
+      </div>
+    </div>
+  );
+}
 
 // Ícono dentro de un cuadrito suave del color de la plantilla (plantillas ✦)
 function TI({ d, accent }: { d: string; accent: string }) {
@@ -222,6 +282,8 @@ export default function DocPaper({ doc: docIn, lines: linesIn, prefs, companyNam
               </table>
             </div>
           )}
+
+          {!isQuote && priced && doc.progress != null && <ProgressBlock snap={doc.progress} lang={lang} amount={Number(doc.total) || 0} />}
 
           {(doc.notes || doc.terms || (depAmt > 0 && (doc.deposit_note || doc.final_note))) && (
             <div className="mt-10 space-y-5">

@@ -301,6 +301,9 @@ export default function DocDetail({ data, actor }: { data: DocData; actor: strin
     </div>
   ) : (
     <div className="p-5 sm:p-7">
+      {doc.construction_project_id && (
+        <p className="mb-4 text-sm text-slate-600">{t.rich("fromProject", { n: doc.reference || "", a: (c) => <Link prefetch={false} href={`/dashboard/construction/projects/${doc.construction_project_id}`} className="font-medium text-[#0f766e] hover:underline">{c}</Link> })}</p>
+      )}
       {doc.quote_id && data.related[0] && (
         <p className="mb-4 text-sm text-slate-600">{t.rich("fromQuote", { n: data.related[0].number, st: sx.status(quoteStatus(data.related[0])), a: (c) => <Link prefetch={false} href={`/dashboard/quotes/${data.related[0].id}`} className="font-medium text-[#0f766e] hover:underline">{c}</Link> })}</p>
       )}
