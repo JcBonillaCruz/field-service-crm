@@ -47,7 +47,7 @@ function SiteEquipmentInner({ companyId, jobId, addressId, customerId, sites, va
   const [off, setOff] = useState(false);
   const [draft, setDraft] = useState<Draft | null>(null);
   const tech = variant === "tech", byCustomer = variant === "customer";
-  const canDelete = !tech && !readOnly;
+  const canDelete = !readOnly; // Paso 11.8c: el técnico también (solo lo que él agregó; el servidor lo revisa)
 
   const load = useCallback(async () => {
     if (!byCustomer && !addressId) { setList([]); return; }
@@ -200,7 +200,8 @@ export function EquipmentEditor({ draft: d, setDraft, companyId, jobId, customer
     if (!d.id || busy) return;
     if (!(await confirmDelete({ title: t("deleteQ", { kind: eq.kindLabel(d.kind).toLowerCase() }), message: t("deleteBody") }))) return;
     setBusy(true);
-    const { error } = await createClient().from("customer_equipment").delete().eq("id", d.id);
+    const sb = createClient();
+    const { error } = jobId ? await sb.rpc("tech_delete_equipment", { p_job: jobId, p_id: d.id }) : await sb.from("customer_equipment").delete().eq("id", d.id);
     setBusy(false);
     if (error) return setErr(jobErr(error));
     onDone(t("deleted"));
@@ -300,7 +301,13 @@ export function EquipmentEditor({ draft: d, setDraft, companyId, jobId, customer
         <div className="border-t border-slate-100 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2.5">
           {err && <p role="alert" className="mb-2 rounded-lg bg-[#fff1f2] px-3 py-2 text-[13px] font-medium text-[#be123c]">{err}</p>}
           <div className="flex items-center gap-2">
-            {d.id && canDelete && <button type="button" onClick={remove} disabled={busy} className="h-10 rounded-xl px-3 text-[13.5px] font-semibold text-slate-400 transition-colors hover:bg-[#fff1f2] hover:text-[#e11d48] disabled:opacity-50">{tc("delete")}</button>}
+            {d.id && canDelete && (
+              <button type="button" onClick={remove} disabled={busy} aria-label={tc("delete")}
+                className="group inline-flex h-10 items-center gap-1.5 rounded-xl border border-[#fecdd3] px-3 text-[13.5px] font-semibold text-[#e11d48] transition-colors hover:bg-[#fff1f2] disabled:opacity-50">
+                <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13" /><path d="M9 7V4h6v3" className="origin-bottom transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:-rotate-12" /></svg>
+                <span className="hidden min-[380px]:inline">{tc("delete")}</span>
+              </button>
+            )}
             <span className="flex-1" />
             <button type="button" onClick={() => setDraft(null)} disabled={busy} className="h-10 rounded-xl border border-slate-200 px-3.5 text-[13.5px] font-semibold text-slate-700 transition-colors hover:bg-slate-50">{tc("cancel")}</button>
             <button type="button" onClick={save} disabled={busy} className="h-10 rounded-xl bg-[#0f766e] px-5 text-[14px] font-semibold text-white transition-all duration-150 hover:bg-[#0c5f59] active:scale-[0.98] disabled:opacity-60">{busy ? tc("saving") : tc("save")}</button>
