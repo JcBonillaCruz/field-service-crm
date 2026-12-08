@@ -9,6 +9,7 @@ import { useSalesTx } from "@/i18n/useSalesTx";
 import BottomSheet from "@/components/customers/BottomSheet";
 import { Initials } from "@/components/sales/CustomerSelect";
 import { StatusPill, XButton } from "@/components/sales/SalesBits";
+import { PAIR_FORM_W, PAIR_LEFT } from "@/components/sales/pair-layout";
 
 type Info = {
   customer: { id: string; display_name: string; company_name: string | null; customer_type: string; payment_terms: string | null; currency: string | null; email: string | null } | null;
@@ -231,7 +232,7 @@ export default function CustomerDrawer({ customerId, floating, onFloatOpen }: { 
           </button>
         )}
         {open && (
-          <aside className="fixed bottom-6 right-6 top-6 z-[60] flex w-[400px] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-[#fbfcfc] shadow-[0_24px_60px_rgba(11,31,58,0.25)] animate-[bp-pop-in_0.2s_ease-out]">
+          <aside style={{ left: `calc(${PAIR_LEFT} + ${PAIR_FORM_W} + 12px)` }} className="fixed bottom-6 top-6 z-[60] flex w-[400px] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-[#fbfcfc] shadow-[0_24px_60px_rgba(11,31,58,0.25)] animate-[bp-pop-in_0.2s_ease-out]">
             {body}
           </aside>
         )}

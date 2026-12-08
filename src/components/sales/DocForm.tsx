@@ -32,6 +32,7 @@ import { WorkTemplate, depositAmount, linesToTpl, tplToLines } from "@/lib/templ
 import DepositBox from "@/components/sales/DepositBox";
 import { moduleOf } from "@/lib/admin-data";
 import { createClient } from "@/lib/supabase/client";
+import { PAIR_FORM_W, PAIR_LEFT } from "@/components/sales/pair-layout";
 
 type Addr = { id: string; label: string | null; street: string; unit: string | null; city: string; state: string | null; zip: string | null; country: string | null; is_primary: boolean } & TaxSetting;
 const snap = (a?: Addr | null): AddressSnap => (a ? { label: a.label, street: a.street, unit: a.unit, city: a.city, state: a.state, zip: a.zip, country: a.country } : null);
@@ -344,7 +345,8 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
 
   return (
     // Paso C.0g: al crear (no al editar) en computadora, el formulario es una ventana flotante y el historial del cliente otra a su derecha
-    <div className={floating ? `lg:fixed lg:inset-0 lg:z-[50] lg:flex lg:items-stretch lg:justify-center lg:bg-[#0b1f3a]/45 lg:py-6 lg:pl-6 ${sideOpen ? "lg:pr-[calc(400px+3rem)]" : "lg:pr-6"}` : ""}>
+    <div className={floating ? `lg:fixed lg:inset-0 lg:z-[50] lg:flex lg:items-stretch lg:bg-[#0b1f3a]/45 lg:py-6 ${sideOpen ? "lg:justify-start lg:pl-[var(--bp-pair-left)] lg:pr-[var(--bp-pair-right)]" : "lg:justify-center lg:px-6"}` : ""}
+      style={floating && sideOpen ? ({ "--bp-pair-left": PAIR_LEFT, "--bp-pair-right": `calc(100vw - ${PAIR_LEFT} - ${PAIR_FORM_W})` } as React.CSSProperties) : undefined}>
     <div className={`flex min-h-[calc(100vh-4rem)] flex-col bg-white max-sm:bg-[#f4f6f8] max-sm:pb-3 ${floating ? "lg:min-h-0 lg:w-full lg:max-w-[1240px] bp-scroll lg:overflow-y-auto lg:overscroll-contain lg:rounded-2xl lg:shadow-[0_24px_60px_rgba(11,31,58,0.25)] lg:animate-[bp-pop-in_0.2s_ease-out]" : ""}`}>
       <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-5 py-3 sm:px-8">
         {isQuote ? (
