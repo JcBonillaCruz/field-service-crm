@@ -85,7 +85,56 @@ export function yearFromSerial(serial: string, fam: Family, now: number): number
   }
 }
 
-const TONS = ["018", "024", "030", "036", "042", "048", "060"];
+// =====================================================================
+// Paso 11.8b · Tonelaje real del equipo. Orden:
+//  1) lo que diga la placa ("NOMINAL TONS 5", "COOLING CAPACITY 58,000 BTU/H")
+//  2) furnace: la capacidad del soplador (cuántas toneladas de aire mueve) — el BTU de calefacción no son toneladas
+//  3) el código de capacidad dentro del modelo, con las reglas de cada marca (miles de BTU ÷ 12 = toneladas)
+// =====================================================================
+const CODES = [9, 12, 15, 18, 24, 30, 36, 42, 48, 60];
+const half = (x: number) => Math.round(x * 2) / 2;
+const tons = (kbtu: number) => String(half(kbtu / 12));
+
+export function tonnageOf(model: string | null, kind: string | null, text = ""): string | null {
+  // 1) La placa lo dice
+  const tt = /(?:nominal|capacity|capacidad|tonnage|tonelaje)?[^\n\d]{0,14}\b([1-6](?:\.5)?)\s*(?:tons?|toneladas?|TR)\b/i.exec(text);
+  if (tt && kind !== "furnace") return String(Number(tt[1]));
+  const t2 = /\b(?:nominal\s*)?(?:tons?|tonnage|tonelaje)\s*[:.]?\s*([1-6](?:\.5)?)\b/i.exec(text); // "NOMINAL TONS 2.5"
+  if (t2 && kind !== "furnace") return String(Number(t2[1]));
+  const bt = /(?:cool(?:ing)?|enfriamiento|capacity|capacidad)[^\n\d]{0,18}(\d{2}),?(\d{3})\s*(?:btu)/i.exec(text);
+  if (bt && kind !== "furnace") { const b = Number(bt[1] + bt[2]); if (b >= 9000 && b <= 61000) return tons(b / 1000); }
+  if (!model) return null;
+  const m = model.toUpperCase().replace(/\s+/g, "");
+
+  // 2) Furnace: toneladas de aire del soplador
+  if (kind === "furnace") {
+    let r: RegExpExecArray | null;
+    if ((r = /X[VEC](\d{2})[A-Z]?/.exec(m)) && CODES.includes(Number(r[1]))) return tons(Number(r[1]));          // Lennox EL296UH070XV36B → 36
+    if ((r = /-{1,2}(1[0-9]|2[0-2])$/.exec(m))) return String(half((Number(r[1]) * 100) / 400));                   // Carrier 59SC5A080E17--16 → 1600 CFM
+    if ((r = /(\d{2})(0[4-9]0|1[0-4]0)[A-Z]/.exec(m)) && CODES.includes(Number(r[1]))) return tons(Number(r[1])); // Carrier 916SB36060E → 36
+    if ((r = /(0[4-9]0|1[0-4]0)([A-Z]?)([2-6])(?!\d)/.exec(m))) return r[3];                                     // Goodman GMVC960804 · Trane S9V2B080U4 → 4
+    return null;
+  }
+
+  const ok = (n: number) => CODES.includes(n) && (n >= 18 || kind === "mini_split");
+  let r: RegExpExecArray | null;
+  // Coils con rango (Goodman CAPF3743C6 = 3–3.5 toneladas → el mayor)
+  if (kind === "coil" && (r = /^[A-Z]{3,5}(\d{2})(\d{2})[A-Z]/.exec(m)) && Number(r[2]) > Number(r[1]) && Number(r[2]) <= 61) return tons(Number(r[2]));
+  // Código de 3 dígitos: 4TTR4036 · GSX140361 · ML14XC1-036 · 4A7A3060 → 036 / 060
+  const three = /(?:^|[A-Z\-]|\d)(0(?:09|12|15|18|24|30|36|42|48|60))(?!\d{2})/.exec(m) ?? /0(18|24|30|36|42|48|60)/.exec(m);
+  if (three) { const n = Number(three[1].replace(/^0/, "")); if (ok(n)) return tons(n); }
+  // Letras + 2 dígitos + letra: Goodman ARUF60D14 · ASPT48D14 · AVPTC6030 ; Daikin DX16SA0603 se cubre arriba
+  if ((r = /^[A-Z]{2,5}(\d{2})[A-Z]/.exec(m)) && ok(Number(r[1]))) return tons(Number(r[1]));
+  // Rheem/Ruud: SEER + capacidad → RA1436AJ1NA = 36
+  if ((r = /^[A-Z]{2,4}(1[3-9]|2\d)(\d{2})[A-Z]/.exec(m)) && ok(Number(r[2]))) return tons(Number(r[2]));
+  // Carrier/Bryant/Payne: 24ACC636A003 · 25HCB648 → serie + 36/48
+  if ((r = /^\d{2,3}[A-Z]{2,4}\d(\d{2})[A-Z\d]/.exec(m)) && ok(Number(r[1]))) return tons(Number(r[1]));
+  // Minisplits: MSZ-GL12NA · 12k
+  if (kind === "mini_split" && (r = /(09|12|15|18|24|30|36)[A-Z]/.exec(m))) return tons(Number(r[1]));
+  // Último recurso: dos dígitos de capacidad seguidos de una letra en cualquier parte
+  if ((r = /[A-Z](18|24|30|36|42|48|60)[A-Z]/.exec(m))) return tons(Number(r[1]));
+  return null;
+}
 
 export function parseNameplate(rows: string[], plain = "", now = new Date().getFullYear()): NameplateScan {
   rows = rows.map((r) => r.replace(/\s+/g, " ").trim()).filter(Boolean);
@@ -118,13 +167,7 @@ export function parseNameplate(rows: string[], plain = "", now = new Date().getF
     : /water\s*heater|calentador/.test(t) ? "water_heater"
     : /condens|outdoor\s*unit|unidad\s*exterior/.test(t) ? "condenser" : null;
 
-  // Tonelaje: casi todos los modelos traen la capacidad en miles de BTU (036 = 36,000 = 3 toneladas)
-  let tonnage: string | null = null;
-  if (model && kind !== "furnace" && kind !== "water_heater") {
-    // 4TTR4036 · GSX140361 · ML14XC1-036 → 036 = 3 toneladas (el primero que aparezca)
-    const hit = TONS.map((n) => ({ n, i: model.indexOf(n) })).filter((x) => x.i >= 0).sort((a, b) => a.i - b.i)[0]?.n;
-    if (hit) tonnage = String(Number(hit) / 12);
-  }
+  const tonnage = tonnageOf(model, kind, text);
 
   return { brand, model, serial, mfgYear, yearFromSerial: fromSerial, refrigerant, kind, tonnage };
 }

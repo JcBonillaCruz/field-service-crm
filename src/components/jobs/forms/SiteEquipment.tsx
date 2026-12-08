@@ -157,7 +157,7 @@ export function EquipmentEditor({ draft: d, setDraft, companyId, jobId, customer
     if (s.mfgYear) p.mfg_year = String(s.mfgYear);
     if (s.kind && eq.kindOptions.some((o) => o.value === s.kind)) p.kind = s.kind;
     if (s.refrigerant) p.refrigerant = REFRIGERANTS.some((o) => o.value === s.refrigerant) ? s.refrigerant : "Other";
-    if (s.tonnage && !d.tonnage) p.tonnage = s.tonnage;
+    if (s.tonnage) p.tonnage = s.tonnage; // lo de la placa / el modelo manda sobre lo que estaba escrito
     if (p.refrigerant || p.tonnage) setMore(true);
     setFromSerial(Boolean(s.mfgYear && s.yearFromSerial));
     setDraft({ ...d, ...p });
