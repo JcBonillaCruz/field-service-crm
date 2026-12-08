@@ -23,58 +23,14 @@ export const ROLE_LABEL: Record<Role, string> = {
   technician: "Technician",
 };
 
-export const INDUSTRY_GROUPS: { group: string; items: string[] }[] = [
-  {
-    group: "Home services",
-    items: [
-      "HVAC", "Plumbing", "Electrical", "Roofing", "General contractor", "Handyman",
-      "Painting", "Flooring", "Remodeling", "Construction", "Cabinet making", "Garage doors", "Appliance repair",
-      "Locksmith", "Pool service", "Solar installation", "Security systems",
-    ],
-  },
-  {
-    group: "Cleaning & restoration",
-    items: [
-      "Residential cleaning", "Commercial cleaning", "Carpet cleaning", "Window cleaning",
-      "Pressure washing", "Water damage restoration", "Mold remediation",
-      "Fire & smoke restoration", "Junk removal", "Pest control",
-    ],
-  },
-  {
-    group: "Outdoor",
-    items: ["Landscaping", "Lawn care", "Tree service", "Irrigation", "Fencing", "Concrete"],
-  },
-  {
-    group: "Auto & moving",
-    items: ["Auto repair", "Mobile mechanic", "Auto detailing", "Towing", "Moving"],
-  },
-  {
-    group: "Health",
-    items: [
-      "Medical practice", "Dental office", "Chiropractic", "Physical therapy",
-      "Mental health", "Home health care", "Veterinary",
-    ],
-  },
-  {
-    group: "Professional services",
-    items: [
-      "Law firm", "Accounting & tax", "Insurance agency", "Real estate",
-      "Property management", "Consulting", "IT services", "Marketing / SEO",
-      "Web design", "Photography & video",
-    ],
-  },
-  {
-    group: "Personal care & lifestyle",
-    items: [
-      "Beauty salon", "Barbershop", "Spa & massage", "Nail salon",
-      "Fitness & personal training", "Pet grooming",
-    ],
-  },
-  {
-    group: "Food, events & education",
-    items: ["Restaurant", "Catering", "Food truck", "Event planning", "Tutoring", "Childcare"],
-  },
-  { group: "Other", items: ["Retail store", "Nonprofit", "Other"] },
+// Paso C.0c: solo los negocios que BrightPro atiende. Primero el tipo, luego la rama (lo que se guarda es la rama, en inglés)
+export const INDUSTRY_GROUPS: { key: string; group: string; items: string[] }[] = [
+  { key: "hvac", group: "HVAC", items: ["HVAC"] },
+  { key: "plumbing", group: "Plumbing", items: ["Plumbing"] },
+  { key: "electrical", group: "Electrical", items: ["Electrical"] },
+  { key: "cleaning", group: "Cleaning", items: ["Residential cleaning", "Commercial cleaning", "Carpet cleaning", "Window cleaning", "Pressure washing"] },
+  { key: "construction", group: "Construction", items: ["General contractor", "Construction", "Remodeling", "Painting", "Roofing", "Flooring", "Cabinet making", "Handyman"] },
+  { key: "restoration", group: "Restoration", items: ["Water damage restoration", "Fire & smoke restoration", "Mold remediation"] },
 ];
 
 export const COMPANY_COOKIE = "bp_company";

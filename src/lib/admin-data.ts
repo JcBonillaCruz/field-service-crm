@@ -30,10 +30,10 @@ export const idleDays = (c: AdminCompany) => { const s = lastSeen(c); return s ?
 export function moduleOf(industry: string | null) {
   const i = (industry || "").toLowerCase();
   if (/hvac|air|heat|cool/.test(i)) return "hvac";
-  if (/clean|limpi|janitor|maid/.test(i)) return "cleaning";
-  if (/restor|water|flood|mold/.test(i)) return "restoration";
-  // Módulo Construcción (C.1 en adelante): construcción, remodelación, pintura, gabinetes
-  if (/construct|remodel|paint|cabinet/.test(i)) return "construction";
+  if (/clean|limpi|janitor|maid|wash/.test(i)) return "cleaning";
+  if (/restor|water|flood|mold|fire|smoke/.test(i)) return "restoration";
+  // Módulo Construcción (C.1 en adelante): construcción, remodelación, pintura, techos, pisos, gabinetes, contratista general, handyman
+  if (/construct|remodel|paint|cabinet|roof|floor|contractor|handyman/.test(i)) return "construction";
   return "general";
 }
 export const MODULE_ICON: Record<string, string> = { hvac: "wind", cleaning: "sparkles", restoration: "droplets", construction: "building", general: "wrench" };

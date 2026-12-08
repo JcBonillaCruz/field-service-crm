@@ -14,7 +14,7 @@ const MODULES = [
   { key: "cleaning", industry: "Residential cleaning", status: "building" },
   { key: "restoration", industry: "Water damage restoration", status: "planned" },
   { key: "construction", industry: "Remodeling", status: "building" },
-  { key: "general", industry: "General contractor", status: "ready" },
+  { key: "general", industry: "Other", status: "ready" },
 ] as const;
 
 export default function LabPanel({ demos, openBase = "" }: { demos: Demo[]; openBase?: string }) {

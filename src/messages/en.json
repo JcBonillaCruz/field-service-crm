@@ -7792,6 +7792,17 @@
     "inbox": "Inbox preview"
   },
   "industry": {
+    "g": {
+      "hvac": "HVAC",
+      "plumbing": "Plumbing",
+      "electrical": "Electrical",
+      "cleaning": "Cleaning",
+      "construction": "Construction",
+      "restoration": "Restoration"
+    },
+    "typeQ": "What kind of business is it?",
+    "branchQ": "What do you do?",
+    "current": "Current: {name}",
     "i": {
       "Accountingtax": "Accounting & tax",
       "Appliancerepair": "Appliance repair",
@@ -7855,7 +7866,7 @@
       "Propertymanagement": "Property management",
       "Realestate": "Real estate",
       "Remodeling": "Remodeling",
-      "Construction": "Construction",
+      "Construction": "New construction",
       "Cabinetmaking": "Cabinet making",
       "Residentialcleaning": "Residential cleaning",
       "Restaurant": "Restaurant",

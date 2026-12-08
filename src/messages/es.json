@@ -7787,6 +7787,17 @@
     "inbox": "Vista en la bandeja"
   },
   "industry": {
+    "g": {
+      "hvac": "Aire acondicionado (HVAC)",
+      "plumbing": "Plomería",
+      "electrical": "Electricidad",
+      "cleaning": "Limpieza",
+      "construction": "Construcción",
+      "restoration": "Restauración"
+    },
+    "typeQ": "¿Qué tipo de negocio es?",
+    "branchQ": "¿A qué se dedica?",
+    "current": "Actual: {name}",
     "i": {
       "Accountingtax": "Contabilidad e impuestos",
       "Appliancerepair": "Reparación de electrodomésticos",
@@ -7850,7 +7861,7 @@
       "Propertymanagement": "Administración de propiedades",
       "Realestate": "Bienes raíces",
       "Remodeling": "Remodelación",
-      "Construction": "Construcción",
+      "Construction": "Construcción nueva",
       "Cabinetmaking": "Fábrica de gabinetes",
       "Residentialcleaning": "Limpieza residencial",
       "Restaurant": "Restaurante",
