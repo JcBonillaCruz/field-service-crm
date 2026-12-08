@@ -6,6 +6,7 @@ import { Listbox, ListboxButton, ListboxOption, ListboxOptions } from "@headless
 import DatePicker from "@/components/ui/DatePicker";
 import { useTranslations } from "next-intl";
 import { catKey } from "@/i18n/useFinTx";
+import { useSubscriptionsOn } from "@/components/module-ctx";
 
 // Pop-up único para exportar desde cualquier módulo (Customers, Items, Coupons… el resto llega después)
 const MODULE_GROUPS: { group: string; items: string[] }[] = [
@@ -92,10 +93,11 @@ export default function ExportModal({ open, onClose, initialModule = "Customers"
     return () => document.removeEventListener("mousedown", onDown);
   }, [moduleOpen]);
 
+  const subsOn = useSubscriptionsOn(); // Paso C.0m
   const filteredGroups = useMemo(() => {
     const q = moduleQuery.trim().toLowerCase();
-    return MODULE_GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => i.toLowerCase().includes(q) || mod(i).toLowerCase().includes(q)) })).filter((g) => g.items.length);
-  }, [moduleQuery]); // eslint-disable-line react-hooks/exhaustive-deps
+    return MODULE_GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => (subsOn || i !== "Subscriptions") && (i.toLowerCase().includes(q) || mod(i).toLowerCase().includes(q))) })).filter((g) => g.items.length);
+  }, [moduleQuery, subsOn]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!open) return null;
 

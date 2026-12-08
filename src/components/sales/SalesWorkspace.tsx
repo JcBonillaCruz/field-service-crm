@@ -23,6 +23,7 @@ import MobileSortSheet from "@/components/customers/MobileSortSheet";
 import PrefsPanel from "@/components/sales/PrefsPanel";
 import { Toast, quoteInk, useQuoteColor } from "@/components/sales/SalesBits";
 import { sheetItem } from "@/components/ui/sheet";
+import { useSubscriptionsOn } from "@/components/module-ctx";
 
 const EXPORT_NAME: Record<SalesModule, "Quotes" | "Invoices" | "Subscriptions"> = { quotes: "Quotes", invoices: "Invoices", subscriptions: "Subscriptions" };
 const Star = ({ on }: { on: boolean }) => (
@@ -39,6 +40,7 @@ export function statusOf(module: SalesModule, r: Row) {
 export default function SalesWorkspace({ module, rows, customViews, companyId, prefs, children }: {
   module: SalesModule; rows: Row[]; customViews: ViewDef[]; companyId: string; prefs: SalesPrefs; children: React.ReactNode;
 }) {
+  const subsOn = useSubscriptionsOn(); // Paso C.0m: Suscripciones solo en marketing / SEO
   const t = useTranslations("catalog");
   const ts = useTranslations("salesList");
   const vx = useViewTx(module);
@@ -222,10 +224,10 @@ export default function SalesWorkspace({ module, rows, customViews, companyId, p
   const newButton = (
     <div className="flex shrink-0">
       <Link prefetch={false} href={`${base}/new`} aria-label={t("newX", { x: vx.one })}
-        className={`group/n flex h-10 items-center gap-1.5 bg-[#0f766e] text-[15px] font-semibold text-white shadow-sm shadow-[#0f766e]/30 transition-colors hover:bg-[#0c5f59] ${module === "quotes" ? "rounded-l-lg" : "rounded-lg"} ${selectedId ? "w-10 justify-center" : "px-4"}`}>
+        className={`group/n flex h-10 items-center gap-1.5 bg-[#0f766e] text-[15px] font-semibold text-white shadow-sm shadow-[#0f766e]/30 transition-colors hover:bg-[#0c5f59] ${module === "quotes" && subsOn ? "rounded-l-lg" : "rounded-lg"} ${selectedId ? "w-10 justify-center" : "px-4"}`}>
         {plus}{!selectedId && t("new")}
       </Link>
-      {module === "quotes" && (
+      {module === "quotes" && subsOn && (
         <Menu>
           <MenuButton aria-label={ts("moreWays")} className="group flex h-10 w-9 items-center justify-center rounded-r-lg border-l border-white/25 bg-[#0f766e] text-white hover:bg-[#0c5f59] focus:outline-none">
             <svg viewBox="0 0 20 20" className="h-4 w-4 transition-transform group-data-[open]:rotate-180" fill="currentColor"><path d="M5.3 7.3a1 1 0 0 1 1.4 0L10 10.6l3.3-3.3a1 1 0 1 1 1.4 1.4l-4 4a1 1 0 0 1-1.4 0l-4-4a1 1 0 0 1 0-1.4z" /></svg>

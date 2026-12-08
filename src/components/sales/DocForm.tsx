@@ -33,6 +33,7 @@ import DepositBox from "@/components/sales/DepositBox";
 import { moduleOf } from "@/lib/admin-data";
 import { createClient } from "@/lib/supabase/client";
 import { PAIR_FORM_W, PAIR_LEFT } from "@/components/sales/pair-layout";
+import { useSubscriptionsOn } from "@/components/module-ctx";
 
 type Addr = { id: string; label: string | null; street: string; unit: string | null; city: string; state: string | null; zip: string | null; country: string | null; is_primary: boolean } & TaxSetting;
 const snap = (a?: Addr | null): AddressSnap => (a ? { label: a.label, street: a.street, unit: a.unit, city: a.city, state: a.state, zip: a.zip, country: a.country } : null);
@@ -45,6 +46,7 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
   // Paso 7.6d: cupón puesto en la revisión // Paso 7.2: cotización armada desde una revisión de casa
   taxRates?: TaxRate[]; taxSql?: boolean; surchargePresets?: SurchargePreset[]; // Paso 6.9
 }) {
+  const subsOn = useSubscriptionsOn(); // Paso C.0m: pestaña "Subscription Quote" solo en marketing / SEO
   const tx = useTranslations("tax");
   const t = useTranslations("docForm");
   const tcm = useTranslations("common");
@@ -352,7 +354,7 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
         {isQuote ? (
           <div className="flex gap-6">
             <span className="relative py-2 text-xl font-semibold text-[#0b1f3a]">{editing ? t("editQuote") : t("quote")}<span className="absolute inset-x-0 bottom-0 h-[3px] rounded-full bg-[#0f766e]" /></span>
-            {!editing && <Link prefetch={false} href={`/dashboard/subscriptions/new${customerId ? `?customer=${customerId}` : ""}`} className="py-2 text-xl text-slate-500 transition-colors hover:text-[#0b1f3a]">{t("subQuote")}</Link>}
+            {!editing && subsOn && <Link prefetch={false} href={`/dashboard/subscriptions/new${customerId ? `?customer=${customerId}` : ""}`} className="py-2 text-xl text-slate-500 transition-colors hover:text-[#0b1f3a]">{t("subQuote")}</Link>}
           </div>
         ) : (
           <div className="flex items-center gap-4">

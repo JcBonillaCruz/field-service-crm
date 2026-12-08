@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { Popover, PopoverButton, PopoverPanel } from "@headlessui/react";
+import { useSubscriptionsOn } from "@/components/module-ctx";
 
 type Item = { label: string; href?: string };
 const COLUMNS: { group: string; icon: string; items: Item[] }[] = [
@@ -24,6 +25,7 @@ const COLUMNS: { group: string; icon: string; items: Item[] }[] = [
 ];
 
 export default function QuickCreate() {
+  const subs = useSubscriptionsOn(); // Paso C.0m
   const t = useTranslations("quickCreate");
   return (
     <Popover className="relative">
@@ -43,7 +45,7 @@ export default function QuickCreate() {
                 <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">{t(col.group.toLowerCase())}</p>
               </div>
               <ul className="space-y-0.5">
-                {col.items.filter((it) => it.href).map((it) => (
+                {col.items.filter((it) => it.href && (subs || !it.href.startsWith("/dashboard/subscriptions"))).map((it) => (
                   <li key={it.label}>
                     {it.href ? (
                       <Link prefetch={false} href={it.href} className="flex items-center gap-2 whitespace-nowrap rounded-lg px-2 py-1.5 text-[13px] text-slate-700 hover:bg-[#f0faf7] hover:text-[#0b1f3a]">

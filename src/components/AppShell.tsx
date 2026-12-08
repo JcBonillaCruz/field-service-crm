@@ -4,8 +4,8 @@ import { lockScroll } from "@/lib/use-scroll-lock";
 import { createClient } from "@/lib/supabase/client";
 
 import { useContext, useEffect, useRef, useState } from "react";
-import { ModuleCtx, useCompanyModule } from "@/components/module-ctx";
-import { moduleOf } from "@/lib/admin-data";
+import { ModuleCtx, SubsCtx, useCompanyModule, useSubscriptionsOn } from "@/components/module-ctx";
+import { moduleOf, subsOn } from "@/lib/admin-data";
 import { createPortal } from "react-dom";
 import Image from "next/image";
 import Link from "next/link";
@@ -38,6 +38,7 @@ type NavItem = {
   also?: string[]; // otras rutas que también lo marcan como activo (Paso 6.12: History = movimientos, transferencias y conteos)
   children?: NavItem[]; // grupo plegable (ej. Product Catalog → Items, Coupons)
   art?: "dashboard"; // ícono a color (el mismo de la pestaña Dashboard del inicio)
+  subs?: boolean; // Paso C.0m: solo si la empresa usa Suscripciones (marketing / SEO)
   modules?: string[]; // Paso 7.2: solo para esos módulos (ej. Revisiones de casa → solo limpieza)
 };
 
@@ -71,7 +72,7 @@ const FINANCE_NAV: NavItem[] = [
       { label: "Pipeline", href: "/dashboard/pipeline", icon: "" },
       { label: "Quotes", href: "/dashboard/quotes", addHref: "/dashboard/quotes/new", icon: "" },
       { label: "Invoices", href: "/dashboard/invoices", addHref: "/dashboard/invoices/new", icon: "" },
-      { label: "Subscriptions", href: "/dashboard/subscriptions", addHref: "/dashboard/subscriptions/new", icon: "" },
+      { label: "Subscriptions", href: "/dashboard/subscriptions", addHref: "/dashboard/subscriptions/new", icon: "", subs: true },
     ] },
   // Paso 10l: Dinero = un solo renglón; Entradas, Gastos (+ recurrentes), Nómina, Financiamiento y Reportes son pestañas adentro
   { label: "Money", href: "/dashboard/income", roles: ["owner", "manager", "office"], also: ["/dashboard/expenses", "/dashboard/recurring", "/dashboard/payroll", "/dashboard/financing", "/dashboard/reports"],
@@ -183,9 +184,10 @@ function SettingsMenu({ role, onNavigate }: { role: Role | null; onNavigate?: ()
   const t = useTranslations("settingsHub");
   const pathname = usePathname() || "";
   const here = itemAt(pathname);
+  const subs = useSubscriptionsOn();
   return (
     <ul className="space-y-0.5">
-      {groupsFor(role).flatMap((g) => g.items).map((it) => {
+      {groupsFor(role, subs).flatMap((g) => g.items).map((it) => {
         const on = here?.key === it.key;
         return (
           <li key={it.key}>
@@ -320,7 +322,8 @@ function NavList({ role, onNavigate, forApp, embedded = false }: { role: Role | 
   const app = forApp ?? appOf(pathname);
   const NAV = NAV_BY_APP[app];
   const mod = useCompanyModule();
-  const allowed = (i: NavItem) => (!i.roles || Boolean(role && i.roles.includes(role))) && (!i.modules || i.modules.includes(mod));
+  const subs = useSubscriptionsOn();
+  const allowed = (i: NavItem) => (!i.roles || Boolean(role && i.roles.includes(role))) && (!i.modules || i.modules.includes(mod)) && (!i.subs || subs);
   // Los hijos de un grupo también respetan "roles" (Payroll y Reports de Finances: dueño y manager)
   // En la computadora, "Settings" de toda la app tiene su propia fila (no repetido dentro de Finances / QR)
   // y "Team" también tiene su propia fila (paso 6.3c)
@@ -554,6 +557,7 @@ export default function AppShell({
 
   return (
     <ModuleCtx.Provider value={moduleOf(companies.find((c) => c.id === currentId)?.industry ?? null)}>
+    <SubsCtx.Provider value={subsOn(companies.find((c) => c.id === currentId)?.industry ?? null)}>
     <NotificationsProvider companyId={currentId} userId={user.id} enabled={Boolean(role)} tech={Boolean(role && !canManageSales(role))}>
     <div data-bp-ready className="min-h-screen bg-[#f4f6f8] lg:pl-64">
       {/* Menú fijo en computadora */}
@@ -601,6 +605,7 @@ export default function AppShell({
       <main>{children}</main>
     </div>
     </NotificationsProvider>
+    </SubsCtx.Provider>
     </ModuleCtx.Provider>
   );
 }

@@ -36,4 +36,9 @@ export function moduleOf(industry: string | null) {
   if (/construct|remodel|paint|cabinet|roof|floor|contractor|handyman/.test(i)) return "construction";
   return "general";
 }
+// Paso C.0m: Suscripciones (cobro fijo que se repite) solo para marketing / SEO / diseño web.
+// HVAC, limpieza y construcción usan planes de mantenimiento / limpiezas recurrentes (se cobra cada visita).
+export function subsOn(industry: string | null) {
+  return /market|seo|web|agency|advertis/i.test(industry || "");
+}
 export const MODULE_ICON: Record<string, string> = { hvac: "wind", cleaning: "sparkles", restoration: "droplets", construction: "building", general: "wrench" };

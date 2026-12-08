@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useSubscriptionsOn } from "@/components/module-ctx";
 
 // Módulos donde se puede buscar (el resto llega después)
 const MODULES = ["Customers", "Items", "Coupons", "Quotes", "Invoices", "Subscriptions", "Credit notes", "Expenses", "Projects", "Tasks"];
@@ -17,6 +18,7 @@ const moduleFor = (path: string) => Object.entries(ROUTES).find(([, r]) => path.
 const modKey = (m: string) => m.split(" ").map((w, i) => (i === 0 ? w.toLowerCase() : w[0].toUpperCase() + w.slice(1))).join("");
 
 export default function TopSearch() {
+  const subs = useSubscriptionsOn(); // Paso C.0m
   const t = useTranslations("search");
   const router = useRouter();
   const pathname = usePathname();
@@ -102,7 +104,7 @@ export default function TopSearch() {
 
       {menuOpen && (
         <div className="absolute left-0 z-50 mt-1 w-64 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-[0_12px_40px_rgba(15,40,60,0.16)]">
-          {MODULES.filter((m) => ENABLED.has(m)).map((m) => {
+          {MODULES.filter((m) => ENABLED.has(m) && (subs || m !== "Subscriptions")).map((m) => {
             const enabled = ENABLED.has(m);
             return (
               <button key={m} type="button" disabled={!enabled}

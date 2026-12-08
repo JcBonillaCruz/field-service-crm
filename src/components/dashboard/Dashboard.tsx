@@ -12,6 +12,7 @@ import BottomSheet from "@/components/customers/BottomSheet";
 import { AppsGrid } from "@/components/AppsMenu";
 import { useTranslations } from "next-intl";
 import { catKey, useFinTx } from "@/i18n/useFinTx";
+import { useSubscriptionsOn } from "@/components/module-ctx";
 
 type Counts = { total: number; commercial: number; residential: number };
 const PERIODS = ["Last 3 Months","Last 12 Months","This Quarter","Previous Quarter","This Year","Previous Year","Year To Date","Quarter To Date"];
@@ -25,6 +26,7 @@ export default function Dashboard({ firstName, companyName, industry, role, coun
   firstName: string; companyName: string; industry: string; role: Role; counts: Counts; daysLeft: number; stats?: MobileStats | null;
   embedded?: boolean; // Paso 5.3f: dentro de la pestaña "Finances" del inicio (sin sus propias pestañas)
 }) {
+  const subsOn = useSubscriptionsOn(); // Paso C.0m: tarjetas de suscripciones solo en marketing / SEO
   const t = useTranslations("mobileDash");
   const td = useTranslations("dashFin");
   const fx = useFinTx();
@@ -83,6 +85,7 @@ export default function Dashboard({ firstName, companyName, industry, role, coun
             ) : <EmptyChart msg={t("revEmpty")}/>}
           </SectionCard>
 
+          {subsOn && (<>
           {/* ══════ 4. Subscription Metrics (scroll) ══════ */}
           <div style={d(3)} className={`${fade(3)} mt-6 bg-[#eef1f5] py-6`}>
             <div className="flex items-center justify-between px-4">
@@ -109,6 +112,8 @@ export default function Dashboard({ firstName, companyName, industry, role, coun
             period={pname(getPeriod("subsum"))} onPeriod={()=>setPeriodSheet("subsum")}>
             <EmptyChart msg={t("subEmpty")}/>
           </SectionCard>
+
+          </>)}
 
           {/* ══════ 6. Income and Expense ══════ */}
           <SectionCard style={d(5)} className={fade(5)} title={td("incExp")} icon="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"

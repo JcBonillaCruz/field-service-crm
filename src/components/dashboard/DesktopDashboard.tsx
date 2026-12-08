@@ -10,6 +10,7 @@ import Link from "next/link";
 import CompanyBadge from "@/components/CompanyBadge";
 import PeriodSelect from "@/components/dashboard/PeriodSelect";
 import { BarChart, Donut, LineChart, Series, autoEvery } from "@/components/dashboard/charts";
+import { useSubscriptionsOn } from "@/components/module-ctx";
 import {
   AGING, Bucket, DEFAULT_PERIOD, DashboardData, EMPTY_DATA, Period, Range, SubEvent,
   agingOf, bucketsOf, countBy, demoData, lastYear, periodRange, snapshotBy, subStats, sumBy, sumIn, topExpenses, yoy,
@@ -132,6 +133,7 @@ function Cards({ now, data, money, per, pick }: {
   per: (k: CardKey) => Period;
   pick: (k: CardKey) => (p: Period) => void;
 }) {
+  const subsOn = useSubscriptionsOn(); // Paso C.0m: tarjetas de suscripciones solo en marketing / SEO
   const t = useTranslations("dashFin");
   const fx = useFinTx();
   // Paso 6.2b: las etiquetas de días y meses de las gráficas en el idioma
@@ -199,6 +201,7 @@ function Cards({ now, data, money, per, pick }: {
         </Card>
       </div>
 
+      {subsOn && (<>
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <Card title="MRR" period={mrr.key} onPeriod={pick("mrr")}>
           <Stat value={money(mrr.cur.mrr)} change={yoy(mrr.cur.mrr, mrr.old.mrr)} />
@@ -222,6 +225,8 @@ function Cards({ now, data, money, per, pick }: {
         <LineChart x={ss.x} series={subSeries} format={count} integer emptyText={null} animKey={ss.key}
           label={t("subLabel")} />
       </Card>
+
+      </>)}
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <Card title={t("incExp")} period={inc.key} onPeriod={pick("inc")}>

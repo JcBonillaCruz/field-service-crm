@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import type { Role } from "@/lib/types";
+import { useSubscriptionsOn } from "@/components/module-ctx";
 
 // =====================================================================
 // Settings (Paso 6.17): una ventana flotante con el menú a la izquierda y la pantalla elegida a la derecha
@@ -66,8 +67,9 @@ export const SETTINGS_GROUPS: SetGroup[] = [
     { key: "inventory", href: "/dashboard/inventory/settings", icon: ic.box, roles: MANAGE, out: true },
   ] },
 ];
-export const groupsFor = (role: Role | null) => SETTINGS_GROUPS
-  .map((g) => ({ ...g, items: g.items.filter((i) => !i.hidden && (!i.roles || Boolean(role && i.roles.includes(role)))) }))
+// subs = Paso C.0m: la opción de Suscripciones solo sale en empresas de marketing / SEO
+export const groupsFor = (role: Role | null, subs = false) => SETTINGS_GROUPS
+  .map((g) => ({ ...g, items: g.items.filter((i) => !i.hidden && (subs || i.key !== "subscriptions") && (!i.roles || Boolean(role && i.roles.includes(role)))) }))
   .filter((g) => g.items.length);
 // La opción que corresponde a la pantalla donde estás
 export const itemAt = (path: string) => SETTINGS_GROUPS.flatMap((g) => g.items).find((i) => !i.out && (path === i.href || path.startsWith(`${i.href}/`)));
@@ -81,7 +83,8 @@ export default function SettingsHub({ role }: { role: Role | null }) {
   const t = useTranslations("settingsHub");
   const [q, setQ] = useState("");
   const term = q.trim().toLowerCase();
-  const groups = groupsFor(role).map((g) => ({
+  const subs = useSubscriptionsOn();
+  const groups = groupsFor(role, subs).map((g) => ({
     ...g, items: g.items.filter((i) => !term || `${t(`i.${i.key}`)} ${t(`d.${i.key}`)}`.toLowerCase().includes(term)),
   })).filter((g) => g.items.length);
   return (
