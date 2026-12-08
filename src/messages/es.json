@@ -6213,7 +6213,9 @@
     "depCheck3": "La factura final ya descuenta lo que pagó",
     "depRowPct": "Anticipo ({p}%)",
     "depLeft": "Quedan {amount} para el pago final",
-    "notesNoDep": "Ya no hace falta escribir aquí lo del anticipo."
+    "notesNoDep": "Ya no hace falta escribir aquí lo del anticipo.",
+    "depSave": "Guardar",
+    "depEdit": "Cambiar la cantidad"
   },
   "docDetail": {
     "tabQuote": "Detalles de la cotización",

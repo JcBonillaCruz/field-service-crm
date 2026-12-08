@@ -6218,7 +6218,9 @@
     "depCheck3": "The final invoice already deducts what was paid",
     "depRowPct": "Deposit ({p}%)",
     "depLeft": "{amount} left for the final payment",
-    "notesNoDep": "No need to write the deposit details here anymore."
+    "notesNoDep": "No need to write the deposit details here anymore.",
+    "depSave": "Save",
+    "depEdit": "Change the amount"
   },
   "docDetail": {
     "tabQuote": "Quote Details",

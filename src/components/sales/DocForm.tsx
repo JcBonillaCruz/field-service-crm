@@ -150,6 +150,13 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
     return () => mq.removeEventListener("change", on);
   }, []);
   const compactTotals = (simple && !isQuote) || mobile;
+  // Paso C.0j: en computadora (lg+) el anticipo va arriba a la derecha, junto a número/fechas/vendedor
+  const [wide, setWide] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const on = () => setWide(mq.matches); on(); mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
 
   useEffect(() => { if (!isQuote) { try { setSimple(localStorage.getItem("bp-inv-simple") === "1"); } catch { /* */ } } }, [isQuote]);
   function toggleSimple() { const v = !simple; setSimple(v); try { localStorage.setItem("bp-inv-simple", v ? "1" : "0"); } catch { /* */ } }
@@ -415,8 +422,12 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
           </div>
         </div>
 
+        {/* Paso C.0j: computadora → número, fechas, vendedor y asunto a la izquierda; el anticipo (compacto) a la derecha */}
+        <div className={showDepBox && wide ? "grid grid-cols-[minmax(0,1fr)_25rem] border-b border-slate-200" : ""}>
+        <div className={showDepBox && wide ? "min-w-0 [&>div:last-child]:border-b-0" : ""}>
         <div className="space-y-5 border-b border-slate-200 px-5 py-6 sm:px-8 max-sm:mx-3 max-sm:mt-3 max-sm:rounded-2xl max-sm:border max-sm:border-slate-200 max-sm:bg-white max-sm:px-4 max-sm:shadow-[0_1px_4px_rgba(15,40,60,0.06)]">
           <div className="grid max-w-[1100px] gap-5">
+            <div className="grid gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
             <FormRow {...label(isQuote ? t("quoteNo") : t("invoiceNo"), true)} htmlFor="d-num" width="max-w-[340px]">
               <div className="relative">
                 <input id="d-num" value={editing || !auto ? number : previewNumber(livePrefs, kind)} readOnly={!editing && auto}
@@ -428,16 +439,17 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
               </div>
             </FormRow>
             {(isQuote || !simple) && (
-              <FormRow {...label(isQuote ? t("reference") : t("order"), false, isQuote ? t("referenceHint") : t("orderHint"))} htmlFor="d-ref" width="max-w-[340px]">
+              <FormRow tight {...label(isQuote ? t("reference") : t("order"), false, isQuote ? t("referenceHint") : t("orderHint"))} htmlFor="d-ref" width="max-w-[340px]">
                 <input id="d-ref" value={isQuote ? reference : orderNo} onChange={(e) => (isQuote ? setReference(e.target.value) : setOrderNo(e.target.value))} className={inputClass} />
               </FormRow>
             )}
-            <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+            </div>
+            <div className={`grid gap-5 ${isQuote ? "lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]" : "xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"}`}>
               <FormRow {...label(isQuote ? t("quoteDate") : t("invoiceDate"), true)} width="max-w-[340px]">
                 <DatePicker value={date} onChange={onDate} />
               </FormRow>
               {isQuote ? (
-                <FormRow {...label(t("expiry"), false, t("expiryHint"))} width="max-w-[340px]">
+                <FormRow tight {...label(t("expiry"), false, t("expiryHint"))} width="max-w-[340px]">
                   <DatePicker value={expiry} onChange={setExpiry} minDate={date} placeholder={t("datePh")} />
                 </FormRow>
               ) : (
@@ -475,6 +487,15 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
           </div>
         )}
 
+        </div>
+        {showDepBox && wide && (
+          <div className="min-w-0 py-6 pr-8">
+            <DepositBox compact kind={depType} value={depValue} onKind={onDepType} onValue={onDepValue} deposit={depAmount} rest={round2(totals.total - depAmount)}
+              depNote={depNote} onDepNote={setDepNote} finalNote={finalNote} onFinalNote={setFinalNote} money={(n) => `$${num2(n)}`} />
+          </div>
+        )}
+        </div>
+
         {/* Artículos + totales */}
         <div className="px-5 py-6 sm:px-8 max-sm:mx-3 max-sm:mt-3 max-sm:rounded-2xl max-sm:border max-sm:border-slate-200 max-sm:bg-white max-sm:px-4 max-sm:shadow-[0_1px_4px_rgba(15,40,60,0.06)]">
           <div className="max-w-[1100px]">
@@ -486,7 +507,7 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
             <CleaningCalculator companyId={companyId} onAdd={(add) => setLines((prev) => [...prev.filter((l) => l.item_id || l.name.trim()), ...add].map((l, i) => ({ ...l, position: i })))} />
             <LineItems lines={lines} setLines={setLines} items={items} />
             <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-              {showDepBox ? (
+              {showDepBox && !wide ? (
                 <DepositBox kind={depType} value={depValue} onKind={onDepType} onValue={onDepValue} deposit={depAmount} rest={round2(totals.total - depAmount)}
                   depNote={depNote} onDepNote={setDepNote} finalNote={finalNote} onFinalNote={setFinalNote} money={(n) => `$${num2(n)}`} />
               ) : notesBlock}
@@ -629,7 +650,7 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
                   </button>
                 )}
               </div>
-              {showDepBox && notesBlock}
+              {showDepBox && !wide && notesBlock}
               </div>
             </div>
           </div>
