@@ -125,7 +125,7 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
       .then(({ data: c }) => {
         if (!alive || moduleOf((c as { industry: string | null } | null)?.industry ?? null) === "cleaning") return;
         setDepBox(true);
-        if (!src && !depTouched.current) { setDepType("percent"); setDepValue((v) => (v ? v : "50")); }
+        // Paso C.0n: las cotizaciones nuevas empiezan en "Sin anticipo" (antes 50%) para no mandar un anticipo sin querer
       }, () => undefined);
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -18,7 +18,6 @@ export default function DepositBox({ kind, value, onKind, onValue, deposit, rest
   const v = Number(value) || 0;
   const [other, setOther] = useState(() => v > 0 && !(kind === "percent" && (v === 25 || v === 50)));
   const [editing, setEditing] = useState(false);
-  const [showNotes, setShowNotes] = useState(false);
   const on = v <= 0 && !other ? "none" : other || kind === "flat" ? "other" : v === 25 ? "25" : v === 50 ? "50" : "other";
 
   const pick = (c: "none" | "25" | "50" | "other") => {
@@ -63,35 +62,32 @@ export default function DepositBox({ kind, value, onKind, onValue, deposit, rest
 
   // Paso C.0l: barra de una sola línea a todo lo ancho (debajo de vendedor/asunto). Las notas se abren solo si las quieres.
   if (bar) {
-    const hasNotes = Boolean(depNote.trim() || finalNote.trim());
-    const notesOpen = showNotes || hasNotes;
+    // Paso C.0n: fondo gris claro; al escoger un anticipo salen en ese momento los montos (anticipo / pago final) y las dos notas
+    const active = v > 0;
     return (
-      <div className="min-w-0 rounded-2xl border border-[#b9e3da] bg-[#f7fcfa] px-4 py-3">
+      <div className="min-w-0 rounded-2xl border border-slate-200 bg-[#f7f9fa] px-4 py-3.5">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5">
           <div className="flex shrink-0 items-center gap-2 text-[14.5px] font-extrabold text-[#0b1f3a]">
             {t("depBoxTitle")}
             <span className="inline-flex items-center rounded-md bg-[#e8713a] px-[6px] py-[1px] text-[10px] font-extrabold tracking-[.04em] text-white">{t("depBoxNew")}</span>
           </div>
           <div className="flex flex-wrap items-center gap-2">{options}</div>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] lg:ml-auto">
-            <span className="whitespace-nowrap"><span className="font-semibold text-[#047857]">{t("depAtAccept")}</span> <b className="tabular-nums text-[#0b1f3a]">{money(deposit)}</b></span>
-            <span className="whitespace-nowrap"><span className="font-semibold text-slate-500">{t("depAtEnd")}</span> <b className="tabular-nums text-[#0b1f3a]">{money(rest)}</b></span>
-            <button type="button" onClick={() => setShowNotes((x) => !x)} aria-expanded={notesOpen}
-              className="inline-flex items-center gap-1 whitespace-nowrap font-bold text-[#0f766e] hover:underline">
-              {notesOpen ? t("depHideNotes") : hasNotes ? t("depNotesN") : t("depAddNotes")}
-              <svg viewBox="0 0 20 20" className={`h-4 w-4 transition-transform duration-200 ${notesOpen ? "rotate-180" : ""}`} fill="currentColor" aria-hidden="true"><path d="M5.3 7.3a1 1 0 0 1 1.4 0L10 10.6l3.3-3.3a1 1 0 1 1 1.4 1.4l-4 4a1 1 0 0 1-1.4 0l-4-4a1 1 0 0 1 0-1.4z" /></svg>
-            </button>
-          </div>
+          {active && (
+            <div className="grid min-w-[17rem] flex-1 grid-cols-2 gap-2.5 animate-[bp-fade_0.2s_ease-out] lg:ml-auto lg:max-w-[26rem]">
+              <div className="rounded-xl bg-[#ecfdf5] px-3 py-2"><div className="text-[11px] font-bold uppercase text-[#047857]">{t("depAtAccept")}</div><div className="mt-0.5 text-[17px] font-extrabold tabular-nums text-[#0b1f3a]">{money(deposit)}</div></div>
+              <div className="rounded-xl border border-slate-200 bg-white px-3 py-2"><div className="text-[11px] font-bold uppercase text-slate-500">{t("depAtEnd")}</div><div className="mt-0.5 text-[17px] font-extrabold tabular-nums text-[#0b1f3a]">{money(rest)}</div></div>
+            </div>
+          )}
         </div>
-        {notesOpen && (
-          <div className="mt-3 grid gap-3 border-t border-[#d6ece6] pt-3 animate-[bp-fade_0.2s_ease-out] sm:grid-cols-2">
+        {active && (
+          <div className="mt-3 grid gap-3 border-t border-slate-200 pt-3 animate-[bp-fade_0.2s_ease-out] sm:grid-cols-2">
             <div>
               <label className="mb-[5px] block text-[13px] font-bold text-slate-700">{t("depCovers")}</label>
-              <input value={depNote} onChange={(e) => onDepNote(e.target.value)} placeholder={t("depCoversPh")} className={`${inputClass} text-[13.5px]`} />
+              <textarea rows={2} value={depNote} onChange={(e) => onDepNote(e.target.value)} placeholder={t("depCoversPh")} className={`${inputClass} bg-white text-[13.5px] leading-[1.45]`} />
             </div>
             <div>
               <label className="mb-[5px] block text-[13px] font-bold text-slate-700">{t("finalCovers")}</label>
-              <input value={finalNote} onChange={(e) => onFinalNote(e.target.value)} placeholder={t("finalCoversPh")} className={`${inputClass} text-[13.5px]`} />
+              <textarea rows={2} value={finalNote} onChange={(e) => onFinalNote(e.target.value)} placeholder={t("finalCoversPh")} className={`${inputClass} bg-white text-[13.5px] leading-[1.45]`} />
             </div>
           </div>
         )}
