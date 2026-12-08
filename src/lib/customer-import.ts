@@ -61,9 +61,11 @@ const SIMPLE: Record<string, string> = {
   customertype: "type", type: "type", customersubtype: "type", clienttype: "type",
   firstname: "first_name", givenname: "first_name", contactfirstname: "first_name", nombre: "first_name",
   lastname: "last_name", surname: "last_name", familyname: "last_name", contactlastname: "last_name", apellido: "last_name", apellidos: "last_name",
+  // Paso C.0p: QuickBooks ("Customer"), Jobber ("Display Name", "Client"), Housecall Pro ("Customer Name")
+  customer: "full_name", client: "full_name", clientname: "full_name", customerfullname: "full_name",
   name: "full_name", fullname: "full_name", contactname: "full_name", customername: "full_name", displayname: "full_name", nombrecompleto: "full_name",
   company: "company_name", companyname: "company_name", businessname: "company_name", business: "company_name", empresa: "company_name", organization: "company_name",
-  notes: "notes", note: "notes", comments: "notes", remarks: "notes", notas: "notes",
+  notes: "notes", note: "notes", comments: "notes", remarks: "notes", notas: "notes", customernotes: "notes", clientnotes: "notes",
 };
 
 const ADDRESS_ALIASES: Record<string, string> = {
@@ -73,13 +75,17 @@ const ADDRESS_ALIASES: Record<string, string> = {
   state: "state", province: "state", region: "state", stateprovince: "state", estado: "state",
   zip: "zip", zipcode: "zip", postalcode: "zip", postcode: "zip", code: "zip", codigopostal: "zip",
   country: "country", pais: "country",
+  // Paso C.0p: Housecall Pro ("Address Unit") y otras variantes
+  addressunit: "unit", addressstreet: "street", addresscity: "city", addressstate: "state", addresszip: "zip", addresszipcode: "zip", addresspostalcode: "zip", addresscountry: "country",
+  streetline1: "street", streetline2: "unit", line1: "street", line2: "unit", postal: "zip",
   label: "label", attention: "label",
 };
 
-function addressTarget(h: string): string | null {
+function addressTarget(h: string, hasBilling = false): string | null {
   const m = h.match(/^address([1-9])(label|street|unit|city|state|postalcode|zip|country)$/);
   if (m) return `addr${m[1]}:${m[2] === "postalcode" ? "zip" : m[2]}`;
-  for (const [prefix, slot] of [["billing", 1], ["service", 1], ["shipping", 2]] as const) {
+  // Jobber trae "Billing ..." y "Service ...": la de servicio va como segunda dirección
+  for (const [prefix, slot] of [["billing", 1], ["service", hasBilling ? 2 : 1], ["property", hasBilling ? 2 : 1], ["shipping", 2]] as const) {
     if (h.startsWith(prefix)) {
       const part = ADDRESS_ALIASES[h.slice(prefix.length)];
       if (part && part !== "label") return `addr${slot}:${part}`;
@@ -130,13 +136,14 @@ export function autoMap(headers: string[]): string[] {
     if (kind === "email") emailSlot = Math.max(emailSlot, +n);
   }
 
+  const hasBilling = headers.some((x) => norm(x).startsWith("billing"));
   return headers.map((raw, i) => {
     if (result[i] !== null) return result[i] as string;
     const h = norm(raw);
     if (SIMPLE[h]) return take(SIMPLE[h]);
-    const addr = addressTarget(h);
+    const addr = addressTarget(h, hasBilling);
     if (addr) return take(addr);
-    if (/phone|mobile|cell|fax|telephone|telefono|celular/.test(h) && phoneSlot < SLOTS.phone) return take(`phone:${++phoneSlot}`);
+    if (/phone|mobile|cell|fax|telephone|telefono|celular|(home|work|office|main|business)(number|no)$/.test(h) && phoneSlot < SLOTS.phone) return take(`phone:${++phoneSlot}`);
     if (/email|mail|correo/.test(h) && emailSlot < SLOTS.email) return take(`email:${++emailSlot}`);
     return "";
   });
