@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
@@ -49,6 +49,13 @@ export default function CustomersWorkspace({
   const [mSearchOpen, setMSearchOpen] = useState(false);
   // Paso C.2d: seleccionar varios (o todos) y borrarlos de golpe
   const [sel, setSel] = useState<Set<string>>(new Set());
+  // C.2e: los cuadritos empiezan ocultos; aparecen al dejar presionado un cliente (clic sostenido)
+  const [selMode, setSelMode] = useState(false);
+  useEffect(() => {
+    if (!selMode) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { setSelMode(false); setSel(new Set()); } };
+    window.addEventListener("keydown", onKey); return () => window.removeEventListener("keydown", onKey);
+  }, [selMode]);
   const [bulkBusy, setBulkBusy] = useState<string | null>(null);
   const [bulkMsg, setBulkMsg] = useState("");
   useEffect(() => { if (bulkMsg) { const tm = setTimeout(() => setBulkMsg(""), 4200); return () => clearTimeout(tm); } }, [bulkMsg]);
@@ -116,7 +123,7 @@ export default function CustomersWorkspace({
         setBulkBusy(t("bulkDeleting", { n: done, total: ids.length }));
       }
     }
-    setBulkBusy(null); setSel(new Set());
+    setBulkBusy(null); setSel(new Set()); setSelMode(false);
     setBulkMsg(failed ? t("bulkDelPartial", { n: done, f: failed }) : t("bulkDelDone", { n: done }));
     if (selectedId && ids.includes(selectedId)) router.replace("/dashboard/customers");
     router.refresh();
@@ -125,6 +132,9 @@ export default function CustomersWorkspace({
   const allOn = visibleIds.length > 0 && visibleIds.every((id) => sel.has(id));
   const toggle = (id: string) => setSel((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const toggleAll = () => setSel(allOn ? new Set() : new Set(visibleIds));
+  const startSelect = (id: string) => { if (!canImport) return; setSelMode(true); setSel((s) => new Set(s).add(id)); };
+  const exitSelect = () => { setSelMode(false); setSel(new Set()); };
+  const rowSel = (id: string) => ({ selMode, checked: sel.has(id), onToggle: () => toggle(id), onLong: canImport ? () => startSelect(id) : undefined });
 
   const listPane = selectedId
     ? "hidden w-full shrink-0 flex-col border-r border-slate-200 bg-white lg:flex lg:w-[340px]"
@@ -224,31 +234,42 @@ export default function CustomersWorkspace({
             </ul>
           ) : (
             <div className="px-5 pb-10 sm:px-8">
-              {/* Celular: filas compactas (avatar + nombre principal + correo), caben más clientes por pantalla */}
-              <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white md:hidden">
-                {list.map((c, i) => <MobileRow key={c.id} c={c} m={money[c.id]} color={colors[i]} />)}
-              </ul>
-              {canImport && (sel.size > 0 || bulkBusy) && (
-                <div className="mb-3 hidden flex-wrap items-center gap-3 rounded-xl border border-[#b9e3da] bg-[#f3fbf8] px-4 py-2.5 text-[13.5px] md:flex">
+              {/* C.2e: barra de selección (solo después del clic sostenido) */}
+              {selMode && (
+                <div className="sticky top-0 z-20 mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-[#b9e3da] bg-[#f3fbf8] px-3 py-2.5 text-[13.5px] sm:px-4">
                   <span className="font-bold text-[#0b1f3a]">{bulkBusy ?? t("bulkSelected", { n: sel.size })}</span>
-                  {!bulkBusy && sel.size < list.length && <button type="button" onClick={() => setSel(new Set(visibleIds))} className="font-bold text-[#0f766e] hover:underline">{t("bulkSelectAll", { n: list.length })}</button>}
                   {!bulkBusy && <>
-                    <button type="button" onClick={() => setSel(new Set())} className="font-semibold text-slate-500 hover:underline">{t("bulkClear")}</button>
-                    <button type="button" onClick={() => bulkDelete(Array.from(sel))} className="ml-auto inline-flex items-center gap-1.5 rounded-lg border border-[#fecdd3] bg-white px-3 py-1.5 font-bold text-[#be123c] transition-colors hover:bg-[#fff1f2]">
+                    <button type="button" onClick={() => bulkDelete(Array.from(sel))} disabled={!sel.size}
+                      className="ml-auto inline-flex items-center gap-1.5 rounded-lg border border-[#fecdd3] bg-white px-3 py-1.5 font-bold text-[#be123c] transition-colors hover:bg-[#fff1f2] disabled:opacity-40">
                       <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M4 6h12M8 6V4h4v2M6 6l1 10h6l1-10" /></svg>{t("bulkDelete", { n: sel.size })}
                     </button>
+                    <button type="button" onClick={exitSelect} className="rounded-lg px-2.5 py-1.5 font-semibold text-slate-500 transition-colors hover:bg-white hover:text-[#0b1f3a]">{t("bulkCancel")}</button>
                   </>}
                 </div>
               )}
+              {/* Celular: filas compactas (avatar + nombre principal + correo), caben más clientes por pantalla */}
+              <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white md:hidden">
+                {selMode && (
+                  <button type="button" onClick={toggleAll} className="flex w-full items-center gap-3 border-b border-slate-100 bg-slate-50/70 px-4 py-3 text-left text-[14px] font-semibold text-[#0b1f3a]">
+                    <SelBox on={allOn} some={!allOn && sel.size > 0} label={t("bulkSelectAllAria")} />{t("bulkSelectAllLabel")}
+                  </button>
+                )}
+                <ul className="divide-y divide-slate-100">
+                  {list.map((c, i) => <MobileRow key={c.id} c={c} m={money[c.id]} color={colors[i]} {...rowSel(c.id)} />)}
+                </ul>
+              </div>
               <div className="hidden overflow-hidden rounded-2xl border border-slate-200 bg-white md:block">
                 <div className="hidden items-center border-b border-slate-100 bg-slate-50/70 md:flex">
-                  {canImport && <span className="flex w-12 shrink-0 justify-center pl-2"><SelBox on={allOn} some={!allOn && sel.size > 0} onClick={toggleAll} label={t("bulkSelectAllAria")} /></span>}
-                  <div className={`grid flex-1 gap-4 py-3 pr-5 text-[11px] font-semibold uppercase tracking-wide text-slate-500 ${canImport ? "" : "pl-5"} ${COLS}`}>
-                    <span>{t("cName")}</span><span>{t("cCompany")}</span><span>{t("cEmail")}</span><span>{t("cPhone")}</span><span>{t("cLocation")}</span>
+                  {selMode && <span className="flex w-12 shrink-0 justify-center pl-2"><SelBox on={allOn} some={!allOn && sel.size > 0} onClick={toggleAll} label={t("bulkSelectAllAria")} /></span>}
+                  <div className={`grid flex-1 gap-4 py-3 pr-5 text-[11px] font-semibold uppercase tracking-wide text-slate-500 ${selMode ? "" : "pl-5"} ${COLS}`}>
+                    {selMode
+                      ? <button type="button" onClick={toggleAll} className="text-left font-bold uppercase text-[#0f766e] hover:underline">{t("bulkSelectAllLabel")}</button>
+                      : <span>{t("cName")}</span>}
+                    <span>{t("cCompany")}</span><span>{t("cEmail")}</span><span>{t("cPhone")}</span><span>{t("cLocation")}</span>
                   </div>
                 </div>
                 <ul className="divide-y divide-slate-100">
-                  {list.map((c, i) => <WideRow key={c.id} c={c} color={colors[i]} checkable={canImport} checked={sel.has(c.id)} onToggle={() => toggle(c.id)} />)}
+                  {list.map((c, i) => <WideRow key={c.id} c={c} color={colors[i]} {...rowSel(c.id)} />)}
                 </ul>
               </div>
             </div>
@@ -334,15 +355,18 @@ function subtitle(c: ListRow, type: (v: string) => string) {
 // Celular: solo el nombre principal (la compañía si es comercial, sin repetir el del dueño) y el correo
 
 // Celular: fila compacta (avatar + nombre principal + correo) con Receivables y Unused credits debajo
-function MobileRow({ c, m, color }: { c: ListRow; m?: { receivable: number; credit: number }; color?: string }) {
+function MobileRow({ c, m, color, ...rs }: { c: ListRow; m?: { receivable: number; credit: number }; color?: string } & RowSel) {
+  const press = useRowPress(rs);
+  const { selMode = false, checked = false } = rs;
   const t = useTranslations("customers");
   const usd = useFmt().usd;
   const name = c.customer_type === "commercial" && c.company_name ? c.company_name : c.display_name;
   const rec = m?.receivable ?? 0, cred = m?.credit ?? 0;
   return (
-    <li>
-      <Link prefetch={false} href={`/dashboard/customers/${c.id}`} className="block px-4 pb-2.5 pt-3 transition-colors active:bg-[#e9f7f4]">
+    <li className={checked ? "bg-[#f3fbf8]" : ""}>
+      <Link prefetch={false} href={`/dashboard/customers/${c.id}`} {...press} draggable={false} className="block select-none px-4 pb-2.5 pt-3 transition-colors [-webkit-touch-callout:none] active:bg-[#e9f7f4]">
         <span className="flex items-center gap-3">
+          {selMode && <SelBox on={checked} label={name} />}
           <Avatar name={name} url={null} seed={c.id} size={40} color={color} />
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[15.5px] font-semibold text-[#0b1f3a]">{name}</span>
@@ -385,26 +409,53 @@ function CompactRow({ c, active, color }: { c: ListRow; active: boolean; color?:
 }
 
 // Cuadrito para seleccionar (redondeado, se llena de teal)
-function SelBox({ on, some = false, onClick, label }: { on: boolean; some?: boolean; onClick: () => void; label: string }) {
+// C.2e: clic sostenido (≈½ segundo) en un cliente → aparecen los cuadritos. Con la selección abierta, tocar un
+// renglón lo marca o desmarca en vez de abrirlo.
+type RowSel = { selMode?: boolean; checked?: boolean; onToggle?: () => void; onLong?: () => void };
+function useRowPress({ selMode, onToggle, onLong }: RowSel) {
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const fired = useRef(false);
+  const start = useRef<{ x: number; y: number } | null>(null);
+  const clear = () => { if (timer.current) clearTimeout(timer.current); timer.current = null; };
+  return {
+    onPointerDown: (e: React.PointerEvent) => {
+      if (e.button !== 0 || !onLong) return;
+      fired.current = false; start.current = { x: e.clientX, y: e.clientY }; clear();
+      timer.current = setTimeout(() => { fired.current = true; if (!selMode) onLong(); else onToggle?.(); if (navigator.vibrate) navigator.vibrate(15); }, 480);
+    },
+    onPointerMove: (e: React.PointerEvent) => { if (start.current && Math.hypot(e.clientX - start.current.x, e.clientY - start.current.y) > 8) clear(); },
+    onPointerUp: clear, onPointerLeave: clear, onPointerCancel: clear,
+    onContextMenu: (e: React.MouseEvent) => { if (onLong) e.preventDefault(); },
+    onClick: (e: React.MouseEvent) => {
+      if (fired.current) { e.preventDefault(); fired.current = false; return; }
+      if (selMode) { e.preventDefault(); onToggle?.(); }
+    },
+  };
+}
+
+function SelBox({ on, some = false, onClick, label }: { on: boolean; some?: boolean; onClick?: () => void; label: string }) {
+  const Tag = onClick ? "button" : "span";
   return (
-    <button type="button" role="checkbox" aria-checked={on ? "true" : some ? "mixed" : "false"} aria-label={label} onClick={onClick}
+    <Tag {...(onClick ? { type: "button" as const, onClick } : {})} role="checkbox" aria-checked={on ? "true" : some ? "mixed" : "false"} aria-label={label}
       className={`flex h-[18px] w-[18px] items-center justify-center rounded-[5px] border-2 transition-colors ${on || some ? "border-[#0f766e] bg-[#0f766e] text-white" : "border-slate-300 bg-white hover:border-[#14a39a]"}`}>
       {on && <svg viewBox="0 0 24 24" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round"><path d="m5 12 5 5 9-10" /></svg>}
       {!on && some && <span className="h-0.5 w-2 rounded bg-white" />}
-    </button>
+    </Tag>
   );
 }
 
-function WideRow({ c, color, checkable = false, checked = false, onToggle }: { c: ListRow; color?: string; checkable?: boolean; checked?: boolean; onToggle?: () => void }) {
+function WideRow({ c, color, ...rs }: { c: ListRow; color?: string } & RowSel) {
+  const press = useRowPress(rs);
+  const { selMode = false, checked = false, onToggle } = rs;
   const primary = c.customer_addresses.find((a) => a.is_primary) ?? c.customer_addresses[0];
   const more = c.customer_addresses.length - 1;
   const person = [c.first_name, c.last_name].filter(Boolean).join(" ");
   const cx = useCustTx();
   return (
     <li className={`group relative flex items-center ${checked ? "bg-[#f3fbf8]" : ""}`}>
-      {checkable && <span className="flex w-12 shrink-0 justify-center pl-2"><SelBox on={checked} onClick={() => onToggle?.()} label={c.display_name} /></span>}
-      <Link prefetch={false} href={`/dashboard/customers/${c.id}`}
-        className={`grid flex-1 gap-1 py-4 pr-5 transition-colors hover:bg-[#f0faf7] md:items-center md:gap-4 ${checkable ? "" : "pl-5"} ${COLS}`}>
+      {selMode && <span className="flex w-12 shrink-0 justify-center pl-2"><SelBox on={checked} onClick={() => onToggle?.()} label={c.display_name} /></span>}
+      <Link prefetch={false} href={`/dashboard/customers/${c.id}`} {...press} draggable={false}
+        className={`grid flex-1 select-none gap-1 py-4 pr-5 transition-colors [-webkit-touch-callout:none] hover:bg-[#f0faf7] md:items-center md:gap-4 ${selMode ? "" : "pl-5"} ${COLS}`}>
         <span className="flex min-w-0 items-center gap-3">
           <Avatar name={c.display_name} url={null} seed={c.id} size={36} color={color} />
           <span className="min-w-0">

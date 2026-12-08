@@ -4608,7 +4608,9 @@
     "bulkDelMsg": "También se borran sus direcciones, teléfonos y correos. No se puede deshacer — si quieres, descarga primero un respaldo. Los clientes que tienen cotizaciones, facturas o trabajos tal vez no se puedan borrar.",
     "bulkDeleting": "Borrando… {n} de {total}",
     "bulkDelDone": "{n, plural, one {# cliente borrado} other {# clientes borrados}}",
-    "bulkDelPartial": "{n} borrados · {f} no se pudieron borrar (tienen documentos o trabajos)"
+    "bulkDelPartial": "{n} borrados · {f} no se pudieron borrar (tienen documentos o trabajos)",
+    "bulkCancel": "Cancelar",
+    "bulkSelectAllLabel": "Seleccionar todo"
   },
   "custUi": {
     "moreActions": "Más acciones",

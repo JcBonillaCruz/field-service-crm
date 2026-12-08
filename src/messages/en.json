@@ -4613,7 +4613,9 @@
     "bulkDelMsg": "Their addresses, phones and emails are deleted too. This can't be undone — download a backup first if you want one. Customers that have quotes, invoices or jobs may not be deleted.",
     "bulkDeleting": "Deleting… {n} of {total}",
     "bulkDelDone": "{n, plural, one {# customer deleted} other {# customers deleted}}",
-    "bulkDelPartial": "{n} deleted · {f} couldn't be deleted (they have documents or jobs)"
+    "bulkDelPartial": "{n} deleted · {f} couldn't be deleted (they have documents or jobs)",
+    "bulkCancel": "Cancel",
+    "bulkSelectAllLabel": "Select all"
   },
   "custUi": {
     "moreActions": "More actions",
