@@ -12873,6 +12873,7 @@
       "stop": "Stopped",
       "wait": "Next"
     },
-    "readyToCollect": "Ready to collect · {amount}"
+    "readyToCollect": "Ready to collect · {amount}",
+    "payTotal": "Total · {pct}% of the contract"
   }
 }

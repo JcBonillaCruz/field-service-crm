@@ -12868,6 +12868,7 @@
       "stop": "Detenida",
       "wait": "Sigue"
     },
-    "readyToCollect": "Listo para cobrar · {amount}"
+    "readyToCollect": "Listo para cobrar · {amount}",
+    "payTotal": "Total · {pct}% del contrato"
   }
 }

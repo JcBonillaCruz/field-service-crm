@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { createClient } from "@/lib/supabase/client";
 import type { CustomerOption } from "@/lib/sales-server";
-import type { StageTemplate } from "@/lib/construction";
+import { WHO_STYLE, type StageTemplate } from "@/lib/construction";
 import { AddressOpt, addrText, fromTemplate, lastDay, paymentRows, normalizeProject, shortDay, tinyDay, todayStr } from "@/lib/construction-projects";
 import { money } from "@/lib/finance-period";
 import CustomerSelect from "@/components/sales/CustomerSelect";
@@ -15,7 +15,7 @@ import MoneyInput from "@/components/ui/MoneyInput";
 import DatePicker from "@/components/ui/DatePicker";
 import { Toast } from "@/components/sales/SalesBits";
 import { ConstructionArt } from "@/components/AppIcons";
-import { Icon, NumInput, WhoLabel, btn, btnPri, card, fld, lbl } from "@/components/construction/TemplatesWorkspace";
+import { Icon, btn, btnPri, card, fld, lbl } from "@/components/construction/TemplatesWorkspace";
 
 // =====================================================================
 // Paso C.2 · Nuevo proyecto: cliente + dirección del trabajo + plantilla de etapas + inicio + contrato.
@@ -138,7 +138,7 @@ export default function ProjectForm({ companyId, canCost, customers, templates, 
               {preview.stages.map((s, i) => (
                 <div key={s.id} className="grid grid-cols-[1.75rem_minmax(0,1fr)_auto] items-center gap-2 border-t border-[#eef2f4] py-2 text-[13px] first:border-t-0">
                   <span className="text-[11.5px] font-bold text-[#94a3b8]">{i + 1}</span>
-                  <span className="min-w-0"><span className="block truncate font-semibold text-[#0b1f3a]">{s.name}</span><WhoLabel who={s.who} label={tc(`who.${s.who}`)} /></span>
+                  <span className="min-w-0"><span className="block truncate text-[14.5px] font-bold text-[#0b1f3a]">{s.name}</span><span className="block truncate text-[11.5px] font-semibold opacity-70" style={{ color: WHO_STYLE[s.who].color }}>{tc(`who.${s.who}`)}</span></span>
                   <span className="text-right text-[12px] text-[#5b6b80]">{tinyDay(s.start)} → {tinyDay(s.end)}</span>
                 </div>
               ))}
@@ -151,6 +151,11 @@ export default function ProjectForm({ companyId, canCost, customers, templates, 
                   <div className="mt-0.5 truncate text-[11.5px] text-[#5b6b80]">{p.stageIdx == null ? tc("paySign") : tc("payAfter", { n: p.stageIdx + 1, name: preview.stages[p.stageIdx]?.name ?? "" })}</div>
                 </div>
               ))}
+            </div>
+            {/* C.2g: total de los pagos = contrato (para que se vea que cuadra) */}
+            <div className="mt-2.5 flex items-center justify-between rounded-xl bg-[#f6f9fa] px-3 py-2 text-[12.5px]">
+              <span className="font-semibold text-[#5b6b80]">{t("payTotal", { pct: Math.round(preview.pays.reduce((a, p) => a + p.percent, 0) * 100) / 100 })}</span>
+              <b className="text-[#0b1f3a]">{money(preview.pays.reduce((a, p) => a + p.amount, 0))}</b>
             </div>
           </div>
         )}

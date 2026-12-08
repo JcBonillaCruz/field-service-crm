@@ -16,7 +16,7 @@ import SelectMenu from "@/components/ui/SelectMenu";
 import MoneyInput from "@/components/ui/MoneyInput";
 import DatePicker from "@/components/ui/DatePicker";
 import { Toast } from "@/components/sales/SalesBits";
-import { Icon, NumInput, WhoLabel, WhoPicker, btn, btnPri, card, fld, lbl } from "@/components/construction/TemplatesWorkspace";
+import { Icon, NumInput, WhoPicker, btn, btnPri, card, fld, lbl } from "@/components/construction/TemplatesWorkspace";
 
 // =====================================================================
 // Paso C.2 · Proyecto (pantalla 2 del diseño aprobado 7 dic 2026)
@@ -352,7 +352,7 @@ export default function ProjectView({ project, addresses, canCost, canDelete, es
                   </div>
                 </div>
                 <div className="h-1.5 rounded-full bg-[#edf1f3]"><div className="h-1.5 rounded-full transition-[width] duration-500" style={{ width: `${s.progress}%`, background: c.bar }} /></div>
-                <div className="flex min-w-0 items-center gap-1.5 text-[11.5px]"><WhoLabel who={s.who} label={s.crew || whoText(s.who)} /></div>
+                <div className="truncate text-[11.5px] font-semibold opacity-70" style={{ color: WHO_STYLE[s.who].color }}>{s.crew || whoText(s.who)}</div>
                 <div className="flex items-center justify-between text-[11.5px]">
                   <span className="text-[#5b6b80]">{tinyDay(s.start)} → {tinyDay(s.end)}</span>
                   {s.status === "stop" ? <span className="font-bold text-[#ea580c]">{t("st.stop")}</span> : late ? <span className="font-bold text-[#c2410c]">{t("pastDue")}</span> : s.status === "done" && s.done_at ? <span className="font-bold text-[#047857]">✓ {tinyDay(s.done_at)}</span> : null}
@@ -442,6 +442,10 @@ export default function ProjectView({ project, addresses, canCost, canDelete, es
               </button>
             );
           })}
+        </div>
+        <div className="mt-2.5 flex items-center justify-between rounded-xl bg-[#f6f9fa] px-3 py-2 text-[12.5px]">
+          <span className="font-semibold text-[#5b6b80]">{t("payTotal", { pct: Math.round(m.rows.reduce((a, r) => a + r.percent, 0) * 100) / 100 })}</span>
+          <b className="text-[#0b1f3a]">{money(m.rows.reduce((a, r) => a + r.amount, 0))}</b>
         </div>
         {payOpen && (() => {
           const r = m.rows.find((x) => x.id === payOpen); if (!r) return null;
