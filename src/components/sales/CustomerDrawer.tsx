@@ -213,7 +213,7 @@ export default function CustomerDrawer({ customerId, floating, onFloatOpen }: { 
           </button>
         ))}
       </div>
-      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
+      <div className="bp-scroll min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
         {tab === "details" ? <>{metrics}{folds$}</> : <div className="rounded-2xl border border-slate-200 bg-white px-4">{activity}</div>}
       </div>
     </>
@@ -271,7 +271,7 @@ export default function CustomerDrawer({ customerId, floating, onFloatOpen }: { 
             </button>
           ))}
         </div>
-        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
+        <div className="bp-scroll min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
           {tab === "details" ? <>{metrics}{folds$}</> : <div className="rounded-2xl border border-slate-200 bg-white px-4">{activity}</div>}
         </div>
       </aside>

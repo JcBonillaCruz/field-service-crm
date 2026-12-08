@@ -33,9 +33,6 @@ export default function DepositBox({ kind, value, onKind, onValue, deposit, rest
   return (
     <div className="min-w-0 rounded-2xl border-2 border-[#14a39a] bg-white p-[18px]">
       <div className="flex items-center gap-[11px]">
-        <span className="flex h-[42px] w-[42px] flex-none items-center justify-center rounded-xl text-white" style={{ background: "linear-gradient(135deg,#34d399,#059669)", boxShadow: "0 6px 14px rgba(5,150,105,.28)" }}>
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="13" rx="2.5" fill="currentColor" fillOpacity=".25" /><path d="M2 10h20M16 15h2" /></svg>
-        </span>
         <div className="min-w-0">
           <div className="text-[16px] font-extrabold text-[#0b1f3a]">{t("depBoxTitle")} <span className="ml-1 inline-flex items-center rounded-md bg-[#e8713a] px-[7px] py-[2px] align-middle text-[10.5px] font-extrabold tracking-[.04em] text-white">{t("depBoxNew")}</span></div>
           <div className="text-[12.5px] text-slate-500">{t("depBoxSub")}</div>
