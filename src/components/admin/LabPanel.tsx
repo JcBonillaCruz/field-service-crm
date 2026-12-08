@@ -75,7 +75,7 @@ export default function LabPanel({ demos, openBase = "" }: { demos: Demo[]; open
 
       {/* Paso C.0b: la empresa de prueba se crea con los mismos pasos que ve un cliente recién registrado */}
       {creating && (
-        <div className="fixed inset-0 z-[90] flex items-start justify-center overflow-y-auto overscroll-contain bg-[#0b1f3a]/40 px-4 py-8 backdrop-blur-[2px] sm:items-center" role="dialog" aria-modal="true" aria-label={t("newDemo")}>
+        <div className="fixed inset-0 z-[90] flex items-start justify-center overflow-y-auto overscroll-contain bg-[#0b1f3a]/45 px-4 py-8 sm:items-center" role="dialog" aria-modal="true" aria-label={t("newDemo")}>
           <div className="relative w-full max-w-4xl rounded-3xl bg-[#f7f9fa] p-5 shadow-[0_24px_60px_rgba(11,31,58,0.25)] animate-[bp-pop-in_0.25s_ease-out] sm:p-10">
             <button type="button" onClick={() => setCreating(false)} aria-label={t("x.cancel")}
               className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full text-slate-400 transition-all hover:rotate-90 hover:bg-red-50 hover:text-red-600">
