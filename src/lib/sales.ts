@@ -43,7 +43,7 @@ export type SalesDoc = {
   surcharges?: Surcharge[] | null; surcharge_total?: number | null;
   shipping_type?: "flat" | "percent" | null; shipping_value?: number | null; // Paso 6.9c
   // Paso 6.10: depósito pedido en la cotización · factura de depósito · crédito de depósitos en la factura final
-  deposit_type?: "percent" | "flat" | null; deposit_value?: number | null; is_deposit?: boolean | null; deposit_applied?: number | null;
+  deposit_type?: "percent" | "flat" | null; deposit_value?: number | null; deposit_note?: string | null; final_note?: string | null; /* Paso C.0 */ is_deposit?: boolean | null; deposit_applied?: number | null;
   signature_data?: string | null; signed_name?: string | null; signed_at?: string | null; last_email_at?: string | null; email_opened_at?: string | null;
   // Paso 10d: descuento por pago en efectivo (precio normal = precio con tarjeta)
   card_pct?: number | null; card_paid?: number | null;

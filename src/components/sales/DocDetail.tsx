@@ -84,6 +84,10 @@ export default function DocDetail({ data, actor }: { data: DocData; actor: strin
     const { error } = await db().from("sales_docs").update(patch).eq("id", doc.id);
     if (error) { setBusy(false); return flash(t("eStatus")); }
     await logActivity(doc.company_id, doc.kind, doc.id, message, actor);
+    // Paso C.0: al aceptar se crea sola la factura del anticipo (si la cotización lo pide y aún no existe)
+    if (next === "accepted" && isQuote && depositAmount(Number(doc.total), doc.deposit_type, doc.deposit_value) > 0) {
+      await db().rpc("quote_deposit_invoice", { p_quote: doc.id, p_actor: actor }).then(() => undefined, () => undefined);
+    }
     // Preferencia: convertir automáticamente al aceptar
     if (next === "accepted" && prefs.quote_settings.auto_convert && prefs.quote_settings.auto_convert !== "none") {
       const id = await convertQuote({ ...doc, status: "accepted" }, lines, prefs.quote_settings, actor, prefs.quote_settings.auto_convert === "send");

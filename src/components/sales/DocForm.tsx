@@ -29,6 +29,9 @@ import { DocTax, NO_TAX, SurchargePreset, TAX_COLS, TaxRate, TaxSetting, certExp
 import type { Surcharge } from "@/lib/sales";
 import { SaveTemplateModal, TemplateButton, TemplatePickerModal, useTemplates } from "@/components/templates/TemplatePicker";
 import { WorkTemplate, depositAmount, linesToTpl, tplToLines } from "@/lib/templates";
+import DepositBox from "@/components/sales/DepositBox";
+import { moduleOf } from "@/lib/admin-data";
+import { createClient } from "@/lib/supabase/client";
 
 type Addr = { id: string; label: string | null; street: string; unit: string | null; city: string; state: string | null; zip: string | null; country: string | null; is_primary: boolean } & TaxSetting;
 const snap = (a?: Addr | null): AddressSnap => (a ? { label: a.label, street: a.street, unit: a.unit, city: a.city, state: a.state, zip: a.zip, country: a.country } : null);
@@ -98,6 +101,25 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
   // Paso 6.10: depósito que pide la cotización (vacío o 0 = sin depósito)
   const [depType, setDepType] = useState<"percent" | "flat">(src?.deposit_type === "flat" ? "flat" : "percent");
   const [depValue, setDepValue] = useState(src?.deposit_type && Number(src.deposit_value) ? String(+Number(src.deposit_value)) : "");
+  // Paso C.0: anticipo con sus dos notas (todos los módulos menos limpieza; viene en 50% en cotizaciones nuevas)
+  const [depNote, setDepNote] = useState(src?.deposit_note ?? "");
+  const [finalNote, setFinalNote] = useState(src?.final_note ?? "");
+  const [depBox, setDepBox] = useState(false);
+  const depTouched = useRef(false);
+  useEffect(() => {
+    if (!isQuote) return;
+    let alive = true;
+    createClient().from("companies").select("industry").eq("id", companyId).maybeSingle()
+      .then(({ data: c }) => {
+        if (!alive || moduleOf((c as { industry: string | null } | null)?.industry ?? null) === "cleaning") return;
+        setDepBox(true);
+        if (!src && !depTouched.current) { setDepType("percent"); setDepValue((v) => (v ? v : "50")); }
+      }, () => undefined);
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isQuote, companyId]);
+  const onDepValue = (v: string) => { depTouched.current = true; setDepValue(v); };
+  const onDepType = (k: "percent" | "flat") => { depTouched.current = true; setDepType(k); };
   const [tplOpen, setTplOpen] = useState(false);
   const [saveTpl, setSaveTpl] = useState(false);
   const [tplMsg, setTplMsg] = useState("");
@@ -216,11 +238,19 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
     if (tp.subject && !subject.trim()) { setSubject(tp.subject); setShowSubject(true); }
     if (tp.notes && (!notes.trim() || notes === (settings.default_notes ?? ""))) setNotes(tp.notes);
     if (tp.terms && !tc.trim()) { setTc(tp.terms); setShowTc(true); }
-    if (isQuote && tp.deposit_type && tp.deposit_value > 0) { setDepType(tp.deposit_type); setDepValue(String(+tp.deposit_value)); }
+    if (isQuote && tp.deposit_type && tp.deposit_value > 0) { depTouched.current = true; setDepType(tp.deposit_type); setDepValue(String(+tp.deposit_value)); }
     setTplMsg(t("tplApplied", { name: tp.name }));
     setTimeout(() => setTplMsg(""), 2600);
   }
   const depAmount = isQuote ? depositAmount(totals.total, depType, Number(depValue) || 0) : 0;
+  const showDepBox = isQuote && depBox;
+  const notesBlock = (
+    <div>
+      <label className="mb-1.5 block text-[15px] text-slate-700">{t("notes")}</label>
+      <textarea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} className={inputClass} />
+      <p className="mt-1 text-[12px] text-slate-500">{showDepBox ? t("notesNoDep") : t("notesHint", { kind })}</p>
+    </div>
+  );
 
   function onTerms(v: string) { setTerms(v); if (v !== "Custom") setDue(dueFromTerms(date, v)); }
   function onDate(d: string) { setDate(d); if (!isQuote && terms !== "Custom") setDue(dueFromTerms(d, terms)); }
@@ -266,9 +296,11 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
       notes: notes.trim() || null, terms: tc.trim() || null, updated_at: now,
       // Paso 6.10: depósito (solo si lo pidieron o ya estaba guardado; sin el SQL 6.10 se guarda sin él)
       ...(isQuote && (Number(depValue) > 0 || src?.deposit_type) ? { deposit_type: Number(depValue) > 0 ? depType : null, deposit_value: Number(depValue) > 0 ? round2(Number(depValue)) : 0 } : {}),
+      // Paso C.0 (SQL C.0): qué cubre el anticipo y qué cubre el pago final
+      ...(isQuote && (depNote.trim() || finalNote.trim() || src?.deposit_note || src?.final_note) ? { deposit_note: Number(depValue) > 0 ? depNote.trim() || null : null, final_note: Number(depValue) > 0 ? finalNote.trim() || null : null } : {}),
     };
-    const noDep = (e: { message?: string } | null) => Boolean(e && /deposit_/i.test(e.message ?? ""));
-    const strip = (r: Record<string, unknown>) => { const { deposit_type: _a, deposit_value: _b, ...rest } = r; return rest; };
+    const noDep = (e: { message?: string } | null) => Boolean(e && /deposit_|final_note/i.test(e.message ?? ""));
+    const strip = (r: Record<string, unknown>) => { const { deposit_type: _a, deposit_value: _b, deposit_note: _c, final_note: _d, ...rest } = r; return rest; };
     let id = editing ? src!.id : "";
     if (editing) {
       const upd = { ...row, number: num, ...(mode === "sent" && src!.status === "draft" ? { status: "sent", sent_at: now } : {}) };
@@ -440,12 +472,12 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
             {/* Paso 7.1b: calculadora de limpieza (solo sale en empresas con el módulo Limpieza) */}
             <CleaningCalculator companyId={companyId} onAdd={(add) => setLines((prev) => [...prev.filter((l) => l.item_id || l.name.trim()), ...add].map((l, i) => ({ ...l, position: i })))} />
             <LineItems lines={lines} setLines={setLines} items={items} />
-            <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-              <div>
-                <label className="mb-1.5 block text-[15px] text-slate-700">{t("notes")}</label>
-                <textarea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} className={inputClass} />
-                <p className="mt-1 text-[12px] text-slate-500">{t("notesHint", { kind })}</p>
-              </div>
+            <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+              {showDepBox ? (
+                <DepositBox kind={depType} value={depValue} onKind={onDepType} onValue={onDepValue} deposit={depAmount} rest={round2(totals.total - depAmount)}
+                  depNote={depNote} onDepNote={setDepNote} finalNote={finalNote} onFinalNote={setFinalNote} money={(n) => `$${num2(n)}`} />
+              ) : notesBlock}
+              <div className="flex min-w-0 flex-col gap-3.5">
               <div className="min-w-0 rounded-xl bg-[#f7f9fa] p-4">
                 {(!compactTotals || showSummary) && (
                   <div className="space-y-3.5 text-[15px]">
@@ -561,8 +593,15 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
                   </div>
                 )}
                 <div className={`flex justify-between text-[18px] font-semibold text-[#0b1f3a] ${(!compactTotals || showSummary) ? "mt-4 border-t border-slate-200 pt-4" : ""}`}><span>{t("total")}</span><span className="tabular-nums">{num2(totals.total)}</span></div>
+                {/* Paso C.0: anticipo escogido en el recuadro de la izquierda */}
+                {showDepBox && depAmount > 0 && (
+                  <div className="mt-3 border-t border-dashed border-[#d5dee3] pt-2.5 text-[15px]">
+                    <div className="flex justify-between font-bold text-[#047857]"><span>{depType === "percent" ? t("depRowPct", { p: +Number(depValue) }) : t("deposit")}</span><span className="tabular-nums">${num2(depAmount)}</span></div>
+                    <p className="mt-1 text-right text-[13px] text-slate-500">{t("depLeft", { amount: `$${num2(round2(totals.total - depAmount))}` })}</p>
+                  </div>
+                )}
                 {/* Paso 6.10: depósito al aceptar (ej. 50% al aceptar y 50% al terminar) */}
-                {isQuote && (
+                {isQuote && !showDepBox && (
                   <div className="mt-4 space-y-1.5 border-t border-dashed border-slate-200 pt-4 text-[15px]">
                     <TotRow label={t("deposit")}
                       amount={<span className={depAmount > 0 ? "font-semibold text-[#0b1f3a]" : ""}>{num2(depAmount)}</span>}>
@@ -576,6 +615,8 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
                     {showSummary ? t("hideSummary") : t("showSummary")}<svg viewBox="0 0 20 20" className={`h-4 w-4 transition-transform ${showSummary ? "rotate-180" : ""}`} fill="currentColor"><path d="M5.3 7.3a1 1 0 0 1 1.4 0L10 10.6l3.3-3.3a1 1 0 1 1 1.4 1.4l-4 4a1 1 0 0 1-1.4 0l-4-4a1 1 0 0 1 0-1.4z" /></svg>
                   </button>
                 )}
+              </div>
+              {showDepBox && notesBlock}
               </div>
             </div>
           </div>

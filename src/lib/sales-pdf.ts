@@ -314,6 +314,11 @@ export async function buildSalesPdf(inputRaw: PdfInput): Promise<Uint8Array> {
     y -= 14; const off = icon(note ? TPL_ICONS.note : TPL_ICONS.shield, M, y); text(label, M + off, y, { color: MUTED }); y -= base + (tp.icons ? 8 : 5);
     ls.forEach((l) => { if (ensure(base + 3)) y -= 4; text(l, M, y, { color: INK }); y -= base + 3; });
   };
+  // Paso C.0: qué cubre el anticipo y qué cubre el pago final (misma plantilla, mismo estilo que Notas)
+  if (doc.kind === "quote" && depositAmount(Number(doc.total), doc.deposit_type, doc.deposit_value) > 0) {
+    para(L.depositCovers, doc.deposit_note ?? null, true);
+    para(L.finalCovers, doc.final_note ?? null, true);
+  }
   para(L.notes, doc.notes, true);
   para(L.termsConditions, doc.terms);
   // Firma del cliente: abajo, justo arriba del pie de página de la última hoja (se ve más profesional)

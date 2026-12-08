@@ -30,6 +30,7 @@ const EN = {
   // Paso 6.10: depósitos
   depositDue: (p: string) => (p ? `Deposit due on acceptance (${p})` : "Deposit due on acceptance"), depositRest: "Remaining after deposit",
   depositApplied: (n: string) => (n ? `Deposit applied (${n})` : "Deposit applied"), depositLine: (n: string) => `Deposit for quote ${n}`, depositDesc: (p: string) => `${p} of the quote total`,
+  depositCovers: "What the deposit covers", finalCovers: "What the final payment covers",
   notes: "Notes", termsConditions: "Terms & Conditions", thanks: "Thank you!",
   signedBy: "Accepted & signed by the customer", signatureOf: (n: string) => `Signature of ${n}`,
   receivedBy: "Received by (name & signature)", date: "Date", poweredBy: "POWERED BY",
@@ -70,6 +71,7 @@ const ES: Dict = {
   paymentMade: "Pago recibido", writtenOff: "Saldo cancelado",
   depositDue: (p: string) => (p ? `Depósito al aceptar (${p})` : "Depósito al aceptar"), depositRest: "Resta después del depósito",
   depositApplied: (n: string) => (n ? `Depósito aplicado (${n})` : "Depósito aplicado"), depositLine: (n: string) => `Depósito de la cotización ${n}`, depositDesc: (p: string) => `${p} del total de la cotización`,
+  depositCovers: "Qué cubre el anticipo", finalCovers: "Qué cubre el pago final",
   notes: "Notas", termsConditions: "Términos y condiciones", thanks: "¡Gracias!",
   signedBy: "Aceptada y firmada por el cliente", signatureOf: (n: string) => `Firma de ${n}`,
   receivedBy: "Recibido por (nombre y firma)", date: "Fecha", poweredBy: "HECHO CON",

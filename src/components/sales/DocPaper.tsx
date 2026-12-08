@@ -223,8 +223,11 @@ export default function DocPaper({ doc: docIn, lines: linesIn, prefs, companyNam
             </div>
           )}
 
-          {(doc.notes || doc.terms) && (
+          {(doc.notes || doc.terms || (depAmt > 0 && (doc.deposit_note || doc.final_note))) && (
             <div className="mt-10 space-y-5">
+              {/* Paso C.0: qué cubre el anticipo y qué cubre el pago final */}
+              {depAmt > 0 && doc.deposit_note && <div><p className="text-slate-500">{ic(TPL_ICONS.note)}{L.depositCovers}</p><p className="whitespace-pre-line text-[#0b1f3a]">{doc.deposit_note}</p></div>}
+              {depAmt > 0 && doc.final_note && <div><p className="text-slate-500">{ic(TPL_ICONS.note)}{L.finalCovers}</p><p className="whitespace-pre-line text-[#0b1f3a]">{doc.final_note}</p></div>}
               {doc.notes && <div><p className="text-slate-500">{ic(TPL_ICONS.note)}{L.notes}</p><p className="whitespace-pre-line text-[#0b1f3a]">{doc.notes}</p></div>}
               {doc.terms && <div><p className="text-slate-500">{ic(TPL_ICONS.shield)}{L.termsConditions}</p><p className="whitespace-pre-line text-[#0b1f3a]">{doc.terms}</p></div>}
             </div>
