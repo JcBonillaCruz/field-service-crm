@@ -57,6 +57,21 @@ function SiteEquipmentInner({ companyId, jobId, addressId, customerId, sites, va
     setOff(false); setList((data ?? []) as Equipment[]);
   }, [byCustomer, addressId, customerId]);
   useEffect(() => { load(); }, [load]);
+  // Paso 11.8d: borrar directo desde la lista con el circulito rojo (el técnico solo lo que él agregó)
+  const [me, setMe] = useState<string | null>(null);
+  const [delId, setDelId] = useState<string | null>(null);
+  const jobErr = useJobError();
+  useEffect(() => { createClient().auth.getUser().then(({ data }) => setMe(data.user?.id ?? null)); }, []);
+  async function quickDelete(e: Equipment) {
+    if (delId) return;
+    if (!(await confirmDelete({ title: t("deleteQ", { kind: eq.kindLabel(e.kind).toLowerCase() }), message: t("deleteBody") }))) return;
+    setDelId(e.id);
+    const sb = createClient();
+    const { error } = jobId ? await sb.rpc("tech_delete_equipment", { p_job: jobId, p_id: e.id }) : await sb.from("customer_equipment").delete().eq("id", e.id);
+    setDelId(null);
+    if (error) return onToast?.(jobErr(error), true);
+    onToast?.(t("deleted")); load();
+  }
 
   if (off || !list) return null;
   const noSite = byCustomer ? !(sites ?? []).length : !addressId;
@@ -65,9 +80,11 @@ function SiteEquipmentInner({ companyId, jobId, addressId, customerId, sites, va
   const row = (e: Equipment) => {
     const w = warrantyOf(e), meta = WARRANTY_META[w.status];
     const sub = [e.serial ? `S/N ${e.serial}` : t("noSerial"), e.location_note, e.install_date ? t("installedOn", { date: fmtDate(e.install_date) }) : ""].filter(Boolean).join(" · ");
+    const canX = !readOnly && (!tech || (me !== null && e.created_by === me));
     return (
-      <button key={e.id} type="button" onClick={() => !readOnly && setDraft(toDraft(e))} disabled={readOnly}
-        className={`group flex w-full items-center gap-3 rounded-xl border border-slate-100 px-3 py-2.5 text-left transition-colors duration-150 enabled:hover:bg-slate-50 disabled:cursor-default ${e.is_active ? "" : "opacity-60"}`}>
+      <div key={e.id} className={`flex items-center gap-2 transition-opacity ${delId === e.id ? "pointer-events-none opacity-40" : ""}`}>
+      <button type="button" onClick={() => !readOnly && setDraft(toDraft(e))} disabled={readOnly}
+        className={`group flex min-w-0 flex-1 items-center gap-3 rounded-xl border border-slate-100 px-3 py-2.5 text-left transition-colors duration-150 enabled:hover:bg-slate-50 disabled:cursor-default ${e.is_active ? "" : "opacity-60"}`}>
         <EquipmentArt size={36} className="shrink-0" />
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
@@ -79,6 +96,13 @@ function SiteEquipmentInner({ companyId, jobId, addressId, customerId, sites, va
         </span>
         {!readOnly && <svg viewBox="0 0 20 20" className="h-4 w-4 shrink-0 text-slate-300 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-[#0f766e]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m8 5 5 5-5 5" /></svg>}
       </button>
+      {canX && (
+        <button type="button" onClick={() => quickDelete(e)} aria-label={`${tc("delete")} · ${eq.equipmentName(e)}`} title={tc("delete")}
+          className="group/x flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#fff1f2] text-[#e11d48] transition-all duration-150 hover:scale-110 hover:bg-[#e11d48] hover:text-white">
+          <svg viewBox="0 0 20 20" className="h-4 w-4 transition-transform duration-200 group-hover/x:rotate-90" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l8 8M14 6l-8 8" /></svg>
+        </button>
+      )}
+      </div>
     );
   };
   const addBtn = !readOnly && !noSite && (
