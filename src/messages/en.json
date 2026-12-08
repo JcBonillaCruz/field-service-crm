@@ -150,7 +150,9 @@
     "leads": "Leads",
     "money": "Income & expenses",
     "pipeline": "Pipeline",
-    "billing": "Billing"
+    "billing": "Billing",
+    "stageTemplates": "Stage templates",
+    "construction": "Construction"
   },
   "navAdd": {
     "customers": "New Customer",
@@ -215,6 +217,14 @@
         "1": "Dispatch",
         "2": "Technicians",
         "3": "Timesheets"
+      }
+    },
+    "construction": {
+      "label": "Construction",
+      "hint": "Projects by stages and payments by stage",
+      "parts": {
+        "0": "Stage templates",
+        "1": "Payment schedule"
       }
     }
   },
@@ -12613,5 +12623,92 @@
     "close": "Close",
     "prev": "Previous",
     "next": "Next"
+  },
+  "construction": {
+    "title": "Stage templates",
+    "subtitle": "Build your own templates. When quoting you pick one and change whatever you want on that quote.",
+    "new": "New template",
+    "duplicate": "Duplicate",
+    "newTemplate": "New template",
+    "allTemplates": "All templates",
+    "emptyTitle": "No stage templates yet",
+    "emptyText": "Start with our templates for remodeling, kitchens, bathrooms, painting and custom cabinets, then change them however you like.",
+    "useStarters": "Use starter templates",
+    "fromScratch": "Start from scratch",
+    "startersAdded": "Starter templates added",
+    "stagesCount": "{n} stages",
+    "name": "Name",
+    "namePh": "e.g. Full remodel",
+    "type": "Type",
+    "normalDays": "Normal days",
+    "daysShort": "days",
+    "useStageDays": "Stages add up to {n} days · use that",
+    "stages": "Stages",
+    "dragHint": "drag to change the order",
+    "evenSplit": "Split evenly",
+    "addStage": "Stage",
+    "col": {
+      "stage": "Stage",
+      "includes": "What's included",
+      "excludes": "Not included",
+      "who": "Who does it",
+      "days": "Days",
+      "weight": "% progress"
+    },
+    "includesPh": "What this stage includes",
+    "stageN": "Stage {n}",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "removeStage": "Remove stage",
+    "noStages": "No stages yet. Add the first one.",
+    "weightHelp": "\"% progress\" = how much each stage weighs in the project's total progress (a big stage weighs more than a small one).",
+    "weightOk": "Progress adds up to 100%",
+    "weightBad": "Progress adds up to {n}% · must be 100%",
+    "payments": "Payment schedule for this template",
+    "addPayment": "Payment",
+    "payN": "Payment {n}",
+    "removePayment": "Remove payment",
+    "whenReleased": "When it's released",
+    "paySign": "When signed",
+    "payAfter": "After stage {n} · {name}",
+    "noPayments": "No payments yet.",
+    "payHelp": "Each payment is released when signing or when its stage is finished. Finished stage = billed stage.",
+    "payOk": "Payments add up to 100%",
+    "payBad": "Payments add up to {n}% · must be 100%",
+    "who": {
+      "us": "Us",
+      "sub": "Subcontractor",
+      "owner": "The owner",
+      "tbd": "To be decided",
+      "allowance": "Allowance"
+    },
+    "kind": {
+      "remodeling": "Remodeling",
+      "painting": "Painting",
+      "cabinets": "Cabinets",
+      "roofing": "Roofing",
+      "flooring": "Flooring",
+      "other": "Other"
+    },
+    "copyOf": "{name} (copy)",
+    "save": "Save",
+    "saving": "Saving…",
+    "saved": "Template saved",
+    "unsaved": "You have unsaved changes",
+    "discard": "Discard",
+    "discardQ": "Discard your changes?",
+    "discardText": "The changes to this template haven't been saved.",
+    "deleteTemplate": "Delete template",
+    "cancelNew": "Cancel new template",
+    "deleteQ": "Delete the template \"{name}\"?",
+    "deleted": "Template deleted",
+    "needsSql": "Stage templates aren't ready in the database yet.",
+    "err": {
+      "name": "Give the template a name",
+      "stageName": "Every stage needs a name",
+      "weights": "Stage progress must add up to 100%",
+      "payments": "Payments must add up to 100%",
+      "save": "Couldn't save. Try again."
+    }
   }
 }

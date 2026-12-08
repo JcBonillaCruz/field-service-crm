@@ -150,7 +150,9 @@
     "leads": "Leads",
     "money": "Ingresos y gastos",
     "pipeline": "Pipeline",
-    "billing": "Facturación"
+    "billing": "Facturación",
+    "stageTemplates": "Plantillas de etapas",
+    "construction": "Construcción"
   },
   "navAdd": {
     "customers": "Nuevo cliente",
@@ -215,6 +217,14 @@
         "1": "Despacho",
         "2": "Técnicos",
         "3": "Hojas de tiempo"
+      }
+    },
+    "construction": {
+      "label": "Construcción",
+      "hint": "Proyectos por etapas y cobros por etapa",
+      "parts": {
+        "0": "Plantillas de etapas",
+        "1": "Calendario de pagos"
       }
     }
   },
@@ -12608,5 +12618,92 @@
     "close": "Cerrar",
     "prev": "Anterior",
     "next": "Siguiente"
+  },
+  "construction": {
+    "title": "Plantillas de etapas",
+    "subtitle": "Cada compañía arma sus plantillas. Al cotizar escoges una y luego cambias lo que quieras en esa cotización.",
+    "new": "Nueva plantilla",
+    "duplicate": "Duplicar",
+    "newTemplate": "Nueva plantilla",
+    "allTemplates": "Todas las plantillas",
+    "emptyTitle": "Todavía no tienes plantillas de etapas",
+    "emptyText": "Empieza con nuestras plantillas de remodelación, cocina, baño, pintura y gabinetes a la medida, y luego cámbialas como quieras.",
+    "useStarters": "Usar plantillas de inicio",
+    "fromScratch": "Empezar desde cero",
+    "startersAdded": "Plantillas de inicio agregadas",
+    "stagesCount": "{n} etapas",
+    "name": "Nombre",
+    "namePh": "Ej. Remodelación completa",
+    "type": "Tipo",
+    "normalDays": "Días normales",
+    "daysShort": "días",
+    "useStageDays": "Las etapas suman {n} días · usar eso",
+    "stages": "Etapas",
+    "dragHint": "arrastra para cambiar el orden",
+    "evenSplit": "Repartir parejo",
+    "addStage": "Etapa",
+    "col": {
+      "stage": "Etapa",
+      "includes": "Qué incluye",
+      "excludes": "Qué no incluye",
+      "who": "Quién la hace",
+      "days": "Días",
+      "weight": "% avance"
+    },
+    "includesPh": "Qué incluye esta etapa",
+    "stageN": "Etapa {n}",
+    "moveUp": "Subir",
+    "moveDown": "Bajar",
+    "removeStage": "Quitar etapa",
+    "noStages": "Todavía no hay etapas. Agrega la primera.",
+    "weightHelp": "\"% avance\" = cuánto pesa cada etapa en el avance total del proyecto (una etapa grande pesa más que una pequeña).",
+    "weightOk": "El avance suma 100%",
+    "weightBad": "El avance suma {n}% · debe ser 100%",
+    "payments": "Calendario de pagos de esta plantilla",
+    "addPayment": "Pago",
+    "payN": "Pago {n}",
+    "removePayment": "Quitar pago",
+    "whenReleased": "Cuándo se libera",
+    "paySign": "Al firmar",
+    "payAfter": "Al terminar etapa {n} · {name}",
+    "noPayments": "Todavía no hay pagos.",
+    "payHelp": "Cada pago se libera al firmar o al terminar su etapa. Etapa terminada = etapa cobrada.",
+    "payOk": "Los pagos suman 100%",
+    "payBad": "Los pagos suman {n}% · deben ser 100%",
+    "who": {
+      "us": "Nosotros",
+      "sub": "Subcontratista",
+      "owner": "El dueño",
+      "tbd": "Por definir",
+      "allowance": "Allowance"
+    },
+    "kind": {
+      "remodeling": "Remodelación",
+      "painting": "Pintura",
+      "cabinets": "Gabinetes",
+      "roofing": "Techos",
+      "flooring": "Pisos",
+      "other": "Otro"
+    },
+    "copyOf": "{name} (copia)",
+    "save": "Guardar",
+    "saving": "Guardando…",
+    "saved": "Plantilla guardada",
+    "unsaved": "Tienes cambios sin guardar",
+    "discard": "Descartar",
+    "discardQ": "¿Descartar tus cambios?",
+    "discardText": "Los cambios de esta plantilla no se han guardado.",
+    "deleteTemplate": "Borrar plantilla",
+    "cancelNew": "Cancelar plantilla nueva",
+    "deleteQ": "¿Borrar la plantilla \"{name}\"?",
+    "deleted": "Plantilla borrada",
+    "needsSql": "Las plantillas de etapas todavía no están listas en la base de datos.",
+    "err": {
+      "name": "Ponle nombre a la plantilla",
+      "stageName": "Cada etapa necesita nombre",
+      "weights": "El avance de las etapas debe sumar 100%",
+      "payments": "Los pagos deben sumar 100%",
+      "save": "No se pudo guardar. Intenta otra vez."
+    }
   }
 }

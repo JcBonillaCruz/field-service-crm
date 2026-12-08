@@ -3,7 +3,8 @@
 import { lockScroll } from "@/lib/use-scroll-lock";
 import { createClient } from "@/lib/supabase/client";
 
-import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
+import { ModuleCtx, useCompanyModule } from "@/components/module-ctx";
 import { moduleOf } from "@/lib/admin-data";
 import { createPortal } from "react-dom";
 import Image from "next/image";
@@ -19,7 +20,7 @@ import Avatar from "@/components/Avatar";
 import NotificationsProvider from "@/components/NotificationsProvider";
 import { AppsGrid } from "@/components/AppsMenu";
 import { useInstallApp } from "@/components/InstallPrompt";
-import { BillingAppArt, FinanceArt, InventoryArt, JobsArt, QrArt, SettingsArt, TeamAppArt } from "@/components/AppIcons";
+import { BillingAppArt, ConstructionArt, FinanceArt, InventoryArt, JobsArt, QrArt, SettingsArt, TeamAppArt } from "@/components/AppIcons";
 import { DashboardArt } from "@/components/home/DashArt";
 import { canManageSales } from "@/lib/sales";
 import { groupsFor, itemAt } from "@/components/settings/SettingsHub";
@@ -49,9 +50,10 @@ type NavItem = {
 export const navKey = (label: string) => label.replace(/&/g, " ").split(/\s+/).filter(Boolean)
   .map((w, i) => (i === 0 ? w.toLowerCase() : w[0].toUpperCase() + w.slice(1).toLowerCase())).join("");
 
-export type AppId = "finance" | "qr" | "inventory" | "jobs";
+export type AppId = "finance" | "qr" | "inventory" | "jobs" | "construction";
 export const appOf = (path: string): AppId =>
-  path.startsWith("/dashboard/tools/qr") ? "qr" : path.startsWith("/dashboard/inventory") ? "inventory" : path.startsWith("/dashboard/jobs") ? "jobs" : "finance";
+  path.startsWith("/dashboard/tools/qr") ? "qr" : path.startsWith("/dashboard/inventory") ? "inventory" : path.startsWith("/dashboard/jobs") ? "jobs"
+    : path.startsWith("/dashboard/construction") ? "construction" : "finance";
 
 const SETTINGS: NavItem = { label: "Settings", href: "/dashboard/settings", icon: "M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1M15 5v4M9 10v4M17 15v4", roles: ["owner", "manager"] };
 
@@ -129,25 +131,32 @@ const JOBS_NAV: NavItem[] = [
   { label: "Team", href: "/dashboard/jobs/team", addHref: "/dashboard/jobs/team/invite", addLabel: "Member", roles: ["owner", "manager"], also: ["/dashboard/jobs/time-off"], icon: "M9.5 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3 20a6.5 6.5 0 0 1 13 0M19 8v6M16 11h6" },
   { label: "Settings", href: "/dashboard/jobs/settings", roles: ["owner", "manager"], icon: "M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1M15 5v4M9 10v4M17 15v4" },
 ];
-const NAV_BY_APP: Record<AppId, NavItem[]> = { finance: FINANCE_NAV, qr: QR_NAV, inventory: INVENTORY_NAV, jobs: JOBS_NAV };
+// Paso C.1: Construcción — su propio menú (solo empresas de construcción, remodelación, pintura, gabinetes…).
+// Solo lo que ya funciona; Tablero, Proyectos, Facturas de avance, etc. se agregan en C.2–C.8.
+const CONS = "/dashboard/construction";
+const CONSTRUCTION_NAV: NavItem[] = [
+  { label: "Stage templates", href: `${CONS}/templates`, addHref: `${CONS}/templates?new=1`, addLabel: "Template", roles: MANAGE, icon: "M5 4h14v16H5zM9 8h6M9 12h6M9 16h3" },
+];
+const NAV_BY_APP: Record<AppId, NavItem[]> = { finance: FINANCE_NAV, qr: QR_NAV, inventory: INVENTORY_NAV, jobs: JOBS_NAV, construction: CONSTRUCTION_NAV };
 const APP_TITLE: Record<AppId, { label: string; icon: string; color: string }> = {
   finance: { label: "Finances", icon: "M12 2.5v19M16.6 6.6c-.6-1.6-2.4-2.6-4.6-2.6-2.6 0-4.6 1.3-4.6 3.4 0 4.8 9.4 2.5 9.4 7.4 0 2.1-2.1 3.5-4.8 3.5-2.4 0-4.4-1.1-5-2.9", color: "#0f766e" },
   qr: { label: "QR Studio", icon: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM14 18h2v2h-2zM18 14h2v2h-2z", color: "#4f46e5" },
   inventory: { label: "Inventory", icon: "M12 3 20 7.5v9L12 21l-8-4.5v-9zM4 7.5 12 12l8-4.5M12 12v9", color: "#d97706" },
   jobs: { label: "Jobs", icon: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4", color: "#2563eb" },
+  construction: { label: "Construction", icon: "M3 21h18M5 21V7l7-4 7 4v14M9 21v-5h6v5", color: "#c2410c" },
 };
 
 // Paso 6.3 — Computadora: las apps viven en el menú izquierdo (acordeón).
 // Clic en una app = va a su inicio (Finances → Home) y abre su menú de siempre debajo, con sus grupos desplegables.
 // Al tocar otra app, la anterior se cierra y se abre la nueva. La flechita abre/cierra sin cambiar de pantalla.
 // Paso 6.3c: Team y Settings (los de toda la compañía) son filas propias, como una app más (dueño y manager).
-const APP_ORDER: AppId[] = ["finance", "jobs", "inventory", "qr"];
+const APP_ORDER: AppId[] = ["finance", "construction", "jobs", "inventory", "qr"];
 const appArt = (id: AppId, size: number) =>
-  id === "finance" ? <FinanceArt size={size} /> : id === "inventory" ? <InventoryArt size={size} /> : id === "jobs" ? <JobsArt size={size} /> : <QrArt size={size} />;
+  id === "construction" ? <ConstructionArt size={size} /> : id === "finance" ? <FinanceArt size={size} /> : id === "inventory" ? <InventoryArt size={size} /> : id === "jobs" ? <JobsArt size={size} /> : <QrArt size={size} />;
 // Inicio de cada app (el técnico va directo a lo suyo)
 const appHome = (id: AppId, role: Role | null) =>
   role === "technician" ? (id === "inventory" ? "/dashboard/inventory/van" : "/dashboard/jobs/mine")
-    : id === "finance" ? "/dashboard" : id === "jobs" ? "/dashboard/jobs" : id === "inventory" ? "/dashboard/inventory/dashboard" : "/dashboard/tools/qr";
+    : id === "finance" ? "/dashboard" : id === "construction" ? "/dashboard/construction" : id === "jobs" ? "/dashboard/jobs" : id === "inventory" ? "/dashboard/inventory/dashboard" : "/dashboard/tools/qr";
 const GLOBAL_SETTINGS = "/dashboard/settings";
 const GLOBAL_TEAM = "/dashboard/team";
 const GLOBAL_BILLING = "/dashboard/billing"; // Paso 10.4b: Facturación como una app más (dueño y gerente)
@@ -156,9 +165,8 @@ const ACCOUNT = "/dashboard/account";
 // Paso 6.3d / 6.17: Settings general en el menú izquierdo, con las mismas opciones de la ventana de Settings
 // (Mi cuenta, Organización, Apps). Solo las opciones que ya funcionan.
 // Paso 7.1: el módulo de la empresa (hvac, cleaning…) cambia algunos nombres del menú
-const ModuleCtx = createContext<string>("general");
-// Módulo de la empresa actual ("hvac", "cleaning", "restoration", "general") para cualquier pantalla de la app
-export const useCompanyModule = () => useContext(ModuleCtx);
+// (Paso C.1: vive en module-ctx.ts para que el menú de apps también lo use)
+export { useCompanyModule };
 const useNavName = () => {
   const mod = useContext(ModuleCtx);
   return (label: string) => (mod === "cleaning" && label === "Maintenance plans" ? "recurringCleanings" : navKey(label));
@@ -213,7 +221,10 @@ function DesktopNav({ role, onNavigate }: { role: Role | null; onNavigate?: () =
   const [expanded, setExpanded] = useState<Open>(now);
   useEffect(() => setExpanded(now), [now]);
   // El técnico solo ve Jobs e Inventory
-  const apps = APP_ORDER.filter((id) => role !== "technician" || id === "inventory" || id === "jobs");
+  // Paso C.1: Construcción solo para empresas de ese módulo (y no para el técnico)
+  const mod = useCompanyModule();
+  const apps = APP_ORDER.filter((id) => role !== "technician" || id === "inventory" || id === "jobs")
+    .filter((id) => id !== "construction" || (mod === "construction" && role !== "technician"));
   const installApp = useInstallApp();
   const showGlobal = Boolean(role && SETTINGS.roles?.includes(role));
   const extras = showGlobal ? [
@@ -498,7 +509,7 @@ export default function AppShell({
   // Logo → inicio de la app donde estás (Finances, Inventory o QR Studio). El técnico va a su van.
   const appNow = appOf(pathname || "");
   const homeHref = role === "technician" ? (appNow === "inventory" ? "/dashboard/inventory/van" : "/dashboard/jobs/mine")
-    : appNow === "inventory" ? "/dashboard/inventory" : appNow === "jobs" ? "/dashboard/jobs" : appNow === "qr" ? "/dashboard/tools/qr" : "/dashboard";
+    : appNow === "inventory" ? "/dashboard/inventory" : appNow === "construction" ? "/dashboard/construction" : appNow === "jobs" ? "/dashboard/jobs" : appNow === "qr" ? "/dashboard/tools/qr" : "/dashboard";
 
   // Paso 6.17: al cerrar la ventana de Settings se regresa a la última pantalla de la app
   useEffect(() => {

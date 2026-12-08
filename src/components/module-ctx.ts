@@ -1,0 +1,7 @@
+"use client";
+import { createContext, useContext } from "react";
+
+// Paso 7.1: módulo de la empresa actual ("hvac", "cleaning", "restoration", "construction", "general")
+// En su propio archivo para que el menú de apps (AppsMenu) lo use sin importar AppShell.
+export const ModuleCtx = createContext<string>("general");
+export const useCompanyModule = () => useContext(ModuleCtx);

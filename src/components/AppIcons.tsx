@@ -158,3 +158,25 @@ export function BillingAppArt({ size = 48, className = "" }: { size?: number; cl
     </svg>
   );
 }
+
+// Paso C.1: Construcción — casa en obra con andamio, casco y barra de avance por etapas
+export function ConstructionArt({ size = 48, className = "" }: { size?: number; className?: string }) {
+  return (
+    <svg viewBox="0 0 48 48" width={size} height={size} className={className} aria-hidden="true">
+      <circle cx="24" cy="25" r="20" fill="#fff1e6" />
+      {/* casa */}
+      <path d="M9 22 22 11l13 11v15a1.5 1.5 0 0 1-1.5 1.5h-23A1.5 1.5 0 0 1 9 37z" fill="#fff" stroke="#c2410c" strokeWidth="1.4" strokeLinejoin="round" />
+      <path d="M6.5 23.5 22 10.5l15.5 13" fill="none" stroke="#0b1f3a" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      <rect x="18.5" y="29" width="7" height="9.5" rx="1" fill="#ffd9bf" stroke="#c2410c" strokeWidth="1.2" />
+      {/* barra de avance por etapas */}
+      <rect x="12.5" y="23" width="19" height="3" rx="1.5" fill="#f1e4da" />
+      <rect x="12.5" y="23" width="12" height="3" rx="1.5" fill="#14a39a" />
+      {/* casco */}
+      <g className="origin-[36px_33px] transition-transform duration-300 group-hover/app:-rotate-12 group-hover/app:scale-110 group-hover:-rotate-12 group-hover:scale-110">
+        <path d="M29.5 36a6.5 6.5 0 0 1 13 0z" fill="#e8713a" />
+        <path d="M28 36h16" stroke="#0b1f3a" strokeWidth="2" strokeLinecap="round" />
+        <path d="M36 29.5V33" stroke="#fff" strokeWidth="1.4" strokeLinecap="round" />
+      </g>
+    </svg>
+  );
+}
