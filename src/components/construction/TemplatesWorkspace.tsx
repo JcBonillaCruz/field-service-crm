@@ -25,23 +25,23 @@ import { ConstructionArt } from "@/components/AppIcons";
 
 type Draft = { id: string | null; name: string; kind: TemplateKind; normal_days: number; stages: TemplateStage[]; payments: TemplatePayment[] };
 
-const fld = "h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-[14px] text-[#0b1f3a] outline-none transition-colors focus:border-[#0f766e] focus:ring-4 focus:ring-[#14a39a]/15";
-const card = "rounded-2xl border border-[#e3e9ec] bg-white";
-const lbl = "text-[11.5px] font-semibold text-[#5b6b80]";
-const btn = "inline-flex items-center gap-1.5 whitespace-nowrap rounded-[10px] border border-[#d5dee3] bg-white px-3.5 py-2 text-[13px] font-bold text-[#0b1f3a] transition-colors duration-100 hover:border-[#14a39a] hover:bg-[#e9f7f4] hover:text-[#0f766e] disabled:opacity-50";
-const btnPri = "inline-flex items-center gap-1.5 whitespace-nowrap rounded-[10px] border border-[#0f766e] bg-[#0f766e] px-3.5 py-2 text-[13px] font-bold text-white transition-colors duration-100 hover:bg-[#e9f7f4] hover:text-[#0f766e] disabled:opacity-50";
+export const fld = "h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-[14px] text-[#0b1f3a] outline-none transition-colors focus:border-[#0f766e] focus:ring-4 focus:ring-[#14a39a]/15";
+export const card = "rounded-2xl border border-[#e3e9ec] bg-white";
+export const lbl = "text-[11.5px] font-semibold text-[#5b6b80]";
+export const btn = "inline-flex items-center gap-1.5 whitespace-nowrap rounded-[10px] border border-[#d5dee3] bg-white px-3.5 py-2 text-[13px] font-bold text-[#0b1f3a] transition-colors duration-100 hover:border-[#14a39a] hover:bg-[#e9f7f4] hover:text-[#0f766e] disabled:opacity-50";
+export const btnPri = "inline-flex items-center gap-1.5 whitespace-nowrap rounded-[10px] border border-[#0f766e] bg-[#0f766e] px-3.5 py-2 text-[13px] font-bold text-white transition-colors duration-100 hover:bg-[#e9f7f4] hover:text-[#0f766e] disabled:opacity-50";
 
 const toDraft = (t: StageTemplate): Draft => ({ id: t.id, name: t.name, kind: t.kind, normal_days: t.normal_days, stages: t.stages.map((s) => ({ ...s })), payments: t.payments.map((p) => ({ ...p })) });
 const blankStage = (): TemplateStage => ({ id: newId(), name: "", includes: "", excludes: "", who: "us", days: 1, weight: 0 });
 const sameDraft = (a: Draft | null, b: Draft | null) => JSON.stringify(a) === JSON.stringify(b);
 
-function Icon({ d, className = "h-4 w-4" }: { d: string; className?: string }) {
+export function Icon({ d, className = "h-4 w-4" }: { d: string; className?: string }) {
   return <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>;
 }
 const PLUS = "M12 5v14M5 12h14";
 
 // Quién la hace: ícono + texto de color en peso 700 (no parece botón)
-function WhoLabel({ who, label }: { who: Who; label: string }) {
+export function WhoLabel({ who, label }: { who: Who; label: string }) {
   const s = WHO_STYLE[who];
   return (
     <span className="inline-flex min-w-0 items-center gap-1.5 text-[12.5px] font-bold" style={{ color: s.color }}>
@@ -50,7 +50,7 @@ function WhoLabel({ who, label }: { who: Who; label: string }) {
   );
 }
 
-function WhoPicker({ value, onChange, label }: { value: Who; onChange: (v: Who) => void; label: (w: Who) => string }) {
+export function WhoPicker({ value, onChange, label }: { value: Who; onChange: (v: Who) => void; label: (w: Who) => string }) {
   return (
     <Listbox value={value} onChange={onChange}>
       <ListboxButton className="flex h-10 w-full items-center justify-between gap-1 rounded-lg border border-transparent px-2 text-left transition-colors hover:border-slate-200 hover:bg-slate-50 focus:outline-none data-[open]:border-[#0f766e] data-[open]:bg-white">
@@ -83,7 +83,7 @@ function AddButton({ label, onClick, tall = false }: { label: string; onClick: (
 }
 
 // Número que se escribe a mano (no solo flechitas)
-function NumInput({ value, onChange, suffix, ariaLabel, max }: { value: number; onChange: (n: number) => void; suffix?: string; ariaLabel: string; max?: number }) {
+export function NumInput({ value, onChange, suffix, ariaLabel, max }: { value: number; onChange: (n: number) => void; suffix?: string; ariaLabel: string; max?: number }) {
   const [txt, setTxt] = useState(String(value));
   useEffect(() => { if (Number(txt) !== value) setTxt(String(value)); }, [value]); // eslint-disable-line react-hooks/exhaustive-deps
   return (

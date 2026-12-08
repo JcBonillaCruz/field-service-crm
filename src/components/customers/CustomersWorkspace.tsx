@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
@@ -21,6 +21,7 @@ import { createClient } from "@/lib/supabase/client";
 import { useTranslations } from "next-intl";
 import { useCustTx } from "@/i18n/useCustTx";
 import { useFmt } from "@/i18n/useFmt";
+import { Toast } from "@/components/sales/SalesBits";
 
 const dash = <span className="text-slate-300">—</span>;
 const COLS = "md:grid-cols-[2fr_1.6fr_2fr_1.3fr_1.4fr]";
@@ -46,6 +47,11 @@ export default function CustomersWorkspace({
   const [exportOpen, setExportOpen] = useState(false);
   const [mSheet, setMSheet] = useState<null | "filter" | "sort" | "more">(null);
   const [mSearchOpen, setMSearchOpen] = useState(false);
+  // Paso C.2d: seleccionar varios (o todos) y borrarlos de golpe
+  const [sel, setSel] = useState<Set<string>>(new Set());
+  const [bulkBusy, setBulkBusy] = useState<string | null>(null);
+  const [bulkMsg, setBulkMsg] = useState("");
+  useEffect(() => { if (bulkMsg) { const tm = setTimeout(() => setBulkMsg(""), 4200); return () => clearTimeout(tm); } }, [bulkMsg]);
 
   // IMPORTANTE: todos los hooks (incluido useMemo) van antes de cualquier return,
   // o React se rompe al cambiar entre la lista y el formulario.
@@ -81,6 +87,44 @@ export default function CustomersWorkspace({
     router.replace(`${pathname}${s ? `?${s}` : ""}`, { scroll: false });
     setMSheet(null);
   }
+
+  // Borra en grupos de 200; si un grupo falla (ej. un cliente con facturas), prueba uno por uno
+  async function bulkDelete(ids: string[]) {
+    if (!ids.length || bulkBusy) return;
+    const sb = createClient();
+    const ok = await confirmDelete({
+      title: t("bulkDelTitle", { n: ids.length }), message: t("bulkDelMsg"),
+      download: { filename: "clientes-respaldo", data: async () => {
+        const out: unknown[] = [];
+        for (let i = 0; i < ids.length; i += 200) {
+          const { data } = await sb.from("customers").select("*, customer_addresses(*), customer_phones(*), customer_emails(*)").in("id", ids.slice(i, i + 200));
+          out.push(...(data ?? []));
+        }
+        return out;
+      } },
+    });
+    if (!ok) return;
+    let done = 0; let failed = 0;
+    for (let i = 0; i < ids.length; i += 200) {
+      const chunk = ids.slice(i, i + 200);
+      setBulkBusy(t("bulkDeleting", { n: done, total: ids.length }));
+      const { error } = await sb.from("customers").delete().in("id", chunk);
+      if (!error) { done += chunk.length; continue; }
+      for (const id of chunk) {
+        const r = await sb.from("customers").delete().eq("id", id);
+        if (r.error) failed++; else done++;
+        setBulkBusy(t("bulkDeleting", { n: done, total: ids.length }));
+      }
+    }
+    setBulkBusy(null); setSel(new Set());
+    setBulkMsg(failed ? t("bulkDelPartial", { n: done, f: failed }) : t("bulkDelDone", { n: done }));
+    if (selectedId && ids.includes(selectedId)) router.replace("/dashboard/customers");
+    router.refresh();
+  }
+  const visibleIds = list.map((c) => c.id);
+  const allOn = visibleIds.length > 0 && visibleIds.every((id) => sel.has(id));
+  const toggle = (id: string) => setSel((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const toggleAll = () => setSel(allOn ? new Set() : new Set(visibleIds));
 
   const listPane = selectedId
     ? "hidden w-full shrink-0 flex-col border-r border-slate-200 bg-white lg:flex lg:w-[340px]"
@@ -184,12 +228,27 @@ export default function CustomersWorkspace({
               <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white md:hidden">
                 {list.map((c, i) => <MobileRow key={c.id} c={c} m={money[c.id]} color={colors[i]} />)}
               </ul>
+              {canImport && (sel.size > 0 || bulkBusy) && (
+                <div className="mb-3 hidden flex-wrap items-center gap-3 rounded-xl border border-[#b9e3da] bg-[#f3fbf8] px-4 py-2.5 text-[13.5px] md:flex">
+                  <span className="font-bold text-[#0b1f3a]">{bulkBusy ?? t("bulkSelected", { n: sel.size })}</span>
+                  {!bulkBusy && sel.size < list.length && <button type="button" onClick={() => setSel(new Set(visibleIds))} className="font-bold text-[#0f766e] hover:underline">{t("bulkSelectAll", { n: list.length })}</button>}
+                  {!bulkBusy && <>
+                    <button type="button" onClick={() => setSel(new Set())} className="font-semibold text-slate-500 hover:underline">{t("bulkClear")}</button>
+                    <button type="button" onClick={() => bulkDelete(Array.from(sel))} className="ml-auto inline-flex items-center gap-1.5 rounded-lg border border-[#fecdd3] bg-white px-3 py-1.5 font-bold text-[#be123c] transition-colors hover:bg-[#fff1f2]">
+                      <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M4 6h12M8 6V4h4v2M6 6l1 10h6l1-10" /></svg>{t("bulkDelete", { n: sel.size })}
+                    </button>
+                  </>}
+                </div>
+              )}
               <div className="hidden overflow-hidden rounded-2xl border border-slate-200 bg-white md:block">
-                <div className={`hidden gap-4 border-b border-slate-100 bg-slate-50/70 px-5 py-3 text-[11px] font-semibold uppercase tracking-wide text-slate-500 md:grid ${COLS}`}>
-                  <span>{t("cName")}</span><span>{t("cCompany")}</span><span>{t("cEmail")}</span><span>{t("cPhone")}</span><span>{t("cLocation")}</span>
+                <div className="hidden items-center border-b border-slate-100 bg-slate-50/70 md:flex">
+                  {canImport && <span className="flex w-12 shrink-0 justify-center pl-2"><SelBox on={allOn} some={!allOn && sel.size > 0} onClick={toggleAll} label={t("bulkSelectAllAria")} /></span>}
+                  <div className={`grid flex-1 gap-4 py-3 pr-5 text-[11px] font-semibold uppercase tracking-wide text-slate-500 ${canImport ? "" : "pl-5"} ${COLS}`}>
+                    <span>{t("cName")}</span><span>{t("cCompany")}</span><span>{t("cEmail")}</span><span>{t("cPhone")}</span><span>{t("cLocation")}</span>
+                  </div>
                 </div>
                 <ul className="divide-y divide-slate-100">
-                  {list.map((c, i) => <WideRow key={c.id} c={c} color={colors[i]} />)}
+                  {list.map((c, i) => <WideRow key={c.id} c={c} color={colors[i]} checkable={canImport} checked={sel.has(c.id)} onToggle={() => toggle(c.id)} />)}
                 </ul>
               </div>
             </div>
@@ -251,11 +310,17 @@ export default function CustomersWorkspace({
           <Link prefetch={false} href="/dashboard/customers/import" onClick={() => setMSheet(null)} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-[15px] text-slate-700 transition-all hover:bg-[#f6fbfa] active:scale-[0.98] active:bg-[#e9f7f4]">
             <svg viewBox="0 0 20 20" className="h-5 w-5 text-[#0f766e]" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M10 3v9m0 0-3.5-3.5M10 12l3.5-3.5M4 14v1.5A1.5 1.5 0 0 0 5.5 17h9a1.5 1.5 0 0 0 1.5-1.5V14" strokeLinecap="round" strokeLinejoin="round" /></svg>{t("importCsv")}
           </Link>
+          {canImport && list.length > 0 && (
+            <button type="button" onClick={() => { setMSheet(null); bulkDelete(visibleIds); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-[15px] text-[#be123c] transition-all hover:bg-[#fff1f2] active:scale-[0.98]">
+              <svg viewBox="0 0 20 20" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><path d="M4 6h12M8 6V4h4v2M6 6l1 10h6l1-10" /></svg>{t("bulkDeleteList", { n: list.length })}
+            </button>
+          )}
           <p className="px-1 text-[13px] text-slate-500">{t("dataYours")}</p>
         </div>
       </BottomSheet>
 
       <ExportModal open={exportOpen} onClose={() => setExportOpen(false)} />
+      <Toast text={bulkMsg || (bulkBusy && !sel.size ? bulkBusy : "")} />
     </div>
   );
 }
@@ -319,15 +384,27 @@ function CompactRow({ c, active, color }: { c: ListRow; active: boolean; color?:
   );
 }
 
-function WideRow({ c, color }: { c: ListRow; color?: string }) {
+// Cuadrito para seleccionar (redondeado, se llena de teal)
+function SelBox({ on, some = false, onClick, label }: { on: boolean; some?: boolean; onClick: () => void; label: string }) {
+  return (
+    <button type="button" role="checkbox" aria-checked={on ? "true" : some ? "mixed" : "false"} aria-label={label} onClick={onClick}
+      className={`flex h-[18px] w-[18px] items-center justify-center rounded-[5px] border-2 transition-colors ${on || some ? "border-[#0f766e] bg-[#0f766e] text-white" : "border-slate-300 bg-white hover:border-[#14a39a]"}`}>
+      {on && <svg viewBox="0 0 24 24" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round"><path d="m5 12 5 5 9-10" /></svg>}
+      {!on && some && <span className="h-0.5 w-2 rounded bg-white" />}
+    </button>
+  );
+}
+
+function WideRow({ c, color, checkable = false, checked = false, onToggle }: { c: ListRow; color?: string; checkable?: boolean; checked?: boolean; onToggle?: () => void }) {
   const primary = c.customer_addresses.find((a) => a.is_primary) ?? c.customer_addresses[0];
   const more = c.customer_addresses.length - 1;
   const person = [c.first_name, c.last_name].filter(Boolean).join(" ");
   const cx = useCustTx();
   return (
-    <li className="group relative">
+    <li className={`group relative flex items-center ${checked ? "bg-[#f3fbf8]" : ""}`}>
+      {checkable && <span className="flex w-12 shrink-0 justify-center pl-2"><SelBox on={checked} onClick={() => onToggle?.()} label={c.display_name} /></span>}
       <Link prefetch={false} href={`/dashboard/customers/${c.id}`}
-        className={`grid gap-1 px-5 py-4 transition-colors hover:bg-[#f0faf7] md:items-center md:gap-4 ${COLS}`}>
+        className={`grid flex-1 gap-1 py-4 pr-5 transition-colors hover:bg-[#f0faf7] md:items-center md:gap-4 ${checkable ? "" : "pl-5"} ${COLS}`}>
         <span className="flex min-w-0 items-center gap-3">
           <Avatar name={c.display_name} url={null} seed={c.id} size={36} color={color} />
           <span className="min-w-0">

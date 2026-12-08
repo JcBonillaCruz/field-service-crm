@@ -106,6 +106,12 @@ export default function CustomerImport({ companyId }: { companyId: string }) {
       setProgress(Math.min(100, Math.round(((i + chunk.length) / ready.length) * 100)));
     }
     total.errors.sort((a, b) => a.row - b.row);
+    // Paso C.2b: si todo entró bien, se cierra el importador y te lleva directo a la lista de clientes
+    if (total.errors.length === 0) {
+      router.push("/dashboard/customers");
+      router.refresh();
+      return;
+    }
     setResult(total);
     setProgress(null);
     router.refresh();

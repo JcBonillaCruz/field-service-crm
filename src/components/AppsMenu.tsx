@@ -17,7 +17,7 @@ type App = { id: "finance" | "qr" | "inventory" | "jobs" | "construction"; label
 export const APPS: App[] = [
   // Paso C.1: solo empresas de construcción (remodelación, pintura, gabinetes…)
   { id: "construction", label: "Construction", href: "/dashboard/construction", icon: "M3 21h18M5 21V7l7-4 7 4v14M9 21v-5h6v5",
-    tone: ["#fff3ea", "#ffe2cc", "#c2410c"], hint: "Projects by stages and payments by stage", parts: ["Stage templates", "Payment schedule"] },
+    tone: ["#fff3ea", "#ffe2cc", "#c2410c"], hint: "Projects by stages and payments by stage", parts: ["Projects", "Stage templates", "Payment schedule"] },
   { id: "finance", label: "Finances", href: "/dashboard", icon: "M12 2.5v19M16.6 6.6c-.6-1.6-2.4-2.6-4.6-2.6-2.6 0-4.6 1.3-4.6 3.4 0 4.8 9.4 2.5 9.4 7.4 0 2.1-2.1 3.5-4.8 3.5-2.4 0-4.4-1.1-5-2.9",
     tone: ["#e6f6f2", "#c9ede3", "#0f766e"], hint: "Sales, customers and your money", parts: ["Customers", "Quotes", "Invoices", "Catalog", "Money In", "Expenses"] },
   { id: "qr", label: "QR Studio", href: "/dashboard/tools/qr", icon: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM14 18h2v2h-2zM18 14h2v2h-2z",

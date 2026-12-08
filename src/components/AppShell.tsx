@@ -133,9 +133,11 @@ const JOBS_NAV: NavItem[] = [
   { label: "Settings", href: "/dashboard/jobs/settings", roles: ["owner", "manager"], icon: "M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1M15 5v4M9 10v4M17 15v4" },
 ];
 // Paso C.1: Construcción — su propio menú (solo empresas de construcción, remodelación, pintura, gabinetes…).
-// Solo lo que ya funciona; Tablero, Proyectos, Facturas de avance, etc. se agregan en C.2–C.8.
+// Solo lo que ya funciona; Tablero, Facturas de avance, etc. se agregan en C.3–C.8.
 const CONS = "/dashboard/construction";
 const CONSTRUCTION_NAV: NavItem[] = [
+  // Paso C.2: Proyectos (avance, contrato, etapas y pagos)
+  { label: "Projects", href: `${CONS}/projects`, addHref: `${CONS}/projects/new`, addLabel: "Project", roles: MANAGE, icon: "M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6M9 11h.01M15 11h.01" },
   { label: "Stage templates", href: `${CONS}/templates`, addHref: `${CONS}/templates?new=1`, addLabel: "Template", roles: MANAGE, icon: "M5 4h14v16H5zM9 8h6M9 12h6M9 16h3" },
 ];
 const NAV_BY_APP: Record<AppId, NavItem[]> = { finance: FINANCE_NAV, qr: QR_NAV, inventory: INVENTORY_NAV, jobs: JOBS_NAV, construction: CONSTRUCTION_NAV };
