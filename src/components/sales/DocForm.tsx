@@ -456,22 +456,12 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
 
         {(isQuote || !simple) && (
           <div className="space-y-5 border-b border-slate-200 px-5 py-6 sm:px-8 max-sm:mx-3 max-sm:mt-3 max-sm:rounded-2xl max-sm:border max-sm:border-slate-200 max-sm:bg-white max-sm:px-4 max-sm:shadow-[0_1px_4px_rgba(15,40,60,0.06)]">
-            <div className="grid max-w-[1100px] gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
-              <FormRow label={t("salesperson")} htmlFor="d-sp" width="max-w-[340px]">
-                <Combobox immediate value={salesperson} onChange={(v: string | null) => v != null && setSalesperson(v)}>
-                  <div className="relative">
-                    <ComboboxInput id="d-sp" autoComplete="off" placeholder={t("salespersonPh")} displayValue={(v: string) => v} onChange={(e) => setSalesperson(e.target.value)} className={`${inputClass} pr-10`} />
-                    <ComboboxButton className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400"><Chevron /></ComboboxButton>
-                  </div>
-                  <ComboboxOptions anchor="bottom start" transition className={`${panelClass} w-[var(--input-width)]`}>
-                    {[actor, ...salespeople].filter((v, i, a) => v && a.indexOf(v) === i).map((p) => <ComboboxOption key={p} value={p} className={optionClass}><span>{p}</span><Check /></ComboboxOption>)}
-                  </ComboboxOptions>
-                </Combobox>
-              </FormRow>
+            {/* Paso C.0o: sin "Vendedor" (empresas de servicio no lo usan); las cotizaciones viejas guardan el que tenían */}
+            <div className="grid max-w-[1100px] gap-5">
               {mobile && !showSubject ? (
                 <button type="button" onClick={() => setShowSubject(true)} className="text-left text-[14px] font-medium text-[#2563eb]">{t("addSubject")}</button>
               ) : (
-                <FormRow tight label={t("subjectPo")} htmlFor="d-subj" width="max-w-[340px]" hint={t("subjectHint", { kind })}>
+                <FormRow label={t("subjectPo")} htmlFor="d-subj" width="max-w-[460px]" hint={t("subjectHint", { kind })}>
                   <input id="d-subj" value={subject} onChange={(e) => setSubject(e.target.value.replace(/\n/g, " "))} placeholder={t("subjectPoPh")} className={inputClass} />
                 </FormRow>
               )}
