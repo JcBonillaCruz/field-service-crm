@@ -11,6 +11,7 @@ import { AddressOpt, addrText, fromTemplate, lastDay, paymentRows, normalizeProj
 import { money } from "@/lib/finance-period";
 import CustomerSelect from "@/components/sales/CustomerSelect";
 import SelectMenu from "@/components/ui/SelectMenu";
+import MoneyInput from "@/components/ui/MoneyInput";
 import DatePicker from "@/components/ui/DatePicker";
 import { Toast } from "@/components/sales/SalesBits";
 import { ConstructionArt } from "@/components/AppIcons";
@@ -120,8 +121,8 @@ export default function ProjectForm({ companyId, canCost, customers, templates, 
           <div className="min-w-0"><span className={`${lbl} mb-1 block`}>{t("start")}</span><DatePicker value={start} onChange={setStart} /></div>
           <label className="min-w-0"><span className={`${lbl} mb-1 block`}>{t("reference")}</span>
             <input className={fld} value={reference} placeholder={t("referencePh")} onChange={(e) => setReference(e.target.value)} /></label>
-          <div className="min-w-0"><span className={`${lbl} mb-1 block`}>{t("contract")}</span><NumInput value={contract} onChange={setContract} ariaLabel={t("contract")} suffix="$" /></div>
-          {canCost && <div className="min-w-0"><span className={`${lbl} mb-1 block`}>{t("estCost")} <span className="font-medium text-[#94a3b8]">· {t("onlyYou")}</span></span><NumInput value={cost} onChange={setCost} ariaLabel={t("estCost")} suffix="$" /></div>}
+          <div className="min-w-0"><span className={`${lbl} mb-1 block`}>{t("contract")}</span><MoneyInput value={contract} onChange={setContract} ariaLabel={t("contract")} /></div>
+          {canCost && <div className="min-w-0"><span className={`${lbl} mb-1 block`}>{t("estCost")} <span className="font-medium text-[#94a3b8]">· {t("onlyYou")}</span></span><MoneyInput value={cost} onChange={setCost} ariaLabel={t("estCost")} /></div>}
           <label className="min-w-0 sm:col-span-2"><span className={`${lbl} mb-1 block`}>{t("notes")}</span>
             <textarea rows={3} className={`${fld} h-auto py-2`} value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
         </div>

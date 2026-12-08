@@ -13,6 +13,7 @@ import {
   addDays, addrText, diffDays, lastDay, moneySummary, projectCode, projectProgress, shortDay, stageCounts, tinyDay, todayStr,
 } from "@/lib/construction-projects";
 import SelectMenu from "@/components/ui/SelectMenu";
+import MoneyInput from "@/components/ui/MoneyInput";
 import DatePicker from "@/components/ui/DatePicker";
 import { Toast } from "@/components/sales/SalesBits";
 import { Icon, NumInput, WhoLabel, WhoPicker, btn, btnPri, card, fld, lbl } from "@/components/construction/TemplatesWorkspace";
@@ -225,8 +226,8 @@ export default function ProjectView({ project, addresses, canCost, canDelete, es
               <label className="mt-1.5 flex items-center gap-2 text-[12px] text-[#5b6b80]"><input type="checkbox" className="accent-[#0f766e]" checked={info.shift} onChange={(e) => setInfo({ ...info, shift: e.target.checked })} />{t("shiftAll")}</label>
             )}
           </div>
-          <div className="min-w-0"><span className={`${lbl} mb-1 block`}>{t("contract")}</span><NumInput value={info.contract_amount} onChange={(n) => setInfo({ ...info, contract_amount: n })} ariaLabel={t("contract")} suffix="$" /></div>
-          {canCost && <div className="min-w-0"><span className={`${lbl} mb-1 block`}>{t("estCost")} <span className="font-medium text-[#94a3b8]">· {t("onlyYou")}</span></span><NumInput value={info.est_cost} onChange={(n) => setInfo({ ...info, est_cost: n })} ariaLabel={t("estCost")} suffix="$" /></div>}
+          <div className="min-w-0"><span className={`${lbl} mb-1 block`}>{t("contract")}</span><MoneyInput value={info.contract_amount} onChange={(n) => setInfo({ ...info, contract_amount: n })} ariaLabel={t("contract")} /></div>
+          {canCost && <div className="min-w-0"><span className={`${lbl} mb-1 block`}>{t("estCost")} <span className="font-medium text-[#94a3b8]">· {t("onlyYou")}</span></span><MoneyInput value={info.est_cost} onChange={(n) => setInfo({ ...info, est_cost: n })} ariaLabel={t("estCost")} /></div>}
           <label className="min-w-0"><span className={`${lbl} mb-1 block`}>{t("reference")}</span>
             <input className={fld} value={info.reference} onChange={(e) => setInfo({ ...info, reference: e.target.value })} /></label>
           <label className="min-w-0 sm:col-span-2 xl:col-span-3"><span className={`${lbl} mb-1 block`}>{t("notes")}</span>
