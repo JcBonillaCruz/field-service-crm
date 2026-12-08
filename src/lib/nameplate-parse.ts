@@ -38,11 +38,13 @@ function labeled(rows: string[], label: RegExp): string | null {
     if (!m) continue;
     const after = rows[i].slice((m.index ?? 0) + m[0].length);
     // "MODEL/MODELE 24ACC636A003" · "MODEL NO.: 4TTR4036" → el primer código con números
-    const ok = (x: string) => /\d/.test(x) && x.length >= 4 && /^[A-Z0-9][A-Z0-9\-/.]*$/i.test(x) && !BAD_VALUE.test(x);
+    // Paso 11.8d: nunca el voltaje (208-230, 208/230V) ni números sueltos cortos como modelo/serie
+    const volts = (x: string) => /^\d{3}\s*[-/]\s*\d{3}V?$/i.test(x) || /^\d{2,3}V$/i.test(x);
+    const ok = (x: string) => /\d/.test(x) && x.length >= 4 && /^[A-Z0-9][A-Z0-9\-/.]*$/i.test(x) && !BAD_VALUE.test(x) && !volts(x);
     const tok = after.split(/\s+/).map(clean).slice(0, 4).find(ok);
     if (tok) return tok.toUpperCase().slice(0, 40);
     const next = rows[i + 1]?.split(/\s+/).map(clean).find((x) => x && !BAD_VALUE.test(x));
-    if (next && /\d/.test(next) && /^[A-Z0-9][A-Z0-9\-/.]{3,}$/i.test(next)) return next.toUpperCase().slice(0, 40);
+    if (next && /\d/.test(next) && /^[A-Z0-9][A-Z0-9\-/.]{3,}$/i.test(next) && !/^\d{3}\s*[-/]\s*\d{3}V?$/i.test(next)) return next.toUpperCase().slice(0, 40);
   }
   return null;
 }
