@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
 import ColorPicker from "@/components/ui/ColorPicker";
 import { BODY, EYE_FRAME, EYE_INNER, FRAMES, QrOptions, bodyPreviewPath, buildQrSvg, logoWasReduced } from "@/lib/qr-design";
+import AddressLine from "@/components/AddressLine";
 
 type Kind = "url" | "phone" | "sms" | "whatsapp" | "review" | "email" | "vcard" | "wifi" | "text";
 const KINDS: { id: Kind; label: string; icon: string; tone: string }[] = [
@@ -200,7 +201,7 @@ export default function QrStudio({ company, logoUrl, phone, website }: { company
           {["phone", "sms", "whatsapp", "vcard"].includes(kind) && <label><Lbl>Phone</Lbl><input type="tel" value={f.phone} onChange={(e) => set("phone", e.target.value)} placeholder="(214) 555-0123" className={field} /></label>}
           {["email", "vcard"].includes(kind) && <label><Lbl>Email</Lbl><input value={f.email} onChange={(e) => set("email", e.target.value)} placeholder="office@company.com" className={field} /></label>}
           {kind === "vcard" && <><label><Lbl>Website</Lbl><input value={f.url} onChange={(e) => set("url", e.target.value)} className={field} /></label>
-            <label className="sm:col-span-2"><Lbl>Address</Lbl><input value={f.address} onChange={(e) => set("address", e.target.value)} placeholder="Street, City" className={field} /></label></>}
+            <label className="sm:col-span-2"><Lbl>Address</Lbl><AddressLine value={f.address} onChange={(v) => set("address", v)} placeholder="Street, City" className={field} /></label></>}
           {["sms", "whatsapp"].includes(kind) && <label className="sm:col-span-2"><Lbl>Pre-written message</Lbl><input value={f.msg} onChange={(e) => set("msg", e.target.value)} className={field} /></label>}
           {kind === "email" && <label><Lbl>Subject</Lbl><input value={f.subject} onChange={(e) => set("subject", e.target.value)} className={field} /></label>}
           {kind === "review" && <label className="sm:col-span-2"><Lbl>Google review link</Lbl><input value={f.review} onChange={(e) => set("review", e.target.value)} placeholder="https://g.page/r/…/review" className={field} />

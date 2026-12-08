@@ -10,6 +10,7 @@ import { SalesPrefs, pdfOf } from "@/lib/sales";
 import { tplOf } from "@/lib/pdf-templates";
 import { inputClass } from "@/components/customers/ui";
 import { btnGhost, btnPrimary } from "@/components/sales/SalesBits";
+import AddressLine from "@/components/AddressLine";
 
 const SWATCHES = ["#1a2744", "#e8713a", "#0f766e", "#2563eb", "#7c3aed", "#be123c", "#2f3437", "#15803d"];
 
@@ -76,7 +77,7 @@ export default function BrandingForm({ companyId, prefs, company }: { companyId:
             </div>
             <div>
               <p className="mb-2 font-semibold text-[#0b1f3a]">{t("address")}</p>
-              <textarea rows={2} value={org.address ?? ""} onChange={(e) => setOrg({ ...org, address: e.target.value })} placeholder={t("addrPh")} className={inputClass} />
+              <AddressLine value={org.address ?? ""} onChange={(v) => setOrg({ ...org, address: v })} placeholder={t("addrPh")} className={inputClass} />
               <div className="mt-2 grid gap-2 sm:grid-cols-3">
                 <input value={org.phone ?? ""} onChange={(e) => setOrg({ ...org, phone: e.target.value })} placeholder={t("phone")} className={inputClass} />
                 <input value={org.email ?? ""} onChange={(e) => setOrg({ ...org, email: e.target.value })} placeholder={t("emailPh")} className={inputClass} />

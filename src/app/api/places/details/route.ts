@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { parseComponents } from "@/lib/places";
-import { googleFetch, okSession, placesContext, placesKey, takePlaces } from "@/lib/places-server";
+import { googleFetch, okSession, placesContext, placesKey, placesSignupOk, takePlaces } from "@/lib/places-server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -13,13 +13,14 @@ export async function POST(request: NextRequest) {
   const key = placesKey();
   if (!key) return NextResponse.json({ off: "nokey" });
   const ctx = await placesContext();
-  if (!ctx) return NextResponse.json({ error: "Not allowed" }, { status: 403 });
   const b = await request.json().catch(() => null) as { id?: unknown; session?: unknown } | null;
   const id = typeof b?.id === "string" && /^[A-Za-z0-9_-]{10,300}$/.test(b.id) ? b.id : "";
   if (!id || !okSession(b?.session)) return NextResponse.json({ error: "Bad request" }, { status: 400 });
 
-  const take = await takePlaces(ctx.sb, ctx.companyId, "pick");
-  if (!take.ok) return NextResponse.json({ off: take.off });
+  const take = ctx ? await takePlaces(ctx.sb, ctx.companyId, "pick") : null;
+  if (!take || (!take.ok && take.off === "denied")) {
+    if (!(await placesSignupOk())) return NextResponse.json({ error: "Not allowed" }, { status: 403 });
+  } else if (!take.ok) return NextResponse.json({ off: take.off });
 
   const j = await googleFetch(`https://places.googleapis.com/v1/places/${encodeURIComponent(id)}?sessionToken=${encodeURIComponent(b!.session as string)}&languageCode=en`, {
     headers: { "X-Goog-Api-Key": key, "X-Goog-FieldMask": "addressComponents,location" },

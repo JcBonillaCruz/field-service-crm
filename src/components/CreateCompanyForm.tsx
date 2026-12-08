@@ -8,6 +8,7 @@ import IndustrySelect from "@/components/IndustrySelect";
 import { formatPhone, setCurrentCompany } from "@/lib/types";
 import { useTranslations } from "next-intl";
 import { useIndustry } from "@/i18n/useIndustry";
+import AddressLine from "@/components/AddressLine";
 
 const inputClass =
   "w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-[15px] placeholder:text-slate-400 focus:bg-white focus:border-[#0f766e] focus:outline-none focus:ring-4 focus:ring-[#14a39a]/15";
@@ -179,7 +180,7 @@ export default function CreateCompanyForm({ onDone, onCancel, demo, onDemoCreate
               <label className="block"><Label opt>{t("email")}</Label>
                 <input type="email" value={f.email} placeholder="office@company.com" onChange={(e) => set("email", e.target.value)} className={inputClass} /></label>
               <label className="block sm:col-span-2"><Label opt>{t("address")}</Label>
-                <input value={f.address} placeholder={t("addrPh")} onChange={(e) => set("address", e.target.value)} className={inputClass} /></label>
+                <AddressLine value={f.address} placeholder={t("addrPh")} onChange={(v) => set("address", v)} className={inputClass} /></label>
             </div>
           </>
         )}
