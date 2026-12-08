@@ -6171,7 +6171,7 @@
     "saveSend": "Save and Send",
     "moreSave": "More save options",
     "saveSent": "Save and Mark as Sent",
-    "pdfTpl": "PDF Template: '{name}'",
+    "pdfTpl": "PDF Template: {name}",
     "footTotals": "Total Amount: <b>{amount}</b> · Total Quantity: {qty}",
     "change": "Change",
     "eNumSave": "It couldn't be saved. Did you run the SQL for Paso 3.30?",

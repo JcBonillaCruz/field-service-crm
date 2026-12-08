@@ -54,6 +54,15 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
   const noun = isQuote ? "Quote" : "Invoice";
   const base = isQuote ? "/dashboard/quotes" : "/dashboard/invoices";
   const editing = Boolean(doc && !clone);
+  const floating = !editing;
+  const [sideOpen, setSideOpen] = useState(false);
+  // Con la ventana flotante abierta, la página de atrás no se mueve
+  useEffect(() => {
+    if (!floating || !window.matchMedia("(min-width: 1024px)").matches) return;
+    const h = document.documentElement, b = document.body, ph = h.style.overflow, pb = b.style.overflow;
+    h.style.overflow = "hidden"; b.style.overflow = "hidden";
+    return () => { h.style.overflow = ph; b.style.overflow = pb; };
+  }, [floating]);
   const src = doc ?? null;
   const settings = isQuote ? prefs.quote_settings : prefs.invoice_settings;
 
@@ -334,7 +343,9 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
   const label = (text: string, req = false, hint?: string) => ({ label: text, required: req, hint });
 
   return (
-    <div className="flex min-h-[calc(100vh-4rem)] flex-col bg-white max-sm:bg-[#f4f6f8] max-sm:pb-3">
+    // Paso C.0g: al crear (no al editar) en computadora, el formulario es una ventana flotante y el historial del cliente otra a su derecha
+    <div className={floating ? `lg:fixed lg:inset-0 lg:z-[50] lg:flex lg:items-stretch lg:justify-center lg:bg-[#0b1f3a]/45 lg:py-6 lg:pl-6 ${sideOpen ? "lg:pr-[calc(400px+3rem)]" : "lg:pr-6"}` : ""}>
+    <div className={`flex min-h-[calc(100vh-4rem)] flex-col bg-white max-sm:bg-[#f4f6f8] max-sm:pb-3 ${floating ? "lg:min-h-0 lg:w-full lg:max-w-[1240px] lg:overflow-y-auto lg:overscroll-contain lg:rounded-2xl lg:shadow-[0_24px_60px_rgba(11,31,58,0.25)] lg:animate-[bp-pop-in_0.2s_ease-out]" : ""}`}>
       <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-5 py-3 sm:px-8">
         {isQuote ? (
           <div className="flex gap-6">
@@ -367,7 +378,7 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
             <FormRow {...label(t("customer"), true)} htmlFor="d-cust" width="max-w-[560px]">
               <CustomerSelect id="d-cust" value={customerId} customers={customers} onChange={setCustomerId} />
               <div className="mt-1 flex flex-wrap items-center gap-x-4">
-                <CustomerDrawer customerId={customerId || null} />
+                <CustomerDrawer customerId={customerId || null} floating={floating} onFloatOpen={setSideOpen} />
               </div>
             </FormRow>
             {customerId && (
@@ -634,7 +645,7 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
                 <label className="mb-1.5 block text-[15px] text-slate-700">{t("tc")}</label>
                 <textarea rows={4} value={tc} onChange={(e) => setTc(e.target.value)} placeholder={t("tcPh")} className={inputClass} />
               </div>
-              <div>
+              {!isQuote && <div>
                 <label className="mb-1.5 block text-[15px] text-slate-700">{t("attach", { kind })}</label>
                 <UploadChoices onFiles={(list) => {
                   const add = Array.from(list ?? []);
@@ -647,7 +658,7 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
                 {files.map((f, i) => (
                   <p key={i} className="mt-1 flex items-center gap-2 text-sm text-slate-700">{f.name}<button type="button" onClick={() => setFiles((l) => l.filter((_, j) => j !== i))} className="text-red-500 hover:underline">{t("remove")}</button></p>
                 ))}
-              </div>
+              </div>}
             </div>
           )}
         </div>
@@ -681,6 +692,7 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
         data={{ lines: linesToTpl(lines), subject: subject.trim() || null, notes: notes.trim() || null, terms: tc.trim() || null, deposit_type: Number(depValue) > 0 ? depType : null, deposit_value: Number(depValue) > 0 ? round2(Number(depValue)) : 0 }} />}
       <NumberModal open={numModal} onClose={() => setNumModal(false)} kind={kind} companyId={companyId} prefs={livePrefs}
         onSaved={(p, isAuto) => { setLivePrefs(p); setAuto(isAuto); if (!isAuto && !editing) setNumber(""); }} />
+    </div>
     </div>
   );
 }
