@@ -12646,7 +12646,7 @@
     "stages": "Stages",
     "dragHint": "drag to change the order",
     "evenSplit": "Split evenly",
-    "addStage": "Stage",
+    "addStage": "Add stage",
     "col": {
       "stage": "Stage",
       "includes": "What's included",
@@ -12665,7 +12665,7 @@
     "weightOk": "Progress adds up to 100%",
     "weightBad": "Progress adds up to {n}% · must be 100%",
     "payments": "Payment schedule for this template",
-    "addPayment": "Payment",
+    "addPayment": "Add payment",
     "payN": "Payment {n}",
     "removePayment": "Remove payment",
     "whenReleased": "When it's released",
@@ -12683,6 +12683,7 @@
       "allowance": "Allowance"
     },
     "kind": {
+      "construction": "New construction",
       "remodeling": "Remodeling",
       "painting": "Painting",
       "cabinets": "Cabinets",
@@ -12709,6 +12710,8 @@
       "weights": "Stage progress must add up to 100%",
       "payments": "Payments must add up to 100%",
       "save": "Couldn't save. Try again."
-    }
+    },
+    "addStarters": "Add starter templates",
+    "startersNone": "You already have all the starter templates"
   }
 }

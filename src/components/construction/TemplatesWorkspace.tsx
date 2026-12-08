@@ -69,6 +69,19 @@ function WhoPicker({ value, onChange, label }: { value: Who; onChange: (v: Who) 
   );
 }
 
+// Botón grande para agregar (etapa / pago): círculo con "+" que gira y se llena al pasar el mouse
+function AddButton({ label, onClick, tall = false }: { label: string; onClick: () => void; tall?: boolean }) {
+  return (
+    <button type="button" onClick={onClick}
+      className={`group flex w-full items-center justify-center gap-2.5 rounded-xl border-2 border-dashed border-[#cfe3de] bg-[#fbfdfc] text-[13.5px] font-bold text-[#0f766e] transition-colors duration-150 hover:border-[#14a39a] hover:bg-[#e9f7f4] ${tall ? "min-h-[8.5rem] flex-col" : "mt-3 py-3"}`}>
+      <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#e9f7f4] text-[#0f766e] ring-1 ring-[#b9e3da] transition-all duration-200 group-hover:rotate-90 group-hover:scale-110 group-hover:bg-[#0f766e] group-hover:text-white group-hover:ring-[#0f766e]">
+        <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M12 5.5v13M5.5 12h13" /></svg>
+      </span>
+      {label}
+    </button>
+  );
+}
+
 // Número que se escribe a mano (no solo flechitas)
 function NumInput({ value, onChange, suffix, ariaLabel, max }: { value: number; onChange: (n: number) => void; suffix?: string; ariaLabel: string; max?: number }) {
   const [txt, setTxt] = useState(String(value));
@@ -84,7 +97,7 @@ function NumInput({ value, onChange, suffix, ariaLabel, max }: { value: number; 
           else if (v === "") onChange(0);
         }}
         onBlur={() => setTxt(String(value))}
-        className={`${fld} text-right ${suffix ? "pr-7" : ""}`} />
+        className={`${fld} text-right ${suffix ? (suffix.length > 1 ? "pr-14" : "pr-7") : ""}`} />
       {suffix && <span className="pointer-events-none absolute inset-y-0 right-2.5 flex items-center text-[12.5px] text-slate-400">{suffix}</span>}
     </div>
   );
@@ -121,6 +134,9 @@ export default function TemplatesWorkspace({ companyId, templates, needsSql, ope
   useEffect(() => {
     if (draft?.id && !templates.some((x) => x.id === draft.id)) { const f = templates[0]; setSelId(f?.id ?? null); setDraft(f ? toDraft(f) : null); }
   }, [templates]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Si no hay ninguna abierta (ej. recién cargadas las de inicio), se abre la primera completa
+  useEffect(() => { if (!draft && templates.length) { setSelId(templates[0].id); setDraft(toDraft(templates[0])); } }, [templates, draft]);
 
   async function leaveOk() {
     if (!dirty) return true;
@@ -213,7 +229,10 @@ export default function TemplatesWorkspace({ companyId, templates, needsSql, ope
 
   async function loadStarters() {
     setBusy(true);
-    const rows = starterTemplates(locale).map((r) => ({ ...r, company_id: companyId }));
+    const have = new Set(templates.map((x) => x.name.trim().toLowerCase()));
+    const base = templates.reduce((m, x) => Math.max(m, x.position), -1) + 1;
+    const rows = starterTemplates(locale).filter((r) => !have.has(r.name.toLowerCase())).map((r, i) => ({ ...r, position: base + i, company_id: companyId }));
+    if (!rows.length) { setBusy(false); setToast(t("startersNone")); return; }
     const { error } = await createClient().from("construction_templates").insert(rows);
     setBusy(false);
     if (error) { setToast(t("err.save")); return; }
@@ -262,7 +281,9 @@ export default function TemplatesWorkspace({ companyId, templates, needsSql, ope
           <aside className={`${card} p-2.5 ${mobileEdit ? "hidden lg:block" : ""}`}>
             {groups.map((g, gi) => (
               <div key={g.k}>
-                <p className={`${lbl} px-3 pb-1.5 uppercase tracking-wide ${gi ? "pt-3" : "pt-1.5"}`}>{kindLabel(g.k)}</p>
+                <p className={`flex items-center gap-2 px-3 pb-1.5 text-[11.5px] font-extrabold uppercase tracking-wide text-[#0b1f3a] ${gi ? "mt-2 border-t border-[#eef2f4] pt-3" : "pt-1.5"}`}>
+                  <span className="h-2 w-2 rounded-full bg-[#14a39a]" />{kindLabel(g.k)}<span className="font-semibold text-[#94a3b8]">· {g.items.length}</span>
+                </p>
                 {g.items.map((x) => {
                   const on = x.id === selId && draft?.id === x.id;
                   return (
@@ -275,6 +296,11 @@ export default function TemplatesWorkspace({ companyId, templates, needsSql, ope
                 })}
               </div>
             ))}
+            {starterTemplates(locale).some((r) => !templates.some((x) => x.name.trim().toLowerCase() === r.name.toLowerCase())) && (
+              <button type="button" disabled={busy} onClick={loadStarters} className="mt-2 flex w-full items-center gap-2 rounded-xl border-t border-[#eef2f4] px-3 pb-1 pt-3 text-left text-[12.5px] font-bold text-[#0f766e] hover:underline">
+                <Icon d={PLUS} className="h-3.5 w-3.5" />{t("addStarters")}
+              </button>
+            )}
             {draft && !draft.id && (
               <div className="mt-2 rounded-xl border border-dashed border-[#b9e3da] bg-[#f3fbf8] px-3 py-2.5 text-[13.5px] font-bold text-[#0f766e]">{draft.name || t("newTemplate")}</div>
             )}
@@ -313,7 +339,6 @@ export default function TemplatesWorkspace({ companyId, templates, needsSql, ope
                       <button type="button" onClick={() => { const w = evenSplit(draft.stages.length); set({ stages: draft.stages.map((s, i) => ({ ...s, weight: w[i] })) }); }}
                         className="text-[12.5px] font-bold text-[#5b6b80] hover:text-[#0f766e]">{t("evenSplit")}</button>
                     )}
-                    <button type="button" onClick={() => set({ stages: [...draft.stages, blankStage()] })} className="inline-flex items-center gap-1 text-[12.5px] font-bold text-[#0f766e] hover:underline"><Icon d={PLUS} className="h-3.5 w-3.5" />{t("addStage")}</button>
                   </div>
                 </div>
 
@@ -358,6 +383,7 @@ export default function TemplatesWorkspace({ companyId, templates, needsSql, ope
                   ))}
                 </ul>
                 {draft.stages.length === 0 && <p className="border-t border-[#eef2f4] py-6 text-center text-[13px] text-[#5b6b80]">{t("noStages")}</p>}
+                <AddButton label={t("addStage")} onClick={() => set({ stages: [...draft.stages, blankStage()] })} />
 
                 <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[#eef2f4] pt-3">
                   <p className="text-[12px] text-[#5b6b80]">{t("weightHelp")}</p>
@@ -369,8 +395,6 @@ export default function TemplatesWorkspace({ companyId, templates, needsSql, ope
               <div className={`${card} p-4 sm:px-5`}>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h2 className="text-[15px] font-bold text-[#0b1f3a]">{t("payments")}</h2>
-                  <button type="button" onClick={() => set({ payments: [...draft.payments, { id: newId(), percent: Math.max(0, Math.round((100 - pSum) * 100) / 100), trigger: draft.stages.length ? "stage" : "sign", stage_id: draft.stages.length ? draft.stages[draft.stages.length - 1].id : null }] })}
-                    className="inline-flex items-center gap-1 text-[12.5px] font-bold text-[#0f766e] hover:underline"><Icon d={PLUS} className="h-3.5 w-3.5" />{t("addPayment")}</button>
                 </div>
                 <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                   {draft.payments.map((p, i) => (
@@ -388,6 +412,7 @@ export default function TemplatesWorkspace({ companyId, templates, needsSql, ope
                         options={[{ value: "sign", label: t("paySign") }, ...stageOpts]} />
                     </div>
                   ))}
+                  <AddButton tall label={t("addPayment")} onClick={() => set({ payments: [...draft.payments, { id: newId(), percent: Math.max(0, Math.round((100 - pSum) * 100) / 100), trigger: draft.stages.length ? "stage" : "sign", stage_id: draft.stages.length ? draft.stages[draft.stages.length - 1].id : null }] })} />
                 </div>
                 {draft.payments.length === 0 && <p className="py-4 text-center text-[13px] text-[#5b6b80]">{t("noPayments")}</p>}
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#eef2f4] pt-3">

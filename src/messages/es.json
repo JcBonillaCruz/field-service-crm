@@ -12641,7 +12641,7 @@
     "stages": "Etapas",
     "dragHint": "arrastra para cambiar el orden",
     "evenSplit": "Repartir parejo",
-    "addStage": "Etapa",
+    "addStage": "Agregar etapa",
     "col": {
       "stage": "Etapa",
       "includes": "Qué incluye",
@@ -12660,7 +12660,7 @@
     "weightOk": "El avance suma 100%",
     "weightBad": "El avance suma {n}% · debe ser 100%",
     "payments": "Calendario de pagos de esta plantilla",
-    "addPayment": "Pago",
+    "addPayment": "Agregar pago",
     "payN": "Pago {n}",
     "removePayment": "Quitar pago",
     "whenReleased": "Cuándo se libera",
@@ -12678,6 +12678,7 @@
       "allowance": "Allowance"
     },
     "kind": {
+      "construction": "Construcción",
       "remodeling": "Remodelación",
       "painting": "Pintura",
       "cabinets": "Gabinetes",
@@ -12704,6 +12705,8 @@
       "weights": "El avance de las etapas debe sumar 100%",
       "payments": "Los pagos deben sumar 100%",
       "save": "No se pudo guardar. Intenta otra vez."
-    }
+    },
+    "addStarters": "Agregar plantillas de inicio",
+    "startersNone": "Ya tienes todas las plantillas de inicio"
   }
 }

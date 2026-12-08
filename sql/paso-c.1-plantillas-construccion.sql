@@ -51,3 +51,8 @@ end $$;
 drop trigger if exists construction_templates_touch on public.construction_templates;
 create trigger construction_templates_touch before update on public.construction_templates
   for each row execute function public.construction_templates_touch();
+
+-- Paso C.1b: tipo "construction" (Construcción completa / obra nueva) va primero
+alter table public.construction_templates drop constraint if exists construction_templates_kind_check;
+alter table public.construction_templates add constraint construction_templates_kind_check
+  check (kind in ('construction', 'remodeling', 'painting', 'cabinets', 'roofing', 'flooring', 'other'));

@@ -5,7 +5,7 @@
 // Al cotizar (Paso C.4) se copia la plantilla y se cambia lo que se quiera en esa cotización.
 // =====================================================================
 
-export const TEMPLATE_KINDS = ["remodeling", "painting", "cabinets", "roofing", "flooring", "other"] as const;
+export const TEMPLATE_KINDS = ["construction", "remodeling", "painting", "cabinets", "roofing", "flooring", "other"] as const;
 export type TemplateKind = (typeof TEMPLATE_KINDS)[number];
 
 export const WHO = ["us", "sub", "owner", "tbd", "allowance"] as const;
@@ -73,6 +73,38 @@ type Seed = { name: string; kind: TemplateKind; stages: SeedStage[]; pays: SeedP
 
 const SEEDS: Record<"en" | "es", Seed[]> = {
   es: [
+    { name: "Construcción completa", kind: "construction", stages: [
+      ["Planos y permisos", "Planos, ingeniería y permisos de la ciudad", "Cambios grandes al plano ya aprobado", "us", 10, 2],
+      ["Preparación del terreno", "Limpiar, emparejar y acceso para la obra", "Quitar árboles grandes", "sub", 4, 2],
+      ["Trazo y topografía", "Marcar esquinas y niveles de la casa", "", "sub", 1, 1],
+      ["Plomería bajo losa", "Drenajes y líneas antes del colado", "", "sub", 3, 3],
+      ["Cimentación", "Excavación, cimbra, acero y colado de la losa", "Pruebas de suelo especiales", "sub", 7, 8],
+      ["Estructura (framing)", "Paredes, techos, escaleras y sheathing", "", "sub", 12, 11],
+      ["Techo", "Felt, teja o lámina y tapajuntas", "", "sub", 5, 6],
+      ["Ventanas y puertas exteriores", "Instalar y sellar ventanas y puertas", "", "us", 3, 4],
+      ["Plomería (rough-in)", "Líneas de agua, drenajes y ventilas", "", "sub", 4, 4],
+      ["Eléctrico (rough-in)", "Cajas, cableado y panel", "", "sub", 4, 4],
+      ["HVAC (rough-in)", "Ductos, líneas y ventilación", "", "sub", 4, 4],
+      ["Inspecciones de rough-in", "Inspección de la ciudad de estructura, plomería, eléctrico y HVAC", "", "us", 2, 1],
+      ["Aislamiento", "Paredes exteriores y ático", "Spray foam (aparte)", "sub", 2, 2],
+      ["Drywall", "Colgar hojas en paredes y techos", "", "sub", 5, 5],
+      ["Textura", "Cinta, esquinas y textura", "Texturas especiales", "sub", 3, 2],
+      ["Fachada", "Siding, ladrillo o stucco", "", "sub", 8, 5],
+      ["Carpintería y puertas interiores", "Puertas, zoclo, molduras y closets", "Chapas y herrajes", "us", 5, 4],
+      ["Gabinetes y cubiertas", "Gabinetes, cubiertas y backsplash", "Electrodomésticos", "us", 6, 6],
+      ["Pintura interior", "Primer y pintura de paredes, techos y molduras", "", "us", 5, 3],
+      ["Pisos", "Piso de toda la casa", "Piso escogido por el dueño (allowance)", "allowance", 5, 4],
+      ["Loseta", "Baños, regaderas y backsplash", "", "sub", 5, 3],
+      ["Plomería final", "Llaves, inodoros, calentador", "", "sub", 2, 2],
+      ["Eléctrico final", "Lámparas, contactos y apagadores", "Lámparas especiales (allowance)", "sub", 2, 2],
+      ["HVAC final y arranque", "Equipos, termostato y prueba", "", "sub", 2, 2],
+      ["Pintura exterior y canaletas", "Pintura de fachada, molduras y canaletas", "", "us", 3, 2],
+      ["Entrada y banquetas", "Concreto de entrada, banquetas y patio", "", "sub", 4, 3],
+      ["Nivelación y jardín", "Nivelación final, pasto y plantas", "Riego (aparte)", "sub", 4, 2],
+      ["Inspección final y certificado", "Inspección final y certificado de ocupación", "", "us", 2, 1],
+      ["Revisión final (punch list)", "Recorrido con el cliente y correcciones", "", "us", 2, 1],
+      ["Limpieza final", "Dumpster y limpieza para mudanza", "", "sub", 1, 1],
+    ], pays: [[10, null], [15, 5], [20, 8], [20, 15], [20, 21], [15, 30]] },
     { name: "Remodelación completa", kind: "remodeling", stages: [
       ["Protección", "Cubrir pisos y áreas que no se tocan", "Áreas fuera del trabajo", "us", 1, 2],
       ["Demolición / estructura", "Quitar lo viejo · paredes, techos, puertas", "Cambios de estructura del edificio", "us", 4, 12],
@@ -130,6 +162,38 @@ const SEEDS: Record<"en" | "es", Seed[]> = {
     ], pays: [[50, null], [40, 3], [10, 6]] },
   ],
   en: [
+    { name: "Full construction", kind: "construction", stages: [
+      ["Plans & permits", "Plans, engineering and city permits", "Major changes to approved plans", "us", 10, 2],
+      ["Site prep", "Clear, level and site access", "Removing large trees", "sub", 4, 2],
+      ["Survey & layout", "Mark corners and house levels", "", "sub", 1, 1],
+      ["Under-slab plumbing", "Drains and lines before the pour", "", "sub", 3, 3],
+      ["Foundation", "Excavation, forms, rebar and slab pour", "Special soil tests", "sub", 7, 8],
+      ["Framing", "Walls, roof framing, stairs and sheathing", "", "sub", 12, 11],
+      ["Roofing", "Felt, shingles or metal and flashing", "", "sub", 5, 6],
+      ["Windows & exterior doors", "Install and seal windows and doors", "", "us", 3, 4],
+      ["Plumbing rough-in", "Water lines, drains and vents", "", "sub", 4, 4],
+      ["Electrical rough-in", "Boxes, wiring and panel", "", "sub", 4, 4],
+      ["HVAC rough-in", "Ducts, lines and ventilation", "", "sub", 4, 4],
+      ["Rough-in inspections", "City inspection of framing, plumbing, electrical and HVAC", "", "us", 2, 1],
+      ["Insulation", "Exterior walls and attic", "Spray foam (separate)", "sub", 2, 2],
+      ["Drywall", "Hang sheets on walls and ceilings", "", "sub", 5, 5],
+      ["Texture", "Tape, corners and texture", "Special textures", "sub", 3, 2],
+      ["Exterior finish", "Siding, brick or stucco", "", "sub", 8, 5],
+      ["Trim & interior doors", "Doors, baseboards, trim and closets", "Locks and hardware", "us", 5, 4],
+      ["Cabinets & countertops", "Cabinets, countertops and backsplash", "Appliances", "us", 6, 6],
+      ["Interior painting", "Primer and paint on walls, ceilings and trim", "", "us", 5, 3],
+      ["Flooring", "Flooring for the whole house", "Flooring chosen by the owner (allowance)", "allowance", 5, 4],
+      ["Tile", "Bathrooms, showers and backsplash", "", "sub", 5, 3],
+      ["Plumbing finish", "Faucets, toilets, water heater", "", "sub", 2, 2],
+      ["Electrical finish", "Light fixtures, outlets and switches", "Special fixtures (allowance)", "sub", 2, 2],
+      ["HVAC finish & start-up", "Equipment, thermostat and testing", "", "sub", 2, 2],
+      ["Exterior paint & gutters", "Exterior paint, trim and gutters", "", "us", 3, 2],
+      ["Driveway & flatwork", "Driveway, sidewalks and patio concrete", "", "sub", 4, 3],
+      ["Grading & landscaping", "Final grading, sod and plants", "Irrigation (separate)", "sub", 4, 2],
+      ["Final inspection & CO", "Final inspection and certificate of occupancy", "", "us", 2, 1],
+      ["Final walkthrough (punch list)", "Walkthrough with the customer and fixes", "", "us", 2, 1],
+      ["Final cleanup", "Dumpster and move-in cleaning", "", "sub", 1, 1],
+    ], pays: [[10, null], [15, 5], [20, 8], [20, 15], [20, 21], [15, 30]] },
     { name: "Full remodel", kind: "remodeling", stages: [
       ["Protection", "Cover floors and areas not being worked on", "Areas outside the scope", "us", 1, 2],
       ["Demolition / framing", "Remove old finishes · walls, ceilings, doors", "Structural changes to the building", "us", 4, 12],
