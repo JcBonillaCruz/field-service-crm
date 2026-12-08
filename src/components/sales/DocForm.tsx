@@ -150,13 +150,6 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
     return () => mq.removeEventListener("change", on);
   }, []);
   const compactTotals = (simple && !isQuote) || mobile;
-  // Paso C.0j: en computadora (lg+) el anticipo va arriba a la derecha, junto a número/fechas/vendedor
-  const [wide, setWide] = useState(false);
-  useEffect(() => {
-    const mq = window.matchMedia("(min-width: 1024px)");
-    const on = () => setWide(mq.matches); on(); mq.addEventListener("change", on);
-    return () => mq.removeEventListener("change", on);
-  }, []);
 
   useEffect(() => { if (!isQuote) { try { setSimple(localStorage.getItem("bp-inv-simple") === "1"); } catch { /* */ } } }, [isQuote]);
   function toggleSimple() { const v = !simple; setSimple(v); try { localStorage.setItem("bp-inv-simple", v ? "1" : "0"); } catch { /* */ } }
@@ -422,9 +415,6 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
           </div>
         </div>
 
-        {/* Paso C.0j: computadora → número, fechas, vendedor y asunto a la izquierda; el anticipo (compacto) a la derecha */}
-        <div className={showDepBox && wide ? "grid grid-cols-[minmax(0,1fr)_25rem] border-b border-slate-200" : ""}>
-        <div className={showDepBox && wide ? "min-w-0 [&>div:last-child]:border-b-0" : ""}>
         <div className="space-y-5 border-b border-slate-200 px-5 py-6 sm:px-8 max-sm:mx-3 max-sm:mt-3 max-sm:rounded-2xl max-sm:border max-sm:border-slate-200 max-sm:bg-white max-sm:px-4 max-sm:shadow-[0_1px_4px_rgba(15,40,60,0.06)]">
           <div className="grid max-w-[1100px] gap-5">
             <div className="grid gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
@@ -464,7 +454,7 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
 
         {(isQuote || !simple) && (
           <div className="space-y-5 border-b border-slate-200 px-5 py-6 sm:px-8 max-sm:mx-3 max-sm:mt-3 max-sm:rounded-2xl max-sm:border max-sm:border-slate-200 max-sm:bg-white max-sm:px-4 max-sm:shadow-[0_1px_4px_rgba(15,40,60,0.06)]">
-            <div className="grid max-w-[1100px] gap-5">
+            <div className="grid max-w-[1100px] gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
               <FormRow label={t("salesperson")} htmlFor="d-sp" width="max-w-[340px]">
                 <Combobox immediate value={salesperson} onChange={(v: string | null) => v != null && setSalesperson(v)}>
                   <div className="relative">
@@ -479,22 +469,23 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
               {mobile && !showSubject ? (
                 <button type="button" onClick={() => setShowSubject(true)} className="text-left text-[14px] font-medium text-[#2563eb]">{t("addSubject")}</button>
               ) : (
-                <FormRow label={t("subject")} htmlFor="d-subj" alignTop width="max-w-[460px]" hint={t("subjectHint", { kind })}>
-                  <textarea id="d-subj" rows={2} value={subject} onChange={(e) => setSubject(e.target.value)} placeholder={t("subjectHint", { kind })} className={inputClass} />
+                <FormRow tight label={t("subjectPo")} htmlFor="d-subj" width="max-w-[340px]" hint={t("subjectHint", { kind })}>
+                  <input id="d-subj" value={subject} onChange={(e) => setSubject(e.target.value.replace(/\n/g, " "))} placeholder={t("subjectPoPh")} className={inputClass} />
                 </FormRow>
               )}
             </div>
           </div>
         )}
 
-        </div>
-        {showDepBox && wide && (
-          <div className="min-w-0 py-6 pr-8">
-            <DepositBox compact kind={depType} value={depValue} onKind={onDepType} onValue={onDepValue} deposit={depAmount} rest={round2(totals.total - depAmount)}
-              depNote={depNote} onDepNote={setDepNote} finalNote={finalNote} onFinalNote={setFinalNote} money={(n) => `$${num2(n)}`} />
+        {/* Paso C.0l: anticipo en una sola barra a todo lo ancho, debajo de vendedor y asunto (computadora y celular) */}
+        {showDepBox && (
+          <div className="border-b border-slate-200 px-5 py-4 sm:px-8 max-sm:mx-3 max-sm:mt-3 max-sm:rounded-2xl max-sm:border-0 max-sm:px-0 max-sm:py-0">
+            <div className="max-w-[1100px]">
+              <DepositBox bar kind={depType} value={depValue} onKind={onDepType} onValue={onDepValue} deposit={depAmount} rest={round2(totals.total - depAmount)}
+                depNote={depNote} onDepNote={setDepNote} finalNote={finalNote} onFinalNote={setFinalNote} money={(n) => `$${num2(n)}`} />
+            </div>
           </div>
         )}
-        </div>
 
         {/* Artículos + totales */}
         <div className="px-5 py-6 sm:px-8 max-sm:mx-3 max-sm:mt-3 max-sm:rounded-2xl max-sm:border max-sm:border-slate-200 max-sm:bg-white max-sm:px-4 max-sm:shadow-[0_1px_4px_rgba(15,40,60,0.06)]">
@@ -507,10 +498,7 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
             <CleaningCalculator companyId={companyId} onAdd={(add) => setLines((prev) => [...prev.filter((l) => l.item_id || l.name.trim()), ...add].map((l, i) => ({ ...l, position: i })))} />
             <LineItems lines={lines} setLines={setLines} items={items} />
             <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-              {showDepBox && !wide ? (
-                <DepositBox kind={depType} value={depValue} onKind={onDepType} onValue={onDepValue} deposit={depAmount} rest={round2(totals.total - depAmount)}
-                  depNote={depNote} onDepNote={setDepNote} finalNote={finalNote} onFinalNote={setFinalNote} money={(n) => `$${num2(n)}`} />
-              ) : notesBlock}
+              {notesBlock}
               <div className="flex min-w-0 flex-col gap-3.5">
               <div className="min-w-0 rounded-xl bg-[#f7f9fa] p-4">
                 {(!compactTotals || showSummary) && (
@@ -650,7 +638,7 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
                   </button>
                 )}
               </div>
-              {showDepBox && !wide && notesBlock}
+
               </div>
             </div>
           </div>

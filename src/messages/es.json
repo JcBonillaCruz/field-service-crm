@@ -6215,7 +6215,12 @@
     "depLeft": "Quedan {amount} para el pago final",
     "notesNoDep": "Ya no hace falta escribir aquí lo del anticipo.",
     "depSave": "Guardar",
-    "depEdit": "Cambiar la cantidad"
+    "depEdit": "Cambiar la cantidad",
+    "depAddNotes": "Agregar notas",
+    "depHideNotes": "Ocultar notas",
+    "depNotesN": "Notas",
+    "subjectPo": "Asunto / PO",
+    "subjectPoPh": "Ej. PO 4521 o remodelación de cocina"
   },
   "docDetail": {
     "tabQuote": "Detalles de la cotización",

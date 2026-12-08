@@ -6220,7 +6220,12 @@
     "depLeft": "{amount} left for the final payment",
     "notesNoDep": "No need to write the deposit details here anymore.",
     "depSave": "Save",
-    "depEdit": "Change the amount"
+    "depEdit": "Change the amount",
+    "depAddNotes": "Add notes",
+    "depHideNotes": "Hide notes",
+    "depNotesN": "Notes",
+    "subjectPo": "Subject / PO",
+    "subjectPoPh": "E.g. PO 4521 or kitchen remodel"
   },
   "docDetail": {
     "tabQuote": "Quote Details",
