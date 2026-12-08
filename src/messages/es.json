@@ -12553,5 +12553,22 @@
     "ready": "Tu PDF está listo",
     "readyHint": "Ábrelo para verlo e imprimirlo desde tu teléfono, o compártelo por mensaje, WhatsApp o correo.",
     "share": "Compartir"
+  },
+  "invPhotos": {
+    "open": "Ver completa",
+    "full": "Abrir original",
+    "del": "Borrar foto",
+    "delQ": "¿Borrar esta foto?",
+    "delBody": "La foto se quitará de este producto. No se puede deshacer.",
+    "delErr": "No se pudo borrar la foto. Intenta de nuevo.",
+    "add": "Agregar foto",
+    "addShort": "Foto",
+    "addErr": "No se pudo subir la foto. Intenta de nuevo.",
+    "max": "Hasta {n} fotos por producto.",
+    "none": "Sin foto",
+    "photoN": "Foto {n}",
+    "close": "Cerrar",
+    "prev": "Anterior",
+    "next": "Siguiente"
   }
 }

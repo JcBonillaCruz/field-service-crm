@@ -12558,5 +12558,22 @@
     "ready": "Your PDF is ready",
     "readyHint": "Open it to see it and print it from your phone, or share it by text, WhatsApp or email.",
     "share": "Share"
+  },
+  "invPhotos": {
+    "open": "View full size",
+    "full": "Open original",
+    "del": "Delete photo",
+    "delQ": "Delete this photo?",
+    "delBody": "The photo will be removed from this product. This can't be undone.",
+    "delErr": "The photo couldn't be deleted. Try again.",
+    "add": "Add photo",
+    "addShort": "Photo",
+    "addErr": "The photo couldn't be uploaded. Try again.",
+    "max": "Up to {n} photos per product.",
+    "none": "No photo",
+    "photoN": "Photo {n}",
+    "close": "Close",
+    "prev": "Previous",
+    "next": "Next"
   }
 }
