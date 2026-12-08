@@ -31,6 +31,8 @@ export const INDUSTRY_GROUPS: { key: string; group: string; items: string[] }[] 
   { key: "cleaning", group: "Cleaning", items: ["Residential cleaning", "Commercial cleaning", "Carpet cleaning", "Window cleaning", "Pressure washing"] },
   { key: "construction", group: "Construction", items: ["General contractor", "Construction", "Remodeling", "Painting", "Roofing", "Flooring", "Cabinet making", "Handyman"] },
   { key: "restoration", group: "Restoration", items: ["Water damage restoration", "Fire & smoke restoration", "Mold remediation"] },
+  { key: "landscaping", group: "Landscaping", items: ["Landscaping", "Lawn care", "Tree service", "Irrigation"] },
+  { key: "marketing", group: "Marketing", items: ["Marketing / SEO", "Web design"] },
 ];
 
 export const COMPANY_COOKIE = "bp_company";

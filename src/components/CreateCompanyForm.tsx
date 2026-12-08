@@ -145,7 +145,7 @@ export default function CreateCompanyForm({ onDone, onCancel, demo, onDemoCreate
         {step === 1 && (
           <>
             <div>
-              <p className="text-[20px] font-semibold leading-snug text-[#0b1f3a]">{t("q1")}</p>
+              <p className="text-[20px] font-semibold leading-snug text-[#0b1f3a] sm:text-[24px]">{t("q1")}</p>
               <p className="mt-1 text-[14px] text-slate-500">{t("q1Hint")}</p>
             </div>
             <input autoFocus autoComplete="off" value={f.name} placeholder={t("namePh")} onChange={(e) => set("name", e.target.value)}
@@ -169,7 +169,7 @@ export default function CreateCompanyForm({ onDone, onCancel, demo, onDemoCreate
         {step === 2 && (
           <>
             <div>
-              <p className="text-[20px] font-semibold leading-snug text-[#0b1f3a]">{t("q2")}</p>
+              <p className="text-[20px] font-semibold leading-snug text-[#0b1f3a] sm:text-[24px]">{t("q2")}</p>
               <p className="mt-1 text-[14px] text-slate-500">{t("q2Hint")}</p>
             </div>
             <div><Label>{t("industry")}</Label><IndustrySelect id="company-industry" value={f.industry} onChange={(v) => set("industry", v)} /></div>
@@ -187,7 +187,7 @@ export default function CreateCompanyForm({ onDone, onCancel, demo, onDemoCreate
         {step === 3 && (
           <>
             <div>
-              <p className="text-[20px] font-semibold leading-snug text-[#0b1f3a]">{t("q3")}</p>
+              <p className="text-[20px] font-semibold leading-snug text-[#0b1f3a] sm:text-[24px]">{t("q3")}</p>
               <p className="mt-1 text-[14px] text-slate-500">{t("q3Hint")}</p>
             </div>
             <div className="flex items-center gap-4 rounded-xl border border-dashed border-slate-300 bg-slate-50/60 p-3">

@@ -76,14 +76,14 @@ export default function LabPanel({ demos, openBase = "" }: { demos: Demo[]; open
       {/* Paso C.0b: la empresa de prueba se crea con los mismos pasos que ve un cliente recién registrado */}
       {creating && (
         <div className="fixed inset-0 z-[90] flex items-start justify-center overflow-y-auto overscroll-contain bg-[#0b1f3a]/40 px-4 py-8 backdrop-blur-[2px] sm:items-center" role="dialog" aria-modal="true" aria-label={t("newDemo")}>
-          <div className="relative w-full max-w-xl rounded-2xl bg-[#f7f9fa] p-5 shadow-[0_24px_60px_rgba(11,31,58,0.25)] animate-[bp-pop-in_0.25s_ease-out] sm:p-7">
+          <div className="relative w-full max-w-4xl rounded-3xl bg-[#f7f9fa] p-5 shadow-[0_24px_60px_rgba(11,31,58,0.25)] animate-[bp-pop-in_0.25s_ease-out] sm:p-10">
             <button type="button" onClick={() => setCreating(false)} aria-label={t("x.cancel")}
               className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full text-slate-400 transition-all hover:rotate-90 hover:bg-red-50 hover:text-red-600">
               <svg viewBox="0 0 20 20" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M5 5l10 10M15 5 5 15" /></svg>
             </button>
             <p className="text-[13px] font-semibold uppercase tracking-wide text-[#0f766e]">{t("demoWelcome")}</p>
-            <h2 className="mt-1 text-2xl font-semibold tracking-tight text-[#0b1f3a]">{t("demoTitle")}</h2>
-            <div className="mt-5 rounded-2xl bg-white p-5 shadow-[0_12px_40px_rgba(15,40,60,0.07)] sm:p-7">
+            <h2 className="mt-1 text-2xl font-semibold tracking-tight text-[#0b1f3a] sm:text-[30px]">{t("demoTitle")}</h2>
+            <div className="mt-6 rounded-2xl bg-white p-5 shadow-[0_12px_40px_rgba(15,40,60,0.07)] sm:p-10">
               <CreateCompanyForm demo onCancel={() => setCreating(false)}
                 onDemoCreated={(id) => { setCreating(false); router.refresh(); open(id); }} />
             </div>
