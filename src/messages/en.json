@@ -13740,7 +13740,8 @@
       "late": "Late",
       "week": "Due in 7 days",
       "design": "Waiting design approval",
-      "rush": "Rush"
+      "rush": "Rush",
+      "done": "Done (30 days)"
     },
     "search": "Search order, customer or PO",
     "fulfillment": "Delivery type",
@@ -13919,7 +13920,28 @@
     "prefix": "Prefix",
     "nextNo": "Next number",
     "numPreview": "The next order will be {code} (this one is {current}).",
-    "numSaved": "Done. The next order will be {code}"
+    "numSaved": "Done. The next order will be {code}",
+    "kf": {
+      "inProd": "{n} in production (cutting, assembly, finish)",
+      "avgLate": "Average delay: {n, plural, one {# day} other {# days}}",
+      "noneLate": "Everything is on time",
+      "today": "Today: {n} · bars = next 7 days",
+      "design": "{a} sent to the customer · {b} asked for changes",
+      "noDone": "No deliveries in the last 30 days",
+      "onTime": "{pct}% delivered on time ({n} in 30 days)",
+      "rush": "Shown first in every station"
+    },
+    "mf": {
+      "value": "Value in the shop",
+      "valueHint": "{n, plural, one {# open order} other {# open orders}}",
+      "spent": "Spent on those orders",
+      "spentHint": "{pct}% of the value",
+      "profit": "Estimated profit",
+      "margin": "Margin {pct}%",
+      "split": "Spent vs profit",
+      "low": "Low margin on {n}: {list}",
+      "lowNone": "No orders with a low margin"
+    }
   },
   "cshopSend": {
     "title": "Send the design to the customer",

@@ -7,7 +7,7 @@ import { useTranslations } from "next-intl";
 import { createClient } from "@/lib/supabase/client";
 import { tinyDay } from "@/lib/construction-projects";
 import {
-  CabinetOrder, DESIGN_COLOR, FULFILLMENT, STATIONS, STATION_ART, STATION_COLOR, STATION_ICON, Station, dueState, lateDays, needsApproval, orderCode, stationIndex,
+  CabinetOrder, DESIGN_COLOR, FULFILLMENT, STATIONS, STATION_ART, STATION_COLOR, STATION_ICON, Station, dueState, lateDays, needsApproval, stationIndex,
 } from "@/lib/cabinet-shop";
 import SelectMenu from "@/components/ui/SelectMenu";
 import { OutlineTag } from "@/components/AppIcons";
@@ -21,7 +21,7 @@ import { Icon, btnPri, card } from "@/components/construction/TemplatesWorkspace
 //   Sin diseño aprobado no pasa a Corte. Oficina abre la orden completa; el técnico del taller ve los datos sin dinero.
 // =====================================================================
 
-type Filter = "all" | "late" | "week" | "design" | "rush";
+type Filter = "all" | "late" | "week" | "design" | "rush" | "done";
 
 function StationGlyph({ s, size = 34, active = true }: { s: Station; size?: number; active?: boolean }) {
   const c = active ? STATION_COLOR[s] : "#94a3b8";
@@ -37,7 +37,28 @@ function StationGlyph({ s, size = 34, active = true }: { s: Station; size?: numb
 }
 export { StationGlyph };
 
-export default function ShopBoard({ orders: initial, canManage, actor, today }: { orders: CabinetOrder[]; canManage: boolean; actor: string; today: string }) {
+// Paso C.10e: dinero de cada orden (solo dueño / manager): precio y lo gastado (gastos + material del inventario)
+export type ShopMoney = Record<string, { price: number; spent: number }>;
+
+// Barritas chiquitas para las tarjetas del resumen
+function MiniBars({ values, color, hi = -1 }: { values: number[]; color: string; hi?: number }) {
+  const max = Math.max(1, ...values);
+  const w = 6, gap = 3, h = 30;
+  return (
+    <svg width={values.length * (w + gap) - gap} height={h} aria-hidden="true" className="shrink-0">
+      {values.map((v, i) => {
+        const bh = Math.max(3, Math.round((v / max) * h));
+        return <rect key={i} x={i * (w + gap)} y={h - bh} width={w} height={bh} rx="2" fill={color} opacity={hi < 0 || hi === i ? (v ? 0.9 : 0.18) : 0.35} />;
+      })}
+    </svg>
+  );
+}
+// Barra de porcentaje
+const Pct = ({ pct, color }: { pct: number; color: string }) => (
+  <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-[#edf1f3]"><span className="block h-1.5 rounded-full transition-[width] duration-700" style={{ width: `${Math.min(100, Math.max(0, pct))}%`, background: color }} /></span>
+);
+
+export default function ShopBoard({ orders: initial, canManage, actor, today, money = null }: { orders: CabinetOrder[]; canManage: boolean; actor: string; today: string; money?: ShopMoney | null }) {
   const t = useTranslations("cshop");
   const router = useRouter();
   const [orders, setOrders] = useState(initial);
@@ -60,7 +81,7 @@ export default function ShopBoard({ orders: initial, canManage, actor, today }: 
 
   const shown = useMemo(() => {
     const f = q.trim().toLowerCase();
-    return orders.filter((o) => (filter === "all" || (filter === "late" ? late.includes(o) : filter === "week" ? week.includes(o) : filter === "design" ? waitDesign.includes(o) : rush.includes(o)))
+    return orders.filter((o) => (filter === "all" || (filter === "late" ? late.includes(o) : filter === "week" ? week.includes(o) : filter === "design" ? waitDesign.includes(o) : filter === "done" ? o.station === "done" : rush.includes(o)))
       && (!ful || o.fulfillment === ful)
       && (!f || [o.code, o.title, o.customer_name, o.po_number, o.address].join(" ").toLowerCase().includes(f)));
   }, [orders, filter, ful, q, late, week, waitDesign, rush]);
@@ -78,13 +99,37 @@ export default function ShopBoard({ orders: initial, canManage, actor, today }: 
   }
   const next = (s: Station): Station | null => (stationIndex(s) < STATIONS.length - 1 ? STATIONS[stationIndex(s) + 1] : null);
 
-  const cards: { k: Filter; n: number; label: string; tone: string; d: string }[] = [
-    { k: "all", n: active.length, label: t("k.active"), tone: "#0f766e", d: STATION_ICON.assembly },
-    { k: "late", n: late.length, label: t("k.late"), tone: "#e11d48", d: "M12 7v5l3 2M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20" },
-    { k: "week", n: week.length, label: t("k.week"), tone: "#2563eb", d: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4" },
-    { k: "design", n: waitDesign.length, label: t("k.design"), tone: "#7c3aed", d: STATION_ICON.design },
-    { k: "rush", n: rush.length, label: t("k.rush"), tone: "#ea580c", d: "M13 2 4 14h7l-1 8 9-12h-7z" },
+  // ---------- resumen (lo que un constructor quiere ver) ----------
+  const pctOf = (n: number) => (active.length ? Math.round((n / active.length) * 100) : 0);
+  const perStation = STATIONS.slice(0, -1).map((s) => active.filter((o) => o.station === s).length);
+  const inProd = active.filter((o) => ["cutting", "assembly", "finish"].includes(o.station)).length;
+  const nextDays = Array.from({ length: 7 }, (_, i) => { const d = addDays(today, i); return active.filter((o) => o.promised_date === d).length; });
+  const avgLate = late.length ? Math.round(late.reduce((a, o) => a + lateDays(o, today), 0) / late.length) : 0;
+  const sent = waitDesign.filter((o) => o.design_status === "sent").length, changes = waitDesign.filter((o) => o.design_status === "changes").length;
+  const doneRecent = orders.filter((o) => o.station === "done" && o.done_on);
+  const onTime = doneRecent.filter((o) => !o.promised_date || (o.done_on as string) <= o.promised_date).length;
+  const onTimePct = doneRecent.length ? Math.round((onTime / doneRecent.length) * 100) : null;
+  const weeksDone = [3, 2, 1, 0].map((w) => doneRecent.filter((o) => { const d = o.done_on as string; return d > addDays(today, -7 * (w + 1)) && d <= addDays(today, -7 * w); }).length);
+  const cards: { k: Filter; n: number; label: string; tone: string; d: string; chart: React.ReactNode; foot: string; pct?: number }[] = [
+    { k: "all", n: active.length, label: t("k.active"), tone: "#0f766e", d: STATION_ICON.assembly,
+      chart: <MiniBars values={perStation} color="#14a39a" />, foot: t("kf.inProd", { n: inProd }), pct: pctOf(inProd) },
+    { k: "late", n: late.length, label: t("k.late"), tone: "#e11d48", d: "M12 7v5l3 2M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20",
+      chart: <span className="text-[20px] font-extrabold" style={{ color: late.length ? "#e11d48" : "#cbd5e1" }}>{pctOf(late.length)}%</span>, foot: late.length ? t("kf.avgLate", { n: avgLate }) : t("kf.noneLate"), pct: pctOf(late.length) },
+    { k: "week", n: week.length, label: t("k.week"), tone: "#2563eb", d: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4",
+      chart: <MiniBars values={nextDays} color="#2563eb" hi={0} />, foot: t("kf.today", { n: nextDays[0] }) },
+    { k: "design", n: waitDesign.length, label: t("k.design"), tone: "#7c3aed", d: STATION_ICON.design,
+      chart: <span className="text-[20px] font-extrabold" style={{ color: waitDesign.length ? "#7c3aed" : "#cbd5e1" }}>{pctOf(waitDesign.length)}%</span>, foot: t("kf.design", { a: sent, b: changes }), pct: pctOf(waitDesign.length) },
+    { k: "rush", n: rush.length, label: t("k.rush"), tone: "#ea580c", d: "M13 2 4 14h7l-1 8 9-12h-7z",
+      chart: <span className="text-[20px] font-extrabold" style={{ color: rush.length ? "#ea580c" : "#cbd5e1" }}>{pctOf(rush.length)}%</span>, foot: t("kf.rush"), pct: pctOf(rush.length) },
+    { k: "done", n: doneRecent.length, label: t("k.done"), tone: "#059669", d: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM8 12.3l2.8 2.8 5.4-5.5",
+      chart: <MiniBars values={weeksDone} color="#059669" hi={3} />, foot: onTimePct == null ? t("kf.noDone") : t("kf.onTime", { pct: onTimePct, n: doneRecent.length }), pct: onTimePct ?? undefined },
   ];
+  // Dinero (solo dueño / manager)
+  const m = money ? active.reduce((a, o) => { const x = money[o.id]; if (x) { a.price += x.price; a.spent += x.spent; } return a; }, { price: 0, spent: 0 }) : null;
+  const profit = m ? m.price - m.spent : 0;
+  const margin = m && m.price ? Math.round((profit / m.price) * 100) : 0;
+  const lowMargin = money ? active.filter((o) => { const x = money[o.id]; return x && x.price > 0 && x.spent > 0 && (x.price - x.spent) / x.price < 0.25; }) : [];
+  const usd = (n: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(n || 0);
 
   const Card = ({ o }: { o: CabinetOrder }) => {
     const due = dueState(o, today);
@@ -140,21 +185,48 @@ export default function ShopBoard({ orders: initial, canManage, actor, today }: 
         {canManage && <Link prefetch={false} href="/dashboard/construction/shop/new" className={btnPri}><Icon d="M12 5v14M5 12h14" />{t("newOrder")}</Link>}
       </div>
 
-      {/* Resumen (cada tarjeta filtra el tablero) */}
-      <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-5">
+      {/* Resumen (cada tarjeta filtra el tablero y baja a las órdenes) */}
+      <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
         {cards.map((c) => (
-          <button key={c.k} type="button" onClick={() => setFilter(filter === c.k && c.k !== "all" ? "all" : c.k)}
-            className={`${card} flex items-center gap-3 px-3.5 py-3 text-left transition hover:-translate-y-0.5 hover:border-[#b9e3da] hover:shadow-[0_12px_28px_rgba(15,40,60,0.08)] ${filter === c.k ? "!border-[#14a39a] ring-2 ring-[#14a39a]/20" : ""}`}>
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px]" style={{ background: `linear-gradient(140deg, ${c.tone}26, ${c.tone}0d)`, color: c.tone }}>
-              <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={c.d} /></svg>
+          <button key={c.k} type="button" onClick={() => { setFilter(filter === c.k && c.k !== "all" ? "all" : c.k); requestAnimationFrame(() => document.getElementById("board")?.scrollIntoView({ behavior: "smooth", block: "start" })); }}
+            className={`${card} group relative overflow-hidden px-4 pb-3.5 pt-3.5 text-left transition duration-200 hover:-translate-y-0.5 hover:border-[#b9e3da] hover:shadow-[0_14px_30px_rgba(15,40,60,0.09)] ${filter === c.k ? "!border-[#14a39a] ring-2 ring-[#14a39a]/20" : ""}`}>
+            <span className="absolute inset-x-0 top-0 h-[3px]" style={{ background: c.tone, opacity: 0.85 }} />
+            <span className="flex items-start justify-between gap-3">
+              <span className="flex min-w-0 items-center gap-2.5">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] transition-transform duration-200 group-hover:scale-105" style={{ background: `linear-gradient(140deg, ${c.tone}2e, ${c.tone}0d)`, color: c.tone }}>
+                  <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={c.d} /></svg>
+                </span>
+                <span className="min-w-0">
+                  <b className={`block text-[19px] leading-tight ${c.k === "late" && c.n ? "text-[#be123c]" : "text-[#0b1f3a]"}`}>{c.n}</b>
+                  <span className="block truncate text-[11.5px] font-semibold leading-tight text-[#5b6b80]">{c.label}</span>
+                </span>
+              </span>
+              {c.chart}
             </span>
-            <span className="min-w-0">
-              <b className={`block text-[17px] leading-tight ${c.k === "late" && c.n ? "text-[#be123c]" : "text-[#0b1f3a]"}`}>{c.n}</b>
-              <span className="block text-[11.5px] font-semibold leading-tight text-[#5b6b80]">{c.label}</span>
-            </span>
+            {c.pct != null && <Pct pct={c.pct} color={c.tone} />}
+            <span className="mt-2 block truncate text-[11.5px] text-[#5b6b80]">{c.foot}</span>
           </button>
         ))}
       </div>
+
+      {/* Dinero del taller (solo dueño / manager) */}
+      {m && active.length > 0 && (
+        <div className={`${card} mt-3 grid gap-4 px-4 py-3.5 sm:grid-cols-2 xl:grid-cols-[1fr_1fr_1fr_1.4fr]`}>
+          <div><span className="block text-[11.5px] font-semibold text-[#5b6b80]">{t("mf.value")}</span><b className="block text-[18px] text-[#0b1f3a]">{usd(m.price)}</b><span className="text-[11px] text-[#94a3b8]">{t("mf.valueHint", { n: active.length })}</span></div>
+          <div><span className="block text-[11.5px] font-semibold text-[#5b6b80]">{t("mf.spent")}</span><b className="block text-[18px] text-[#be123c]">{usd(m.spent)}</b><span className="text-[11px] text-[#94a3b8]">{t("mf.spentHint", { pct: m.price ? Math.round((m.spent / m.price) * 100) : 0 })}</span></div>
+          <div><span className="block text-[11.5px] font-semibold text-[#5b6b80]">{t("mf.profit")}</span><b className={`block text-[18px] ${profit >= 0 ? "text-[#059669]" : "text-[#be123c]"}`}>{usd(profit)}</b><span className="text-[11px] text-[#94a3b8]">{t("mf.margin", { pct: margin })}</span></div>
+          <div className="min-w-0">
+            <span className="block text-[11.5px] font-semibold text-[#5b6b80]">{t("mf.split")}</span>
+            <span className="mt-2 flex h-3 overflow-hidden rounded-full bg-[#edf1f3]">
+              <span className="h-3 bg-[#e11d48]/80 transition-[width] duration-700" style={{ width: `${m.price ? Math.min(100, (m.spent / m.price) * 100) : 0}%` }} />
+              <span className="h-3 bg-[#059669]/80 transition-[width] duration-700" style={{ width: `${m.price ? Math.max(0, (profit / m.price) * 100) : 0}%` }} />
+            </span>
+            {lowMargin.length > 0
+              ? <span className="mt-1.5 block truncate text-[11.5px] font-semibold text-[#c2410c]">{t("mf.low", { n: lowMargin.length, list: lowMargin.slice(0, 3).map((o) => o.code).join(", ") })}</span>
+              : <span className="mt-1.5 block text-[11.5px] text-[#94a3b8]">{t("mf.lowNone")}</span>}
+          </div>
+        </div>
+      )}
 
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <div className="relative min-w-[12rem] flex-1 sm:max-w-xs">
@@ -175,6 +247,7 @@ export default function ShopBoard({ orders: initial, canManage, actor, today }: 
         </div>
       )}
 
+      <div id="board" className="scroll-mt-4" />
       {orders.length > 0 && (
         <>
           {/* Celular: una estación a la vez */}

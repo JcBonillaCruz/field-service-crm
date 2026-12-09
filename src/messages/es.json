@@ -13735,7 +13735,8 @@
       "late": "Atrasadas",
       "week": "Entregan en 7 días",
       "design": "Esperan diseño aprobado",
-      "rush": "Urgentes"
+      "rush": "Urgentes",
+      "done": "Terminadas (30 días)"
     },
     "search": "Buscar orden, cliente o PO",
     "fulfillment": "Tipo de entrega",
@@ -13914,7 +13915,28 @@
     "prefix": "Prefijo",
     "nextNo": "Siguiente número",
     "numPreview": "La próxima orden será {code} (esta es {current}).",
-    "numSaved": "Listo. La próxima orden será {code}"
+    "numSaved": "Listo. La próxima orden será {code}",
+    "kf": {
+      "inProd": "{n} en producción (corte, ensamble, acabado)",
+      "avgLate": "Atraso promedio: {n, plural, one {# día} other {# días}}",
+      "noneLate": "Todo va a tiempo",
+      "today": "Hoy: {n} · barras = próximos 7 días",
+      "design": "{a} enviados al cliente · {b} pidieron cambios",
+      "noDone": "Sin entregas en los últimos 30 días",
+      "onTime": "{pct}% entregadas a tiempo ({n} en 30 días)",
+      "rush": "Salen primero en cada estación"
+    },
+    "mf": {
+      "value": "Valor en el taller",
+      "valueHint": "{n, plural, one {# orden abierta} other {# órdenes abiertas}}",
+      "spent": "Gastado en esas órdenes",
+      "spentHint": "{pct}% del valor",
+      "profit": "Ganancia estimada",
+      "margin": "Margen {pct}%",
+      "split": "Gasto vs ganancia",
+      "low": "Margen bajo en {n}: {list}",
+      "lowNone": "Ninguna orden con margen bajo"
+    }
   },
   "cshopSend": {
     "title": "Enviar el diseño al cliente",
