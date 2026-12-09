@@ -4,7 +4,8 @@ import { lockScroll } from "@/lib/use-scroll-lock";
 import { createClient } from "@/lib/supabase/client";
 
 import { useContext, useEffect, useRef, useState } from "react";
-import { ModuleCtx, SubsCtx, useCompanyModule, useSubscriptionsOn } from "@/components/module-ctx";
+import { CabinetCtx, ModuleCtx, SubsCtx, useCabinetShop, useCompanyModule, useSubscriptionsOn } from "@/components/module-ctx";
+import { isCabinetShop } from "@/lib/cabinet-shop";
 import { moduleOf, subsOn } from "@/lib/admin-data";
 import { createPortal } from "react-dom";
 import Image from "next/image";
@@ -40,6 +41,7 @@ type NavItem = {
   art?: "dashboard"; // ícono a color (el mismo de la pestaña Dashboard del inicio)
   subs?: boolean; // Paso C.0m: solo si la empresa usa Suscripciones (marketing / SEO)
   modules?: string[]; // Paso 7.2: solo para esos módulos (ej. Revisiones de casa → solo limpieza)
+  cabinet?: boolean; // Paso C.9: solo fábricas de gabinetes (giro "Cabinet making")
 };
 
 // Íconos de línea (24 px). "roles": quién ve cada opción. Sin "roles", la ven todos.
@@ -142,6 +144,8 @@ const CONSTRUCTION_NAV: NavItem[] = [
   { label: "Projects", href: `${CONS}/projects`, addHref: `${CONS}/projects/new`, addLabel: "Project", roles: MANAGE, icon: "M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6M9 11h.01M15 11h.01" },
   // Paso C.7: Subcontratistas de todas las obras (solo dueño/manager: costo y ganancia internos)
   { label: "Subcontractors", href: `${CONS}/subcontractors`, roles: ["owner", "manager"], icon: "M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.5-2.5z" },
+  // Paso C.9: Taller de la fábrica de gabinetes (todo el equipo; el técnico del taller ve el tablero sin dinero)
+  { label: "Shop orders", href: `${CONS}/shop`, addHref: `${CONS}/shop/new`, addLabel: "Order", cabinet: true, icon: "M4 7h16v13H4zM4 12h16M10 7v13M8 3h8v4H8z" },
   // Paso C.8: Diario de obra — lo llena todo el equipo, también el técnico desde el celular
   { label: "Site diary", href: `${CONS}/diary`, icon: "M5 4h11l3 3v13H5zM9 9h6M9 13h6M9 17h3" },
   { label: "Stage templates", href: `${CONS}/templates`, addHref: `${CONS}/templates?new=1`, addLabel: "Template", roles: MANAGE, icon: "M5 4h14v16H5zM9 8h6M9 12h6M9 16h3" },
@@ -332,7 +336,8 @@ function NavList({ role, onNavigate, forApp, embedded = false }: { role: Role | 
   const NAV = NAV_BY_APP[app];
   const mod = useCompanyModule();
   const subs = useSubscriptionsOn();
-  const allowed = (i: NavItem) => (!i.roles || Boolean(role && i.roles.includes(role))) && (!i.modules || i.modules.includes(mod)) && (!i.subs || subs);
+  const cabinet = useCabinetShop();
+  const allowed = (i: NavItem) => (!i.roles || Boolean(role && i.roles.includes(role))) && (!i.modules || i.modules.includes(mod)) && (!i.subs || subs) && (!i.cabinet || cabinet);
   // Los hijos de un grupo también respetan "roles" (Payroll y Reports de Finances: dueño y manager)
   // En la computadora, "Settings" de toda la app tiene su propia fila (no repetido dentro de Finances / QR)
   // y "Team" también tiene su propia fila (paso 6.3c)
@@ -567,6 +572,7 @@ export default function AppShell({
   return (
     <ModuleCtx.Provider value={moduleOf(companies.find((c) => c.id === currentId)?.industry ?? null)}>
     <SubsCtx.Provider value={subsOn(companies.find((c) => c.id === currentId)?.industry ?? null)}>
+    <CabinetCtx.Provider value={isCabinetShop(companies.find((c) => c.id === currentId)?.industry ?? null)}>
     <NotificationsProvider companyId={currentId} userId={user.id} enabled={Boolean(role)} tech={Boolean(role && !canManageSales(role))}>
     <div data-bp-ready className="min-h-screen bg-[#f4f6f8] lg:pl-64">
       {/* Menú fijo en computadora */}
@@ -614,6 +620,7 @@ export default function AppShell({
       <main>{children}</main>
     </div>
     </NotificationsProvider>
+    </CabinetCtx.Provider>
     </SubsCtx.Provider>
     </ModuleCtx.Provider>
   );

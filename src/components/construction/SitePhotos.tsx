@@ -73,7 +73,7 @@ function WebcamShot({ open, onClose, onShot }: { open: boolean; onClose: () => v
 }
 
 type Ctx = { companyId: string; projectId: string; actor: string; me: string; canManage: boolean; stages: { id: string; name: string }[] };
-type Defaults = { stageId?: string | null; logId?: string | null; punchId?: string | null; coDocId?: string | null; takenOn?: string };
+type Defaults = { stageId?: string | null; logId?: string | null; punchId?: string | null; coDocId?: string | null; takenOn?: string; orderId?: string | null; shopKind?: string | null };
 
 // Lista controlada (la usa el proyecto para contar fotos por etapa)
 export function SitePhotoGrid({ ctx, items, onItems, defaults = {}, size = 84, max, onToast, readOnly = false, emptyText }: {
@@ -236,16 +236,18 @@ export function SitePhotoGrid({ ctx, items, onItems, defaults = {}, size = 84, m
 
 // Fotos de una cosa (orden de cambio, punch, diario): se cargan solas
 export function SitePhotoStrip({ ctx, filter, defaults, size = 72, onToast, readOnly = false, onCount }: {
-  ctx: Ctx; filter: { col: "co_doc_id" | "punch_id" | "log_id"; id: string }; defaults: Defaults; size?: number;
+  ctx: Ctx; filter: { col: "co_doc_id" | "punch_id" | "log_id" | "cabinet_order_id"; id: string; shopKind?: string }; defaults: Defaults; size?: number;
   onToast?: (m: string) => void; readOnly?: boolean; onCount?: (n: number) => void;
 }) {
   const [items, setItems] = useState<SitePhoto[] | null>(null);
   useEffect(() => {
     let live = true;
-    createClient().from("construction_photos").select(PHOTO_COLS).eq(filter.col, filter.id).order("created_at", { ascending: false }).limit(200)
+    let q = createClient().from("construction_photos").select(PHOTO_COLS).eq(filter.col, filter.id);
+    if (filter.shopKind) q = q.eq("shop_kind", filter.shopKind);
+    q.order("created_at", { ascending: false }).limit(200)
       .then(({ data }) => { if (live) setItems((data ?? []).map((r) => normalizePhoto(r as Record<string, unknown>))); });
     return () => { live = false; };
-  }, [filter.col, filter.id]);
+  }, [filter.col, filter.id, filter.shopKind]);
   const set = useMemo(() => (x: SitePhoto[]) => { setItems(x); onCount?.(x.length); }, [onCount]);
   if (!items) return <div className="h-[72px] w-[72px] animate-pulse rounded-xl bg-[#eef2f4]" />;
   return <SitePhotoGrid ctx={ctx} items={items} onItems={set} defaults={defaults} size={size} onToast={onToast} readOnly={readOnly} />;

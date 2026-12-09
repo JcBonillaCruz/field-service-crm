@@ -22,7 +22,9 @@ export const HEALTH_STYLE: Record<HealthKey, { c: string; tone: "teal" | "orange
   ontime: { c: "#059669", tone: "teal" }, risk: { c: "#f59e0b", tone: "orange" }, verylate: { c: "#e11d48", tone: "red" }, stopped: { c: "#64748b", tone: "gray" },
 };
 
-export type AlertType = "verylate" | "late" | "stop" | "overdue" | "ready" | "cowait" | "codecl" | "sublate" | "complaint";
+export type AlertType = "verylate" | "late" | "stop" | "overdue" | "ready" | "cowait" | "codecl" | "sublate" | "complaint" | "shoplate";
+// Paso C.9: órdenes del taller de gabinetes sin terminar (para atrasos y entregas de la semana)
+export type DashShop = { id: string; number: number; title: string; customer_name: string; promised_date: string | null; station: string; fulfillment: string };
 // Paso C.8: quejas / punch list abiertos y diario de hoy
 export type DashPunch = { id: string; project_id: string; kind: "complaint" | "punch"; title: string; status: "open" | "fixing" | "done"; responsible: string; reported_on: string; photos: number };
 // Paso C.7: subcontratista con lo pagado (solo dueño/manager)
@@ -37,7 +39,7 @@ const SUB_RANK: Record<SubStateKey, number> = { late: 0, ok: 1, wait: 2, done_la
 export const bal = (x: DashInvoice) => r2(Number(x.total) - Number(x.amount_paid) - Number(x.written_off || 0));
 const PROJ = "/dashboard/construction/projects";
 
-export function buildDashboard(projects: Project[], invoices: DashInvoice[], payments: DashPayment[], cos: DashCo[], costs: Map<string, number> | null, today: string, subsIn: DashSub[] = [], punchIn: DashPunch[] = [], diaryIn: string[] = []) {
+export function buildDashboard(projects: Project[], invoices: DashInvoice[], payments: DashPayment[], cos: DashCo[], costs: Map<string, number> | null, today: string, subsIn: DashSub[] = [], punchIn: DashPunch[] = [], diaryIn: string[] = [], shopIn: DashShop[] = []) {
   const open = projects.filter((p) => p.status === "active" || p.status === "paused");
   const byId = new Map(projects.map((p) => [p.id, p]));
 
@@ -160,6 +162,11 @@ export function buildDashboard(projects: Project[], invoices: DashInvoice[], pay
   const punchRows = Array.from(punchBy.entries()).filter(([, v]) => v.done < v.total).map(([id, v]) => ({ project: byId.get(id)!, ...v }));
   const diarySet = new Set(diaryIn);
   const diary = rows.filter((r) => r.p.status === "active" && r.prog.started).map((r) => ({ p: r.p, stage: r.cur?.name ?? "", done: diarySet.has(r.p.id) }));
+  // Paso C.9: orden de gabinetes que pasó su fecha prometida
+  shopIn.filter((x) => x.station !== "done" && x.promised_date && x.promised_date < today).forEach((x) => {
+    alerts.push({ key: `shoplate:${x.id}:${x.promised_date}`, type: "shoplate", href: `/dashboard/construction/shop/${x.id}`, at: x.promised_date, rank: 2,
+      p: { code: `CAB-${String(x.number).padStart(4, "0")}`, name: x.title, n: diffDays(x.promised_date!, today) } });
+  });
   alerts.sort((a, b) => a.rank - b.rank || String(b.at ?? "").localeCompare(String(a.at ?? "")));
 
   // ---------- esta semana (hoy + 6 días) ----------
@@ -176,6 +183,9 @@ export function buildDashboard(projects: Project[], invoices: DashInvoice[], pay
   });
   owed.forEach((x) => {
     if (inWeek(x.due_date)) week.push({ day: x.due_date as string, kind: "due", title: x.number, sub: (x.construction_project_id && byId.get(x.construction_project_id)?.name) || "", href: `/dashboard/invoices/${x.id}` });
+  });
+  shopIn.forEach((x) => {
+    if (x.station !== "done" && inWeek(x.promised_date)) week.push({ day: x.promised_date as string, kind: "deliver", title: `CAB-${String(x.number).padStart(4, "0")} · ${x.title}`, sub: x.customer_name, href: `/dashboard/construction/shop/${x.id}` });
   });
   week.sort((a, b) => a.day.localeCompare(b.day));
 

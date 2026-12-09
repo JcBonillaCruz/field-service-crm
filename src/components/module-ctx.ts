@@ -8,3 +8,6 @@ export const useCompanyModule = () => useContext(ModuleCtx);
 // Paso C.0m: ¿la empresa usa Suscripciones? (solo marketing / SEO / diseño web)
 export const SubsCtx = createContext<boolean>(false);
 export const useSubscriptionsOn = () => useContext(SubsCtx);
+// Paso C.9: ¿la empresa es fábrica de gabinetes? (giro "Cabinet making") → menú Taller
+export const CabinetCtx = createContext<boolean>(false);
+export const useCabinetShop = () => useContext(CabinetCtx);

@@ -44,13 +44,15 @@ export const crewHours = (c: CrewRow[]) => Math.round(c.reduce((a, x) => a + x.h
 
 export type SitePhoto = {
   id: string; project_id: string; path: string; caption: string; stage_id: string | null; log_id: string | null; punch_id: string | null; co_doc_id: string | null;
+  cabinet_order_id?: string | null; shop_kind?: string | null; // Paso C.9: fotos de la orden de gabinetes (medidas / diseño / avance)
   taken_on: string; uploaded_by: string | null; uploaded_by_name: string; created_at: string; url?: string;
 };
-export const PHOTO_COLS = "id, project_id, path, caption, stage_id, log_id, punch_id, co_doc_id, taken_on, uploaded_by, uploaded_by_name, created_at";
+export const PHOTO_COLS = "id, project_id, path, caption, stage_id, log_id, punch_id, co_doc_id, cabinet_order_id, shop_kind, taken_on, uploaded_by, uploaded_by_name, created_at";
 export function normalizePhoto(r: Record<string, unknown>): SitePhoto {
   return {
     id: str(r.id), project_id: str(r.project_id), path: str(r.path), caption: str(r.caption),
     stage_id: r.stage_id ? str(r.stage_id) : null, log_id: r.log_id ? str(r.log_id) : null, punch_id: r.punch_id ? str(r.punch_id) : null, co_doc_id: r.co_doc_id ? str(r.co_doc_id) : null,
+    cabinet_order_id: r.cabinet_order_id ? str(r.cabinet_order_id) : null, shop_kind: r.shop_kind ? str(r.shop_kind) : null,
     taken_on: str(r.taken_on).slice(0, 10), uploaded_by: r.uploaded_by ? str(r.uploaded_by) : null, uploaded_by_name: str(r.uploaded_by_name), created_at: str(r.created_at),
   };
 }
@@ -79,15 +81,17 @@ export function normalizePunch(r: Record<string, unknown>): PunchItem {
 const BUCKET = "job-photos";
 export async function uploadSitePhoto(o: {
   companyId: string; projectId: string; file: File; actor: string; stageId?: string | null; logId?: string | null; punchId?: string | null; coDocId?: string | null; takenOn?: string; caption?: string;
+  orderId?: string | null; shopKind?: string | null; // Paso C.9: orden de gabinetes (sin obra)
 }): Promise<{ photo: SitePhoto } | { error: string }> {
   const sb = createClient();
   let c;
   try { c = await compressPhoto(o.file); } catch (e) { return { error: (e as Error).message }; }
-  const path = `construction/${o.companyId}/${o.projectId}/${fileId()}.${c.ext}`;
+  const path = `construction/${o.companyId}/${o.orderId ? `shop-${o.orderId}` : o.projectId}/${fileId()}.${c.ext}`;
   const up = await sb.storage.from(BUCKET).upload(path, c.blob, { contentType: c.mime, cacheControl: "31536000", upsert: false });
   if (up.error) return { error: uploadReason(up.error) };
   const { data, error } = await sb.from("construction_photos").insert({
-    company_id: o.companyId, project_id: o.projectId, path, caption: o.caption?.trim() || null,
+    company_id: o.companyId, project_id: o.orderId ? null : o.projectId, path,
+    ...(o.orderId ? { cabinet_order_id: o.orderId, shop_kind: o.shopKind || "progress" } : {}), caption: o.caption?.trim() || null,
     stage_id: o.stageId || null, log_id: o.logId || null, punch_id: o.punchId || null, co_doc_id: o.coDocId || null,
     ...(o.takenOn ? { taken_on: o.takenOn } : {}), uploaded_by_name: o.actor,
   }).select(PHOTO_COLS).single();

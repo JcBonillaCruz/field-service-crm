@@ -8,7 +8,7 @@ import { createClient } from "@/lib/supabase/client";
 import { money } from "@/lib/finance-period";
 import { Project, projectCode, shortDay, tinyDay, todayStr, diffDays } from "@/lib/construction-projects";
 import {
-  DashAlert, DashCo, DashInvoice, DashPayment, DashPunch, DashSub, HEALTH_STYLE, HealthKey, bal, buildDashboard,
+  DashAlert, DashCo, DashInvoice, DashShop, DashPayment, DashPunch, DashSub, HEALTH_STYLE, HealthKey, bal, buildDashboard,
 } from "@/lib/construction-dashboard";
 import { invoiceArgs } from "@/lib/progress-invoice";
 import { SUB_TONE, r2 as round2 } from "@/lib/construction-costs";
@@ -40,8 +40,9 @@ const ALERT_STYLE: Record<DashAlert["type"], { c: string; bg: string; d: string 
   codecl: { c: "#be123c", bg: "#fff1f2", d: "M18 6 6 18M6 6l12 12" },
   sublate: { c: "#c2410c", bg: "#fff7ed", d: "M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.5-2.5z" },
   complaint: { c: "#be123c", bg: "#fff1f2", d: "M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12zM12 8v4M12 15.5h.01" },
+  shoplate: { c: "#c2410c", bg: "#fff7ed", d: "M4 7h16v13H4zM4 12h16M10 7v13M8 3h8v4H8z" },
 };
-const DOT: Record<DashAlert["type"], string> = { complaint: "#e11d48", overdue: "#e11d48", verylate: "#e11d48", late: "#ea580c", stop: "#64748b", ready: "#059669", cowait: "#ea580c", codecl: "#e11d48", sublate: "#ea580c" };
+const DOT: Record<DashAlert["type"], string> = { complaint: "#e11d48", overdue: "#e11d48", verylate: "#e11d48", late: "#ea580c", stop: "#64748b", ready: "#059669", cowait: "#ea580c", codecl: "#e11d48", sublate: "#ea580c", shoplate: "#ea580c" };
 
 function KIcon({ bg, fg, children }: { bg: string; fg: string; children: React.ReactNode }) {
   return (
@@ -62,10 +63,11 @@ function Ring({ pct, color, size = 56 }: { pct: number; color: string; size?: nu
   );
 }
 
-export default function ConstructionDashboard({ companyId, companyName, actor, canCost, needsSql, hasTemplates, projects, invoices, payments, changeOrders, seen, costs, subs = [], punch = [], diaryLogs = [], hasSite = false }: {
+export default function ConstructionDashboard({ companyId, companyName, actor, canCost, needsSql, hasTemplates, projects, invoices, payments, changeOrders, seen, costs, subs = [], punch = [], diaryLogs = [], hasSite = false, shop = null }: {
   companyId: string; companyName: string; actor: string; canCost: boolean; needsSql: boolean; hasTemplates: boolean;
   projects: Project[]; invoices: DashInvoice[]; payments: DashPayment[]; changeOrders: DashCo[]; seen: string[]; costs: [string, number][] | null; subs?: DashSub[];
   punch?: DashPunch[]; diaryLogs?: string[]; hasSite?: boolean; // Paso C.8
+  shop?: DashShop[] | null; // Paso C.9: órdenes del taller (solo fábricas de gabinetes)
 }) {
   const t = useTranslations("cdash");
   const tcc = useTranslations("ccost");
@@ -75,8 +77,8 @@ export default function ConstructionDashboard({ companyId, companyName, actor, c
   useEffect(() => { setToday(todayStr()); }, []);
   const ts = useTranslations("csite");
   const d = useMemo(() => buildDashboard(projects, invoices, payments, changeOrders, costs ? new Map(costs) : null, today, subs, punch,
-    diaryLogs.filter((k) => k.endsWith(`|${today}`)).map((k) => k.split("|")[0])),
-    [projects, invoices, payments, changeOrders, costs, today, subs, punch, diaryLogs]);
+    diaryLogs.filter((k) => k.endsWith(`|${today}`)).map((k) => k.split("|")[0]), shop ?? []),
+    [projects, invoices, payments, changeOrders, costs, today, subs, punch, diaryLogs, shop]);
 
   const [seenSet, setSeenSet] = useState<Set<string>>(() => new Set(seen));
   const fresh = d.alerts.filter((a) => !seenSet.has(a.key));
@@ -255,6 +257,7 @@ export default function ConstructionDashboard({ companyId, companyName, actor, c
               <span className="block text-[11px] text-[#5b6b80]">{t("tapToSee")}</span>
             </span>
           </button>
+          {shop && <Link prefetch={false} href="/dashboard/construction/shop" className={btn}><Icon d="M4 7h16v13H4zM4 12h16M10 7v13M8 3h8v4H8z" />{ts("shopBtn", { n: shop.filter((x) => x.station !== "done").length })}</Link>}
           {hasSite && <Link prefetch={false} href="/dashboard/construction/diary" className={btn}><Icon d="M5 4h11l3 3v13H5zM9 9h6M9 13h6M9 17h3" />{ts("todayDiary")}</Link>}
           <Link prefetch={false} href={`${P}/new`} className={btn}><Icon d="M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6" />{t("newProject")}</Link>
           <Link prefetch={false} href="/dashboard/quotes/new?staged=1" className={btnPri}><Icon d="M12 5v14M5 12h14" />{t("stagedQuote")}</Link>
