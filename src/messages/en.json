@@ -3737,6 +3737,7 @@
     "left": "Payments left",
     "none": "None",
     "nextPayment": "Next payment",
+    "nextPayments": "Next payments",
     "recordAmt": "Record payment · {amt}",
     "hidePayments": "Hide payments",
     "payments": "Payments ({n})",
