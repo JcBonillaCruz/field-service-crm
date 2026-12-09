@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { money } from "@/lib/finance-period";
@@ -33,6 +34,7 @@ export default function ProjectsList({ projects, needsSql, hasTemplates, initial
   const t = useTranslations("cproj");
   const [filter, setFilter] = useState(PROJECT_FILTERS.includes(initialFilter) ? initialFilter : "open");
   const [q, setQ] = useState("");
+  const fromDash = useSearchParams().get("from") === "dash"; // Paso C.6b: botón para regresar al Tablero
   const today = todayStr();
 
   const rows = useMemo(() => projects.map((p) => ({ p, prog: projectProgress(p, today), m: moneySummary(p) })), [projects, today]);
@@ -57,6 +59,7 @@ export default function ProjectsList({ projects, needsSql, hasTemplates, initial
     <section className="px-4 pb-16 pt-5 sm:px-6 lg:px-7">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
+          {fromDash && <Link prefetch={false} href="/dashboard/construction/dashboard" className="mb-1 inline-block text-[12.5px] font-bold text-[#0f766e] hover:underline">← {t("backDash")}</Link>}
           <h1 className="text-[20px] font-extrabold tracking-tight text-[#0b1f3a]">{t("title")}</h1>
           <p className="mt-0.5 text-[13px] text-[#5b6b80]">{t("subtitle")}</p>
         </div>

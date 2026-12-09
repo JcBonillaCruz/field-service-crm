@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
@@ -8,7 +8,7 @@ import { createClient } from "@/lib/supabase/client";
 import { money } from "@/lib/finance-period";
 import { Project, projectCode, shortDay, tinyDay, todayStr, diffDays } from "@/lib/construction-projects";
 import {
-  DashAlert, DashCo, DashInvoice, DashPayment, HEALTH_STYLE, HealthKey, buildDashboard,
+  DashAlert, DashCo, DashInvoice, DashPayment, HEALTH_STYLE, HealthKey, bal, buildDashboard,
 } from "@/lib/construction-dashboard";
 import { invoiceArgs } from "@/lib/progress-invoice";
 import FloatModal, { FloatClose } from "@/components/ui/FloatModal";
@@ -26,6 +26,7 @@ import { Icon, btn, btnPri, card, lbl } from "@/components/construction/Template
 // =====================================================================
 
 const P = "/dashboard/construction/projects";
+const sel = "!border-[#14a39a] ring-2 ring-[#14a39a]/20";
 const hov = "transition hover:-translate-y-0.5 hover:border-[#b9e3da] hover:shadow-[0_12px_28px_rgba(15,40,60,0.08)]";
 
 const ALERT_STYLE: Record<DashAlert["type"], { c: string; bg: string; d: string }> = {
@@ -73,6 +74,12 @@ export default function ConstructionDashboard({ companyId, companyName, actor, c
   const [seenSet, setSeenSet] = useState<Set<string>>(() => new Set(seen));
   const fresh = d.alerts.filter((a) => !seenSet.has(a.key));
   const [open, setOpen] = useState(false);
+  // Al tocar una tarjeta (o un grupo de la dona) el detalle se abre AQUÍ, abajo de las tarjetas; "Ver todos" lleva a la sección
+  type PanelKey = "active" | "ready" | "owed" | "collected" | "margin" | HealthKey;
+  const [panel, setPanel] = useState<PanelKey | null>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const toggle = (k: PanelKey) => setPanel((v) => (v === k ? null : k));
+  useEffect(() => { if (panel) panelRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }); }, [panel]);
   const [busy, setBusy] = useState<string | null>(null);
   const [toast, setToast] = useState("");
   useEffect(() => { if (toast) { const tm = setTimeout(() => setToast(""), 3200); return () => clearTimeout(tm); } }, [toast]);
@@ -122,6 +129,95 @@ export default function ConstructionDashboard({ companyId, companyName, actor, c
   };
   const monthName = (m: number) => new Date(2026, m, 1).toLocaleDateString(locale === "es" ? "es-US" : "en-US", { month: "short" }).replace(".", "");
 
+
+  // ---------- detalle de una tarjeta (en la misma página) ----------
+  const isHealth = (k: PanelKey | null): k is HealthKey => !!k && ["ontime", "risk", "verylate", "stopped"].includes(k);
+  const row = "grid items-center gap-3 border-t border-[#eef2f4] py-2.5 text-[13px] text-[#0b1f3a] transition-colors hover:bg-[#f7fbfa]";
+  const projRow = (r: (typeof d.rows)[number]) => (
+    <Link prefetch={false} key={r.p.id} href={`${P}/${r.p.id}?from=dash`} className={`${row} grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_120px_110px]`}>
+      <div className="min-w-0"><div className="truncate font-bold">{r.p.name}</div><div className="truncate text-[11.5px] text-[#5b6b80]">{[r.p.customer_name, projectCode(r.p.number)].filter(Boolean).join(" · ")}</div></div>
+      <div className="hidden min-w-0 sm:block"><OutlineTag tone={HEALTH_STYLE[r.health].tone}>{r.health === "stopped" ? t("h.stopped") : r.prog.late > 0 ? t("sched.late", { n: r.prog.late }) : t("h.ontime")}</OutlineTag><div className="mt-0.5 truncate text-[11.5px] text-[#5b6b80]">{r.cur?.name ?? t("noStage")}</div></div>
+      <div className="hidden sm:block"><div className="text-[11.5px] font-bold" style={{ color: HEALTH_STYLE[r.health].c }}>{r.prog.actual}%</div><div className="mt-1 h-1.5 rounded-full bg-[#edf1f3]"><div className="h-1.5 rounded-full" style={{ width: `${r.prog.actual}%`, background: HEALTH_STYLE[r.health].c }} /></div></div>
+      <div className="text-right"><div className="text-[11px] text-[#5b6b80]">{t("col.balance")}</div><b>{money(r.m.balance)}</b></div>
+    </Link>
+  );
+  function renderPanel(k: PanelKey) {
+    const cfg: Record<PanelKey, { title: string; all: string; allLabel: string }> = {
+      active: { title: t("k.active"), all: `${P}?filter=open&from=dash`, allLabel: t("pn.allProjects") },
+      ready: { title: t("k.ready"), all: `${P}?filter=ready&from=dash`, allLabel: t("pn.allProjects") },
+      owed: { title: t("k.owed"), all: "/dashboard/invoices", allLabel: t("pn.allInvoices") },
+      collected: { title: t("k.collected"), all: "/dashboard/invoices", allLabel: t("pn.allInvoices") },
+      margin: { title: t("k.margin"), all: `${P}?filter=open&from=dash`, allLabel: t("pn.allProjects") },
+      ontime: { title: t("h.ontime"), all: `${P}?filter=ontime&from=dash`, allLabel: t("pn.allProjects") },
+      risk: { title: t("h.risk"), all: `${P}?filter=risk&from=dash`, allLabel: t("pn.allProjects") },
+      verylate: { title: t("h.verylate"), all: `${P}?filter=verylate&from=dash`, allLabel: t("pn.allProjects") },
+      stopped: { title: t("h.stopped"), all: `${P}?filter=stopped&from=dash`, allLabel: t("pn.allProjects") },
+    };
+    const c = cfg[k];
+    let body: React.ReactNode = null; let count = 0;
+    if (k === "active" || isHealth(k)) {
+      const list = k === "active" ? d.rows : d.rows.filter((r) => r.health === k);
+      count = list.length; body = list.slice(0, 8).map(projRow);
+    } else if (k === "ready") {
+      count = d.ready.length;
+      body = d.ready.slice(0, 8).map((x) => (
+        <div key={x.pay.id} className={`${row} grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_110px_auto]`}>
+          <Link prefetch={false} href={`${P}/${x.r.p.id}?from=dash`} className="min-w-0 hover:text-[#0f766e]"><div className="truncate font-bold">{x.r.p.name}</div><div className="truncate text-[11.5px] text-[#5b6b80]">{x.r.p.customer_name}</div></Link>
+          <div className="hidden min-w-0 truncate text-[12.5px] text-[#3b4c63] sm:block">{x.stageName ? t("payStage", { n: x.pay.n, stage: x.stageName }) : t("paySign", { n: x.pay.n })}</div>
+          <b className="hidden text-right sm:block">{money(x.pay.amount)}</b>
+          <button type="button" disabled={busy === x.pay.id} onClick={() => createInvoice(x)} className={`${btnPri} px-2.5 text-[12.5px]`}>{busy === x.pay.id ? t("creating") : x.draft ? t("openInvoice") : t("createInvoice")}</button>
+        </div>
+      ));
+    } else if (k === "owed") {
+      const list = [...d.owed].sort((a, b) => String(a.due_date ?? "9").localeCompare(String(b.due_date ?? "9")));
+      count = list.length;
+      body = list.slice(0, 8).map((x) => {
+        const late = x.due_date && x.due_date < today;
+        const pr = x.construction_project_id ? d.byId.get(x.construction_project_id) : undefined;
+        return (
+          <Link prefetch={false} key={x.id} href={`/dashboard/invoices/${x.id}`} className={`${row} grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_110px]`}>
+            <div className="min-w-0"><div className="truncate font-bold">{x.number}</div><div className="truncate text-[11.5px] text-[#5b6b80]">{pr?.name ?? ""}</div></div>
+            <div className="hidden sm:block">{late ? <OutlineTag tone="red">{t("pn.overdueDays", { n: diffDays(x.due_date as string, today) })}</OutlineTag> : <span className="text-[12px] text-[#5b6b80]">{x.due_date ? t("pn.dueOn", { d: shortDay(x.due_date) }) : ""}</span>}</div>
+            <b className="text-right">{money(bal(x))}</b>
+          </Link>
+        );
+      });
+    } else if (k === "collected") {
+      count = d.monthPays.length;
+      body = d.monthPays.slice(0, 8).map((x, i) => (
+        <Link prefetch={false} key={i} href={`/dashboard/invoices/${x.invoice_id}`} className={`${row} grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[90px_minmax(0,1.3fr)_110px]`}>
+          <span className="hidden text-[12px] text-[#5b6b80] sm:block">{shortDay(x.paid_on.slice(0, 10))}</span>
+          <div className="min-w-0"><div className="truncate font-bold">{x.number}</div><div className="truncate text-[11.5px] text-[#5b6b80]">{x.project?.name ?? ""}</div></div>
+          <b className="text-right text-[#047857]">{money(Number(x.amount))}</b>
+        </Link>
+      ));
+    } else if (k === "margin") {
+      const list = [...d.marginRows].sort((a, b) => (b.pct ?? -999) - (a.pct ?? -999));
+      count = list.length;
+      body = list.slice(0, 8).map((x) => (
+        <Link prefetch={false} key={x.r.p.id} href={`${P}/${x.r.p.id}?from=dash`} className={`${row} grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1.3fr)_110px_110px_110px]`}>
+          <div className="min-w-0"><div className="truncate font-bold">{x.r.p.name}</div><div className="truncate text-[11.5px] text-[#5b6b80]">{t("col.contract")} {money(x.r.m.current)}</div></div>
+          <div className="hidden text-right sm:block"><div className="text-[11px] text-[#5b6b80]">{t("pn.cost")}</div><b className="text-[#be123c]">{x.cost ? money(x.cost) : "—"}</b></div>
+          <div className="hidden text-right sm:block"><div className="text-[11px] text-[#5b6b80]">{t("pn.profit")}</div><b className="text-[#047857]">{x.cost ? money(x.profit) : "—"}</b></div>
+          <div className="text-right"><b style={{ color: x.pct == null ? "#94a3b8" : x.pct >= 0 ? "#047857" : "#be123c" }}>{x.pct == null ? t("pn.noCost") : `${x.pct}%`}</b></div>
+        </Link>
+      ));
+    }
+    return (
+      <div ref={panelRef} className={`${card} mt-3.5 scroll-mt-4 p-4 animate-[bpPop_.16s_ease-out]`}>
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-[15px] font-bold text-[#0b1f3a]">{c.title} <span className="font-semibold text-[#94a3b8]">· {count}</span></h2>
+          <div className="flex items-center gap-2">
+            <Link prefetch={false} href={c.all} className={`${btn} px-3 py-1.5 text-[12.5px]`}>{c.allLabel}</Link>
+            <FloatClose onClick={() => setPanel(null)} label={t("close")} />
+          </div>
+        </div>
+        <div className="mt-2">{count === 0 ? <p className="py-3 text-[13px] text-[#5b6b80]">{t("pn.empty")}</p> : body}</div>
+        {count > 8 && <Link prefetch={false} href={c.all} className="mt-2 block text-right text-[12.5px] font-bold text-[#0f766e]">{t("pn.more", { n: count - 8 })}</Link>}
+      </div>
+    );
+  }
+
   if (needsSql) return <section className="px-5 py-10 text-center text-[14px] text-slate-500">{t("needsSql")}</section>;
 
   const H: HealthKey[] = ["ontime", "risk", "verylate", "stopped"];
@@ -168,29 +264,31 @@ export default function ConstructionDashboard({ companyId, companyName, actor, c
 
       {/* Tarjetas principales */}
       <div className={`mt-4 grid grid-cols-2 gap-3 md:grid-cols-3 ${canCost ? "xl:grid-cols-5" : "xl:grid-cols-4"}`}>
-        <Link prefetch={false} href={`${P}?filter=open`} className={`${card} ${hov} flex flex-col gap-3 p-4`}>
+        <button type="button" onClick={() => toggle("active")} aria-expanded={panel === "active"} className={`${card} ${hov} ${panel === "active" ? sel : ""} flex flex-col gap-3 p-4 text-left`}>
           <div className="flex items-center justify-between gap-2"><KIcon bg="linear-gradient(135deg,#e8f0fd,#dbe7fb)" fg="#1d4ed8"><path d="M3 21h18" /><path d="M5 21V7l7-4 7 4v14" fill="currentColor" fillOpacity=".16" /><path d="M9 21v-5h6v5" /><path d="M9 10h.01M15 10h.01" /></KIcon><OutlineTag tone="gray">{t("k.today")}</OutlineTag></div>
           <div><div className={lbl}>{t("k.active")}</div><div className="mt-0.5 text-[22px] font-extrabold tracking-tight text-[#0b1f3a]">{totalOpen}</div><div className="text-[11.5px] text-[#5b6b80]">{t("k.activeSub", { n: d.startingSoon })}</div></div>
-        </Link>
-        <Link prefetch={false} href={`${P}?filter=ready`} className={`${card} ${hov} flex flex-col gap-3 p-4`}>
+        </button>
+        <button type="button" onClick={() => toggle("ready")} aria-expanded={panel === "ready"} className={`${card} ${hov} ${panel === "ready" ? sel : ""} flex flex-col gap-3 p-4 text-left`}>
           <div className="flex items-center justify-between gap-2"><KIcon bg="linear-gradient(135deg,#e9f7f4,#d5f0ea)" fg="#0f766e"><rect x="5" y="4" width="14" height="18" rx="2" fill="currentColor" fillOpacity=".16" /><path d="M9 2h6v4H9z" /><path d="m9 14 2 2 4-4" /></KIcon><OutlineTag tone="teal">{t("k.readyTag", { n: d.ready.length })}</OutlineTag></div>
           <div><div className={lbl}>{t("k.ready")}</div><div className="mt-0.5 text-[22px] font-extrabold tracking-tight text-[#0b1f3a]">{money(d.readyAmount)}</div><div className="text-[11.5px] text-[#5b6b80]">{t("k.readySub", { n: d.ready.length })}</div></div>
-        </Link>
-        <Link prefetch={false} href="/dashboard/invoices" className={`${card} ${hov} flex flex-col gap-3 p-4`}>
+        </button>
+        <button type="button" onClick={() => toggle("owed")} aria-expanded={panel === "owed"} className={`${card} ${hov} ${panel === "owed" ? sel : ""} flex flex-col gap-3 p-4 text-left`}>
           <div className="flex items-center justify-between gap-2"><KIcon bg="linear-gradient(135deg,#fff7ed,#feecd6)" fg="#c2410c"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h6" fill="currentColor" fillOpacity=".16" /><path d="M14 2v6h6" /><path d="M20 8v4" /><circle cx="18" cy="18" r="4" /><path d="M18 16.5V18l1 1" /></KIcon><OutlineTag tone={d.overdue.length ? "red" : "gray"}>{d.overdue.length ? t("k.overdueTag", { n: d.overdue.length }) : t("k.pending")}</OutlineTag></div>
           <div><div className={lbl}>{t("k.owed")}</div><div className="mt-0.5 text-[22px] font-extrabold tracking-tight text-[#0b1f3a]">{money(d.owedAmount)}</div><div className="text-[11.5px] text-[#5b6b80]">{t("k.owedSub", { n: d.owed.length, o: d.overdue.length })}</div></div>
-        </Link>
-        <Link prefetch={false} href="/dashboard/invoices" className={`${card} ${hov} flex flex-col gap-3 p-4`}>
+        </button>
+        <button type="button" onClick={() => toggle("collected")} aria-expanded={panel === "collected"} className={`${card} ${hov} ${panel === "collected" ? sel : ""} flex flex-col gap-3 p-4 text-left`}>
           <div className="flex items-center justify-between gap-2"><KIcon bg="linear-gradient(135deg,#ecfdf5,#d6f5e6)" fg="#047857"><rect x="2" y="6" width="20" height="13" rx="2.5" fill="currentColor" fillOpacity=".16" /><path d="M2 10h20" /><path d="M16 15h2" /><path d="M6 6V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v1" /></KIcon><OutlineTag tone="gray">{monthName(Number(today.slice(5, 7)) - 1)}</OutlineTag></div>
           <div><div className={lbl}>{t("k.collected")}</div><div className="mt-0.5 text-[22px] font-extrabold tracking-tight text-[#047857]">{money(d.collectedMonth)}</div><div className="text-[11.5px] text-[#5b6b80]">{t("k.collectedSub", { amount: money(d.contracts) })}</div></div>
-        </Link>
+        </button>
         {canCost && (
-          <Link prefetch={false} href={`${P}?filter=open`} className={`${card} ${hov} flex flex-col gap-3 p-4`}>
+          <button type="button" onClick={() => toggle("margin")} aria-expanded={panel === "margin"} className={`${card} ${hov} ${panel === "margin" ? sel : ""} flex flex-col gap-3 p-4 text-left`}>
             <div className="flex items-center justify-between gap-2"><KIcon bg="linear-gradient(135deg,#f5f0ff,#ebe2fd)" fg="#6d28d9"><path d="M3 3v18h18" /><path d="M7 16v-3M11 16v-6M15 16v-4M19 16V7" /><path d="m7 9 4-3 4 3 4-5" /></KIcon><OutlineTag tone="gray">{t("k.onlyYou")}</OutlineTag></div>
             <div><div className={lbl}>{t("k.margin")}</div><div className="mt-0.5 text-[22px] font-extrabold tracking-tight" style={{ color: d.margin == null ? "#94a3b8" : d.margin >= 0 ? "#047857" : "#be123c" }}>{d.margin == null ? "—" : `${d.margin}%`}</div><div className="text-[11.5px] text-[#5b6b80]">{d.margin == null ? t("k.marginNone") : t("k.marginSub")}</div></div>
-          </Link>
+          </button>
         )}
       </div>
+
+      {panel && !isHealth(panel) && renderPanel(panel)}
 
       {/* Gráficas */}
       {totalOpen > 0 && (
@@ -211,9 +309,9 @@ export default function ConstructionDashboard({ companyId, companyName, actor, c
               </svg>
               <div className="flex flex-1 flex-col gap-2 text-[12.5px]">
                 {H.map((k) => (
-                  <Link prefetch={false} key={k} href={`${P}?filter=${k}`} className="flex items-center justify-between rounded-lg px-2 py-1 text-[#0b1f3a] transition-colors hover:bg-[#e9f7f4]">
+                  <button type="button" key={k} onClick={() => toggle(k)} aria-expanded={panel === k} className={`flex items-center justify-between rounded-lg px-2 py-1 text-[#0b1f3a] transition-colors hover:bg-[#e9f7f4] ${panel === k ? "bg-[#e9f7f4]" : ""}`}>
                     <span className="flex items-center gap-2"><span className="h-[9px] w-[9px] rounded-full" style={{ background: HEALTH_STYLE[k].c }} />{t(`h.${k}`)}</span><b>{d.health[k]}</b>
-                  </Link>
+                  </button>
                 ))}
               </div>
             </div>
@@ -242,16 +340,18 @@ export default function ConstructionDashboard({ companyId, companyName, actor, c
             <h2 className="text-[15px] font-bold text-[#0b1f3a]">{t("rings")}</h2>
             <div className="mt-3 grid grid-cols-3 gap-2.5 sm:grid-cols-6 2xl:grid-cols-3">
               {d.rows.slice(0, 9).map((r) => (
-                <Link prefetch={false} key={r.p.id} href={`${P}/${r.p.id}`} className="flex flex-col items-center gap-1 rounded-xl p-1.5 text-center transition-colors hover:bg-[#e9f7f4]">
+                <Link prefetch={false} key={r.p.id} href={`${P}/${r.p.id}?from=dash`} className="flex flex-col items-center gap-1 rounded-xl p-1.5 text-center transition-colors hover:bg-[#e9f7f4]">
                   <Ring pct={r.prog.actual} color={HEALTH_STYLE[r.health].c} />
                   <span className="line-clamp-2 text-[11.5px] font-semibold leading-tight text-[#0b1f3a]">{r.p.name}</span>
                 </Link>
               ))}
             </div>
-            {d.rows.length > 9 && <Link prefetch={false} href={`${P}?filter=open`} className="mt-2 block text-right text-[12.5px] font-bold text-[#0f766e]">{t("seeAll")}</Link>}
+            {d.rows.length > 9 && <Link prefetch={false} href={`${P}?filter=open&from=dash`} className="mt-2 block text-right text-[12.5px] font-bold text-[#0f766e]">{t("seeAll")}</Link>}
           </section>
         </div>
       )}
+
+      {isHealth(panel) && renderPanel(panel)}
 
       {/* Listas para cobrar + atención */}
       {totalOpen > 0 && (
@@ -263,7 +363,7 @@ export default function ConstructionDashboard({ companyId, companyName, actor, c
               <div key={x.pay.id} className="grid grid-cols-[38px_minmax(0,1fr)_auto] items-center gap-3 border-t border-[#eef2f4] py-3 text-[13px] first-of-type:mt-2 sm:grid-cols-[38px_minmax(0,1.3fr)_minmax(0,1.1fr)_110px_auto]">
                 <span className="flex h-[38px] w-[38px] items-center justify-center rounded-full bg-[#e9f7f4]"><Icon d="m5 12 5 5 9-10" className="h-[18px] w-[18px] text-[#0f766e]" /></span>
                 <div className="min-w-0">
-                  <Link prefetch={false} href={`${P}/${x.r.p.id}`} className="block truncate font-bold text-[#0b1f3a] hover:text-[#0f766e]">{x.r.p.name}</Link>
+                  <Link prefetch={false} href={`${P}/${x.r.p.id}?from=dash`} className="block truncate font-bold text-[#0b1f3a] hover:text-[#0f766e]">{x.r.p.name}</Link>
                   <div className="truncate text-[11.5px] text-[#5b6b80]">{[x.r.p.customer_name, projectCode(x.r.p.number)].filter(Boolean).join(" · ")}</div>
                   <div className="truncate text-[12px] text-[#3b4c63] sm:hidden">{x.stageName ? t("payStage", { n: x.pay.n, stage: x.stageName }) : t("paySign", { n: x.pay.n })} · <b className="text-[#0b1f3a]">{money(x.pay.amount)}</b></div>
                 </div>
@@ -305,7 +405,7 @@ export default function ConstructionDashboard({ companyId, companyName, actor, c
       {/* Proyectos en curso */}
       {totalOpen > 0 && (
         <section className={`${card} mt-3.5 p-4`}>
-          <div className="flex items-center justify-between"><h2 className="text-[15px] font-bold text-[#0b1f3a]">{t("running")}</h2><Link prefetch={false} href={`${P}?filter=open`} className="text-[13px] font-bold text-[#0f766e]">{t("seeAll")}</Link></div>
+          <div className="flex items-center justify-between"><h2 className="text-[15px] font-bold text-[#0b1f3a]">{t("running")}</h2><Link prefetch={false} href={`${P}?filter=open&from=dash`} className="text-[13px] font-bold text-[#0f766e]">{t("seeAll")}</Link></div>
           <div className="mt-3 hidden grid-cols-[minmax(0,1.2fr)_minmax(0,1.15fr)_minmax(0,2fr)_110px_110px] gap-3 text-[11.5px] font-semibold uppercase text-[#5b6b80] lg:grid">
             <span>{t("col.project")}</span><span>{t("col.stage")}</span><span>{t("col.progress")}</span><span className="text-right">{t("col.contract")}</span><span className="text-right">{t("col.balance")}</span>
           </div>
@@ -313,7 +413,7 @@ export default function ConstructionDashboard({ companyId, companyName, actor, c
             const hs = HEALTH_STYLE[r.health];
             const sched = r.health === "stopped" ? t("sched.stopped") : r.prog.late > 0 ? t("sched.late", { n: r.prog.late }) : r.prog.planned < r.prog.actual ? t("sched.ahead") : t("sched.ontime");
             return (
-              <Link prefetch={false} key={r.p.id} href={`${P}/${r.p.id}`}
+              <Link prefetch={false} key={r.p.id} href={`${P}/${r.p.id}?from=dash`}
                 className="grid grid-cols-1 gap-2 border-t border-[#eef2f4] py-3 text-[13px] text-[#0b1f3a] transition-colors hover:bg-[#f7fbfa] lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1.15fr)_minmax(0,2fr)_110px_110px] lg:items-center lg:gap-3">
                 <div className="min-w-0"><div className="truncate font-bold">{r.p.name}</div><div className="truncate text-[11.5px] text-[#5b6b80]">{[r.p.customer_name, projectCode(r.p.number)].filter(Boolean).join(" · ")}</div></div>
                 <div className="min-w-0 text-[12.5px]">

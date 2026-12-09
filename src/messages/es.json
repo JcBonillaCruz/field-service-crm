@@ -12939,7 +12939,8 @@
     "payTapHint": "Toca cualquier pago para crear o ver su factura.",
     "topCreate": "Crear factura · Pago {n}",
     "topOpen": "Ver factura · Pago {n}",
-    "fromQuote": "Cotización {n}"
+    "fromQuote": "Cotización {n}",
+    "backDash": "Tablero"
   },
   "cquote": {
     "type": "Tipo de cotización",
@@ -13349,6 +13350,17 @@
         "d": "{title} · {amount}",
         "fix": "Habla con el cliente y prepara otra opción"
       }
+    },
+    "pn": {
+      "allProjects": "Ver todos los proyectos",
+      "allInvoices": "Ver todas las facturas",
+      "empty": "No hay nada aquí por ahora.",
+      "more": "Y {n} más · Ver todos",
+      "overdueDays": "Vencida hace {n, plural, one {# día} other {# días}}",
+      "dueOn": "Vence {d}",
+      "cost": "Costo",
+      "profit": "Ganancia",
+      "noCost": "Sin costo"
     }
   }
 }

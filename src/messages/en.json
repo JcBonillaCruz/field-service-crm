@@ -12944,7 +12944,8 @@
     "payTapHint": "Tap any payment to create or view its invoice.",
     "topCreate": "Create invoice · Payment {n}",
     "topOpen": "View invoice · Payment {n}",
-    "fromQuote": "Quote {n}"
+    "fromQuote": "Quote {n}",
+    "backDash": "Dashboard"
   },
   "cquote": {
     "type": "Quote type",
@@ -13354,6 +13355,17 @@
         "d": "{title} · {amount}",
         "fix": "Talk to the customer and prepare another option"
       }
+    },
+    "pn": {
+      "allProjects": "See all projects",
+      "allInvoices": "See all invoices",
+      "empty": "Nothing here for now.",
+      "more": "And {n} more · See all",
+      "overdueDays": "Overdue {n, plural, one {# day} other {# days}}",
+      "dueOn": "Due {d}",
+      "cost": "Cost",
+      "profit": "Profit",
+      "noCost": "No cost"
     }
   }
 }

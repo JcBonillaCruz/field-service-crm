@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { createClient } from "@/lib/supabase/client";
 import { confirmDelete } from "@/lib/confirm";
@@ -86,6 +86,7 @@ export default function ProjectView({ project, addresses, canCost, canDelete, es
   const t = useTranslations("cproj");
   const tc = useTranslations("construction");
   const router = useRouter();
+  const fromDash = useSearchParams().get("from") === "dash"; // Paso C.6b: si vino del Tablero, regresar al Tablero
   const [p, setP] = useState<Project>(project);
   const [cost, setCost] = useState(estCost ?? 0);
   useEffect(() => { setP(project); }, [project]);
@@ -219,7 +220,7 @@ export default function ProjectView({ project, addresses, canCost, canDelete, es
       {/* Encabezado */}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <Link prefetch={false} href="/dashboard/construction/projects" className="text-[12.5px] font-bold text-[#0f766e] hover:underline">← {t("title")}</Link>
+          <Link prefetch={false} href={fromDash ? "/dashboard/construction/dashboard" : "/dashboard/construction/projects"} className="text-[12.5px] font-bold text-[#0f766e] hover:underline">← {fromDash ? t("backDash") : t("title")}</Link>
           <h1 className="mt-1 flex flex-wrap items-center gap-2 text-[21px] font-extrabold tracking-tight text-[#0b1f3a]">
             {p.name}
             {p.status === "active" && prog.late > 0

@@ -28,7 +28,7 @@ export type DashAlert = {
 };
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
-const bal = (x: DashInvoice) => r2(Number(x.total) - Number(x.amount_paid) - Number(x.written_off || 0));
+export const bal = (x: DashInvoice) => r2(Number(x.total) - Number(x.amount_paid) - Number(x.written_off || 0));
 const PROJ = "/dashboard/construction/projects";
 
 export function buildDashboard(projects: Project[], invoices: DashInvoice[], payments: DashPayment[], cos: DashCo[], costs: Map<string, number> | null, today: string) {
@@ -70,7 +70,11 @@ export function buildDashboard(projects: Project[], invoices: DashInvoice[], pay
   const consIds = new Set(consInv.map((x) => x.id));
   const consPays = payments.filter((x) => consIds.has(x.invoice_id));
   const month = today.slice(0, 7);
-  const collectedMonth = r2(consPays.filter((x) => (x.paid_on || "").slice(0, 7) === month).reduce((a, x) => a + Number(x.amount), 0));
+  const invById = new Map(consInv.map((x) => [x.id, x]));
+  const monthPays = consPays.filter((x) => (x.paid_on || "").slice(0, 7) === month)
+    .map((x) => { const inv = invById.get(x.invoice_id)!; return { ...x, number: inv.number, project: (inv.construction_project_id && byId.get(inv.construction_project_id)) || null }; })
+    .sort((a, b) => b.paid_on.localeCompare(a.paid_on));
+  const collectedMonth = r2(monthPays.reduce((a, x) => a + Number(x.amount), 0));
   const contracts = r2(rows.reduce((a, r) => a + r.m.current, 0));
   const owedAmount = r2(owed.reduce((a, x) => a + bal(x), 0));
 
@@ -88,6 +92,7 @@ export function buildDashboard(projects: Project[], invoices: DashInvoice[], pay
 
   // Ganancia promedio (solo dueño/gerente: costos estimados)
   let margin: number | null = null;
+  const marginRows = costs ? rows.map((r) => { const cost = costs.get(r.p.id) ?? 0; return { r, cost, profit: r2(r.m.current - cost), pct: cost > 0 && r.m.current > 0 ? Math.round(((r.m.current - cost) / r.m.current) * 100) : null }; }) : [];
   if (costs) {
     const ms = rows.map((r) => ({ cur: r.m.current, cost: costs.get(r.p.id) ?? 0 })).filter((x) => x.cost > 0 && x.cur > 0).map((x) => (x.cur - x.cost) / x.cur);
     margin = ms.length ? Math.round((ms.reduce((a, b) => a + b, 0) / ms.length) * 100) : null;
@@ -97,7 +102,7 @@ export function buildDashboard(projects: Project[], invoices: DashInvoice[], pay
   // ---------- alertas (todas; las nuevas son las que no se han visto) ----------
   const alerts: DashAlert[] = [];
   rows.forEach(({ p, prog, health: h, stopStage, cur }) => {
-    const href = `${PROJ}/${p.id}`;
+    const href = `${PROJ}/${p.id}?from=dash`;
     if (h === "stopped") {
       alerts.push({ key: `stop:${p.id}:${stopStage?.id ?? "paused"}`, type: "stop", href, at: p.updated_at || null, rank: 3,
         p: { name: p.name, stage: stopStage?.name ?? "", why: stopStage?.note ? `· ${stopStage.note}` : "" }, project: p });
@@ -112,7 +117,7 @@ export function buildDashboard(projects: Project[], invoices: DashInvoice[], pay
       p: { num: x.number, name: p?.name ?? "", amount: bal(x), n: x.due_date ? diffDays(x.due_date, today) : 0 } });
   });
   ready.forEach((x) => {
-    alerts.push({ key: `ready:${x.pay.id}`, type: "ready", href: `${PROJ}/${x.r.p.id}`, at: x.doneAt, rank: 2,
+    alerts.push({ key: `ready:${x.pay.id}`, type: "ready", href: `${PROJ}/${x.r.p.id}?from=dash`, at: x.doneAt, rank: 2,
       p: { name: x.r.p.name, stage: x.stageName, n: x.pay.n, amount: x.pay.amount }, project: x.r.p, row: x.pay });
   });
   cos.forEach((c) => {
@@ -134,10 +139,10 @@ export function buildDashboard(projects: Project[], invoices: DashInvoice[], pay
   const week: Ev[] = [];
   rows.forEach(({ p, prog }) => {
     p.stages.forEach((s) => {
-      if (s.status === "wait" && inWeek(s.start)) week.push({ day: s.start, kind: "start", title: s.name, sub: p.name, href: `${PROJ}/${p.id}` });
-      else if ((s.status === "run" || s.status === "stop") && inWeek(s.end)) week.push({ day: s.end, kind: "end", title: s.name, sub: p.name, href: `${PROJ}/${p.id}` });
+      if (s.status === "wait" && inWeek(s.start)) week.push({ day: s.start, kind: "start", title: s.name, sub: p.name, href: `${PROJ}/${p.id}?from=dash` });
+      else if ((s.status === "run" || s.status === "stop") && inWeek(s.end)) week.push({ day: s.end, kind: "end", title: s.name, sub: p.name, href: `${PROJ}/${p.id}?from=dash` });
     });
-    if (inWeek(prog.end)) week.push({ day: prog.end, kind: "deliver", title: p.name, sub: p.customer_name ?? "", href: `${PROJ}/${p.id}` });
+    if (inWeek(prog.end)) week.push({ day: prog.end, kind: "deliver", title: p.name, sub: p.customer_name ?? "", href: `${PROJ}/${p.id}?from=dash` });
   });
   owed.forEach((x) => {
     if (inWeek(x.due_date)) week.push({ day: x.due_date as string, kind: "due", title: x.number, sub: (x.construction_project_id && byId.get(x.construction_project_id)?.name) || "", href: `/dashboard/invoices/${x.id}` });
@@ -145,7 +150,7 @@ export function buildDashboard(projects: Project[], invoices: DashInvoice[], pay
   week.sort((a, b) => a.day.localeCompare(b.day));
 
   return {
-    rows, health, ready, readyAmount, owed, overdue, owedAmount, collectedMonth, contracts, months, margin, startingSoon, alerts,
+    rows, health, ready, readyAmount, monthPays, marginRows, byId, owed, overdue, owedAmount, collectedMonth, contracts, months, margin, startingSoon, alerts,
     week: week.slice(0, 10), openCount: open.length,
   };
 }
