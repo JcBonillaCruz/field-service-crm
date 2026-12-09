@@ -7,7 +7,7 @@ import NoAccess from "@/components/customers/NoAccess";
 import ProjectView from "@/components/construction/ProjectView";
 import type { AddressOpt } from "@/lib/construction-projects";
 import type { ProjInvoice } from "@/components/construction/ProjectView";
-import { COST_EXP_COLS, SUB_COLS, normalizeExp, normalizeSub, stageCosts } from "@/lib/construction-costs";
+import { COST_EXP_COLS, SUB_COLS, VENDOR_COLS, normalizeExp, normalizeSub, normalizeVendor, stageCosts } from "@/lib/construction-costs";
 
 export const dynamic = "force-dynamic";
 
@@ -21,7 +21,7 @@ export default async function ProjectPage({ params }: { params: { id: string } }
   if (!data) notFound();
   const p = normalizeProject(data as Record<string, unknown>);
   const canCost = ["owner", "manager"].includes(current.role);
-  const [cust, addrs, cost, invs, quote, cos, subs, exps] = await Promise.all([
+  const [cust, addrs, cost, invs, quote, cos, subs, exps, vens] = await Promise.all([
     p.customer_id ? supabase.from("customers").select("id, display_name").eq("id", p.customer_id).maybeSingle() : Promise.resolve({ data: null }),
     p.customer_id ? supabase.from("customer_addresses").select("id, label, street, unit, city, state, zip, is_primary").eq("customer_id", p.customer_id).order("is_primary", { ascending: false }).order("created_at") : Promise.resolve({ data: [] }),
     canCost ? supabase.from("construction_project_costs").select("*").eq("project_id", p.id).maybeSingle() : Promise.resolve({ data: null }),
@@ -35,6 +35,8 @@ export default async function ProjectPage({ params }: { params: { id: string } }
     // Paso C.7: subcontratistas y gastos ligados a la obra (solo dueño/manager)
     canCost ? supabase.from("construction_subcontracts").select(SUB_COLS).eq("project_id", p.id).order("created_at") : Promise.resolve({ data: null, error: null }),
     canCost ? supabase.from("expenses").select(COST_EXP_COLS).eq("company_id", current.id).eq("project_id", p.id).order("expense_date", { ascending: false }).limit(3000) : Promise.resolve({ data: null, error: null }),
+    // Paso C.7b: tu lista de subcontratistas (para escogerlos con un selector)
+    canCost ? supabase.from("construction_vendors").select(VENDOR_COLS).eq("company_id", current.id).order("name").limit(2000) : Promise.resolve({ data: null, error: null }),
   ]);
   const estCost = Number((cost.data as { est_cost?: number } | null)?.est_cost ?? 0);
   const rawB = (cost.data as { stage_budgets?: Record<string, number> } | null)?.stage_budgets;
@@ -45,7 +47,7 @@ export default async function ProjectPage({ params }: { params: { id: string } }
     const e = (exps.data ?? []).map((r) => normalizeExp(r as Record<string, unknown>));
     const b = rawB && typeof rawB === "object" ? rawB : {};
     const tot = stageCosts(p, estCost, b, e, s).total;
-    return { budgets: b, subs: s, expenses: e, spent: tot.spent, projected: tot.projected };
+    return { budgets: b, subs: s, expenses: e, spent: tot.spent, projected: tot.projected, vendors: vens.error ? [] : (vens.data ?? []).map((r) => normalizeVendor(r as Record<string, unknown>)) };
   })() : null;
   return (
     <ProjectView project={{ ...p, customer_name: (cust.data as { display_name?: string } | null)?.display_name ?? null }}

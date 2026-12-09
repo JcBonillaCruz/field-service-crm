@@ -16,18 +16,27 @@ export const r2 = (v: number) => Math.round(v * 100) / 100;
 export const SUB_STATUS = ["wait", "run", "done"] as const;
 export type SubStatus = (typeof SUB_STATUS)[number];
 
+// Paso C.7b: oficios (uno por subcontratista) y tu lista de subcontratistas
+export const TRADES = ["hvac", "plumbing", "electrical", "insulation", "drywall", "framing", "demolition", "protection",
+  "concrete", "roofing", "painting", "flooring", "tile", "cabinets", "countertops", "windows_doors", "siding", "landscaping", "cleaning", "other"] as const;
+export type Vendor = { id: string; name: string; trade: string; phone: string; email: string; notes: string };
+export const VENDOR_COLS = "id, name, trade, phone, email, notes";
+export const normalizeVendor = (r: Record<string, unknown>): Vendor => ({
+  id: String(r.id), name: String(r.name ?? ""), trade: String(r.trade ?? ""), phone: String(r.phone ?? ""), email: String(r.email ?? ""), notes: String(r.notes ?? ""),
+});
+
 export type Sub = {
-  id: string; project_id: string; name: string; trade: string; stage_ids: string[];
+  id: string; vendor_id: string | null; project_id: string; name: string; trade: string; stage_ids: string[];
   quote_ref: string; invoice_ref: string; cost: number; price: number; status: SubStatus;
   start_date: string | null; due_date: string | null; done_at: string | null;
   phone: string; email: string; notes: string; created_at: string;
 };
-export const SUB_COLS = "id, project_id, name, trade, stage_ids, quote_ref, invoice_ref, cost, price, status, start_date, due_date, done_at, phone, email, notes, created_at";
+export const SUB_COLS = "id, vendor_id, project_id, name, trade, stage_ids, quote_ref, invoice_ref, cost, price, status, start_date, due_date, done_at, phone, email, notes, created_at";
 
 export function normalizeSub(r: Record<string, unknown>): Sub {
   const st = String(r.status);
   return {
-    id: String(r.id), project_id: String(r.project_id), name: String(r.name ?? ""), trade: String(r.trade ?? ""),
+    id: String(r.id), vendor_id: r.vendor_id ? String(r.vendor_id) : null, project_id: String(r.project_id), name: String(r.name ?? ""), trade: String(r.trade ?? ""),
     stage_ids: Array.isArray(r.stage_ids) ? (r.stage_ids as unknown[]).map(String) : [],
     quote_ref: String(r.quote_ref ?? ""), invoice_ref: String(r.invoice_ref ?? ""),
     cost: Math.max(0, n(r.cost)), price: Math.max(0, n(r.price)),

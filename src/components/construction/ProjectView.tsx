@@ -23,7 +23,8 @@ import { CO_STATE_TONE, coState } from "@/lib/change-orders";
 import type { CoDocRow } from "@/components/construction/ChangeOrderForm";
 import { OutlineTag } from "@/components/AppIcons";
 import ProjectCosts from "@/components/construction/ProjectCosts";
-import { effectiveCost, type CostExp, type Sub } from "@/lib/construction-costs";
+import { effectiveCost, type CostExp, type Sub, type Vendor } from "@/lib/construction-costs";
+import SearchSelect from "@/components/ui/SearchSelect";
 
 // =====================================================================
 // Paso C.2 · Proyecto (pantalla 2 del diseño aprobado 7 dic 2026)
@@ -83,11 +84,12 @@ type InfoDraft = { name: string; address_id: string; start_date: string; contrac
 
 export default function ProjectView({ project, addresses, canCost, canDelete, estCost, invoices = [], actor = "", quote = null, changeOrders = [], costData = null }: {
   project: Project; addresses: AddressOpt[]; canCost: boolean; canDelete: boolean; estCost: number | null; invoices?: ProjInvoice[]; actor?: string; changeOrders?: CoDocRow[];
-  costData?: { budgets: Record<string, number>; subs: Sub[]; expenses: CostExp[]; spent: number; projected: number } | null; // Paso C.7 (solo dueño/manager)
+  costData?: { budgets: Record<string, number>; subs: Sub[]; expenses: CostExp[]; spent: number; projected: number; vendors: Vendor[] } | null; // Paso C.7 (solo dueño/manager)
   quote?: { id: string; number: string } | null; // Paso C.4: cotización por etapas de donde salió el proyecto
 }) {
   const t = useTranslations("cproj");
   const tc = useTranslations("construction");
+  const tcc = useTranslations("ccost");
   const router = useRouter();
   const fromDash = useSearchParams().get("from") === "dash"; // Paso C.6b: si vino del Tablero, regresar al Tablero
   const [p, setP] = useState<Project>(project);
@@ -447,8 +449,12 @@ export default function ProjectView({ project, addresses, canCost, canDelete, es
                       <button key={x.id} type="button" onClick={() => window.dispatchEvent(new CustomEvent("bp:openSub", { detail: { id: x.id } }))}
                         className="rounded-[10px] border-[1.5px] border-[#14a39a] px-2.5 py-[3px] font-bold text-[#0f766e] hover:bg-[#e9f7f4]">{x.name}</button>
                     ))}
-                    <button type="button" onClick={() => window.dispatchEvent(new CustomEvent("bp:openSub", { detail: { stage: d.id } }))}
-                      className="ml-auto font-bold text-[#0f766e] hover:underline">+ {t("addSubStage")}</button>
+                    {/* Paso C.7b: escoger de tu lista (por oficio) o crear uno nuevo */}
+                    <div className="ml-auto w-full sm:w-72">
+                      <SearchSelect value="" placeholder={t("pickSubStage")} ariaLabel={t("addSubStage")}
+                        options={[{ value: "__new", label: `+ ${t("addSubStage")}` }, ...costData.vendors.filter((v) => !mine.some((x) => x.vendor_id === v.id)).map((v) => ({ value: v.id, label: v.name, hint: v.trade ? tcc.has(`trades.${v.trade}`) ? tcc(`trades.${v.trade}`) : v.trade : "", search: v.trade ? (tcc.has(`trades.${v.trade}`) ? tcc(`trades.${v.trade}`) : v.trade) : "" }))]}
+                        onChange={(v) => window.dispatchEvent(new CustomEvent("bp:openSub", { detail: v === "__new" ? { stage: d.id } : { stage: d.id, vendor: v } }))} />
+                    </div>
                   </div>
                 );
               })()}
@@ -596,7 +602,7 @@ export default function ProjectView({ project, addresses, canCost, canDelete, es
 
       {/* Paso C.7: costo vs presupuesto por etapa + subcontratistas (solo dueño/manager) */}
       {canCost && costData && (
-        <ProjectCosts project={p} estCost={cost} budgets={costData.budgets} subs={costData.subs} expenses={costData.expenses} actor={actor} onTotals={setReal} />
+        <ProjectCosts project={p} estCost={cost} budgets={costData.budgets} subs={costData.subs} expenses={costData.expenses} vendors={costData.vendors} actor={actor} onTotals={setReal} />
       )}
 
       {p.notes && (

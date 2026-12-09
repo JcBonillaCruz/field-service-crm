@@ -9,10 +9,11 @@ import { money } from "@/lib/finance-period";
 import { useFinTx } from "@/i18n/useFinTx";
 import { Project, projectCode, shortDay, tinyDay, todayStr } from "@/lib/construction-projects";
 import {
-  CATEGORY_BY_TYPE, CostExp, COST_EXP_COLS, SUB_CATEGORY, SUB_COLS, SUB_STATUS, SUB_TONE, Sub, SubStatus,
-  normalizeExp, normalizeSub, r2, stageCosts, subState,
+  CATEGORY_BY_TYPE, CostExp, COST_EXP_COLS, SUB_CATEGORY, SUB_COLS, SUB_STATUS, SUB_TONE, Sub, SubStatus, TRADES, Vendor, VENDOR_COLS,
+  normalizeExp, normalizeSub, normalizeVendor, r2, stageCosts, subState,
 } from "@/lib/construction-costs";
 import SelectMenu from "@/components/ui/SelectMenu";
+import SearchSelect from "@/components/ui/SearchSelect";
 import MoneyInput from "@/components/ui/MoneyInput";
 import DatePicker from "@/components/ui/DatePicker";
 import { Icon, btn, btnPri, card, fld, lbl } from "@/components/construction/TemplatesWorkspace";
@@ -54,10 +55,10 @@ type ExpDraft = { id: string | null; date: string; vendor: string; amount: numbe
 type SubDraft = Omit<Sub, "created_at" | "project_id">;
 type PayDraft = { id: string | null; date: string; amount: number; mode: string; stage: string; notes: string };
 
-const emptySub = (): SubDraft => ({ id: "", name: "", trade: "", stage_ids: [], quote_ref: "", invoice_ref: "", cost: 0, price: 0, status: "wait", start_date: null, due_date: null, done_at: null, phone: "", email: "", notes: "" });
+const emptySub = (): SubDraft => ({ id: "", vendor_id: null, name: "", trade: "", stage_ids: [], quote_ref: "", invoice_ref: "", cost: 0, price: 0, status: "wait", start_date: null, due_date: null, done_at: null, phone: "", email: "", notes: "" });
 
-export default function ProjectCosts({ project, estCost, budgets: budgets0, subs: subs0, expenses: exps0, actor, onTotals }: {
-  project: Project; estCost: number; budgets: Record<string, number>; subs: Sub[]; expenses: CostExp[]; actor: string;
+export default function ProjectCosts({ project, estCost, budgets: budgets0, subs: subs0, expenses: exps0, vendors: vendors0 = [], actor, onTotals }: {
+  project: Project; estCost: number; budgets: Record<string, number>; subs: Sub[]; expenses: CostExp[]; vendors?: Vendor[]; actor: string;
   onTotals?: (t: { spent: number; projected: number }) => void;
 }) {
   const t = useTranslations("ccost");
@@ -68,6 +69,12 @@ export default function ProjectCosts({ project, estCost, budgets: budgets0, subs
   const [budgets, setBudgets] = useState(budgets0);
   const [subs, setSubs] = useState(subs0);
   const [exps, setExps] = useState(exps0);
+  const [vendors, setVendors] = useState(vendors0); // Paso C.7b: tu lista de subcontratistas
+  useEffect(() => setVendors(vendors0), [vendors0]);
+  const tradeText = (k: string) => (k ? (t.has(`trades.${k}`) ? t(`trades.${k}`) : k) : "");
+  const tradeOpts = TRADES.map((k) => ({ value: k, label: t(`trades.${k}`) }));
+  const vendorOpts = [{ value: "__new", label: `+ ${t("newVendor")}` }, ...vendors.map((v) => ({ value: v.id, label: v.name, hint: tradeText(v.trade), search: tradeText(v.trade) }))];
+  const fromVendor = (v: Vendor) => ({ vendor_id: v.id, name: v.name, trade: v.trade, phone: v.phone, email: v.email });
   useEffect(() => setSubs(subs0), [subs0]);
   useEffect(() => setExps(exps0), [exps0]);
   useEffect(() => setBudgets(budgets0), [budgets0]);
@@ -156,8 +163,20 @@ export default function ProjectCosts({ project, estCost, budgets: budgets0, subs
     if (!sub) return;
     if (!sub.name.trim()) { setMsg(t("errName")); return; }
     setBusy(true);
+    // Paso C.7b: si es nuevo, entra a tu lista (o se liga al que ya tenga ese nombre)
+    let vendorId = sub.vendor_id;
+    if (!vendorId) {
+      const same = vendors.find((v) => v.name.trim().toLowerCase() === sub.name.trim().toLowerCase());
+      if (same) vendorId = same.id;
+      else {
+        const vr = await sb().from("construction_vendors").insert({ company_id: p.company_id, name: sub.name.trim(), trade: sub.trade || null, phone: sub.phone.trim() || null, email: sub.email.trim() || null }).select(VENDOR_COLS).single();
+        if (vr.error || !vr.data) { setBusy(false); setMsg(t("err")); return; }
+        const nv = normalizeVendor(vr.data as Record<string, unknown>);
+        vendorId = nv.id; setVendors((l) => [...l, nv].sort((a, b) => a.name.localeCompare(b.name)));
+      }
+    }
     const row = {
-      name: sub.name.trim(), trade: sub.trade.trim() || null, stage_ids: sub.stage_ids, quote_ref: sub.quote_ref.trim() || null, invoice_ref: sub.invoice_ref.trim() || null,
+      vendor_id: vendorId, name: sub.name.trim(), trade: sub.trade.trim() || null, stage_ids: sub.stage_ids, quote_ref: sub.quote_ref.trim() || null, invoice_ref: sub.invoice_ref.trim() || null,
       cost: r2(sub.cost), price: r2(sub.price), status: sub.status, start_date: sub.start_date, due_date: sub.due_date,
       done_at: sub.status === "done" ? sub.done_at ?? today : null, phone: sub.phone.trim() || null, email: sub.email.trim() || null, notes: sub.notes.trim() || null,
     };
@@ -198,15 +217,16 @@ export default function ProjectCosts({ project, estCost, budgets: budgets0, subs
   // Paso C.7b: desde el editor de una etapa (Quién: Subcontratista) se abre el sub o uno nuevo ya ligado a esa etapa
   useEffect(() => {
     const fn = (e: Event) => {
-      const dt = (e as CustomEvent<{ id?: string; stage?: string }>).detail ?? {};
+      const dt = (e as CustomEvent<{ id?: string; stage?: string; vendor?: string }>).detail ?? {};
       setPay(null); setExp(null);
       const found = dt.id ? subs.find((x) => x.id === dt.id) : null;
-      setSub(found ? { ...found } : { ...emptySub(), stage_ids: dt.stage ? [dt.stage] : [], status: "wait" });
+      const v = dt.vendor ? vendors.find((x) => x.id === dt.vendor) : null;
+      setSub(found ? { ...found } : { ...emptySub(), ...(v ? fromVendor(v) : {}), stage_ids: dt.stage ? [dt.stage] : [], status: "wait" });
       requestAnimationFrame(() => document.getElementById("sub-editor")?.scrollIntoView({ behavior: "smooth", block: "center" }));
     };
     window.addEventListener("bp:openSub", fn);
     return () => window.removeEventListener("bp:openSub", fn);
-  }, [subs]);
+  }, [subs, vendors]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const subPays = sub?.id ? exps.filter((e) => e.subcontract_id === sub.id) : [];
   const subTot = subs.reduce((a, s) => ({ cost: a.cost + s.cost, price: a.price + s.price, paid: a.paid + (c.paid.get(s.id) ?? 0) }), { cost: 0, price: 0, paid: 0 });
@@ -348,7 +368,7 @@ export default function ProjectCosts({ project, estCost, budgets: budgets0, subs
                 <button key={s.id} type="button" onClick={() => openSub(s)}
                   className={`grid w-full grid-cols-2 items-center gap-x-3 gap-y-1.5 rounded-xl border-t border-[#eef2f4] px-2 py-2.5 text-left text-[13px] transition-colors hover:bg-[#f3fbf8] xl:grid-cols-[minmax(0,1.4fr)_90px_90px_minmax(0,1fr)_minmax(0,1fr)_95px_95px_90px] ${sub?.id === s.id ? "bg-[#f3fbf8]" : ""}`}>
                   <span className="col-span-2 min-w-0 xl:col-span-1"><b className="text-[#0b1f3a]">{s.name}</b>
-                    <span className="block truncate text-[11.5px] text-[#5b6b80]">{[s.trade, stages.length ? t("stagesN", { list: stages.join(", ") }) : null].filter(Boolean).join(" · ") || "—"}</span></span>
+                    <span className="block truncate text-[11.5px] text-[#5b6b80]">{[tradeText(s.trade), stages.length ? t("stagesN", { list: stages.join(", ") }) : null].filter(Boolean).join(" · ") || "—"}</span></span>
                   <span className="text-[#3b4c63]"><span className="mr-1 text-[11px] text-[#94a3b8] xl:hidden">{t("colQuote")}</span>{s.quote_ref || "—"}</span>
                   <span className="text-[#3b4c63]"><span className="mr-1 text-[11px] text-[#94a3b8] xl:hidden">{t("colInv")}</span>{s.invoice_ref || "—"}</span>
                   <span className="text-[#3b4c63]"><span className="mr-1 text-[11px] text-[#94a3b8] xl:hidden">{t("colPaid")}</span><b className="tabular-nums text-[#be123c]">{money(paid)}</b>{s.cost > 0 && <span className="text-[11px] text-[#94a3b8]"> / {money(s.cost)}</span>}</span>
@@ -375,9 +395,18 @@ export default function ProjectCosts({ project, estCost, budgets: budgets0, subs
               <div className="flex items-center justify-between gap-2"><b className="text-[15px] text-[#0b1f3a]">{d.id ? d.name : t("newSub")}</b>
                 <button type="button" aria-label={t("close")} onClick={() => setSub(null)} className="flex h-8 w-8 items-center justify-center rounded-full text-slate-400 transition hover:rotate-90 hover:bg-[#fff1f2] hover:text-[#be123c]"><Icon d="M6 6l12 12M18 6 6 18" /></button></div>
               <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                <label className="min-w-0 sm:col-span-2"><span className={`${lbl} mb-1 block`}>{t("subName")}</span><input className={fld} value={d.name} placeholder={t("subNamePh")} onChange={(e) => set({ name: e.target.value })} /></label>
-                <label className="min-w-0"><span className={`${lbl} mb-1 block`}>{t("trade")}</span><input className={fld} value={d.trade} placeholder={t("tradePh")} onChange={(e) => set({ trade: e.target.value })} /></label>
-                <label className="min-w-0"><span className={`${lbl} mb-1 block`}>{t("phone")}</span><input className={fld} inputMode="tel" value={d.phone} onChange={(e) => set({ phone: e.target.value })} /></label>
+                {/* Paso C.7b: se escoge de tu lista; "+ Nuevo" lo crea y queda guardado para otras obras */}
+                <div className="min-w-0 sm:col-span-2"><span className={`${lbl} mb-1 block`}>{t("pickVendor")}</span>
+                  <SearchSelect value={d.vendor_id ?? (d.name || d.id ? "__new" : "")} options={vendorOpts} placeholder={t("pickVendorPh")} ariaLabel={t("pickVendor")}
+                    onChange={(v) => { if (v === "__new") set({ vendor_id: null, name: "", trade: "", phone: "", email: "" }); else { const x = vendors.find((y) => y.id === v); if (x) set(fromVendor(x)); } }} /></div>
+                {d.vendor_id ? (
+                  <div className="min-w-0 self-end pb-2 text-[12.5px] text-[#5b6b80] sm:col-span-2"><b className="text-[#0b1f3a]">{tradeText(d.trade) || "—"}</b>{d.phone ? ` · ${d.phone}` : ""}{d.email ? ` · ${d.email}` : ""}</div>
+                ) : (<>
+                  <label className="min-w-0"><span className={`${lbl} mb-1 block`}>{t("subName")}</span><input className={fld} value={d.name} placeholder={t("subNamePh")} onChange={(e) => set({ name: e.target.value })} /></label>
+                  <div className="min-w-0"><span className={`${lbl} mb-1 block`}>{t("trade")}</span><SelectMenu value={d.trade} onChange={(v) => set({ trade: v })} ariaLabel={t("trade")} placeholder={t("tradePick")} options={tradeOpts} /></div>
+                  <label className="min-w-0"><span className={`${lbl} mb-1 block`}>{t("phone")}</span><input className={fld} inputMode="tel" value={d.phone} onChange={(e) => set({ phone: e.target.value })} /></label>
+                  <label className="min-w-0"><span className={`${lbl} mb-1 block`}>{t("email")}</span><input className={fld} type="email" value={d.email} onChange={(e) => set({ email: e.target.value })} /></label>
+                </>)}
                 <label className="min-w-0"><span className={`${lbl} mb-1 block`}>{t("quoteRef")}</span><input className={fld} value={d.quote_ref} placeholder="Q-118" onChange={(e) => set({ quote_ref: e.target.value })} /></label>
                 <label className="min-w-0"><span className={`${lbl} mb-1 block`}>{t("invRef")}</span><input className={fld} value={d.invoice_ref} placeholder="INV-7781" onChange={(e) => set({ invoice_ref: e.target.value })} /></label>
                 <div className="min-w-0"><span className={`${lbl} mb-1 block`}>{t("cost")}</span><MoneyInput value={d.cost} onChange={(v) => set({ cost: v })} ariaLabel={t("cost")} /></div>
@@ -405,7 +434,6 @@ export default function ProjectCosts({ project, estCost, budgets: budgets0, subs
                 <div className="min-w-0"><span className={`${lbl} mb-1 block`}>{t("startDate")}</span><DatePicker value={d.start_date ?? ""} onChange={(v) => set({ start_date: v || null })} /></div>
                 <div className="min-w-0"><span className={`${lbl} mb-1 block`}>{t("dueDate")}</span><DatePicker value={d.due_date ?? ""} minDate={d.start_date ?? undefined} onChange={(v) => set({ due_date: v || null })} /></div>
                 {d.status === "done" && <div className="min-w-0"><span className={`${lbl} mb-1 block`}>{t("doneOn")}</span><DatePicker value={d.done_at ?? today} onChange={(v) => set({ done_at: v || today })} /></div>}
-                <label className="min-w-0"><span className={`${lbl} mb-1 block`}>{t("email")}</span><input className={fld} type="email" value={d.email} onChange={(e) => set({ email: e.target.value })} /></label>
                 <label className="min-w-0 sm:col-span-2 xl:col-span-4"><span className={`${lbl} mb-1 block`}>{t("note")}</span><textarea rows={2} className={`${fld} h-auto py-2`} value={d.notes} onChange={(e) => set({ notes: e.target.value })} /></label>
               </div>
 

@@ -66,6 +66,7 @@ export default function ConstructionDashboard({ companyId, companyName, actor, c
   projects: Project[]; invoices: DashInvoice[]; payments: DashPayment[]; changeOrders: DashCo[]; seen: string[]; costs: [string, number][] | null; subs?: DashSub[];
 }) {
   const t = useTranslations("cdash");
+  const tcc = useTranslations("ccost");
   const locale = useLocale();
   const router = useRouter();
   const [today, setToday] = useState(todayStr());
@@ -419,7 +420,7 @@ export default function ConstructionDashboard({ companyId, companyName, actor, c
                 className="grid grid-cols-2 gap-x-3 gap-y-1.5 border-t border-[#eef2f4] py-3 text-[13px] text-[#0b1f3a] transition-colors hover:bg-[#f7fbfa] lg:grid-cols-[minmax(0,1.3fr)_110px_minmax(0,1.1fr)_minmax(0,1fr)_100px_100px_90px] lg:items-center lg:gap-3">
                 <div className="col-span-2 min-w-0 lg:col-span-1"><div className="truncate font-bold">{x.name}</div>
                   <div className="truncate text-[11.5px] text-[#5b6b80]">{t("subs.refs", { q: x.quote_ref || "—", i: x.invoice_ref || "—" })} · {t("subs.paid", { a: money(x.paid) })}</div></div>
-                <span className="truncate text-[#3b4c63]">{x.trade || "—"}</span>
+                <span className="truncate text-[#3b4c63]">{x.trade ? (tcc.has(`trades.${x.trade}`) ? tcc(`trades.${x.trade}`) : x.trade) : "—"}</span>
                 <span className="truncate text-right lg:text-left">{x.project.name}</span>
                 <span><OutlineTag tone={SUB_TONE[x.st.key]}>{t(`subs.st.${x.st.key}`, { n: x.st.days })}</OutlineTag></span>
                 <span className="text-right"><span className="mr-1 text-[11px] text-[#94a3b8] lg:hidden">{t("subs.cost")}</span><b className="text-[#be123c]">{money(x.cost)}</b></span>
