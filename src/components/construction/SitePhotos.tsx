@@ -117,6 +117,25 @@ export function SitePhotoGrid({ ctx, items, onItems, defaults = {}, size = 84, m
   }
 
   const cur = view != null ? items[view] : null;
+  const [full, setFull] = useState(false);
+  const go = (d: number) => setView((v) => (v == null ? v : Math.min(items.length - 1, Math.max(0, v + d))));
+  // Flechas del teclado ← → para pasar de foto (y Esc para salir de pantalla completa)
+  useEffect(() => {
+    if (view == null) { setFull(false); return; }
+    const k = (e: KeyboardEvent) => {
+      if (e.key === "ArrowLeft") { e.preventDefault(); go(-1); }
+      else if (e.key === "ArrowRight") { e.preventDefault(); go(1); }
+      else if (e.key === "Escape" && full) { e.preventDefault(); e.stopPropagation(); setFull(false); }
+    };
+    window.addEventListener("keydown", k, true);
+    return () => window.removeEventListener("keydown", k, true);
+  });
+  // Deslizar con el dedo en el celular
+  const touchX = useRef<number | null>(null);
+  const swipe = {
+    onTouchStart: (e: React.TouchEvent) => { touchX.current = e.touches[0].clientX; },
+    onTouchEnd: (e: React.TouchEvent) => { if (touchX.current == null) return; const dx = e.changedTouches[0].clientX - touchX.current; touchX.current = null; if (Math.abs(dx) > 45) go(dx < 0 ? 1 : -1); },
+  };
   const stageName = (id: string | null) => ctx.stages.find((s) => s.id === id)?.name ?? "";
   async function del(p: SitePhoto) {
     if (!(await confirmDelete({ title: t("delQ") }))) return;
@@ -170,21 +189,47 @@ export function SitePhotoGrid({ ctx, items, onItems, defaults = {}, size = 84, m
               </div>
               <FloatClose onClick={() => setView(null)} label={t("close")} />
             </div>
-            <div className="relative flex min-h-0 flex-1 items-center justify-center bg-[#0b1f3a]/[0.04] p-2">
-              {urls[cur.path] && <img src={urls[cur.path]} alt={cur.caption || t("photo")} className="max-h-[68vh] w-auto max-w-full rounded-lg object-contain" />}
+            <div {...swipe} className="relative flex min-h-0 flex-1 items-center justify-center bg-[#0b1f3a]/[0.04] p-2">
+              {urls[cur.path] && <img src={urls[cur.path]} alt={cur.caption || t("photo")} onClick={() => setFull(true)} className="max-h-[68vh] w-auto max-w-full cursor-zoom-in rounded-lg object-contain" />}
               {view! > 0 && <button type="button" aria-label={t("prev")} onClick={() => setView(view! - 1)} className="absolute left-3 flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-[#0b1f3a] shadow hover:bg-white"><Icon d="m15 6-6 6 6 6" className="h-5 w-5" /></button>}
               {view! < items.length - 1 && <button type="button" aria-label={t("next")} onClick={() => setView(view! + 1)} className="absolute right-3 flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-[#0b1f3a] shadow hover:bg-white"><Icon d="m9 6 6 6-6 6" className="h-5 w-5" /></button>}
             </div>
             <div className="flex items-center justify-between gap-3 px-4 py-3 text-[12px] text-[#5b6b80]">
               <span>{t("nOfM", { n: items.length - view!, m: items.length })} · {tinyDay(cur.taken_on)}</span>
               <span className="flex items-center gap-2">
-                {urls[cur.path] && <a href={urls[cur.path]} target="_blank" rel="noreferrer" className={btn}>{t("openFull")}</a>}
+                {urls[cur.path] && <button type="button" onClick={() => setFull(true)} className={btn}><Icon d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />{t("openFull")}</button>}
                 {!readOnly && (ctx.canManage || cur.uploaded_by === ctx.me) && <button type="button" onClick={() => del(cur)} className="text-[12.5px] font-semibold text-slate-400 transition-colors hover:text-[#be123c]">{t("delete")}</button>}
               </span>
             </div>
           </>
         )}
       </FloatModal>
+
+      {/* Pantalla completa dentro de la app (sin abrir otra ventana) */}
+      {cur && full && (
+        <div role="dialog" aria-modal="true" aria-label={t("photo")} {...swipe} className="fixed inset-0 z-[200] flex flex-col bg-black/95">
+          <div className="flex items-center justify-between gap-3 px-4 py-3 text-white">
+            <span className="min-w-0 truncate text-[13px]"><b>{t("nOfM", { n: items.length - view!, m: items.length })}</b>
+              <span className="text-white/70"> · {[cur.caption || stageName(cur.stage_id), tinyDay(cur.taken_on), cur.uploaded_by_name].filter(Boolean).join(" · ")}</span></span>
+            <button type="button" aria-label={t("close")} onClick={() => setFull(false)} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/10 text-white transition hover:rotate-90 hover:bg-white/20"><Icon d="M6 6l12 12M18 6 6 18" className="h-5 w-5" /></button>
+          </div>
+          <div className="relative flex min-h-0 flex-1 items-center justify-center px-2 pb-4">
+            {urls[cur.path] && <img key={cur.id} src={urls[cur.path]} alt={cur.caption || t("photo")} className="max-h-full max-w-full select-none object-contain" draggable={false} />}
+            {view! > 0 && <button type="button" aria-label={t("prev")} onClick={() => go(-1)} className="absolute left-3 flex h-12 w-12 items-center justify-center rounded-full bg-white/15 text-white transition hover:bg-white/30"><Icon d="m15 6-6 6 6 6" className="h-6 w-6" /></button>}
+            {view! < items.length - 1 && <button type="button" aria-label={t("next")} onClick={() => go(1)} className="absolute right-3 flex h-12 w-12 items-center justify-center rounded-full bg-white/15 text-white transition hover:bg-white/30"><Icon d="m9 6 6 6-6 6" className="h-6 w-6" /></button>}
+          </div>
+          {items.length > 1 && (
+            <div className="flex justify-center gap-1.5 overflow-x-auto px-4 pb-4">
+              {items.map((p, i) => (
+                <button key={p.id} type="button" onClick={() => setView(i)} aria-label={t("nOfM", { n: items.length - i, m: items.length })}
+                  className={`h-14 w-14 shrink-0 overflow-hidden rounded-lg border-2 transition ${i === view ? "border-white" : "border-transparent opacity-60 hover:opacity-100"}`}>
+                  {urls[p.path] && <img src={urls[p.path]} alt="" className="h-full w-full object-cover" />}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }
