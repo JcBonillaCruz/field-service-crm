@@ -3835,7 +3835,7 @@
     "kPastDue": "{n} past due",
     "kDueSoon": "{n} due soon",
     "kUpToDate": "Up to date",
-    "kBell": "The bell warns you 3 days before",
+    "kBell": "Phone, email and bell: 2 days, 1 day and the day of",
     "emptyTitle": "Nothing on payments yet",
     "emptyText": "Add the work truck, a new machine or a material order you are paying month by month. You will always see how much is paid and how much is left.",
     "addFirst": "Add the first one",

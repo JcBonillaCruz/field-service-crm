@@ -17,7 +17,7 @@ export type Financed = {
   tracked: number; paid: number; owed: number; installments_total: number; installments_left: number; next_due: string | null; payments: FinPayment[];
 };
 const n = (v: unknown) => Number(v) || 0;
-export const SOON_DAYS = 3; // la campana avisa desde 3 días antes de cada cuota
+export const SOON_DAYS = 2; // la campana avisa 2 días antes, 1 día antes y el día de la cuota (celular y correo: lib/financing-reminders.ts)
 
 export type DueTone = "done" | "overdue" | "today" | "soon" | "ok";
 export function dueOf(f: Pick<Financed, "next_due" | "owed">, today: string): { tone: DueTone; days: number | null; label: string } {
@@ -49,7 +49,7 @@ export function financingTotals(list: Financed[], today: string): FinTotals {
   };
 }
 
-// Campana: cuota que vence en 3 días o menos, hoy, o ya vencida. La clave lleva el día: si sigue sin pagarse, mañana vuelve a avisar.
+// Campana: cuota que vence en 2 días o menos, hoy, o ya vencida. La clave lleva el día: si sigue sin pagarse, mañana vuelve a avisar.
 export function financingNotices(rows: Financed[], reads: string[], today: string): Notice[] {
   const read = new Set(reads);
   const out: Notice[] = [];
