@@ -12744,7 +12744,9 @@
       "save": "Couldn't save. Try again."
     },
     "addStarters": "Add starter templates",
-    "startersNone": "You already have all the starter templates"
+    "startersNone": "You already have all the starter templates",
+    "backTo": "Back to where you were",
+    "saveBack": "Save and go back"
   },
   "cproj": {
     "title": "Projects",
@@ -13033,6 +13035,9 @@
     "projectToast": "Project {code} created · Payment 1 invoice ready as a draft",
     "projectErr": "The project could not be created",
     "stagesCountShort": "{s} stages · {p} payments",
-    "projectShort": "Project"
+    "projectShort": "Project",
+    "depositLine": "Deposit · billed when the quote is signed",
+    "whenSign": "When signed",
+    "whenStage": "After stage {n} · {name}"
   }
 }

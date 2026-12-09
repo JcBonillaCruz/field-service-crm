@@ -13,6 +13,7 @@ import CustomerSelect from "@/components/sales/CustomerSelect";
 import SelectMenu from "@/components/ui/SelectMenu";
 import MoneyInput from "@/components/ui/MoneyInput";
 import DatePicker from "@/components/ui/DatePicker";
+import { withBack } from "@/lib/back-to";
 import { Toast } from "@/components/sales/SalesBits";
 import { ConstructionArt } from "@/components/AppIcons";
 import { Icon, btn, btnPri, card, fld, lbl } from "@/components/construction/TemplatesWorkspace";
@@ -114,7 +115,7 @@ export default function ProjectForm({ companyId, canCost, customers, templates, 
           <div className="min-w-0 sm:col-span-2"><span className={`${lbl} mb-1 block`}>{t("template")}</span>
             <SelectMenu value={tplId} onChange={setTplId} ariaLabel={t("template")}
               options={templates.map((x) => ({ value: x.id, label: `${x.name} · ${tc("stagesCount", { n: x.stages.length })}` }))} />
-            <Link prefetch={false} href="/dashboard/construction/templates" className="mt-1 inline-block text-[11.5px] font-semibold text-[#0f766e] hover:underline">{t("editTemplates")}</Link>
+            <Link prefetch={false} href={withBack(`/dashboard/construction/templates${tplId ? `?t=${tplId}` : ""}`, `/dashboard/construction/projects/new${customerId ? `?customer=${customerId}` : ""}`)} className="mt-1 inline-block text-[11.5px] font-semibold text-[#0f766e] hover:underline">{t("editTemplates")}</Link>
           </div>
           <label className="min-w-0 sm:col-span-2"><span className={`${lbl} mb-1 block`}>{t("name")}</span>
             <input className={fld} value={name} placeholder={autoName || t("namePh")} onChange={(e) => setName(e.target.value)} /></label>

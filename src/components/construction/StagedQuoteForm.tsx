@@ -25,6 +25,8 @@ import DatePicker from "@/components/ui/DatePicker";
 import { Toast } from "@/components/sales/SalesBits";
 import { Icon, NumInput, WhoLabel, btn, btnPri, card, fld, lbl } from "@/components/construction/TemplatesWorkspace";
 import { QuoteTypePicker } from "@/components/construction/QuoteTypePicker";
+import AutoTextarea from "@/components/ui/AutoTextarea";
+import { withBack } from "@/lib/back-to";
 
 // =====================================================================
 // Paso C.4 · Nueva cotización POR ETAPAS (pantalla 3 del diseño aprobado)
@@ -82,6 +84,7 @@ export default function StagedQuoteForm({ companyId, actor, customers, templates
   const [toast, setToast] = useState("");
   const dirty = useRef(false);
   const dragFrom = useRef<number | null>(null);
+  const keepAddr = useRef<string | null>(null); // C.4b: dirección que se recupera al regresar de Editar plantillas
   useEffect(() => { if (toast) { const tm = setTimeout(() => setToast(""), 3000); return () => clearTimeout(tm); } }, [toast]);
 
   // Cliente → sus direcciones (escoges dónde es el trabajo), correo e idioma del documento
@@ -101,12 +104,45 @@ export default function StagedQuoteForm({ companyId, actor, customers, templates
       setLang(docLangOf((c as { language?: string | null } | null)?.language) === "es" ? "es" : "en");
       if (!src || src.customer_id !== customerId) {
         const mails = Array.from(new Set([...(e ?? []).map((x) => x.email as string), ...((c as { email?: string } | null)?.email ? [(c as { email: string }).email] : [])].filter(Boolean)));
+        if (keepAddr.current !== null && list.some((x) => x.id === keepAddr.current)) { setAddressId(keepAddr.current); keepAddr.current = null; return; }
+        keepAddr.current = null;
         setEmails(mails.slice(0, 1));
         setAddressId(list.length > 1 ? list[1].id : list[0]?.id ?? "");
       }
     })();
     return () => { alive = false; };
   }, [customerId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ---------- C.4b: "Editar plantillas" y regresar aquí con todo lo que ya llevabas ----------
+  const stashKey = `bp-staged-quote:${editing ? src!.id : clone ? `clone-${src!.id}` : "new"}`;
+  const hereUrl = editing ? `${base}/${src!.id}/edit?restore=1` : clone ? `${base}/new?clone=${src!.id}&restore=1` : `${base}/new?staged=1&restore=1`;
+  function stash() {
+    try {
+      sessionStorage.setItem(stashKey, JSON.stringify({ customerId, addressId, emails, reference, date, expiry, title, tplId, stages, payments, start, autoProject, costs, notes, terms, charge, rateId, dirty: dirty.current }));
+    } catch { /* sin espacio: no pasa nada */ }
+  }
+  useEffect(() => {
+    if (!new URLSearchParams(window.location.search).get("restore")) return;
+    let x: Record<string, unknown> | null = null;
+    try { x = JSON.parse(sessionStorage.getItem(stashKey) || "null"); sessionStorage.removeItem(stashKey); } catch { x = null; }
+    if (!x) return;
+    keepAddr.current = String(x.addressId ?? "");
+    setAddressId(keepAddr.current);
+    setCustomerId(String(x.customerId ?? "")); setEmails((x.emails as string[]) ?? []); setReference(String(x.reference ?? ""));
+    setDate(String(x.date ?? today())); setExpiry(String(x.expiry ?? "")); setTitle(String(x.title ?? "")); setStart(String(x.start ?? ""));
+    setAutoProject(x.autoProject !== false); setNotes(String(x.notes ?? "")); setTerms(String(x.terms ?? "")); setCharge(Boolean(x.charge)); setRateId(String(x.rateId ?? ""));
+    const id = String(x.tplId ?? ""); setTplId(id);
+    const fresh = templates.find((y) => y.id === id);
+    if (!x.dirty && fresh) {
+      // No habías cambiado las etapas: se cargan de la plantilla recién guardada
+      const st = stagesFromTemplate(fresh.stages, fresh.payments); setStages(st.stages); setPayments(st.payments); setCosts({ stages: {} });
+    } else {
+      setStages((x.stages as QStage[]) ?? []); setPayments((x.payments as TemplatePayment[]) ?? []); setCosts((x.costs as QuoteCosts) ?? { stages: {} });
+      dirty.current = Boolean(x.dirty);
+    }
+    window.history.replaceState(null, "", window.location.pathname + window.location.search.replace(/[?&]restore=1/, "").replace(/^&/, "?"));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const tplHref = withBack(`/dashboard/construction/templates${tplId ? `?t=${tplId}` : ""}`, hereUrl);
 
   const tpl = templates.find((x) => x.id === tplId) ?? null;
   const cust = customers.find((c) => c.id === customerId);
@@ -172,7 +208,7 @@ export default function StagedQuoteForm({ companyId, actor, customers, templates
     setPayments((l) => [...l, { id: newId(), percent: Math.max(0, round2(100 - payTotal(l))), trigger: last ? "stage" : "sign", stage_id: last?.id ?? null }]);
   }
   function splitEven() { dirty.current = true; const v = evenSplit(payments.length); setPayments((l) => l.map((p, i) => ({ ...p, percent: v[i] }))); }
-  const whenOpts = [{ value: "sign", label: tc("paySign") }, ...stages.map((s, i) => ({ value: s.id, label: tc("payAfter", { n: i + 1, name: s.name || t("noName") }) }))];
+  const whenOpts = [{ value: "sign", label: t("whenSign") }, ...stages.map((s, i) => ({ value: s.id, label: t("whenStage", { n: i + 1, name: s.name || t("noName") }) }))];
 
   // ---------- Guardar ----------
   async function save(mode: "draft" | "send" | "pdf") {
@@ -278,7 +314,7 @@ export default function StagedQuoteForm({ companyId, actor, customers, templates
                 {templates.length
                   ? <SelectMenu value={tplId} onChange={pickTemplate} ariaLabel={t("template")} placeholder={t("noTemplate")} options={templates.map((x) => ({ value: x.id, label: `${x.name} · ${tc("stagesCount", { n: x.stages.length })}` }))} />
                   : <p className="text-[12.5px] text-[#5b6b80]">{t("noTemplates")}</p>}
-                <Link prefetch={false} href="/dashboard/construction/templates" className="mt-1 inline-block text-[11.5px] font-bold text-[#0f766e] hover:underline">{t("editTemplates")}</Link>
+                <Link prefetch={false} href={tplHref} onClick={stash} className="mt-1 inline-block text-[11.5px] font-bold text-[#0f766e] hover:underline">{t("editTemplates")}</Link>
               </div>
               <div className="min-w-0"><span className={`${lbl} mb-1 block`}>{t("start")}</span><DatePicker value={start} onChange={setStart} /></div>
               <p className="text-[12px] text-[#5b6b80] sm:col-span-4">{t("whereHint")}</p>
@@ -334,7 +370,7 @@ export default function StagedQuoteForm({ companyId, actor, customers, templates
                         <div className="grid gap-3 sm:grid-cols-2">
                           <div className="rounded-xl border border-dashed border-[#dbe3e8] p-3">
                             <span className={lbl}>{t("includes")}</span>
-                            <textarea rows={2} className={`${fld} mt-1 h-auto py-2`} value={s.includes} placeholder={t("includesPh")} onChange={(e) => upd(s.id, { includes: e.target.value })} />
+                            <div className="mt-1"><AutoTextarea minRows={2} value={s.includes} placeholder={t("includesPh")} ariaLabel={t("includes")} onChange={(v) => upd(s.id, { includes: v })} /></div>
                             <span className={`${lbl} mt-2 block`}>{t("qty")}</span>
                             {s.scope.map((x, k) => (
                               <div key={k} className="mt-1.5 grid grid-cols-[minmax(0,1fr)_4.5rem_auto] items-center gap-1.5">
@@ -347,7 +383,7 @@ export default function StagedQuoteForm({ companyId, actor, customers, templates
                           </div>
                           <div className="rounded-xl border border-dashed border-[#dbe3e8] p-3">
                             <span className={lbl}>{t("excludes")}</span>
-                            <textarea rows={2} className={`${fld} mt-1 h-auto py-2`} value={s.excludes} placeholder={t("excludesPh")} onChange={(e) => upd(s.id, { excludes: e.target.value })} />
+                            <div className="mt-1"><AutoTextarea minRows={2} value={s.excludes} placeholder={t("excludesPh")} ariaLabel={t("excludes")} onChange={(v) => upd(s.id, { excludes: v })} /></div>
                             <p className="mt-2 text-[12px] text-[#5b6b80]">{unpriced(s.who) ? t("unpricedHint") : rel ? t("releases", { n: rel }) : t("releasesNone")}</p>
                           </div>
                         </div>
@@ -460,19 +496,28 @@ export default function StagedQuoteForm({ companyId, actor, customers, templates
                   const p = payments.find((x) => x.id === r.id)!;
                   const covered = r.stageIdx == null ? [] : stages.slice(r.from, r.to + 1);
                   return (
-                    <div key={r.id} className="rounded-xl border border-[#e3e9ec] p-2.5">
-                      <div className="grid grid-cols-[4.5rem_minmax(0,1fr)_auto_auto] items-center gap-2">
-                        <NumInput value={p.percent} suffix="%" ariaLabel={t("payN", { n: r.n })} onChange={(n) => updPay(p.id, { percent: Math.min(100, n) })} />
-                        <SelectMenu value={p.trigger === "sign" ? "sign" : p.stage_id ?? "sign"} ariaLabel={t("when")} options={whenOpts}
-                          onChange={(v) => updPay(p.id, v === "sign" ? { trigger: "sign", stage_id: null } : { trigger: "stage", stage_id: v })} />
-                        <b className="text-right text-[13.5px] tabular-nums text-[#0b1f3a]">{money(r.amount)}</b>
-                        <button type="button" aria-label={t("remove")} onClick={() => { dirty.current = true; setPayments((l) => l.filter((x) => x.id !== p.id)); }} className="rounded-md p-1 text-slate-400 hover:bg-red-50 hover:text-red-600"><Icon d={X_I} /></button>
+                    <div key={r.id} className="rounded-xl border border-[#e3e9ec] px-3 py-2.5 transition-colors hover:border-[#cfe3de]">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[13px] font-bold text-[#0b1f3a]">{t("payN", { n: r.n })} <span className="font-semibold text-[#7a8899]">· {+p.percent}%</span></span>
+                        <span className="flex items-center gap-1">
+                          <b className="text-[13.5px] tabular-nums text-[#0b1f3a]">{money(r.amount)}</b>
+                          <button type="button" aria-label={t("remove")} onClick={() => { dirty.current = true; setPayments((l) => l.filter((x) => x.id !== p.id)); }} className="rounded-md p-1 text-slate-300 hover:bg-red-50 hover:text-red-600"><Icon d={X_I} className="h-3.5 w-3.5" /></button>
+                        </span>
                       </div>
-                      <div className="mt-1.5 flex flex-wrap gap-1.5 pl-0.5">
-                        <span className="text-[11px] font-bold text-[#7a8899]">{t("payN", { n: r.n })}</span>
+                      <div className="mt-1.5 grid grid-cols-[4.5rem_minmax(0,1fr)] gap-2">
+                        <NumInput small value={p.percent} suffix="%" ariaLabel={t("payN", { n: r.n })} onChange={(n) => updPay(p.id, { percent: Math.min(100, n) })} />
+                        <SelectMenu size="sm" value={p.trigger === "sign" ? "sign" : p.stage_id ?? "sign"} ariaLabel={t("when")} options={whenOpts}
+                          onChange={(v) => updPay(p.id, v === "sign" ? { trigger: "sign", stage_id: null } : { trigger: "stage", stage_id: v })} />
+                      </div>
+                      {/* Qué etapas cubre este pago: con su nombre, en gris y fácil de leer */}
+                      <div className="mt-2 text-[12px] leading-[1.55] text-[#7a8899]">
                         {r.stageIdx == null
-                          ? <span className="rounded-full bg-[#f1f5f9] px-2 py-0.5 text-[11px] font-bold text-[#475569]">{t("deposit")}</span>
-                          : covered.map((s, k) => <span key={s.id} className="rounded-full bg-[#f1f5f9] px-2 py-0.5 text-[11px] font-bold text-[#475569]">{t("stageN", { n: r.from + k + 1 })}</span>)}
+                          ? <span>{t("depositLine")}</span>
+                          : covered.map((s, k) => (
+                            <span key={s.id} className="mr-1 inline-block">
+                              <b className="font-semibold text-[#94a3b8]">{r.from + k + 1}</b> {s.name || t("noName")}{k < covered.length - 1 ? <span className="ml-1 text-[#cbd5e1]">·</span> : null}
+                            </span>
+                          ))}
                       </div>
                     </div>
                   );
@@ -520,8 +565,8 @@ export default function StagedQuoteForm({ companyId, actor, customers, templates
 
             <section className={`${card} flex flex-col gap-2 p-4 sm:p-5`}>
               <h2 className="text-[15px] font-bold text-[#0b1f3a]">{t("notesTitle")}</h2>
-              <label><span className={`${lbl} mb-1 block`}>{t("notes")}</span><textarea rows={4} className={`${fld} h-auto py-2`} value={notes} placeholder={t("notesPh")} onChange={(e) => setNotes(e.target.value)} /></label>
-              <label><span className={`${lbl} mb-1 block`}>{t("terms")}</span><textarea rows={3} className={`${fld} h-auto py-2`} value={terms} placeholder={t("termsPh")} onChange={(e) => setTerms(e.target.value)} /></label>
+              <label><span className={`${lbl} mb-1 block`}>{t("notes")}</span><AutoTextarea minRows={3} value={notes} placeholder={t("notesPh")} ariaLabel={t("notes")} onChange={setNotes} /></label>
+              <label><span className={`${lbl} mb-1 block`}>{t("terms")}</span><AutoTextarea minRows={2} value={terms} placeholder={t("termsPh")} ariaLabel={t("terms")} onChange={setTerms} /></label>
               <button type="button" onClick={() => setAutoProject(!autoProject)} className="mt-1 flex items-start gap-2 text-left text-[13px] text-[#0b1f3a]">
                 <span className={`mt-0.5 flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border-[1.5px] transition-colors ${autoProject ? "border-[#0f766e] bg-[#0f766e] text-white" : "border-[#9fb0bf]"}`}>{autoProject && <Icon d={CHECK_I} className="h-3 w-3" />}</span>
                 <span>{t("autoProject")}<span className="block text-[11.5px] text-[#5b6b80]">{t("autoProjectHint")}</span></span>

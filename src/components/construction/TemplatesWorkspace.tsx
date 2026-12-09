@@ -14,6 +14,8 @@ import SelectMenu from "@/components/ui/SelectMenu";
 import { Check, panelClass, optionClass } from "@/components/ui/SearchSelect";
 import { Toast } from "@/components/sales/SalesBits";
 import { ConstructionArt } from "@/components/AppIcons";
+import AutoTextarea from "@/components/ui/AutoTextarea";
+import Link from "next/link";
 
 // =====================================================================
 // Paso C.1 · Construcción → Plantillas de etapas (pantalla 4 del diseño aprobado 7 dic 2026)
@@ -83,7 +85,7 @@ function AddButton({ label, onClick, tall = false }: { label: string; onClick: (
 }
 
 // Número que se escribe a mano (no solo flechitas)
-export function NumInput({ value, onChange, suffix, ariaLabel, max }: { value: number; onChange: (n: number) => void; suffix?: string; ariaLabel: string; max?: number }) {
+export function NumInput({ value, onChange, suffix, ariaLabel, max, small = false }: { value: number; onChange: (n: number) => void; suffix?: string; ariaLabel: string; max?: number; small?: boolean }) {
   const [txt, setTxt] = useState(String(value));
   useEffect(() => { if (Number(txt) !== value) setTxt(String(value)); }, [value]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
@@ -97,7 +99,7 @@ export function NumInput({ value, onChange, suffix, ariaLabel, max }: { value: n
           else if (v === "") onChange(0);
         }}
         onBlur={() => setTxt(String(value))}
-        className={`${fld} text-right ${suffix ? (suffix.length > 1 ? "pr-14" : "pr-7") : ""}`} />
+        className={`${fld} text-right ${small ? "!h-9 !text-[13px]" : ""} ${suffix ? (suffix.length > 1 ? "pr-14" : "pr-7") : ""}`} />
       {suffix && <span className="pointer-events-none absolute inset-y-0 right-2.5 flex items-center text-[12.5px] text-slate-400">{suffix}</span>}
     </div>
   );
@@ -109,8 +111,9 @@ function SumPill({ total, ok, okText, badText }: { total: number; ok: boolean; o
     : <span className="inline-flex items-center gap-1 rounded-full bg-[#fff1f2] px-2.5 py-1 text-[11.5px] font-bold text-[#be123c]">{badText.replace("{n}", String(total))}</span>;
 }
 
-export default function TemplatesWorkspace({ companyId, templates, needsSql, openNew, openId }: {
+export default function TemplatesWorkspace({ companyId, templates, needsSql, openNew, openId, back = null }: {
   companyId: string; templates: StageTemplate[]; needsSql: boolean; openNew: boolean; openId: string | null;
+  back?: string | null; // C.4b: de dónde vino (ej. la cotización): al guardar te regresa ahí
 }) {
   const t = useTranslations("construction");
   const locale = useLocale();
@@ -213,6 +216,8 @@ export default function TemplatesWorkspace({ companyId, templates, needsSql, ope
     }
     setSelId(id); setDraft({ ...draft, id, name: row.name, stages: row.stages });
     setBusy(false); setToast(t("saved"));
+    // C.4b: si llegaste desde otra pantalla (ej. la cotización), regresas a donde estabas
+    if (back) { router.push(back); router.refresh(); return; }
     router.refresh();
   }
 
@@ -251,6 +256,7 @@ export default function TemplatesWorkspace({ companyId, templates, needsSql, ope
       {/* Encabezado */}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
+          {back && <Link prefetch={false} href={back} className="text-[12.5px] font-bold text-[#0f766e] hover:underline">← {t("backTo")}</Link>}
           <h1 className="text-[20px] font-extrabold tracking-tight text-[#0b1f3a]">{t("title")}</h1>
           <p className="mt-0.5 text-[13px] text-[#5b6b80]">{t("subtitle")}</p>
         </div>
@@ -352,10 +358,10 @@ export default function TemplatesWorkspace({ companyId, templates, needsSql, ope
                     <li key={s.id}
                       onDragOver={(e) => { if (dragFrom.current === null) return; e.preventDefault(); if (dragFrom.current !== i) { moveStage(dragFrom.current, i); dragFrom.current = i; setDragging(i); } }}
                       onDrop={(e) => { e.preventDefault(); dragFrom.current = null; setDragging(null); }}
-                      className={`grid grid-cols-[1.9rem_minmax(0,1fr)_auto] gap-x-2.5 gap-y-2 border-t border-[#eef2f4] py-3 transition-colors lg:grid-cols-[1.25rem_1.9rem_minmax(0,1.3fr)_minmax(0,1.6fr)_minmax(0,1.3fr)_10.5rem_4.75rem_5rem_2rem] lg:items-center lg:py-2 ${dragging === i ? "bg-[#f3fbf8]" : ""}`}>
+                      className={`grid grid-cols-[1.9rem_minmax(0,1fr)_auto] gap-x-2.5 gap-y-2 border-t border-[#eef2f4] py-3 transition-colors lg:grid-cols-[1.25rem_1.9rem_minmax(0,1.3fr)_minmax(0,1.6fr)_minmax(0,1.3fr)_10.5rem_4.75rem_5rem_2rem] lg:items-start lg:py-2 ${dragging === i ? "bg-[#f3fbf8]" : ""}`}>
                       <span draggable onDragStart={(e) => { dragFrom.current = i; setDragging(i); e.dataTransfer.effectAllowed = "move"; }} onDragEnd={() => { dragFrom.current = null; setDragging(null); }}
-                        className="hidden cursor-grab select-none text-center text-[15px] leading-none tracking-[-0.15em] text-slate-300 hover:text-slate-500 active:cursor-grabbing lg:block" title={t("dragHint")}>⋮⋮</span>
-                      <span className="flex h-[1.65rem] w-[1.65rem] items-center justify-center rounded-lg bg-[#e9f7f4] text-[12.5px] font-extrabold text-[#0f766e] lg:self-center">{i + 1}</span>
+                        className="hidden cursor-grab select-none text-center text-[15px] leading-none tracking-[-0.15em] text-slate-300 hover:text-slate-500 active:cursor-grabbing lg:mt-3 lg:block" title={t("dragHint")}>⋮⋮</span>
+                      <span className="flex h-[1.65rem] w-[1.65rem] items-center justify-center rounded-lg bg-[#e9f7f4] text-[12.5px] font-extrabold text-[#0f766e] lg:mt-[7px]">{i + 1}</span>
                       <input className={`${fld} font-bold`} value={s.name} placeholder={t("stageN", { n: i + 1 })} aria-label={t("col.stage")} onChange={(e) => setStage(s.id, { name: e.target.value })} />
                       {/* Celular: flechitas para mover y quitar */}
                       <span className="flex items-center gap-0.5 lg:hidden">
@@ -363,9 +369,9 @@ export default function TemplatesWorkspace({ companyId, templates, needsSql, ope
                         <button type="button" aria-label={t("moveDown")} disabled={i === draft.stages.length - 1} onClick={() => moveStage(i, i + 1)} className="rounded-md p-1.5 text-slate-400 hover:bg-slate-100 disabled:opacity-30"><Icon d="M6 9l6 6 6-6" /></button>
                       </span>
                       <label className="col-span-3 col-start-1 lg:col-span-1 lg:col-start-auto"><span className={`${lbl} mb-1 block lg:hidden`}>{t("col.includes")}</span>
-                        <input className={fld} value={s.includes} placeholder={t("includesPh")} onChange={(e) => setStage(s.id, { includes: e.target.value })} /></label>
+                        <AutoTextarea value={s.includes} placeholder={t("includesPh")} ariaLabel={t("col.includes")} onChange={(v) => setStage(s.id, { includes: v })} /></label>
                       <label className="col-span-3 col-start-1 lg:col-span-1 lg:col-start-auto"><span className={`${lbl} mb-1 block lg:hidden`}>{t("col.excludes")}</span>
-                        <input className={`${fld} text-[#5b6b80]`} value={s.excludes} placeholder="—" onChange={(e) => setStage(s.id, { excludes: e.target.value })} /></label>
+                        <AutoTextarea className="text-[#5b6b80]" value={s.excludes} placeholder="—" ariaLabel={t("col.excludes")} onChange={(v) => setStage(s.id, { excludes: v })} /></label>
                       <div className="col-span-3 col-start-1 grid grid-cols-[minmax(0,1fr)_4.75rem_5rem] items-end gap-2.5 lg:contents">
                         <div className="min-w-0"><span className={`${lbl} mb-1 block lg:hidden`}>{t("col.who")}</span>
                           <WhoPicker value={s.who} onChange={(w) => setStage(s.id, { who: w })} label={whoLabel} /></div>
@@ -375,7 +381,7 @@ export default function TemplatesWorkspace({ companyId, templates, needsSql, ope
                           <NumInput value={s.weight} onChange={(n) => setStage(s.id, { weight: n })} suffix="%" max={100} ariaLabel={t("col.weight")} /></div>
                       </div>
                       <button type="button" aria-label={t("removeStage")} onClick={() => removeStage(s.id)}
-                        className="col-start-3 row-start-1 hidden h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-[#fff1f2] hover:text-[#be123c] lg:col-start-auto lg:row-start-auto lg:flex">
+                        className="col-start-3 row-start-1 hidden h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-[#fff1f2] hover:text-[#be123c] lg:col-start-auto lg:row-start-auto lg:mt-1 lg:flex">
                         <Icon d="M6 6l12 12M18 6 6 18" />
                       </button>
                       <button type="button" onClick={() => removeStage(s.id)} className="col-span-3 justify-self-end text-[12px] font-semibold text-slate-400 hover:text-[#be123c] lg:hidden">{t("removeStage")}</button>
@@ -437,7 +443,7 @@ export default function TemplatesWorkspace({ companyId, templates, needsSql, ope
           <div className="flex items-center justify-end gap-2">
             <span className="mr-auto hidden text-[13px] text-[#5b6b80] sm:block">{t("unsaved")}</span>
             <button type="button" className={btn} disabled={busy} onClick={() => { if (draft.id) setDraft(saved); else remove(); }}>{t("discard")}</button>
-            <button type="button" className={btnPri} disabled={busy} onClick={save}>{busy ? t("saving") : t("save")}</button>
+            <button type="button" className={btnPri} disabled={busy} onClick={save}>{busy ? t("saving") : back ? t("saveBack") : t("save")}</button>
           </div>
         </div>
       )}

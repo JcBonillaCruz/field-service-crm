@@ -12739,7 +12739,9 @@
       "save": "No se pudo guardar. Intenta otra vez."
     },
     "addStarters": "Agregar plantillas de inicio",
-    "startersNone": "Ya tienes todas las plantillas de inicio"
+    "startersNone": "Ya tienes todas las plantillas de inicio",
+    "backTo": "Volver a donde estabas",
+    "saveBack": "Guardar y volver"
   },
   "cproj": {
     "title": "Proyectos",
@@ -13028,6 +13030,9 @@
     "projectToast": "Proyecto {code} creado · factura del Pago 1 lista en borrador",
     "projectErr": "No se pudo crear el proyecto",
     "stagesCountShort": "{s} etapas · {p} pagos",
-    "projectShort": "Proyecto"
+    "projectShort": "Proyecto",
+    "depositLine": "Anticipo · se cobra al firmar la cotización",
+    "whenSign": "Al firmar",
+    "whenStage": "Al terminar etapa {n} · {name}"
   }
 }

@@ -180,3 +180,48 @@ export function ConstructionArt({ size = 48, className = "" }: { size?: number; 
     </svg>
   );
 }
+
+// ---------- Paso C.4b: tipo de cotización (Sencilla / Por etapas), mismo estilo que los íconos de las apps ----------
+export function SimpleQuoteArt({ size = 48, className = "" }: { size?: number; className?: string }) {
+  return (
+    <svg viewBox="0 0 48 48" width={size} height={size} className={className} aria-hidden="true">
+      <circle cx="24" cy="25" r="20" fill="#e8f0fe" />
+      {/* hoja de la cotización */}
+      <g className="origin-[22px_25px] transition-transform duration-300 group-hover:-rotate-3 group-hover:-translate-y-0.5">
+        <path d="M13 9.5h14.5l7 7V38a1.5 1.5 0 0 1-1.5 1.5H13a1.5 1.5 0 0 1-1.5-1.5V11A1.5 1.5 0 0 1 13 9.5z" fill="#fff" stroke="#2563eb" strokeWidth="1.4" strokeLinejoin="round" />
+        <path d="M27.5 9.5V15a1.5 1.5 0 0 0 1.5 1.5h5.5" fill="#dbe7ff" stroke="#2563eb" strokeWidth="1.4" strokeLinejoin="round" />
+        <path d="M16 15h7M16 20.5h13M16 25h13" stroke="#0b1f3a" strokeWidth="1.8" strokeLinecap="round" />
+        <rect x="16" y="29.5" width="13" height="5" rx="1.5" fill="#dbe7ff" />
+        <path d="M24 32h3.5" stroke="#2563eb" strokeWidth="1.8" strokeLinecap="round" />
+      </g>
+      {/* sello de firmado */}
+      <g className="origin-[36px_35px] transition-transform duration-300 group-hover:scale-110">
+        <circle cx="36" cy="35" r="6.5" fill="#e8713a" />
+        <path d="m33.2 35 2 2 3.8-4" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      </g>
+    </svg>
+  );
+}
+
+export function StagedQuoteArt({ size = 48, className = "" }: { size?: number; className?: string }) {
+  return (
+    <svg viewBox="0 0 48 48" width={size} height={size} className={className} aria-hidden="true">
+      <circle cx="24" cy="25" r="20" fill="#e3f6f2" />
+      {/* tablero con etapas que suben */}
+      <rect x="8.5" y="10.5" width="28" height="28" rx="3" fill="#fff" stroke="#0f766e" strokeWidth="1.4" />
+      <path d="M8.5 16.5h28" stroke="#0f766e" strokeWidth="1.2" />
+      <circle cx="12" cy="13.5" r="1" fill="#0f766e" /><circle cx="15" cy="13.5" r="1" fill="#0f766e" />
+      <g className="transition-transform duration-300 group-hover:-translate-y-0.5">
+        <rect x="12.5" y="29" width="5" height="6" rx="1" fill="#14a39a" />
+        <rect x="19.5" y="24.5" width="5" height="10.5" rx="1" fill="#14a39a" />
+        <rect x="26.5" y="20" width="5" height="15" rx="1" fill="#b6e6dd" />
+      </g>
+      <path d="M12 35.5h21" stroke="#0b1f3a" strokeWidth="1.8" strokeLinecap="round" />
+      {/* moneda: cobras por avance */}
+      <g className="origin-[37px_34px] transition-transform duration-300 group-hover:rotate-12 group-hover:scale-110">
+        <circle cx="37" cy="34" r="6.5" fill="#e8713a" />
+        <path d="M38.6 31.6c-.4-.5-1-.8-1.7-.8-1 0-1.8.6-1.8 1.4 0 1.9 3.6 1 3.6 2.9 0 .8-.8 1.4-1.8 1.4-.8 0-1.5-.3-1.9-.9M37 29.8v1M37 37.4v1" fill="none" stroke="#fff" strokeWidth="1.4" strokeLinecap="round" />
+      </g>
+    </svg>
+  );
+}
