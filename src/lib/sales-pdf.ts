@@ -5,6 +5,7 @@ import { AddressSnap, PdfSettings, SalesDoc, SalesLine, addressLines, balanceOf,
 import { DocLang, docDate, docMeta, docTitle, docTx } from "@/lib/doc-lang";
 import { depositAmount } from "@/lib/templates";
 import { isSnap, progressView, remainingText } from "@/lib/progress-invoice";
+import { scheduleView } from "@/lib/staged-quote";
 
 export type PdfInput = {
   doc: SalesDoc; lines: SalesLine[]; companyName: string; logoUrl: string | null;
@@ -371,6 +372,27 @@ export async function buildSalesPdf(inputRaw: PdfInput): Promise<Uint8Array> {
       wrap(rem, font, base - 1, right - half - 24).forEach((l) => { text(l, half + 24, ry, { size: base - 1, color: TEXT }); ry -= base + 3; });
     } else if (rem) { y -= 6; wrap(rem, font, base - 1, right - M).forEach((l) => { text(l, M, y, { size: base - 1, color: TEXT }); y -= base + 3; }); }
     y -= 10;
+  }
+
+  // ---------- Paso C.4: calendario de pagos de la cotización por etapas ----------
+  const sched = isQuote && priced ? scheduleView(doc.staged, Number(doc.total) || 0, lang) : null;
+  if (sched) {
+    ensure(40 + Math.min(sched.rows.length, 6) * (base + 9)); y -= 22;
+    text(sched.title, M, y, { f: bold, size: base - 1.5, color: MUTED }); y -= 8;
+    const colW = Math.min(right - M, 380);
+    sched.rows.forEach((r) => {
+      const ls = wrap(r.when, font, base, colW - 46 - 80);
+      ensure(ls.length * (base + 3) + 10);
+      page.drawLine({ start: { x: M, y }, end: { x: M + colW, y }, thickness: 0.5, color: LINE });
+      y -= base + 4;
+      text(r.pct, M, y, { f: bold, color: INK });
+      ls.forEach((l, k) => text(l, M + 46, y - k * (base + 3), { color: TEXT }));
+      text(`$${num2(r.amount)}`, M + colW, y, { f: bold, color: INK, align: "right" });
+      y -= (ls.length - 1) * (base + 3) + 5;
+    });
+    y -= 6;
+    wrap(sched.foot, font, base - 1, right - M).forEach((l) => { ensure(base + 3); text(l, M, y, { size: base - 1, color: MUTED }); y -= base + 3; });
+    y -= 6;
   }
 
   // ---------- Notas, términos y firma ----------

@@ -76,8 +76,9 @@ type StageDraft = ProjectStage & { shift: boolean };
 export type ProjInvoice = { id: string; number: string; status: string; total: number; amount_paid: number; written_off: number; due_date: string | null; construction_payment_id: string | null };
 type InfoDraft = { name: string; address_id: string; start_date: string; contract_amount: number; est_cost: number; reference: string; notes: string; shift: boolean };
 
-export default function ProjectView({ project, addresses, canCost, canDelete, estCost, invoices = [], actor = "" }: {
+export default function ProjectView({ project, addresses, canCost, canDelete, estCost, invoices = [], actor = "", quote = null }: {
   project: Project; addresses: AddressOpt[]; canCost: boolean; canDelete: boolean; estCost: number | null; invoices?: ProjInvoice[]; actor?: string;
+  quote?: { id: string; number: string } | null; // Paso C.4: cotización por etapas de donde salió el proyecto
 }) {
   const t = useTranslations("cproj");
   const tc = useTranslations("construction");
@@ -221,6 +222,7 @@ export default function ProjectView({ project, addresses, canCost, canDelete, es
           </h1>
           <p className="mt-0.5 text-[13px] text-[#5b6b80]">
             {[p.customer_name, addrText(address), projectCode(p.number), p.reference ? `PO ${p.reference}` : null, `${shortDay(p.start_date)} → ${shortDay(prog.end)}`].filter(Boolean).join(" · ")}
+            {quote && <> · <Link prefetch={false} href={`/dashboard/quotes/${quote.id}`} className="font-bold text-[#0f766e] hover:underline">{t("fromQuote", { n: quote.number })}</Link></>}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

@@ -52,6 +52,7 @@ export type SalesDoc = {
   cash_discount?: number | null; // solo en la vista para el cliente (no se guarda)
   // Paso C.3: factura de avance de un proyecto de construcción (foto del avance para el PDF)
   construction_project_id?: string | null; construction_payment_id?: string | null; progress?: unknown;
+  staged?: unknown; // Paso C.4: cotización por etapas (etapas + calendario de pagos)
 };
 
 export type Subscription = {

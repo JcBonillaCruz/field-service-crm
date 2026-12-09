@@ -34,6 +34,7 @@ import { moduleOf } from "@/lib/admin-data";
 import { createClient } from "@/lib/supabase/client";
 import { PAIR_FORM_W, PAIR_LEFT } from "@/components/sales/pair-layout";
 import { useSubscriptionsOn } from "@/components/module-ctx";
+import { QuoteTypePicker } from "@/components/construction/QuoteTypePicker";
 
 type Addr = { id: string; label: string | null; street: string; unit: string | null; city: string; state: string | null; zip: string | null; country: string | null; is_primary: boolean } & TaxSetting;
 const snap = (a?: Addr | null): AddressSnap => (a ? { label: a.label, street: a.street, unit: a.unit, city: a.city, state: a.state, zip: a.zip, country: a.country } : null);
@@ -117,13 +118,16 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
   const [depNote, setDepNote] = useState(src?.deposit_note ?? "");
   const [finalNote, setFinalNote] = useState(src?.final_note ?? "");
   const [depBox, setDepBox] = useState(false);
+  const [constr, setConstr] = useState(false); // Paso C.4: selector Sencilla / Por etapas (solo construcción)
   const depTouched = useRef(false);
   useEffect(() => {
     if (!isQuote) return;
     let alive = true;
     createClient().from("companies").select("industry").eq("id", companyId).maybeSingle()
       .then(({ data: c }) => {
-        if (!alive || moduleOf((c as { industry: string | null } | null)?.industry ?? null) === "cleaning") return;
+        const mod = moduleOf((c as { industry: string | null } | null)?.industry ?? null);
+        if (!alive || mod === "cleaning") return;
+        setConstr(mod === "construction");
         setDepBox(true);
         // Paso C.0n: las cotizaciones nuevas empiezan en "Sin anticipo" (antes 50%) para no mandar un anticipo sin querer
       }, () => undefined);
@@ -376,6 +380,12 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
       </div>
 
       <div className="flex-1">
+        {/* Paso C.4: en construcción se escoge el tipo de cotización (Sencilla / Por etapas) */}
+        {isQuote && !editing && constr && (
+          <div className="px-5 pt-4 sm:px-8 max-sm:px-3 max-sm:pt-3">
+            <div className="max-w-[1100px]"><QuoteTypePicker value="simple" sencillaHref="#" stagedHref={`/dashboard/quotes/new?staged=1${customerId ? `&customer=${customerId}` : ""}`} /></div>
+          </div>
+        )}
         {/* Cliente */}
         <div className="border-b border-slate-200 bg-[#fafbfc] px-5 py-6 sm:px-8 max-sm:mx-3 max-sm:mt-3 max-sm:rounded-2xl max-sm:border max-sm:border-slate-200 max-sm:bg-white max-sm:px-4 max-sm:shadow-[0_1px_4px_rgba(15,40,60,0.06)]">
           <div className="max-w-[1100px] space-y-4">

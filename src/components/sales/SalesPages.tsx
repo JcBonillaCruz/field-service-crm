@@ -11,6 +11,11 @@ import DocForm from "@/components/sales/DocForm";
 import DocDetail from "@/components/sales/DocDetail";
 import SubscriptionForm from "@/components/sales/SubscriptionForm";
 import SubscriptionDetail from "@/components/sales/SubscriptionDetail";
+import StagedQuoteForm, { InvItem } from "@/components/construction/StagedQuoteForm";
+import { moduleOf } from "@/lib/admin-data";
+import { normalizeTemplate } from "@/lib/construction";
+import { normalizeCosts, normalizeStaged } from "@/lib/staged-quote";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
 async function guard() {
   const s = await getSession();
@@ -47,7 +52,18 @@ export async function SalesLayout({ module, children }: { module: SalesModule; c
   );
 }
 
-export async function NewDocPage({ kind, searchParams }: { kind: DocKind; searchParams: { clone?: string; customer?: string; walkthrough?: string; coupon?: string; lead?: string; site?: string } }) {
+// Paso C.4: lo que necesita la cotización por etapas (plantillas, inventario para materiales y costos internos)
+async function stagedData(supabase: SupabaseClient, companyId: string, role: string, quoteId?: string) {
+  const canCost = role === "owner" || role === "manager";
+  const [{ data: tpls }, items, costs] = await Promise.all([
+    supabase.from("construction_templates").select("id, company_id, name, kind, normal_days, stages, payments, position, updated_at").eq("company_id", companyId).order("position").order("created_at"),
+    canCost ? supabase.from("items").select("id, name, sku, cost_price, unit").eq("company_id", companyId).eq("is_active", true).eq("track_inventory", true).order("name").limit(3000).then((r) => (r.data ?? []) as InvItem[]) : Promise.resolve([] as InvItem[]),
+    canCost && quoteId ? supabase.from("construction_quote_costs").select("data").eq("quote_id", quoteId).maybeSingle().then((r) => normalizeCosts((r.data as { data?: unknown } | null)?.data)) : Promise.resolve(null),
+  ]);
+  return { canCost, templates: (tpls ?? []).map((r) => normalizeTemplate(r as Record<string, unknown>)), items, costs };
+}
+
+export async function NewDocPage({ kind, searchParams }: { kind: DocKind; searchParams: { clone?: string; customer?: string; walkthrough?: string; coupon?: string; lead?: string; site?: string; staged?: string } }) {
   const { supabase, current, user } = await guard();
   if (!canManageSales(current.role)) return <NoAccess />;
   const form = await loadFormData(supabase, current.id);
@@ -55,6 +71,13 @@ export async function NewDocPage({ kind, searchParams }: { kind: DocKind; search
   if (searchParams.clone) {
     const d = await loadDoc(supabase, current.id, kind, searchParams.clone);
     if (d) { doc = d.doc; lines = d.lines; }
+  }
+  // Paso C.4: cotización por etapas (solo módulo Construcción) — nueva o clonada de otra por etapas
+  const cloneStaged = doc ? normalizeStaged(doc.staged) : null;
+  if (kind === "quote" && moduleOf(current.industry) === "construction" && (searchParams.staged === "1" || cloneStaged)) {
+    const sd = await stagedData(supabase, current.id, current.role, cloneStaged ? doc!.id : undefined);
+    return <StagedQuoteForm companyId={current.id} actor={actorOf(user)} customers={form.customers} prefs={form.prefs} taxRates={form.taxRates}
+      templates={sd.templates} items={sd.items} canCost={sd.canCost} costs={sd.costs} doc={doc} staged={cloneStaged} clone={Boolean(doc)} presetCustomer={searchParams.customer} />;
   }
   // Paso 7.2: cotización desde una revisión de casa (limpieza): cliente, dirección y renglones sugeridos
   type Walk = { id: string; customer_id: string | null; address_id: string | null };
@@ -80,6 +103,13 @@ export async function EditDocPage({ kind, id }: { kind: DocKind; id: string }) {
   if (!canManageSales(current.role)) return <NoAccess />;
   const [d, form] = await Promise.all([loadDoc(supabase, current.id, kind, id), loadFormData(supabase, current.id)]);
   if (!d) notFound();
+  // Paso C.4: una cotización por etapas se edita en su propia pantalla
+  const staged = kind === "quote" ? normalizeStaged(d.doc.staged) : null;
+  if (staged) {
+    const sd = await stagedData(supabase, current.id, current.role, d.doc.id);
+    return <StagedQuoteForm companyId={current.id} actor={actorOf(user)} customers={form.customers} prefs={form.prefs} taxRates={form.taxRates}
+      templates={sd.templates} items={sd.items} canCost={sd.canCost} costs={sd.costs} doc={d.doc} staged={staged} />;
+  }
   return <DocForm kind={kind} companyId={current.id} actor={actorOf(user)} {...form} doc={d.doc} lines={d.lines} />;
 }
 

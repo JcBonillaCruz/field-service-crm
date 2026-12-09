@@ -5,6 +5,26 @@ import { DocLang, docDateTime, docMeta, docRibbon, docTitle, docTx, metaIcon } f
 import { TPL_ICONS, tplOf } from "@/lib/pdf-templates";
 import { Ribbon } from "@/components/sales/SalesBits";
 import { isSnap, progressView, remainingText } from "@/lib/progress-invoice";
+import { scheduleView } from "@/lib/staged-quote";
+
+// Paso C.4: calendario de pagos de la cotización por etapas (pantalla 5 del diseño)
+function ScheduleBlock({ staged, total, lang }: { staged: unknown; total: number; lang: DocLang }) {
+  const v = scheduleView(staged, total, lang);
+  if (!v) return null;
+  return (
+    <div className="mt-8 break-inside-avoid">
+      <p className="mb-2 text-[0.75em] font-semibold tracking-[0.06em] text-[#5b6b80]">{v.title}</p>
+      <div className="sm:max-w-[560px]">
+        {v.rows.map((r, i) => (
+          <div key={i} className="grid grid-cols-[3.2em_minmax(0,1fr)_auto] gap-3 border-t border-[#edf1f3] py-1.5">
+            <b className="text-[#0b1f3a]">{r.pct}</b><span className="text-[#34465c]">{r.when}</span><b className="tabular-nums text-[#0b1f3a]">${num2(r.amount)}</b>
+          </div>
+        ))}
+      </div>
+      <p className="mt-2 text-[0.85em] leading-relaxed text-[#5b6b80]">{v.foot}</p>
+    </div>
+  );
+}
 
 // Paso C.3: bloque "Project progress" de la factura de avance (pantalla 6 del diseño)
 function ProgressBlock({ snap, lang, amount }: { snap: unknown; lang: DocLang; amount: number }) {
@@ -283,6 +303,7 @@ export default function DocPaper({ doc: docIn, lines: linesIn, prefs, companyNam
             </div>
           )}
 
+          {isQuote && priced && doc.staged != null && <ScheduleBlock staged={doc.staged} total={Number(doc.total) || 0} lang={lang} />}
           {!isQuote && priced && doc.progress != null && <ProgressBlock snap={doc.progress} lang={lang} amount={Number(doc.total) || 0} />}
 
           {(doc.notes || doc.terms || (depAmt > 0 && (doc.deposit_note || doc.final_note))) && (

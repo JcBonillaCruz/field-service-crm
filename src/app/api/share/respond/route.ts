@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { docByToken, docUrl, pushToCompany } from "@/lib/push";
+import { admin, docByToken, docUrl, pushToCompany } from "@/lib/push";
 
 export const dynamic = "force-dynamic";
 
@@ -16,6 +16,20 @@ export async function POST(request: NextRequest) {
       body: data === "accepted" ? `${b.signer || d.customer_name} signed it. Convert it to an invoice.` : `${d.customer_name} declined the quote.`,
       url: docUrl(d), tag: `q-${d.id}`,
     });
+    // Paso C.4: cotización por etapas → ya se creó el proyecto y la factura del Pago 1 (borrador): avisar al dueño
+    if (d && data === "accepted") {
+      const sb = admin();
+      const { data: pr } = sb ? await sb.from("construction_projects").select("id, number, name").eq("quote_id", d.id).maybeSingle() : { data: null };
+      if (pr) {
+        const { data: inv } = await sb!.from("sales_docs").select("number, total").eq("construction_project_id", pr.id).eq("kind", "invoice").neq("status", "void").order("created_at").limit(1).maybeSingle();
+        const code = `P-${String(pr.number).padStart(4, "0")}`;
+        await pushToCompany(d.company_id, {
+          title: `🏗️ Project ${code} created`,
+          body: inv ? `${pr.name}: Payment 1 invoice ${inv.number} ($${Number(inv.total).toFixed(2)}) is ready as a draft. Review and send it.` : `${pr.name} is ready with its stages and payments.`,
+          url: `/dashboard/construction/projects/${pr.id}`, tag: `p-${pr.id}`,
+        });
+      }
+    }
   }
   return NextResponse.json({ result: data });
 }

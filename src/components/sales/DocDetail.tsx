@@ -25,6 +25,7 @@ import { ActivityList, Divider, I, Ico, Modal, StatusPill, ToolButton, ToolItem,
 import { CustomizeMenu } from "@/components/sales/TemplateModals";
 import { jobError } from "@/lib/jobs";
 import type { DocLang } from "@/lib/doc-lang";
+import { normalizeStaged } from "@/lib/staged-quote";
 
 // Ícono de "trabajo" (calendario con palomita) para Convert to Job — Paso 5.6
 const JOB_ICON = "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M9 15l2 2 4-4";
@@ -37,6 +38,7 @@ export type DocData = {
 
 export default function DocDetail({ data, actor }: { data: DocData; actor: string }) {
   const t = useTranslations("docDetail");
+  const tq = useTranslations("cquote");
   const tc = useTranslations("common");
   const sx = useSalesTx();
   const { money, fmtD, fmtDT } = sx;
@@ -46,6 +48,8 @@ export default function DocDetail({ data, actor }: { data: DocData; actor: strin
   const noun = isQuote ? "Quote" : "Invoice";
   const base = isQuote ? "/dashboard/quotes" : "/dashboard/invoices";
   const status = docStatus(doc);
+  // Paso C.4: cotización por etapas (construcción) → al aceptar se crea el proyecto, no una factura completa
+  const staged = isQuote ? normalizeStaged(doc.staged) : null;
   const bal = balanceOf(doc);
   const tabs = isQuote ? [t("tabQuote"), `${t("tabInvoices")}${data.related.length ? ` (${data.related.length})` : ""}`, t("tabActivity")] : [t("tabInvoice"), `${t("tabPayments")}${data.payments.length ? ` (${data.payments.length})` : ""}`, t("tabActivity")];
   const [tab, setTabRaw] = useState(0);
@@ -84,6 +88,12 @@ export default function DocDetail({ data, actor }: { data: DocData; actor: strin
     const { error } = await db().from("sales_docs").update(patch).eq("id", doc.id);
     if (error) { setBusy(false); return flash(t("eStatus")); }
     await logActivity(doc.company_id, doc.kind, doc.id, message, actor);
+    // Paso C.4: por etapas → proyecto con sus etapas y pagos + factura del Pago 1 (borrador)
+    if (next === "accepted" && staged) {
+      setBusy(false);
+      if (staged.auto_project) { await makeProject(); return; }
+      router.refresh(); flash(sx.act(message) + "."); return;
+    }
     // Paso C.0: al aceptar se crea sola la factura del anticipo (si la cotización lo pide y aún no existe)
     if (next === "accepted" && isQuote && depositAmount(Number(doc.total), doc.deposit_type, doc.deposit_value) > 0) {
       await db().rpc("quote_deposit_invoice", { p_quote: doc.id, p_actor: actor }).then(() => undefined, () => undefined);
@@ -97,6 +107,27 @@ export default function DocDetail({ data, actor }: { data: DocData; actor: strin
     setBusy(false);
     router.refresh();
     flash(sx.act(message) + ".");
+  }
+  // Paso C.4: proyecto de la cotización por etapas
+  const [proj, setProj] = useState<{ id: string; number: number } | null>(null);
+  useEffect(() => {
+    if (!staged) return;
+    let alive = true;
+    db().from("construction_projects").select("id, number").eq("quote_id", doc.id).limit(1)
+      .then(({ data: rows }) => { if (alive) setProj(((rows ?? [])[0] as { id: string; number: number } | undefined) ?? null); }, () => undefined);
+    return () => { alive = false; };
+  }, [staged ? doc.id : null]); // eslint-disable-line react-hooks/exhaustive-deps
+  const projCode = (n: number) => `P-${String(n).padStart(4, "0")}`;
+  async function makeProject() {
+    if (proj) { router.push(`/dashboard/construction/projects/${proj.id}`); return; }
+    setBusy(true);
+    const { data: id, error } = await db().rpc("construction_quote_project", { p_quote: doc.id, p_actor: actor });
+    if (error || !id) { setBusy(false); router.refresh(); return flash(tq("projectErr")); }
+    const { data: made } = await db().from("construction_projects").select("number").eq("id", id as string).maybeSingle();
+    setBusy(false);
+    flash(tq("projectToast", { code: projCode(Number(made?.number) || 0) }));
+    router.push(`/dashboard/construction/projects/${id}`);
+    router.refresh();
   }
   async function convert() {
     setBusy(true);
@@ -237,7 +268,10 @@ export default function DocDetail({ data, actor }: { data: DocData; actor: strin
     { label: tc("delete"), icon: I.trash, onClick: remove, danger: true },
     { label: t("invoicePrefs"), icon: I.prefs, onClick: () => setModal("prefs"), divider: true },
   ];
-  const canConvert = isQuote && !["invoiced", "paid", "declined"].includes(doc.status);
+  const canConvert = isQuote && !staged && !["invoiced", "paid", "declined"].includes(doc.status);
+  const projReady = Boolean(staged) && (Boolean(proj) || ["accepted", "invoiced", "paid"].includes(doc.status));
+  const projLabel = proj ? tq("openProject") : tq("makeProject");
+  const PROJ_ICON = "M3 21h18M5 21V7l7-4 7 4v14M9 9h1M14 9h1M9 13h1M14 13h1M9 17h6";
   const canPay = !isQuote && doc.status !== "void" && bal > 0;
 
   // ---------- Pestañas ----------
@@ -334,6 +368,12 @@ export default function DocDetail({ data, actor }: { data: DocData; actor: strin
         <button type="button" onClick={() => setStatus("sent", `${noun} marked as sent`)} disabled={busy} className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50">{t("markSent")}</button>
       </span>
     </div>
+  ) : staged && doc.status === "accepted" ? (
+    <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-[#cde8e0] bg-[#f3fbf8] px-4 py-3 text-[14px]">
+      <span className="text-[13px] font-semibold uppercase tracking-wide text-[#0f766e]">{t("next")}</span>
+      <span className="text-slate-600">{doc.signed_name ? t("signedBy", { name: doc.signed_name }) : t("acceptedPlain")} {proj ? tq("projectMade", { code: projCode(proj.number) }) : staged.auto_project ? "" : tq("noProject")}</span>
+      <button type="button" onClick={makeProject} disabled={busy} className="ml-auto rounded-lg bg-[#0f766e] px-3 py-1.5 text-sm font-semibold text-white hover:bg-[#0c5f59] disabled:opacity-60">{projLabel}</button>
+    </div>
   ) : isQuote && doc.status === "accepted" ? (
     <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-[#cde8e0] bg-[#f3fbf8] px-4 py-3 text-[14px]">
       <span className="text-[13px] font-semibold uppercase tracking-wide text-[#0f766e]">{t("next")}</span>
@@ -392,7 +432,7 @@ export default function DocDetail({ data, actor }: { data: DocData; actor: strin
     { label: t("shareM"), icon: I.share, onClick: () => setModal("share") },
     { label: t("downloadPdf"), icon: I.download, onClick: () => downloadPdf() },
     { label: t("openPdf"), icon: I.pdf, onClick: () => viewPdf() },
-    ...(isQuote ? [{ label: t("makeDeposit"), icon: I.money, onClick: makeDeposit, hidden: !canDeposit }, { label: t("toInvoice"), icon: I.convert, onClick: convert, hidden: !canConvert }, { label: jobLabel, icon: JOB_ICON, onClick: toJob, hidden: !job && !jobReady }] : [
+    ...(isQuote ? [{ label: t("makeDeposit"), icon: I.money, onClick: makeDeposit, hidden: !canDeposit }, { label: t("toInvoice"), icon: I.convert, onClick: convert, hidden: !canConvert }, { label: jobLabel, icon: JOB_ICON, onClick: toJob, hidden: Boolean(staged) || (!job && !jobReady) }, { label: projLabel, icon: PROJ_ICON, onClick: makeProject, hidden: !projReady }] : [
       { label: t("recordPayment"), icon: I.money, onClick: () => setModal("payment"), hidden: !canPay },
       { label: t("sendReminder"), icon: I.bell, onClick: () => setModal("reminder"), hidden: !canPay },
     ]),
@@ -418,14 +458,16 @@ export default function DocDetail({ data, actor }: { data: DocData; actor: strin
         {!isQuote && bal !== Number(doc.total) && <p className="text-sm text-slate-500">{t("of", { amount: money(doc.total) })}</p>}
         <p className="mt-1 text-[15px] text-slate-700">{doc.customer_name}</p>
         <p className="text-[13px] text-slate-500">{fmtD(doc.doc_date)}{isQuote ? (doc.expiry_date ? ` · ${t("expires", { date: fmtD(doc.expiry_date) })}` : "") : doc.due_date ? ` · ${t("due", { date: fmtD(doc.due_date) })}` : ""}</p>
-        <div className={`mt-4 grid gap-2 ${isQuote ? "grid-cols-4" : "grid-cols-3"}`}>
+        <div className={`mt-4 grid gap-2 ${isQuote && !staged ? "grid-cols-4" : "grid-cols-3"}`}>
           <button type="button" onClick={() => setModal("email")} className="flex flex-col items-center gap-1 rounded-xl bg-[#f3fbf8] py-2.5 text-[12px] font-medium text-[#0f766e]"><Ico d={I.mail} className="h-5 w-5" />{t("send")}</button>
           <button type="button" onClick={() => setModal("share")} className="flex flex-col items-center gap-1 rounded-xl bg-[#f3fbf8] py-2.5 text-[12px] font-medium text-[#0f766e]"><Ico d={I.share} className="h-5 w-5" />{t("share")}</button>
-          {isQuote ? (
+          {staged ? (
+            <button type="button" onClick={makeProject} disabled={busy || !projReady} className="flex flex-col items-center gap-1 rounded-xl bg-[#f3fbf8] py-2.5 text-[12px] font-medium text-[#0f766e] disabled:opacity-40"><Ico d={PROJ_ICON} className="h-5 w-5" />{proj ? tq("openProject") : tq("projectShort")}</button>
+          ) : isQuote ? (
             <button type="button" onClick={convert} disabled={!canConvert || busy} className="flex flex-col items-center gap-1 rounded-xl bg-[#f3fbf8] py-2.5 text-[12px] font-medium text-[#0f766e] disabled:opacity-40"><Ico d={I.convert} className="h-5 w-5" />{t("invoiceBtn")}</button>
           ) : null}
           {/* Paso 10.5d: botón rápido de trabajo en el celular (crear o abrir el trabajo de esta cotización) */}
-          {isQuote && (
+          {isQuote && !staged && (
             <button type="button" onClick={toJob} disabled={busy || (!job && !jobReady)} title={job || jobReady ? undefined : t("acceptFirst")} className="flex flex-col items-center gap-1 rounded-xl bg-[#f3fbf8] py-2.5 text-[12px] font-medium text-[#0f766e] disabled:opacity-40"><Ico d={JOB_ICON} className="h-5 w-5" />{job ? t("jobOpenBtn") : t("jobBtn")}</button>
           )}
           {isQuote ? null : (
@@ -457,7 +499,9 @@ export default function DocDetail({ data, actor }: { data: DocData; actor: strin
         {!isQuote && <><ToolMenu icon={I.bell} label={t("reminders")} items={reminderItems} /><Divider /></>}
         <ToolMenu icon={I.pdf} label={t("pdfPrint")} items={pdfItems} />
         <Divider />
-        {isQuote ? (
+        {staged ? (
+          <span title={projReady ? undefined : t("acceptFirst")}><ToolButton icon={PROJ_ICON} label={projLabel} onClick={makeProject} disabled={busy || !projReady} /></span>
+        ) : isQuote ? (
           <>
             <ToolButton icon={I.convert} label={t("toInvoice")} onClick={convert} disabled={!canConvert || busy} />
             <Divider />
@@ -473,6 +517,13 @@ export default function DocDetail({ data, actor }: { data: DocData; actor: strin
       <div className="flex-1 p-3 sm:p-5">
         <div className="hidden lg:block">{nextStep}</div>
         {depositBox}
+        {staged && doc.status !== "accepted" && (
+          <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-[#cde8e0] bg-white px-4 py-3 text-[14px]">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] text-white" style={{ background: "linear-gradient(135deg,#2dd4bf,#0f766e)" }}><Ico d="M3 3v18h18M7 14h3v4H7zM12 10h3v8h-3zM17 6h3v12h-3z" className="h-[17px] w-[17px]" /></span>
+            <span className="min-w-0 flex-1 text-slate-600"><b className="text-[#0b1f3a]">{tq("projectBar")}</b> · {tq("stagesCountShort", { s: staged.stages.length, p: staged.payments.length })} · {proj ? tq("projectMade", { code: projCode(proj.number) }) : staged.auto_project ? tq("projectWillMake") : tq("noProject")}</span>
+            {projReady && <button type="button" onClick={makeProject} disabled={busy} className="rounded-lg bg-[#0f766e] px-3 py-1.5 text-sm font-semibold text-white hover:bg-[#0c5f59] disabled:opacity-60">{projLabel}</button>}
+          </div>
+        )}
         <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
           <div className="flex items-center justify-between gap-3 border-b border-slate-200 pr-4">
             <div role="tablist" className="flex gap-6 overflow-x-auto px-5 [scrollbar-width:none] sm:px-7 [&::-webkit-scrollbar]:hidden">
