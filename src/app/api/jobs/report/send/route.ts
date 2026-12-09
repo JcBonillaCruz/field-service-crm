@@ -1,3 +1,4 @@
+import { whiteRow } from "@/lib/white-label";
 import { NextResponse, type NextRequest } from "next/server";
 import { logoImg, logoSize } from "@/lib/email-logo";
 import { getSession } from "@/lib/session";
@@ -41,7 +42,7 @@ export async function POST(request: NextRequest) {
     supabase.from("jobs").select("number").eq("id", row.job_id).maybeSingle(),
     supabase.from("companies").select("name").eq("id", current.id).maybeSingle(),
     supabase.from("sales_prefs").select("logo_url, org_info, pdf_settings").eq("company_id", current.id).maybeSingle(),
-    supabase.from("company_plans").select("white_label").eq("company_id", current.id).maybeSingle(),
+    whiteRow(supabase, current.id),
   ]);
   const lang = isDocLang(b.lang) ? b.lang : (isDocLang(row.lang) ? row.lang : "en");
   const company = (co?.name as string | undefined) || "BrightPro";

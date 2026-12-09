@@ -1,3 +1,4 @@
+import { whiteRow } from "@/lib/white-label";
 import { admin } from "@/lib/push";
 import { addressText, brandOf } from "@/lib/jobs-notify";
 import { customerContact } from "@/lib/customer-notices";
@@ -25,7 +26,7 @@ export default async function VisitPage({ params, searchParams }: { params: { to
   const [brand, contact, { data: prefs }, { data: plan }] = await Promise.all([
     brandOf(db, v.company_id), customerContact(db, v.jobs),
     db.from("sales_prefs").select("org_info").eq("company_id", v.company_id).maybeSingle(),
-    db.from("company_plans").select("white_label").eq("company_id", v.company_id).maybeSingle(),
+    whiteRow(db, v.company_id),
   ]);
   const lang = contact.lang;
   // Paso 11.2: días y horas que puede escoger para cambiar la fecha (vacío = solo escribe una nota)

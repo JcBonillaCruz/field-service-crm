@@ -1,3 +1,4 @@
+import { whiteRow } from "@/lib/white-label";
 import { loadSurcharges, loadTaxRates } from "@/lib/tax";
 import { docLangOf } from "@/lib/doc-lang";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -15,7 +16,7 @@ export async function loadPrefs(supabase: SupabaseClient, companyId: string): Pr
   const uid = await currentUserId();
   const fixed = () => Promise.all([
     supabase.from("sales_prefs").select("*").eq("company_id", companyId).maybeSingle().then(must),
-    supabase.from("company_plans").select("white_label").eq("company_id", companyId).maybeSingle().then((r) => r.data),
+    whiteRow(supabase, companyId).then((r) => r.data),
   ]);
   const [[data, plan], live] = await Promise.all([
     (uid ? cached(["prefs", companyId, uid], [TAG.prefs(companyId)], 300, fixed) : fixed()).catch(() => [null, null] as const),

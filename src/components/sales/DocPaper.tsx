@@ -330,8 +330,11 @@ export default function DocPaper({ doc: docIn, lines: linesIn, prefs, companyNam
               <div className="border-t border-slate-400 pt-2 text-slate-500">{L.date}</div>
             </div>
           )}
-          {(s.footer_text || showPowered) && (
+          {(s.footer_text || showPowered || (prefs.white_label && s.footer_logo && prefs.logo_url)) && (
             <div className="mt-12 flex items-center gap-4 border-t border-slate-200 pt-3 font-sans text-[11px] text-slate-400">
+              {/* C.4f: con marca blanca la compañía puede poner su logo en el pie */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {prefs.white_label && s.footer_logo && prefs.logo_url && <img src={prefs.logo_url} alt="" className="h-6 max-w-[110px] object-contain" />}
               {s.footer_text && <span>{s.footer_text}</span>}
               {showPowered && <span className="flex items-center gap-1.5">{L.poweredBy} <b className="text-[13px] text-[#0b1f3a]">Bright<span className="text-[#e8713a]">Pro</span></b></span>}
             </div>

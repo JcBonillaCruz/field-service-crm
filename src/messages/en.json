@@ -4629,7 +4629,9 @@
       "2m": "Last 2 months",
       "3m": "Last 3 months",
       "year": "This year"
-    }
+    },
+    "columns": "Columns",
+    "columnsShow": "What to show in the list"
   },
   "custUi": {
     "moreActions": "More actions",
@@ -7809,7 +7811,21 @@
     "saving": "Saving...",
     "save": "Save",
     "choose": "Choose a PDF template",
-    "preview": "Preview"
+    "preview": "Preview",
+    "lAddress": "Address",
+    "lPhone": "Phone",
+    "lEmail": "Email",
+    "lWeb": "Website",
+    "wlTitle": "White label",
+    "wlOn": "· active with your plan",
+    "wlOff": "· available with a paid plan",
+    "wlOnText": "Because you pay for BrightPro, your documents can carry only your brand: your logo, your details and your footer.",
+    "wlHide": "Remove \"Powered by BrightPro\" (PDF, customer link, emails and reports)",
+    "wlLogo": "Show my logo in the footer",
+    "wlNeedLogo": "upload your logo above",
+    "wlOffText": "Any paid plan removes \"Powered by BrightPro\" and lets you put your own logo and footer on all your documents.",
+    "wlPlans": "See plans",
+    "previewHint": "This is how an invoice looks with your logo, details, color and footer. It updates as you change things."
   },
   "tplGallery": {
     "eSave": "It couldn't be saved. Did you run the SQL for Paso 3.31?",

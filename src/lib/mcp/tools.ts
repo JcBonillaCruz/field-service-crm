@@ -1,3 +1,4 @@
+import { whiteRow } from "@/lib/white-label";
 import { docEmailBody, docEmailSubject, docLangOf, docDate } from "@/lib/doc-lang";
 import { DEFAULT_PREFS, dueFromTerms, lineAmount, money, round2 } from "@/lib/sales";
 import { sendSalesDoc, okEmail } from "@/lib/sales-send";
@@ -583,7 +584,7 @@ export const TOOLS: Tool[] = [
       if (bad.length) throw new ToolError(`Not valid email(s): ${bad.join(", ")}`);
       const { data: cust } = d.customer_id ? await ctx.supabase.from("customers").select("language").eq("id", d.customer_id).maybeSingle() : { data: null };
       const lang = docLangOf((cust as { language?: string | null } | null)?.language);
-      const { data: plan } = await ctx.supabase.from("company_plans").select("white_label").eq("company_id", c.id).maybeSingle();
+      const { data: plan } = await whiteRow(ctx.supabase, c.id);
       const reminder = Boolean(a.reminder) && d.kind === "invoice";
       const x = d as unknown as InvRow;
       const v = { kind: d.kind, number: d.number, customer: d.customer_name, amount: money(d.kind === "invoice" ? balance(x) : d.total), due: docDate(x.due_date, lang),

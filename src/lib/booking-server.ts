@@ -1,3 +1,4 @@
+import { whiteRow } from "@/lib/white-label";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { brandOf, emailShell, pushToUsers, sendEmail, userEmails, type Brand } from "@/lib/jobs-notify";
 import { BookingForm, FORM_SELECT, Lead, LEAD_SELECT, completeFields, leadAddress, normHours } from "@/lib/booking";
@@ -20,7 +21,7 @@ export async function loadPublicForm(db: SupabaseClient, companySlug: string, fo
   const [brand, { data: prefs }, { data: plan }] = await Promise.all([
     brandOf(db, c.id as string),
     db.from("sales_prefs").select("org_info, pdf_settings").eq("company_id", c.id).maybeSingle(),
-    db.from("company_plans").select("white_label").eq("company_id", c.id).maybeSingle(),
+    whiteRow(db, c.id),
   ]);
   const org = (prefs?.org_info ?? {}) as { phone?: string };
   const pdf = (prefs?.pdf_settings ?? {}) as { accent?: string; color?: string };

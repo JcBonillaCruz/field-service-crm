@@ -4624,7 +4624,9 @@
       "2m": "Últimos 2 meses",
       "3m": "Últimos 3 meses",
       "year": "Este año"
-    }
+    },
+    "columns": "Columnas",
+    "columnsShow": "Qué ver en la lista"
   },
   "custUi": {
     "moreActions": "Más acciones",
@@ -7804,7 +7806,21 @@
     "saving": "Guardando...",
     "save": "Guardar",
     "choose": "Elegir una plantilla PDF",
-    "preview": "Vista previa"
+    "preview": "Vista previa",
+    "lAddress": "Dirección",
+    "lPhone": "Teléfono",
+    "lEmail": "Correo electrónico",
+    "lWeb": "Página web",
+    "wlTitle": "Marca blanca",
+    "wlOn": "· activa con tu plan",
+    "wlOff": "· disponible con un plan pagado",
+    "wlOnText": "Como pagas BrightPro, tus documentos pueden salir solo con tu marca: tu logo, tus datos y tu pie de página.",
+    "wlHide": "Quitar \"Powered by BrightPro\" (PDF, enlace del cliente, correos y reportes)",
+    "wlLogo": "Poner mi logo en el pie de página",
+    "wlNeedLogo": "sube tu logo arriba",
+    "wlOffText": "Con cualquier plan pagado quitas \"Powered by BrightPro\" y pones tu propio logo y pie de página en todos tus documentos.",
+    "wlPlans": "Ver planes",
+    "previewHint": "Así se ve una factura con tu logo, datos, color y pie de página. Se actualiza mientras cambias."
   },
   "tplGallery": {
     "eSave": "No se pudo guardar. ¿Corriste el SQL del Paso 3.31?",

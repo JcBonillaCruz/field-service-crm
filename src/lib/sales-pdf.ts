@@ -462,6 +462,12 @@ export async function buildSalesPdf(inputRaw: PdfInput): Promise<Uint8Array> {
     page = p;
     p.drawLine({ start: { x: M, y: MV + 18 }, end: { x: right, y: MV + 18 }, thickness: 0.5, color: LINE });
     let fx = M;
+    // C.4f: marca blanca — logo de la compañía en el pie
+    if (input.whiteLabel && s.footer_logo && logo) {
+      const lh = 12, lw = Math.min(70, (logo.width / logo.height) * lh);
+      p.drawImage(logo, { x: fx, y: MV + 2, width: lw, height: lw / (logo.width / logo.height) });
+      fx += lw + 10;
+    }
     if (s.footer_text) { text(s.footer_text.slice(0, 140), fx, MV + 5, { size: base - 1.5, color: MUTED }); fx += widthOf(s.footer_text.slice(0, 140), font, base - 1.5) + 14; }
     // Sin plan pagado siempre sale "Powered by BrightPro"; con marca blanca la compañía decide
     if (!input.whiteLabel || s.show_powered) {

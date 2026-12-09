@@ -25,7 +25,10 @@ import { useFmt } from "@/i18n/useFmt";
 import { Toast } from "@/components/sales/SalesBits";
 
 const dash = <span className="text-slate-300">—</span>;
-const COLS = "md:grid-cols-[2fr_1.6fr_2fr_1.3fr_1.4fr]";
+// C.4f: columnas que se ven en la lista (se escogen con el botón "Columnas"; se recuerda en esta computadora)
+const OPT_COLS = [["company", "1.6fr"], ["email", "2fr"], ["phone", "1.3fr"], ["location", "1.4fr"]] as const;
+type ColKey = (typeof OPT_COLS)[number][0];
+const gridOf = (vis: ColKey[]) => ({ gridTemplateColumns: ["2fr", ...OPT_COLS.filter(([k]) => vis.includes(k)).map(([, w]) => w)].join(" ") });
 
 export default function CustomersWorkspace({
   customers,
@@ -57,6 +60,9 @@ export default function CustomersWorkspace({
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { setSelMode(false); setSel(new Set()); } };
     window.addEventListener("keydown", onKey); return () => window.removeEventListener("keydown", onKey);
   }, [selMode]);
+  const [vis, setVis] = useState<ColKey[]>(["company", "email", "phone", "location"]);
+  useEffect(() => { try { const v = JSON.parse(localStorage.getItem("bp-cust-cols") || "null"); if (Array.isArray(v)) setVis(v.filter((k) => OPT_COLS.some(([c]) => c === k))); } catch { /* */ } }, []);
+  const toggleCol = (k: ColKey) => setVis((l) => { const n = l.includes(k) ? l.filter((x) => x !== k) : OPT_COLS.map(([c]) => c).filter((c) => c === k || l.includes(c)); try { localStorage.setItem("bp-cust-cols", JSON.stringify(n)); } catch { /* */ } return n; });
   const [bulkBusy, setBulkBusy] = useState<string | null>(null);
   const [bulkMsg, setBulkMsg] = useState("");
   useEffect(() => { if (bulkMsg) { const tm = setTimeout(() => setBulkMsg(""), 4200); return () => clearTimeout(tm); } }, [bulkMsg]);
@@ -274,15 +280,37 @@ export default function CustomersWorkspace({
               <div className="hidden overflow-hidden rounded-2xl border border-slate-200 bg-white md:block">
                 <div className="hidden items-center border-b border-slate-100 bg-slate-50/70 md:flex">
                   {selMode && <span className="flex w-12 shrink-0 justify-center pl-2"><SelBox on={allOn} some={!allOn && sel.size > 0} onClick={toggleAll} label={t("bulkSelectAllAria")} /></span>}
-                  <div className={`grid flex-1 gap-4 py-2.5 pr-5 text-[11px] font-semibold uppercase tracking-wide text-slate-500 ${selMode ? "" : "pl-5"} ${COLS}`}>
+                  <div className={`grid flex-1 gap-4 py-2.5 pr-5 text-[11px] font-semibold uppercase tracking-wide text-slate-500 ${selMode ? "" : "pl-5"}`} style={gridOf(vis)}>
                     {selMode
                       ? <button type="button" onClick={toggleAll} className="text-left font-bold uppercase text-[#0f766e] hover:underline">{t("bulkSelectAllLabel")}</button>
                       : <span>{t("cName")}</span>}
-                    <span>{t("cCompany")}</span><span>{t("cEmail")}</span><span>{t("cPhone")}</span><span>{t("cLocation")}</span>
+                    {vis.includes("company") && <span>{t("cCompany")}</span>}{vis.includes("email") && <span>{t("cEmail")}</span>}
+                    {vis.includes("phone") && <span>{t("cPhone")}</span>}{vis.includes("location") && <span>{t("cLocation")}</span>}
                   </div>
+                  {/* C.4f: qué columnas quieres ver */}
+                  <Menu>
+                    <MenuButton title={t("columns")} aria-label={t("columns")} className="mr-3 flex h-7 shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2 text-[11.5px] font-semibold text-slate-600 transition-colors hover:border-[#14a39a] hover:bg-[#e9f7f4] hover:text-[#0f766e] focus:outline-none data-[open]:border-[#0f766e] data-[open]:text-[#0f766e]">
+                      <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2" /><path d="M9.5 4.5v15M15 4.5v15" /></svg>
+                      {t("columns")}
+                    </MenuButton>
+                    <MenuItems anchor="bottom end" transition className="z-50 mt-1 w-56 rounded-xl border border-slate-200 bg-white py-1.5 shadow-[0_12px_40px_rgba(15,40,60,0.14)] transition duration-150 ease-out focus:outline-none data-[closed]:scale-95 data-[closed]:opacity-0">
+                      <p className="px-4 pb-1 pt-1 text-[11px] font-semibold uppercase tracking-wide text-slate-400">{t("columnsShow")}</p>
+                      <div className="flex items-center gap-2.5 px-4 py-2 text-sm text-slate-400"><span className="flex h-4 w-4 items-center justify-center rounded border border-slate-300 bg-slate-100 text-[10px]">✓</span>{t("cName")}</div>
+                      {OPT_COLS.map(([k]) => (
+                        <MenuItem key={k}>
+                          <button type="button" onClick={(e) => { e.preventDefault(); toggleCol(k); }} className="flex w-full items-center gap-2.5 px-4 py-2 text-left text-sm text-slate-700 data-[focus]:bg-[#e9f7f4]">
+                            <span className={`flex h-4 w-4 items-center justify-center rounded border transition-colors ${vis.includes(k) ? "border-[#0f766e] bg-[#0f766e] text-white" : "border-slate-300 bg-white"}`}>
+                              {vis.includes(k) && <svg viewBox="0 0 20 20" className="h-3 w-3" fill="currentColor"><path d="M16.7 5.3a1 1 0 0 1 0 1.4l-8 8a1 1 0 0 1-1.4 0l-4-4a1 1 0 1 1 1.4-1.4L8 12.6l7.3-7.3a1 1 0 0 1 1.4 0z" /></svg>}
+                            </span>
+                            {t(k === "company" ? "cCompany" : k === "email" ? "cEmail" : k === "phone" ? "cPhone" : "cLocation")}
+                          </button>
+                        </MenuItem>
+                      ))}
+                    </MenuItems>
+                  </Menu>
                 </div>
                 <ul className="divide-y divide-slate-100">
-                  {list.map((c, i) => <WideRow key={c.id} c={c} color={colors[i]} {...rowSel(c.id)} />)}
+                  {list.map((c, i) => <WideRow key={c.id} c={c} color={colors[i]} vis={vis} {...rowSel(c.id)} />)}
                 </ul>
               </div>
             </div>
@@ -457,7 +485,7 @@ function SelBox({ on, some = false, onClick, label }: { on: boolean; some?: bool
   );
 }
 
-function WideRow({ c, color, ...rs }: { c: ListRow; color?: string } & RowSel) {
+function WideRow({ c, color, vis, ...rs }: { c: ListRow; color?: string; vis: ColKey[] } & RowSel) {
   const press = useRowPress(rs);
   const { selMode = false, checked = false, onToggle } = rs;
   const primary = c.customer_addresses.find((a) => a.is_primary) ?? c.customer_addresses[0];
@@ -468,7 +496,8 @@ function WideRow({ c, color, ...rs }: { c: ListRow; color?: string } & RowSel) {
     <li className={`group relative flex items-center ${checked ? "bg-[#f3fbf8]" : ""}`}>
       {selMode && <span className="flex w-12 shrink-0 justify-center pl-2"><SelBox on={checked} onClick={() => onToggle?.()} label={c.display_name} /></span>}
       <Link prefetch={false} href={`/dashboard/customers/${c.id}`} {...press} draggable={false}
-        className={`grid flex-1 select-none gap-1 py-2 pr-5 transition-colors [-webkit-touch-callout:none] hover:bg-[#f0faf7] md:items-center md:gap-4 ${selMode ? "" : "pl-5"} ${COLS}`}>
+        style={gridOf(vis)}
+        className={`grid flex-1 select-none gap-1 py-3 pr-5 transition-colors [-webkit-touch-callout:none] hover:bg-[#f0faf7] md:items-center md:gap-4 ${selMode ? "" : "pl-5"}`}>
         <span className="flex min-w-0 items-center gap-2.5">
           <Avatar name={c.display_name} url={null} seed={c.id} size={30} color={color} />
           <span className="min-w-0 leading-tight">
@@ -477,13 +506,13 @@ function WideRow({ c, color, ...rs }: { c: ListRow; color?: string } & RowSel) {
             <Nickname text={c.nickname} />
           </span>
         </span>
-        <span className="truncate pl-12 text-sm text-slate-700 md:pl-0">{c.company_name || <span className="hidden md:inline">{dash}</span>}</span>
-        <span className="truncate pl-12 text-sm text-slate-600 md:pl-0">{c.email || <span className="hidden md:inline">{dash}</span>}</span>
-        <span className="pl-12 text-sm text-slate-600 md:pl-0">{c.phone || <span className="hidden md:inline">{dash}</span>}</span>
-        <span className="pl-12 text-sm text-slate-600 md:pl-0">
+        {vis.includes("company") && <span className="truncate pl-12 text-sm text-slate-700 md:pl-0">{c.company_name || <span className="hidden md:inline">{dash}</span>}</span>}
+        {vis.includes("email") && <span className="truncate pl-12 text-sm text-slate-600 md:pl-0">{c.email || <span className="hidden md:inline">{dash}</span>}</span>}
+        {vis.includes("phone") && <span className="pl-12 text-sm text-slate-600 md:pl-0">{c.phone || <span className="hidden md:inline">{dash}</span>}</span>}
+        {vis.includes("location") && <span className="pl-12 text-sm text-slate-600 md:pl-0">
           {primary ? cityLine({ city: primary.city, state: primary.state, zip: null, country: primary.country }) : <span className="hidden md:inline">{dash}</span>}
           {more > 0 && <span className="ml-1 text-xs text-slate-400">+{more}</span>}
-        </span>
+        </span>}
       </Link>
       <QuickEdit id={c.id} name={c.display_name} phone={c.phone} className="right-4" />
     </li>
