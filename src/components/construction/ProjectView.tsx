@@ -30,6 +30,9 @@ import type { PunchItem, SiteLog, SitePhoto } from "@/lib/construction-site";
 import { SitePhotoGrid, PHOTO_ICON } from "@/components/construction/SitePhotos";
 import PunchList from "@/components/construction/PunchList";
 import { LogRow } from "@/components/construction/SiteDiary";
+// Paso C.10: visitas (trabajos) ligadas a cada etapa
+import { LinkedJob, newJobHref, pendingChecks } from "@/lib/construction-jobs";
+import LinkedVisits, { CAL_ICON, visitWhen } from "@/components/construction/LinkedVisits";
 
 // =====================================================================
 // Paso C.2 · Proyecto (pantalla 2 del diseño aprobado 7 dic 2026)
@@ -88,11 +91,12 @@ export type ProjInvoice = { id: string; number: string; status: string; total: n
 type InfoDraft = { name: string; address_id: string; start_date: string; contract_amount: number; est_cost: number; reference: string; notes: string; shift: boolean };
 
 export type SiteData = { me: string; photos: SitePhoto[]; punch: PunchItem[]; logs: SiteLog[]; logCount: number };
-export default function ProjectView({ project, addresses, canCost, canDelete, estCost, invoices = [], actor = "", quote = null, changeOrders = [], costData = null, site = null }: {
+export default function ProjectView({ project, addresses, canCost, canDelete, estCost, invoices = [], actor = "", quote = null, changeOrders = [], costData = null, site = null, visits = null }: {
   project: Project; addresses: AddressOpt[]; canCost: boolean; canDelete: boolean; estCost: number | null; invoices?: ProjInvoice[]; actor?: string; changeOrders?: CoDocRow[];
   costData?: { budgets: Record<string, number>; subs: Sub[]; expenses: CostExp[]; spent: number; projected: number; vendors: Vendor[] } | null; // Paso C.7 (solo dueño/manager)
   quote?: { id: string; number: string } | null; // Paso C.4: cotización por etapas de donde salió el proyecto
   site?: SiteData | null; // Paso C.8 (null si falta el SQL de C.8)
+  visits?: LinkedJob[] | null; // Paso C.10 (null si falta el SQL de C.10)
 }) {
   const t = useTranslations("cproj");
   const tc = useTranslations("construction");
@@ -106,6 +110,11 @@ export default function ProjectView({ project, addresses, canCost, canDelete, es
   const [busy, setBusy] = useState(false);
   useEffect(() => { if (toast) { const tm = setTimeout(() => setToast(""), 3200); return () => clearTimeout(tm); } }, [toast]);
 
+  // Paso C.10: visitas ligadas y "¿la etapa quedó terminada?"
+  const tj = useTranslations("cjobs");
+  const [jobs, setJobs] = useState<LinkedJob[]>(visits ?? []);
+  useEffect(() => { setJobs(visits ?? []); }, [visits]);
+  const jobsBy = useMemo(() => { const m = new Map<string, LinkedJob[]>(); jobs.forEach((j) => { if (j.stage_id) m.set(j.stage_id, [...(m.get(j.stage_id) ?? []), j]); }); return m; }, [jobs]);
   const [stageDraft, setStageDraft] = useState<StageDraft | null>(null);
   const [payOpen, setPayOpen] = useState<string | null>(null);
   const [info, setInfo] = useState<InfoDraft | null>(null);
@@ -201,11 +210,29 @@ export default function ProjectView({ project, addresses, canCost, canDelete, es
       if (d.shift && delta !== 0 && i > idx && s.status !== "done") return { ...s, start: addDays(s.start, delta), end: addDays(s.end, delta) };
       return s;
     });
-    if (await persist({ stages }, t("stageSaved"))) setStageDraft(null);
+    if (await persist({ stages }, t("stageSaved"))) {
+      setStageDraft(null);
+      if (fixed.status === "done" && visits) createClient().rpc("construction_stage_ack", { p_project: p.id, p_stage: fixed.id }).then(() => null, () => null);
+    }
+  }
+  // La oficina responde "¿la etapa quedó terminada?" (sí = etapa terminada y su pago listo para cobrar)
+  async function answerCheck(stageId: string, done: boolean) {
+    const s = p.stages.find((x) => x.id === stageId);
+    if (done && s && s.status !== "done") { const ok = await persistDone(s); if (!ok) return; }
+    await createClient().rpc("construction_stage_ack", { p_project: p.id, p_stage: stageId });
+    setJobs((l) => l.map((j) => (j.stage_id === stageId && j.status === "completed" ? { ...j, stage_check_at: new Date().toISOString() } : j)));
+    if (!done) setToast(tj("checkLater"));
+  }
+  async function persistDone(s: ProjectStage) {
+    const stages = p.stages.map((x) => (x.id === s.id ? { ...x, status: "done" as const, progress: 100, done_at: x.done_at ?? today } : x));
+    return persist({ stages }, t("stageSaved"));
   }
   async function quickDone(s: ProjectStage) {
     const stages = p.stages.map((x) => (x.id === s.id ? { ...x, status: "done" as const, progress: 100, done_at: x.done_at ?? today } : x));
-    if (await persist({ stages }, t("stageSaved"))) setStageDraft(null);
+    if (await persist({ stages }, t("stageSaved"))) {
+      setStageDraft(null);
+      if (visits) createClient().rpc("construction_stage_ack", { p_project: p.id, p_stage: s.id }).then(() => null, () => null);
+    }
   }
 
   // ---------- datos del proyecto ----------
@@ -390,13 +417,38 @@ export default function ProjectView({ project, addresses, canCost, canDelete, es
       </div>
 
       {/* Etapas */}
-      <div className={`${card} px-4 py-4 sm:px-5`}>
+      <div id="stages" className={`${card} scroll-mt-4 px-4 py-4 sm:px-5`}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-[15px] font-bold text-[#0b1f3a]">{t("stages")}</h2>
           <span className="flex flex-wrap items-center gap-3.5 text-[12px] text-[#5b6b80]">
             {STAGE_STATUS.slice().reverse().map((s) => <span key={s} className="flex items-center gap-1.5"><StageIcon s={s} size={18} />{stLabel(s)}</span>)}
           </span>
         </div>
+        {/* Paso C.10: terminó una visita → la oficina confirma si la etapa quedó terminada */}
+        {(() => {
+          const pend = pendingChecks(jobs, new Set(p.stages.filter((x) => x.status === "done").map((x) => x.id)));
+          const stageIds = Array.from(new Set(pend.map((j) => j.stage_id as string)));
+          if (!stageIds.length) return null;
+          return (
+            <div className="mt-3 flex flex-col gap-2">
+              {stageIds.map((sid) => {
+                const i = p.stages.findIndex((x) => x.id === sid); const s = p.stages[i]; if (!s) return null;
+                const js = pend.filter((j) => j.stage_id === sid);
+                return (
+                  <div key={sid} className="flex flex-wrap items-center gap-3 rounded-xl border border-[#fde2c3] bg-[#fffaf3] px-3.5 py-2.5">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] bg-gradient-to-br from-[#ea580c]/20 to-[#ea580c]/5 text-[#c2410c]"><Icon d="M9 11l3 3 8-8M20 12v7a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h11" /></span>
+                    <span className="min-w-0 flex-1 text-[13px] text-[#0b1f3a]">
+                      <b className="block">{tj("checkQ", { n: i + 1, name: s.name })}</b>
+                      <span className="block text-[12px] text-[#5b6b80]">{tj("checkSub", { jobs: js.map((j) => `#${j.number}`).join(", "), who: Array.from(new Set(js.flatMap((j) => j.techs))).join(", ") || "—" })}</span>
+                    </span>
+                    <button type="button" className={btn} disabled={busy} onClick={() => answerCheck(sid, false)}>{tj("notYet")}</button>
+                    <button type="button" className={btnPri} disabled={busy} onClick={() => answerCheck(sid, true)}><Icon d="m5 12 5 5 9-10" />{tj("yesDone")}</button>
+                  </div>
+                );
+              })}
+            </div>
+          );
+        })()}
         <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
           {p.stages.map((s, i) => {
             const c = ST_COLOR[s.status]; const on = stageDraft?.id === s.id;
@@ -421,6 +473,11 @@ export default function ProjectView({ project, addresses, canCost, canDelete, es
                   <span className="text-[#5b6b80]">{tinyDay(s.start)} → {tinyDay(s.end)}</span>
                   {s.status === "stop" ? <span className="font-bold text-[#ea580c]">{t("st.stop")}</span> : late ? <span className="font-bold text-[#c2410c]">{t("pastDue")}</span> : s.status === "done" && s.done_at ? <span className="font-bold text-[#047857]">✓ {tinyDay(s.done_at)}</span> : null}
                 </div>
+                {(jobsBy.get(s.id)?.length ?? 0) > 0 && (() => {
+                  const vs = jobsBy.get(s.id)!; const nx = vs.find((j) => j.status !== "completed" && j.starts_at);
+                  return <div className="flex items-center gap-1.5 truncate text-[11.5px] font-semibold text-[#5b6b80]"><Icon d={CAL_ICON} className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">{nx ? tj("nextVisit", { d: visitWhen(nx.starts_at) }) : tj("nVisits", { n: vs.length })}</span></div>;
+                })()}
               </button>
             );
           })}
@@ -484,6 +541,16 @@ export default function ProjectView({ project, addresses, canCost, canDelete, es
                   </div>
                 );
               })()}
+              {/* Paso C.10: visitas agendadas de esta etapa */}
+              {visits && (
+                <div className="mt-4">
+                  <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                    <span className={lbl}>{tj("stageVisits")}</span>
+                    <Link prefetch={false} href={newJobHref({ project: p.id, stage: d.id })} className={btnPri}><Icon d={CAL_ICON} />{tj("schedule")}</Link>
+                  </div>
+                  <LinkedVisits jobs={jobsBy.get(d.id) ?? []} empty={tj("noVisits")} />
+                </div>
+              )}
               {/* Paso C.8: fotos de esta etapa */}
               {siteCtx && (
                 <div className="mt-4"><span className={`${lbl} mb-2 block`}>{ts("stagePhotos")}</span>

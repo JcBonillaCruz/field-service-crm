@@ -1,6 +1,7 @@
 "use client";
 
 import CrewAttendance from "@/components/jobs/crews/CrewAttendance";
+import JobLinkChip from "@/components/construction/JobLinkChip";
 import { ArrivalCard, FinalCard, RoomChecklist, useCleanReview } from "@/components/jobs/cleaning/CleanChecks";
 import ServiceReportStudio from "@/components/jobs/report/ServiceReportStudio";
 import { PlanTag } from "@/components/jobs/plans/PlanArt";
@@ -207,6 +208,7 @@ export default function JobDetail({ companyId, data, docs, photoUrls, isOwner, s
           <div className="order-last min-w-0 basis-full lg:order-none lg:basis-auto lg:flex-1">
             <p className="flex flex-wrap items-center gap-2 text-[13px] font-semibold text-slate-400">
               <span className="hidden lg:inline">{T("jobNum", { n: j.number })}</span>
+              <JobLinkChip jobId={j.id} />
               {plan && <Link prefetch={false} href={`/dashboard/jobs/plans/${plan.id}`} title={T("planTitle", { name: plan.name })} className="transition-transform hover:-translate-y-px"><PlanTag label={T("planLabel")} /></Link>}
               {data.type && <span className="rounded-full px-2 py-0.5 text-[11.5px]" style={{ background: `${data.type.color}18`, color: data.type.color }}>{data.type.name}</span>}
               {(j.priority === "urgent" || j.priority === "high") && <span className={`rounded-full px-2 py-0.5 text-[10.5px] font-bold uppercase ${j.priority === "urgent" ? "bg-[#ffe4e6] text-[#be123c]" : "bg-[#fff4e0] text-[#b45309]"}`}>{jt.priority(j.priority)}</span>}

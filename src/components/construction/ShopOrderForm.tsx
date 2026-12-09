@@ -25,6 +25,8 @@ import { SitePhotoStrip } from "@/components/construction/SitePhotos";
 import { StationGlyph } from "@/components/construction/ShopBoard";
 import { Icon, btn, btnPri, card, fld, lbl } from "@/components/construction/TemplatesWorkspace";
 import DesignSendPanel from "@/components/shop/DesignSendPanel";
+import { LinkedJob, newJobHref } from "@/lib/construction-jobs";
+import LinkedVisits, { CAL_ICON } from "@/components/construction/LinkedVisits";
 
 // =====================================================================
 // Paso C.9 · Orden de gabinetes (nueva / ver y editar) — pantalla completa, todo en la misma página.
@@ -89,11 +91,13 @@ const SecTitle = ({ n, title, sub, right }: { n: string; title: string; sub?: st
   </div>
 );
 
-export default function ShopOrderForm({ companyId, companyName, order, customers, projects, items, warehouses, materials: initMats, canCost, actor, me, today, initialCustomer }: {
+export default function ShopOrderForm({ visits = null, companyId, companyName, order, customers, projects, items, warehouses, materials: initMats, canCost, actor, me, today, initialCustomer }: {
+  visits?: LinkedJob[] | null; // Paso C.10: visitas agendadas (medición / instalación-entrega)
   companyId: string; companyName: string; order: CabinetOrder | null; customers: CustomerOption[]; projects: Opt[]; items: InvOption[]; warehouses: Opt[];
   materials: OrderMaterial[]; canCost: boolean; actor: string; me: string; today: string; initialCustomer: string;
 }) {
   const t = useTranslations("cshop");
+  const tj = useTranslations("cjobs");
   const router = useRouter();
   const [o, setO] = useState<CabinetOrder>(() => order ?? normalizeOrder({ customer_id: initialCustomer || null, fulfillment: "install", station: "measure" }));
   const [dirty, setDirty] = useState(false);
@@ -304,6 +308,18 @@ export default function ShopOrderForm({ companyId, companyName, order, customers
               ))}
             </div>
           )}
+        </div>
+      )}
+
+      {/* Paso C.10: visitas en la casa del cliente (se agendan en Trabajos) */}
+      {saved && visits && (
+        <div id="visits" className={`${card} mt-4 scroll-mt-4 p-4 sm:p-5`}>
+          <SecTitle n="•" title={tj("orderVisits")} sub={tj("orderVisitsSub")}
+            right={<div className="flex flex-wrap gap-2">
+              <Link prefetch={false} href={newJobHref({ cabinet: o.id, visit: "measure" })} className={btn}><Icon d={CAL_ICON} />{tj("scheduleMeasure")}</Link>
+              <Link prefetch={false} href={newJobHref({ cabinet: o.id, visit: "install" })} className={btnPri}><Icon d={CAL_ICON} />{o.fulfillment === "install" ? tj("scheduleInstall") : tj("scheduleDelivery")}</Link>
+            </div>} />
+          <div className="mt-2"><LinkedVisits jobs={visits} showKind empty={tj("noOrderVisits")} /></div>
         </div>
       )}
 

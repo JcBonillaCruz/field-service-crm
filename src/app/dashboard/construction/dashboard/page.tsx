@@ -5,7 +5,7 @@ import { PROJECT_COLS, normalizeProject } from "@/lib/construction-projects";
 import { normalizeCo } from "@/lib/change-orders";
 import NoAccess from "@/components/customers/NoAccess";
 import ConstructionDashboard from "@/components/construction/ConstructionDashboard";
-import type { DashShop, DashCo, DashInvoice, DashPayment, DashPunch, DashSub } from "@/lib/construction-dashboard";
+import type { DashCheck, DashShop, DashCo, DashInvoice, DashPayment, DashPunch, DashSub } from "@/lib/construction-dashboard";
 import { isCabinetShop } from "@/lib/cabinet-shop";
 import { SUB_COLS, effectiveCost, normalizeSub, r2 } from "@/lib/construction-costs";
 
@@ -20,7 +20,7 @@ export default async function ConstructionDashboardPage() {
   const canCost = ["owner", "manager"].includes(current.role);
 
   const cab = isCabinetShop(current.industry);
-  const [{ data: pr, error }, invs, cos, seen, costs, tpl, subsQ, expQ, punchQ, photoQ, diaryQ, shopQ] = await Promise.all([
+  const [{ data: pr, error }, invs, cos, seen, costs, tpl, subsQ, expQ, punchQ, photoQ, diaryQ, checkQ, shopQ] = await Promise.all([
     supabase.from("construction_projects").select(PROJECT_COLS).eq("company_id", current.id).in("status", ["active", "paused"]).order("created_at", { ascending: false }).limit(500),
     supabase.from("sales_docs").select("id, number, status, total, amount_paid, written_off, doc_date, due_date, construction_project_id, construction_payment_id")
       .eq("company_id", current.id).eq("kind", "invoice").not("construction_project_id", "is", null).neq("status", "void").limit(5000),
@@ -37,6 +37,9 @@ export default async function ConstructionDashboardPage() {
     supabase.from("construction_photos").select("punch_id").eq("company_id", current.id).not("punch_id", "is", null).limit(10000),
     supabase.from("construction_logs").select("project_id, log_date").eq("company_id", current.id).gte("log_date", new Date(Date.now() - 2 * 86400000).toISOString().slice(0, 10)).limit(3000),
     // Paso C.9: órdenes del taller sin terminar (atrasos y entregas de la semana)
+    // Paso C.10: visitas terminadas de etapas que la oficina no ha confirmado
+    supabase.from("jobs").select("id, number, construction_project_id, construction_stage_id").eq("company_id", current.id).eq("status", "completed")
+      .not("construction_project_id", "is", null).is("stage_check_at", null).is("cancelled_at", null).limit(500),
     cab ? supabase.from("cabinet_orders").select("id, number, title, promised_date, station, fulfillment, customer_id").eq("company_id", current.id).neq("station", "done").limit(2000) : Promise.resolve({ data: null, error: null }),
   ]);
   const photoN = new Map<string, number>();
@@ -93,6 +96,7 @@ export default async function ConstructionDashboardPage() {
       punch={punch} hasSite={!punchQ.error && !diaryQ.error}
       shop={cab && !shopQ.error ? shopRows.map((x): DashShop => ({ id: x.id, number: Number(x.number) || 0, title: x.title, customer_name: x.customer_id ? names.get(x.customer_id) ?? "" : "",
         promised_date: x.promised_date ? String(x.promised_date).slice(0, 10) : null, station: x.station, fulfillment: x.fulfillment })) : null}
+      checks={checkQ.error ? [] : ((checkQ.data ?? []) as Record<string, unknown>[]).map((x): DashCheck => ({ job_id: String(x.id), number: String(x.number ?? ""), project_id: String(x.construction_project_id), stage_id: String(x.construction_stage_id ?? "") }))}
       diaryLogs={diaryQ.error ? [] : ((diaryQ.data ?? []) as { project_id: string; log_date: string }[]).map((x) => `${x.project_id}|${String(x.log_date).slice(0, 10)}`)}
     />
   );

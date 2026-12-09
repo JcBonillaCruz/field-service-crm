@@ -8,6 +8,7 @@ import ProjectView from "@/components/construction/ProjectView";
 import type { AddressOpt } from "@/lib/construction-projects";
 import type { ProjInvoice } from "@/components/construction/ProjectView";
 import { LOG_COLS, PHOTO_COLS, PUNCH_COLS, normalizeLog, normalizePhoto, normalizePunch } from "@/lib/construction-site";
+import { loadLinkedJobs } from "@/lib/construction-jobs";
 import { COST_EXP_COLS, SUB_COLS, VENDOR_COLS, normalizeExp, normalizeSub, normalizeVendor, stageCosts } from "@/lib/construction-costs";
 
 export const dynamic = "force-dynamic";
@@ -22,7 +23,7 @@ export default async function ProjectPage({ params }: { params: { id: string } }
   if (!data) notFound();
   const p = normalizeProject(data as Record<string, unknown>);
   const canCost = ["owner", "manager"].includes(current.role);
-  const [cust, addrs, cost, invs, quote, cos, subs, exps, vens, photos, punch, logs] = await Promise.all([
+  const [cust, addrs, cost, invs, quote, cos, subs, exps, vens, photos, punch, logs, visits] = await Promise.all([
     p.customer_id ? supabase.from("customers").select("id, display_name").eq("id", p.customer_id).maybeSingle() : Promise.resolve({ data: null }),
     p.customer_id ? supabase.from("customer_addresses").select("id, label, street, unit, city, state, zip, is_primary").eq("customer_id", p.customer_id).order("is_primary", { ascending: false }).order("created_at") : Promise.resolve({ data: [] }),
     canCost ? supabase.from("construction_project_costs").select("*").eq("project_id", p.id).maybeSingle() : Promise.resolve({ data: null }),
@@ -42,6 +43,8 @@ export default async function ProjectPage({ params }: { params: { id: string } }
     supabase.from("construction_photos").select(PHOTO_COLS).eq("project_id", p.id).order("created_at", { ascending: false }).limit(3000),
     supabase.from("construction_punch").select(PUNCH_COLS).eq("project_id", p.id).order("created_at", { ascending: false }).limit(1000),
     supabase.from("construction_logs").select(LOG_COLS, { count: "exact" }).eq("project_id", p.id).order("log_date", { ascending: false }).limit(5),
+    // Paso C.10: visitas (trabajos) ligadas a las etapas
+    loadLinkedJobs(supabase, { project: p.id }),
   ]);
   // Si el SQL de C.8 no se ha corrido, las secciones no salen
   const site = photos.error || punch.error || logs.error ? null : {
@@ -67,7 +70,7 @@ export default async function ProjectPage({ params }: { params: { id: string } }
       addresses={(addrs.data ?? []) as AddressOpt[]} canCost={canCost} canDelete={canCost}
       estCost={canCost ? estCost : null} costData={costData}
       invoices={(invs.error ? [] : invs.data ?? []) as ProjInvoice[]} actor={user.fullName || user.email}
-      quote={(quote.data as { id: string; number: string } | null) ?? null} site={site}
+      quote={(quote.data as { id: string; number: string } | null) ?? null} site={site} visits={visits}
       changeOrders={(cos.error ? [] : (cos.data ?? []) as { id: string; number: string; status: string; total: number; change_order: unknown; created_at: string }[])
         .map((x) => ({ id: x.id, number: x.number, status: x.status, total: Number(x.total) || 0, title: normalizeCo(x.change_order)?.title ?? "", created_at: x.created_at }))} />
   );

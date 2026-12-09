@@ -13379,6 +13379,11 @@
         "t": "{code} late · {name}",
         "d": "Past the promised date by {n, plural, one {# day} other {# days}}",
         "fix": "Check which station it's in and tell the customer the new date"
+      },
+      "stagecheck": {
+        "t": "Stage {n} done? · {name}",
+        "d": "Visit #{job} for “{stage}” is finished",
+        "fix": "Open the project and confirm whether the stage is done"
       }
     },
     "pn": {
@@ -13931,5 +13936,50 @@
     "sentBy": "Design shared by {how}",
     "showPrice": "Show the price to the customer",
     "language": "Language"
+  },
+  "cjobs": {
+    "linkLabel": "Project or order",
+    "linkHint": "Link this job to a project stage or a shop order. It isn't invoiced on its own.",
+    "linkedHint": "Linked to this stage · billed with the progress invoice",
+    "linkedShopHint": "Linked to the shop order · billed with the order",
+    "unlink": "Remove",
+    "hasProject": "This customer has project {name}",
+    "goesIn": "currently on {stage}",
+    "hasOrder": "This customer has order {name}",
+    "stage": "Stage",
+    "stageN": "Stage {n} · {name}",
+    "doneShort": "done",
+    "link": "Link",
+    "kind": {
+      "measure": "Measure",
+      "install": "Install / delivery"
+    },
+    "stageVisits": "Visits for this stage",
+    "schedule": "Schedule visit",
+    "noVisits": "No visits scheduled for this stage yet.",
+    "nVisits": "{n, plural, one {# visit} other {# visits}}",
+    "nextVisit": "Next: {d}",
+    "checkQ": "The Stage {n} · {name} visit is finished. Is the stage done?",
+    "checkSub": "Job {jobs} · {who}. If yes, that stage's payment becomes ready to collect.",
+    "yesDone": "Yes, it's done",
+    "notYet": "Not yet",
+    "checkLater": "Got it. The stage stays in progress.",
+    "orderVisits": "Home visits",
+    "orderVisitsSub": "Measurement and install or delivery are scheduled in Jobs. When finished, the order moves forward on its own.",
+    "scheduleMeasure": "Schedule measure",
+    "scheduleInstall": "Schedule install",
+    "scheduleDelivery": "Schedule delivery",
+    "noOrderVisits": "No visits scheduled yet.",
+    "unscheduled": "No date",
+    "noTech": "Unassigned",
+    "js": {
+      "unscheduled": "Unscheduled",
+      "scheduled": "Scheduled",
+      "on_my_way": "On the way",
+      "in_progress": "Working",
+      "on_hold": "On hold",
+      "completed": "Done",
+      "cancelled": "Cancelled"
+    }
   }
 }

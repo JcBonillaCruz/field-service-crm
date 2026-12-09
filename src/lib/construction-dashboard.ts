@@ -22,7 +22,9 @@ export const HEALTH_STYLE: Record<HealthKey, { c: string; tone: "teal" | "orange
   ontime: { c: "#059669", tone: "teal" }, risk: { c: "#f59e0b", tone: "orange" }, verylate: { c: "#e11d48", tone: "red" }, stopped: { c: "#64748b", tone: "gray" },
 };
 
-export type AlertType = "verylate" | "late" | "stop" | "overdue" | "ready" | "cowait" | "codecl" | "sublate" | "complaint" | "shoplate";
+export type AlertType = "verylate" | "late" | "stop" | "overdue" | "ready" | "cowait" | "codecl" | "sublate" | "complaint" | "shoplate" | "stagecheck";
+// Paso C.10: visitas terminadas de una etapa que la oficina no ha confirmado
+export type DashCheck = { job_id: string; number: string; project_id: string; stage_id: string };
 // Paso C.9: órdenes del taller de gabinetes sin terminar (para atrasos y entregas de la semana)
 export type DashShop = { id: string; number: number; title: string; customer_name: string; promised_date: string | null; station: string; fulfillment: string };
 // Paso C.8: quejas / punch list abiertos y diario de hoy
@@ -39,7 +41,7 @@ const SUB_RANK: Record<SubStateKey, number> = { late: 0, ok: 1, wait: 2, done_la
 export const bal = (x: DashInvoice) => r2(Number(x.total) - Number(x.amount_paid) - Number(x.written_off || 0));
 const PROJ = "/dashboard/construction/projects";
 
-export function buildDashboard(projects: Project[], invoices: DashInvoice[], payments: DashPayment[], cos: DashCo[], costs: Map<string, number> | null, today: string, subsIn: DashSub[] = [], punchIn: DashPunch[] = [], diaryIn: string[] = [], shopIn: DashShop[] = []) {
+export function buildDashboard(projects: Project[], invoices: DashInvoice[], payments: DashPayment[], cos: DashCo[], costs: Map<string, number> | null, today: string, subsIn: DashSub[] = [], punchIn: DashPunch[] = [], diaryIn: string[] = [], shopIn: DashShop[] = [], checksIn: DashCheck[] = []) {
   const open = projects.filter((p) => p.status === "active" || p.status === "paused");
   const byId = new Map(projects.map((p) => [p.id, p]));
 
@@ -162,6 +164,16 @@ export function buildDashboard(projects: Project[], invoices: DashInvoice[], pay
   const punchRows = Array.from(punchBy.entries()).filter(([, v]) => v.done < v.total).map(([id, v]) => ({ project: byId.get(id)!, ...v }));
   const diarySet = new Set(diaryIn);
   const diary = rows.filter((r) => r.p.status === "active" && r.prog.started).map((r) => ({ p: r.p, stage: r.cur?.name ?? "", done: diarySet.has(r.p.id) }));
+  // Paso C.10: terminó la visita de una etapa → la oficina confirma si la etapa quedó terminada (una alerta por etapa)
+  const seenStage = new Set<string>();
+  checksIn.forEach((x) => {
+    const p = byId.get(x.project_id); if (!p) return;
+    const i = p.stages.findIndex((s) => s.id === x.stage_id); const st = p.stages[i];
+    if (!st || st.status === "done" || seenStage.has(`${p.id}:${st.id}`)) return;
+    seenStage.add(`${p.id}:${st.id}`);
+    alerts.push({ key: `stagecheck:${x.job_id}`, type: "stagecheck", href: `${PROJ}/${p.id}?from=dash#stages`, at: null, rank: 1,
+      p: { name: p.name, stage: st.name, n: i + 1, job: x.number }, project: p });
+  });
   // Paso C.9: orden de gabinetes que pasó su fecha prometida
   shopIn.filter((x) => x.station !== "done" && x.promised_date && x.promised_date < today).forEach((x) => {
     alerts.push({ key: `shoplate:${x.id}:${x.promised_date}`, type: "shoplate", href: `/dashboard/construction/shop/${x.id}`, at: x.promised_date, rank: 2,

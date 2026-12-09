@@ -13374,6 +13374,11 @@
         "t": "{code} atrasada · {name}",
         "d": "Pasó la fecha prometida hace {n, plural, one {# día} other {# días}}",
         "fix": "Revisa en qué estación va y avísale al cliente la nueva fecha"
+      },
+      "stagecheck": {
+        "t": "¿Etapa {n} terminada? · {name}",
+        "d": "Terminó la visita #{job} de «{stage}»",
+        "fix": "Abre el proyecto y confirma si la etapa quedó terminada"
       }
     },
     "pn": {
@@ -13926,5 +13931,50 @@
     "sentBy": "Diseño compartido por {how}",
     "showPrice": "Mostrar el precio al cliente",
     "language": "Idioma"
+  },
+  "cjobs": {
+    "linkLabel": "Proyecto u orden",
+    "linkHint": "Liga este trabajo a la etapa de un proyecto o a una orden del taller. No se factura aparte.",
+    "linkedHint": "Ligado a esta etapa · se cobra con la factura de avance",
+    "linkedShopHint": "Ligado a la orden del taller · se cobra con la orden",
+    "unlink": "Quitar",
+    "hasProject": "Este cliente tiene el proyecto {name}",
+    "goesIn": "va en la {stage}",
+    "hasOrder": "Este cliente tiene la orden {name}",
+    "stage": "Etapa",
+    "stageN": "Etapa {n} · {name}",
+    "doneShort": "terminada",
+    "link": "Ligar",
+    "kind": {
+      "measure": "Medición",
+      "install": "Instalación / entrega"
+    },
+    "stageVisits": "Visitas de esta etapa",
+    "schedule": "Agendar visita",
+    "noVisits": "Todavía no hay visitas agendadas para esta etapa.",
+    "nVisits": "{n, plural, one {# visita} other {# visitas}}",
+    "nextVisit": "Próxima: {d}",
+    "checkQ": "Terminó la visita de la Etapa {n} · {name}. ¿La etapa quedó terminada?",
+    "checkSub": "Trabajo {jobs} · {who}. Si dices que sí, el pago de esa etapa queda listo para cobrar.",
+    "yesDone": "Sí, terminada",
+    "notYet": "Todavía no",
+    "checkLater": "Listo. La etapa sigue en curso.",
+    "orderVisits": "Visitas a la casa",
+    "orderVisitsSub": "La medición y la instalación o entrega se agendan en Trabajos. Al terminar, la orden avanza sola.",
+    "scheduleMeasure": "Agendar medición",
+    "scheduleInstall": "Agendar instalación",
+    "scheduleDelivery": "Agendar entrega",
+    "noOrderVisits": "Todavía no hay visitas agendadas.",
+    "unscheduled": "Sin fecha",
+    "noTech": "Sin asignar",
+    "js": {
+      "unscheduled": "Sin agendar",
+      "scheduled": "Agendado",
+      "on_my_way": "En camino",
+      "in_progress": "Trabajando",
+      "on_hold": "En espera",
+      "completed": "Terminado",
+      "cancelled": "Cancelado"
+    }
   }
 }

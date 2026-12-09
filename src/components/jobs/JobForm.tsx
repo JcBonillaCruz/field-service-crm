@@ -26,6 +26,8 @@ import { TemplateButton, TemplatePickerModal, useTemplates } from "@/components/
 import { WorkTemplate, tplTotal } from "@/lib/templates";
 import JobCleaningPrice, { CalcState, PriceResult, serviceForType, useCleaningPrices } from "@/components/jobs/JobCleaningPrice";
 import { PriceModal, PriceSummary } from "@/components/jobs/PriceModal";
+import { useCompanyModule } from "@/components/module-ctx";
+import JobConstructionLink, { type JobLink } from "@/components/construction/JobConstructionLink";
 type Addr = { id: string; label: string | null; street: string | null; unit: string | null; city: string | null; state: string | null; zip: string | null; is_primary: boolean };
 type CheckRow = { id?: string; label: string; required: boolean; done?: boolean };
 export type JobFormInitial = {
@@ -47,12 +49,13 @@ export type JobFormModal = {
 
 export default function JobForm({ companyId, settings, types, tags, team, templates, customers: initialCustomers, initial, defaults, modal }: {
   companyId: string; settings: JobSettings; types: JobType[]; tags: JobTag[]; team: TeamMember[]; templates: ChecklistTemplate[]; customers: PayerOption[];
-  initial?: JobFormInitial; defaults?: { start?: string; end?: string; tech?: string; unscheduled?: boolean; customer?: string; lead?: string; title?: string; description?: string; site?: string }; modal?: JobFormModal;
+  initial?: JobFormInitial; defaults?: { start?: string; end?: string; tech?: string; unscheduled?: boolean; customer?: string; lead?: string; title?: string; description?: string; site?: string; link?: JobLink | null }; modal?: JobFormModal;
 }) {
   const t = useTranslations("jobForm");
   const tc = useTranslations("common");
   const jt = useJobsTx();
   const tl = useTranslations("leads");
+  const tcj = useTranslations("cjobs");
   const jobError = useJobError();
   const { arrival: arrivalLabel, businessHours: businessHoursLabel } = jt;
   const PRIORITIES = jt.priorities;
@@ -70,6 +73,11 @@ export default function JobForm({ companyId, settings, types, tags, team, templa
   const [description, setDescription] = useState(initial?.description ?? defaults?.description ?? "");
   // Paso 9.3: trabajo creado desde un lead (reserva en línea) → al guardar el lead queda "Convertido"
   const fromLead = !initial && defaults?.lead ? defaults.lead : null;
+  // Paso C.10: trabajo ligado a un proyecto + etapa o a una orden del taller (solo construcción)
+  const isCons = useCompanyModule() === "construction";
+  const [link, setLink] = useState<JobLink | null>(!initial ? defaults?.link ?? null : null);
+  const firstCustomer = useRef(true);
+  useEffect(() => { if (firstCustomer.current) { firstCustomer.current = false; return; } setLink(null); }, [customerId]); // otro cliente → se quita el enlace
   const [leadNotify, setLeadNotify] = useState(true);
   const [priority, setPriority] = useState<Priority>(initial?.priority ?? "normal");
   const [tagIds, setTagIds] = useState<string[]>(initial?.tag_ids ?? []);
@@ -267,12 +275,24 @@ export default function JobForm({ companyId, settings, types, tags, team, templa
         },
       });
       if (err || !data) { setSaving(false); return setError(jobError(err)); }
+      // Paso C.10: ligar el trabajo a la etapa del proyecto o a la orden del taller
+      if (link) {
+        await sb.from("jobs").update(link.kind === "project"
+          ? { construction_project_id: link.project_id, construction_stage_id: link.stage_id }
+          : { cabinet_order_id: link.order_id, cabinet_visit: link.visit }).eq("id", data).then(() => null, () => null);
+      }
       // Paso 7.3c: el código promocional cuenta 1 en cuanto se pone en el trabajo
       if (calcPrice?.coupon) await sb.rpc("coupon_apply", { p_company: companyId, p_code: calcPrice.coupon.code, p_kind: "job", p_ref: data, p_amount: calcPrice.coupon.off }).then(() => null, () => null);
       if (crewId) await sb.rpc("visit_set_crew", { p_job: data, p_visit: null, p_crew: crewId }).then(() => null, () => null);
       if (techIds.length) await notify({ jobId: data, assignAll: true });
       if (fromLead) await fetch("/api/leads/converted", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lead: fromLead, job: data, notify: leadNotify && scheduleNow }) }).catch(() => null);
       if (modal) { setSaving(false); modal.onSaved(date, scheduleNow); return; }
+      // Vino de la etapa / la orden: regresa ahí (se ve la visita ya agendada)
+      if (defaults?.link && link) {
+        router.push(link.kind === "project" ? `/dashboard/construction/projects/${link.project_id}#stages` : `/dashboard/construction/shop/${link.order_id}#visits`);
+        router.refresh();
+        return;
+      }
       router.push(scheduleNow ? `/dashboard/jobs/schedule?view=day&date=${date}` : "/dashboard/jobs/schedule");
       router.refresh();
       return;
@@ -393,6 +413,11 @@ export default function JobForm({ companyId, settings, types, tags, team, templa
               onPick={(c) => setCustomerId(c?.id ?? null)} onType={setTyped}
               onCreated={(c) => { setCustomers((l) => [c, ...l]); setCustomerId(c.id); }} hint={t("pickerHint")} />
           </FormRow>
+          {isCons && !editing && customerId && (
+            <FormRow label={tcj("linkLabel")} hint={tcj("linkHint")} alignTop width="max-w-[560px]">
+              <JobConstructionLink customerId={customerId} value={link} onChange={setLink} onSuggestTitle={(x) => setTitle((cur) => cur.trim() ? cur : x)} />
+            </FormRow>
+          )}
 
           {customerId && (
             <FormRow label={t("site")} hint={t("siteHint")} alignTop width="max-w-[560px]">

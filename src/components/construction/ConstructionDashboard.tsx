@@ -8,7 +8,7 @@ import { createClient } from "@/lib/supabase/client";
 import { money } from "@/lib/finance-period";
 import { Project, projectCode, shortDay, tinyDay, todayStr, diffDays } from "@/lib/construction-projects";
 import {
-  DashAlert, DashCo, DashInvoice, DashShop, DashPayment, DashPunch, DashSub, HEALTH_STYLE, HealthKey, bal, buildDashboard,
+  DashAlert, DashCheck, DashCo, DashInvoice, DashShop, DashPayment, DashPunch, DashSub, HEALTH_STYLE, HealthKey, bal, buildDashboard,
 } from "@/lib/construction-dashboard";
 import { invoiceArgs } from "@/lib/progress-invoice";
 import { SUB_TONE, r2 as round2 } from "@/lib/construction-costs";
@@ -41,8 +41,9 @@ const ALERT_STYLE: Record<DashAlert["type"], { c: string; bg: string; d: string 
   sublate: { c: "#c2410c", bg: "#fff7ed", d: "M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.5-2.5z" },
   complaint: { c: "#be123c", bg: "#fff1f2", d: "M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12zM12 8v4M12 15.5h.01" },
   shoplate: { c: "#c2410c", bg: "#fff7ed", d: "M4 7h16v13H4zM4 12h16M10 7v13M8 3h8v4H8z" },
+  stagecheck: { c: "#c2410c", bg: "#fff7ed", d: "M9 11l3 3 8-8M20 12v7a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h11" },
 };
-const DOT: Record<DashAlert["type"], string> = { complaint: "#e11d48", overdue: "#e11d48", verylate: "#e11d48", late: "#ea580c", stop: "#64748b", ready: "#059669", cowait: "#ea580c", codecl: "#e11d48", sublate: "#ea580c", shoplate: "#ea580c" };
+const DOT: Record<DashAlert["type"], string> = { complaint: "#e11d48", overdue: "#e11d48", verylate: "#e11d48", late: "#ea580c", stop: "#64748b", ready: "#059669", cowait: "#ea580c", codecl: "#e11d48", sublate: "#ea580c", shoplate: "#ea580c", stagecheck: "#ea580c" };
 
 function KIcon({ bg, fg, children }: { bg: string; fg: string; children: React.ReactNode }) {
   return (
@@ -63,11 +64,12 @@ function Ring({ pct, color, size = 56 }: { pct: number; color: string; size?: nu
   );
 }
 
-export default function ConstructionDashboard({ companyId, companyName, actor, canCost, needsSql, hasTemplates, projects, invoices, payments, changeOrders, seen, costs, subs = [], punch = [], diaryLogs = [], hasSite = false, shop = null }: {
+export default function ConstructionDashboard({ companyId, companyName, actor, canCost, needsSql, hasTemplates, projects, invoices, payments, changeOrders, seen, costs, subs = [], punch = [], diaryLogs = [], hasSite = false, shop = null, checks = [] }: {
   companyId: string; companyName: string; actor: string; canCost: boolean; needsSql: boolean; hasTemplates: boolean;
   projects: Project[]; invoices: DashInvoice[]; payments: DashPayment[]; changeOrders: DashCo[]; seen: string[]; costs: [string, number][] | null; subs?: DashSub[];
   punch?: DashPunch[]; diaryLogs?: string[]; hasSite?: boolean; // Paso C.8
   shop?: DashShop[] | null; // Paso C.9: órdenes del taller (solo fábricas de gabinetes)
+  checks?: DashCheck[]; // Paso C.10: visitas terminadas por confirmar
 }) {
   const t = useTranslations("cdash");
   const tcc = useTranslations("ccost");
@@ -77,8 +79,8 @@ export default function ConstructionDashboard({ companyId, companyName, actor, c
   useEffect(() => { setToday(todayStr()); }, []);
   const ts = useTranslations("csite");
   const d = useMemo(() => buildDashboard(projects, invoices, payments, changeOrders, costs ? new Map(costs) : null, today, subs, punch,
-    diaryLogs.filter((k) => k.endsWith(`|${today}`)).map((k) => k.split("|")[0]), shop ?? []),
-    [projects, invoices, payments, changeOrders, costs, today, subs, punch, diaryLogs, shop]);
+    diaryLogs.filter((k) => k.endsWith(`|${today}`)).map((k) => k.split("|")[0]), shop ?? [], checks),
+    [projects, invoices, payments, changeOrders, costs, today, subs, punch, diaryLogs, shop, checks]);
 
   const [seenSet, setSeenSet] = useState<Set<string>>(() => new Set(seen));
   const fresh = d.alerts.filter((a) => !seenSet.has(a.key));
