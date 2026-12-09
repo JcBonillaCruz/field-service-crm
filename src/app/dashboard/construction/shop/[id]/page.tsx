@@ -28,7 +28,7 @@ export default async function ShopOrderPage({ params, searchParams }: { params: 
   const customers = (custQ.data ?? []) as CustomerOption[];
   const order = orderQ.data ? normalizeOrder(orderQ.data as Record<string, unknown>, customers.find((c) => c.id === (orderQ.data as { customer_id: string | null }).customer_id)?.display_name ?? "") : null;
   return (
-    <ShopOrderForm key={order?.id ?? "new"} companyId={current.id} order={order} customers={customers}
+    <ShopOrderForm key={order?.id ?? "new"} companyId={current.id} companyName={current.name} order={order} customers={customers}
       projects={((projQ.data ?? []) as { id: string; name: string; number: number }[]).map((p) => ({ id: p.id, name: p.name }))}
       items={((itemsQ.data ?? []) as Record<string, unknown>[]).map((x) => ({ id: String(x.id), name: String(x.name ?? ""), sku: x.sku ? String(x.sku) : null, unit: x.unit ? String(x.unit) : null, cost_price: Number(x.cost_price) || 0 } as InvOption))}
       warehouses={((whQ.data ?? []) as { id: string; name: string }[]).map((w) => ({ id: w.id, name: w.name }))}

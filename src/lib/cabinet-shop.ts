@@ -22,17 +22,22 @@ export const CUT_INDEX = 2; // desde "cutting" hace falta el diseño aprobado
 export const STATION_COLOR: Record<Station, string> = {
   measure: "#64748b", design: "#7c3aed", cutting: "#c2410c", assembly: "#b45309", finish: "#0e7490", ready: "#0f766e", handoff: "#2563eb", done: "#059669",
 };
-// Ícono de línea por estación (24 px)
-export const STATION_ICON: Record<Station, string> = {
-  measure: "M3 17 17 3l4 4L7 21zM7 13l2 2M10 10l2 2M13 7l2 2",
-  design: "M4 20h4L19 9l-4-4L4 16zM13 7l4 4M4 4h6M4 8h3",
-  cutting: "M6 6a3 3 0 1 0 0 .01M6 18a3 3 0 1 0 0 .01M8.5 7.5 20 18M8.5 16.5 20 6",
-  assembly: "M4 7h16v13H4zM4 12h16M10 7v13M8 3h8v4H8z",
-  finish: "M7 3h10v6H7zM12 9v4M9 13h6l-1 8h-4z",
-  ready: "m5 12 5 5 9-10",
-  handoff: "M3 7h11v9H3zM14 10h4l3 3v3h-7zM7 19a2 2 0 1 0 0-.01M17 19a2 2 0 1 0 0-.01",
-  done: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM8 12l3 3 5-6",
+// Paso C.9b: íconos de estación de dos tonos (relleno suave + línea), mismos trazos en todas partes
+//   Medidas = cinta métrica · Diseño = plano · Corte = disco de sierra · Ensamble = gabinete de 2 puertas
+//   Acabado = rodillo · Listo = caja empacada · Instalación/entrega = camión · Terminada = palomita
+export const STATION_ART: Record<Station, { fill: string; line: string }> = {
+  measure: { fill: "M3.5 10a5.5 5.5 0 1 0 11 0 5.5 5.5 0 1 0-11 0z",
+    line: "M9 15.5a5.5 5.5 0 1 1 5.5-5.5v2.5h6.5v3zM9 8.5v3M7.5 10h3M17.5 12.5v1.6" },
+  design: { fill: "M4 4h16v16H4z", line: "M4 4h16v16H4zM4 10h6V4M14 20v-6h6M10 14h4M17 7.5h.01" },
+  cutting: { fill: "M12 18a6 6 0 1 0 0-12 6 6 0 0 0 0 12z",
+    line: "M12 3l1.8 2.4 2.9-.8.5 3 2.8 1.2-1.4 2.6 1.4 2.6-2.8 1.2-.5 3-2.9-.8L12 21l-1.8-2.4-2.9.8-.5-3-2.8-1.2L5.4 12 4 9.4l2.8-1.2.5-3 2.9.8zM12 14.3a2.3 2.3 0 1 0 0-4.6 2.3 2.3 0 0 0 0 4.6z" },
+  assembly: { fill: "M4 4.5h16v15H4z", line: "M4 4.5h16v15H4zM12 4.5v15M9.5 10.5v3M14.5 10.5v3M5.5 19.5v1.5M18.5 19.5v1.5" },
+  finish: { fill: "M3.5 4h13v5h-13z", line: "M3.5 4h13v5h-13zM16.5 6.5h3V12H11v3M10 15h2v6h-2z" },
+  ready: { fill: "M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5z", line: "M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5zM3.5 7.5 12 12l8.5-4.5M12 12v9M7.8 5.3l8.4 4.5" },
+  handoff: { fill: "M2.5 6h11v10h-11z", line: "M2.5 6h11v10h-11zM13.5 9.5H18l3 3.5V16h-7.5M7 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM17 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z" },
+  done: { fill: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z", line: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8 12.3l2.8 2.8 5.4-5.5" },
 };
+export const STATION_ICON: Record<Station, string> = Object.fromEntries(STATIONS.map((x) => [x, STATION_ART[x].line])) as Record<Station, string>;
 export const DESIGN_COLOR: Record<DesignStatus, "gray" | "orange" | "red" | "green"> = { pending: "gray", sent: "orange", changes: "red", approved: "green" };
 
 export type Measure = { id: string; area: string; width: string; height: string; depth: string; note: string };
@@ -47,8 +52,11 @@ export type CabinetOrder = {
   measurements: Measure[]; specs: Specs; design_status: DesignStatus; design_notes: string;
   approved_name: string; approved_at: string | null; approved_sig: string;
   price: number; notes: string; station_log: StationLog[]; done_on: string | null; created_at: string; updated_at: string;
+  // Paso C.9b: diseño enviado al cliente por enlace
+  share_token: string; design_show_price: boolean; design_sent_at: string | null; design_sent_to: string; design_sent_via: string;
+  design_viewed_at: string | null; design_signed_via: "in_person" | "link" | null; design_change_note: string; design_change_at: string | null;
 };
-export const ORDER_COLS = "id, number, title, customer_id, project_id, address, po_number, fulfillment, station, rush, promised_date, measure_date, measured_by, measurements, specs, design_status, design_notes, approved_name, approved_at, approved_sig, price, notes, station_log, done_on, created_at, updated_at";
+export const ORDER_COLS = "id, number, title, customer_id, project_id, address, po_number, fulfillment, station, rush, promised_date, measure_date, measured_by, measurements, specs, design_status, design_notes, approved_name, approved_at, approved_sig, price, notes, station_log, done_on, created_at, updated_at, share_token, design_show_price, design_sent_at, design_sent_to, design_sent_via, design_viewed_at, design_signed_via, design_change_note, design_change_at";
 // Para listas (sin firma ni medidas)
 export const ORDER_LIST_COLS = "id, number, title, customer_id, project_id, address, po_number, fulfillment, station, rush, promised_date, design_status, price, station_log, done_on, created_at, updated_at";
 
@@ -76,6 +84,10 @@ export function normalizeOrder(r: Record<string, unknown>, customerName = ""): C
     station_log: (Array.isArray(r.station_log) ? r.station_log as Record<string, unknown>[] : []).map((x) => ({
       s: pick(x.s, STATIONS, "measure"), from: x.from ? pick(x.from, STATIONS, "measure") : undefined, at: str(x.at), by: str(x.by) })),
     done_on: day(r.done_on), created_at: str(r.created_at), updated_at: str(r.updated_at),
+    share_token: str(r.share_token), design_show_price: r.design_show_price !== false, design_sent_at: r.design_sent_at ? str(r.design_sent_at) : null,
+    design_sent_to: str(r.design_sent_to), design_sent_via: str(r.design_sent_via), design_viewed_at: r.design_viewed_at ? str(r.design_viewed_at) : null,
+    design_signed_via: r.design_signed_via === "link" ? "link" : r.design_signed_via === "in_person" ? "in_person" : null,
+    design_change_note: str(r.design_change_note), design_change_at: r.design_change_at ? str(r.design_change_at) : null,
   };
 }
 export const orderCode = (n: number) => `CAB-${String(n).padStart(4, "0")}`;
@@ -105,3 +117,20 @@ export const normalizeMaterial = (r: Record<string, unknown>): OrderMaterial => 
 });
 export const r2 = (n: number) => Math.round(n * 100) / 100;
 export const materialCost = (m: OrderMaterial[]) => r2(m.reduce((a, x) => a + x.qty * x.unit_cost, 0));
+
+// Paso C.9b · Enlace público del diseño (/design/<token>)
+export const designUrl = (token: string) => `${typeof window !== "undefined" ? window.location.origin : ""}/design/${token}`;
+export function designTextMessage(lang: "en" | "es", v: { customer: string; company: string; code: string; url: string }) {
+  const first = v.customer.split(/\s+/)[0] || v.customer;
+  return lang === "es"
+    ? `Hola ${first}, le compartimos el diseño de sus gabinetes (${v.code}) de ${v.company}. Revíselo y fírmelo aquí: ${v.url}`
+    : `Hi ${first}, here is the design for your cabinets (${v.code}) from ${v.company}. Please review and sign it here: ${v.url}`;
+}
+export function designEmailText(lang: "en" | "es", v: { customer: string; company: string; code: string; title: string }) {
+  const first = v.customer.split(/\s+/)[0] || v.customer;
+  return lang === "es"
+    ? { subject: `Diseño de sus gabinetes ${v.code} - ${v.company}`,
+        body: `Hola ${first},\n\nLe compartimos el diseño de sus gabinetes (${v.title}) con las medidas, el material, el acabado y los planos.\n\nRevíselo con calma. Si todo está bien, fírmelo desde el enlace; si quiere algún cambio, escríbanos ahí mismo.\n\n{link}\n\nGracias,\n${v.company}` }
+    : { subject: `Your cabinet design ${v.code} - ${v.company}`,
+        body: `Hi ${first},\n\nHere is the design for your cabinets (${v.title}) with the measurements, material, finish and plans.\n\nPlease review it. If everything looks good, sign it from the link; if you'd like any changes, let us know right there.\n\n{link}\n\nThank you,\n${v.company}` };
+}

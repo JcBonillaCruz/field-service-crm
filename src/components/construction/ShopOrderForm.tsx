@@ -24,6 +24,7 @@ import { Toast } from "@/components/sales/SalesBits";
 import { SitePhotoStrip } from "@/components/construction/SitePhotos";
 import { StationGlyph } from "@/components/construction/ShopBoard";
 import { Icon, btn, btnPri, card, fld, lbl } from "@/components/construction/TemplatesWorkspace";
+import DesignSendPanel from "@/components/shop/DesignSendPanel";
 
 // =====================================================================
 // Paso C.9 · Orden de gabinetes (nueva / ver y editar) — pantalla completa, todo en la misma página.
@@ -88,8 +89,8 @@ const SecTitle = ({ n, title, sub, right }: { n: string; title: string; sub?: st
   </div>
 );
 
-export default function ShopOrderForm({ companyId, order, customers, projects, items, warehouses, materials: initMats, canCost, actor, me, today, initialCustomer }: {
-  companyId: string; order: CabinetOrder | null; customers: CustomerOption[]; projects: Opt[]; items: InvOption[]; warehouses: Opt[];
+export default function ShopOrderForm({ companyId, companyName, order, customers, projects, items, warehouses, materials: initMats, canCost, actor, me, today, initialCustomer }: {
+  companyId: string; companyName: string; order: CabinetOrder | null; customers: CustomerOption[]; projects: Opt[]; items: InvOption[]; warehouses: Opt[];
   materials: OrderMaterial[]; canCost: boolean; actor: string; me: string; today: string; initialCustomer: string;
 }) {
   const t = useTranslations("cshop");
@@ -105,6 +106,8 @@ export default function ShopOrderForm({ companyId, order, customers, projects, i
   const [signName, setSignName] = useState("");
   const [sig, setSig] = useState<string | null>(null);
   const [signing, setSigning] = useState(false);
+  const [inPerson, setInPerson] = useState(false);
+  const [sendOpen, setSendOpen] = useState(false);
   useEffect(() => { if (toast) { const tm = setTimeout(() => setToast(""), 3000); return () => clearTimeout(tm); } }, [toast]);
   const saved = Boolean(order);
   const set = (x: Partial<CabinetOrder>) => { setO((v) => ({ ...v, ...x })); setDirty(true); };
@@ -170,6 +173,17 @@ export default function ShopOrderForm({ companyId, order, customers, projects, i
     setToast(t("movedTo", { code: orderCode(o.number), s: stationLabel(s) }));
     router.refresh();
   }
+  const when = (iso: string) => new Date(iso).toLocaleString(undefined, { month: "numeric", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
+  async function reload() {
+    const { data } = await createClient().from("cabinet_orders").select(ORDER_COLS).eq("id", o.id).single();
+    if (data) setO(normalizeOrder(data as Record<string, unknown>, cust?.display_name ?? ""));
+  }
+  // El cliente firmó o pidió cambios desde el enlace: la pantalla se pone al día sola
+  useEffect(() => {
+    if (!saved || o.design_status === "approved" || !o.design_sent_at) return;
+    const iv = setInterval(() => { if (document.visibilityState === "visible" && !dirty) reload(); }, 20000);
+    return () => clearInterval(iv);
+  }, [saved, o.design_status, o.design_sent_at, dirty]); // eslint-disable-line react-hooks/exhaustive-deps
   const stationLabel = (s: Station) => t(`st.${s === "handoff" ? `handoff_${o.fulfillment}` : s}`);
 
   // ---------- diseño ----------
@@ -178,17 +192,17 @@ export default function ShopOrderForm({ companyId, order, customers, projects, i
     if (!sig) { setToast(t("e.sig")); return; }
     setSigning(true);
     const { data, error } = await createClient().from("cabinet_orders").update({
-      ...row(), design_status: "approved", approved_name: signName.trim(), approved_at: new Date().toISOString(), approved_sig: sig,
+      ...row(), design_status: "approved", approved_name: signName.trim(), approved_at: new Date().toISOString(), approved_sig: sig, design_signed_via: "in_person",
     }).eq("id", o.id).select(ORDER_COLS).single();
     setSigning(false);
     if (error || !data) { setToast(t("e.save")); return; }
-    setO(normalizeOrder(data as Record<string, unknown>, cust?.display_name ?? "")); setDirty(false); setSig(null);
+    setO(normalizeOrder(data as Record<string, unknown>, cust?.display_name ?? "")); setDirty(false); setSig(null); setInPerson(false);
     setToast(t("approvedOk"));
     router.refresh();
   }
   async function unapprove() {
     if (needsApproval(o.station)) { setToast(t("e.alreadyCut")); return; }
-    const { data, error } = await createClient().from("cabinet_orders").update({ design_status: "changes", approved_name: null, approved_at: null, approved_sig: null })
+    const { data, error } = await createClient().from("cabinet_orders").update({ design_status: "changes", approved_name: null, approved_at: null, approved_sig: null, design_signed_via: null })
       .eq("id", o.id).select(ORDER_COLS).single();
     if (error || !data) { setToast(t("e.save")); return; }
     setO(normalizeOrder(data as Record<string, unknown>, cust?.display_name ?? ""));
@@ -272,7 +286,7 @@ export default function ShopOrderForm({ companyId, order, customers, projects, i
                 <button key={s} type="button" onClick={() => moveTo(s)} title={locked ? t("e.needDesign") : stationLabel(s)}
                   className={`flex min-w-[7.2rem] flex-1 flex-col items-center gap-1 rounded-xl border-[1.5px] px-2 py-2 text-center transition hover:-translate-y-0.5 ${on ? "bg-white shadow-[0_8px_18px_rgba(15,40,60,0.08)]" : "border-[#e3e9ec] bg-white"} ${locked ? "opacity-55" : ""}`}
                   style={on ? { borderColor: STATION_COLOR[s] } : undefined}>
-                  <StationGlyph s={s} size={30} />
+                  <StationGlyph s={s} size={34} active={on || past} />
                   <span className={`text-[11.5px] font-bold leading-tight ${on ? "" : past ? "text-[#0b1f3a]" : "text-[#94a3b8]"}`} style={on ? { color: STATION_COLOR[s] } : undefined}>{stationLabel(s)}</span>
                   <span className="h-1 w-full rounded-full" style={{ background: past || on ? STATION_COLOR[s] : "#eef2f4" }} />
                 </button>
@@ -397,21 +411,53 @@ export default function ShopOrderForm({ companyId, order, customers, projects, i
           {saved && o.design_status === "approved" && (
             <div className="mt-4 rounded-xl border border-[#cdebe1] bg-[#f6fcfa] p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-[13px] text-[#0b1f3a]"><b>{t("approvedBy", { name: o.approved_name })}</b>{o.approved_at ? ` · ${new Date(o.approved_at).toLocaleString(undefined, { month: "numeric", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" })}` : ""}</span>
+                <span className="text-[13px] text-[#0b1f3a]"><b>{t("approvedBy", { name: o.approved_name })}</b>{o.approved_at ? ` · ${when(o.approved_at)}` : ""}
+                  {o.design_signed_via && <span className="ml-1.5 align-middle"><OutlineTag tone="green">{t(o.design_signed_via === "link" ? "viaLink" : "viaPerson")}</OutlineTag></span>}</span>
                 {!needsApproval(o.station) && <button type="button" onClick={unapprove} className="text-[12px] font-semibold text-slate-400 hover:text-[#be123c]">{t("unapprove")}</button>}
               </div>
               {o.approved_sig && <img src={o.approved_sig} alt={t("signature")} className="mt-2 h-20 w-auto rounded-lg border border-[#e3e9ec] bg-white p-1" />}
             </div>
           )}
           {saved && o.design_status !== "approved" && (
-            <div className="mt-4 rounded-xl border-2 border-[#14a39a] p-3">
-              <b className="text-[13.5px] text-[#0b1f3a]">{t("approveTitle")}</b>
-              <p className="mt-0.5 text-[12px] text-[#5b6b80]">{t("approveText")}</p>
-              <label className="mt-2 block"><span className={`${lbl} mb-1 block`}>{t("signName")}</span>
-                <input className={fld} value={signName} placeholder={cust?.display_name ?? ""} onChange={(e) => setSignName(e.target.value)} /></label>
-              <div className="mt-2"><SignaturePad onChange={setSig} hint={t("signHere")} clear={t("clear")} /></div>
-              <div className="mt-2 flex justify-end"><button type="button" className={btnPri} disabled={signing} onClick={approve}><Icon d="m5 12 5 5 9-10" />{signing ? t("saving") : t("approveBtn")}</button></div>
-            </div>
+            <>
+              {/* Lo que pidió cambiar el cliente desde el enlace */}
+              {o.design_status === "changes" && o.design_change_note && (
+                <div className="mt-4 rounded-xl border border-[#fecdd3] bg-[#fff7f8] px-3 py-2.5 text-[13px] text-[#0b1f3a]">
+                  <b className="text-[#be123c]">{t("custChanges")}</b>{o.design_change_at ? <span className="text-[#5b6b80]"> · {when(o.design_change_at)}</span> : null}
+                  <p className="mt-0.5 whitespace-pre-line">{o.design_change_note}</p>
+                </div>
+              )}
+              {/* Estado del envío */}
+              {o.design_sent_at && (
+                <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-[#f6f9fa] px-3 py-2 text-[12.5px] text-[#5b6b80]">
+                  <span><b className="text-[#0b1f3a]">{t("sentOn", { d: when(o.design_sent_at) })}</b>{o.design_sent_to ? ` · ${o.design_sent_to}` : ""}</span>
+                  {o.design_viewed_at ? <OutlineTag tone="teal">{t("viewedOn", { d: when(o.design_viewed_at) })}</OutlineTag> : <OutlineTag tone="gray">{t("notViewed")}</OutlineTag>}
+                </div>
+              )}
+              <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                <button type="button" onClick={async () => { if (dirty) await save(); setSendOpen(true); }} className="flex items-center gap-3 rounded-xl border-2 border-[#14a39a] bg-white px-3.5 py-3 text-left transition hover:-translate-y-0.5 hover:bg-[#f3fbf8]">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-gradient-to-br from-[#14a39a]/25 to-[#14a39a]/5 text-[#0f766e]"><Icon d="M4 12 20 4l-4 16-4-6.5zM12 13.5 20 4" className="h-5 w-5" /></span>
+                  <span className="min-w-0"><b className="block text-[13.5px] text-[#0b1f3a]">{o.design_sent_at ? t("resend") : t("sendToCustomer")}</b><span className="block text-[11.5px] leading-snug text-[#5b6b80]">{t("sendToCustomerSub")}</span></span>
+                </button>
+                <button type="button" onClick={() => setInPerson((v) => !v)} className={`flex items-center gap-3 rounded-xl border-2 bg-white px-3.5 py-3 text-left transition hover:-translate-y-0.5 hover:bg-[#f3fbf8] ${inPerson ? "border-[#14a39a]" : "border-[#e3e9ec]"}`}>
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-gradient-to-br from-[#7c3aed]/20 to-[#7c3aed]/5 text-[#6d28d9]"><Icon d="M3 21c3-1 5-4 7-4s1 3 3 3 3-2 5-2M14.5 4.5l5 5L9 20H4v-5z" className="h-5 w-5" /></span>
+                  <span className="min-w-0"><b className="block text-[13.5px] text-[#0b1f3a]">{t("signInPerson")}</b><span className="block text-[11.5px] leading-snug text-[#5b6b80]">{t("signInPersonSub")}</span></span>
+                </button>
+              </div>
+              {inPerson && (
+                <div className="mt-3 rounded-xl border-2 border-[#14a39a] p-3">
+                  <b className="text-[13.5px] text-[#0b1f3a]">{t("approveTitle")}</b>
+                  <p className="mt-0.5 text-[12px] text-[#5b6b80]">{t("approveText")}</p>
+                  <label className="mt-2 block"><span className={`${lbl} mb-1 block`}>{t("signName")}</span>
+                    <input className={fld} value={signName} placeholder={cust?.display_name ?? ""} onChange={(e) => setSignName(e.target.value)} /></label>
+                  <div className="mt-2"><SignaturePad onChange={setSig} hint={t("signHere")} clear={t("clear")} /></div>
+                  <div className="mt-2 flex justify-end gap-2">
+                    <button type="button" className={btn} onClick={() => setInPerson(false)}>{t("cancel")}</button>
+                    <button type="button" className={btnPri} disabled={signing} onClick={approve}><Icon d="m5 12 5 5 9-10" />{signing ? t("saving") : t("approveBtn")}</button>
+                  </div>
+                </div>
+              )}
+            </>
           )}
         </div>
 
@@ -472,6 +518,11 @@ export default function ShopOrderForm({ companyId, order, customers, projects, i
           {(!saved || dirty) && <button type="button" className={btnPri} disabled={busy} onClick={save}><Icon d="M5 12.5 10 17 19 7.5" />{busy ? t("saving") : saved ? t("save") : t("create")}</button>}
         </div>
       </div>
+      {sendOpen && saved && (
+        <DesignSendPanel orderId={o.id} customerId={o.customer_id} customer={cust?.display_name ?? ""} company={companyName} code={orderCode(o.number)} title={o.title}
+          hasPrice={o.price > 0} showPrice={o.design_show_price} onClose={() => setSendOpen(false)}
+          onDone={(m) => { setSendOpen(false); setToast(m); reload(); router.refresh(); }} />
+      )}
       <Toast text={toast} />
     </section>
   );

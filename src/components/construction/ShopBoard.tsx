@@ -7,7 +7,7 @@ import { useTranslations } from "next-intl";
 import { createClient } from "@/lib/supabase/client";
 import { tinyDay } from "@/lib/construction-projects";
 import {
-  CabinetOrder, DESIGN_COLOR, FULFILLMENT, STATIONS, STATION_COLOR, STATION_ICON, Station, dueState, lateDays, needsApproval, orderCode, stationIndex,
+  CabinetOrder, DESIGN_COLOR, FULFILLMENT, STATIONS, STATION_ART, STATION_COLOR, STATION_ICON, Station, dueState, lateDays, needsApproval, orderCode, stationIndex,
 } from "@/lib/cabinet-shop";
 import SelectMenu from "@/components/ui/SelectMenu";
 import { OutlineTag } from "@/components/AppIcons";
@@ -23,11 +23,15 @@ import { Icon, btnPri, card } from "@/components/construction/TemplatesWorkspace
 
 type Filter = "all" | "late" | "week" | "design" | "rush";
 
-function StationGlyph({ s, size = 34 }: { s: Station; size?: number }) {
-  const c = STATION_COLOR[s];
+function StationGlyph({ s, size = 34, active = true }: { s: Station; size?: number; active?: boolean }) {
+  const c = active ? STATION_COLOR[s] : "#94a3b8";
+  const art = STATION_ART[s];
   return (
-    <span className="flex shrink-0 items-center justify-center rounded-[11px]" style={{ width: size, height: size, background: `linear-gradient(140deg, ${c}22, ${c}10)`, color: c }}>
-      <svg viewBox="0 0 24 24" width={size * 0.55} height={size * 0.55} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={STATION_ICON[s]} /></svg>
+    <span className="flex shrink-0 items-center justify-center rounded-[11px]" style={{ width: size, height: size, background: `linear-gradient(140deg, ${c}26, ${c}0a)`, color: c }}>
+      <svg viewBox="0 0 24 24" width={size * 0.62} height={size * 0.62} fill="none" aria-hidden="true">
+        <path d={art.fill} fill="currentColor" opacity="0.16" />
+        <path d={art.line} stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
     </span>
   );
 }
