@@ -86,14 +86,14 @@ export default function FinancingWorkspace({ companyId, today, list, needsSql, e
   if (form) return <PurchaseForm companyId={companyId} today={today} purchase={form === "new" ? null : form} onCancel={() => setForm(null)} onDone={refresh} />;
 
   const stat = (label: string, value: React.ReactNode, cls = "text-[#0b1f3a]") => (
-    <div className="min-w-0"><p className="text-[11.5px] font-medium text-slate-400">{label}</p><p className={`truncate text-[15px] font-semibold tabular-nums ${cls}`}>{value}</p></div>
+    <div className="min-w-0"><p className="text-[11.5px] font-medium text-slate-400">{label}</p><p className={`mt-0.5 truncate text-[13.5px] font-bold tabular-nums sm:text-[14.5px] ${cls}`}>{value}</p></div>
   );
   const one = (f: Financed) => {
     const due = { ...dueOf(f, today), label: dueLabel(f, today) }, c = catOf(f.category), pct = progressOf(f), open = openIds.includes(f.id);
     const paidCount = f.installments_total - f.installments_left;
     return (
       <li key={f.id} className={`${card} group/card overflow-hidden transition-shadow duration-200 hover:shadow-[0_8px_24px_rgba(15,40,60,0.08)]`}>
-        <div className="px-4 pb-3.5 pt-4 lg:px-5">
+        <div className="px-4 pb-4 pt-4 lg:px-5">
           <div className="flex items-start gap-3">
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition-transform duration-300 group-hover/card:-rotate-6 group-hover/card:scale-110" style={{ background: `${c.color}18`, color: c.color }}>
               <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={c.icon} /></svg>
@@ -121,7 +121,7 @@ export default function FinancingWorkspace({ companyId, today, list, needsSql, e
             <div className="mt-1.5 h-3 overflow-hidden rounded-full bg-slate-100"><div className="h-full origin-left animate-[bp-grow-x_0.7s_ease-out] rounded-full bg-[linear-gradient(90deg,#14a39a,#0f766e)]" style={{ width: `${Math.max(pct, pct > 0 ? 2 : 0)}%` }} /></div>
           </div>
 
-          <div className="mt-4 grid grid-cols-3 gap-3">
+          <div className="mt-5 grid grid-cols-3 gap-x-3 gap-y-6">
             {stat(tt("total"), money(f.total))}
             {stat(tt("paid"), money(f.paid), "text-[#15803d]")}
             {stat(tt("stillOwed"), money(f.owed), f.owed > 0.004 ? "text-[#be123c]" : "text-[#0b1f3a]")}
@@ -131,7 +131,7 @@ export default function FinancingWorkspace({ companyId, today, list, needsSql, e
           </div>
           {f.notes && <p className="mt-3 text-[12.5px] text-slate-500">{f.notes}</p>}
 
-          <div className="mt-4 flex flex-wrap items-center gap-2">
+          <div className="mt-7 flex flex-wrap items-center gap-2">
             {f.owed > 0.004 && <button type="button" onClick={() => setPay(f)} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#0f766e] px-3.5 text-[13px] font-semibold text-white transition-all duration-150 hover:-translate-y-px hover:bg-[#0b5f59] hover:shadow-md">{tt("recordAmt", { amt: money(nextAmount(f)) })}</button>}
             <button type="button" aria-expanded={open} onClick={() => setOpenIds((o) => (open ? o.filter((x) => x !== f.id) : [...o, f.id]))} className="inline-flex h-9 items-center rounded-lg px-2.5 text-[13px] font-semibold text-[#0f766e] hover:bg-[#e9f7f4]">
               {open ? tt("hidePayments") : tt("payments", { n: f.payments.length })}
@@ -140,7 +140,7 @@ export default function FinancingWorkspace({ companyId, today, list, needsSql, e
           </div>
           {/* Paso 5.12: la cuota entra sola a Expenses en su fecha */}
           {auto && f.owed > 0.004 && (
-            <label className="mt-3 flex cursor-pointer items-start gap-2.5 rounded-xl bg-slate-50 px-3 py-2.5">
+            <label className="mt-5 flex cursor-pointer items-start gap-2.5 rounded-xl bg-slate-50 px-3 py-2.5">
               <input type="checkbox" checked={Boolean(auto[f.id]?.on)} onChange={(e) => setAuto(f, e.target.checked)} className="mt-0.5 h-4 w-4 accent-[#0f766e]" />
               <span className="min-w-0 text-[13px] text-slate-600">{tt.rich("autoLabel", { b: (c) => <b className="font-semibold text-[#0b1f3a]">{c}</b> })}
                 {auto[f.id]?.on && f.next_due && f.next_due < (auto[f.id]?.since ?? "") && f.next_due <= today ? <span className="block font-medium text-[#be123c]">{tt("autoBefore", { date: dayLong(f.next_due) })}</span>
