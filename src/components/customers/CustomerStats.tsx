@@ -77,10 +77,11 @@ export default function CustomerStats({ customers, since, view, onSince, onView 
         </button>
         <div role="button" tabIndex={0} className={`${card} ${since && since !== "year" ? on : off}`} onClick={() => onSince(period)} onKeyDown={(e) => { if (e.key === "Enter") onSince(period); }}>
           <Art kind="new" />
-          <span className="min-w-0 flex-1"><span className={num}>{counts.period}</span><span className={lab}>{t("stNew")}</span></span>
-          <span className="w-[8.5rem] shrink-0" onClick={(e) => e.stopPropagation()}>
-            <SelectMenu size="sm" value={period} ariaLabel={t("stNew")} options={periodOpts} onChange={(v) => { setPeriod(v); if (since && since !== "year") onSince(v); }} />
-          </span>
+          {/* El periodo va ABAJO, dentro de la tarjeta (un botoncito que se despliega hacia abajo) */}
+          <span className="min-w-0 flex-1"><span className={num}>{counts.period}</span><span className={lab}>{t("stNew")}</span>
+            <span className="block min-w-0" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+              <SelectMenu size="chip" value={period} ariaLabel={t("stNew")} options={periodOpts} onChange={(v) => { setPeriod(v); if (since && since !== "year") onSince(v); }} />
+            </span></span>
         </div>
         <button type="button" className={`${card} ${since === "year" ? on : off}`} onClick={() => onSince(since === "year" ? null : "year")}>
           <Art kind="year" />

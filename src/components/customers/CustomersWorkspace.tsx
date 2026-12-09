@@ -395,7 +395,7 @@ function subtitle(c: ListRow, type: (v: string) => string) {
 
 // Celular: solo el nombre principal (la compañía si es comercial, sin repetir el del dueño) y el correo
 
-// Celular: fila compacta (avatar + nombre principal + correo) con Receivables y Unused credits debajo
+// Celular: fila compacta (avatar + nombre principal + apodo) con Receivables y Unused credits pegados al nombre (sin correo)
 function MobileRow({ c, m, color, ...rs }: { c: ListRow; m?: { receivable: number; credit: number }; color?: string } & RowSel) {
   const press = useRowPress(rs);
   const { selMode = false, checked = false } = rs;
@@ -412,19 +412,13 @@ function MobileRow({ c, m, color, ...rs }: { c: ListRow; m?: { receivable: numbe
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[15.5px] font-semibold text-[#0b1f3a]">{name}</span>
             <Nickname text={c.nickname} />
-            <span className="block truncate text-[13.5px] text-slate-500">{c.email || t("noEmail")}</span>
+            {/* Sin correo en el celular: Receivables y Unused credits pegados al nombre, letra chica */}
+            <span className="mt-0.5 flex flex-wrap items-baseline gap-x-4 gap-y-0.5 text-[12.5px] leading-5">
+              <span className="whitespace-nowrap"><span className="text-slate-400">{t("receivables")}</span> <b className={`font-semibold tabular-nums ${rec > 0 ? "text-[#e8713a]" : "text-[#0b1f3a]"}`}>{usd(rec)}</b></span>
+              <span className="whitespace-nowrap"><span className="text-slate-400">{t("credits")}</span> <b className={`font-semibold tabular-nums ${cred > 0 ? "text-[#0f766e]" : "text-[#0b1f3a]"}`}>{usd(cred)}</b></span>
+            </span>
           </span>
           <svg viewBox="0 0 20 20" className="h-4 w-4 shrink-0 text-slate-300" fill="currentColor"><path d="M7.3 5.3a1 1 0 0 1 1.4 0l4 4a1 1 0 0 1 0 1.4l-4 4a1 1 0 0 1-1.4-1.4L10.6 10 7.3 6.7a1 1 0 0 1 0-1.4z" /></svg>
-        </span>
-        <span className="ml-[52px] mt-1.5 grid grid-cols-2">
-          <span className="py-1">
-            <span className="block text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">{t("receivables")}</span>
-            <span className={`block text-[14px] font-semibold tabular-nums ${rec > 0 ? "text-[#e8713a]" : "text-[#0b1f3a]"}`}>{usd(rec)}</span>
-          </span>
-          <span className="py-1">
-            <span className="block text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">{t("credits")}</span>
-            <span className={`block text-[14px] font-semibold tabular-nums ${cred > 0 ? "text-[#0f766e]" : "text-[#0b1f3a]"}`}>{usd(cred)}</span>
-          </span>
         </span>
       </Link>
     </li>
