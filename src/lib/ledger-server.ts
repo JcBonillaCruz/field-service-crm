@@ -5,7 +5,7 @@ import { canManageSales } from "@/lib/sales";
 import { resolveRange, todayIn } from "@/lib/expense-range";
 import type { Entry, LedgerKind, PayerOption } from "@/components/expenses/ExpensesWorkspace";
 import { Profit, loadProfit } from "@/lib/job-costing";
-import { FinBrief, loadFinancingBrief, runFinancingAuto } from "@/lib/financing-server";
+import { FinBrief, loadFinancingBrief } from "@/lib/financing-server";
 
 const SRC = {
   expense: { table: "expenses", date: "expense_date", party: "vendor" },
@@ -24,7 +24,7 @@ export async function loadLedger(kind: LedgerKind, sp?: { range?: string; from?:
   // Paso 5.12: las cuotas de las compras a pagos que ya tocan entran solas, y Expenses muestra las que vienen
   const todayIso = todayIn(headers().get("x-vercel-ip-timezone"));
   let financing: FinBrief[] = [];
-  if (kind === "expense") { await runFinancingAuto(supabase, current.id, todayIso); financing = await loadFinancingBrief(supabase, current.id, todayIso).catch(() => []); }
+  if (kind === "expense") { financing = await loadFinancingBrief(supabase, current.id, todayIso).catch(() => []); }
   const base = `id, company_id, ${s.date}, category, ${s.party}, amount, payment_mode, reference, notes, receipt_path, receipt_name, created_by_name, created_at`;
   // Columnas de "a qué cliente / trabajo pertenece" (SQL nuevo). Si aún no se corrió, todo sigue funcionando como antes.
   const linkCols = kind === "income" ? "customer_id" : "customer_id, doc_id, cost_type";

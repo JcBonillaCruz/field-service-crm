@@ -2,7 +2,6 @@ import { redirect } from "next/navigation";
 import NoAccess from "@/components/customers/NoAccess";
 import FinancingWorkspace from "@/components/finances/FinancingWorkspace";
 import { Financed, financingError, needsFinancingSql } from "@/lib/financing";
-import { loadAutoFlags, runFinancingAuto } from "@/lib/financing-server";
 import { canSeeCompanyMoney, financeContext } from "@/lib/payroll-server";
 
 export const dynamic = "force-dynamic";
@@ -12,8 +11,7 @@ export default async function FinancingPage() {
   const { supabase, current, today } = await financeContext();
   if (!current) redirect("/dashboard");
   if (!canSeeCompanyMoney(current.role)) return <NoAccess />;
-  // Paso 5.12: primero entran solas las cuotas que ya tocan, luego se lista
-  await runFinancingAuto(supabase, current.id, today);
-  const [{ data, error }, auto] = await Promise.all([supabase.rpc("financing_list", { p_company: current.id }), loadAutoFlags(supabase, current.id)]);
-  return <FinancingWorkspace companyId={current.id} today={today} auto={auto} list={(error ? [] : data ?? []) as Financed[]} needsSql={needsFinancingSql(error)} error={error && !needsFinancingSql(error) ? financingError(error) : ""} />;
+  // 8 dic 2026: los pagos son SOLO manuales (Juan): ya no se anotan solos
+  const { data, error } = await supabase.rpc("financing_list", { p_company: current.id });
+  return <FinancingWorkspace companyId={current.id} today={today} list={(error ? [] : data ?? []) as Financed[]} needsSql={needsFinancingSql(error)} error={error && !needsFinancingSql(error) ? financingError(error) : ""} />;
 }

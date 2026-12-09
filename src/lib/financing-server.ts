@@ -22,10 +22,9 @@ export async function loadFinancingBrief(supabase: SupabaseClient, companyId: st
   const [{ data, error }, flags] = await Promise.all([supabase.rpc("financing_list", { p_company: companyId }), loadAutoFlags(supabase, companyId)]);
   if (error || !data) return [];
   return ((Array.isArray(data) ? data : []) as Financed[]).filter((f) => Number(f.owed) > 0.004).map((f) => {
-    const fl = flags?.[f.id];
-    const auto = Boolean(fl?.on);
-    // Cuota con fecha anterior a cuando se encendió: no se crea sola, hay que registrarla a mano
-    const needsManual = Boolean(f.next_due && f.next_due <= today && (!auto || (fl && f.next_due < fl.since)));
+    // 8 dic 2026: los pagos son SOLO manuales — una cuota que ya tocó hay que registrarla a mano
+    const auto = false; void flags;
+    const needsManual = Boolean(f.next_due && f.next_due <= today);
     return { id: f.id, name: f.name, monthly: Math.min(Number(f.owed), Number(f.monthly_payment)), owed: Number(f.owed), next_due: f.next_due, auto, needsManual };
   }).sort((a, b) => String(a.next_due ?? "9").localeCompare(String(b.next_due ?? "9")));
 }
