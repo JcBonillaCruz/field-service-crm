@@ -25,6 +25,11 @@ import { OutlineTag } from "@/components/AppIcons";
 import ProjectCosts from "@/components/construction/ProjectCosts";
 import { effectiveCost, type CostExp, type Sub, type Vendor } from "@/lib/construction-costs";
 import SearchSelect from "@/components/ui/SearchSelect";
+// Paso C.8: fotos por etapa, diario de obra y punch list / quejas
+import type { PunchItem, SiteLog, SitePhoto } from "@/lib/construction-site";
+import { SitePhotoGrid, PHOTO_ICON } from "@/components/construction/SitePhotos";
+import PunchList from "@/components/construction/PunchList";
+import { LogRow } from "@/components/construction/SiteDiary";
 
 // =====================================================================
 // Paso C.2 · Proyecto (pantalla 2 del diseño aprobado 7 dic 2026)
@@ -82,10 +87,12 @@ type StageDraft = ProjectStage & { shift: boolean };
 export type ProjInvoice = { id: string; number: string; status: string; total: number; amount_paid: number; written_off: number; due_date: string | null; construction_payment_id: string | null };
 type InfoDraft = { name: string; address_id: string; start_date: string; contract_amount: number; est_cost: number; reference: string; notes: string; shift: boolean };
 
-export default function ProjectView({ project, addresses, canCost, canDelete, estCost, invoices = [], actor = "", quote = null, changeOrders = [], costData = null }: {
+export type SiteData = { me: string; photos: SitePhoto[]; punch: PunchItem[]; logs: SiteLog[]; logCount: number };
+export default function ProjectView({ project, addresses, canCost, canDelete, estCost, invoices = [], actor = "", quote = null, changeOrders = [], costData = null, site = null }: {
   project: Project; addresses: AddressOpt[]; canCost: boolean; canDelete: boolean; estCost: number | null; invoices?: ProjInvoice[]; actor?: string; changeOrders?: CoDocRow[];
   costData?: { budgets: Record<string, number>; subs: Sub[]; expenses: CostExp[]; spent: number; projected: number; vendors: Vendor[] } | null; // Paso C.7 (solo dueño/manager)
   quote?: { id: string; number: string } | null; // Paso C.4: cotización por etapas de donde salió el proyecto
+  site?: SiteData | null; // Paso C.8 (null si falta el SQL de C.8)
 }) {
   const t = useTranslations("cproj");
   const tc = useTranslations("construction");
@@ -102,6 +109,20 @@ export default function ProjectView({ project, addresses, canCost, canDelete, es
   const [stageDraft, setStageDraft] = useState<StageDraft | null>(null);
   const [payOpen, setPayOpen] = useState<string | null>(null);
   const [info, setInfo] = useState<InfoDraft | null>(null);
+  // Paso C.8: fotos, punch list y diario
+  const ts = useTranslations("csite");
+  const [photos, setPhotos] = useState<SitePhoto[]>(site?.photos ?? []);
+  const [punch, setPunch] = useState<PunchItem[]>(site?.punch ?? []);
+  const [photoStage, setPhotoStage] = useState<string>("all");
+  const photosBy = useMemo(() => { const m = new Map<string, number>(); photos.forEach((x) => { if (x.stage_id) m.set(x.stage_id, (m.get(x.stage_id) ?? 0) + 1); }); return m; }, [photos]);
+  const siteCtx = site ? { companyId: project.company_id, projectId: project.id, actor, me: site.me, canManage: true, stages: project.stages.map((s) => ({ id: s.id, name: s.name })) } : null;
+  // Fotos de una etapa (o de "todas"), sin perder las demás al subir o borrar
+  // stage: null = todas · "" = sin etapa · id = esa etapa
+  const mergeStage = (stage: string | null) => (next: SitePhoto[]) => setPhotos((all) => {
+    const keep = all.filter((x) => (stage === null ? false : stage === "" ? !!x.stage_id : x.stage_id !== stage));
+    const ids = new Set(next.map((x) => x.id));
+    return [...next, ...keep.filter((x) => !ids.has(x.id))].sort((a, b) => b.created_at.localeCompare(a.created_at));
+  });
 
   const today = todayStr();
   const prog = useMemo(() => projectProgress(p, today), [p, today]);
@@ -242,6 +263,8 @@ export default function ProjectView({ project, addresses, canCost, canDelete, es
         <div className="flex flex-wrap items-center gap-2">
           <div className="w-40"><SelectMenu value={p.status} onChange={(v) => persist({ status: v as ProjectStatus })} ariaLabel={t("status")}
             options={PROJECT_STATUS.map((s) => ({ value: s, label: t(`ps.${s}`) }))} /></div>
+          {site && <button type="button" className={btn} onClick={() => document.getElementById("photos")?.scrollIntoView({ behavior: "smooth", block: "start" })}><Icon d={PHOTO_ICON} />{ts("photosN", { n: photos.length })}</button>}
+          {site && <Link prefetch={false} href={`/dashboard/construction/diary?project=${p.id}`} className={btn}><Icon d="M5 4h11l3 3v13H5zM9 9h6M9 13h6M9 17h3" />{ts("diaryTitle")}</Link>}
           <button type="button" className={btn} onClick={openInfo}><Icon d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" />{t("editInfo")}</button>
         </div>
       </div>
@@ -390,7 +413,10 @@ export default function ProjectView({ project, addresses, canCost, canDelete, es
                   </div>
                 </div>
                 <div className="h-1.5 rounded-full bg-[#edf1f3]"><div className="h-1.5 rounded-full transition-[width] duration-500" style={{ width: `${s.progress}%`, background: c.bar }} /></div>
-                <div className="truncate text-[11.5px] font-semibold opacity-70" style={{ color: WHO_STYLE[s.who].color }}>{s.crew || whoText(s.who)}</div>
+                <div className="flex items-center justify-between gap-2 text-[11.5px] font-semibold">
+                  <span className="truncate opacity-70" style={{ color: WHO_STYLE[s.who].color }}>{s.crew || whoText(s.who)}</span>
+                  {site && (photosBy.get(s.id) ?? 0) > 0 && <span className="flex shrink-0 items-center gap-1 text-[#5b6b80]"><Icon d={PHOTO_ICON} className="h-3.5 w-3.5" />{ts("nPhotos", { n: photosBy.get(s.id) ?? 0 })}</span>}
+                </div>
                 <div className="flex items-center justify-between text-[11.5px]">
                   <span className="text-[#5b6b80]">{tinyDay(s.start)} → {tinyDay(s.end)}</span>
                   {s.status === "stop" ? <span className="font-bold text-[#ea580c]">{t("st.stop")}</span> : late ? <span className="font-bold text-[#c2410c]">{t("pastDue")}</span> : s.status === "done" && s.done_at ? <span className="font-bold text-[#047857]">✓ {tinyDay(s.done_at)}</span> : null}
@@ -458,6 +484,11 @@ export default function ProjectView({ project, addresses, canCost, canDelete, es
                   </div>
                 );
               })()}
+              {/* Paso C.8: fotos de esta etapa */}
+              {siteCtx && (
+                <div className="mt-4"><span className={`${lbl} mb-2 block`}>{ts("stagePhotos")}</span>
+                  <SitePhotoGrid ctx={siteCtx} items={photos.filter((x) => x.stage_id === d.id)} onItems={mergeStage(d.id)} defaults={{ stageId: d.id }} size={72} max={11} onToast={setToast} /></div>
+              )}
               <label className="mt-4 block"><span className={`${lbl} mb-1 block`}>{d.status === "stop" ? t("stopWhy") : t("stageNote")}</span>
                 <textarea rows={2} className={`${fld} h-auto py-2`} value={d.note} placeholder={d.status === "stop" ? t("stopWhyPh") : ""} onChange={(e) => set({ note: e.target.value })} /></label>
               <div className="mt-4 flex flex-wrap items-center justify-end gap-2">
@@ -599,6 +630,53 @@ export default function ProjectView({ project, addresses, canCost, canDelete, es
           </div>
         )}
       </div>
+
+      {/* Paso C.8: quejas del cliente y punch list */}
+      {siteCtx && <PunchList ctx={siteCtx} items={punch} onItems={setPunch} onToast={setToast} />}
+
+      {/* Paso C.8: fotos por etapa */}
+      {siteCtx && (() => {
+        const shown = photoStage === "all" ? photos : photoStage === "none" ? photos.filter((x) => !x.stage_id) : photos.filter((x) => x.stage_id === photoStage);
+        const noStage = photos.filter((x) => !x.stage_id).length;
+        const chip = (key: string, label: string, n: number) => (
+          <button key={key} type="button" onClick={() => setPhotoStage(key)}
+            className={`whitespace-nowrap rounded-[10px] border-[1.5px] px-2.5 py-[3px] text-[12px] font-bold transition-colors ${photoStage === key ? "border-[#14a39a] bg-[#e9f7f4] text-[#0f766e]" : "border-[#e3e9ec] text-[#5b6b80] hover:border-[#14a39a]"}`}>{label} · {n}</button>
+        );
+        return (
+          <div id="photos" className={`${card} scroll-mt-4 px-4 py-4 sm:px-5`}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="min-w-0"><h2 className="text-[15px] font-bold text-[#0b1f3a]">{ts("photosTitle")}</h2><p className="text-[12px] text-[#5b6b80]">{ts("photosHint")}</p></div>
+            </div>
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              {chip("all", ts("all"), photos.length)}
+              {p.stages.map((s, i) => (photosBy.get(s.id) ?? 0) > 0 || photoStage === s.id ? chip(s.id, `${i + 1} · ${s.name}`, photosBy.get(s.id) ?? 0) : null)}
+              {noStage > 0 && chip("none", ts("noStage"), noStage)}
+            </div>
+            <div className="mt-3">
+              <SitePhotoGrid ctx={siteCtx} items={shown} onItems={mergeStage(photoStage === "all" ? null : photoStage === "none" ? "" : photoStage)}
+                defaults={{ stageId: photoStage === "none" ? null : photoStage !== "all" ? photoStage : (p.stages.find((s) => s.status === "run")?.id ?? null) }} onToast={setToast} />
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* Paso C.8: diario de obra (lo último) */}
+      {site && (
+        <div id="diary" className={`${card} scroll-mt-4 px-4 py-4 sm:px-5`}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="min-w-0"><h2 className="text-[15px] font-bold text-[#0b1f3a]">{ts("diaryTitle")}</h2><p className="text-[12px] text-[#5b6b80]">{site.logCount ? ts("diaryCount", { n: site.logCount }) : ts("diaryHint")}</p></div>
+            <div className="flex gap-2">
+              {site.logCount > site.logs.length && <Link prefetch={false} href={`/dashboard/construction/diary?project=${p.id}`} className={btn}>{ts("seeAll")}</Link>}
+              <Link prefetch={false} href={`/dashboard/construction/diary?project=${p.id}`} className={btnPri}><Icon d="M12 5v14M5 12h14" />{site.logs.some((l) => l.log_date === today) ? ts("editToday") : ts("todayDiary")}</Link>
+            </div>
+          </div>
+          {site.logs.length > 0 && (
+            <div className="mt-2 flex flex-col">
+              {site.logs.map((l) => <LogRow key={l.id} l={l} showProject={false} pName={() => p.name} sName={(_, s) => p.stages.find((x) => x.id === s)?.name ?? ""} href={`/dashboard/construction/diary?project=${p.id}&date=${l.log_date}`} />)}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Paso C.7: costo vs presupuesto por etapa + subcontratistas (solo dueño/manager) */}
       {canCost && costData && (

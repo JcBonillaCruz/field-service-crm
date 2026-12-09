@@ -7,5 +7,6 @@ export default async function ConstructionIndexPage() {
   const { current } = await getSession();
   if (!current) redirect("/dashboard");
   if (moduleOf(current.industry) !== "construction") notFound();
-  redirect("/dashboard/construction/dashboard");
+  // Paso C.8: el técnico entra directo al Diario de obra
+  redirect(current.role === "technician" ? "/dashboard/construction/diary" : "/dashboard/construction/dashboard");
 }

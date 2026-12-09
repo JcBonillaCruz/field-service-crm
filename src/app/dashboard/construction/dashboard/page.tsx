@@ -5,7 +5,7 @@ import { PROJECT_COLS, normalizeProject } from "@/lib/construction-projects";
 import { normalizeCo } from "@/lib/change-orders";
 import NoAccess from "@/components/customers/NoAccess";
 import ConstructionDashboard from "@/components/construction/ConstructionDashboard";
-import type { DashCo, DashInvoice, DashPayment, DashSub } from "@/lib/construction-dashboard";
+import type { DashCo, DashInvoice, DashPayment, DashPunch, DashSub } from "@/lib/construction-dashboard";
 import { SUB_COLS, effectiveCost, normalizeSub, r2 } from "@/lib/construction-costs";
 
 export const dynamic = "force-dynamic";
@@ -18,7 +18,7 @@ export default async function ConstructionDashboardPage() {
   if (!["owner", "manager", "office"].includes(current.role)) return <NoAccess />;
   const canCost = ["owner", "manager"].includes(current.role);
 
-  const [{ data: pr, error }, invs, cos, seen, costs, tpl, subsQ, expQ] = await Promise.all([
+  const [{ data: pr, error }, invs, cos, seen, costs, tpl, subsQ, expQ, punchQ, photoQ, diaryQ] = await Promise.all([
     supabase.from("construction_projects").select(PROJECT_COLS).eq("company_id", current.id).in("status", ["active", "paused"]).order("created_at", { ascending: false }).limit(500),
     supabase.from("sales_docs").select("id, number, status, total, amount_paid, written_off, doc_date, due_date, construction_project_id, construction_payment_id")
       .eq("company_id", current.id).eq("kind", "invoice").not("construction_project_id", "is", null).neq("status", "void").limit(5000),
@@ -30,7 +30,18 @@ export default async function ConstructionDashboardPage() {
     // Paso C.7: subcontratistas y gastos ligados a obras (solo dueño/manager)
     canCost ? supabase.from("construction_subcontracts").select(SUB_COLS).eq("company_id", current.id).limit(3000) : Promise.resolve({ data: null, error: null }),
     canCost ? supabase.from("expenses").select("project_id, subcontract_id, amount").eq("company_id", current.id).not("project_id", "is", null).limit(20000) : Promise.resolve({ data: null, error: null }),
+    // Paso C.8: quejas / punch list (abiertos + resueltos para el avance), sus fotos y el diario de hoy
+    supabase.from("construction_punch").select("id, project_id, kind, title, status, responsible, reported_on").eq("company_id", current.id).limit(5000),
+    supabase.from("construction_photos").select("punch_id").eq("company_id", current.id).not("punch_id", "is", null).limit(10000),
+    supabase.from("construction_logs").select("project_id, log_date").eq("company_id", current.id).gte("log_date", new Date(Date.now() - 2 * 86400000).toISOString().slice(0, 10)).limit(3000),
   ]);
+  const photoN = new Map<string, number>();
+  if (!photoQ.error) ((photoQ.data ?? []) as { punch_id: string }[]).forEach((x) => photoN.set(x.punch_id, (photoN.get(x.punch_id) ?? 0) + 1));
+  const punch: DashPunch[] = punchQ.error ? [] : ((punchQ.data ?? []) as Record<string, unknown>[]).map((x) => ({
+    id: String(x.id), project_id: String(x.project_id), kind: x.kind === "complaint" ? "complaint" : "punch", title: String(x.title ?? ""),
+    status: (["open", "fixing", "done"].includes(String(x.status)) ? x.status : "open") as DashPunch["status"], responsible: String(x.responsible ?? ""),
+    reported_on: String(x.reported_on ?? "").slice(0, 10), photos: photoN.get(String(x.id)) ?? 0,
+  }));
   // Gastado por obra y pagado por sub → costo real proyectado (gastado + lo que falta pagarle a los subs)
   const spentBy = new Map<string, number>(); const paidBy = new Map<string, number>();
   if (!expQ.error) ((expQ.data ?? []) as { project_id: string; subcontract_id: string | null; amount: number }[]).forEach((e) => {
@@ -74,6 +85,8 @@ export default async function ConstructionDashboardPage() {
         return projects.map((p) => [p.id, effectiveCost(est.get(p.id) ?? 0, r2((spentBy.get(p.id) ?? 0) + (owedBy.get(p.id) ?? 0)))] as [string, number]).filter((x) => x[1] > 0);
       })() : null}
       subs={canCost ? subs : []}
+      punch={punch} hasSite={!punchQ.error && !diaryQ.error}
+      diaryLogs={diaryQ.error ? [] : ((diaryQ.data ?? []) as { project_id: string; log_date: string }[]).map((x) => `${x.project_id}|${String(x.log_date).slice(0, 10)}`)}
     />
   );
 }

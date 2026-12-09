@@ -22,7 +22,9 @@ export const HEALTH_STYLE: Record<HealthKey, { c: string; tone: "teal" | "orange
   ontime: { c: "#059669", tone: "teal" }, risk: { c: "#f59e0b", tone: "orange" }, verylate: { c: "#e11d48", tone: "red" }, stopped: { c: "#64748b", tone: "gray" },
 };
 
-export type AlertType = "verylate" | "late" | "stop" | "overdue" | "ready" | "cowait" | "codecl" | "sublate";
+export type AlertType = "verylate" | "late" | "stop" | "overdue" | "ready" | "cowait" | "codecl" | "sublate" | "complaint";
+// Paso C.8: quejas / punch list abiertos y diario de hoy
+export type DashPunch = { id: string; project_id: string; kind: "complaint" | "punch"; title: string; status: "open" | "fixing" | "done"; responsible: string; reported_on: string; photos: number };
 // Paso C.7: subcontratista con lo pagado (solo dueño/manager)
 export type DashSub = Sub & { paid: number };
 export type DashAlert = {
@@ -35,7 +37,7 @@ const SUB_RANK: Record<SubStateKey, number> = { late: 0, ok: 1, wait: 2, done_la
 export const bal = (x: DashInvoice) => r2(Number(x.total) - Number(x.amount_paid) - Number(x.written_off || 0));
 const PROJ = "/dashboard/construction/projects";
 
-export function buildDashboard(projects: Project[], invoices: DashInvoice[], payments: DashPayment[], cos: DashCo[], costs: Map<string, number> | null, today: string, subsIn: DashSub[] = []) {
+export function buildDashboard(projects: Project[], invoices: DashInvoice[], payments: DashPayment[], cos: DashCo[], costs: Map<string, number> | null, today: string, subsIn: DashSub[] = [], punchIn: DashPunch[] = [], diaryIn: string[] = []) {
   const open = projects.filter((p) => p.status === "active" || p.status === "paused");
   const byId = new Map(projects.map((p) => [p.id, p]));
 
@@ -143,6 +145,21 @@ export function buildDashboard(projects: Project[], invoices: DashInvoice[], pay
     alerts.push({ key: `sublate:${x.id}:${x.due_date}`, type: "sublate", href: `${PROJ}/${x.project_id}?from=dash#subs`, at: x.due_date, rank: 3,
       p: { sub: x.name, name: x.project.name, stage: stage?.name ?? x.trade ?? "", n: x.st.days, d: x.due_date ?? "" }, project: x.project });
   });
+  // Paso C.8: quejas del cliente sin resolver (de obras abiertas)
+  const punch = punchIn.filter((x) => { const p = byId.get(x.project_id); return p && (p.status === "active" || p.status === "paused"); });
+  punch.filter((x) => x.kind === "complaint" && x.status !== "done").forEach((x) => {
+    const p = byId.get(x.project_id)!;
+    alerts.push({ key: `complaint:${x.id}`, type: "complaint", href: `${PROJ}/${x.project_id}?from=dash#punch`, at: x.reported_on, rank: 1,
+      p: { name: p.name, title: x.title, n: Math.max(0, diffDays(x.reported_on, today)) }, project: p });
+  });
+  // Quejas abiertas primero; luego el avance del punch list por obra
+  const complaints = punch.filter((x) => x.kind === "complaint" && x.status !== "done").sort((a, b) => a.reported_on.localeCompare(b.reported_on))
+    .map((x) => ({ ...x, project: byId.get(x.project_id)! }));
+  const punchBy = new Map<string, { done: number; total: number }>();
+  punch.filter((x) => x.kind === "punch").forEach((x) => { const v = punchBy.get(x.project_id) ?? { done: 0, total: 0 }; v.total++; if (x.status === "done") v.done++; punchBy.set(x.project_id, v); });
+  const punchRows = Array.from(punchBy.entries()).filter(([, v]) => v.done < v.total).map(([id, v]) => ({ project: byId.get(id)!, ...v }));
+  const diarySet = new Set(diaryIn);
+  const diary = rows.filter((r) => r.p.status === "active" && r.prog.started).map((r) => ({ p: r.p, stage: r.cur?.name ?? "", done: diarySet.has(r.p.id) }));
   alerts.sort((a, b) => a.rank - b.rank || String(b.at ?? "").localeCompare(String(a.at ?? "")));
 
   // ---------- esta semana (hoy + 6 días) ----------
@@ -164,7 +181,7 @@ export function buildDashboard(projects: Project[], invoices: DashInvoice[], pay
 
   return {
     rows, health, ready, readyAmount, monthPays, marginRows, byId, owed, overdue, owedAmount, collectedMonth, contracts, months, margin, startingSoon, alerts,
-    week: week.slice(0, 10), openCount: open.length, subs,
+    week: week.slice(0, 10), openCount: open.length, subs, complaints, punchRows, diary,
   };
 }
 export type Dashboard = ReturnType<typeof buildDashboard>;

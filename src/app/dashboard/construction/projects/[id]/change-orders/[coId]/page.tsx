@@ -56,7 +56,7 @@ export default async function ChangeOrderPage({ params }: { params: { id: string
     .map((x) => ({ id: x.id, number: x.number, status: x.status, total: Number(x.total) || 0, title: normalizeCo(x.change_order)?.title ?? "", created_at: x.created_at }));
 
   return (
-    <ChangeOrderForm key={d?.id ?? "new"} companyId={current.id} actor={user.fullName || user.email} project={{ ...project, customer_name: c?.display_name ?? null }}
+    <ChangeOrderForm key={d?.id ?? "new"} companyId={current.id} actor={user.fullName || user.email} me={user.id} project={{ ...project, customer_name: c?.display_name ?? null }}
       customer={customer} canCost={canCost} doc={d ? { id: d.id, number: d.number, status: d.status, total: Number(d.total) || 0, signed_name: d.signed_name, signed_at: d.signed_at, signature_data: d.signature_data, share_token: d.share_token } : null}
       co={(d ? normalizeCo(d.change_order) : null) ?? blankChangeOrder()} costs={costs} list={list}
       numbers={((numsRes.data ?? []) as { number: string }[]).map((x) => x.number)}

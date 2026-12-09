@@ -18,6 +18,7 @@ import AutoTextarea from "@/components/ui/AutoTextarea";
 import { Toast } from "@/components/sales/SalesBits";
 import { OutlineTag } from "@/components/AppIcons";
 import { Icon, NumInput, btn, btnPri, card, fld, lbl } from "@/components/construction/TemplatesWorkspace";
+import { SitePhotoStrip } from "@/components/construction/SitePhotos";
 
 // =====================================================================
 // Paso C.5 · Orden de cambio (pantalla 7 del diseño aprobado 7 dic 2026)
@@ -35,12 +36,13 @@ export type CoDoc = { id: string; number: string; status: string; total: number;
 const X = "M6 6l12 12M18 6 6 18", DOC = "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M9 13h6M9 17h4";
 const dt = (s: string) => { const d = new Date(s); return `${d.getMonth() + 1}/${d.getDate()}/${d.getFullYear()} · ${d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}`; };
 
-export default function ChangeOrderForm({ companyId, actor, project, customer, canCost, doc, co: coIn, costs: costsIn, list, numbers, activity, invoiceStatus }: {
-  companyId: string; actor: string; project: Project; customer: CoCustomer | null; canCost: boolean;
+export default function ChangeOrderForm({ companyId, actor, me = "", project, customer, canCost, doc, co: coIn, costs: costsIn, list, numbers, activity, invoiceStatus }: {
+  companyId: string; actor: string; me?: string; project: Project; customer: CoCustomer | null; canCost: boolean;
   doc: CoDoc | null; co: ChangeOrder; costs: CoCost[]; list: CoDocRow[]; numbers: string[]; activity: CoActivity[];
   invoiceStatus: Record<string, string>;
 }) {
   const t = useTranslations("co");
+  const ts = useTranslations("csite");
   const router = useRouter();
   const [co, setCo] = useState<ChangeOrder>(coIn);
   const [costs, setCosts] = useState<CoCost[]>(costsIn);
@@ -166,6 +168,7 @@ export default function ChangeOrderForm({ companyId, actor, project, customer, c
       )}
 
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
+        <div className="flex min-w-0 flex-col gap-4">
         <fieldset disabled={locked} className="flex min-w-0 flex-col gap-4">
           {/* Qué cambia */}
           <div className={`${card} grid gap-3.5 p-4 sm:grid-cols-3 sm:p-5`}>
@@ -298,6 +301,19 @@ export default function ChangeOrderForm({ companyId, actor, project, customer, c
             </div>
           </div>
         </fieldset>
+          {/* Paso C.8: fotos del lugar (se ven también en Fotos del proyecto) */}
+          <div className={`${card} p-4 sm:p-5`}>
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="text-[15px] font-bold text-[#0b1f3a]">{ts("coPhotos")}</h2>
+              <span className="text-[12px] text-[#5b6b80]">{ts("coPhotosHint")}</span>
+            </div>
+            <div className="mt-3">
+              {doc ? <SitePhotoStrip key={doc.id} ctx={{ companyId, projectId: project.id, actor, me, canManage: true, stages: project.stages.map((s) => ({ id: s.id, name: s.name })) }}
+                filter={{ col: "co_doc_id", id: doc.id }} defaults={{ coDocId: doc.id, stageId: co.stage_id }} readOnly={locked} onToast={flash} />
+                : <p className="rounded-xl bg-[#f8fafb] px-3 py-2.5 text-[12.5px] text-[#5b6b80]">{ts("saveForPhotos")}</p>}
+            </div>
+          </div>
+        </div>
 
         {/* Derecha */}
         <aside className="flex min-w-0 flex-col gap-4">

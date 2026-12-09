@@ -8,7 +8,7 @@ import { createClient } from "@/lib/supabase/client";
 import { money } from "@/lib/finance-period";
 import { Project, projectCode, shortDay, tinyDay, todayStr, diffDays } from "@/lib/construction-projects";
 import {
-  DashAlert, DashCo, DashInvoice, DashPayment, DashSub, HEALTH_STYLE, HealthKey, bal, buildDashboard,
+  DashAlert, DashCo, DashInvoice, DashPayment, DashPunch, DashSub, HEALTH_STYLE, HealthKey, bal, buildDashboard,
 } from "@/lib/construction-dashboard";
 import { invoiceArgs } from "@/lib/progress-invoice";
 import { SUB_TONE, r2 as round2 } from "@/lib/construction-costs";
@@ -39,8 +39,9 @@ const ALERT_STYLE: Record<DashAlert["type"], { c: string; bg: string; d: string 
   cowait: { c: "#c2410c", bg: "#fff7ed", d: "M4 20h4L19 9l-4-4L4 16zM13 7l4 4" },
   codecl: { c: "#be123c", bg: "#fff1f2", d: "M18 6 6 18M6 6l12 12" },
   sublate: { c: "#c2410c", bg: "#fff7ed", d: "M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.5-2.5z" },
+  complaint: { c: "#be123c", bg: "#fff1f2", d: "M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12zM12 8v4M12 15.5h.01" },
 };
-const DOT: Record<DashAlert["type"], string> = { overdue: "#e11d48", verylate: "#e11d48", late: "#ea580c", stop: "#64748b", ready: "#059669", cowait: "#ea580c", codecl: "#e11d48", sublate: "#ea580c" };
+const DOT: Record<DashAlert["type"], string> = { complaint: "#e11d48", overdue: "#e11d48", verylate: "#e11d48", late: "#ea580c", stop: "#64748b", ready: "#059669", cowait: "#ea580c", codecl: "#e11d48", sublate: "#ea580c" };
 
 function KIcon({ bg, fg, children }: { bg: string; fg: string; children: React.ReactNode }) {
   return (
@@ -61,9 +62,10 @@ function Ring({ pct, color, size = 56 }: { pct: number; color: string; size?: nu
   );
 }
 
-export default function ConstructionDashboard({ companyId, companyName, actor, canCost, needsSql, hasTemplates, projects, invoices, payments, changeOrders, seen, costs, subs = [] }: {
+export default function ConstructionDashboard({ companyId, companyName, actor, canCost, needsSql, hasTemplates, projects, invoices, payments, changeOrders, seen, costs, subs = [], punch = [], diaryLogs = [], hasSite = false }: {
   companyId: string; companyName: string; actor: string; canCost: boolean; needsSql: boolean; hasTemplates: boolean;
   projects: Project[]; invoices: DashInvoice[]; payments: DashPayment[]; changeOrders: DashCo[]; seen: string[]; costs: [string, number][] | null; subs?: DashSub[];
+  punch?: DashPunch[]; diaryLogs?: string[]; hasSite?: boolean; // Paso C.8
 }) {
   const t = useTranslations("cdash");
   const tcc = useTranslations("ccost");
@@ -71,8 +73,10 @@ export default function ConstructionDashboard({ companyId, companyName, actor, c
   const router = useRouter();
   const [today, setToday] = useState(todayStr());
   useEffect(() => { setToday(todayStr()); }, []);
-  const d = useMemo(() => buildDashboard(projects, invoices, payments, changeOrders, costs ? new Map(costs) : null, today, subs),
-    [projects, invoices, payments, changeOrders, costs, today, subs]);
+  const ts = useTranslations("csite");
+  const d = useMemo(() => buildDashboard(projects, invoices, payments, changeOrders, costs ? new Map(costs) : null, today, subs, punch,
+    diaryLogs.filter((k) => k.endsWith(`|${today}`)).map((k) => k.split("|")[0])),
+    [projects, invoices, payments, changeOrders, costs, today, subs, punch, diaryLogs]);
 
   const [seenSet, setSeenSet] = useState<Set<string>>(() => new Set(seen));
   const fresh = d.alerts.filter((a) => !seenSet.has(a.key));
@@ -251,6 +255,7 @@ export default function ConstructionDashboard({ companyId, companyName, actor, c
               <span className="block text-[11px] text-[#5b6b80]">{t("tapToSee")}</span>
             </span>
           </button>
+          {hasSite && <Link prefetch={false} href="/dashboard/construction/diary" className={btn}><Icon d="M5 4h11l3 3v13H5zM9 9h6M9 13h6M9 17h3" />{ts("todayDiary")}</Link>}
           <Link prefetch={false} href={`${P}/new`} className={btn}><Icon d="M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6" />{t("newProject")}</Link>
           <Link prefetch={false} href="/dashboard/quotes/new?staged=1" className={btnPri}><Icon d="M12 5v14M5 12h14" />{t("stagedQuote")}</Link>
         </div>
@@ -431,6 +436,47 @@ export default function ConstructionDashboard({ companyId, companyName, actor, c
           })}
           {d.subs.length > 8 && <Link prefetch={false} href="/dashboard/construction/subcontractors" className="mt-2 inline-block text-[12.5px] font-bold text-[#0f766e]">{t("subs.seeAll", { n: d.subs.length })}</Link>}
         </section>
+      )}
+
+      {/* Paso C.8: quejas y pendientes del cliente + diario de hoy */}
+      {hasSite && totalOpen > 0 && (
+        <div className="mt-3.5 grid gap-3.5 xl:grid-cols-2">
+          <section className={`${card} p-4`}>
+            <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-[15px] font-bold text-[#0b1f3a]">{ts("dashComplaints")}</h2>
+              {d.complaints.length > 0 ? <OutlineTag tone="red">{ts("openN", { n: d.complaints.length })}</OutlineTag> : <OutlineTag tone="green">{ts("noneOpen")}</OutlineTag>}</div>
+            {d.complaints.length === 0 && d.punchRows.length === 0 && <p className="mt-3 text-[13px] text-[#5b6b80]">{ts("dashNoComplaints")}</p>}
+            <div className="mt-1 flex flex-col">
+              {d.complaints.slice(0, 6).map((x) => (
+                <Link prefetch={false} key={x.id} href={`${P}/${x.project_id}?from=dash#punch`} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-t border-[#eef2f4] py-2.5 text-[13px] text-[#0b1f3a] transition-colors hover:bg-[#f7fbfa]">
+                  <span className="min-w-0"><b className="block truncate">{x.project.name} <span className="font-medium text-[#5b6b80]">· «{x.title}»</span></b>
+                    <span className="block truncate text-[11.5px] text-[#5b6b80]">{[ts("reportedOn", { d: tinyDay(x.reported_on) }), x.photos ? ts("nPhotos", { n: x.photos }) : "", x.responsible ? ts("resp", { name: x.responsible }) : ""].filter(Boolean).join(" · ")}</span></span>
+                  <OutlineTag tone={x.status === "fixing" ? "orange" : "red"}>{x.status === "fixing" ? ts("ps.fixing") : ts("fixIt")}</OutlineTag>
+                </Link>
+              ))}
+              {d.punchRows.slice(0, 6).map((x) => (
+                <Link prefetch={false} key={x.project.id} href={`${P}/${x.project.id}?from=dash#punch`} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-t border-[#eef2f4] py-2.5 text-[13px] text-[#0b1f3a] transition-colors hover:bg-[#f7fbfa]">
+                  <span className="min-w-0"><b className="block truncate">{x.project.name} <span className="font-medium text-[#5b6b80]">· {ts("punchProgress", { n: x.done, m: x.total })}</span></b>
+                    <span className="mt-1 block h-1.5 max-w-[220px] rounded-full bg-[#edf1f3]"><span className="block h-1.5 rounded-full bg-[#0f766e]" style={{ width: `${Math.round((x.done / Math.max(1, x.total)) * 100)}%` }} /></span></span>
+                  <OutlineTag tone="teal">{ts("inProgress")}</OutlineTag>
+                </Link>
+              ))}
+            </div>
+          </section>
+          <section className={`${card} p-4`}>
+            <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-[15px] font-bold text-[#0b1f3a]">{ts("todayTitle")}</h2>
+              {d.diary.length > 0 && <OutlineTag tone={d.diary.every((x) => x.done) ? "green" : "orange"}>{ts("todayCount", { n: d.diary.filter((x) => x.done).length, m: d.diary.length })}</OutlineTag>}</div>
+            {d.diary.length === 0 && <p className="mt-3 text-[13px] text-[#5b6b80]">{ts("dashNoDiary")}</p>}
+            <div className="mt-1 flex flex-col">
+              {d.diary.slice(0, 8).map((x) => (
+                <Link prefetch={false} key={x.p.id} href={`/dashboard/construction/diary?project=${x.p.id}`} className="flex items-center gap-3 border-t border-[#eef2f4] py-2.5 text-[13px] text-[#0b1f3a] transition-colors hover:bg-[#f7fbfa]">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full" style={{ background: x.done ? "#ecfdf5" : "#fff7ed", color: x.done ? "#059669" : "#ea580c" }}><Icon d={x.done ? "m5 12 5 5 9-10" : "M12 5v14M5 12h14"} className="h-4 w-4" /></span>
+                  <span className="min-w-0 flex-1"><b className="block truncate">{x.p.name}</b><span className="block truncate text-[11.5px] text-[#5b6b80]">{x.stage || projectCode(x.p.number)}</span></span>
+                  <span className="shrink-0 text-[12px] font-bold" style={{ color: x.done ? "#047857" : "#c2410c" }}>{x.done ? ts("done") : ts("missing")}</span>
+                </Link>
+              ))}
+            </div>
+          </section>
+        </div>
       )}
 
       {/* Proyectos en curso */}

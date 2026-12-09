@@ -142,6 +142,8 @@ const CONSTRUCTION_NAV: NavItem[] = [
   { label: "Projects", href: `${CONS}/projects`, addHref: `${CONS}/projects/new`, addLabel: "Project", roles: MANAGE, icon: "M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6M9 11h.01M15 11h.01" },
   // Paso C.7: Subcontratistas de todas las obras (solo dueño/manager: costo y ganancia internos)
   { label: "Subcontractors", href: `${CONS}/subcontractors`, roles: ["owner", "manager"], icon: "M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.5-2.5z" },
+  // Paso C.8: Diario de obra — lo llena todo el equipo, también el técnico desde el celular
+  { label: "Site diary", href: `${CONS}/diary`, icon: "M5 4h11l3 3v13H5zM9 9h6M9 13h6M9 17h3" },
   { label: "Stage templates", href: `${CONS}/templates`, addHref: `${CONS}/templates?new=1`, addLabel: "Template", roles: MANAGE, icon: "M5 4h14v16H5zM9 8h6M9 12h6M9 16h3" },
 ];
 const NAV_BY_APP: Record<AppId, NavItem[]> = { finance: FINANCE_NAV, qr: QR_NAV, inventory: INVENTORY_NAV, jobs: JOBS_NAV, construction: CONSTRUCTION_NAV };
@@ -231,8 +233,9 @@ function DesktopNav({ role, onNavigate }: { role: Role | null; onNavigate?: () =
   // El técnico solo ve Jobs e Inventory
   // Paso C.1: Construcción solo para empresas de ese módulo (y no para el técnico)
   const mod = useCompanyModule();
-  const apps = APP_ORDER.filter((id) => role !== "technician" || id === "inventory" || id === "jobs")
-    .filter((id) => id !== "construction" || (mod === "construction" && role !== "technician"));
+  // Paso C.8: el técnico de construcción ve Construcción solo para llenar el Diario de obra
+  const apps = APP_ORDER.filter((id) => role !== "technician" || id === "inventory" || id === "jobs" || id === "construction")
+    .filter((id) => id !== "construction" || mod === "construction");
   const installApp = useInstallApp();
   const showGlobal = Boolean(role && SETTINGS.roles?.includes(role));
   const extras = showGlobal ? [
