@@ -3802,6 +3802,7 @@
     "left": "Pagos que faltan",
     "none": "Ninguno",
     "nextPayment": "Próximo pago",
+    "nextPayments": "Próximos pagos",
     "recordAmt": "Anotar pago · {amt}",
     "hidePayments": "Ocultar pagos",
     "payments": "Pagos ({n})",

@@ -28,6 +28,23 @@ export function dueOf(f: Pick<Financed, "next_due" | "owed">, today: string): { 
   if (days <= SOON_DAYS) return { tone: "soon", days, label: `Due in ${days} day${days === 1 ? "" : "s"}` };
   return { tone: "ok", days, label: `Due in ${days} days` };
 }
+// Suma meses a una fecha 'yyyy-mm-dd' como Postgres (si el día no existe en ese mes, el último día del mes)
+export function addMonthsIso(day: string, k: number) {
+  const [y, m, d] = day.slice(0, 10).split("-").map(Number);
+  const t = new Date(Date.UTC(y, m - 1 + k, 1));
+  const last = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), Math.min(d, last))).toISOString().slice(0, 10);
+}
+// Cuántas cuotas ya se anotaron aquí (mueven la fecha del próximo pago), igual que financing_list()
+export const shiftOf = (tracked: number, monthly: number) => (monthly > 0 ? Math.floor(n(tracked) / monthly + 0.0001) : 0);
+// Las próximas fechas a pagar (hasta 6), con su monto (la última puede ser menor)
+export function upcomingOf(f: Pick<Financed, "first_due" | "tracked" | "monthly_payment" | "owed">, count = 6): { date: string; amount: number }[] {
+  const mo = n(f.monthly_payment); let left = n(f.owed);
+  if (mo <= 0 || left <= 0.004 || !f.first_due) return [];
+  const k0 = shiftOf(f.tracked, mo); const out: { date: string; amount: number }[] = [];
+  for (let i = 0; i < count && left > 0.004; i++) { const a = r2(Math.min(mo, left)); out.push({ date: addMonthsIso(f.first_due, k0 + i), amount: a }); left = r2(left - a); }
+  return out;
+}
 // Lo que toca pagar en la próxima cuota (la última puede ser menor)
 export const nextAmount = (f: Pick<Financed, "owed" | "monthly_payment">) => r2(Math.min(n(f.owed), n(f.monthly_payment)));
 export const progressOf = (f: Pick<Financed, "paid" | "total">) => (n(f.total) > 0 ? Math.max(0, Math.min(100, (n(f.paid) / n(f.total)) * 100)) : 0);

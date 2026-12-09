@@ -10,7 +10,7 @@ import { askConfirm, confirmDelete } from "@/lib/confirm";
 import { useTranslations } from "next-intl";
 import { r2 } from "@/lib/finance-period";
 import { useFinTx } from "@/i18n/useFinTx";
-import { DueTone, FinPayment, Financed, dueOf, financingTotals, needsFinancingSql, nextAmount, progressOf } from "@/lib/financing";
+import { DueTone, FinPayment, Financed, dueOf, financingTotals, needsFinancingSql, nextAmount, progressOf, addMonthsIso, shiftOf, upcomingOf } from "@/lib/financing";
 import { CATEGORIES } from "@/components/expenses/ExpensesWorkspace";
 import SelectMenu from "@/components/ui/SelectMenu";
 import DatePicker from "@/components/ui/DatePicker";
@@ -127,7 +127,13 @@ export default function FinancingWorkspace({ companyId, today, list, needsSql, e
             {stat(tt("stillOwed"), money(f.owed), f.owed > 0.004 ? "text-[#be123c]" : "text-[#0b1f3a]")}
             {stat(tt("monthly"), money(f.monthly_payment))}
             {stat(tt("left"), f.owed > 0.004 ? tt("of", { a: f.installments_left, b: f.installments_total }) : tt("none"))}
-            {stat(tt("nextPayment"), f.next_due ? dayLong(f.next_due) : "—", due.tone === "overdue" ? "text-[#be123c]" : "text-[#0b1f3a]")}
+            {/* Las próximas fechas a pagar (6 meses), del mismo tamaño y color que la etiqueta */}
+            <div className="min-w-0"><p className="text-[11.5px] font-medium text-slate-400">{tt("nextPayments")}</p>
+              {(() => { const up = upcomingOf(f); return up.length ? (
+                <ul className="mt-0.5 space-y-0.5">
+                  {up.map((u, i) => <li key={u.date} className={`truncate text-[11.5px] font-medium tabular-nums ${i === 0 && due.tone === "overdue" ? "text-[#be123c]" : "text-slate-400"}`}>{dayLong(u.date)}{u.amount < nextAmount(f) - 0.004 ? ` · ${money(u.amount)}` : ""}</li>)}
+                </ul>) : <p className="mt-0.5 text-[11.5px] font-medium text-slate-400">—</p>; })()}
+            </div>
           </div>
           {f.notes && <p className="mt-3 text-[12.5px] text-slate-500">{f.notes}</p>}
 
@@ -231,7 +237,8 @@ function PurchaseForm({ companyId, today, purchase, onCancel, onDone }: { compan
   const [downExpense, setDownExpense] = useState(true);
   const [monthly, setMonthly] = useState(purchase ? String(purchase.monthly_payment) : "");
   const [opening, setOpening] = useState(purchase ? String(purchase.opening_paid || "") : "");
-  const [firstDue, setFirstDue] = useState(purchase?.first_due ?? "");
+  // En el formulario se escribe la fecha del PRÓXIMO pago (la que sigue); se guarda como la primera fecha quitando las cuotas ya anotadas
+  const [firstDue, setFirstDue] = useState(purchase ? (purchase.next_due ?? purchase.first_due ?? "") : "");
   const [notes, setNotes] = useState(purchase?.notes ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -247,7 +254,7 @@ function PurchaseForm({ companyId, today, purchase, onCancel, onDone }: { compan
     setBusy(true); setError("");
     const { error: e } = await createClient().rpc("financing_save", {
       p_id: purchase?.id ?? null, p_company: companyId, p_name: name, p_vendor: vendor, p_category: category, p_purchased_on: bought || null,
-      p_total: T, p_down: D, p_opening_paid: O, p_monthly: Mo, p_first_due: firstDue, p_notes: notes, p_down_expense: !purchase && downExpense && D > 0,
+      p_total: T, p_down: D, p_opening_paid: O, p_monthly: Mo, p_first_due: purchase ? addMonthsIso(firstDue, -shiftOf(tracked, Mo)) : firstDue, p_notes: notes, p_down_expense: !purchase && downExpense && D > 0,
     });
     if (e) { setBusy(false); return setError(err(e)); }
     onDone(purchase ? tt("updated") : tt("added"));
