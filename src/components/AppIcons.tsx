@@ -225,3 +225,53 @@ export function StagedQuoteArt({ size = 48, className = "" }: { size?: number; c
     </svg>
   );
 }
+
+// ---------- Paso C.4c: "Quién la hace" con íconos ilustrados (mismo estilo de las apps) ----------
+export type WhoKind = "us" | "sub" | "owner" | "tbd" | "allowance";
+export function WhoArt({ who, size = 22, className = "" }: { who: WhoKind; size?: number; className?: string }) {
+  const N = "#0b1f3a";
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} className={`shrink-0 ${className}`} aria-hidden="true">
+      {who === "us" && (<>
+        <circle cx="12" cy="12" r="11" fill="#e3f6f2" />
+        <circle cx="15.6" cy="8.6" r="2.6" fill="#b6e6dd" stroke="#0f766e" strokeWidth="1" />
+        <path d="M11.4 18.5a4.2 4.2 0 0 1 8.4 0z" fill="#b6e6dd" stroke="#0f766e" strokeWidth="1" strokeLinejoin="round" />
+        <circle cx="9.2" cy="9.4" r="3" fill="#fff" stroke="#0f766e" strokeWidth="1.2" />
+        <path d="M4 19a5.2 5.2 0 0 1 10.4 0z" fill="#14a39a" stroke={N} strokeWidth="1.1" strokeLinejoin="round" />
+      </>)}
+      {who === "sub" && (<>
+        <circle cx="12" cy="12" r="11" fill="#eef2ff" />
+        <path d="M9.3 8V6.6c0-.6.4-1 1-1h3.4c.6 0 1 .4 1 1V8" fill="none" stroke={N} strokeWidth="1.3" strokeLinecap="round" />
+        <rect x="4.8" y="8" width="14.4" height="10" rx="2" fill="#fff" stroke="#4338ca" strokeWidth="1.2" />
+        <path d="M4.8 12.2h14.4" stroke="#4338ca" strokeWidth="1.1" />
+        <rect x="10.6" y="11" width="2.8" height="2.6" rx=".7" fill="#e8713a" />
+      </>)}
+      {who === "owner" && (<>
+        <circle cx="12" cy="12" r="11" fill="#f3e8ff" />
+        <path d="M6 11.2 12 6.4l6 4.8v6.6c0 .5-.4.9-.9.9H6.9a.9.9 0 0 1-.9-.9z" fill="#fff" stroke="#6d28d9" strokeWidth="1.2" strokeLinejoin="round" />
+        <path d="M4.6 12.2 12 6.2l7.4 6" fill="none" stroke={N} strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+        <rect x="10.3" y="13.6" width="3.4" height="5.1" rx=".6" fill="#ddd6fe" stroke="#6d28d9" strokeWidth="1" />
+      </>)}
+      {who === "tbd" && (<>
+        <circle cx="12" cy="12" r="11" fill="#f1f5f9" />
+        <path d="M5.5 7.8c0-1.2 1-2.2 2.2-2.2h8.6c1.2 0 2.2 1 2.2 2.2v6c0 1.2-1 2.2-2.2 2.2H11l-3.3 2.6V16h0c-1.2 0-2.2-1-2.2-2.2z" fill="#fff" stroke="#64748b" strokeWidth="1.2" strokeLinejoin="round" />
+        <path d="M10.4 9.3a1.7 1.7 0 0 1 3.3.5c0 1.1-1.7 1.3-1.7 2.3" fill="none" stroke={N} strokeWidth="1.3" strokeLinecap="round" />
+        <circle cx="12" cy="13.8" r=".75" fill="#e8713a" />
+      </>)}
+      {who === "allowance" && (<>
+        <circle cx="12" cy="12" r="11" fill="#fff1e6" />
+        <rect x="4.8" y="7.6" width="14.4" height="10.6" rx="2" fill="#fff" stroke="#c2410c" strokeWidth="1.2" />
+        <path d="M4.8 9.6c0-1.1.9-2 2-2h9.6" fill="none" stroke={N} strokeWidth="1.3" strokeLinecap="round" />
+        <path d="M14.6 11.3h4.6v3.6h-4.6a1.8 1.8 0 0 1 0-3.6z" fill="#ffd9bf" stroke="#c2410c" strokeWidth="1.1" />
+        <circle cx="15" cy="13.1" r=".9" fill="#e8713a" />
+      </>)}
+    </svg>
+  );
+}
+
+// Etiqueta con solo borde (sin fondo, esquinas de 10 px): "Solo tú", "Suma 100%", "Borrador"…
+export function OutlineTag({ children, tone = "orange", className = "" }: { children: React.ReactNode; tone?: "orange" | "green" | "red" | "gray" | "teal"; className?: string }) {
+  const c = { orange: "#e8713a", green: "#059669", red: "#e11d48", gray: "#94a3b8", teal: "#14a39a" }[tone];
+  const tx = { orange: "#c2410c", green: "#047857", red: "#be123c", gray: "#475569", teal: "#0f766e" }[tone];
+  return <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-[10px] border-[1.5px] bg-transparent px-2.5 py-[3px] text-[11.5px] font-bold ${className}`} style={{ borderColor: c, color: tx }}>{children}</span>;
+}

@@ -13,7 +13,7 @@ import {
 import SelectMenu from "@/components/ui/SelectMenu";
 import { Check, panelClass, optionClass } from "@/components/ui/SearchSelect";
 import { Toast } from "@/components/sales/SalesBits";
-import { ConstructionArt } from "@/components/AppIcons";
+import { ConstructionArt, OutlineTag, WhoArt } from "@/components/AppIcons";
 import AutoTextarea from "@/components/ui/AutoTextarea";
 import Link from "next/link";
 
@@ -46,16 +46,16 @@ const PLUS = "M12 5v14M5 12h14";
 export function WhoLabel({ who, label }: { who: Who; label: string }) {
   const s = WHO_STYLE[who];
   return (
-    <span className="inline-flex min-w-0 items-center gap-1.5 text-[12.5px] font-bold" style={{ color: s.color }}>
-      <Icon d={s.icon} className="h-4 w-4 shrink-0" /><span className="truncate">{label}</span>
+    <span className="inline-flex min-w-0 items-center gap-2 text-[12.5px] font-bold" style={{ color: s.color }}>
+      <WhoArt who={who} size={22} /><span className="truncate">{label}</span>
     </span>
   );
 }
 
-export function WhoPicker({ value, onChange, label }: { value: Who; onChange: (v: Who) => void; label: (w: Who) => string }) {
+export function WhoPicker({ value, onChange, label, boxed = false }: { value: Who; onChange: (v: Who) => void; label: (w: Who) => string; boxed?: boolean }) {
   return (
     <Listbox value={value} onChange={onChange}>
-      <ListboxButton className="flex h-10 w-full items-center justify-between gap-1 rounded-lg border border-transparent px-2 text-left transition-colors hover:border-slate-200 hover:bg-slate-50 focus:outline-none data-[open]:border-[#0f766e] data-[open]:bg-white">
+      <ListboxButton className={`flex h-10 w-full items-center justify-between gap-1 rounded-lg border px-2 text-left transition-colors hover:border-slate-300 hover:bg-slate-50 focus:outline-none data-[open]:border-[#0f766e] data-[open]:bg-white ${boxed ? "border-slate-200 bg-white" : "border-transparent"}`}>
         <WhoLabel who={value} label={label(value)} />
         <svg viewBox="0 0 20 20" className="h-4 w-4 shrink-0 text-slate-400" fill="currentColor" aria-hidden="true"><path d="M5.3 7.3a1 1 0 0 1 1.4 0L10 10.6l3.3-3.3a1 1 0 1 1 1.4 1.4l-4 4a1 1 0 0 1-1.4 0l-4-4a1 1 0 0 1 0-1.4z" /></svg>
       </ListboxButton>
@@ -106,9 +106,10 @@ export function NumInput({ value, onChange, suffix, ariaLabel, max, small = fals
 }
 
 function SumPill({ total, ok, okText, badText }: { total: number; ok: boolean; okText: string; badText: string }) {
+  // C.4c: etiqueta con solo borde (sin fondo), no parece botón
   return ok
-    ? <span className="inline-flex items-center gap-1 rounded-full bg-[#ecfdf5] px-2.5 py-1 text-[11.5px] font-bold text-[#047857]"><Icon d="M5 12.5 10 17 19 7.5" className="h-3.5 w-3.5" />{okText}</span>
-    : <span className="inline-flex items-center gap-1 rounded-full bg-[#fff1f2] px-2.5 py-1 text-[11.5px] font-bold text-[#be123c]">{badText.replace("{n}", String(total))}</span>;
+    ? <OutlineTag tone="green"><Icon d="M5 12.5 10 17 19 7.5" className="h-3.5 w-3.5" />{okText}</OutlineTag>
+    : <OutlineTag tone="red">{badText.replace("{n}", String(total))}</OutlineTag>;
 }
 
 export default function TemplatesWorkspace({ companyId, templates, needsSql, openNew, openId, back = null }: {

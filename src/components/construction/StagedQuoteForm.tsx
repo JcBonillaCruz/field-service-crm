@@ -10,7 +10,7 @@ import type { CustomerOption } from "@/lib/sales-server";
 import type { TaxRate } from "@/lib/tax";
 import { docLangOf } from "@/lib/doc-lang";
 import { askConfirm } from "@/lib/confirm";
-import { StageTemplate, TemplatePayment, WHO, WHO_STYLE, Who, evenSplit, newId, payTotal } from "@/lib/construction";
+import { StageTemplate, TemplatePayment, Who, evenSplit, newId, payTotal } from "@/lib/construction";
 import { addDays } from "@/lib/construction-projects";
 import {
   QStage, QuoteCosts, ScopeRow, StageCost, Staged, blankQStage, emptyCost, payPlan, pruneCosts, quoteCostTotals, releaseMap, round2,
@@ -23,7 +23,8 @@ import SearchSelect from "@/components/ui/SearchSelect";
 import MoneyInput from "@/components/ui/MoneyInput";
 import DatePicker from "@/components/ui/DatePicker";
 import { Toast } from "@/components/sales/SalesBits";
-import { Icon, NumInput, WhoLabel, btn, btnPri, card, fld, lbl } from "@/components/construction/TemplatesWorkspace";
+import { Icon, NumInput, WhoLabel, WhoPicker, btn, btnPri, card, fld, lbl } from "@/components/construction/TemplatesWorkspace";
+import { OutlineTag } from "@/components/AppIcons";
 import { QuoteTypePicker } from "@/components/construction/QuoteTypePicker";
 import AutoTextarea from "@/components/ui/AutoTextarea";
 import { withBack } from "@/lib/back-to";
@@ -263,12 +264,12 @@ export default function StagedQuoteForm({ companyId, actor, customers, templates
 
   const closeHref = editing ? `${base}/${src!.id}` : base;
   const head = (
-    <div className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 border-b border-[#e3e9ec] bg-white px-4 py-3 sm:px-6">
+    <div className={`z-20 flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-[#e3e9ec] bg-white px-4 py-3 sm:px-6 ${editing ? "sticky top-0" : "max-lg:sticky max-lg:top-0"}`}>
       <div className="min-w-0">
         <Link prefetch={false} href={base} className="text-[12px] font-bold text-[#0f766e] hover:underline">← {t("quotes")}</Link>
         <h1 className="flex flex-wrap items-center gap-2 text-[19px] font-extrabold tracking-tight text-[#0b1f3a]">
           {editing ? t("editTitle") : t("newTitle")}
-          <span className="rounded-full bg-[#f1f5f9] px-2.5 py-0.5 text-[11px] font-bold text-[#475569]">{editing ? src!.number : t("draft")}</span>
+          <OutlineTag tone="gray">{editing ? src!.number : t("draft")}</OutlineTag>
         </h1>
       </div>
       <div className="flex flex-wrap items-center gap-2">
@@ -285,8 +286,11 @@ export default function StagedQuoteForm({ companyId, actor, customers, templates
   return (
     // Igual que la cotización normal: al crear en computadora, ventana flotante sobre la lista
     <div className={!editing ? "lg:fixed lg:inset-0 lg:z-[50] lg:flex lg:items-stretch lg:justify-center lg:bg-[#0b1f3a]/45 lg:px-6 lg:py-6" : ""}>
-      <div className={`min-h-[calc(100vh-4rem)] bg-[#f4f7f8] ${!editing ? "bp-scroll lg:min-h-0 lg:w-full lg:max-w-[1440px] lg:overflow-y-auto lg:overscroll-contain lg:rounded-2xl lg:shadow-[0_24px_60px_rgba(11,31,58,0.25)] lg:animate-[bp-pop-in_0.2s_ease-out]" : ""}`}>
+      {/* C.4c: la ventana respeta sus esquinas redondas; el encabezado queda fijo arriba de lado a lado
+          y la barra de scroll empieza debajo de él */}
+      <div className={`min-h-[calc(100vh-4rem)] bg-[#f4f7f8] ${!editing ? "lg:flex lg:min-h-0 lg:w-full lg:max-w-[1440px] lg:flex-col lg:overflow-hidden lg:rounded-2xl lg:shadow-[0_24px_60px_rgba(11,31,58,0.25)] lg:animate-[bp-pop-in_0.2s_ease-out]" : ""}`}>
         {head}
+        <div className={!editing ? "bp-scroll lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain" : ""}>
         <div className="flex flex-wrap items-start gap-4 px-4 pb-16 pt-4 sm:px-6">
           {/* ===================== Izquierda ===================== */}
           <div className="flex min-w-0 flex-[999_1_640px] flex-col gap-4">
@@ -351,14 +355,7 @@ export default function StagedQuoteForm({ companyId, actor, customers, templates
                           <label className="min-w-0"><span className={`${lbl} mb-1 block`}>{t("stageName")}</span>
                             <input className={fld} value={s.name} autoFocus={!s.name} placeholder={t("stageNamePh")} onChange={(e) => upd(s.id, { name: e.target.value })} /></label>
                           <div className="min-w-0"><span className={`${lbl} mb-1 block`}>{t("who")}</span>
-                            <div className="flex flex-wrap gap-x-3 gap-y-1.5 pt-1">
-                              {WHO.map((w) => (
-                                <button key={w} type="button" onClick={() => upd(s.id, { who: w })}
-                                  className={`border-b-2 pb-0.5 transition-opacity ${s.who === w ? "" : "border-transparent opacity-45 hover:opacity-80"}`} style={{ borderColor: s.who === w ? WHO_STYLE[w].color : undefined }}>
-                                  <WhoLabel who={w} label={tc(`who.${w}`)} />
-                                </button>
-                              ))}
-                            </div>
+                            <WhoPicker boxed value={s.who} onChange={(w) => upd(s.id, { who: w })} label={(w) => tc(`who.${w}`)} />
                           </div>
                           <div className="min-w-0"><span className={`${lbl} mb-1 block`}>{t("days")}</span><NumInput value={s.days} ariaLabel={t("days")} onChange={(n) => upd(s.id, { days: Math.max(1, Math.round(n)) })} /></div>
                           <div className="min-w-0"><span className={`${lbl} mb-1 block`}>{t("price")}</span>
@@ -392,7 +389,7 @@ export default function StagedQuoteForm({ companyId, actor, customers, templates
                         {canCost && !unpriced(s.who) && (
                           <div className="rounded-xl border border-[#e2e8f0] bg-[#f8fafc] p-3">
                             <div className="flex flex-wrap items-center justify-between gap-2">
-                              <span className="rounded-full bg-[#e2e8f0] px-2.5 py-0.5 text-[11px] font-bold text-[#334155]">{t("onlyYou")}</span>
+                              <OutlineTag tone="orange">{t("onlyYou")}</OutlineTag>
                               <span className="text-[12.5px] text-[#334155]">{t("stageProfit")} <b className={stagePrice(s) - ctot.total >= 0 ? "text-[#047857]" : "text-[#be123c]"}>{money(stagePrice(s) - ctot.total)}{stagePrice(s) > 0 ? ` · ${Math.round(((stagePrice(s) - ctot.total) / stagePrice(s)) * 100)}%` : ""}</b></span>
                             </div>
                             <div className="mt-2 grid gap-3 lg:grid-cols-[11rem_minmax(0,1fr)]">
@@ -487,7 +484,7 @@ export default function StagedQuoteForm({ companyId, actor, customers, templates
           </div>
 
           {/* ===================== Derecha ===================== */}
-          <aside className="flex min-w-0 flex-[1_1_380px] flex-col gap-4 lg:sticky lg:top-[4.5rem]">
+          <aside className={`flex min-w-0 flex-[1_1_380px] flex-col gap-4 lg:sticky ${editing ? "lg:top-[4.5rem]" : "lg:top-4"}`}>
             <section className={`${card} p-4 sm:p-5`}>
               <h2 className="text-[15px] font-bold text-[#0b1f3a]">{t("payTitle")}</h2>
               <p className="mt-0.5 text-[12px] text-[#5b6b80]">{t("payHint")}</p>
@@ -510,14 +507,17 @@ export default function StagedQuoteForm({ companyId, actor, customers, templates
                           onChange={(v) => updPay(p.id, v === "sign" ? { trigger: "sign", stage_id: null } : { trigger: "stage", stage_id: v })} />
                       </div>
                       {/* Qué etapas cubre este pago: con su nombre, en gris y fácil de leer */}
-                      <div className="mt-2 text-[12px] leading-[1.55] text-[#7a8899]">
+                      <div className="mt-2 border-t border-[#eef2f4] pt-2 text-[12px] text-[#7a8899]">
                         {r.stageIdx == null
-                          ? <span>{t("depositLine")}</span>
-                          : covered.map((s, k) => (
-                            <span key={s.id} className="mr-1 inline-block">
-                              <b className="font-semibold text-[#94a3b8]">{r.from + k + 1}</b> {s.name || t("noName")}{k < covered.length - 1 ? <span className="ml-1 text-[#cbd5e1]">·</span> : null}
-                            </span>
-                          ))}
+                          ? <p>{t("depositLine")}</p>
+                          : <ul className="flex flex-col gap-1">
+                              {covered.map((s, k) => (
+                                <li key={s.id} className="grid grid-cols-[1.4rem_minmax(0,1fr)] items-baseline">
+                                  <span className="text-right font-semibold tabular-nums text-[#a3b0bf]">{r.from + k + 1}</span>
+                                  <span className="truncate pl-2">{s.name || t("noName")}</span>
+                                </li>
+                              ))}
+                            </ul>}
                       </div>
                     </div>
                   );
@@ -530,8 +530,8 @@ export default function StagedQuoteForm({ companyId, actor, customers, templates
                   {payments.length > 1 && <button type="button" onClick={splitEven} className="font-bold text-[#0f766e] hover:underline">{tc("evenSplit")}</button>}
                 </div>
                 {pOk
-                  ? <span className="inline-flex items-center gap-1 rounded-full bg-[#ecfdf5] px-2.5 py-1 text-[11.5px] font-bold text-[#047857]"><Icon d={CHECK_I} className="h-3.5 w-3.5" />{t("payOk")}</span>
-                  : <span className="rounded-full bg-[#fff1f2] px-2.5 py-1 text-[11.5px] font-bold text-[#be123c]">{t("payBad", { n: pSum })}</span>}
+                  ? <OutlineTag tone="green"><Icon d={CHECK_I} className="h-3.5 w-3.5" />{t("payOk")}</OutlineTag>
+                  : <OutlineTag tone="red">{t("payBad", { n: pSum })}</OutlineTag>}
               </div>
             </section>
 
@@ -554,7 +554,7 @@ export default function StagedQuoteForm({ companyId, actor, customers, templates
 
             {canCost && (
               <section className={`${card} flex flex-col gap-2 bg-[#f8fafc] p-4 text-[13px] sm:p-5`}>
-                <div className="flex items-center justify-between"><h2 className="text-[15px] font-bold text-[#0b1f3a]">{t("yourProfit")}</h2><span className="rounded-full bg-[#e2e8f0] px-2.5 py-0.5 text-[11px] font-bold text-[#334155]">{t("onlyYouShort")}</span></div>
+                <div className="flex items-center justify-between"><h2 className="text-[15px] font-bold text-[#0b1f3a]">{t("yourProfit")}</h2><OutlineTag tone="orange">{t("onlyYouShort")}</OutlineTag></div>
                 <div className="flex justify-between"><span>{t("subs")}</span><b className="tabular-nums text-[#be123c]">{money(ct.subs)}</b></div>
                 <div className="flex justify-between"><span>{t("materials")}</span><b className="tabular-nums text-[#be123c]">{money(ct.materials)}</b></div>
                 <div className="flex justify-between"><span>{t("labor")}</span><b className="tabular-nums text-[#be123c]">{money(ct.labor)}</b></div>
@@ -573,6 +573,7 @@ export default function StagedQuoteForm({ companyId, actor, customers, templates
               </button>
             </section>
           </aside>
+        </div>
         </div>
       </div>
       <Toast text={toast} />
