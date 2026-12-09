@@ -412,10 +412,16 @@ function MobileRow({ c, m, color, ...rs }: { c: ListRow; m?: { receivable: numbe
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[15.5px] font-semibold text-[#0b1f3a]">{name}</span>
             <Nickname text={c.nickname} />
-            {/* Sin correo en el celular: Receivables y Unused credits pegados al nombre, letra chica */}
-            <span className="mt-0.5 flex flex-wrap items-baseline gap-x-4 gap-y-0.5 text-[12.5px] leading-5">
-              <span className="whitespace-nowrap"><span className="text-slate-400">{t("receivables")}</span> <b className={`font-semibold tabular-nums ${rec > 0 ? "text-[#e8713a]" : "text-[#0b1f3a]"}`}>{usd(rec)}</b></span>
-              <span className="whitespace-nowrap"><span className="text-slate-400">{t("credits")}</span> <b className={`font-semibold tabular-nums ${cred > 0 ? "text-[#0f766e]" : "text-[#0b1f3a]"}`}>{usd(cred)}</b></span>
+            {/* Sin correo en el celular: como antes (título arriba, monto abajo, en 2 columnas), pero chico y pegado al nombre */}
+            <span className="mt-1 grid grid-cols-2 gap-x-3">
+              <span className="min-w-0">
+                <span className="block truncate text-[10px] font-semibold uppercase tracking-wide text-slate-400">{t("receivables")}</span>
+                <span className={`block text-[12.5px] font-semibold tabular-nums leading-5 ${rec > 0 ? "text-[#e8713a]" : "text-[#0b1f3a]"}`}>{usd(rec)}</span>
+              </span>
+              <span className="min-w-0">
+                <span className="block truncate text-[10px] font-semibold uppercase tracking-wide text-slate-400">{t("credits")}</span>
+                <span className={`block text-[12.5px] font-semibold tabular-nums leading-5 ${cred > 0 ? "text-[#0f766e]" : "text-[#0b1f3a]"}`}>{usd(cred)}</span>
+              </span>
             </span>
           </span>
           <svg viewBox="0 0 20 20" className="h-4 w-4 shrink-0 text-slate-300" fill="currentColor"><path d="M7.3 5.3a1 1 0 0 1 1.4 0l4 4a1 1 0 0 1 0 1.4l-4 4a1 1 0 0 1-1.4-1.4L10.6 10 7.3 6.7a1 1 0 0 1 0-1.4z" /></svg>
