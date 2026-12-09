@@ -12949,7 +12949,10 @@
     "backDash": "Dashboard",
     "spentSoFar": "Spent so far",
     "projectedCost": "Projected cost (with subs)",
-    "overEstimate": "You're {amount} over the estimated cost"
+    "overEstimate": "You're {amount} over the estimated cost",
+    "subsOfStage": "Subcontractor for this stage:",
+    "noSubOfStage": "A subcontractor does this stage and you haven't added them yet.",
+    "addSubStage": "Add subcontractor"
   },
   "cquote": {
     "type": "Quote type",
@@ -13512,7 +13515,7 @@
     "listTitle": "Subcontractors",
     "listSub": "All your subcontractors across every job: who's behind, what they charge, what you've paid and what they leave you.",
     "listEmpty": "No subcontractors yet",
-    "listEmptyHint": "Add them inside each project, in the Subcontractors section.",
+    "listEmptyHint": "Open a project and scroll to “Subcontractors on this project” (below Change orders), or tap a stage done by a subcontractor and use “+ Add subcontractor”.",
     "goProjects": "Go to projects",
     "listSearch": "Search company, trade or project",
     "listNone": "Nothing matches this filter.",

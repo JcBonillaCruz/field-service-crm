@@ -437,6 +437,21 @@ export default function ProjectView({ project, addresses, canCost, canDelete, es
               {d.end !== old.end && i < p.stages.length - 1 && (
                 <label className="mt-2 flex items-center gap-2 text-[12.5px] text-[#5b6b80]"><input type="checkbox" className="accent-[#0f766e]" checked={d.shift} onChange={(e) => set({ shift: e.target.checked })} />{t("shiftNext", { n: Math.abs(diffDays(old.end, d.end)), dir: diffDays(old.end, d.end) > 0 ? t("later") : t("earlier") })}</label>
               )}
+              {/* Paso C.7b: si esta etapa la hace un subcontratista, desde aquí mismo se agrega o se abre (solo dueño/manager) */}
+              {canCost && costData && d.who === "sub" && (() => {
+                const mine = costData.subs.filter((x) => x.stage_ids.includes(d.id));
+                return (
+                  <div className="mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-[#e3e9ec] bg-[#f8fafb] px-3 py-2.5 text-[12.5px]">
+                    <span className="font-semibold text-[#5b6b80]">{mine.length ? t("subsOfStage") : t("noSubOfStage")}</span>
+                    {mine.map((x) => (
+                      <button key={x.id} type="button" onClick={() => window.dispatchEvent(new CustomEvent("bp:openSub", { detail: { id: x.id } }))}
+                        className="rounded-[10px] border-[1.5px] border-[#14a39a] px-2.5 py-[3px] font-bold text-[#0f766e] hover:bg-[#e9f7f4]">{x.name}</button>
+                    ))}
+                    <button type="button" onClick={() => window.dispatchEvent(new CustomEvent("bp:openSub", { detail: { stage: d.id } }))}
+                      className="ml-auto font-bold text-[#0f766e] hover:underline">+ {t("addSubStage")}</button>
+                  </div>
+                );
+              })()}
               <label className="mt-4 block"><span className={`${lbl} mb-1 block`}>{d.status === "stop" ? t("stopWhy") : t("stageNote")}</span>
                 <textarea rows={2} className={`${fld} h-auto py-2`} value={d.note} placeholder={d.status === "stop" ? t("stopWhyPh") : ""} onChange={(e) => set({ note: e.target.value })} /></label>
               <div className="mt-4 flex flex-wrap items-center justify-end gap-2">

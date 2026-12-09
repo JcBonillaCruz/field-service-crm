@@ -12944,7 +12944,10 @@
     "backDash": "Tablero",
     "spentSoFar": "Gastado hasta hoy",
     "projectedCost": "Costo proyectado (con subs)",
-    "overEstimate": "Ya te pasaste {amount} del costo estimado"
+    "overEstimate": "Ya te pasaste {amount} del costo estimado",
+    "subsOfStage": "Subcontratista de esta etapa:",
+    "noSubOfStage": "Esta etapa la hace un subcontratista y todavía no lo agregas.",
+    "addSubStage": "Agregar subcontratista"
   },
   "cquote": {
     "type": "Tipo de cotización",
@@ -13507,7 +13510,7 @@
     "listTitle": "Subcontratistas",
     "listSub": "Todos tus subcontratistas de todas las obras: quién va atrasado, cuánto te cobran, cuánto ya les pagaste y lo que te dejan.",
     "listEmpty": "Todavía no tienes subcontratistas",
-    "listEmptyHint": "Se agregan dentro de cada proyecto, en la sección Subcontratistas.",
+    "listEmptyHint": "Abre un proyecto y baja hasta la sección «Subcontratistas de este proyecto» (debajo de Órdenes de cambio), o toca una etapa que hace un subcontratista y usa «+ Agregar subcontratista».",
     "goProjects": "Ir a proyectos",
     "listSearch": "Buscar empresa, oficio o proyecto",
     "listNone": "Nada con este filtro.",

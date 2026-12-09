@@ -195,6 +195,19 @@ export default function ProjectCosts({ project, estCost, budgets: budgets0, subs
     setPay(null); setMsg(t("paySaved")); reload();
   }
 
+  // Paso C.7b: desde el editor de una etapa (Quién: Subcontratista) se abre el sub o uno nuevo ya ligado a esa etapa
+  useEffect(() => {
+    const fn = (e: Event) => {
+      const dt = (e as CustomEvent<{ id?: string; stage?: string }>).detail ?? {};
+      setPay(null); setExp(null);
+      const found = dt.id ? subs.find((x) => x.id === dt.id) : null;
+      setSub(found ? { ...found } : { ...emptySub(), stage_ids: dt.stage ? [dt.stage] : [], status: "wait" });
+      requestAnimationFrame(() => document.getElementById("sub-editor")?.scrollIntoView({ behavior: "smooth", block: "center" }));
+    };
+    window.addEventListener("bp:openSub", fn);
+    return () => window.removeEventListener("bp:openSub", fn);
+  }, [subs]);
+
   const subPays = sub?.id ? exps.filter((e) => e.subcontract_id === sub.id) : [];
   const subTot = subs.reduce((a, s) => ({ cost: a.cost + s.cost, price: a.price + s.price, paid: a.paid + (c.paid.get(s.id) ?? 0) }), { cost: 0, price: 0, paid: 0 });
   const stLabel = (s: SubStatus) => t(`sst.${s}`);
