@@ -22,6 +22,8 @@ import { Icon, NumInput, WhoPicker, btn, btnPri, card, fld, lbl } from "@/compon
 import { CO_STATE_TONE, coState } from "@/lib/change-orders";
 import type { CoDocRow } from "@/components/construction/ChangeOrderForm";
 import { OutlineTag } from "@/components/AppIcons";
+import ProjectCosts from "@/components/construction/ProjectCosts";
+import { effectiveCost, type CostExp, type Sub } from "@/lib/construction-costs";
 
 // =====================================================================
 // Paso C.2 · Proyecto (pantalla 2 del diseño aprobado 7 dic 2026)
@@ -79,8 +81,9 @@ type StageDraft = ProjectStage & { shift: boolean };
 export type ProjInvoice = { id: string; number: string; status: string; total: number; amount_paid: number; written_off: number; due_date: string | null; construction_payment_id: string | null };
 type InfoDraft = { name: string; address_id: string; start_date: string; contract_amount: number; est_cost: number; reference: string; notes: string; shift: boolean };
 
-export default function ProjectView({ project, addresses, canCost, canDelete, estCost, invoices = [], actor = "", quote = null, changeOrders = [] }: {
+export default function ProjectView({ project, addresses, canCost, canDelete, estCost, invoices = [], actor = "", quote = null, changeOrders = [], costData = null }: {
   project: Project; addresses: AddressOpt[]; canCost: boolean; canDelete: boolean; estCost: number | null; invoices?: ProjInvoice[]; actor?: string; changeOrders?: CoDocRow[];
+  costData?: { budgets: Record<string, number>; subs: Sub[]; expenses: CostExp[]; spent: number; projected: number } | null; // Paso C.7 (solo dueño/manager)
   quote?: { id: string; number: string } | null; // Paso C.4: cotización por etapas de donde salió el proyecto
 }) {
   const t = useTranslations("cproj");
@@ -103,7 +106,9 @@ export default function ProjectView({ project, addresses, canCost, canDelete, es
   const m = useMemo(() => moneySummary(p), [p]);
   const counts = stageCounts(p.stages);
   const address = addresses.find((a) => a.id === p.address_id) ?? null;
-  const profit = p.contract_amount + p.change_orders_total - cost;
+  // Paso C.7: lo gastado de verdad (Gastos ligados a la obra + lo que falta pagar a subs). Si ya se pasó del estimado, la ganancia usa lo proyectado.
+  const [real, setReal] = useState({ spent: costData?.spent ?? 0, projected: costData?.projected ?? 0 });
+  const profit = p.contract_amount + p.change_orders_total - effectiveCost(cost, real.projected);
   const tco = useTranslations("co");
   // C.5: lo cobrado de las órdenes que se facturaron aparte
   const coSepPaid = invoices.filter((x) => !x.construction_payment_id).reduce((a, x) => a + Number(x.amount_paid || 0), 0);
@@ -320,7 +325,10 @@ export default function ProjectView({ project, addresses, canCost, canDelete, es
               <div className="mt-3 flex flex-col gap-1.5 text-[12.5px] text-[#3b4c63]">
                 <span className="flex justify-between"><span>{p.change_orders_total ? tco("currentContract") : t("contract")}</span><b className="text-[#0b1f3a]">{money(m.current)}</b></span>
                 <span className="flex justify-between"><span>{t("estCost")}</span><b className="text-[#be123c]">{money(cost)}</b></span>
-                {cost === 0 && <span className="text-[11.5px] text-[#94a3b8]">{t("addCostHint")}</span>}
+                {costData && <span className="flex justify-between"><span>{t("spentSoFar")}</span><b className="text-[#be123c]">{money(real.spent)}</b></span>}
+                {costData && real.projected > real.spent && <span className="flex justify-between"><span>{t("projectedCost")}</span><b className="text-[#be123c]">{money(real.projected)}</b></span>}
+                {costData && real.projected > cost && cost > 0 && <span className="text-[11.5px] font-semibold text-[#be123c]">{t("overEstimate", { amount: money(real.projected - cost) })}</span>}
+                {cost === 0 && real.projected === 0 && <span className="text-[11.5px] text-[#94a3b8]">{t("addCostHint")}</span>}
               </div>
             </button>
           )}
@@ -570,6 +578,11 @@ export default function ProjectView({ project, addresses, canCost, canDelete, es
           </div>
         )}
       </div>
+
+      {/* Paso C.7: costo vs presupuesto por etapa + subcontratistas (solo dueño/manager) */}
+      {canCost && costData && (
+        <ProjectCosts project={p} estCost={cost} budgets={costData.budgets} subs={costData.subs} expenses={costData.expenses} actor={actor} onTotals={setReal} />
+      )}
 
       {p.notes && (
         <div className={`${card} px-5 py-4`}>

@@ -8,9 +8,10 @@ import { createClient } from "@/lib/supabase/client";
 import { money } from "@/lib/finance-period";
 import { Project, projectCode, shortDay, tinyDay, todayStr, diffDays } from "@/lib/construction-projects";
 import {
-  DashAlert, DashCo, DashInvoice, DashPayment, HEALTH_STYLE, HealthKey, bal, buildDashboard,
+  DashAlert, DashCo, DashInvoice, DashPayment, DashSub, HEALTH_STYLE, HealthKey, bal, buildDashboard,
 } from "@/lib/construction-dashboard";
 import { invoiceArgs } from "@/lib/progress-invoice";
+import { SUB_TONE, r2 as round2 } from "@/lib/construction-costs";
 import FloatModal, { FloatClose } from "@/components/ui/FloatModal";
 import { Toast } from "@/components/sales/SalesBits";
 import { OutlineTag, ConstructionArt } from "@/components/AppIcons";
@@ -22,7 +23,7 @@ import { Icon, btn, btnPri, card, lbl } from "@/components/construction/Template
 //   Tocar una alerta: se quita, lleva al lugar y el contador baja. "Marcar todas como vistas".
 //   5 tarjetas · salud (dona) · cobrado vs. por cobrar · anillos de avance · listas para cobrar
 //   · necesita atención · proyectos en curso · esta semana. Todo es clic.
-// Subcontratistas (C.7) y quejas/punch list (C.8) se agregan cuando existan.
+// C.7: Subcontratistas · cómo van (solo dueño/manager). Quejas/punch list (C.8) se agregan cuando existan.
 // =====================================================================
 
 const P = "/dashboard/construction/projects";
@@ -37,8 +38,9 @@ const ALERT_STYLE: Record<DashAlert["type"], { c: string; bg: string; d: string 
   ready: { c: "#0f766e", bg: "#e9f7f4", d: "m5 12 5 5 9-10" },
   cowait: { c: "#c2410c", bg: "#fff7ed", d: "M4 20h4L19 9l-4-4L4 16zM13 7l4 4" },
   codecl: { c: "#be123c", bg: "#fff1f2", d: "M18 6 6 18M6 6l12 12" },
+  sublate: { c: "#c2410c", bg: "#fff7ed", d: "M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.5-2.5z" },
 };
-const DOT: Record<DashAlert["type"], string> = { overdue: "#e11d48", verylate: "#e11d48", late: "#ea580c", stop: "#64748b", ready: "#059669", cowait: "#ea580c", codecl: "#e11d48" };
+const DOT: Record<DashAlert["type"], string> = { overdue: "#e11d48", verylate: "#e11d48", late: "#ea580c", stop: "#64748b", ready: "#059669", cowait: "#ea580c", codecl: "#e11d48", sublate: "#ea580c" };
 
 function KIcon({ bg, fg, children }: { bg: string; fg: string; children: React.ReactNode }) {
   return (
@@ -59,17 +61,17 @@ function Ring({ pct, color, size = 56 }: { pct: number; color: string; size?: nu
   );
 }
 
-export default function ConstructionDashboard({ companyId, companyName, actor, canCost, needsSql, hasTemplates, projects, invoices, payments, changeOrders, seen, costs }: {
+export default function ConstructionDashboard({ companyId, companyName, actor, canCost, needsSql, hasTemplates, projects, invoices, payments, changeOrders, seen, costs, subs = [] }: {
   companyId: string; companyName: string; actor: string; canCost: boolean; needsSql: boolean; hasTemplates: boolean;
-  projects: Project[]; invoices: DashInvoice[]; payments: DashPayment[]; changeOrders: DashCo[]; seen: string[]; costs: [string, number][] | null;
+  projects: Project[]; invoices: DashInvoice[]; payments: DashPayment[]; changeOrders: DashCo[]; seen: string[]; costs: [string, number][] | null; subs?: DashSub[];
 }) {
   const t = useTranslations("cdash");
   const locale = useLocale();
   const router = useRouter();
   const [today, setToday] = useState(todayStr());
   useEffect(() => { setToday(todayStr()); }, []);
-  const d = useMemo(() => buildDashboard(projects, invoices, payments, changeOrders, costs ? new Map(costs) : null, today),
-    [projects, invoices, payments, changeOrders, costs, today]);
+  const d = useMemo(() => buildDashboard(projects, invoices, payments, changeOrders, costs ? new Map(costs) : null, today, subs),
+    [projects, invoices, payments, changeOrders, costs, today, subs]);
 
   const [seenSet, setSeenSet] = useState<Set<string>>(() => new Set(seen));
   const fresh = d.alerts.filter((a) => !seenSet.has(a.key));
@@ -400,6 +402,34 @@ export default function ConstructionDashboard({ companyId, companyName, actor, c
             {d.alerts.length > attention.length && <button type="button" onClick={() => setOpen(true)} className="mt-2 text-[12.5px] font-bold text-[#0f766e]">{t("seeMore", { n: d.alerts.length - attention.length })}</button>}
           </section>
         </div>
+      )}
+
+      {/* Paso C.7: Subcontratistas · cómo van (solo dueño/manager) */}
+      {canCost && d.subs.length > 0 && (
+        <section className={`${card} mt-3.5 p-4`}>
+          <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-[15px] font-bold text-[#0b1f3a]">{t("subs.title")}</h2><span className="text-[11.5px] font-semibold text-[#5b6b80]">{t("subs.private")}</span></div>
+          <div className="mt-3 hidden grid-cols-[minmax(0,1.3fr)_110px_minmax(0,1.1fr)_minmax(0,1fr)_100px_100px_90px] gap-3 text-[11.5px] font-semibold uppercase text-[#5b6b80] lg:grid">
+            <span>{t("subs.company")}</span><span>{t("subs.trade")}</span><span>{t("col.project")}</span><span>{t("subs.status")}</span>
+            <span className="text-right">{t("subs.cost")}</span><span className="text-right">{t("subs.price")}</span><span className="text-right">{t("subs.margin")}</span>
+          </div>
+          {d.subs.slice(0, 8).map((x) => {
+            const margin = round2(x.price - x.cost);
+            return (
+              <Link prefetch={false} key={x.id} href={`${P}/${x.project_id}?from=dash#subs`}
+                className="grid grid-cols-2 gap-x-3 gap-y-1.5 border-t border-[#eef2f4] py-3 text-[13px] text-[#0b1f3a] transition-colors hover:bg-[#f7fbfa] lg:grid-cols-[minmax(0,1.3fr)_110px_minmax(0,1.1fr)_minmax(0,1fr)_100px_100px_90px] lg:items-center lg:gap-3">
+                <div className="col-span-2 min-w-0 lg:col-span-1"><div className="truncate font-bold">{x.name}</div>
+                  <div className="truncate text-[11.5px] text-[#5b6b80]">{t("subs.refs", { q: x.quote_ref || "—", i: x.invoice_ref || "—" })} · {t("subs.paid", { a: money(x.paid) })}</div></div>
+                <span className="truncate text-[#3b4c63]">{x.trade || "—"}</span>
+                <span className="truncate text-right lg:text-left">{x.project.name}</span>
+                <span><OutlineTag tone={SUB_TONE[x.st.key]}>{t(`subs.st.${x.st.key}`, { n: x.st.days })}</OutlineTag></span>
+                <span className="text-right"><span className="mr-1 text-[11px] text-[#94a3b8] lg:hidden">{t("subs.cost")}</span><b className="text-[#be123c]">{money(x.cost)}</b></span>
+                <span className="lg:text-right"><span className="mr-1 text-[11px] text-[#94a3b8] lg:hidden">{t("subs.price")}</span><b>{money(x.price)}</b></span>
+                <span className="text-right"><span className="mr-1 text-[11px] text-[#94a3b8] lg:hidden">{t("subs.margin")}</span><b style={{ color: margin >= 0 ? "#047857" : "#be123c" }}>{margin >= 0 ? money(margin) : `−${money(-margin)}`}</b></span>
+              </Link>
+            );
+          })}
+          {d.subs.length > 8 && <Link prefetch={false} href="/dashboard/construction/subcontractors" className="mt-2 inline-block text-[12.5px] font-bold text-[#0f766e]">{t("subs.seeAll", { n: d.subs.length })}</Link>}
+        </section>
       )}
 
       {/* Proyectos en curso */}

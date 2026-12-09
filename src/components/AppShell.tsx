@@ -140,6 +140,8 @@ const CONSTRUCTION_NAV: NavItem[] = [
   { label: "Dashboard", href: `${CONS}/dashboard`, roles: MANAGE, icon: "M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z", art: "dashboard" },
   // Paso C.2: Proyectos (avance, contrato, etapas y pagos)
   { label: "Projects", href: `${CONS}/projects`, addHref: `${CONS}/projects/new`, addLabel: "Project", roles: MANAGE, icon: "M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6M9 11h.01M15 11h.01" },
+  // Paso C.7: Subcontratistas de todas las obras (solo dueño/manager: costo y ganancia internos)
+  { label: "Subcontractors", href: `${CONS}/subcontractors`, roles: ["owner", "manager"], icon: "M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.5-2.5z" },
   { label: "Stage templates", href: `${CONS}/templates`, addHref: `${CONS}/templates?new=1`, addLabel: "Template", roles: MANAGE, icon: "M5 4h14v16H5zM9 8h6M9 12h6M9 16h3" },
 ];
 const NAV_BY_APP: Record<AppId, NavItem[]> = { finance: FINANCE_NAV, qr: QR_NAV, inventory: INVENTORY_NAV, jobs: JOBS_NAV, construction: CONSTRUCTION_NAV };

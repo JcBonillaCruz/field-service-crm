@@ -5,7 +5,8 @@ import { PROJECT_COLS, normalizeProject } from "@/lib/construction-projects";
 import { normalizeCo } from "@/lib/change-orders";
 import NoAccess from "@/components/customers/NoAccess";
 import ConstructionDashboard from "@/components/construction/ConstructionDashboard";
-import type { DashCo, DashInvoice, DashPayment } from "@/lib/construction-dashboard";
+import type { DashCo, DashInvoice, DashPayment, DashSub } from "@/lib/construction-dashboard";
+import { SUB_COLS, effectiveCost, normalizeSub, r2 } from "@/lib/construction-costs";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +18,7 @@ export default async function ConstructionDashboardPage() {
   if (!["owner", "manager", "office"].includes(current.role)) return <NoAccess />;
   const canCost = ["owner", "manager"].includes(current.role);
 
-  const [{ data: pr, error }, invs, cos, seen, costs, tpl] = await Promise.all([
+  const [{ data: pr, error }, invs, cos, seen, costs, tpl, subsQ, expQ] = await Promise.all([
     supabase.from("construction_projects").select(PROJECT_COLS).eq("company_id", current.id).in("status", ["active", "paused"]).order("created_at", { ascending: false }).limit(500),
     supabase.from("sales_docs").select("id, number, status, total, amount_paid, written_off, doc_date, due_date, construction_project_id, construction_payment_id")
       .eq("company_id", current.id).eq("kind", "invoice").not("construction_project_id", "is", null).neq("status", "void").limit(5000),
@@ -26,7 +27,19 @@ export default async function ConstructionDashboardPage() {
     supabase.from("construction_alert_seen").select("key").eq("company_id", current.id).eq("user_id", user.id).limit(5000),
     canCost ? supabase.from("construction_project_costs").select("project_id, est_cost").eq("company_id", current.id).limit(2000) : Promise.resolve({ data: null }),
     supabase.from("construction_templates").select("id", { count: "exact", head: true }).eq("company_id", current.id),
+    // Paso C.7: subcontratistas y gastos ligados a obras (solo dueño/manager)
+    canCost ? supabase.from("construction_subcontracts").select(SUB_COLS).eq("company_id", current.id).limit(3000) : Promise.resolve({ data: null, error: null }),
+    canCost ? supabase.from("expenses").select("project_id, subcontract_id, amount").eq("company_id", current.id).not("project_id", "is", null).limit(20000) : Promise.resolve({ data: null, error: null }),
   ]);
+  // Gastado por obra y pagado por sub → costo real proyectado (gastado + lo que falta pagarle a los subs)
+  const spentBy = new Map<string, number>(); const paidBy = new Map<string, number>();
+  if (!expQ.error) ((expQ.data ?? []) as { project_id: string; subcontract_id: string | null; amount: number }[]).forEach((e) => {
+    spentBy.set(e.project_id, r2((spentBy.get(e.project_id) ?? 0) + Number(e.amount)));
+    if (e.subcontract_id) paidBy.set(e.subcontract_id, r2((paidBy.get(e.subcontract_id) ?? 0) + Number(e.amount)));
+  });
+  const subs: DashSub[] = subsQ.error ? [] : (subsQ.data ?? []).map((r) => { const x = normalizeSub(r as Record<string, unknown>); return { ...x, paid: paidBy.get(x.id) ?? 0 }; });
+  const owedBy = new Map<string, number>();
+  subs.forEach((x) => owedBy.set(x.project_id, r2((owedBy.get(x.project_id) ?? 0) + Math.max(0, x.cost - x.paid))));
 
   const projects = (pr ?? []).map((r) => normalizeProject(r as Record<string, unknown>));
   const custIds = Array.from(new Set(projects.map((p) => p.customer_id).filter(Boolean))) as string[];
@@ -55,7 +68,12 @@ export default async function ConstructionDashboardPage() {
       projects={projects.map((p) => ({ ...p, customer_name: p.customer_id ? names.get(p.customer_id) ?? null : null }))}
       invoices={invoices} payments={payments} changeOrders={changeOrders}
       seen={(seen.error ? [] : seen.data ?? []).map((s) => s.key as string)}
-      costs={canCost ? ((costs.data ?? []) as { project_id: string; est_cost: number }[]).map((c) => [c.project_id, Number(c.est_cost) || 0] as [string, number]) : null}
+      costs={canCost ? (() => {
+        // Ganancia: costo estimado, o lo real proyectado si ya se pasó
+        const est = new Map(((costs.data ?? []) as { project_id: string; est_cost: number }[]).map((c) => [c.project_id, Number(c.est_cost) || 0]));
+        return projects.map((p) => [p.id, effectiveCost(est.get(p.id) ?? 0, r2((spentBy.get(p.id) ?? 0) + (owedBy.get(p.id) ?? 0)))] as [string, number]).filter((x) => x[1] > 0);
+      })() : null}
+      subs={canCost ? subs : []}
     />
   );
 }

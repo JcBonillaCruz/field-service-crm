@@ -4,6 +4,7 @@
 // Las alertas salen solas de los datos; cada una tiene una clave fija para saber si ya se vio.
 // =====================================================================
 
+import { Sub, SubStateKey, subState } from "@/lib/construction-costs";
 import {
   Project, PayRow, addDays, diffDays, moneySummary, projectProgress,
 } from "@/lib/construction-projects";
@@ -21,17 +22,20 @@ export const HEALTH_STYLE: Record<HealthKey, { c: string; tone: "teal" | "orange
   ontime: { c: "#059669", tone: "teal" }, risk: { c: "#f59e0b", tone: "orange" }, verylate: { c: "#e11d48", tone: "red" }, stopped: { c: "#64748b", tone: "gray" },
 };
 
-export type AlertType = "verylate" | "late" | "stop" | "overdue" | "ready" | "cowait" | "codecl";
+export type AlertType = "verylate" | "late" | "stop" | "overdue" | "ready" | "cowait" | "codecl" | "sublate";
+// Paso C.7: subcontratista con lo pagado (solo dueño/manager)
+export type DashSub = Sub & { paid: number };
 export type DashAlert = {
   key: string; type: AlertType; href: string; at: string | null; rank: number;
   p: Record<string, string | number>; project?: Project; row?: PayRow;
 };
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
+const SUB_RANK: Record<SubStateKey, number> = { late: 0, ok: 1, wait: 2, done_late: 3, done_ontime: 4, done_early: 4 };
 export const bal = (x: DashInvoice) => r2(Number(x.total) - Number(x.amount_paid) - Number(x.written_off || 0));
 const PROJ = "/dashboard/construction/projects";
 
-export function buildDashboard(projects: Project[], invoices: DashInvoice[], payments: DashPayment[], cos: DashCo[], costs: Map<string, number> | null, today: string) {
+export function buildDashboard(projects: Project[], invoices: DashInvoice[], payments: DashPayment[], cos: DashCo[], costs: Map<string, number> | null, today: string, subsIn: DashSub[] = []) {
   const open = projects.filter((p) => p.status === "active" || p.status === "paused");
   const byId = new Map(projects.map((p) => [p.id, p]));
 
@@ -130,6 +134,15 @@ export function buildDashboard(projects: Project[], invoices: DashInvoice[], pay
     if (st === "declined") alerts.push({ key: `codecl:${c.id}`, type: "codecl", href, at: c.updated_at || c.created_at, rank: 6,
       p: { num: c.number, name: p.name, title: c.title, amount: Number(c.total) || 0 } });
   });
+  // Paso C.7: subcontratistas — solo los de obras abiertas; atrasados primero
+  const subs = subsIn.filter((x) => { const p = byId.get(x.project_id); return p && (p.status === "active" || p.status === "paused"); })
+    .map((x) => ({ ...x, st: subState(x, today), project: byId.get(x.project_id)! }))
+    .sort((a, b) => SUB_RANK[a.st.key] - SUB_RANK[b.st.key] || b.st.days - a.st.days || (a.due_date ?? "9").localeCompare(b.due_date ?? "9"));
+  subs.filter((x) => x.st.key === "late").forEach((x) => {
+    const stage = x.project.stages.find((s) => x.stage_ids.includes(s.id));
+    alerts.push({ key: `sublate:${x.id}:${x.due_date}`, type: "sublate", href: `${PROJ}/${x.project_id}?from=dash#subs`, at: x.due_date, rank: 3,
+      p: { sub: x.name, name: x.project.name, stage: stage?.name ?? x.trade ?? "", n: x.st.days, d: x.due_date ?? "" }, project: x.project });
+  });
   alerts.sort((a, b) => a.rank - b.rank || String(b.at ?? "").localeCompare(String(a.at ?? "")));
 
   // ---------- esta semana (hoy + 6 días) ----------
@@ -151,7 +164,7 @@ export function buildDashboard(projects: Project[], invoices: DashInvoice[], pay
 
   return {
     rows, health, ready, readyAmount, monthPays, marginRows, byId, owed, overdue, owedAmount, collectedMonth, contracts, months, margin, startingSoon, alerts,
-    week: week.slice(0, 10), openCount: open.length,
+    week: week.slice(0, 10), openCount: open.length, subs,
   };
 }
 export type Dashboard = ReturnType<typeof buildDashboard>;
