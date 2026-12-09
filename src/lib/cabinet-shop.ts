@@ -55,8 +55,9 @@ export type CabinetOrder = {
   // Paso C.9b: diseño enviado al cliente por enlace
   share_token: string; design_show_price: boolean; design_sent_at: string | null; design_sent_to: string; design_sent_via: string;
   design_viewed_at: string | null; design_signed_via: "in_person" | "link" | null; design_change_note: string; design_change_at: string | null;
+  est_cost: number; // Paso C.10b: presupuesto de costo
 };
-export const ORDER_COLS = "id, number, title, customer_id, project_id, address, po_number, fulfillment, station, rush, promised_date, measure_date, measured_by, measurements, specs, design_status, design_notes, approved_name, approved_at, approved_sig, price, notes, station_log, done_on, created_at, updated_at, share_token, design_show_price, design_sent_at, design_sent_to, design_sent_via, design_viewed_at, design_signed_via, design_change_note, design_change_at";
+export const ORDER_COLS = "id, number, title, customer_id, project_id, address, po_number, fulfillment, station, rush, promised_date, measure_date, measured_by, measurements, specs, design_status, design_notes, approved_name, approved_at, approved_sig, price, notes, station_log, done_on, created_at, updated_at, share_token, design_show_price, design_sent_at, design_sent_to, design_sent_via, design_viewed_at, design_signed_via, design_change_note, design_change_at, est_cost";
 // Para listas (sin firma ni medidas)
 export const ORDER_LIST_COLS = "id, number, title, customer_id, project_id, address, po_number, fulfillment, station, rush, promised_date, design_status, price, station_log, done_on, created_at, updated_at";
 
@@ -88,6 +89,7 @@ export function normalizeOrder(r: Record<string, unknown>, customerName = ""): C
     design_sent_to: str(r.design_sent_to), design_sent_via: str(r.design_sent_via), design_viewed_at: r.design_viewed_at ? str(r.design_viewed_at) : null,
     design_signed_via: r.design_signed_via === "link" ? "link" : r.design_signed_via === "in_person" ? "in_person" : null,
     design_change_note: str(r.design_change_note), design_change_at: r.design_change_at ? str(r.design_change_at) : null,
+    est_cost: Number(r.est_cost) || 0,
   };
 }
 export const orderCode = (n: number) => `CAB-${String(n).padStart(4, "0")}`;

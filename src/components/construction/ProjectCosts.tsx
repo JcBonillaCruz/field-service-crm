@@ -19,6 +19,9 @@ import DatePicker from "@/components/ui/DatePicker";
 import { Icon, btn, btnPri, card, fld, lbl } from "@/components/construction/TemplatesWorkspace";
 import { OutlineTag } from "@/components/AppIcons";
 import { Toast } from "@/components/sales/SalesBits";
+import { PAYMENT_MODES } from "@/lib/sales";
+import { scanReceipt } from "@/lib/receipt-scan-client";
+import { ScanReceiptButton } from "@/components/construction/OrderExpenses";
 
 // =====================================================================
 // Paso C.7 · En el proyecto (solo dueño y manager):
@@ -51,7 +54,7 @@ function Circles<T extends string>({ value, options, color, label, onChange }: {
   );
 }
 
-type ExpDraft = { id: string | null; date: string; vendor: string; amount: number; type: string; stage: string; mode: string; notes: string };
+type ExpDraft = { id: string | null; date: string; vendor: string; amount: number; type: string; stage: string; mode: string; notes: string; file?: File | null; scan?: { tax: number | null; lines: unknown[] | null; last4: string | null } | null };
 type SubDraft = Omit<Sub, "created_at" | "project_id">;
 type PayDraft = { id: string | null; date: string; amount: number; mode: string; stage: string; notes: string };
 
@@ -62,6 +65,7 @@ export default function ProjectCosts({ project, estCost, budgets: budgets0, subs
   onTotals?: (t: { spent: number; projected: number }) => void;
 }) {
   const t = useTranslations("ccost");
+  const to = useTranslations("oexp");
   const fx = useFinTx();
   const router = useRouter();
   const p = project;
@@ -123,6 +127,26 @@ export default function ProjectCosts({ project, estCost, budgets: budgets0, subs
   }
 
   // ---------- gastos de la obra ----------
+  // Paso C.10b: escanear el recibo → "Nuevo gasto" ya lleno (dónde, fecha, total, forma de pago) y con el recibo adjunto
+  const [reading, setReading] = useState(false);
+  async function scanExp(file?: File) {
+    if (!file) return;
+    setReading(true);
+    const res = await scanReceipt(file);
+    setReading(false);
+    const stage = openRow && openRow !== "_" ? openRow : "";
+    if (res.ok) {
+      const x = res.scan;
+      setEditB(null);
+      setExp({ id: null, date: x.date ?? today, vendor: x.vendor ?? "", amount: x.total ?? 0, type: "material", stage,
+        mode: x.payMode && PAYMENT_MODES.includes(x.payMode) ? x.payMode : "Credit Card", notes: "", file, scan: { tax: x.tax, lines: x.lines?.length ? x.lines : null, last4: x.last4 } });
+    } else {
+      setEditB(null);
+      setExp({ id: null, date: today, vendor: "", amount: 0, type: "material", stage, mode: "Credit Card", notes: "", file, scan: null });
+      setMsg(to("scanFail"));
+    }
+    scrollTo("cost-exp");
+  }
   function newExp(stage = "") { setEditB(null); setExp({ id: null, date: today, vendor: "", amount: 0, type: "material", stage, mode: "Credit Card", notes: "" }); scrollTo("cost-exp"); }
   function editExp(e: CostExp) {
     if (e.subcontract_id) { const s = subs.find((x) => x.id === e.subcontract_id); if (s) { openSub(s); editPay(e); } return; }
@@ -133,7 +157,15 @@ export default function ProjectCosts({ project, estCost, budgets: budgets0, subs
     if (!exp) return;
     if (!(exp.amount > 0)) { setMsg(t("errAmount")); return; }
     setBusy(true);
+    let receipt: Record<string, unknown> = {};
+    if (exp.file && !exp.id) {
+      const path = `${p.company_id}/expenses/${Date.now()}-${exp.file.name.replace(/[^\w.\-]+/g, "_")}`;
+      const up = await sb().storage.from("sales-attachments").upload(path, exp.file);
+      if (!up.error) receipt = { receipt_path: path, receipt_name: exp.file.name };
+    }
+    if (exp.scan && !exp.id) receipt = { ...receipt, scanned_at: new Date().toISOString(), tax_amount: exp.scan.tax, line_items: exp.scan.lines, card_last4: exp.scan.last4 };
     const row = {
+      ...receipt,
       expense_date: exp.date, category: CATEGORY_BY_TYPE[exp.type] ?? "Other", vendor: exp.vendor.trim() || null, amount: r2(exp.amount),
       cost_type: exp.type, payment_mode: exp.mode || null, notes: exp.notes.trim() || null, stage_id: exp.stage || null,
       project_id: p.id, customer_id: p.customer_id, reference: projectCode(p.number), updated_at: new Date().toISOString(),
@@ -246,6 +278,7 @@ export default function ProjectCosts({ project, estCost, budgets: budgets0, subs
           </div>
           <div className="flex flex-wrap gap-2">
             <button type="button" className={btn} onClick={startBudget}><Icon d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" />{t("editBudget")}</button>
+            <ScanReceiptButton label={reading ? to("reading") : to("scan")} onFile={scanExp} busy={reading} />
             <button type="button" className={btnPri} onClick={() => newExp(openRow && openRow !== "_" ? openRow : "")}><Icon d="M12 5v14M5 12h14" />{t("addExp")}</button>
           </div>
         </div>
@@ -274,6 +307,7 @@ export default function ProjectCosts({ project, estCost, budgets: budgets0, subs
               <div className="min-w-0"><span className={`${lbl} mb-1 block`}>{t("paidWith")}</span><SelectMenu value={exp.mode} onChange={(v) => setExp({ ...exp, mode: v })} ariaLabel={t("paidWith")} options={fx.payModes} /></div>
               <label className="min-w-0 sm:col-span-1 xl:col-span-3"><span className={`${lbl} mb-1 block`}>{t("note")}</span><input className={fld} value={exp.notes} onChange={(e) => setExp({ ...exp, notes: e.target.value })} /></label>
             </div>
+            {exp.file && <p className="mt-2 text-[12px] text-[#5b6b80]">{to("receiptAttached", { name: exp.file.name })}{exp.scan ? ` · ${to("fromScan")}` : ""}</p>}
             <p className="mt-2 text-[11.5px] text-[#5b6b80]">{t("goesToExpenses", { cat: fx.cat(CATEGORY_BY_TYPE[exp.type] ?? "Other") })}</p>
             <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
               {exp.id && <button type="button" className="mr-auto text-[12.5px] font-semibold text-slate-400 hover:text-[#be123c]" onClick={() => { const e = exps.find((x) => x.id === exp.id); if (e) delExp(e); }}>{t("delete")}</button>}

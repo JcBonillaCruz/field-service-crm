@@ -5,6 +5,7 @@ import { todayStr } from "@/lib/construction-projects";
 import type { CustomerOption } from "@/lib/sales-server";
 import { MAT_COLS, ORDER_COLS, isCabinetShop, normalizeMaterial, normalizeOrder } from "@/lib/cabinet-shop";
 import { loadLinkedJobs } from "@/lib/construction-jobs";
+import { ORDER_EXP_COLS, normalizeOrderExp } from "@/lib/order-expenses";
 import NoAccess from "@/components/customers/NoAccess";
 import ShopOrderForm, { type InvOption } from "@/components/construction/ShopOrderForm";
 
@@ -26,11 +27,14 @@ export default async function ShopOrderPage({ params, searchParams }: { params: 
     supabase.from("inventory_locations").select("id, name, is_default").eq("company_id", current.id).eq("kind", "warehouse").eq("is_active", true).order("is_default", { ascending: false }).order("name"),
   ]);
   if (!isNew && !orderQ.data) notFound();
-  const visits = isNew ? null : await loadLinkedJobs(supabase, { order: params.id });
+  const [visits, expQ] = isNew ? [null, { data: [] }] : await Promise.all([
+    loadLinkedJobs(supabase, { order: params.id }),
+    supabase.from("expenses").select(ORDER_EXP_COLS).eq("company_id", current.id).eq("cabinet_order_id", params.id).order("expense_date", { ascending: false }).limit(1000),
+  ]);
   const customers = (custQ.data ?? []) as CustomerOption[];
   const order = orderQ.data ? normalizeOrder(orderQ.data as Record<string, unknown>, customers.find((c) => c.id === (orderQ.data as { customer_id: string | null }).customer_id)?.display_name ?? "") : null;
   return (
-    <ShopOrderForm visits={visits} key={order?.id ?? "new"} companyId={current.id} companyName={current.name} order={order} customers={customers}
+    <ShopOrderForm expenses={((expQ.data ?? []) as Record<string, unknown>[]).map(normalizeOrderExp)} visits={visits} key={order?.id ?? "new"} companyId={current.id} companyName={current.name} order={order} customers={customers}
       projects={((projQ.data ?? []) as { id: string; name: string; number: number }[]).map((p) => ({ id: p.id, name: p.name }))}
       items={((itemsQ.data ?? []) as Record<string, unknown>[]).map((x) => ({ id: String(x.id), name: String(x.name ?? ""), sku: x.sku ? String(x.sku) : null, unit: x.unit ? String(x.unit) : null, cost_price: Number(x.cost_price) || 0 } as InvOption))}
       warehouses={((whQ.data ?? []) as { id: string; name: string }[]).map((w) => ({ id: w.id, name: w.name }))}

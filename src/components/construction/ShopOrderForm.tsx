@@ -27,6 +27,7 @@ import { Icon, btn, btnPri, card, fld, lbl } from "@/components/construction/Tem
 import DesignSendPanel from "@/components/shop/DesignSendPanel";
 import { LinkedJob, newJobHref } from "@/lib/construction-jobs";
 import LinkedVisits, { CAL_ICON } from "@/components/construction/LinkedVisits";
+import OrderExpenses, { type OrderExp } from "@/components/construction/OrderExpenses";
 
 // =====================================================================
 // Paso C.9 · Orden de gabinetes (nueva / ver y editar) — pantalla completa, todo en la misma página.
@@ -91,8 +92,9 @@ const SecTitle = ({ n, title, sub, right }: { n: string; title: string; sub?: st
   </div>
 );
 
-export default function ShopOrderForm({ visits = null, companyId, companyName, order, customers, projects, items, warehouses, materials: initMats, canCost, actor, me, today, initialCustomer }: {
+export default function ShopOrderForm({ expenses = [], visits = null, companyId, companyName, order, customers, projects, items, warehouses, materials: initMats, canCost, actor, me, today, initialCustomer }: {
   visits?: LinkedJob[] | null; // Paso C.10: visitas agendadas (medición / instalación-entrega)
+  expenses?: OrderExp[]; // Paso C.10b: gastos de la orden (también salen en Gastos de la compañía)
   companyId: string; companyName: string; order: CabinetOrder | null; customers: CustomerOption[]; projects: Opt[]; items: InvOption[]; warehouses: Opt[];
   materials: OrderMaterial[]; canCost: boolean; actor: string; me: string; today: string; initialCustomer: string;
 }) {
@@ -136,7 +138,7 @@ export default function ShopOrderForm({ visits = null, companyId, companyName, o
       title: o.title.trim(), customer_id: o.customer_id || null, project_id: o.project_id || null, address: o.address.trim() || null, po_number: o.po_number.trim() || null,
       fulfillment: o.fulfillment, rush: o.rush, promised_date: o.promised_date || null, measure_date: o.measure_date || null, measured_by: o.measured_by.trim() || null,
       measurements: o.measurements.filter((m) => m.area || m.width || m.height || m.depth || m.note), specs: o.specs, design_status: o.design_status,
-      design_notes: o.design_notes.trim() || null, price: r2(o.price), notes: o.notes.trim() || null,
+      design_notes: o.design_notes.trim() || null, price: r2(o.price), notes: o.notes.trim() || null, est_cost: r2(o.est_cost),
     };
   }
   async function save() {
@@ -261,7 +263,11 @@ export default function ShopOrderForm({ visits = null, companyId, companyName, o
     setToast(t("usedOk", { n: left, name: m.name }));
   }
   const matCost = materialCost(mats);
-  const profit = r2(o.price - matCost);
+  // Paso C.10b: lo gastado de verdad = gastos de la orden (compras con recibo) + material del inventario
+  const [expTotal, setExpTotal] = useState(() => r2(expenses.reduce((a, x) => a + x.amount, 0)));
+  const spent = r2(expTotal + matCost);
+  const profit = r2(o.price - spent);
+  const te = useTranslations("oexp");
 
   const due = dueState(o, today);
   const idx = stationIndex(o.station);
@@ -366,13 +372,35 @@ export default function ShopOrderForm({ visits = null, companyId, companyName, o
                 <input className={fld} value={o.specs[k]} placeholder={t(`specPh.${k}`)} onChange={(e) => setSpec(k, e.target.value)} /></label>
             ))}
           </div>
-          {canCost && saved && (
-            <div className="mt-4 grid grid-cols-3 gap-2 rounded-xl bg-[#f6f9fa] px-3 py-3 text-center">
-              <div><b className="block text-[15px] text-[#0b1f3a]">{money(o.price)}</b><span className="text-[11px] font-semibold text-[#5b6b80]">{t("price")}</span></div>
-              <div><b className="block text-[15px] text-[#be123c]">{money(matCost)}</b><span className="text-[11px] font-semibold text-[#5b6b80]">{t("matCost")}</span></div>
-              <div><b className={`block text-[15px] ${profit >= 0 ? "text-[#059669]" : "text-[#be123c]"}`}>{money(profit)}</b><span className="text-[11px] font-semibold text-[#5b6b80]">{t("profit")}</span></div>
+        </div>
+
+        {/* Paso C.10b · Costos y gastos de la orden */}
+        <div id="costs" className={`${card} scroll-mt-4 p-4 sm:p-5 xl:col-span-2`}>
+          <SecTitle n="$" title={te("costTitle")} sub={te("costSub")} />
+          <div className={`mt-3 grid gap-3 ${canCost ? "sm:grid-cols-4" : "sm:grid-cols-3"}`}>
+            <div className="rounded-xl bg-[#f6f9fa] px-3.5 py-3"><span className="block text-[11.5px] font-semibold text-[#5b6b80]">{t("price")}</span>
+              <b className="block text-[18px] text-[#0b1f3a]">{money(o.price)}</b><span className="text-[11px] text-[#94a3b8]">{te("priceHint")}</span></div>
+            <div className="rounded-xl bg-[#f6f9fa] px-3.5 py-3"><span className="mb-1 block text-[11.5px] font-semibold text-[#5b6b80]">{te("budget")}</span>
+              <MoneyInput value={o.est_cost} onChange={(v) => set({ est_cost: v })} ariaLabel={te("budget")} /></div>
+            <div className="rounded-xl bg-[#f6f9fa] px-3.5 py-3"><span className="block text-[11.5px] font-semibold text-[#5b6b80]">{te("spent")}</span>
+              <b className="block text-[18px] text-[#be123c]">{money(spent)}</b>
+              <span className="text-[11px] text-[#94a3b8]">{te("spentSplit", { a: money(expTotal), b: money(matCost) })}</span></div>
+            {canCost && <div className="rounded-xl bg-[#f6f9fa] px-3.5 py-3"><span className="block text-[11.5px] font-semibold text-[#5b6b80]">{t("profit")}</span>
+              <b className={`block text-[18px] ${profit >= 0 ? "text-[#059669]" : "text-[#be123c]"}`}>{money(profit)}</b>
+              {o.price > 0 && <span className="text-[11px] text-[#94a3b8]">{Math.round((profit / o.price) * 100)}%</span>}</div>}
+          </div>
+          {o.est_cost > 0 && (
+            <div className="mt-3">
+              <div className="h-2 overflow-hidden rounded-full bg-[#edf1f3]"><div className="h-2 rounded-full transition-[width] duration-500" style={{ width: `${Math.min(100, (spent / o.est_cost) * 100)}%`, background: spent > o.est_cost ? "#e11d48" : "#0f766e" }} /></div>
+              <p className={`mt-1 text-[12px] font-semibold ${spent > o.est_cost ? "text-[#be123c]" : "text-[#5b6b80]"}`}>
+                {spent > o.est_cost ? te("over", { amount: money(spent - o.est_cost) }) : te("left", { amount: money(o.est_cost - spent), pct: Math.round((spent / o.est_cost) * 100) })}</p>
             </div>
           )}
+          <h3 className="mt-4 text-[13.5px] font-bold text-[#0b1f3a]">{te("listTitle")}</h3>
+          <div className="mt-2">
+            {saved ? <OrderExpenses companyId={companyId} target={{ col: "cabinet_order_id", id: o.id }} customerId={o.customer_id} reference={orderCode(o.number)} actor={actor} initial={expenses} onTotal={setExpTotal} />
+              : <p className="rounded-xl bg-[#f8fafb] px-3 py-2.5 text-[12.5px] text-[#5b6b80]">{te("saveFirst")}</p>}
+          </div>
         </div>
 
         {/* 3 · Medidas */}

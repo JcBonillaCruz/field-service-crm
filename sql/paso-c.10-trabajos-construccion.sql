@@ -109,3 +109,9 @@ begin
   return n;
 end $$;
 grant execute on function public.construction_stage_ack(uuid, text) to authenticated;
+
+-- ---------- C.10b · Gastos de la orden de gabinetes ----------
+-- Cada compra (pintura, Home Depot, Amazon…) se guarda en Gastos de la compañía ligada a la orden.
+alter table public.expenses add column if not exists cabinet_order_id uuid references public.cabinet_orders(id) on delete set null;
+create index if not exists expenses_cabinet_idx on public.expenses(cabinet_order_id) where cabinet_order_id is not null;
+alter table public.cabinet_orders add column if not exists est_cost numeric(12,2) not null default 0; -- presupuesto de costo
