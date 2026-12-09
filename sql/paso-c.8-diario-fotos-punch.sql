@@ -137,13 +137,13 @@ grant execute on function public.construction_diary_projects(uuid) to authentica
 drop policy if exists construction_photos_read on storage.objects;
 create policy construction_photos_read on storage.objects for select
   using (bucket_id = 'job-photos' and (storage.foldername(name))[1] = 'construction'
-         and exists (select 1 from public.companies c where c.id::text = (storage.foldername(name))[2] and public.construction_member(c.id)));
+         and exists (select 1 from public.companies c where c.id::text = (storage.foldername(objects.name))[2] and public.construction_member(c.id)));
 drop policy if exists construction_photos_upload on storage.objects;
 create policy construction_photos_upload on storage.objects for insert
   with check (bucket_id = 'job-photos' and (storage.foldername(name))[1] = 'construction'
-              and exists (select 1 from public.companies c where c.id::text = (storage.foldername(name))[2] and public.construction_member(c.id)));
+              and exists (select 1 from public.companies c where c.id::text = (storage.foldername(objects.name))[2] and public.construction_member(c.id)));
 drop policy if exists construction_photos_remove on storage.objects;
 create policy construction_photos_remove on storage.objects for delete
   using (bucket_id = 'job-photos' and (storage.foldername(name))[1] = 'construction'
-         and exists (select 1 from public.companies c where c.id::text = (storage.foldername(name))[2]
-                     and (public.sales_can(c.id) or (public.construction_member(c.id) and owner_id = auth.uid()::text))));
+         and exists (select 1 from public.companies c where c.id::text = (storage.foldername(objects.name))[2]
+                     and (public.sales_can(c.id) or (public.construction_member(c.id) and objects.owner_id = auth.uid()::text))));
