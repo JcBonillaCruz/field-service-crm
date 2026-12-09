@@ -26,7 +26,7 @@ export type AlertType = "verylate" | "late" | "stop" | "overdue" | "ready" | "co
 // Paso C.10: visitas terminadas de una etapa que la oficina no ha confirmado
 export type DashCheck = { job_id: string; number: string; project_id: string; stage_id: string };
 // Paso C.9: órdenes del taller de gabinetes sin terminar (para atrasos y entregas de la semana)
-export type DashShop = { id: string; number: number; title: string; customer_name: string; promised_date: string | null; station: string; fulfillment: string };
+export type DashShop = { id: string; number: number; code?: string; title: string; customer_name: string; promised_date: string | null; station: string; fulfillment: string };
 // Paso C.8: quejas / punch list abiertos y diario de hoy
 export type DashPunch = { id: string; project_id: string; kind: "complaint" | "punch"; title: string; status: "open" | "fixing" | "done"; responsible: string; reported_on: string; photos: number };
 // Paso C.7: subcontratista con lo pagado (solo dueño/manager)
@@ -177,7 +177,7 @@ export function buildDashboard(projects: Project[], invoices: DashInvoice[], pay
   // Paso C.9: orden de gabinetes que pasó su fecha prometida
   shopIn.filter((x) => x.station !== "done" && x.promised_date && x.promised_date < today).forEach((x) => {
     alerts.push({ key: `shoplate:${x.id}:${x.promised_date}`, type: "shoplate", href: `/dashboard/construction/shop/${x.id}`, at: x.promised_date, rank: 2,
-      p: { code: `CAB-${String(x.number).padStart(4, "0")}`, name: x.title, n: diffDays(x.promised_date!, today) } });
+      p: { code: x.code || `CAB-${String(x.number).padStart(4, "0")}`, name: x.title, n: diffDays(x.promised_date!, today) } });
   });
   alerts.sort((a, b) => a.rank - b.rank || String(b.at ?? "").localeCompare(String(a.at ?? "")));
 
@@ -197,7 +197,7 @@ export function buildDashboard(projects: Project[], invoices: DashInvoice[], pay
     if (inWeek(x.due_date)) week.push({ day: x.due_date as string, kind: "due", title: x.number, sub: (x.construction_project_id && byId.get(x.construction_project_id)?.name) || "", href: `/dashboard/invoices/${x.id}` });
   });
   shopIn.forEach((x) => {
-    if (x.station !== "done" && inWeek(x.promised_date)) week.push({ day: x.promised_date as string, kind: "deliver", title: `CAB-${String(x.number).padStart(4, "0")} · ${x.title}`, sub: x.customer_name, href: `/dashboard/construction/shop/${x.id}` });
+    if (x.station !== "done" && inWeek(x.promised_date)) week.push({ day: x.promised_date as string, kind: "deliver", title: `${x.code || `CAB-${String(x.number).padStart(4, "0")}`} · ${x.title}`, sub: x.customer_name, href: `/dashboard/construction/shop/${x.id}` });
   });
   week.sort((a, b) => a.day.localeCompare(b.day));
 

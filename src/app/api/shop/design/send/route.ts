@@ -27,7 +27,7 @@ export async function POST(request: NextRequest) {
   if (!to.length || [...to, ...cc].some((e) => !okEmail(e))) return NextResponse.json({ error: "Check the email addresses.", code: "emails" }, { status: 400 });
   if (!b.subject?.trim()) return NextResponse.json({ error: "Enter a subject.", code: "subject" }, { status: 400 });
 
-  const { data: o } = await supabase.from("cabinet_orders").select("id, company_id, number, title").eq("id", b.orderId).maybeSingle();
+  const { data: o } = await supabase.from("cabinet_orders").select("id, company_id, number, code, title").eq("id", b.orderId).maybeSingle();
   if (!o || o.company_id !== current.id) return NextResponse.json({ error: "Not found" }, { status: 404 });
   const { data: tok, error } = await supabase.rpc("cabinet_design_send", { p_order: o.id, p_to: [...to, ...cc].join(", "), p_via: "email", p_show_price: b.showPrice !== false });
   if (error || !tok) return NextResponse.json({ error: "Couldn't create the link." }, { status: 500 });
@@ -46,7 +46,7 @@ export async function POST(request: NextRequest) {
   const white = Boolean(plan.data?.white_label);
   const origin = request.headers.get("origin") || `https://${request.headers.get("host")}`;
   const link = `${origin}/design/${tok}`;
-  const code = `CAB-${String(o.number).padStart(4, "0")}`;
+  const code = (o.code as string | null) || `CAB-${String(o.number).padStart(4, "0")}`;
   const btn = `<a href="${link}" style="display:inline-block;background:${accent};color:#ffffff;text-decoration:none;font-weight:600;padding:12px 26px;border-radius:8px;font-size:15px">${es ? "Revisar y firmar" : "Review & sign"}</a>`;
   const paras = b.body.split(/\n{2,}/).map((p) => p.includes("{link}")
     ? `<p style="margin:0 0 16px">${esc(p.replace("{link}", "").trim()).replace(/\n/g, "<br>")}</p><p style="margin:0 0 20px">${btn}</p>`

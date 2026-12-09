@@ -40,7 +40,7 @@ export default async function ConstructionDashboardPage() {
     // Paso C.10: visitas terminadas de etapas que la oficina no ha confirmado
     supabase.from("jobs").select("id, number, construction_project_id, construction_stage_id").eq("company_id", current.id).eq("status", "completed")
       .not("construction_project_id", "is", null).is("stage_check_at", null).is("cancelled_at", null).limit(500),
-    cab ? supabase.from("cabinet_orders").select("id, number, title, promised_date, station, fulfillment, customer_id").eq("company_id", current.id).neq("station", "done").limit(2000) : Promise.resolve({ data: null, error: null }),
+    cab ? supabase.from("cabinet_orders").select("id, number, code, title, promised_date, station, fulfillment, customer_id").eq("company_id", current.id).neq("station", "done").limit(2000) : Promise.resolve({ data: null, error: null }),
   ]);
   const photoN = new Map<string, number>();
   if (!photoQ.error) ((photoQ.data ?? []) as { punch_id: string }[]).forEach((x) => photoN.set(x.punch_id, (photoN.get(x.punch_id) ?? 0) + 1));
@@ -94,7 +94,7 @@ export default async function ConstructionDashboardPage() {
       })() : null}
       subs={canCost ? subs : []}
       punch={punch} hasSite={!punchQ.error && !diaryQ.error}
-      shop={cab && !shopQ.error ? shopRows.map((x): DashShop => ({ id: x.id, number: Number(x.number) || 0, title: x.title, customer_name: x.customer_id ? names.get(x.customer_id) ?? "" : "",
+      shop={cab && !shopQ.error ? shopRows.map((x): DashShop => ({ id: x.id, number: Number(x.number) || 0, code: (x as { code?: string }).code, title: x.title, customer_name: x.customer_id ? names.get(x.customer_id) ?? "" : "",
         promised_date: x.promised_date ? String(x.promised_date).slice(0, 10) : null, station: x.station, fulfillment: x.fulfillment })) : null}
       checks={checkQ.error ? [] : ((checkQ.data ?? []) as Record<string, unknown>[]).map((x): DashCheck => ({ job_id: String(x.id), number: String(x.number ?? ""), project_id: String(x.construction_project_id), stage_id: String(x.construction_stage_id ?? "") }))}
       diaryLogs={diaryQ.error ? [] : ((diaryQ.data ?? []) as { project_id: string; log_date: string }[]).map((x) => `${x.project_id}|${String(x.log_date).slice(0, 10)}`)}

@@ -14,12 +14,12 @@ export async function POST(request: NextRequest) {
   const db = admin();
   const tok = String(b?.token ?? "");
   if (!db || !b || !/^[a-z0-9]{20,80}$/i.test(tok) || (b.action !== "approve" && b.action !== "changes")) return NextResponse.json({ result: "bad_request" }, { status: 400 });
-  const { data: o } = await db.from("cabinet_orders").select("id, company_id, number, title, customer_id, design_status").eq("share_token", tok).maybeSingle();
+  const { data: o } = await db.from("cabinet_orders").select("id, company_id, number, code, title, customer_id, design_status").eq("share_token", tok).maybeSingle();
   if (!o) return NextResponse.json({ result: "not_found" }, { status: 404 });
   if (o.design_status === "approved") return NextResponse.json({ result: "already_approved" });
 
   const name = String(b.name ?? "").trim().slice(0, 120);
-  const code = `CAB-${String(o.number).padStart(4, "0")}`;
+  const code = (o.code as string | null) || `CAB-${String(o.number).padStart(4, "0")}`;
   let title = "", body = "";
   if (b.action === "approve") {
     const sig = String(b.sig ?? "");

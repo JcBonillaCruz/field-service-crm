@@ -47,11 +47,11 @@ export default async function DesignPage({ params, searchParams }: { params: { t
   // Primera vez que el cliente lo abre: queda "Visto" y le suena el teléfono a la oficina
   if (!o.design_viewed_at) {
     await db.from("cabinet_orders").update({ design_viewed_at: new Date().toISOString() }).eq("id", o.id);
-    await pushToCompany(cid, { title: `👀 ${customer || "Your customer"} opened the cabinet design`, body: `${orderCode(o.number)} · ${o.title}`, url: `/dashboard/construction/shop/${o.id}`, tag: `cab-${o.id}` }).catch(() => 0);
+    await pushToCompany(cid, { title: `👀 ${customer || "Your customer"} opened the cabinet design`, body: `${o.code} · ${o.title}`, url: `/dashboard/construction/shop/${o.id}`, tag: `cab-${o.id}` }).catch(() => 0);
   }
   const org = ((prefs as { org_info?: Record<string, string> | null } | null)?.org_info ?? {}) as Record<string, string>;
   const view: DesignView = {
-    token: tok, lang, code: orderCode(o.number), title: o.title, customer, company, logo: (prefs as { logo_url?: string | null } | null)?.logo_url ?? null,
+    token: tok, lang, code: o.code, title: o.title, customer, company, logo: (prefs as { logo_url?: string | null } | null)?.logo_url ?? null,
     phone: org.phone ?? null, email: org.email ?? null, address: o.address, fulfillment: o.fulfillment, promised: o.promised_date,
     measurements: o.measurements, specs: o.specs, notes: o.design_notes, price: o.design_show_price ? o.price : null,
     status: o.design_status, approvedName: o.approved_name, approvedAt: o.approved_at, approvedSig: o.approved_sig, changeNote: o.design_change_note,

@@ -62,7 +62,7 @@ export default function ShopBoard({ orders: initial, canManage, actor, today }: 
     const f = q.trim().toLowerCase();
     return orders.filter((o) => (filter === "all" || (filter === "late" ? late.includes(o) : filter === "week" ? week.includes(o) : filter === "design" ? waitDesign.includes(o) : rush.includes(o)))
       && (!ful || o.fulfillment === ful)
-      && (!f || [orderCode(o.number), o.title, o.customer_name, o.po_number, o.address].join(" ").toLowerCase().includes(f)));
+      && (!f || [o.code, o.title, o.customer_name, o.po_number, o.address].join(" ").toLowerCase().includes(f)));
   }, [orders, filter, ful, q, late, week, waitDesign, rush]);
   const byStation = (s: Station) => shown.filter((o) => o.station === s);
 
@@ -73,7 +73,7 @@ export default function ShopBoard({ orders: initial, canManage, actor, today }: 
     setOrders(orders.map((x) => (x.id === o.id ? { ...x, station: to } : x)));
     const { error } = await createClient().rpc("cabinet_order_move", { p_order: o.id, p_station: to, p_by: actor });
     if (error) { setOrders(prev); setToast(/design_not_approved/.test(error.message) ? t("e.needDesign") : t("e.move")); return; }
-    setToast(t("movedTo", { code: orderCode(o.number), s: t(`st.${to}`) }));
+    setToast(t("movedTo", { code: o.code, s: t(`st.${to}`) }));
     router.refresh();
   }
   const next = (s: Station): Station | null => (stationIndex(s) < STATIONS.length - 1 ? STATIONS[stationIndex(s) + 1] : null);
@@ -93,7 +93,7 @@ export default function ShopBoard({ orders: initial, canManage, actor, today }: 
     const body = (
       <>
         <span className="flex items-center justify-between gap-2">
-          <span className="text-[11px] font-bold tracking-wide text-[#94a3b8]">{orderCode(o.number)}{o.po_number ? ` · PO ${o.po_number}` : ""}</span>
+          <span className="text-[11px] font-bold tracking-wide text-[#94a3b8]">{o.code}{o.po_number ? ` · PO ${o.po_number}` : ""}</span>
           {o.promised_date && <span className={`text-[11.5px] font-bold ${due === "late" ? "text-[#be123c]" : due === "soon" ? "text-[#c2410c]" : "text-[#5b6b80]"}`}>
             {due === "late" ? t("lateN", { n: lateDays(o, today) }) : t("dueOn", { d: tinyDay(o.promised_date) })}</span>}
         </span>

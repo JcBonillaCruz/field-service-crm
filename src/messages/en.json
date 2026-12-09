@@ -13891,7 +13891,8 @@
       "alreadyCut": "Already cut: move the order back to Design to remove the approval",
       "noWarehouse": "There's no warehouse in inventory",
       "noStock": "Not enough in that warehouse",
-      "use": "Couldn't deduct from inventory"
+      "use": "Couldn't deduct from inventory",
+      "prefix": "Type the prefix"
     },
     "viaLink": "Signed by link",
     "viaPerson": "Signed in person",
@@ -13903,7 +13904,22 @@
     "sendToCustomer": "Send to the customer",
     "sendToCustomerSub": "By email, text or WhatsApp. They review and sign from their phone.",
     "signInPerson": "Sign here in person",
-    "signInPersonSub": "If the customer is with you, they sign on this screen."
+    "signInPersonSub": "If the customer is with you, they sign on this screen.",
+    "nowAt": "Now at",
+    "hereNow": "Here now",
+    "passed": "Done",
+    "stepN": "Step {n}",
+    "seeHistory": "See full history ({n})",
+    "historyTitle": "Station history",
+    "historySub": "{n, plural, one {# move} other {# moves}}: who moved the order and when.",
+    "showHistory": "Show history",
+    "hideHistory": "Hide",
+    "numTitle": "Order numbers",
+    "numIntro": "Choose the letters your orders start with and the number to continue from. Only new orders change.",
+    "prefix": "Prefix",
+    "nextNo": "Next number",
+    "numPreview": "The next order will be {code} (this one is {current}).",
+    "numSaved": "Done. The next order will be {code}"
   },
   "cshopSend": {
     "title": "Send the design to the customer",
@@ -14028,6 +14044,12 @@
     "eSave": "Couldn't save. Try again.",
     "scanOk": "Done, check the details and save",
     "scanPartial": "Receipt read, but the total is missing: type it in",
-    "scanFail": "Couldn't read the receipt; fill it in by hand (the receipt stays attached)"
+    "scanFail": "Couldn't read the receipt; fill it in by hand (the receipt stays attached)",
+    "initial": "Initial material cost",
+    "initialHint": "What you already spent to start. It's saved as an expense.",
+    "initialVendor": "Initial material",
+    "initialNote": "Initial material cost for the order",
+    "margin": "{pct}% of the price",
+    "ofPrice": "{pct}% of what you'll charge has been spent"
   }
 }

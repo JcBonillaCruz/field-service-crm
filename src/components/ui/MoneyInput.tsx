@@ -20,8 +20,9 @@ export function formatMoneyText(raw: string) {
 }
 const fromNumber = (n: number) => (n ? formatMoneyText(String(Math.round(n * 100) / 100)) : "");
 
-export default function MoneyInput({ value, onChange, ariaLabel, placeholder = "0.00", className = "" }: {
+export default function MoneyInput({ value, onChange, ariaLabel, placeholder = "0.00", className = "", left = false, wrapClassName = "" }: {
   value: number; onChange: (n: number) => void; ariaLabel: string; placeholder?: string; className?: string;
+  left?: boolean; wrapClassName?: string; // Paso C.10c: número pegado al $ y caja más corta
 }) {
   const [txt, setTxt] = useState(fromNumber(value));
   const ref = useRef<HTMLInputElement>(null);
@@ -37,7 +38,7 @@ export default function MoneyInput({ value, onChange, ariaLabel, placeholder = "
   }, [txt]);
 
   return (
-    <div className="relative">
+    <div className={`relative ${wrapClassName}`}>
       <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-[14px] font-semibold text-slate-400">$</span>
       <input ref={ref} inputMode="decimal" aria-label={ariaLabel} value={txt} placeholder={placeholder}
         onChange={(e) => {
@@ -50,7 +51,7 @@ export default function MoneyInput({ value, onChange, ariaLabel, placeholder = "
           onChange(Number.isFinite(n) ? Math.round(n * 100) / 100 : 0);
         }}
         onBlur={() => setTxt(fromNumber(value))}
-        className={`h-10 w-full rounded-lg border border-slate-200 bg-white pl-7 pr-3 text-right text-[14px] tabular-nums text-[#0b1f3a] outline-none transition-colors focus:border-[#0f766e] focus:ring-4 focus:ring-[#14a39a]/15 ${className}`} />
+        className={`h-10 w-full rounded-lg border border-slate-200 bg-white pl-7 pr-3 ${left ? "text-left" : "text-right"} text-[14px] tabular-nums text-[#0b1f3a] outline-none transition-colors focus:border-[#0f766e] focus:ring-4 focus:ring-[#14a39a]/15 ${className}`} />
     </div>
   );
 }

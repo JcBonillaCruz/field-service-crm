@@ -34,7 +34,7 @@ export default function JobConstructionLink({ customerId, value, onChange, onSug
     const sb = createClient();
     Promise.all([
       sb.from("construction_projects").select("id, company_id, number, name, status, start_date, stages, payments, contract_amount").eq("customer_id", customerId).in("status", ["active", "paused"]).order("created_at", { ascending: false }).limit(20),
-      sb.from("cabinet_orders").select("id, number, title, station, fulfillment").eq("customer_id", customerId).neq("station", "done").order("created_at", { ascending: false }).limit(20),
+      sb.from("cabinet_orders").select("id, number, code, title, station, fulfillment").eq("customer_id", customerId).neq("station", "done").order("created_at", { ascending: false }).limit(20),
     ]).then(([pr, or]) => {
       if (!alive) return;
       setProjects((pr.error ? [] : pr.data ?? []).map((r) => {
@@ -42,7 +42,7 @@ export default function JobConstructionLink({ customerId, value, onChange, onSug
         const cur = p.stages.find((s) => s.status === "run" || s.status === "stop") ?? p.stages.find((s) => s.status !== "done") ?? p.stages[0];
         return { id: p.id, label: `${projectCode(p.number)} · ${p.name}`, stages: p.stages.map((s) => ({ id: s.id, name: s.name, status: s.status })), current: cur?.id ?? "" };
       }));
-      setOrders((or.error ? [] : or.data ?? []).map((r) => ({ id: String(r.id), label: `${orderCode(Number(r.number))} · ${String(r.title)}`, station: (STATIONS.includes(r.station as Station) ? r.station : "measure") as Station, fulfillment: String(r.fulfillment) })));
+      setOrders((or.error ? [] : or.data ?? []).map((r) => ({ id: String(r.id), label: `${String(r.code ?? "") || orderCode(Number(r.number))} · ${String(r.title)}`, station: (STATIONS.includes(r.station as Station) ? r.station : "measure") as Station, fulfillment: String(r.fulfillment) })));
     });
     return () => { alive = false; };
   }, [customerId]);

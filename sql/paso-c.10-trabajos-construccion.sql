@@ -115,3 +115,75 @@ grant execute on function public.construction_stage_ack(uuid, text) to authentic
 alter table public.expenses add column if not exists cabinet_order_id uuid references public.cabinet_orders(id) on delete set null;
 create index if not exists expenses_cabinet_idx on public.expenses(cabinet_order_id) where cabinet_order_id is not null;
 alter table public.cabinet_orders add column if not exists est_cost numeric(12,2) not null default 0; -- presupuesto de costo
+
+-- ---------- C.10c · Número de la orden configurable + costo de material inicial ----------
+create table if not exists public.cabinet_shop_settings (
+  company_id uuid primary key references public.companies(id) on delete cascade,
+  prefix text not null default 'CAB' check (length(trim(prefix)) between 1 and 12),
+  next_number int not null default 1 check (next_number >= 1),
+  updated_at timestamptz not null default now()
+);
+alter table public.cabinet_shop_settings enable row level security;
+drop policy if exists cabinet_shop_settings_read on public.cabinet_shop_settings;
+create policy cabinet_shop_settings_read on public.cabinet_shop_settings for select using (public.construction_member(company_id));
+drop policy if exists cabinet_shop_settings_write on public.cabinet_shop_settings;
+create policy cabinet_shop_settings_write on public.cabinet_shop_settings for all using (public.sales_can(company_id)) with check (public.sales_can(company_id));
+
+alter table public.cabinet_orders add column if not exists code text;
+alter table public.cabinet_orders add column if not exists initial_expense_id uuid references public.expenses(id) on delete set null;
+update public.cabinet_orders set code = 'CAB-' || lpad(number::text, 4, '0') where code is null;
+
+create or replace function public.cabinet_orders_before() returns trigger
+language plpgsql set search_path = '' as $$
+declare
+  ord constant text[] := array['measure', 'design', 'cutting', 'assembly', 'finish', 'ready', 'handoff', 'done'];
+  st record;
+begin
+  if tg_op = 'INSERT' then
+    perform pg_advisory_xact_lock(hashtext('cabinet_orders:' || new.company_id::text));
+    select prefix, next_number into st from public.cabinet_shop_settings where company_id = new.company_id;
+    select greatest(coalesce(max(o.number), 0) + 1, coalesce(st.next_number, 1)) into new.number from public.cabinet_orders o where o.company_id = new.company_id;
+    new.code := coalesce(nullif(trim(st.prefix), ''), 'CAB') || '-' || lpad(new.number::text, 4, '0');
+    insert into public.cabinet_shop_settings (company_id, next_number) values (new.company_id, new.number + 1)
+      on conflict (company_id) do update set next_number = greatest(public.cabinet_shop_settings.next_number, new.number + 1), updated_at = now();
+    if new.station <> 'measure' then
+      new.station_log := jsonb_build_array(jsonb_build_object('s', new.station, 'at', now(), 'by', coalesce(new.created_by_name, '')));
+    end if;
+  else
+    new.company_id := old.company_id; new.number := old.number; new.code := old.code;
+  end if;
+  if array_position(ord, new.station) >= 3 and new.design_status <> 'approved'
+     and (tg_op = 'INSERT' or array_position(ord, old.station) < 3 or old.design_status = 'approved') then
+    raise exception 'design_not_approved' using errcode = 'P0001';
+  end if;
+  if new.station = 'done' and new.done_on is null then new.done_on := current_date; end if;
+  if new.station <> 'done' then new.done_on := null; end if;
+  new.updated_at := now();
+  return new;
+end $$;
+
+drop function if exists public.cabinet_shop_board(uuid);
+create or replace function public.cabinet_shop_board(p_company uuid)
+returns table (id uuid, number int, code text, title text, customer_name text, address text, po_number text, fulfillment text, station text,
+               rush boolean, promised_date date, design_status text, specs jsonb, station_log jsonb, done_on date, updated_at timestamptz)
+language sql stable security definer set search_path = public as $$
+  select o.id, o.number, o.code, o.title, c.display_name, o.address, o.po_number, o.fulfillment, o.station,
+         o.rush, o.promised_date, o.design_status, o.specs, o.station_log, o.done_on, o.updated_at
+  from public.cabinet_orders o left join public.customers c on c.id = o.customer_id
+  where o.company_id = p_company and public.construction_member(p_company)
+    and (o.station <> 'done' or o.done_on >= current_date - 30)
+  order by o.rush desc, o.promised_date nulls last, o.number;
+$$;
+grant execute on function public.cabinet_shop_board(uuid) to authenticated;
+
+-- Costo de material inicial ya escrito → su gasto en Gastos de la compañía
+do $$
+declare r record; eid uuid;
+begin
+  for r in select * from public.cabinet_orders where est_cost > 0 and initial_expense_id is null loop
+    insert into public.expenses (company_id, expense_date, category, vendor, amount, cost_type, payment_mode, notes, cabinet_order_id, customer_id, reference, created_by_name)
+    values (r.company_id, current_date, 'Materials & Supplies', 'Material inicial', r.est_cost, 'material', null, 'Costo de material inicial de la orden', r.id, r.customer_id, r.code, r.created_by_name)
+    returning id into eid;
+    update public.cabinet_orders set initial_expense_id = eid where id = r.id;
+  end loop;
+end $$;

@@ -13886,7 +13886,8 @@
       "alreadyCut": "Ya se cortó: regresa la orden a Diseño para quitar la aprobación",
       "noWarehouse": "No hay bodega en el inventario",
       "noStock": "No hay suficiente en esa bodega",
-      "use": "No se pudo descontar del inventario"
+      "use": "No se pudo descontar del inventario",
+      "prefix": "Escribe el prefijo"
     },
     "viaLink": "Firmó por el enlace",
     "viaPerson": "Firmó en persona",
@@ -13898,7 +13899,22 @@
     "sendToCustomer": "Enviar al cliente",
     "sendToCustomerSub": "Por correo, mensaje o WhatsApp. Lo revisa y firma desde su teléfono.",
     "signInPerson": "Firmar aquí en persona",
-    "signInPersonSub": "Si el cliente está contigo, firma en esta pantalla."
+    "signInPersonSub": "Si el cliente está contigo, firma en esta pantalla.",
+    "nowAt": "Va en",
+    "hereNow": "Aquí va",
+    "passed": "Lista",
+    "stepN": "Paso {n}",
+    "seeHistory": "Ver todo el historial ({n})",
+    "historyTitle": "Historial de estaciones",
+    "historySub": "{n, plural, one {# movimiento} other {# movimientos}}: quién movió la orden y cuándo.",
+    "showHistory": "Ver historial",
+    "hideHistory": "Ocultar",
+    "numTitle": "Número de las órdenes",
+    "numIntro": "Escoge con qué letras empiezan tus órdenes y desde qué número sigues. Solo cambia las órdenes nuevas.",
+    "prefix": "Prefijo",
+    "nextNo": "Siguiente número",
+    "numPreview": "La próxima orden será {code} (esta es {current}).",
+    "numSaved": "Listo. La próxima orden será {code}"
   },
   "cshopSend": {
     "title": "Enviar el diseño al cliente",
@@ -14023,6 +14039,12 @@
     "eSave": "No se pudo guardar. Intenta otra vez.",
     "scanOk": "Listo, revisa los datos y guarda",
     "scanPartial": "Leí el recibo, pero falta el total: escríbelo",
-    "scanFail": "No se pudo leer el recibo; llena los datos a mano (el recibo queda adjunto)"
+    "scanFail": "No se pudo leer el recibo; llena los datos a mano (el recibo queda adjunto)",
+    "initial": "Costo de material inicial",
+    "initialHint": "Lo que ya gastaste para empezar. Se guarda como gasto.",
+    "initialVendor": "Material inicial",
+    "initialNote": "Costo de material inicial de la orden",
+    "margin": "{pct}% del precio",
+    "ofPrice": "Se ha gastado el {pct}% de lo que vas a cobrar"
   }
 }

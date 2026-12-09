@@ -41,11 +41,11 @@ export default async function NewJobPage({ searchParams }: { searchParams: SP })
       }
     }
   } else if (searchParams.cabinet) {
-    const { data: o } = await supabase.from("cabinet_orders").select("id, number, title, customer_id").eq("id", searchParams.cabinet).eq("company_id", current.id).maybeSingle();
+    const { data: o } = await supabase.from("cabinet_orders").select("id, number, code, title, customer_id").eq("id", searchParams.cabinet).eq("company_id", current.id).maybeSingle();
     if (o) {
       const v = searchParams.visit === "install" ? "install" : "measure";
       const kind = v === "measure" ? (es ? "Medición" : "Measure") : (es ? "Instalación / entrega" : "Install / delivery");
-      link = { kind: "cabinet", order_id: String(o.id), visit: v, label: `${orderCode(Number(o.number))} · ${String(o.title)} · ${kind}` };
+      link = { kind: "cabinet", order_id: String(o.id), visit: v, label: `${String(o.code ?? "") || orderCode(Number(o.number))} · ${String(o.title)} · ${kind}` };
       pre = { customer: o.customer_id ? String(o.customer_id) : undefined, title: `${kind} — ${String(o.title)}`.slice(0, 120) };
     }
   }

@@ -27,9 +27,9 @@ export default function JobLinkChip({ jobId }: { jobId: string }) {
         const i = p.stages.findIndex((s) => s.id === j.construction_stage_id);
         setX({ href: `/dashboard/construction/projects/${p.id}#stages`, label: `${projectCode(p.number)} · ${i >= 0 ? t("stageN", { n: i + 1, name: p.stages[i].name }) : p.name}` });
       } else if (j.cabinet_order_id) {
-        const { data: o } = await sb.from("cabinet_orders").select("id, number").eq("id", j.cabinet_order_id).maybeSingle();
+        const { data: o } = await sb.from("cabinet_orders").select("id, number, code").eq("id", j.cabinet_order_id).maybeSingle();
         if (!o || !alive) return;
-        setX({ href: `/dashboard/construction/shop/${o.id}#visits`, label: `${orderCode(Number(o.number))} · ${t(`kind.${j.cabinet_visit === "install" ? "install" : "measure"}`)}` });
+        setX({ href: `/dashboard/construction/shop/${o.id}#visits`, label: `${String(o.code ?? "") || orderCode(Number(o.number))} · ${t(`kind.${j.cabinet_visit === "install" ? "install" : "measure"}`)}` });
       }
     })();
     return () => { alive = false; };
