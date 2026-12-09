@@ -5,6 +5,7 @@ import { processInventoryAlerts } from "@/lib/inventory-alerts";
 import { processCustomerReminders } from "@/lib/customer-notices";
 import { appOrigin } from "@/lib/team";
 import { processBillingNotices } from "@/lib/billing-notify";
+import { processFinancingReminders } from "@/lib/financing-reminders";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -41,7 +42,9 @@ export async function GET(request: NextRequest) {
   // Paso 5.11: planes de mantenimiento. Crea las visitas que entran en los próximos 60 días, en todas las compañías. Sin el SQL nuevo no pasa nada.
   const maintenance = await db.rpc("maintenance_run_all").then((r) => Number(r.data) || 0, () => 0);
   // Paso 6.25: avisos de cobro a los dueños (7/3/1/0 días) y resumen diario al superusuario
+  // Financing: cuotas que vencen en 2 días, mañana y hoy → celular + correo del dueño y managers
+  const financing = await processFinancingReminders(db, appOrigin(`https://${request.headers.get("host")}`)).catch(() => 0);
   const billing = await processBillingNotices(db, appOrigin(`https://${request.headers.get("host")}`)).catch(() => 0);
   await db.from("push_log").delete().lt("created_at", new Date(Date.now() - 30 * 86400000).toISOString());
-  return NextResponse.json({ ok: true, sent, reminders, recurring, maintenance, billing });
+  return NextResponse.json({ ok: true, sent, reminders, recurring, maintenance, billing, financing });
 }
