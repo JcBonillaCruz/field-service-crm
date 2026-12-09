@@ -68,7 +68,7 @@ export default function CustomerStats({ customers, since, view, onSince, onView 
   const periodOpts = SINCE.filter((v) => v !== "year").map((v) => ({ value: v, label: t(`since.${v}`) }));
 
   return (
-    <div className="px-4 pb-3 sm:px-8">
+    <div className="px-4 pb-3 pt-4 sm:px-8 lg:pt-0">{/* en el celular, aire entre "All customers" y las tarjetas */}
       <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
         <button type="button" className={`${card} ${!since && view === "all" ? on : off}`} onClick={() => { onSince(null); onView("all"); }}>
           <Art kind="all" />
