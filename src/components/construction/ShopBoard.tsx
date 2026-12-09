@@ -190,7 +190,6 @@ export default function ShopBoard({ orders: initial, canManage, actor, today, mo
         {cards.map((c) => (
           <button key={c.k} type="button" onClick={() => { setFilter(filter === c.k && c.k !== "all" ? "all" : c.k); requestAnimationFrame(() => document.getElementById("board")?.scrollIntoView({ behavior: "smooth", block: "start" })); }}
             className={`${card} group relative overflow-hidden px-4 pb-3.5 pt-3.5 text-left transition duration-200 hover:-translate-y-0.5 hover:border-[#b9e3da] hover:shadow-[0_14px_30px_rgba(15,40,60,0.09)] ${filter === c.k ? "!border-[#14a39a] ring-2 ring-[#14a39a]/20" : ""}`}>
-            <span className="absolute inset-x-0 top-0 h-[3px]" style={{ background: c.tone, opacity: 0.85 }} />
             <span className="flex items-start justify-between gap-3">
               <span className="flex min-w-0 items-center gap-2.5">
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] transition-transform duration-200 group-hover:scale-105" style={{ background: `${c.tone}1a`, color: c.tone }}>
@@ -278,7 +277,7 @@ export default function ShopBoard({ orders: initial, canManage, actor, today, mo
               return (
                 <div key={s} onDragOver={(e) => { e.preventDefault(); setOver(s); }} onDragLeave={() => setOver((v) => (v === s ? null : v))}
                   onDrop={(e) => { e.preventDefault(); const o = orders.find((x) => x.id === drag); setOver(null); setDrag(null); if (o) move(o, s); }}
-                  className={`flex w-[15.5rem] shrink-0 flex-col rounded-2xl border bg-[#f6f9fa] p-2 transition-colors ${over === s ? "border-[#14a39a] bg-[#e9f7f4]" : "border-[#e8eef1]"}`}>
+                  className={`flex min-w-[10.5rem] flex-1 basis-0 flex-col rounded-2xl border bg-[#f6f9fa] p-2 transition-colors ${over === s ? "border-[#14a39a] bg-[#e9f7f4]" : "border-[#e8eef1]"}`}>
                   <div className="flex items-center gap-2 px-1 pb-2 pt-1">
                     <StationGlyph s={s} size={28} />
                     <b className="min-w-0 flex-1 truncate text-[13px] text-[#0b1f3a]">{stationTitle(s)}</b>

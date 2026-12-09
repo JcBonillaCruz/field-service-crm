@@ -78,6 +78,13 @@ export default function JobForm({ companyId, settings, types, tags, team, templa
   const [link, setLink] = useState<JobLink | null>(!initial ? defaults?.link ?? null : null);
   const firstCustomer = useRef(true);
   useEffect(() => { if (firstCustomer.current) { firstCustomer.current = false; return; } setLink(null); }, [customerId]); // otro cliente → se quita el enlace
+  // Ligado a etapa / medición / instalación → escoge solo el tipo de trabajo de construcción que corresponde (si no hay uno)
+  useEffect(() => {
+    if (!isCons || !link || typeId) return;
+    const want = link.kind === "project" ? ["trabajo en la obra", "site work"] : link.visit === "measure" ? ["medición", "measurement"] : ["instalación", "install", "entrega", "delivery"];
+    const ty = types.find((x) => x.is_active && want.includes(x.name.trim().toLowerCase()));
+    if (ty) applyType(ty.id);
+  }, [link]); // eslint-disable-line react-hooks/exhaustive-deps
   const [leadNotify, setLeadNotify] = useState(true);
   const [priority, setPriority] = useState<Priority>(initial?.priority ?? "normal");
   const [tagIds, setTagIds] = useState<string[]>(initial?.tag_ids ?? []);
@@ -505,12 +512,15 @@ export default function JobForm({ companyId, settings, types, tags, team, templa
               </div>
             </FormRow>
           )}
+          {/* Paso C.10f: en construcción no hay "Estimado" (se cobra con la cotización / factura de avance o la orden) */}
+          {!isCons && (
           <FormRow label={t("estimate")} htmlFor="j-est" hint={t("estimateHint")} width="max-w-[220px]">
             <div className="relative">
               <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400">$</span>
               <input id="j-est" inputMode="decimal" value={estimate} readOnly={Boolean(calcPrice)} onChange={(e) => setEstimate(e.target.value.replace(/[^\d.]/g, ""))} placeholder="0.00" className={`${inputClass} pl-7 ${calcPrice ? "bg-[#f6fbf9] font-semibold text-[#0f766e]" : ""}`} />
             </div>
           </FormRow>
+          )}
         </div>
       </div>
 
@@ -643,12 +653,19 @@ export default function JobForm({ companyId, settings, types, tags, team, templa
           </div>
 
           <SectionTitle>{t("notes")}</SectionTitle>
+          {isCons ? (
+            // Paso C.10f: construcción → una sola caja de notas (la ve todo el equipo que va)
+            <FormRow label={tcj("notesLabel")} htmlFor="j-tn" hint={tcj("notesHint")} alignTop width="max-w-[560px]">
+              <textarea id="j-tn" value={techNotes} onChange={(e) => setTechNotes(e.target.value)} rows={3} className={`${inputClass} resize-y`} />
+            </FormRow>
+          ) : (<>
           <FormRow label={t("forTech")} htmlFor="j-tn" hint={t("forTechHint")} alignTop width="max-w-[560px]">
             <textarea id="j-tn" value={techNotes} onChange={(e) => setTechNotes(e.target.value)} rows={2} className={`${inputClass} resize-y`} />
           </FormRow>
           <FormRow label={t("officeOnly")} htmlFor="j-on" hint={t("officeOnlyHint")} alignTop width="max-w-[560px]">
             <textarea id="j-on" value={officeNotes} onChange={(e) => setOfficeNotes(e.target.value)} rows={2} className={`${inputClass} resize-y`} />
           </FormRow>
+          </>)}
         </div>
       </div>
 

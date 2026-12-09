@@ -14034,7 +14034,9 @@
     },
     "noVisitsShort": "No visits",
     "scheduleShort": "Schedule",
-    "scheduleCurrent": "Schedule job"
+    "scheduleCurrent": "Schedule job",
+    "notesLabel": "Notes",
+    "notesHint": "What the crew needs to know for this job. Everyone going can see it."
   },
   "oexp": {
     "costTitle": "Costs & expenses",

@@ -55,3 +55,34 @@ export const newJobHref = (q: Record<string, string>) => `/dashboard/jobs/new?${
 export const JOB_STATUS_TONE: Record<string, "gray" | "teal" | "orange" | "green" | "red"> = {
   unscheduled: "gray", scheduled: "teal", on_my_way: "orange", in_progress: "orange", on_hold: "red", completed: "green", cancelled: "gray",
 };
+
+// Paso C.10f · Datos para abrir "Nuevo trabajo" (ventana flotante) ya ligado a la etapa o a la orden
+import type { JobLink } from "@/components/construction/JobConstructionLink";
+import { normalizeProject, projectCode } from "@/lib/construction-projects";
+export async function constructionPrefill(sb: SupabaseClient, companyId: string, q: URLSearchParams, es: boolean):
+  Promise<{ link: JobLink; customer?: string; site?: string; title: string; start?: string } | null> {
+  const project = q.get("project"), stage = q.get("stage"), cabinet = q.get("cabinet");
+  if (project && stage) {
+    const { data: r } = await sb.from("construction_projects").select("id, company_id, number, name, customer_id, address_id, start_date, stages, payments, contract_amount")
+      .eq("id", project).eq("company_id", companyId).maybeSingle();
+    if (!r) return null;
+    const p = normalizeProject(r as Record<string, unknown>);
+    const i = p.stages.findIndex((s) => s.id === stage);
+    if (i < 0) return null;
+    const st = p.stages[i];
+    const stageTxt = `${es ? "Etapa" : "Stage"} ${i + 1} · ${st.name}`;
+    const today = new Date().toISOString().slice(0, 10);
+    return { link: { kind: "project", project_id: p.id, stage_id: st.id, label: `${projectCode(p.number)} · ${p.name} · ${stageTxt}` },
+      customer: p.customer_id ?? undefined, site: p.address_id ?? undefined, title: `${stageTxt} — ${p.name}`.slice(0, 120), start: st.start && st.start > today ? st.start : undefined };
+  }
+  if (cabinet) {
+    const { data: o } = await sb.from("cabinet_orders").select("id, number, code, title, customer_id").eq("id", cabinet).eq("company_id", companyId).maybeSingle();
+    if (!o) return null;
+    const v = q.get("visit") === "install" ? "install" : "measure";
+    const kind = v === "measure" ? (es ? "Medición" : "Measure") : (es ? "Instalación / entrega" : "Install / delivery");
+    const code = String(o.code ?? "") || `CAB-${String(o.number).padStart(4, "0")}`;
+    return { link: { kind: "cabinet", order_id: String(o.id), visit: v, label: `${code} · ${String(o.title)} · ${kind}` },
+      customer: o.customer_id ? String(o.customer_id) : undefined, title: `${kind} — ${String(o.title)}`.slice(0, 120) };
+  }
+  return null;
+}

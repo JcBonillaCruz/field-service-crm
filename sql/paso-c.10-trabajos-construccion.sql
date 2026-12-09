@@ -192,3 +192,65 @@ end $$;
 alter table public.cabinet_orders add column if not exists start_date date;
 update public.cabinet_orders set start_date = created_at::date where start_date is null;
 alter table public.cabinet_orders alter column start_date set default current_date;
+-- ---------- C.10g · Tipos de trabajo propios de construcción (sin Service Call / Tune-Up de HVAC) ----------
+create or replace function public.construction_job_types_seed(p_company uuid)
+returns void
+language plpgsql security definer set search_path = public as $$
+declare es boolean; ind text;
+begin
+  select industry into ind from companies where id = p_company;
+  if coalesce(ind, '') !~* '(construct|remodel|paint|cabinet|roof|floor|contractor|handyman)' then return; end if;
+  select coalesce(pr.language, '') ilike 'es%' into es
+    from company_members m join profiles pr on pr.id = m.user_id
+    where m.company_id = p_company and m.role = 'owner' order by m.created_at limit 1;
+  es := coalesce(es, false);
+  -- Los de HVAC se apagan (no se borran: puede haber trabajos que los usan)
+  update job_types set is_active = false
+   where company_id = p_company and name in ('Service Call', 'Repair', 'Installation', 'Maintenance', 'HVAC Tune-Up', 'Estimate');
+  insert into job_types (company_id, name, color, default_duration_min, form_kind, position)
+  select p_company, x.name, x.color, x.dur, 'work', x.pos
+  from (values
+    (case when es then 'Medición' else 'Measurement' end, '#64748b', 60, 10),
+    (case when es then 'Trabajo en la obra' else 'Site work' end, '#0f766e', 480, 11),
+    (case when es then 'Instalación' else 'Install' end, '#7c3aed', 480, 12),
+    (case when es then 'Entrega' else 'Delivery' end, '#2563eb', 120, 13),
+    (case when es then 'Inspección' else 'Inspection' end, '#f59e0b', 60, 14),
+    (case when es then 'Garantía / reparación' else 'Warranty / repair' end, '#e11d48', 120, 15),
+    (case when es then 'Visita para cotizar' else 'Estimate visit' end, '#94a3b8', 60, 16)
+  ) as x(name, color, dur, pos)
+  where not exists (select 1 from job_types t where t.company_id = p_company and lower(t.name) = lower(x.name));
+end $$;
+
+create or replace function public.job_ensure_setup(p_company uuid)
+returns void
+language plpgsql security definer set search_path = public as $$
+declare ind text;
+begin
+  insert into job_settings (company_id) values (p_company) on conflict (company_id) do nothing;
+  select industry into ind from companies where id = p_company;
+  if not exists (select 1 from job_types where company_id = p_company) then
+    if coalesce(ind, '') ~* '(construct|remodel|paint|cabinet|roof|floor|contractor|handyman)' then
+      perform public.construction_job_types_seed(p_company);
+    else
+      insert into job_types (company_id, name, color, default_duration_min, form_kind, position) values
+        (p_company, 'Service Call',  '#2563eb', 60,  'work',    0),
+        (p_company, 'Repair',        '#e11d48', 120, 'work',    1),
+        (p_company, 'Installation',  '#7c3aed', 480, 'work',    2),
+        (p_company, 'Maintenance',   '#0f766e', 90,  'work',    3),
+        (p_company, 'HVAC Tune-Up',  '#f59e0b', 90,  'tune_up', 4),
+        (p_company, 'Estimate',      '#64748b', 60,  'work',    5);
+    end if;
+  end if;
+  if not exists (select 1 from job_tags where company_id = p_company) then
+    insert into job_tags (company_id, name, color) values
+      (p_company, 'VIP', '#7c3aed'), (p_company, 'Warranty', '#0f766e'), (p_company, 'Urgent', '#e11d48'),
+      (p_company, 'Builder', '#2563eb'), (p_company, 'Callback', '#f59e0b');
+  end if;
+end $$;
+
+-- Empresas de construcción que ya existen
+do $$ declare c record; begin
+  for c in select id from companies where coalesce(industry, '') ~* '(construct|remodel|paint|cabinet|roof|floor|contractor|handyman)' loop
+    perform public.construction_job_types_seed(c.id);
+  end loop;
+end $$;

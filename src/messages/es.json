@@ -14029,7 +14029,9 @@
     },
     "noVisitsShort": "Sin visitas",
     "scheduleShort": "Agendar",
-    "scheduleCurrent": "Agendar trabajo"
+    "scheduleCurrent": "Agendar trabajo",
+    "notesLabel": "Notas",
+    "notesHint": "Lo que el equipo necesita saber para este trabajo. Lo ven todos los que van."
   },
   "oexp": {
     "costTitle": "Costos y gastos",

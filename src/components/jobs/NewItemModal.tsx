@@ -1,6 +1,7 @@
 "use client";
 
 import { lockScroll } from "@/lib/use-scroll-lock";
+import type { JobLink } from "@/components/construction/JobConstructionLink";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -27,7 +28,7 @@ import { OFF_COLOR, OFF_KINDS, OffKind, TimeOff, lastDay, overlaps } from "@/lib
 // =====================================================================
 export type NewTab = "job" | "quote" | "off";
 export type NewSlot = { day: Date; startMin: number; endMin: number; techId: string | null; dragged: boolean; unscheduled?: boolean;
-  extra?: { customer?: string; lead?: string; title?: string; description?: string; site?: string } }; // Paso 9.3b: trabajo desde un lead
+  extra?: { customer?: string; lead?: string; title?: string; description?: string; site?: string; link?: JobLink | null } }; // Paso 9.3b: trabajo desde un lead · C.10f: ligado a etapa/orden
 
 const TIMES = Array.from({ length: 96 }, (_, i) => i * 15);
 

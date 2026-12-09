@@ -7,6 +7,7 @@ import { loadCustomerOptions, loadJobBasics } from "@/lib/jobs-server";
 import { addDays, dayStart, timeToMin } from "@/lib/jobs";
 import { OFF_SELECT, TimeOff } from "@/lib/time-off";
 import NewItemModal, { NewSlot } from "@/components/jobs/NewItemModal";
+import { constructionPrefill } from "@/lib/construction-jobs";
 
 type Data = Omit<Awaited<ReturnType<typeof loadJobBasics>>, "needsSql"> & {
   customers: Awaited<ReturnType<typeof loadCustomerOptions>>; offs: TimeOff[]; offReady: boolean;
@@ -59,18 +60,33 @@ export default function NewJobHost({ companyId, canQuote }: { companyId: string;
       if (!a || (a.target && a.target !== "_self")) return;
       const url = new URL(a.href, window.location.href);
       if (url.origin !== window.location.origin || url.pathname !== "/dashboard/jobs/new") return;
-      if (Array.from(url.searchParams.keys()).some((k) => k !== "unscheduled")) return; // casos especiales: página normal
-      const d = dataRef.current;
-      if (!d) return;
+      const q = url.searchParams;
+      // Paso C.10f: "Agendar" desde una etapa del proyecto o una orden del taller también abre la ventana flotante
+      const cons = (q.get("project") && q.get("stage")) || q.get("cabinet");
+      if (!cons && Array.from(q.keys()).some((k) => k !== "unscheduled")) return; // otros casos especiales: página normal
       e.preventDefault();
       e.stopPropagation();
-      const start = Math.max(timeToMin(d.settings.day_start), 8 * 60);
-      setSlot({ day: dayStart(new Date()), startMin: start, endMin: Math.min(24 * 60 - 15, start + d.settings.default_duration_min),
-        techId: null, dragged: false, unscheduled: url.searchParams.get("unscheduled") === "1" });
+      (async () => {
+        let d = dataRef.current;
+        if (!d) { await fetchData(); d = dataRef.current; }
+        if (!d) { window.location.href = url.toString(); return; }
+        const base = Math.max(timeToMin(d.settings.day_start), 8 * 60);
+        let extra: NewSlot["extra"] | undefined;
+        let day = dayStart(new Date());
+        if (cons) {
+          const pre = await constructionPrefill(createClient(), companyId, q, /^es/i.test(document.documentElement.lang || navigator.language));
+          if (pre) {
+            extra = { customer: pre.customer, site: pre.site, title: pre.title, link: pre.link };
+            if (pre.start) day = dayStart(new Date(`${pre.start}T00:00`));
+          }
+        }
+        setSlot({ day, startMin: base, endMin: Math.min(24 * 60 - 15, base + d.settings.default_duration_min),
+          techId: null, dragged: false, unscheduled: q.get("unscheduled") === "1", extra });
+      })();
     };
     document.addEventListener("click", onClick, true);
     return () => document.removeEventListener("click", onClick, true);
-  }, []);
+  }, [companyId, fetchData]);
 
   const close = useCallback(() => { setSlot(null); fetchData(); }, [fetchData]);
 
