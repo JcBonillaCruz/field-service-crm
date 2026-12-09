@@ -24,14 +24,14 @@ export type ProjectCo = { doc: string; number: string; title: string; amount: nu
 export type Project = {
   id: string; company_id: string; number: number; name: string;
   customer_id: string | null; address_id: string | null; template_id: string | null; quote_id: string | null;
-  kind: TemplateKind; status: ProjectStatus; reference: string; start_date: string; end_date: string | null;
+  kind: TemplateKind; status: ProjectStatus; reference: string; start_date: string; end_date: string | null; due_date: string | null;
   contract_amount: number; notes: string; stages: ProjectStage[]; payments: ProjectPayment[];
   change_orders_total: number; change_orders: ProjectCo[]; // C.5: solo órdenes firmadas
   created_at: string; updated_at: string;
   customer_name?: string | null; address_text?: string | null;
 };
 
-export const PROJECT_COLS = "id, company_id, number, name, customer_id, address_id, template_id, quote_id, kind, status, reference, start_date, end_date, contract_amount, notes, stages, payments, change_orders_total, change_orders, created_at, updated_at";
+export const PROJECT_COLS = "id, company_id, number, name, customer_id, address_id, template_id, quote_id, kind, status, reference, start_date, end_date, due_date, contract_amount, notes, stages, payments, change_orders_total, change_orders, created_at, updated_at";
 
 const num = (v: unknown) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -101,7 +101,7 @@ export function normalizeProject(r: Record<string, unknown>): Project {
     template_id: r.template_id ? String(r.template_id) : null, quote_id: r.quote_id ? String(r.quote_id) : null,
     kind: (TEMPLATE_KINDS as readonly string[]).includes(String(r.kind)) ? (r.kind as TemplateKind) : "other",
     status: (PROJECT_STATUS as readonly string[]).includes(String(r.status)) ? (r.status as ProjectStatus) : "active",
-    reference: String(r.reference ?? ""), start_date: start, end_date: isDay(r.end_date) ? String(r.end_date) : null,
+    reference: String(r.reference ?? ""), start_date: start, end_date: isDay(r.end_date) ? String(r.end_date) : null, due_date: isDay(r.due_date) ? String(r.due_date) : null,
     contract_amount: Math.max(0, num(r.contract_amount)), notes: String(r.notes ?? ""), stages, payments,
     change_orders_total: num(r.change_orders_total),
     change_orders: (Array.isArray(r.change_orders) ? r.change_orders as Record<string, unknown>[] : []).map((c) => ({

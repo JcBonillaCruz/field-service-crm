@@ -137,9 +137,13 @@ export function SitePhotoGrid({ ctx, items, onItems, defaults = {}, size = 84, m
     onTouchEnd: (e: React.TouchEvent) => { if (touchX.current == null) return; const dx = e.changedTouches[0].clientX - touchX.current; touchX.current = null; if (Math.abs(dx) > 45) go(dx < 0 ? 1 : -1); },
   };
   const stageName = (id: string | null) => ctx.stages.find((s) => s.id === id)?.name ?? "";
-  async function del(p: SitePhoto) {
+  async function del(p: SitePhoto, fromGrid = false) {
     if (!(await confirmDelete({ title: t("delQ") }))) return;
-    if (await removeSitePhoto(p)) { const rest = items.filter((x) => x.id !== p.id); onItems(rest); setView(rest.length ? Math.min(view ?? 0, rest.length - 1) : null); }
+    if (await removeSitePhoto(p)) {
+      const rest = items.filter((x) => x.id !== p.id); onItems(rest);
+      if (!fromGrid || view != null) setView(rest.length ? Math.min(view ?? 0, rest.length - 1) : null);
+      onToast?.(t("deleted"));
+    }
     else onToast?.(t("delErr"));
   }
 
@@ -164,13 +168,21 @@ export function SitePhotoGrid({ ctx, items, onItems, defaults = {}, size = 84, m
           </>
         )}
         {shown.map((p, i) => (
-          <button key={p.id} type="button" onClick={() => setView(i)} title={p.caption || stageName(p.stage_id)}
-            className="group relative overflow-hidden rounded-xl border border-[#e3e9ec] bg-[#f1f5f9] transition hover:-translate-y-0.5 hover:shadow-[0_10px_22px_rgba(15,40,60,0.12)]"
-            style={{ width: size, height: size }}>
-            {urls[p.path] ? <img src={urls[p.path]} alt={p.caption || stageName(p.stage_id) || t("photo")} className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105" loading="lazy" />
-              : <span className="block h-full w-full animate-pulse bg-[#e9eef1]" />}
-            <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/55 to-transparent px-1.5 pb-1 pt-3 text-left text-[10px] font-semibold text-white">{t("nOfM", { n: items.length - i, m: items.length })}</span>
-          </button>
+          <div key={p.id} className="relative" style={{ width: size, height: size }}>
+            <button type="button" onClick={() => setView(i)} title={p.caption || stageName(p.stage_id)}
+              className="group relative h-full w-full overflow-hidden rounded-xl border border-[#e3e9ec] bg-[#f1f5f9] transition hover:-translate-y-0.5 hover:shadow-[0_10px_22px_rgba(15,40,60,0.12)]">
+              {urls[p.path] ? <img src={urls[p.path]} alt={p.caption || stageName(p.stage_id) || t("photo")} className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105" loading="lazy" />
+                : <span className="block h-full w-full animate-pulse bg-[#e9eef1]" />}
+              <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/55 to-transparent px-1.5 pb-1 pt-3 text-left text-[10px] font-semibold text-white">{t("nOfM", { n: items.length - i, m: items.length })}</span>
+            </button>
+            {/* Paso C.11a: X roja para borrar la foto (dueño/manager cualquiera; el trabajador solo las suyas) */}
+            {!readOnly && (ctx.canManage || p.uploaded_by === ctx.me) && (
+              <button type="button" aria-label={t("delete")} title={t("delete")} onClick={() => del(p, true)}
+                className="absolute -right-1.5 -top-1.5 flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-[#e11d48] text-white shadow-[0_2px_6px_rgba(0,0,0,0.25)] transition-transform hover:scale-110">
+                <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
+              </button>
+            )}
+          </div>
         ))}
         {max && items.length > max && (
           <span className="flex items-center justify-center rounded-xl border border-[#e3e9ec] bg-[#f8fafb] text-[12px] font-bold text-[#5b6b80]" style={{ width: size, height: size }}>+{items.length - max}</span>

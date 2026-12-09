@@ -12829,7 +12829,7 @@
     "reference": "PO / Referencia",
     "referencePh": "Opcional",
     "contract": "Contrato",
-    "estCost": "Costo estimado",
+    "estCost": "Costo estimado de material",
     "onlyYou": "solo lo ves tú",
     "notes": "Notas",
     "previewTitle": "Etapas y fechas",
@@ -12847,7 +12847,8 @@
       "template": "Escoge una plantilla de etapas",
       "contract": "Escribe el monto del contrato",
       "save": "No se pudo guardar. Intenta otra vez.",
-      "name": "Ponle nombre al proyecto"
+      "name": "Ponle nombre al proyecto",
+      "dueBefore": "La fecha de entrega no puede ser antes del inicio"
     },
     "onTime": "A tiempo",
     "lateDays": "{n, plural, one {# día atrasado} other {# días atrasado}}",
@@ -12951,7 +12952,14 @@
     "subsOfStage": "Subcontratista de esta etapa:",
     "noSubOfStage": "Esta etapa la hace un subcontratista y todavía no lo agregas.",
     "addSubStage": "Agregar subcontratista",
-    "pickSubStage": "Escoge el subcontratista de tu lista"
+    "pickSubStage": "Escoge el subcontratista de tu lista",
+    "dueDate": "Fecha de entrega",
+    "planEndsAfter": "Las etapas terminan el {d}, después de la entrega",
+    "estCostHint": "Solo material · la mano de obra se cuenta aparte",
+    "dueOn": "Entrega {d}:",
+    "duePassed": "se pasó por {n, plural, one {# día} other {# días}}",
+    "dueLeft": "{n, plural, =0 {es hoy} one {falta # día} other {faltan # días}}",
+    "planOver": "el plan termina {n, plural, one {# día} other {# días}} después de la entrega"
   },
   "cquote": {
     "type": "Tipo de cotización",
@@ -13724,7 +13732,8 @@
     "camTaken": "{n, plural, one {# foto tomada} other {# fotos tomadas}}",
     "camDenied": "No diste permiso para usar la cámara. Actívalo en el candado de la barra de direcciones y vuelve a intentar.",
     "camNone": "Este equipo no tiene cámara disponible. Usa Galería para subir fotos.",
-    "shopBtn": "Taller ({n})"
+    "shopBtn": "Taller ({n})",
+    "deleted": "Foto borrada"
   },
   "cshop": {
     "title": "Taller de gabinetes",

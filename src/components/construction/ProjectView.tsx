@@ -88,7 +88,7 @@ function StatusChoice({ value, onChange, label }: { value: StageStatus; onChange
 type StageDraft = ProjectStage & { shift: boolean };
 // Paso C.3: factura de avance ligada a un pago
 export type ProjInvoice = { id: string; number: string; status: string; total: number; amount_paid: number; written_off: number; due_date: string | null; construction_payment_id: string | null };
-type InfoDraft = { name: string; address_id: string; start_date: string; contract_amount: number; est_cost: number; reference: string; notes: string; shift: boolean };
+type InfoDraft = { name: string; address_id: string; start_date: string; due_date: string; contract_amount: number; est_cost: number; reference: string; notes: string; shift: boolean };
 
 export type SiteData = { me: string; photos: SitePhoto[]; punch: PunchItem[]; logs: SiteLog[]; logCount: number };
 export default function ProjectView({ project, addresses, canCost, canDelete, estCost, invoices = [], actor = "", quote = null, changeOrders = [], costData = null, site = null, visits = null }: {
@@ -135,6 +135,10 @@ export default function ProjectView({ project, addresses, canCost, canDelete, es
 
   const today = todayStr();
   const prog = useMemo(() => projectProgress(p, today), [p, today]);
+  // C.11a: fecha de entrega prometida (si no hay, la del plan de etapas)
+  const due = p.due_date ?? prog.end;
+  const dueLeft = diffDays(today, due);
+  const planOver = diffDays(due, prog.end);
   const m = useMemo(() => moneySummary(p), [p]);
   const counts = stageCounts(p.stages);
   const address = addresses.find((a) => a.id === p.address_id) ?? null;
@@ -170,7 +174,7 @@ export default function ProjectView({ project, addresses, canCost, canDelete, es
     if (patch.stages && !allDone && next.status === "done") next.status = "active";
     const row = {
       name: next.name, address_id: next.address_id, status: next.status, reference: next.reference || null, notes: next.notes || null,
-      start_date: next.start_date, end_date: lastDay(next.stages, next.start_date), contract_amount: next.contract_amount,
+      start_date: next.start_date, end_date: lastDay(next.stages, next.start_date), due_date: next.due_date, contract_amount: next.contract_amount,
       stages: next.stages, payments: next.payments,
     };
     const { error } = await createClient().from("construction_projects").update(row).eq("id", p.id);
@@ -238,14 +242,17 @@ export default function ProjectView({ project, addresses, canCost, canDelete, es
   // ---------- datos del proyecto ----------
   function openInfo() {
     setStageDraft(null); setPayOpen(null);
-    setInfo(info ? null : { name: p.name, address_id: p.address_id ?? "", start_date: p.start_date, contract_amount: p.contract_amount, est_cost: cost, reference: p.reference, notes: p.notes, shift: true });
+    setInfo(info ? null : { name: p.name, address_id: p.address_id ?? "", start_date: p.start_date, due_date: due, contract_amount: p.contract_amount, est_cost: cost, reference: p.reference, notes: p.notes, shift: true });
   }
   async function saveInfo() {
     if (!info) return;
     if (!info.name.trim()) { setToast(t("err.name")); return; }
     const delta = diffDays(p.start_date, info.start_date);
     const stages = info.shift && delta !== 0 ? p.stages.map((s) => (s.status === "done" ? s : { ...s, start: addDays(s.start, delta), end: addDays(s.end, delta) })) : p.stages;
-    const ok = await persist({ name: info.name.trim(), address_id: info.address_id || null, start_date: info.start_date, contract_amount: Math.round(info.contract_amount * 100) / 100, reference: info.reference.trim(), notes: info.notes.trim(), stages });
+    // C.11a: si se recorre todo y la entrega no se tocó, la entrega también se recorre
+    const dueDate = info.shift && delta !== 0 && info.due_date === due ? addDays(info.due_date, delta) : info.due_date;
+    if (dueDate && dueDate < info.start_date) { setToast(t("err.dueBefore")); return; }
+    const ok = await persist({ name: info.name.trim(), address_id: info.address_id || null, start_date: info.start_date, due_date: dueDate || null, contract_amount: Math.round(info.contract_amount * 100) / 100, reference: info.reference.trim(), notes: info.notes.trim(), stages });
     if (ok && canCost && info.est_cost !== cost) {
       await createClient().from("construction_project_costs").upsert({ project_id: p.id, company_id: p.company_id, est_cost: Math.round(info.est_cost * 100) / 100, updated_at: new Date().toISOString() });
       setCost(info.est_cost);
@@ -283,7 +290,7 @@ export default function ProjectView({ project, addresses, canCost, canDelete, es
               : <span className="rounded-full px-2.5 py-0.5 text-[11.5px] font-bold" style={{ background: STATUS_PILL[p.status][0], color: STATUS_PILL[p.status][1] }}>{p.status === "active" ? t("onTime") : t(`ps.${p.status}`)}</span>}
           </h1>
           <p className="mt-0.5 text-[13px] text-[#5b6b80]">
-            {[p.customer_name, addrText(address), projectCode(p.number), p.reference ? `PO ${p.reference}` : null, `${shortDay(p.start_date)} → ${shortDay(prog.end)}`].filter(Boolean).join(" · ")}
+            {[p.customer_name, addrText(address), projectCode(p.number), p.reference ? `PO ${p.reference}` : null, `${shortDay(p.start_date)} → ${shortDay(due)}`].filter(Boolean).join(" · ")}
             {quote && <> · <Link prefetch={false} href={`/dashboard/quotes/${quote.id}`} className="font-bold text-[#0f766e] hover:underline">{t("fromQuote", { n: quote.number })}</Link></>}
           </p>
         </div>
@@ -300,27 +307,40 @@ export default function ProjectView({ project, addresses, canCost, canDelete, es
         </div>
       </div>
 
-      {/* Datos del proyecto (se editan aquí mismo, sin ventana flotante) */}
+      {/* Datos del proyecto (se editan aquí mismo, sin ventana flotante). C.11a: fechas y dinero en una línea, cajas cortas */}
       {info && (
-        <div className={`${card} grid gap-4 border-[#14a39a] p-4 sm:grid-cols-2 sm:p-5 xl:grid-cols-3`}>
-          <label className="min-w-0 sm:col-span-2 xl:col-span-1"><span className={`${lbl} mb-1 block`}>{t("name")}</span>
-            <input className={fld} value={info.name} onChange={(e) => setInfo({ ...info, name: e.target.value })} /></label>
-          <div className="min-w-0 sm:col-span-2"><span className={`${lbl} mb-1 block`}>{t("jobAddress")}</span>
-            <SelectMenu value={info.address_id} onChange={(v) => setInfo({ ...info, address_id: v })} ariaLabel={t("jobAddress")} placeholder={t("noAddressShort")}
-              options={addresses.map((a) => ({ value: a.id, label: `${a.label ? `${a.label} · ` : ""}${addrText(a)}` }))} /></div>
-          <div className="min-w-0"><span className={`${lbl} mb-1 block`}>{t("start")}</span>
-            <DatePicker value={info.start_date} onChange={(v) => setInfo({ ...info, start_date: v })} />
-            {info.start_date !== p.start_date && (
-              <label className="mt-1.5 flex items-center gap-2 text-[12px] text-[#5b6b80]"><input type="checkbox" className="accent-[#0f766e]" checked={info.shift} onChange={(e) => setInfo({ ...info, shift: e.target.checked })} />{t("shiftAll")}</label>
-            )}
+        <div className={`${card} flex flex-col gap-4 border-[#14a39a] p-4 sm:p-5`}>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="min-w-0"><span className={`${lbl} mb-1 block`}>{t("name")}</span>
+              <input className={fld} value={info.name} onChange={(e) => setInfo({ ...info, name: e.target.value })} /></label>
+            <div className="min-w-0"><span className={`${lbl} mb-1 block`}>{t("jobAddress")}</span>
+              <SelectMenu value={info.address_id} onChange={(v) => setInfo({ ...info, address_id: v })} ariaLabel={t("jobAddress")} placeholder={t("noAddressShort")}
+                options={addresses.map((a) => ({ value: a.id, label: `${a.label ? `${a.label} · ` : ""}${addrText(a)}` }))} /></div>
           </div>
-          <div className="min-w-0"><span className={`${lbl} mb-1 block`}>{t("contract")}</span><MoneyInput value={info.contract_amount} onChange={(n) => setInfo({ ...info, contract_amount: n })} ariaLabel={t("contract")} /></div>
-          {canCost && <div className="min-w-0"><span className={`${lbl} mb-1 block`}>{t("estCost")} <span className="font-medium text-[#94a3b8]">· {t("onlyYou")}</span></span><MoneyInput value={info.est_cost} onChange={(n) => setInfo({ ...info, est_cost: n })} ariaLabel={t("estCost")} /></div>}
-          <label className="min-w-0"><span className={`${lbl} mb-1 block`}>{t("reference")}</span>
-            <input className={fld} value={info.reference} onChange={(e) => setInfo({ ...info, reference: e.target.value })} /></label>
-          <label className="min-w-0 sm:col-span-2 xl:col-span-3"><span className={`${lbl} mb-1 block`}>{t("notes")}</span>
-            <textarea rows={2} className={`${fld} h-auto py-2`} value={info.notes} onChange={(e) => setInfo({ ...info, notes: e.target.value })} /></label>
-          <div className="flex flex-wrap items-center gap-2 sm:col-span-2 xl:col-span-3">
+          <div className="grid grid-cols-2 gap-4 lg:flex lg:flex-wrap lg:items-start">
+            <div className="min-w-0 lg:w-[11.5rem]"><span className={`${lbl} mb-1 block`}>{t("start")}</span>
+              <DatePicker value={info.start_date} onChange={(v) => setInfo({ ...info, start_date: v })} />
+              {info.start_date !== p.start_date && (
+                <label className="mt-1.5 flex items-center gap-2 text-[12px] text-[#5b6b80]"><input type="checkbox" className="accent-[#0f766e]" checked={info.shift} onChange={(e) => setInfo({ ...info, shift: e.target.checked })} />{t("shiftAll")}</label>
+              )}
+            </div>
+            <div className="min-w-0 lg:w-[11.5rem]"><span className={`${lbl} mb-1 block`}>{t("dueDate")}</span>
+              <DatePicker value={info.due_date} minDate={info.start_date} onChange={(v) => setInfo({ ...info, due_date: v })} />
+              {info.due_date && info.due_date < prog.end && <span className="mt-1 block text-[11.5px] font-semibold text-[#c2410c]">{t("planEndsAfter", { d: shortDay(prog.end) })}</span>}
+            </div>
+            <div className="min-w-0 lg:w-[11rem]"><span className={`${lbl} mb-1 block`}>{t("contract")}</span>
+              <MoneyInput value={info.contract_amount} onChange={(n) => setInfo({ ...info, contract_amount: n })} ariaLabel={t("contract")} left className="!text-[16px] !font-extrabold" /></div>
+            {canCost && <div className="min-w-0 lg:w-[12rem]"><span className={`${lbl} mb-1 block`}>{t("estCost")} <span className="font-medium text-[#94a3b8]">· {t("onlyYou")}</span></span>
+              <MoneyInput value={info.est_cost} onChange={(n) => setInfo({ ...info, est_cost: n })} ariaLabel={t("estCost")} left className="!text-[16px] !font-extrabold" />
+              <span className="mt-1 block text-[11.5px] text-[#94a3b8]">{t("estCostHint")}</span></div>}
+          </div>
+          <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+            <label className="min-w-0"><span className={`${lbl} mb-1 block`}>{t("reference")}</span>
+              <input className={fld} value={info.reference} onChange={(e) => setInfo({ ...info, reference: e.target.value })} /></label>
+            <label className="min-w-0"><span className={`${lbl} mb-1 block`}>{t("notes")}</span>
+              <textarea rows={1} className={`${fld} h-auto min-h-10 py-2`} value={info.notes} onChange={(e) => setInfo({ ...info, notes: e.target.value })} /></label>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
             {canDelete && <button type="button" onClick={remove} disabled={busy} className="mr-auto text-[12.5px] font-semibold text-slate-400 transition-colors hover:text-[#be123c]">{t("delete")}</button>}
             <button type="button" className={`${btn} ${canDelete ? "" : "ml-auto"}`} onClick={() => setInfo(null)}>{t("cancel")}</button>
             <button type="button" className={btnPri} disabled={busy} onClick={saveInfo}>{busy ? t("saving") : t("save")}</button>
@@ -336,6 +356,11 @@ export default function ProjectView({ project, addresses, canCost, canDelete, es
             {prog.started ? t("dayOf", { n: prog.dayN, total: prog.totalDays }) : t("startsOn", { d: shortDay(p.start_date) })}
             {prog.started && p.status === "active" && <> · {t("plannedToday")} <b className="text-[#0b1f3a]">{prog.planned}%</b></>}
             {p.status === "active" && prog.late > 0 && <> · <b style={{ color: prog.health === "very_late" ? "#be123c" : "#c2410c" }}>{t("lateDays", { n: prog.late })}</b></>}
+            {/* C.11a: entrega prometida */}
+            {p.status === "active" && <> · {t("dueOn", { d: shortDay(due) })} {dueLeft < 0
+              ? <b className="text-[#be123c]">{t("duePassed", { n: -dueLeft })}</b>
+              : <b className={dueLeft <= 3 ? "text-[#c2410c]" : "text-[#0b1f3a]"}>{t("dueLeft", { n: dueLeft })}</b>}</>}
+            {p.status === "active" && planOver > 0 && <> · <b className="text-[#c2410c]">{t("planOver", { n: planOver })}</b></>}
           </span>
         </div>
         <div className="relative mt-3 h-4 overflow-hidden rounded-full bg-[#edf1f3]">

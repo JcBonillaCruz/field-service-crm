@@ -12834,7 +12834,7 @@
     "reference": "PO / Reference",
     "referencePh": "Optional",
     "contract": "Contract",
-    "estCost": "Estimated cost",
+    "estCost": "Estimated material cost",
     "onlyYou": "only you see it",
     "notes": "Notes",
     "previewTitle": "Stages and dates",
@@ -12852,7 +12852,8 @@
       "template": "Pick a stage template",
       "contract": "Enter the contract amount",
       "save": "Couldn't save. Try again.",
-      "name": "Give the project a name"
+      "name": "Give the project a name",
+      "dueBefore": "The delivery date can’t be before the start date"
     },
     "onTime": "On time",
     "lateDays": "{n, plural, one {# day behind} other {# days behind}}",
@@ -12956,7 +12957,14 @@
     "subsOfStage": "Subcontractor for this stage:",
     "noSubOfStage": "A subcontractor does this stage and you haven't added them yet.",
     "addSubStage": "Add subcontractor",
-    "pickSubStage": "Pick the subcontractor from your list"
+    "pickSubStage": "Pick the subcontractor from your list",
+    "dueDate": "Delivery date",
+    "planEndsAfter": "Stages end on {d}, after the delivery date",
+    "estCostHint": "Material only · labor is counted separately",
+    "dueOn": "Delivery {d}:",
+    "duePassed": "{n, plural, one {# day} other {# days}} past due",
+    "dueLeft": "{n, plural, =0 {it is today} one {# day left} other {# days left}}",
+    "planOver": "the plan ends {n, plural, one {# day} other {# days}} after delivery"
   },
   "cquote": {
     "type": "Quote type",
@@ -13729,7 +13737,8 @@
     "camTaken": "{n, plural, one {# photo taken} other {# photos taken}}",
     "camDenied": "Camera permission was denied. Allow it from the lock icon in the address bar and try again.",
     "camNone": "No camera is available on this device. Use Gallery to upload photos.",
-    "shopBtn": "Shop ({n})"
+    "shopBtn": "Shop ({n})",
+    "deleted": "Photo deleted"
   },
   "cshop": {
     "title": "Cabinet shop",
