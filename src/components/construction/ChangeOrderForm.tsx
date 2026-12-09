@@ -197,7 +197,7 @@ export default function ChangeOrderForm({ companyId, actor, project, customer, c
             )}
             {!locked && (
               <div className="mt-3 flex flex-wrap gap-2">
-                {(co.details.length === 0 ? t("detSuggest").split(" · ") : []).map((s) => (
+                {t("detSuggest").split(" · ").map((s) => (
                   <button key={s} type="button" onClick={() => set({ details: [...co.details, { id: newId(), label: s, value: "" }] })} className="rounded-[10px] border-[1.5px] border-[#cbd5e1] px-2.5 py-1 text-[12px] font-semibold text-[#475569] hover:border-[#14a39a] hover:text-[#0f766e]">+ {s}</button>
                 ))}
                 <button type="button" onClick={() => set({ details: [...co.details, { id: newId(), label: "", value: "" }] })} className="text-[12.5px] font-bold text-[#0f766e] hover:underline">+ {t("addDetail")}</button>
