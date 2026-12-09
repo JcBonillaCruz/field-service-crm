@@ -149,12 +149,12 @@ export default function SiteDiary({ companyId, actor, me, canManage, projects, r
         <div className={`${card} p-4`}>
           <div className="flex items-center justify-between gap-2"><h2 className="text-[15px] font-bold text-[#0b1f3a]">{t("todayTitle")}</h2>
             <OutlineTag tone={todays.size >= projects.length ? "green" : "orange"}>{t("todayCount", { n: todays.size, m: projects.length })}</OutlineTag></div>
-          <div className="mt-2 grid gap-x-6 md:grid-cols-2">
+          <div className="mt-2 flex flex-col gap-1">
             {projects.map((p) => {
               const ok = todays.has(p.id);
               return (
                 <button key={p.id} type="button" onClick={() => { setPid(p.id); setDay(today); }}
-                  className="flex items-center gap-3 border-t border-[#eef2f4] py-2.5 text-left text-[13px] text-[#0b1f3a] transition-colors hover:bg-[#f7fbfa]">
+                  className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[13px] text-[#0b1f3a] transition-colors hover:bg-[#f3fbf8]">
                   <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full" style={{ background: ok ? "#ecfdf5" : "#fff7ed", color: ok ? "#059669" : "#ea580c" }}>
                     <Icon d={ok ? "m5 12 5 5 9-10" : "M12 5v14M5 12h14"} className="h-4 w-4" /></span>
                   <span className="min-w-0 flex-1"><b className="block truncate">{p.name}</b><span className="block truncate text-[11.5px] text-[#5b6b80]">{p.stages.find((s) => s.status === "run")?.name ?? projectCode(p.number)}</span></span>
@@ -177,15 +177,15 @@ export default function SiteDiary({ companyId, actor, me, canManage, projects, r
           {loading ? <div className="mt-4 h-40 animate-pulse rounded-xl bg-[#f1f5f9]" /> : (
             <>
               <div className="mt-4"><span className={`${lbl} mb-2 block`}>{t("weather")}</span>
-                <div className="flex flex-wrap gap-x-4 gap-y-2">
+                <div className="grid grid-cols-3 gap-x-3 gap-y-3.5 sm:flex sm:flex-wrap sm:gap-x-6">
                   {WEATHER.map((w) => {
                     const on = d.weather === w; const c = WEATHER_ICON[w].c;
                     return (
-                      <button key={w} type="button" onClick={() => set({ weather: on ? null : w })} className="flex items-center gap-1.5 text-[13px] font-semibold text-[#0b1f3a]">
-                        <span className="flex h-5 w-5 items-center justify-center rounded-full border-2 transition-colors" style={{ borderColor: c, background: on ? c : "#fff" }}>
+                      <button key={w} type="button" onClick={() => set({ weather: on ? null : w })} className="flex min-w-0 items-center gap-1.5 text-[13px] font-semibold text-[#0b1f3a]">
+                        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors" style={{ borderColor: c, background: on ? c : "#fff" }}>
                           {on && <svg viewBox="0 0 24 24" className="h-3 w-3" fill="none" stroke="#fff" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10" /></svg>}
                         </span>
-                        <WeatherIcon w={w} size={16} />{t(`w.${w}`)}
+                        <span className="shrink-0"><WeatherIcon w={w} size={16} /></span><span className="truncate">{t(`w.${w}`)}</span>
                       </button>
                     );
                   })}
@@ -238,7 +238,7 @@ export default function SiteDiary({ companyId, actor, me, canManage, projects, r
       {logs.length > 0 && (
         <div className={`${card} p-4`}>
           <h2 className="text-[15px] font-bold text-[#0b1f3a]">{proj ? t("historyOf", { name: proj.name }) : t("latest")}</h2>
-          <div className="mt-2 flex flex-col">
+          <div className="mt-2 flex flex-col gap-1">
             {logs.slice(0, 60).map((l) => <LogRow key={l.id} l={l} on={!!log && log.id === l.id} showProject={!proj} pName={pName} sName={sName}
               onClick={() => { setPid(l.project_id); setDay(l.log_date); window.scrollTo({ top: 0, behavior: "smooth" }); }} />)}
           </div>
@@ -270,6 +270,6 @@ export function LogRow({ l, on = false, showProject, pName, sName, onClick, href
       </span>
     </>
   );
-  const cls = `flex w-full items-start gap-3 border-t border-[#eef2f4] px-1 py-2.5 text-left text-[13px] text-[#0b1f3a] transition-colors hover:bg-[#f7fbfa] ${on ? "bg-[#f3fbf8]" : ""}`;
+  const cls = `flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-left text-[13px] text-[#0b1f3a] transition-colors hover:bg-[#f3fbf8] ${on ? "bg-[#f3fbf8]" : ""}`;
   return href ? <Link prefetch={false} href={href} className={cls}>{body}</Link> : <button type="button" onClick={onClick} className={cls}>{body}</button>;
 }

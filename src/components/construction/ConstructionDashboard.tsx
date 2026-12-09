@@ -447,14 +447,14 @@ export default function ConstructionDashboard({ companyId, companyName, actor, c
             {d.complaints.length === 0 && d.punchRows.length === 0 && <p className="mt-3 text-[13px] text-[#5b6b80]">{ts("dashNoComplaints")}</p>}
             <div className="mt-1 flex flex-col">
               {d.complaints.slice(0, 6).map((x) => (
-                <Link prefetch={false} key={x.id} href={`${P}/${x.project_id}?from=dash#punch`} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-t border-[#eef2f4] py-2.5 text-[13px] text-[#0b1f3a] transition-colors hover:bg-[#f7fbfa]">
+                <Link prefetch={false} key={x.id} href={`${P}/${x.project_id}?from=dash#punch`} className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] text-[#0b1f3a] transition-colors hover:bg-[#f3fbf8]">
                   <span className="min-w-0"><b className="block truncate">{x.project.name} <span className="font-medium text-[#5b6b80]">· «{x.title}»</span></b>
                     <span className="block truncate text-[11.5px] text-[#5b6b80]">{[ts("reportedOn", { d: tinyDay(x.reported_on) }), x.photos ? ts("nPhotos", { n: x.photos }) : "", x.responsible ? ts("resp", { name: x.responsible }) : ""].filter(Boolean).join(" · ")}</span></span>
                   <OutlineTag tone={x.status === "fixing" ? "orange" : "red"}>{x.status === "fixing" ? ts("ps.fixing") : ts("fixIt")}</OutlineTag>
                 </Link>
               ))}
               {d.punchRows.slice(0, 6).map((x) => (
-                <Link prefetch={false} key={x.project.id} href={`${P}/${x.project.id}?from=dash#punch`} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-t border-[#eef2f4] py-2.5 text-[13px] text-[#0b1f3a] transition-colors hover:bg-[#f7fbfa]">
+                <Link prefetch={false} key={x.project.id} href={`${P}/${x.project.id}?from=dash#punch`} className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] text-[#0b1f3a] transition-colors hover:bg-[#f3fbf8]">
                   <span className="min-w-0"><b className="block truncate">{x.project.name} <span className="font-medium text-[#5b6b80]">· {ts("punchProgress", { n: x.done, m: x.total })}</span></b>
                     <span className="mt-1 block h-1.5 max-w-[220px] rounded-full bg-[#edf1f3]"><span className="block h-1.5 rounded-full bg-[#0f766e]" style={{ width: `${Math.round((x.done / Math.max(1, x.total)) * 100)}%` }} /></span></span>
                   <OutlineTag tone="teal">{ts("inProgress")}</OutlineTag>
@@ -468,7 +468,7 @@ export default function ConstructionDashboard({ companyId, companyName, actor, c
             {d.diary.length === 0 && <p className="mt-3 text-[13px] text-[#5b6b80]">{ts("dashNoDiary")}</p>}
             <div className="mt-1 flex flex-col">
               {d.diary.slice(0, 8).map((x) => (
-                <Link prefetch={false} key={x.p.id} href={`/dashboard/construction/diary?project=${x.p.id}`} className="flex items-center gap-3 border-t border-[#eef2f4] py-2.5 text-[13px] text-[#0b1f3a] transition-colors hover:bg-[#f7fbfa]">
+                <Link prefetch={false} key={x.p.id} href={`/dashboard/construction/diary?project=${x.p.id}`} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] text-[#0b1f3a] transition-colors hover:bg-[#f3fbf8]">
                   <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full" style={{ background: x.done ? "#ecfdf5" : "#fff7ed", color: x.done ? "#059669" : "#ea580c" }}><Icon d={x.done ? "m5 12 5 5 9-10" : "M12 5v14M5 12h14"} className="h-4 w-4" /></span>
                   <span className="min-w-0 flex-1"><b className="block truncate">{x.p.name}</b><span className="block truncate text-[11.5px] text-[#5b6b80]">{x.stage || projectCode(x.p.number)}</span></span>
                   <span className="shrink-0 text-[12px] font-bold" style={{ color: x.done ? "#047857" : "#c2410c" }}>{x.done ? ts("done") : ts("missing")}</span>

@@ -13705,6 +13705,12 @@
     "dashNoComplaints": "Ninguna queja ni punch list pendiente.",
     "fixIt": "Corregir",
     "inProgress": "En curso",
-    "dashNoDiary": "Ninguna obra trabajando hoy."
+    "dashNoDiary": "Ninguna obra trabajando hoy.",
+    "camTitle": "Tomar foto",
+    "camShoot": "Tomar foto",
+    "camHint": "Apunta la cámara y toca Tomar foto. Puedes tomar varias.",
+    "camTaken": "{n, plural, one {# foto tomada} other {# fotos tomadas}}",
+    "camDenied": "No diste permiso para usar la cámara. Actívalo en el candado de la barra de direcciones y vuelve a intentar.",
+    "camNone": "Este equipo no tiene cámara disponible. Usa Galería para subir fotos."
   }
 }

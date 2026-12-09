@@ -18,6 +18,60 @@ import { Icon, btn } from "@/components/construction/TemplatesWorkspace";
 const CAM = "M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1zM12 16.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z";
 export const PHOTO_ICON = CAM;
 
+// En computadora el navegador ignora "capture" y abre la galería: ahí se usa la cámara web con su propia ventana.
+// Celular y tablet (pantalla táctil) abren su cámara normal.
+const touch = () => typeof window !== "undefined" && (window.matchMedia?.("(pointer: coarse)").matches || navigator.maxTouchPoints > 1);
+
+function WebcamShot({ open, onClose, onShot }: { open: boolean; onClose: () => void; onShot: (f: File) => void }) {
+  const t = useTranslations("csite");
+  const video = useRef<HTMLVideoElement>(null);
+  const stream = useRef<MediaStream | null>(null);
+  const [err, setErr] = useState("");
+  const [ready, setReady] = useState(false);
+  const [count, setCount] = useState(0);
+  useEffect(() => {
+    if (!open) return;
+    let live = true;
+    setErr(""); setReady(false); setCount(0);
+    navigator.mediaDevices?.getUserMedia({ video: { facingMode: "environment", width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false })
+      .then((st) => {
+        if (!live) { st.getTracks().forEach((x) => x.stop()); return; }
+        stream.current = st;
+        if (video.current) { video.current.srcObject = st; video.current.play().catch(() => {}); }
+      })
+      .catch((e: Error) => setErr(/denied|permission|notallowed/i.test(`${e.name} ${e.message}`) ? t("camDenied") : t("camNone")));
+    return () => { live = false; stream.current?.getTracks().forEach((x) => x.stop()); stream.current = null; };
+  }, [open, t]);
+  function shoot() {
+    const v = video.current;
+    if (!v || !v.videoWidth) return;
+    const c = document.createElement("canvas");
+    c.width = v.videoWidth; c.height = v.videoHeight;
+    c.getContext("2d")?.drawImage(v, 0, 0);
+    c.toBlob((b) => { if (b) { onShot(new File([b], `foto-${Date.now()}.jpg`, { type: "image/jpeg" })); setCount((n) => n + 1); } }, "image/jpeg", 0.92);
+  }
+  return (
+    <FloatModal open={open} onClose={onClose} label={t("camera")} width={760}>
+      <div className="flex items-center justify-between gap-3 border-b border-[#eef2f4] px-4 py-3">
+        <b className="text-[14.5px] text-[#0b1f3a]">{t("camTitle")}</b>
+        <FloatClose onClick={onClose} label={t("close")} />
+      </div>
+      <div className="flex min-h-[260px] items-center justify-center bg-[#0b1f3a] p-2">
+        {err ? <p className="px-6 py-10 text-center text-[13px] text-white/85">{err}</p>
+          : <video ref={video} playsInline muted onLoadedData={() => setReady(true)} className="max-h-[62vh] w-full rounded-lg object-contain" />}
+      </div>
+      <div className="flex items-center justify-between gap-3 px-4 py-3 text-[12.5px] text-[#5b6b80]">
+        <span>{count ? t("camTaken", { n: count }) : t("camHint")}</span>
+        <span className="flex gap-2">
+          <button type="button" className={btn} onClick={onClose}>{count ? t("done") : t("close")}</button>
+          {!err && <button type="button" disabled={!ready} onClick={shoot}
+            className="inline-flex items-center gap-1.5 rounded-[10px] border border-[#0f766e] bg-[#0f766e] px-3.5 py-2 text-[13px] font-bold text-white transition-colors hover:bg-[#e9f7f4] hover:text-[#0f766e] disabled:opacity-50"><Icon d={CAM} />{t("camShoot")}</button>}
+        </span>
+      </div>
+    </FloatModal>
+  );
+}
+
 type Ctx = { companyId: string; projectId: string; actor: string; me: string; canManage: boolean; stages: { id: string; name: string }[] };
 type Defaults = { stageId?: string | null; logId?: string | null; punchId?: string | null; coDocId?: string | null; takenOn?: string };
 
@@ -30,6 +84,7 @@ export function SitePhotoGrid({ ctx, items, onItems, defaults = {}, size = 84, m
   const [urls, setUrls] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(0);
   const [view, setView] = useState<number | null>(null);
+  const [cam, setCam] = useState(false);
   const camRef = useRef<HTMLInputElement>(null);
   const galRef = useRef<HTMLInputElement>(null);
   const shown = max ? items.slice(0, max) : items;
@@ -42,16 +97,19 @@ export function SitePhotoGrid({ ctx, items, onItems, defaults = {}, size = 84, m
     return () => { live = false; };
   }, [items, urls]);
 
-  async function add(files: FileList | null) {
+  // Las fotos de la cámara web se suben una por una (cada toma), sin perder las que ya están
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
+  async function add(files: FileList | File[] | null) {
     if (!files?.length) return;
     const list = Array.from(files).slice(0, 20);
     setBusy(list.length);
-    let next = items; let fails = 0; let reason = "";
+    let fails = 0; let reason = "";
     for (const f of list) {
       const r = await uploadSitePhoto({ companyId: ctx.companyId, projectId: ctx.projectId, file: f, actor: ctx.actor, ...defaults });
-      if ("photo" in r) next = [r.photo, ...next]; else { fails++; reason = r.error; }
+      if ("photo" in r) { const next = [r.photo, ...itemsRef.current.filter((x) => x.id !== r.photo.id)]; itemsRef.current = next; onItems(next); }
+      else { fails++; reason = r.error; }
       setBusy((b) => Math.max(0, b - 1));
-      onItems(next);
     }
     setBusy(0);
     if (fails) onToast?.(t("upErr", { n: fails, why: reason }));
@@ -71,7 +129,7 @@ export function SitePhotoGrid({ ctx, items, onItems, defaults = {}, size = 84, m
       <div className="flex flex-wrap gap-2">
         {!readOnly && (
           <>
-            <button type="button" onClick={() => camRef.current?.click()} disabled={busy > 0}
+            <button type="button" onClick={() => (touch() || !navigator.mediaDevices?.getUserMedia ? camRef.current?.click() : setCam(true))} disabled={busy > 0}
               className="flex flex-col items-center justify-center gap-1 rounded-xl border-[1.5px] border-dashed border-[#14a39a] bg-[#f6fbfa] text-[11px] font-bold text-[#0f766e] transition-colors hover:bg-[#e9f7f4] disabled:opacity-60"
               style={{ width: size, height: size }}>
               {busy > 0 ? <span className="h-5 w-5 animate-spin rounded-full border-2 border-[#14a39a] border-t-transparent" /> : <Icon d={CAM} className="h-6 w-6" />}
@@ -92,7 +150,7 @@ export function SitePhotoGrid({ ctx, items, onItems, defaults = {}, size = 84, m
             style={{ width: size, height: size }}>
             {urls[p.path] ? <img src={urls[p.path]} alt={p.caption || stageName(p.stage_id) || t("photo")} className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105" loading="lazy" />
               : <span className="block h-full w-full animate-pulse bg-[#e9eef1]" />}
-            <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/55 to-transparent px-1.5 pb-1 pt-3 text-left text-[10px] font-semibold text-white">{tinyDay(p.taken_on)}</span>
+            <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/55 to-transparent px-1.5 pb-1 pt-3 text-left text-[10px] font-semibold text-white">{t("nOfM", { n: items.length - i, m: items.length })}</span>
           </button>
         ))}
         {max && items.length > max && (
@@ -101,6 +159,7 @@ export function SitePhotoGrid({ ctx, items, onItems, defaults = {}, size = 84, m
       </div>
       {items.length === 0 && readOnly && emptyText && <p className="text-[12.5px] text-[#94a3b8]">{emptyText}</p>}
 
+      <WebcamShot open={cam} onClose={() => setCam(false)} onShot={(f) => add([f])} />
       <FloatModal open={cur != null} onClose={() => setView(null)} label={t("photo")} width={860}>
         {cur && (
           <>
@@ -117,7 +176,7 @@ export function SitePhotoGrid({ ctx, items, onItems, defaults = {}, size = 84, m
               {view! < items.length - 1 && <button type="button" aria-label={t("next")} onClick={() => setView(view! + 1)} className="absolute right-3 flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-[#0b1f3a] shadow hover:bg-white"><Icon d="m9 6 6 6-6 6" className="h-5 w-5" /></button>}
             </div>
             <div className="flex items-center justify-between gap-3 px-4 py-3 text-[12px] text-[#5b6b80]">
-              <span>{t("nOfM", { n: view! + 1, m: items.length })}</span>
+              <span>{t("nOfM", { n: items.length - view!, m: items.length })} · {tinyDay(cur.taken_on)}</span>
               <span className="flex items-center gap-2">
                 {urls[cur.path] && <a href={urls[cur.path]} target="_blank" rel="noreferrer" className={btn}>{t("openFull")}</a>}
                 {!readOnly && (ctx.canManage || cur.uploaded_by === ctx.me) && <button type="button" onClick={() => del(cur)} className="text-[12.5px] font-semibold text-slate-400 transition-colors hover:text-[#be123c]">{t("delete")}</button>}

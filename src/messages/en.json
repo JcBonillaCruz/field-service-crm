@@ -13710,6 +13710,12 @@
     "dashNoComplaints": "No complaints or punch list items pending.",
     "fixIt": "Fix",
     "inProgress": "In progress",
-    "dashNoDiary": "No projects working today."
+    "dashNoDiary": "No projects working today.",
+    "camTitle": "Take a photo",
+    "camShoot": "Take photo",
+    "camHint": "Point the camera and tap Take photo. You can take several.",
+    "camTaken": "{n, plural, one {# photo taken} other {# photos taken}}",
+    "camDenied": "Camera permission was denied. Allow it from the lock icon in the address bar and try again.",
+    "camNone": "No camera is available on this device. Use Gallery to upload photos."
   }
 }
