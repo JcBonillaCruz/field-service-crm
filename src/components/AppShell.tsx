@@ -136,6 +136,8 @@ const JOBS_NAV: NavItem[] = [
 // Solo lo que ya funciona; Tablero, Facturas de avance, etc. se agregan en C.3–C.8.
 const CONS = "/dashboard/construction";
 const CONSTRUCTION_NAV: NavItem[] = [
+  // Paso C.6: Tablero de Construcción (alertas, por cobrar, avance de cada obra)
+  { label: "Dashboard", href: `${CONS}/dashboard`, roles: MANAGE, icon: "M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z", art: "dashboard" },
   // Paso C.2: Proyectos (avance, contrato, etapas y pagos)
   { label: "Projects", href: `${CONS}/projects`, addHref: `${CONS}/projects/new`, addLabel: "Project", roles: MANAGE, icon: "M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6M9 11h.01M15 11h.01" },
   { label: "Stage templates", href: `${CONS}/templates`, addHref: `${CONS}/templates?new=1`, addLabel: "Template", roles: MANAGE, icon: "M5 4h14v16H5zM9 8h6M9 12h6M9 16h3" },

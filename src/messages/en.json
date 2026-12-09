@@ -12801,7 +12801,11 @@
       "paused": "Paused",
       "done": "Finished",
       "cancelled": "Cancelled",
-      "all": "All"
+      "all": "All",
+      "ontime": "On time",
+      "risk": "At risk (1–5 days)",
+      "verylate": "Behind (5+ days)",
+      "stopped": "Stopped"
     },
     "emptyTitle": "No projects yet",
     "emptyText": "Create your first project: pick the customer, the stage template and the contract amount.",
@@ -13215,5 +13219,141 @@
     "sectionTitle": "Change orders",
     "emptyProject": "When the customer asks for something extra (or different), make a change order: they sign it and it is added to the contract and the payments by itself.",
     "signedTotal": "Signed change orders"
+  },
+  "cdash": {
+    "title": "Construction Dashboard",
+    "needsSql": "The Construction SQL still needs to be run in the database.",
+    "alertsAria": "Alerts",
+    "newAlerts": "{n, plural, one {# new alert} other {# new alerts}}",
+    "noNewAlerts": "No new alerts",
+    "tapToSee": "Tap to see them",
+    "newProject": "New project",
+    "stagedQuote": "Staged quote",
+    "emptyTitle": "No projects in progress yet",
+    "emptyText": "Create a project or get a staged quote signed and you'll see its progress, what's ready to bill and alerts here.",
+    "emptyTpl": "Set up your stage templates first, then create your first project.",
+    "goTemplates": "Go to templates",
+    "k": {
+      "today": "Today",
+      "active": "Active projects",
+      "activeSub": "{n, plural, =0 {None start this week} one {# starts this week} other {# start this week}}",
+      "ready": "Stages ready to bill",
+      "readyTag": "{n} ready",
+      "readySub": "{n, plural, =0 {Nothing waiting to bill} one {# payment without invoice} other {# payments without invoice}}",
+      "owed": "Invoices to collect",
+      "overdueTag": "{n} overdue",
+      "pending": "Pending",
+      "owedSub": "{n} sent · {o} overdue",
+      "collected": "Collected this month",
+      "collectedSub": "Of {amount} in contracts",
+      "onlyYou": "Only you",
+      "margin": "Average profit",
+      "marginSub": "After materials and subs",
+      "marginNone": "Add the estimated cost on each project"
+    },
+    "health": "Project health",
+    "projectsWord": "projects",
+    "h": {
+      "ontime": "On time",
+      "risk": "At risk",
+      "verylate": "Behind",
+      "stopped": "Stopped"
+    },
+    "chart": "Collected vs. to collect",
+    "last6": "Last 6 months",
+    "paidL": "Collected",
+    "dueL": "Invoiced, unpaid",
+    "rings": "Progress by project",
+    "seeAll": "See all",
+    "readyTitle": "Finished stages · ready to bill",
+    "rule": "Stage finished = stage billed",
+    "readyNone": "No finished stages waiting to be billed. When you mark a stage done it shows up here.",
+    "payStage": "Payment {n} · {stage}",
+    "paySign": "Payment {n} · on signing",
+    "doneOn": "Finished {d}",
+    "readyNow": "Ready to bill",
+    "ofContract": "{pct}% of contract",
+    "createInvoice": "Create invoice",
+    "openInvoice": "Open invoice",
+    "creating": "Creating…",
+    "invErr": "Couldn't create the invoice. Try again.",
+    "attention": "Needs attention · what to do",
+    "allGood": "All good. Nothing needs your attention.",
+    "seeMore": "See {n} more",
+    "running": "Projects in progress",
+    "col": {
+      "project": "Project",
+      "stage": "Current stage · next",
+      "progress": "Progress vs. schedule",
+      "contract": "Contract",
+      "balance": "Balance"
+    },
+    "sched": {
+      "stopped": "stopped",
+      "late": "{n, plural, one {# day behind} other {# days behind}}",
+      "ahead": "ahead",
+      "ontime": "on time"
+    },
+    "noStage": "No stage in progress",
+    "next": "Next: {stage}",
+    "deliver": "Due {d}",
+    "plannedMark": "Where it should be today",
+    "week": "This week",
+    "weekNone": "Nothing scheduled in the next 7 days.",
+    "todayW": "Today",
+    "ev": {
+      "start": "Starts: {title}",
+      "end": "Should finish: {title}",
+      "deliver": "Project delivery · {title}",
+      "due": "Invoice {title} is due"
+    },
+    "youHave": "{n, plural, one {You have # new alert} other {You have # new alerts}}",
+    "close": "Close",
+    "allSeen": "You're all caught up",
+    "allSeenSub": "When something needs your attention it will show up here.",
+    "tapHint": "Tap an alert: it clears and takes you there.",
+    "markAll": "Mark all as seen",
+    "ago": {
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "days": "{n} days ago"
+    },
+    "al": {
+      "overdue": {
+        "t": "{num} overdue · {name}",
+        "d": "{amount} · due {n, plural, one {# day} other {# days}} ago",
+        "fix": "Send a reminder with the payment link"
+      },
+      "verylate": {
+        "t": "{name} is {n} days behind",
+        "d": "At {pct}%, should be at {plan}% · stage: {stage}",
+        "fix": "Add people to the crew or tell the customer the new date"
+      },
+      "late": {
+        "t": "{name} is {n, plural, one {# day} other {# days}} behind",
+        "d": "At {pct}%, should be at {plan}% · stage: {stage}",
+        "fix": "Check the stage today before the delay grows"
+      },
+      "stop": {
+        "t": "{name} is stopped",
+        "d": "{stage} {why}",
+        "fix": "Call the customer or move the crew to another project"
+      },
+      "ready": {
+        "t": "{name} · ready to bill",
+        "d": "Payment {n} · {stage} · {amount}",
+        "fix": "Create the progress invoice and send it"
+      },
+      "cowait": {
+        "t": "{num} waiting for signature · {name}",
+        "d": "{title} · {amount} · sent {n, plural, =0 {less than a day} one {# day} other {# days}} ago",
+        "fix": "Remind the customer to sign it"
+      },
+      "codecl": {
+        "t": "Customer declined {num} · {name}",
+        "d": "{title} · {amount}",
+        "fix": "Talk to the customer and prepare another option"
+      }
+    }
   }
 }

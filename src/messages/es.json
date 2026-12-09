@@ -12796,7 +12796,11 @@
       "paused": "Pausados",
       "done": "Terminados",
       "cancelled": "Cancelados",
-      "all": "Todos"
+      "all": "Todos",
+      "ontime": "A tiempo",
+      "risk": "En riesgo (1–5 días)",
+      "verylate": "Atrasados (+5 días)",
+      "stopped": "Detenidos"
     },
     "emptyTitle": "Todavía no tienes proyectos",
     "emptyText": "Crea tu primer proyecto: escoge el cliente, la plantilla de etapas y el monto del contrato.",
@@ -13210,5 +13214,141 @@
     "sectionTitle": "Órdenes de cambio",
     "emptyProject": "Cuando el cliente pida algo extra (o diferente), haz una orden de cambio: la firma y se suma sola al contrato y a los pagos.",
     "signedTotal": "Órdenes de cambio firmadas"
+  },
+  "cdash": {
+    "title": "Tablero de Construcción",
+    "needsSql": "Falta correr el SQL de Construcción en la base de datos.",
+    "alertsAria": "Alertas",
+    "newAlerts": "{n, plural, one {# alerta nueva} other {# alertas nuevas}}",
+    "noNewAlerts": "Sin alertas nuevas",
+    "tapToSee": "Toca para verlas",
+    "newProject": "Nuevo proyecto",
+    "stagedQuote": "Cotización por etapas",
+    "emptyTitle": "Aún no hay proyectos en curso",
+    "emptyText": "Crea un proyecto o firma una cotización por etapas y aquí verás su avance, lo que está listo para cobrar y las alertas.",
+    "emptyTpl": "Primero arma tus plantillas de etapas; luego crea tu primer proyecto.",
+    "goTemplates": "Ir a plantillas",
+    "k": {
+      "today": "Hoy",
+      "active": "Proyectos activos",
+      "activeSub": "{n, plural, =0 {Ninguno empieza esta semana} one {# empieza esta semana} other {# empiezan esta semana}}",
+      "ready": "Etapas listas para cobrar",
+      "readyTag": "{n, plural, one {# lista} other {# listas}}",
+      "readySub": "{n, plural, =0 {Nada pendiente de facturar} one {# pago sin factura} other {# pagos sin factura}}",
+      "owed": "Facturas por cobrar",
+      "overdueTag": "{n, plural, one {# vencida} other {# vencidas}}",
+      "pending": "Pendiente",
+      "owedSub": "{n, plural, one {# enviada} other {# enviadas}} · {o, plural, one {# vencida} other {# vencidas}}",
+      "collected": "Cobrado este mes",
+      "collectedSub": "De {amount} en contratos",
+      "onlyYou": "Solo tú",
+      "margin": "Ganancia promedio",
+      "marginSub": "Después de materiales y subs",
+      "marginNone": "Agrega el costo estimado en cada proyecto"
+    },
+    "health": "Salud de los proyectos",
+    "projectsWord": "proyectos",
+    "h": {
+      "ontime": "A tiempo",
+      "risk": "En riesgo",
+      "verylate": "Atrasados",
+      "stopped": "Detenidos"
+    },
+    "chart": "Cobrado vs. por cobrar",
+    "last6": "Últimos 6 meses",
+    "paidL": "Cobrado",
+    "dueL": "Facturado por cobrar",
+    "rings": "Avance de cada proyecto",
+    "seeAll": "Ver todos",
+    "readyTitle": "Etapas terminadas · listas para cobrar",
+    "rule": "Etapa terminada = etapa cobrada",
+    "readyNone": "No hay etapas terminadas sin cobrar. Cuando marques una etapa como terminada aparecerá aquí.",
+    "payStage": "Pago {n} · {stage}",
+    "paySign": "Pago {n} · al firmar",
+    "doneOn": "Terminada {d}",
+    "readyNow": "Listo para cobrar",
+    "ofContract": "{pct}% del contrato",
+    "createInvoice": "Crear factura",
+    "openInvoice": "Abrir factura",
+    "creating": "Creando…",
+    "invErr": "No se pudo crear la factura. Intenta otra vez.",
+    "attention": "Necesita atención · qué hacer",
+    "allGood": "Todo va bien. No hay nada que necesite tu atención.",
+    "seeMore": "Ver {n} más",
+    "running": "Proyectos en curso",
+    "col": {
+      "project": "Proyecto",
+      "stage": "Etapa actual · sigue",
+      "progress": "Avance contra el calendario",
+      "contract": "Contrato",
+      "balance": "Saldo"
+    },
+    "sched": {
+      "stopped": "detenido",
+      "late": "{n, plural, one {# día atrasado} other {# días atrasado}}",
+      "ahead": "adelantado",
+      "ontime": "a tiempo"
+    },
+    "noStage": "Sin etapa en curso",
+    "next": "Sigue: {stage}",
+    "deliver": "Entrega {d}",
+    "plannedMark": "Dónde debería ir hoy",
+    "week": "Esta semana",
+    "weekNone": "No hay nada programado en los próximos 7 días.",
+    "todayW": "Hoy",
+    "ev": {
+      "start": "Empieza: {title}",
+      "end": "Debe terminar: {title}",
+      "deliver": "Entrega del proyecto · {title}",
+      "due": "Vence la factura {title}"
+    },
+    "youHave": "{n, plural, one {Tienes # alerta nueva} other {Tienes # alertas nuevas}}",
+    "close": "Cerrar",
+    "allSeen": "Estás al día",
+    "allSeenSub": "Cuando algo necesite tu atención aparecerá aquí.",
+    "tapHint": "Toca una alerta: se quita y te lleva al lugar.",
+    "markAll": "Marcar todas como vistas",
+    "ago": {
+      "today": "Hoy",
+      "yesterday": "Ayer",
+      "days": "Hace {n} días"
+    },
+    "al": {
+      "overdue": {
+        "t": "{num} vencida · {name}",
+        "d": "{amount} · venció hace {n, plural, one {# día} other {# días}}",
+        "fix": "Mándale un recordatorio con el enlace de pago"
+      },
+      "verylate": {
+        "t": "{name} va {n} días atrasado",
+        "d": "Va al {pct}% y debería ir al {plan}% · etapa: {stage}",
+        "fix": "Agrega gente a la cuadrilla o avísale al cliente la nueva fecha"
+      },
+      "late": {
+        "t": "{name} va {n, plural, one {# día} other {# días}} atrasado",
+        "d": "Va al {pct}% y debería ir al {plan}% · etapa: {stage}",
+        "fix": "Revisa la etapa hoy antes de que el atraso crezca"
+      },
+      "stop": {
+        "t": "{name} está detenido",
+        "d": "{stage} {why}",
+        "fix": "Llama al cliente o mueve la cuadrilla a otro proyecto"
+      },
+      "ready": {
+        "t": "{name} · lista para cobrar",
+        "d": "Pago {n} · {stage} · {amount}",
+        "fix": "Crea la factura de avance y mándala"
+      },
+      "cowait": {
+        "t": "{num} espera firma · {name}",
+        "d": "{title} · {amount} · enviada hace {n, plural, =0 {menos de un día} one {# día} other {# días}}",
+        "fix": "Recuérdale al cliente que la firme"
+      },
+      "codecl": {
+        "t": "El cliente rechazó {num} · {name}",
+        "d": "{title} · {amount}",
+        "fix": "Habla con el cliente y prepara otra opción"
+      }
+    }
   }
 }

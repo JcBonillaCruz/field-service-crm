@@ -27,9 +27,11 @@ function Ring({ pct, color }: { pct: number; color: string }) {
   );
 }
 
-export default function ProjectsList({ projects, needsSql, hasTemplates }: { projects: Project[]; needsSql: boolean; hasTemplates: boolean }) {
+export const PROJECT_FILTERS = ["open", "ready", "late", "ontime", "risk", "verylate", "stopped", "paused", "done", "cancelled", "all"];
+
+export default function ProjectsList({ projects, needsSql, hasTemplates, initialFilter = "open" }: { projects: Project[]; needsSql: boolean; hasTemplates: boolean; initialFilter?: string }) {
   const t = useTranslations("cproj");
-  const [filter, setFilter] = useState("open");
+  const [filter, setFilter] = useState(PROJECT_FILTERS.includes(initialFilter) ? initialFilter : "open");
   const [q, setQ] = useState("");
   const today = todayStr();
 
@@ -37,6 +39,12 @@ export default function ProjectsList({ projects, needsSql, hasTemplates }: { pro
   const list = rows.filter(({ p, prog }) => {
     if (filter === "open" && !(p.status === "active" || p.status === "paused")) return false;
     if (filter === "late" && !(p.status === "active" && prog.late > 0)) return false;
+    // Paso C.6: los mismos grupos de la dona del Tablero
+    const stopped = p.status === "paused" || p.stages.some((s) => s.status === "stop");
+    if (filter === "stopped" && !((p.status === "active" || p.status === "paused") && stopped)) return false;
+    if (filter === "ontime" && !(p.status === "active" && !stopped && prog.late === 0)) return false;
+    if (filter === "risk" && !(p.status === "active" && !stopped && prog.late >= 1 && prog.late <= 5)) return false;
+    if (filter === "verylate" && !(p.status === "active" && !stopped && prog.late > 5)) return false;
     if (filter === "ready" && !rows.find((r) => r.p.id === p.id)?.m.ready.length) return false;
     if (["done", "cancelled", "paused"].includes(filter) && p.status !== filter) return false;
     const s = fold(q.trim());
@@ -62,7 +70,7 @@ export default function ProjectsList({ projects, needsSql, hasTemplates }: { pro
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("search")} className="w-full bg-transparent text-[14px] outline-none" />
           </div>
           <div className="w-52"><SelectMenu value={filter} onChange={setFilter} ariaLabel={t("status")}
-            options={["open", "ready", "late", "paused", "done", "cancelled", "all"].map((v) => ({ value: v, label: t(`filter.${v}`) }))} /></div>
+            options={PROJECT_FILTERS.map((v) => ({ value: v, label: t(`filter.${v}`) }))} /></div>
         </div>
       )}
 

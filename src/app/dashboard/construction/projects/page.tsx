@@ -8,7 +8,7 @@ import ProjectsList from "@/components/construction/ProjectsList";
 export const dynamic = "force-dynamic";
 
 // Paso C.2 · Construcción → Proyectos (lista)
-export default async function ProjectsPage() {
+export default async function ProjectsPage({ searchParams }: { searchParams: { filter?: string } }) {
   const { supabase, current } = await getSession();
   if (!current) redirect("/dashboard");
   if (moduleOf(current.industry) !== "construction") notFound();
@@ -24,5 +24,5 @@ export default async function ProjectsPage() {
     const { data: cs } = await supabase.from("customers").select("id, display_name").in("id", custIds);
     (cs ?? []).forEach((c) => names.set(c.id as string, c.display_name as string));
   }
-  return <ProjectsList projects={rows.map((r) => ({ ...r, customer_name: r.customer_id ? names.get(r.customer_id) ?? null : null }))} needsSql={Boolean(error)} hasTemplates={(count ?? 0) > 0} />;
+  return <ProjectsList projects={rows.map((r) => ({ ...r, customer_name: r.customer_id ? names.get(r.customer_id) ?? null : null }))} needsSql={Boolean(error)} hasTemplates={(count ?? 0) > 0} initialFilter={searchParams.filter} />;
 }
