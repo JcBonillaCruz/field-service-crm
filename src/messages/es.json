@@ -12889,6 +12889,9 @@
     },
     "invNote": "Sale en la plantilla de siempre con el avance del proyecto. Al cobrarla, este pago se pone verde solo.",
     "earlyNote": "Todavía faltan etapas. Si el cliente quiere pagar antes, puedes crear la factura de todos modos.",
-    "invEarly": "Facturar antes"
+    "invEarly": "Facturar antes",
+    "payTapHint": "Toca cualquier pago para crear o ver su factura.",
+    "topCreate": "Crear factura · Pago {n}",
+    "topOpen": "Ver factura · Pago {n}"
   }
 }

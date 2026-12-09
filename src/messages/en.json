@@ -12894,6 +12894,9 @@
     },
     "invNote": "It uses your usual template plus the project progress. Once it's paid, this payment turns green on its own.",
     "earlyNote": "Some stages are still open. If the customer wants to pay early, you can still create the invoice.",
-    "invEarly": "Invoice early"
+    "invEarly": "Invoice early",
+    "payTapHint": "Tap any payment to create or view its invoice.",
+    "topCreate": "Create invoice · Payment {n}",
+    "topOpen": "View invoice · Payment {n}"
   }
 }

@@ -434,8 +434,22 @@ export default function ProjectView({ project, addresses, canCost, canDelete, es
       {/* Pagos del contrato */}
       <div id="payments" className={`${card} px-4 py-4 sm:px-5`}>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-[15px] font-bold text-[#0b1f3a]">{t("payments")}</h2>
-          <span className="text-[12px] text-[#5b6b80]">{t("payRule")}</span>
+          <div className="min-w-0">
+            <h2 className="text-[15px] font-bold text-[#0b1f3a]">{t("payments")}</h2>
+            <p className="text-[12px] text-[#5b6b80]">{t("payTapHint")}</p>
+          </div>
+          {(() => {
+            // Botón directo: el primer pago listo para cobrar (crea su factura o abre la que ya tiene)
+            const r = m.rows.find((x) => x.state === "ready");
+            if (!r) return <span className="text-[12px] text-[#5b6b80]">{t("payRule")}</span>;
+            const x = invOf(r.id, r.invoice_id);
+            return (
+              <button type="button" disabled={busy} onClick={() => { setPayOpen(r.id); setStageDraft(null); openInvoice(r); }} className={btnPri}>
+                <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7 3h7l5 5v13H7z" /><path d="M14 3v5h5M10 13h6M10 17h4" /></svg>
+                {busy ? t("invCreating") : x ? t("topOpen", { n: r.n }) : t("topCreate", { n: r.n })}
+              </button>
+            );
+          })()}
         </div>
         <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {m.rows.map((r) => {
