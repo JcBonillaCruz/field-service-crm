@@ -16,18 +16,22 @@ export type ProjectStatus = (typeof PROJECT_STATUS)[number];
 export type ProjectStage = TemplateStage & {
   status: StageStatus; progress: number; start: string; end: string; crew: string; note: string; done_at: string | null;
 };
-export type ProjectPayment = TemplatePayment & { paid_at: string | null; paid_amount: number; invoice_id: string | null };
+// C.5: co_amount = órdenes de cambio firmadas que entran en este pago (co = cuáles)
+export type PaymentCo = { doc: string; number: string; title: string; amount: number };
+export type ProjectPayment = TemplatePayment & { paid_at: string | null; paid_amount: number; invoice_id: string | null; co_amount: number; co: PaymentCo[] };
+export type ProjectCo = { doc: string; number: string; title: string; amount: number; billing: string; invoice_id: string | null; days: number; applied_at: string | null };
 
 export type Project = {
   id: string; company_id: string; number: number; name: string;
   customer_id: string | null; address_id: string | null; template_id: string | null; quote_id: string | null;
   kind: TemplateKind; status: ProjectStatus; reference: string; start_date: string; end_date: string | null;
   contract_amount: number; notes: string; stages: ProjectStage[]; payments: ProjectPayment[];
+  change_orders_total: number; change_orders: ProjectCo[]; // C.5: solo órdenes firmadas
   created_at: string; updated_at: string;
   customer_name?: string | null; address_text?: string | null;
 };
 
-export const PROJECT_COLS = "id, company_id, number, name, customer_id, address_id, template_id, quote_id, kind, status, reference, start_date, end_date, contract_amount, notes, stages, payments, created_at, updated_at";
+export const PROJECT_COLS = "id, company_id, number, name, customer_id, address_id, template_id, quote_id, kind, status, reference, start_date, end_date, contract_amount, notes, stages, payments, change_orders_total, change_orders, created_at, updated_at";
 
 const num = (v: unknown) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -60,7 +64,7 @@ export function fromTemplate(stages: TemplateStage[], payments: TemplatePayment[
   const st: ProjectStage[] = scheduleStages(base, start).map((s) => ({ ...s, status: "wait", progress: 0, crew: "", note: "", done_at: null }));
   const pays: ProjectPayment[] = payments.map((p) => {
     const sid = p.stage_id ? map.get(p.stage_id) ?? null : null;
-    return { id: newId(), percent: p.percent, trigger: p.trigger === "stage" && sid ? "stage" : "sign", stage_id: p.trigger === "stage" ? sid : null, paid_at: null, paid_amount: 0, invoice_id: null };
+    return { id: newId(), percent: p.percent, trigger: p.trigger === "stage" && sid ? "stage" : "sign", stage_id: p.trigger === "stage" ? sid : null, paid_at: null, paid_amount: 0, invoice_id: null, co_amount: 0, co: [] };
   });
   return { stages: st, payments: pays };
 }
@@ -87,6 +91,8 @@ export function normalizeProject(r: Record<string, unknown>): Project {
     return {
       id: String(p.id || newId()), percent: Math.max(0, num(p.percent)), trigger: trig as "sign" | "stage", stage_id: trig === "stage" ? sid : null,
       paid_at: p.paid_at ? String(p.paid_at) : null, paid_amount: Math.max(0, num(p.paid_amount)), invoice_id: p.invoice_id ? String(p.invoice_id) : null,
+      co_amount: Math.max(0, num(p.co_amount)),
+      co: (Array.isArray(p.co) ? p.co as Record<string, unknown>[] : []).map((c) => ({ doc: String(c.doc ?? ""), number: String(c.number ?? ""), title: String(c.title ?? ""), amount: num(c.amount) })),
     };
   });
   return {
@@ -97,6 +103,11 @@ export function normalizeProject(r: Record<string, unknown>): Project {
     status: (PROJECT_STATUS as readonly string[]).includes(String(r.status)) ? (r.status as ProjectStatus) : "active",
     reference: String(r.reference ?? ""), start_date: start, end_date: isDay(r.end_date) ? String(r.end_date) : null,
     contract_amount: Math.max(0, num(r.contract_amount)), notes: String(r.notes ?? ""), stages, payments,
+    change_orders_total: num(r.change_orders_total),
+    change_orders: (Array.isArray(r.change_orders) ? r.change_orders as Record<string, unknown>[] : []).map((c) => ({
+      doc: String(c.doc ?? ""), number: String(c.number ?? ""), title: String(c.title ?? ""), amount: num(c.amount), billing: String(c.billing ?? "next"),
+      invoice_id: c.invoice_id ? String(c.invoice_id) : null, days: num(c.days), applied_at: c.applied_at ? String(c.applied_at) : null,
+    })),
     created_at: String(r.created_at ?? ""), updated_at: String(r.updated_at ?? ""),
   };
 }
@@ -145,7 +156,7 @@ export const HEALTH_COLOR: Record<Health, string> = { ok: "#059669", late: "#f59
 
 // ---------- pagos ----------
 export type PayState = "paid" | "ready" | "wait";
-export type PayRow = ProjectPayment & { n: number; amount: number; state: PayState; stageIdx: number | null; stageFrom: number; stageTo: number; missing: ProjectStage[] };
+export type PayRow = ProjectPayment & { n: number; amount: number; base: number; state: PayState; stageIdx: number | null; stageFrom: number; stageTo: number; missing: ProjectStage[] };
 export function paymentRows(p: Project): PayRow[] {
   const total = p.contract_amount;
   const idx = new Map(p.stages.map((s, i) => [s.id, i]));
@@ -155,22 +166,26 @@ export function paymentRows(p: Project): PayRow[] {
   return ordered.map((x, i) => {
     const last = i === ordered.length - 1;
     const pSum = p.payments.reduce((a, y) => a + y.percent, 0);
-    const amount = last && Math.abs(pSum - 100) < 0.01 ? round2(total - used) : round2((total * x.percent) / 100);
-    used = round2(used + amount);
+    const base = last && Math.abs(pSum - 100) < 0.01 ? round2(total - used) : round2((total * x.percent) / 100);
+    used = round2(used + base);
+    const amount = round2(base + x.co_amount); // C.5: + órdenes de cambio firmadas de este pago
     const si = x.trigger === "stage" ? idx.get(x.stage_id ?? "") ?? null : null;
     const from = prevStage + 1; const to = si ?? -1;
     const covered = si != null ? p.stages.slice(from, si + 1) : [];
     if (si != null) prevStage = si;
     const missing = covered.filter((s) => s.status !== "done");
     const state: PayState = x.paid_at ? "paid" : (si == null || p.stages[si]?.status === "done") ? "ready" : "wait";
-    return { ...x, n: i + 1, amount, state, stageIdx: si, stageFrom: from, stageTo: to, missing };
+    return { ...x, n: i + 1, amount, base, state, stageIdx: si, stageFrom: from, stageTo: to, missing };
   });
 }
 export function moneySummary(p: Project) {
   const rows = paymentRows(p);
   const collected = round2(rows.reduce((a, r) => a + (r.paid_at ? (r.paid_amount || r.amount) : 0), 0));
   const ready = rows.filter((r) => r.state === "ready");
-  return { rows, collected, balance: round2(Math.max(0, p.contract_amount - collected)), readyAmount: round2(ready.reduce((a, r) => a + r.amount, 0)), ready };
+  // C.5: contrato actual = original + órdenes firmadas. Las que se cobran aparte tienen su propia factura (no están en los pagos)
+  const current = round2(p.contract_amount + p.change_orders_total);
+  const separate = round2(p.change_orders.filter((c) => c.billing === "separate").reduce((a, c) => a + c.amount, 0));
+  return { rows, collected, current, separate, balance: round2(Math.max(0, current - separate - collected)), readyAmount: round2(ready.reduce((a, r) => a + r.amount, 0)), ready };
 }
 export const stageCounts = (stages: ProjectStage[]) => ({
   done: stages.filter((s) => s.status === "done").length,

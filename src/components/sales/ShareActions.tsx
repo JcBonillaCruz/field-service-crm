@@ -34,7 +34,9 @@ function SignaturePad({ onChange, lang }: { onChange: (dataUrl: string | null) =
 }
 
 // Botones del enlace público: PDF, imprimir y aceptar con firma o rechazar (Paso 6.2d: en el idioma del cliente)
-export default function ShareActions({ token, canRespond, defaultName, lang = "en" }: { token: string; canRespond: boolean; defaultName: string; lang?: DocLang }) {
+// Paso C.5: orden de cambio con opciones A/B/C → el cliente escoge una al firmar
+export type ShareOption = { id: string; letter: string; title: string; desc: string; price: number; on: boolean };
+export default function ShareActions({ token, canRespond, defaultName, lang = "en", options = [] }: { token: string; canRespond: boolean; defaultName: string; lang?: DocLang; options?: ShareOption[] }) {
   const L = docTx(lang).share;
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -44,6 +46,8 @@ export default function ShareActions({ token, canRespond, defaultName, lang = "e
   const [sig, setSig] = useState<string | null>(null);
   const [agree, setAgree] = useState(false);
   const [error, setError] = useState("");
+  const [opt, setOpt] = useState<string | null>(options.find((o) => o.on)?.id ?? options[0]?.id ?? null);
+  const fmt = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   async function respond(accept: boolean) {
     if (!accept && !(await askConfirm({ title: L.declineQ, confirmLabel: L.decline, cancelLabel: L.cancel, tone: "danger" }))) return;
     if (accept) {
@@ -52,6 +56,11 @@ export default function ShareActions({ token, canRespond, defaultName, lang = "e
       if (!agree) return setError(L.eAgree);
     }
     setBusy(true); setError("");
+    if (accept && options.length && opt) {
+      const c = await fetch("/api/share/choose", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token, option: opt }) });
+      const r = (await c.json().catch(() => ({}))).result;
+      if (r !== "ok") { setBusy(false); return setError(L.locked); }
+    }
     const res = await fetch("/api/share/respond", { method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ token, accept, sig: accept ? sig : null, signer: accept ? name.trim() : null }) });
     const data = (await res.json().catch(() => ({}))).result;
@@ -76,6 +85,19 @@ export default function ShareActions({ token, canRespond, defaultName, lang = "e
       <Modal open={sign} onClose={() => setSign(false)} title={L.accept}
         footer={<><button type="button" onClick={() => respond(true)} disabled={busy} className={btnPrimary}>{busy ? L.saving : L.accept}</button><button type="button" onClick={() => setSign(false)} className={btnGhost}>{L.cancel}</button></>}>
         <div className="space-y-4">
+          {options.length > 0 && (
+            <div role="radiogroup" aria-label={lang === "es" ? "Escoja una opción" : "Choose one option"} className="space-y-2">
+              <p className="text-sm font-medium text-slate-700">{lang === "es" ? "Escoja una opción" : "Choose one option"}</p>
+              {options.map((o) => (
+                <button key={o.id} type="button" role="radio" aria-checked={opt === o.id} onClick={() => setOpt(o.id)}
+                  className={`flex w-full items-start gap-3 rounded-xl border-2 px-3 py-2.5 text-left transition ${opt === o.id ? "border-[#14a39a] bg-[#f3fbf8]" : "border-slate-200 bg-white hover:border-slate-300"}`}>
+                  <span className={`mt-0.5 h-4 w-4 shrink-0 rounded-full border-2 ${opt === o.id ? "border-[#0f766e] bg-[#0f766e] shadow-[inset_0_0_0_3px_#fff]" : "border-slate-300"}`} />
+                  <span className="min-w-0 flex-1"><b className="block text-[14px] text-[#0b1f3a]">{o.letter} · {o.title}</b>{o.desc && <span className="block text-[12.5px] text-slate-500">{o.desc}</span>}</span>
+                  <b className="shrink-0 text-[14px] tabular-nums text-[#0b1f3a]">{fmt(o.price)}</b>
+                </button>
+              ))}
+            </div>
+          )}
           <div>
             <label className="mb-1.5 block text-sm font-medium text-slate-700">{L.fullName}</label>
             <input value={name} onChange={(e) => setName(e.target.value)} className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-[15px] focus:border-[#0f766e] focus:bg-white focus:outline-none" />

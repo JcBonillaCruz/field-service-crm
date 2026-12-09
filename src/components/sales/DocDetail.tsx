@@ -26,6 +26,7 @@ import { CustomizeMenu } from "@/components/sales/TemplateModals";
 import { jobError } from "@/lib/jobs";
 import type { DocLang } from "@/lib/doc-lang";
 import { normalizeStaged } from "@/lib/staged-quote";
+import { isChangeOrder } from "@/lib/change-orders";
 
 // Ícono de "trabajo" (calendario con palomita) para Convert to Job — Paso 5.6
 const JOB_ICON = "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M9 15l2 2 4-4";
@@ -50,6 +51,10 @@ export default function DocDetail({ data, actor }: { data: DocData; actor: strin
   const status = docStatus(doc);
   // Paso C.4: cotización por etapas (construcción) → al aceptar se crea el proyecto, no una factura completa
   const staged = isQuote ? normalizeStaged(doc.staged) : null;
+  // Paso C.5: orden de cambio de un proyecto → se edita en su pantalla y al aceptarse se suma al proyecto
+  const co = isQuote && isChangeOrder(doc);
+  const tco = useTranslations("co");
+  const coProjHref = `/dashboard/construction/projects/${doc.construction_project_id ?? ""}`;
   const bal = balanceOf(doc);
   const tabs = isQuote ? [t("tabQuote"), `${t("tabInvoices")}${data.related.length ? ` (${data.related.length})` : ""}`, t("tabActivity")] : [t("tabInvoice"), `${t("tabPayments")}${data.payments.length ? ` (${data.payments.length})` : ""}`, t("tabActivity")];
   const [tab, setTabRaw] = useState(0);
@@ -69,7 +74,7 @@ export default function DocDetail({ data, actor }: { data: DocData; actor: strin
     || (!isQuote && (paidOff || doc.status === "void" || doc.status === "written_off"));
   const lockReason = isQuote ? t("lockQuote") : doc.status === "void" ? t("lockVoid") : t("lockPaid");
   const [payOpen, setPayOpen] = useState(false);
-  const editHref = `${base}/${doc.id}/edit`;
+  const editHref = co ? `${coProjHref}/change-orders/${doc.id}` : `${base}/${doc.id}/edit`;
   const sp = useSearchParams();
   // "Save and Send" llega aquí con ?send=1 y abre el correo
   useEffect(() => {
@@ -88,6 +93,11 @@ export default function DocDetail({ data, actor }: { data: DocData; actor: strin
     const { error } = await db().from("sales_docs").update(patch).eq("id", doc.id);
     if (error) { setBusy(false); return flash(t("eStatus")); }
     await logActivity(doc.company_id, doc.kind, doc.id, message, actor);
+    // Paso C.5: orden de cambio firmada → se suma al contrato y al pago que se escogió (una sola vez)
+    if (next === "accepted" && co) {
+      const { error: e2 } = await db().rpc("construction_co_apply", { p_doc: doc.id, p_actor: actor });
+      setBusy(false); router.refresh(); flash(e2 ? tco("applyErr") : tco("applied")); return;
+    }
     // Paso C.4: por etapas → proyecto con sus etapas y pagos + factura del Pago 1 (borrador)
     if (next === "accepted" && staged) {
       setBusy(false);
@@ -165,7 +175,7 @@ export default function DocDetail({ data, actor }: { data: DocData; actor: strin
   // ---------- Paso 6.10: depósitos ----------
   const depAmt = isQuote ? depositAmount(Number(doc.total), doc.deposit_type, doc.deposit_value) : 0;
   const depInvoice = isQuote ? data.related.find((r) => r.is_deposit) ?? null : null;
-  const canDeposit = isQuote && depAmt > 0 && !depInvoice && !["declined", "invoiced", "paid"].includes(doc.status);
+  const canDeposit = isQuote && !co && depAmt > 0 && !depInvoice && !["declined", "invoiced", "paid"].includes(doc.status);
   async function makeDeposit() {
     if (depInvoice) { router.push(`/dashboard/invoices/${depInvoice.id}`); return; }
     setBusy(true);
@@ -268,7 +278,7 @@ export default function DocDetail({ data, actor }: { data: DocData; actor: strin
     { label: tc("delete"), icon: I.trash, onClick: remove, danger: true },
     { label: t("invoicePrefs"), icon: I.prefs, onClick: () => setModal("prefs"), divider: true },
   ];
-  const canConvert = isQuote && !staged && !["invoiced", "paid", "declined"].includes(doc.status);
+  const canConvert = isQuote && !staged && !co && !["invoiced", "paid", "declined"].includes(doc.status);
   const projReady = Boolean(staged) && (Boolean(proj) || ["accepted", "invoiced", "paid"].includes(doc.status));
   const projLabel = proj ? tq("openProject") : tq("makeProject");
   const PROJ_ICON = "M3 21h18M5 21V7l7-4 7 4v14M9 9h1M14 9h1M9 13h1M14 13h1M9 17h6";
@@ -368,6 +378,12 @@ export default function DocDetail({ data, actor }: { data: DocData; actor: strin
         <button type="button" onClick={() => setStatus("sent", `${noun} marked as sent`)} disabled={busy} className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50">{t("markSent")}</button>
       </span>
     </div>
+  ) : co && doc.status === "accepted" ? (
+    <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-[#cde8e0] bg-[#f3fbf8] px-4 py-3 text-[14px]">
+      <span className="text-[13px] font-semibold uppercase tracking-wide text-[#0f766e]">{t("next")}</span>
+      <span className="text-slate-600">{doc.signed_name ? t("signedBy", { name: doc.signed_name }) : t("acceptedPlain")} {tco("appliedBar")}</span>
+      <Link prefetch={false} href={coProjHref} className="ml-auto rounded-lg bg-[#0f766e] px-3 py-1.5 text-sm font-semibold text-white hover:bg-[#0c5f59]">{tco("openProject")}</Link>
+    </div>
   ) : staged && doc.status === "accepted" ? (
     <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-[#cde8e0] bg-[#f3fbf8] px-4 py-3 text-[14px]">
       <span className="text-[13px] font-semibold uppercase tracking-wide text-[#0f766e]">{t("next")}</span>
@@ -432,7 +448,7 @@ export default function DocDetail({ data, actor }: { data: DocData; actor: strin
     { label: t("shareM"), icon: I.share, onClick: () => setModal("share") },
     { label: t("downloadPdf"), icon: I.download, onClick: () => downloadPdf() },
     { label: t("openPdf"), icon: I.pdf, onClick: () => viewPdf() },
-    ...(isQuote ? [{ label: t("makeDeposit"), icon: I.money, onClick: makeDeposit, hidden: !canDeposit }, { label: t("toInvoice"), icon: I.convert, onClick: convert, hidden: !canConvert }, { label: jobLabel, icon: JOB_ICON, onClick: toJob, hidden: Boolean(staged) || (!job && !jobReady) }, { label: projLabel, icon: PROJ_ICON, onClick: makeProject, hidden: !projReady }] : [
+    ...(isQuote ? [{ label: t("makeDeposit"), icon: I.money, onClick: makeDeposit, hidden: !canDeposit }, { label: t("toInvoice"), icon: I.convert, onClick: convert, hidden: !canConvert }, { label: jobLabel, icon: JOB_ICON, onClick: toJob, hidden: Boolean(staged) || co || (!job && !jobReady) }, { label: projLabel, icon: PROJ_ICON, onClick: makeProject, hidden: !projReady }] : [
       { label: t("recordPayment"), icon: I.money, onClick: () => setModal("payment"), hidden: !canPay },
       { label: t("sendReminder"), icon: I.bell, onClick: () => setModal("reminder"), hidden: !canPay },
     ]),
@@ -499,7 +515,9 @@ export default function DocDetail({ data, actor }: { data: DocData; actor: strin
         {!isQuote && <><ToolMenu icon={I.bell} label={t("reminders")} items={reminderItems} /><Divider /></>}
         <ToolMenu icon={I.pdf} label={t("pdfPrint")} items={pdfItems} />
         <Divider />
-        {staged ? (
+        {co ? (
+          <ToolButton icon={PROJ_ICON} label={tco("openProject")} href={coProjHref} />
+        ) : staged ? (
           <span title={projReady ? undefined : t("acceptFirst")}><ToolButton icon={PROJ_ICON} label={projLabel} onClick={makeProject} disabled={busy || !projReady} /></span>
         ) : isQuote ? (
           <>
@@ -517,6 +535,13 @@ export default function DocDetail({ data, actor }: { data: DocData; actor: strin
       <div className="flex-1 p-3 sm:p-5">
         <div className="hidden lg:block">{nextStep}</div>
         {depositBox}
+        {co && doc.status !== "accepted" && (
+          <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-[#cde8e0] bg-white px-4 py-3 text-[14px]">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] text-white" style={{ background: "linear-gradient(135deg,#fbbf24,#d97706)" }}><Ico d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" className="h-[17px] w-[17px]" /></span>
+            <span className="min-w-0 flex-1 text-slate-600"><b className="text-[#0b1f3a]">{tco("docBar")}</b> · {tco("docBarHint")}</span>
+            <Link prefetch={false} href={coProjHref} className="rounded-lg border border-[#0f766e] bg-white px-3 py-1.5 text-sm font-semibold text-[#0f766e] hover:bg-[#f3fbf8]">{tco("openProject")}</Link>
+          </div>
+        )}
         {staged && doc.status !== "accepted" && (
           <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-[#cde8e0] bg-white px-4 py-3 text-[14px]">
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] text-white" style={{ background: "linear-gradient(135deg,#2dd4bf,#0f766e)" }}><Ico d="M3 3v18h18M7 14h3v4H7zM12 10h3v8h-3zM17 6h3v12h-3z" className="h-[17px] w-[17px]" /></span>

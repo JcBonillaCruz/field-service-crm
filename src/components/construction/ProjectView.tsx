@@ -19,6 +19,9 @@ import { Toast } from "@/components/sales/SalesBits";
 import { invoiceStatus } from "@/lib/sales";
 import { invoiceArgs } from "@/lib/progress-invoice";
 import { Icon, NumInput, WhoPicker, btn, btnPri, card, fld, lbl } from "@/components/construction/TemplatesWorkspace";
+import { CO_STATE_TONE, coState } from "@/lib/change-orders";
+import type { CoDocRow } from "@/components/construction/ChangeOrderForm";
+import { OutlineTag } from "@/components/AppIcons";
 
 // =====================================================================
 // Paso C.2 · Proyecto (pantalla 2 del diseño aprobado 7 dic 2026)
@@ -76,8 +79,8 @@ type StageDraft = ProjectStage & { shift: boolean };
 export type ProjInvoice = { id: string; number: string; status: string; total: number; amount_paid: number; written_off: number; due_date: string | null; construction_payment_id: string | null };
 type InfoDraft = { name: string; address_id: string; start_date: string; contract_amount: number; est_cost: number; reference: string; notes: string; shift: boolean };
 
-export default function ProjectView({ project, addresses, canCost, canDelete, estCost, invoices = [], actor = "", quote = null }: {
-  project: Project; addresses: AddressOpt[]; canCost: boolean; canDelete: boolean; estCost: number | null; invoices?: ProjInvoice[]; actor?: string;
+export default function ProjectView({ project, addresses, canCost, canDelete, estCost, invoices = [], actor = "", quote = null, changeOrders = [] }: {
+  project: Project; addresses: AddressOpt[]; canCost: boolean; canDelete: boolean; estCost: number | null; invoices?: ProjInvoice[]; actor?: string; changeOrders?: CoDocRow[];
   quote?: { id: string; number: string } | null; // Paso C.4: cotización por etapas de donde salió el proyecto
 }) {
   const t = useTranslations("cproj");
@@ -99,7 +102,10 @@ export default function ProjectView({ project, addresses, canCost, canDelete, es
   const m = useMemo(() => moneySummary(p), [p]);
   const counts = stageCounts(p.stages);
   const address = addresses.find((a) => a.id === p.address_id) ?? null;
-  const profit = p.contract_amount - cost;
+  const profit = p.contract_amount + p.change_orders_total - cost;
+  const tco = useTranslations("co");
+  // C.5: lo cobrado de las órdenes que se facturaron aparte
+  const coSepPaid = invoices.filter((x) => !x.construction_payment_id).reduce((a, x) => a + Number(x.amount_paid || 0), 0);
   const whoText = (w: Who) => tc(`who.${w}`);
   const stLabel = (s: StageStatus) => t(`st.${s}`);
   const invOf = (payId: string, invId: string | null) => invoices.find((x) => x.id === invId) ?? invoices.find((x) => x.construction_payment_id === payId) ?? null;
@@ -289,8 +295,9 @@ export default function ProjectView({ project, addresses, canCost, canDelete, es
       <div className="grid gap-3.5 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
         <div className={`grid gap-3.5 ${canCost ? "sm:grid-cols-2" : ""}`}>
           <button type="button" onClick={openInfo} className={`${card} p-4 text-left transition hover:-translate-y-0.5 hover:border-[#b9e3da] hover:shadow-[0_12px_28px_rgba(15,40,60,0.08)]`}>
-            <div className={lbl}>{t("contract")}</div>
-            <div className="mt-0.5 text-[20px] font-extrabold text-[#0b1f3a]">{money(p.contract_amount)}</div>
+            <div className={lbl}>{p.change_orders_total ? tco("currentContract") : t("contract")}</div>
+            <div className="mt-0.5 text-[20px] font-extrabold text-[#0b1f3a]">{money(m.current)}</div>
+            {p.change_orders_total !== 0 && <div className="mt-0.5 text-[11.5px] text-[#5b6b80]">{tco("contractSplit", { a: money(p.contract_amount), b: money(p.change_orders_total) })}</div>}
             <div className="mt-2.5 flex items-center gap-3">
               <svg viewBox="0 0 64 64" width="60" height="60" aria-hidden="true">
                 <circle cx="32" cy="32" r="25" fill="none" stroke="#eef2f4" strokeWidth="9" />
@@ -308,9 +315,9 @@ export default function ProjectView({ project, addresses, canCost, canDelete, es
           {canCost && (
             <button type="button" onClick={openInfo} className={`${card} p-4 text-left transition hover:-translate-y-0.5 hover:border-[#b9e3da] hover:shadow-[0_12px_28px_rgba(15,40,60,0.08)]`}>
               <div className={lbl}>{t("profitTitle")} <span className="font-medium text-[#94a3b8]">· {t("onlyYou")}</span></div>
-              <div className="mt-0.5 text-[20px] font-extrabold" style={{ color: profit >= 0 ? "#047857" : "#be123c" }}>{money(profit)}{p.contract_amount > 0 && <span className="ml-1.5 text-[13px] font-bold">· {Math.round((profit / p.contract_amount) * 100)}%</span>}</div>
+              <div className="mt-0.5 text-[20px] font-extrabold" style={{ color: profit >= 0 ? "#047857" : "#be123c" }}>{money(profit)}{m.current > 0 && <span className="ml-1.5 text-[13px] font-bold">· {Math.round((profit / m.current) * 100)}%</span>}</div>
               <div className="mt-3 flex flex-col gap-1.5 text-[12.5px] text-[#3b4c63]">
-                <span className="flex justify-between"><span>{t("contract")}</span><b className="text-[#0b1f3a]">{money(p.contract_amount)}</b></span>
+                <span className="flex justify-between"><span>{p.change_orders_total ? tco("currentContract") : t("contract")}</span><b className="text-[#0b1f3a]">{money(m.current)}</b></span>
                 <span className="flex justify-between"><span>{t("estCost")}</span><b className="text-[#be123c]">{money(cost)}</b></span>
                 {cost === 0 && <span className="text-[11.5px] text-[#94a3b8]">{t("addCostHint")}</span>}
               </div>
@@ -320,7 +327,7 @@ export default function ProjectView({ project, addresses, canCost, canDelete, es
         <div className="grid gap-3.5 sm:grid-cols-2">
           <div className={`${card} p-4`}>
             <div className={lbl}>{t("collected")}</div>
-            <div className="mt-0.5 text-[20px] font-extrabold text-[#0b1f3a]">{money(m.collected)}</div>
+            <div className="mt-0.5 text-[20px] font-extrabold text-[#0b1f3a]">{money(m.collected + coSepPaid)}</div>
             <div className="mt-2.5 flex h-[68px] items-end gap-2">
               {m.rows.map((r) => (
                 <button key={r.id} type="button" onClick={() => { setPayOpen(r.id); setStageDraft(null); document.getElementById("payments")?.scrollIntoView({ behavior: "smooth", block: "nearest" }); }}
@@ -330,16 +337,16 @@ export default function ProjectView({ project, addresses, canCost, canDelete, es
                 </button>
               ))}
             </div>
-            <div className="mt-1.5 text-[11.5px] text-[#5b6b80]">{m.collected > 0 ? t("collectedOf", { pct: Math.round((m.collected / Math.max(1, p.contract_amount)) * 100) }) : t("nothingCollected")}</div>
+            <div className="mt-1.5 text-[11.5px] text-[#5b6b80]">{m.collected + coSepPaid > 0 ? t("collectedOf", { pct: Math.round(((m.collected + coSepPaid) / Math.max(1, m.current)) * 100) }) : t("nothingCollected")}</div>
           </div>
           <div className={`${card} p-4`}>
             <div className={lbl}>{t("balance")}</div>
-            <div className="mt-0.5 text-[20px] font-extrabold text-[#0b1f3a]">{money(m.balance)}</div>
+            <div className="mt-0.5 text-[20px] font-extrabold text-[#0b1f3a]">{money(Math.max(0, m.balance + m.separate - coSepPaid))}</div>
             <div className="mt-2.5 flex flex-col gap-2 text-[11.5px]">
               {unpaid.slice(0, 4).map((r) => (
                 <button key={r.id} type="button" className="text-left" onClick={() => { setPayOpen(r.id); setStageDraft(null); document.getElementById("payments")?.scrollIntoView({ behavior: "smooth", block: "nearest" }); }}>
                   <div className="flex justify-between text-[#3b4c63]"><span>{t("payN", { n: r.n })}{r.state === "ready" ? ` · ${t("readyShort")}` : ""}</span><b className="text-[#0b1f3a]">{money(r.amount)}</b></div>
-                  <div className="mt-1 h-1.5 rounded-full bg-[#edf1f3]"><div className="h-1.5 rounded-full" style={{ width: `${Math.round((r.amount / Math.max(1, p.contract_amount)) * 100)}%`, background: r.state === "ready" ? "#0f766e" : "#94a3b8" }} /></div>
+                  <div className="mt-1 h-1.5 rounded-full bg-[#edf1f3]"><div className="h-1.5 rounded-full" style={{ width: `${Math.round((r.amount / Math.max(1, m.current)) * 100)}%`, background: r.state === "ready" ? "#0f766e" : "#94a3b8" }} /></div>
                 </button>
               ))}
               {unpaid.length === 0 && <span className="text-[#047857]">{t("allPaid")}</span>}
@@ -469,6 +476,7 @@ export default function ProjectView({ project, addresses, canCost, canDelete, es
                   </span>
                 </div>
                 <div className="text-[19px] font-extrabold" style={{ color: sty.col }}>{money(r.amount)}</div>
+                {r.co_amount > 0 && <div className="text-[11.5px] font-semibold text-[#b45309]">{tco("payIncludes", { a: money(r.co_amount), n: r.co.map((c) => c.number).join(", ") })}</div>}
                 <div className="text-[12px] font-bold" style={{ color: r.state === "paid" ? "#047857" : r.state === "ready" ? "#0f766e" : "#94a3b8" }}>
                   {r.state === "paid" ? t("paidOn", { d: shortDay(r.paid_at!.slice(0, 10)) }) : r.state === "ready" ? (r.stageIdx == null ? t("readySign") : t("readyStages", { r: range })) : t("missingN", { n: r.missing.length })}
                 </div>
@@ -527,6 +535,39 @@ export default function ProjectView({ project, addresses, canCost, canDelete, es
             </div>
           );
         })()}
+      </div>
+
+      {/* Paso C.5: órdenes de cambio */}
+      <div id="change-orders" className={`${card} px-4 py-4 sm:px-5`}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="min-w-0">
+            <h2 className="text-[15px] font-bold text-[#0b1f3a]">{tco("sectionTitle")}</h2>
+            <p className="text-[12px] text-[#5b6b80]">{tco("onlySigned")}</p>
+          </div>
+          <Link prefetch={false} href={`/dashboard/construction/projects/${p.id}/change-orders/new`} className={btnPri}><Icon d="M12 5v14M5 12h14" />{tco("new")}</Link>
+        </div>
+        {changeOrders.length === 0 ? <p className="mt-3 rounded-xl bg-[#f6f9fa] px-3 py-3 text-[12.5px] text-[#5b6b80]">{tco("emptyProject")}</p> : (
+          <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {changeOrders.map((x) => {
+              const st = coState(x.status);
+              const ap = p.change_orders.find((c) => c.doc === x.id);
+              return (
+                <Link prefetch={false} key={x.id} href={`/dashboard/construction/projects/${p.id}/change-orders/${x.id}`}
+                  className="flex flex-col gap-1.5 rounded-2xl border border-[#e3e9ec] bg-white p-3.5 transition hover:-translate-y-0.5 hover:border-[#b9e3da] hover:shadow-[0_12px_28px_rgba(15,40,60,0.08)]">
+                  <div className="flex items-center justify-between gap-2"><span className="text-[12px] font-extrabold text-[#5b6b80]">{x.number}</span><OutlineTag tone={CO_STATE_TONE[st]}>{tco(`state.${st}`)}</OutlineTag></div>
+                  <div className="truncate text-[13.5px] font-bold text-[#0b1f3a]">{x.title || "—"}</div>
+                  <div className="flex items-baseline justify-between gap-2"><b className="text-[17px] tabular-nums text-[#0b1f3a]">{money(x.total)}</b>
+                    {ap && <span className="text-[11.5px] font-semibold text-[#0f766e]">{tco(`applied.${ap.billing === "separate" ? "separate" : ap.billing === "spread" ? "spread" : "next"}`)}{ap.days > 0 ? ` · +${ap.days}d` : ""}</span>}</div>
+                </Link>
+              );
+            })}
+          </div>
+        )}
+        {p.change_orders_total !== 0 && (
+          <div className="mt-2.5 flex items-center justify-between rounded-xl bg-[#f6f9fa] px-3 py-2 text-[12.5px]">
+            <span className="font-semibold text-[#5b6b80]">{tco("signedTotal")}</span><b className="text-[#0b1f3a]">+{money(p.change_orders_total)}</b>
+          </div>
+        )}
       </div>
 
       {p.notes && (

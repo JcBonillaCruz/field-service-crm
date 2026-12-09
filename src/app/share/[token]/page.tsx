@@ -4,6 +4,7 @@ import { DEFAULT_PREFS, PdfSettings, SalesDoc, SalesLine, docStatus, money, bala
 import DocPaper from "@/components/sales/DocPaper";
 import { docByToken, docUrl, pushToCompany } from "@/lib/push";
 import ShareActions from "@/components/sales/ShareActions";
+import { coView, isChangeOrder } from "@/lib/change-orders";
 import { shareLang } from "@/lib/sales-mail";
 import { docDate, docTx } from "@/lib/doc-lang";
 import PayNow from "@/components/sales/PayNow";
@@ -69,7 +70,9 @@ export default async function SharePage({ params, searchParams }: { params: { to
     quote_settings: { ...DEFAULT_PREFS.quote_settings, ...(p.prefs?.quote_settings ?? {}) }, invoice_settings: { ...DEFAULT_PREFS.invoice_settings, ...(p.prefs?.invoice_settings ?? {}) },
     pdf_settings: p.prefs?.pdf_settings ?? {}, white_label: Boolean(p.white_label),
   };
-  const canRespond = doc.kind === "quote" && prefs.quote_settings.allow_customer_respond !== false && ["draft", "sent", "viewed"].includes(doc.status) && status.key !== "expired";
+  const isCo = isChangeOrder(doc); // Paso C.5: la orden de cambio siempre se firma desde el enlace
+  const coOpts = isCo ? coView(doc.change_order, lang === "es" ? "es" : "en")?.options ?? [] : [];
+  const canRespond = doc.kind === "quote" && (prefs.quote_settings.allow_customer_respond !== false || isCo) && ["draft", "sent", "viewed"].includes(doc.status) && status.key !== "expired";
   const company = p.company?.name ?? "";
   // Paso 7.7: si con esta factura se mandó el reporte de servicio, el cliente lo abre desde aquí
   // Paso 10d: el cliente ve el precio normal; si paga sin tarjeta, ve su descuento
@@ -90,7 +93,7 @@ export default async function SharePage({ params, searchParams }: { params: { to
             </p>
             {/* Paso 10e: título en una sola línea y la fecha chiquita debajo (en el celular no se derrama) */}
             <p className="whitespace-nowrap text-[16px] font-semibold text-[#0b1f3a] sm:text-lg">
-              {L.noun[doc.kind]} {doc.number} · {money(doc.kind === "invoice" ? view.balance : doc.total)}
+              {isCo ? (lang === "es" ? "Orden de cambio" : "Change order") : L.noun[doc.kind]} {doc.number} · {money(doc.kind === "invoice" ? view.balance : doc.total)}
             </p>
             {doc.kind === "invoice" && doc.due_date && <p className="whitespace-nowrap text-[12.5px] text-slate-500">{L.share.due(docDate(doc.due_date, lang))}</p>}
           </div>
@@ -101,7 +104,7 @@ export default async function SharePage({ params, searchParams }: { params: { to
                 <span className="sm:hidden">{lang === "es" ? "Reporte" : "Report"}</span><span className="hidden sm:inline">{lang === "es" ? "Reporte de servicio" : "Service report"}</span>
               </a>
             )}
-            <ShareActions token={params.token} canRespond={canRespond} defaultName={doc.customer_name} lang={lang} />
+            <ShareActions token={params.token} canRespond={canRespond} defaultName={doc.customer_name} lang={lang} options={coOpts} />
           </div>
         </div>
       </div>

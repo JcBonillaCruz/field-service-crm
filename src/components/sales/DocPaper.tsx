@@ -6,6 +6,41 @@ import { TPL_ICONS, tplOf } from "@/lib/pdf-templates";
 import { Ribbon } from "@/components/sales/SalesBits";
 import { isSnap, progressView, remainingText } from "@/lib/progress-invoice";
 import { scheduleView } from "@/lib/staged-quote";
+import { coView, isChangeOrder } from "@/lib/change-orders";
+
+// Paso C.5: orden de cambio — qué cambia, etapa, lo que escogió el cliente, opciones A/B/C y cómo se cobra
+function CoBlock({ co, lang }: { co: unknown; lang: DocLang }) {
+  const v = coView(co, lang);
+  if (!v) return null;
+  return (
+    <div className="mt-8 break-inside-avoid">
+      <p className="mb-2 text-[0.75em] font-semibold tracking-[0.06em] text-[#5b6b80]">{v.title}{v.name ? ` · ${v.name}` : ""}</p>
+      {v.stage && <p className="text-[0.9em] font-semibold text-[#0b1f3a]">{v.stage}</p>}
+      {v.description && <p className="mt-1 whitespace-pre-line text-[#34465c]">{v.description}</p>}
+      {v.details.length > 0 && (
+        <div className="mt-3 grid gap-x-6 gap-y-1 sm:max-w-[560px] sm:grid-cols-2">
+          {v.details.map((d) => <div key={d.id} className="flex justify-between gap-3 border-t border-[#edf1f3] py-1.5"><span className="text-[#5b6b80]">{d.label}</span><b className="text-right text-[#0b1f3a]">{d.value}</b></div>)}
+        </div>
+      )}
+      {v.options.length > 0 && (
+        <div className="mt-4">
+          <p className="mb-1.5 text-[0.85em] font-semibold text-[#5b6b80]">{v.T.options}</p>
+          <div className="grid gap-2 sm:grid-cols-3">
+            {v.options.map((o) => (
+              <div key={o.id} className="rounded-lg border px-3 py-2" style={{ borderColor: o.on ? "#14a39a" : "#e3e9ec", borderWidth: o.on ? 2 : 1 }}>
+                <div className="flex items-baseline justify-between gap-2"><b className="text-[#0b1f3a]">{o.letter} · {o.title}</b>{o.on && <span className="text-[0.75em] font-bold text-[#0f766e]">{v.T.chosen}</span>}</div>
+                {o.desc && <p className="text-[0.85em] text-[#5b6b80]">{o.desc}</p>}
+                <b className="tabular-nums text-[#0b1f3a]">${num2(o.price)}</b>
+              </div>
+            ))}
+          </div>
+          <p className="mt-1.5 text-[0.85em] text-[#5b6b80]">{v.T.pick}</p>
+        </div>
+      )}
+      <ul className="mt-3 space-y-0.5 text-[0.85em] text-[#5b6b80]">{v.notes.map((n, i) => <li key={i}>• {n}</li>)}</ul>
+    </div>
+  );
+}
 
 // Paso C.4: calendario de pagos de la cotización por etapas (pantalla 5 del diseño)
 function ScheduleBlock({ staged, total, lang }: { staged: unknown; total: number; lang: DocLang }) {
@@ -116,7 +151,7 @@ export default function DocPaper({ doc: docIn, lines: linesIn, prefs, companyNam
   const hideZero = isQuote ? prefs.quote_settings?.hide_zero_lines : prefs.invoice_settings?.hide_zero_lines;
   const rows = lines.filter((l) => !(priced && hideZero && Number(l.amount) === 0));
   const L = docTx(lang);
-  const title = docTitle(lang, doc.kind, variant);
+  const title = isChangeOrder(doc) && variant === "full" ? (lang === "es" ? "ORDEN DE CAMBIO" : "CHANGE ORDER") : docTitle(lang, doc.kind, variant);
   const org = prefs.org_info ?? {};
   const bill = addressLines(doc.billing_address);
   const site = addressLines(doc.site_address);
@@ -303,6 +338,7 @@ export default function DocPaper({ doc: docIn, lines: linesIn, prefs, companyNam
             </div>
           )}
 
+          {isQuote && priced && isChangeOrder(doc) && <CoBlock co={doc.change_order} lang={lang} />}
           {isQuote && priced && doc.staged != null && <ScheduleBlock staged={doc.staged} total={Number(doc.total) || 0} lang={lang} />}
           {!isQuote && priced && doc.progress != null && <ProgressBlock snap={doc.progress} lang={lang} amount={Number(doc.total) || 0} />}
 

@@ -6,6 +6,7 @@ import { DocLang, docDate, docMeta, docTitle, docTx } from "@/lib/doc-lang";
 import { depositAmount } from "@/lib/templates";
 import { isSnap, progressView, remainingText } from "@/lib/progress-invoice";
 import { scheduleView } from "@/lib/staged-quote";
+import { coView, isChangeOrder } from "@/lib/change-orders";
 
 export type PdfInput = {
   doc: SalesDoc; lines: SalesLine[]; companyName: string; logoUrl: string | null;
@@ -116,7 +117,7 @@ export async function buildSalesPdf(inputRaw: PdfInput): Promise<Uint8Array> {
   const ensure = (h: number) => { if (y - h < MV + 28) { newPage(); return true; } return false; };
 
   // ---------- Encabezado (izquierda y derecha se miden por separado para que nada se monte) ----------
-  const title = docTitle(lang, doc.kind, variant);
+  const title = isChangeOrder(doc) && variant === "full" ? (lang === "es" ? "ORDEN DE CAMBIO" : "CHANGE ORDER") : docTitle(lang, doc.kind, variant);
   const logoMax = s.logo_px > 0 ? s.logo_px * 0.75 : s.logo_size === "small" ? 80 : s.logo_size === "large" ? 190 : 135; // px de pantalla → puntos del PDF
   const titleSize = tp.receipt ? 18 : tp.titleWeight === "bold" ? 22 : 26;
   const titleFont = tp.titleWeight === "bold" ? bold : font;
@@ -392,6 +393,44 @@ export async function buildSalesPdf(inputRaw: PdfInput): Promise<Uint8Array> {
     });
     y -= 6;
     wrap(sched.foot, font, base - 1, right - M).forEach((l) => { ensure(base + 3); text(l, M, y, { size: base - 1, color: MUTED }); y -= base + 3; });
+    y -= 6;
+  }
+
+  // ---------- Paso C.5: orden de cambio (etapa, descripción, lo que escogió, opciones y cómo se cobra) ----------
+  const cov = isQuote && priced && isChangeOrder(doc) ? coView(doc.change_order, lang) : null;
+  if (cov) {
+    const W2 = right - M;
+    ensure(60); y -= 22;
+    text(cov.title + (cov.name ? ` · ${cov.name}` : ""), M, y, { f: bold, size: base - 1.5, color: MUTED }); y -= base + 6;
+    if (cov.stage) { ensure(base + 4); text(cov.stage, M, y, { f: bold, color: INK }); y -= base + 4; }
+    if (cov.description) wrap(cov.description, font, base, W2).forEach((l) => { ensure(base + 3); text(l, M, y, { color: TEXT }); y -= base + 3; });
+    if (cov.details.length) {
+      y -= 4;
+      const colW = Math.min(W2, 380);
+      cov.details.forEach((d) => {
+        ensure(base + 9);
+        page.drawLine({ start: { x: M, y }, end: { x: M + colW, y }, thickness: 0.5, color: LINE });
+        y -= base + 4;
+        text(d.label, M, y, { color: MUTED });
+        text(d.value, M + colW, y, { f: bold, color: INK, align: "right" });
+        y -= 5;
+      });
+    }
+    if (cov.options.length) {
+      y -= 8; ensure(base + 6); text(cov.T.options, M, y, { f: bold, size: base - 1, color: MUTED }); y -= base + 4;
+      cov.options.forEach((o) => {
+        const ls = o.desc ? wrap(o.desc, font, base - 1, W2 - 110) : [];
+        ensure((ls.length + 1) * (base + 3) + 8);
+        text(`${o.letter} · ${o.title}${o.on ? `  (${cov.T.chosen})` : ""}`, M, y, { f: bold, color: o.on ? INK : TEXT });
+        text(`$${num2(o.price)}`, right, y, { f: bold, color: INK, align: "right" });
+        y -= base + 3;
+        ls.forEach((l) => { text(l, M + 10, y, { size: base - 1, color: MUTED }); y -= base + 2; });
+        y -= 3;
+      });
+      wrap(cov.T.pick, font, base - 1, W2).forEach((l) => { ensure(base + 3); text(l, M, y, { size: base - 1, color: MUTED }); y -= base + 3; });
+    }
+    y -= 4;
+    cov.notes.forEach((n) => wrap(`• ${n}`, font, base - 1, W2).forEach((l) => { ensure(base + 3); text(l, M, y, { size: base - 1, color: MUTED }); y -= base + 3; }));
     y -= 6;
   }
 

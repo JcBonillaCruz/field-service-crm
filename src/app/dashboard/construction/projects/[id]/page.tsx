@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { getSession } from "@/lib/session";
 import { moduleOf } from "@/lib/admin-data";
 import { PROJECT_COLS, normalizeProject } from "@/lib/construction-projects";
+import { normalizeCo } from "@/lib/change-orders";
 import NoAccess from "@/components/customers/NoAccess";
 import ProjectView from "@/components/construction/ProjectView";
 import type { AddressOpt } from "@/lib/construction-projects";
@@ -19,7 +20,7 @@ export default async function ProjectPage({ params }: { params: { id: string } }
   if (!data) notFound();
   const p = normalizeProject(data as Record<string, unknown>);
   const canCost = ["owner", "manager"].includes(current.role);
-  const [cust, addrs, cost, invs, quote] = await Promise.all([
+  const [cust, addrs, cost, invs, quote, cos] = await Promise.all([
     p.customer_id ? supabase.from("customers").select("id, display_name").eq("id", p.customer_id).maybeSingle() : Promise.resolve({ data: null }),
     p.customer_id ? supabase.from("customer_addresses").select("id, label, street, unit, city, state, zip, is_primary").eq("customer_id", p.customer_id).order("is_primary", { ascending: false }).order("created_at") : Promise.resolve({ data: [] }),
     canCost ? supabase.from("construction_project_costs").select("est_cost").eq("project_id", p.id).maybeSingle() : Promise.resolve({ data: null }),
@@ -28,12 +29,16 @@ export default async function ProjectPage({ params }: { params: { id: string } }
       .eq("company_id", current.id).eq("construction_project_id", p.id).eq("kind", "invoice").neq("status", "void").order("created_at"),
     // Paso C.4: cotización por etapas de donde salió
     p.quote_id ? supabase.from("sales_docs").select("id, number").eq("id", p.quote_id).eq("kind", "quote").maybeSingle() : Promise.resolve({ data: null }),
+    // Paso C.5: órdenes de cambio de este proyecto (todas; solo las firmadas suman)
+    supabase.from("sales_docs").select("id, number, status, total, change_order, created_at").eq("company_id", current.id).eq("construction_project_id", p.id).eq("kind", "quote").not("change_order", "is", null).order("created_at"),
   ]);
   return (
     <ProjectView project={{ ...p, customer_name: (cust.data as { display_name?: string } | null)?.display_name ?? null }}
       addresses={(addrs.data ?? []) as AddressOpt[]} canCost={canCost} canDelete={canCost}
       estCost={canCost ? Number((cost.data as { est_cost?: number } | null)?.est_cost ?? 0) : null}
       invoices={(invs.error ? [] : invs.data ?? []) as ProjInvoice[]} actor={user.fullName || user.email}
-      quote={(quote.data as { id: string; number: string } | null) ?? null} />
+      quote={(quote.data as { id: string; number: string } | null) ?? null}
+      changeOrders={(cos.error ? [] : (cos.data ?? []) as { id: string; number: string; status: string; total: number; change_order: unknown; created_at: string }[])
+        .map((x) => ({ id: x.id, number: x.number, status: x.status, total: Number(x.total) || 0, title: normalizeCo(x.change_order)?.title ?? "", created_at: x.created_at }))} />
   );
 }

@@ -103,6 +103,8 @@ export async function EditDocPage({ kind, id }: { kind: DocKind; id: string }) {
   if (!canManageSales(current.role)) return <NoAccess />;
   const [d, form] = await Promise.all([loadDoc(supabase, current.id, kind, id), loadFormData(supabase, current.id)]);
   if (!d) notFound();
+  // Paso C.5: una orden de cambio se edita en su pantalla, dentro del proyecto
+  if (kind === "quote" && d.doc.change_order && d.doc.construction_project_id) redirect(`/dashboard/construction/projects/${d.doc.construction_project_id}/change-orders/${d.doc.id}`);
   // Paso C.4: una cotización por etapas se edita en su propia pantalla
   const staged = kind === "quote" ? normalizeStaged(d.doc.staged) : null;
   if (staged) {

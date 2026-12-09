@@ -17,7 +17,7 @@ export type ProgressSnap = {
 export function buildProgressSnap(p: Project, current: string): ProgressSnap {
   const rows = paymentRows(p);
   return {
-    v: 1, code: projectCode(p.number), name: p.name, pct: actualPct(p.stages), current, contract: p.contract_amount, change_orders: 0,
+    v: 1, code: projectCode(p.number), name: p.name, pct: actualPct(p.stages), current, contract: p.contract_amount, change_orders: p.change_orders_total,
     payments: rows.map((r) => ({
       id: r.id, n: r.n, percent: r.percent, amount: r.amount, sign: r.stageIdx == null, paid_at: r.paid_at, paid_amount: r.paid_amount,
       stages: r.stageIdx == null ? [] : p.stages.slice(r.stageFrom, r.stageTo + 1).map((s, k) => ({
