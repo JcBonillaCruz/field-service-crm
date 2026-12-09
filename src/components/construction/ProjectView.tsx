@@ -292,6 +292,10 @@ export default function ProjectView({ project, addresses, canCost, canDelete, es
             options={PROJECT_STATUS.map((s) => ({ value: s, label: t(`ps.${s}`) }))} /></div>
           {site && <button type="button" className={btn} onClick={() => document.getElementById("photos")?.scrollIntoView({ behavior: "smooth", block: "start" })}><Icon d={PHOTO_ICON} />{ts("photosN", { n: photos.length })}</button>}
           {site && <Link prefetch={false} href={`/dashboard/construction/diary?project=${p.id}`} className={btn}><Icon d="M5 4h11l3 3v13H5zM9 9h6M9 13h6M9 17h3" />{ts("diaryTitle")}</Link>}
+          {visits && (() => {
+            const cur = p.stages.find((x) => x.status === "run" || x.status === "stop") ?? p.stages.find((x) => x.status !== "done");
+            return cur ? <Link prefetch={false} href={newJobHref({ project: p.id, stage: cur.id })} className={btnPri}><Icon d={CAL_ICON} />{tj("scheduleCurrent")}</Link> : null;
+          })()}
           <button type="button" className={btn} onClick={openInfo}><Icon d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" />{t("editInfo")}</button>
         </div>
       </div>
@@ -454,8 +458,8 @@ export default function ProjectView({ project, addresses, canCost, canDelete, es
             const c = ST_COLOR[s.status]; const on = stageDraft?.id === s.id;
             const late = s.status !== "done" && s.end < today;
             return (
-              <button key={s.id} type="button" onClick={() => openStage(s)}
-                className={`flex flex-col gap-2 rounded-2xl border px-3.5 py-3 text-left transition hover:-translate-y-0.5 hover:shadow-[0_12px_28px_rgba(15,40,60,0.08)] ${on ? "ring-2 ring-[#14a39a]" : ""}`}
+              <div key={s.id} role="button" tabIndex={0} onClick={() => openStage(s)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openStage(s); } }}
+                className={`flex cursor-pointer flex-col gap-2 rounded-2xl border px-3.5 py-3 text-left transition hover:-translate-y-0.5 hover:shadow-[0_12px_28px_rgba(15,40,60,0.08)] ${on ? "ring-2 ring-[#14a39a]" : ""}`}
                 style={{ borderColor: c.ring, background: c.bg }}>
                 <div className="flex items-center gap-2.5">
                   <StageIcon s={s.status} />
@@ -473,12 +477,19 @@ export default function ProjectView({ project, addresses, canCost, canDelete, es
                   <span className="text-[#5b6b80]">{tinyDay(s.start)} → {tinyDay(s.end)}</span>
                   {s.status === "stop" ? <span className="font-bold text-[#ea580c]">{t("st.stop")}</span> : late ? <span className="font-bold text-[#c2410c]">{t("pastDue")}</span> : s.status === "done" && s.done_at ? <span className="font-bold text-[#047857]">✓ {tinyDay(s.done_at)}</span> : null}
                 </div>
-                {(jobsBy.get(s.id)?.length ?? 0) > 0 && (() => {
-                  const vs = jobsBy.get(s.id)!; const nx = vs.find((j) => j.status !== "completed" && j.starts_at);
-                  return <div className="flex items-center gap-1.5 truncate text-[11.5px] font-semibold text-[#5b6b80]"><Icon d={CAL_ICON} className="h-3.5 w-3.5 shrink-0" />
-                    <span className="truncate">{nx ? tj("nextVisit", { d: visitWhen(nx.starts_at) }) : tj("nVisits", { n: vs.length })}</span></div>;
+                {/* Paso C.10d: agendar desde la misma tarjeta (sin abrir la etapa) */}
+                {visits && (() => {
+                  const vs = jobsBy.get(s.id) ?? []; const nx = vs.find((j) => j.status !== "completed" && j.starts_at);
+                  return (
+                    <div className="flex items-center gap-2 border-t border-[#eef2f4] pt-2 text-[11.5px] font-semibold text-[#5b6b80]">
+                      <Icon d={CAL_ICON} className="h-3.5 w-3.5 shrink-0" />
+                      <span className="min-w-0 flex-1 truncate">{vs.length === 0 ? tj("noVisitsShort") : nx ? tj("nextVisit", { d: visitWhen(nx.starts_at) }) : tj("nVisits", { n: vs.length })}</span>
+                      {s.status !== "done" && <Link prefetch={false} href={newJobHref({ project: p.id, stage: s.id })} onClick={(e) => e.stopPropagation()}
+                        className="shrink-0 rounded-[8px] border border-[#14a39a] px-2 py-0.5 font-bold text-[#0f766e] transition-colors hover:bg-[#e9f7f4]">{tj("scheduleShort")}</Link>}
+                    </div>
+                  );
                 })()}
-              </button>
+              </div>
             );
           })}
         </div>

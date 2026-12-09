@@ -13996,7 +13996,10 @@
       "on_hold": "On hold",
       "completed": "Done",
       "cancelled": "Cancelled"
-    }
+    },
+    "noVisitsShort": "No visits",
+    "scheduleShort": "Schedule",
+    "scheduleCurrent": "Schedule job"
   },
   "oexp": {
     "costTitle": "Costs & expenses",
@@ -14050,6 +14053,10 @@
     "initialVendor": "Initial material",
     "initialNote": "Initial material cost for the order",
     "margin": "{pct}% of the price",
-    "ofPrice": "{pct}% of what you'll charge has been spent"
+    "ofPrice": "{pct}% of what you'll charge has been spent",
+    "alertLoss": "This order is already losing {amount}",
+    "alertLow": "Your profit margin is very low: {pct}%",
+    "alertWatch": "Heads up: your profit margin dropped to {pct}%",
+    "alertTip": "Review the expenses or talk to the customer about charging for the changes."
   }
 }

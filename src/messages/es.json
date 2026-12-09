@@ -13991,7 +13991,10 @@
       "on_hold": "En espera",
       "completed": "Terminado",
       "cancelled": "Cancelado"
-    }
+    },
+    "noVisitsShort": "Sin visitas",
+    "scheduleShort": "Agendar",
+    "scheduleCurrent": "Agendar trabajo"
   },
   "oexp": {
     "costTitle": "Costos y gastos",
@@ -14045,6 +14048,10 @@
     "initialVendor": "Material inicial",
     "initialNote": "Costo de material inicial de la orden",
     "margin": "{pct}% del precio",
-    "ofPrice": "Se ha gastado el {pct}% de lo que vas a cobrar"
+    "ofPrice": "Se ha gastado el {pct}% de lo que vas a cobrar",
+    "alertLoss": "Esta orden ya está perdiendo {amount}",
+    "alertLow": "Tu margen de ganancia es muy bajo: {pct}%",
+    "alertWatch": "Cuidado: tu margen de ganancia ya bajó a {pct}%",
+    "alertTip": "Revisa los gastos o habla con el cliente para cobrar los cambios."
   }
 }

@@ -356,7 +356,7 @@ export default function ShopOrderForm({ expenses = [], visits = null, companyId,
               <div className="h-3 rounded-full transition-[width] duration-700 ease-out" style={{ width: `${Math.max(pct, 3)}%`, background: `linear-gradient(90deg, #14a39a, ${o.station === "done" ? "#059669" : cur})` }} />
               {STATIONS.slice(1, -1).map((s, i) => <span key={s} className="absolute top-1/2 h-1.5 w-1.5 -translate-y-1/2 rounded-full bg-white/90" style={{ left: `${((i + 1) / (STATIONS.length - 1)) * 100}%` }} />)}
             </div>
-            <div className="bp-scroll mt-4 grid auto-cols-[minmax(7.4rem,1fr)] grid-flow-col gap-2 overflow-x-auto pb-1">
+            <div className="bp-scroll mt-5 grid auto-cols-[minmax(7.6rem,1fr)] grid-flow-col gap-3.5 overflow-x-auto px-0.5 pb-2 pt-1 sm:gap-4">
               {STATIONS.map((s, i) => {
                 const on = s === o.station; const past = i < idx;
                 const locked = needsApproval(s) && o.design_status !== "approved";
@@ -379,7 +379,7 @@ export default function ShopOrderForm({ expenses = [], visits = null, companyId,
             </div>
             {/* Lo más reciente (3 días); todo el historial va al final de la página */}
             {o.station_log.length > 0 && (
-              <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-[#eef2f4] pt-2.5 text-[12px] text-[#5b6b80]">
+              <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1.5 px-1 text-[12px] text-[#5b6b80]">
                 {recent.map((l, i) => (
                   <span key={i} className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full" style={{ background: STATION_COLOR[l.s] }} /><b className="text-[#0b1f3a]">{stationLabel(l.s)}</b>{l.by ? ` · ${l.by}` : ""} · {when(l.at)}</span>
                 ))}
@@ -509,6 +509,18 @@ export default function ShopOrderForm({ expenses = [], visits = null, companyId,
               <p className={`mt-1 text-[12px] font-semibold ${spent > o.price ? "text-[#be123c]" : "text-[#5b6b80]"}`}>{te("ofPrice", { pct: Math.round((spent / o.price) * 100) })}</p>
             </div>
           )}
+          {/* Paso C.10d: alerta de margen (se está comiendo la ganancia) */}
+          {o.price > 0 && spent > 0 && (() => {
+            const m = Math.round((profit / o.price) * 100);
+            if (m >= 25) return null;
+            const bad = m < 10;
+            return (
+              <div className={`mt-3 flex items-start gap-2.5 rounded-xl border px-3 py-2.5 text-[12.5px] ${bad ? "border-[#fecdd3] bg-[#fff7f8] text-[#9f1239]" : "border-[#fde2c3] bg-[#fffaf3] text-[#9a3412]"}`}>
+                <Icon d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" className="mt-0.5 h-4 w-4 shrink-0" />
+                <span><b className="block">{profit < 0 ? te("alertLoss", { amount: money(-profit) }) : bad ? te("alertLow", { pct: m }) : te("alertWatch", { pct: m })}</b>{te("alertTip")}</span>
+              </div>
+            );
+          })()}
           <h3 className="mt-4 text-[13.5px] font-bold text-[#0b1f3a]">{te("listTitle")}</h3>
           <div className="mt-2">
             {saved ? <OrderExpenses key={expVer} companyId={companyId} target={{ col: "cabinet_order_id", id: o.id }} customerId={o.customer_id} reference={o.code} actor={actor} initial={expRows} onTotal={setExpTotal} />
