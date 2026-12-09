@@ -410,17 +410,17 @@ function MobileRow({ c, m, color, ...rs }: { c: ListRow; m?: { receivable: numbe
           {selMode && <SelBox on={checked} label={name} />}
           <Avatar name={name} url={null} seed={c.id} size={40} color={color} />
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-[15.5px] font-semibold text-[#0b1f3a]">{name}</span>
+            <span className="block truncate text-[13px] font-semibold text-[#334155]">{name}</span>
             <Nickname text={c.nickname} />
             {/* Sin correo en el celular: como antes (título arriba, monto abajo, en 2 columnas), pero chico y pegado al nombre */}
             <span className="mt-1 grid grid-cols-2 gap-x-3">
               <span className="min-w-0">
                 <span className="block truncate text-[10px] font-semibold uppercase tracking-wide text-slate-400">{t("receivables")}</span>
-                <span className={`block text-[12.5px] font-semibold tabular-nums leading-5 ${rec > 0 ? "text-[#e8713a]" : "text-[#0b1f3a]"}`}>{usd(rec)}</span>
+                <span className={`block text-[13px] font-semibold tabular-nums leading-5 ${rec > 0 ? "text-[#e8713a]" : "text-slate-400"}`}>{usd(rec)}</span>
               </span>
               <span className="min-w-0">
                 <span className="block truncate text-[10px] font-semibold uppercase tracking-wide text-slate-400">{t("credits")}</span>
-                <span className={`block text-[12.5px] font-semibold tabular-nums leading-5 ${cred > 0 ? "text-[#0f766e]" : "text-[#0b1f3a]"}`}>{usd(cred)}</span>
+                <span className={`block text-[13px] font-semibold tabular-nums leading-5 ${cred > 0 ? "text-[#0f766e]" : "text-slate-400"}`}>{usd(cred)}</span>
               </span>
             </span>
           </span>
