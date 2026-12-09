@@ -4610,7 +4610,21 @@
     "bulkDelDone": "{n, plural, one {# cliente borrado} other {# clientes borrados}}",
     "bulkDelPartial": "{n} borrados · {f} no se pudieron borrar (tienen documentos o trabajos)",
     "bulkCancel": "Cancelar",
-    "bulkSelectAllLabel": "Seleccionar todo"
+    "bulkSelectAllLabel": "Seleccionar todo",
+    "stTotal": "Total de clientes",
+    "stSplit": "{r} residenciales · {c} comerciales",
+    "stNew": "Clientes nuevos",
+    "stYear": "Nuevos en {y}",
+    "stCom": "Comerciales",
+    "stShowing": "Nuevos · {p}",
+    "stClear": "Ver todos",
+    "since": {
+      "30d": "Últimos 30 días",
+      "month": "Este mes",
+      "2m": "Últimos 2 meses",
+      "3m": "Últimos 3 meses",
+      "year": "Este año"
+    }
   },
   "custUi": {
     "moreActions": "Más acciones",
@@ -6617,7 +6631,11 @@
     "photos": "Fotos",
     "photosSub": "De tu galería",
     "document": "Documento",
-    "documentSub": "PDF u otro archivo"
+    "documentSub": "PDF u otro archivo",
+    "call": "Llamar",
+    "callX": "Llamar a {x}",
+    "text": "Mensaje de texto",
+    "textX": "Mandar mensaje a {x}"
   },
   "invLib": {
     "st": {
@@ -13019,7 +13037,8 @@
       "pay": "Los pagos suman {n}% · deben sumar 100% para enviar",
       "expiry": "La fecha de vencimiento no puede ser antes de la fecha",
       "save": "No se pudo guardar la cotización",
-      "sql": "Falta correr el SQL del Paso C.4"
+      "sql": "Falta correr el SQL del Paso C.4",
+      "number": "Escribe el número de la cotización"
     },
     "projectBar": "Cotización por etapas",
     "projectMade": "Proyecto {code} creado al aceptar",
@@ -13033,6 +13052,27 @@
     "projectShort": "Proyecto",
     "depositLine": "Anticipo · se cobra al firmar la cotización",
     "whenSign": "Al firmar",
-    "whenStage": "Al terminar etapa {n} · {name}"
+    "whenStage": "Al terminar etapa {n} · {name}",
+    "numberPh": "Escribe el número",
+    "numPrefs": "Cambiar la numeración",
+    "newSite": "Nueva dirección de trabajo",
+    "homeAddr": "Donde vive",
+    "siteSaved": "Dirección guardada en el cliente"
+  },
+  "jobSite": {
+    "title": "Nueva dirección de trabajo",
+    "name": "Nombre",
+    "namePh": "Ej. Casa del lago",
+    "street": "Calle",
+    "unit": "Unidad",
+    "city": "Ciudad",
+    "state": "Estado",
+    "zip": "ZIP",
+    "cancel": "Cancelar",
+    "save": "Guardar dirección",
+    "saving": "Guardando…",
+    "hint": "Se guarda en el cliente como dirección de trabajo (Job Site).",
+    "eNeed": "Escribe la calle y la ciudad",
+    "eSave": "No se pudo guardar la dirección"
   }
 }

@@ -4615,7 +4615,21 @@
     "bulkDelDone": "{n, plural, one {# customer deleted} other {# customers deleted}}",
     "bulkDelPartial": "{n} deleted · {f} couldn't be deleted (they have documents or jobs)",
     "bulkCancel": "Cancel",
-    "bulkSelectAllLabel": "Select all"
+    "bulkSelectAllLabel": "Select all",
+    "stTotal": "Total customers",
+    "stSplit": "{r} residential · {c} commercial",
+    "stNew": "New customers",
+    "stYear": "New in {y}",
+    "stCom": "Commercial",
+    "stShowing": "New · {p}",
+    "stClear": "Show all",
+    "since": {
+      "30d": "Last 30 days",
+      "month": "This month",
+      "2m": "Last 2 months",
+      "3m": "Last 3 months",
+      "year": "This year"
+    }
   },
   "custUi": {
     "moreActions": "More actions",
@@ -6622,7 +6636,11 @@
     "photos": "Photos",
     "photosSub": "From your gallery",
     "document": "Document",
-    "documentSub": "PDF or other file"
+    "documentSub": "PDF or other file",
+    "call": "Call",
+    "callX": "Call {x}",
+    "text": "Text message",
+    "textX": "Text {x}"
   },
   "invLib": {
     "st": {
@@ -13024,7 +13042,8 @@
       "pay": "Payments add up to {n}% · they must add up to 100% to send",
       "expiry": "The expiry date cannot be before the date",
       "save": "The quote could not be saved",
-      "sql": "The Step C.4 SQL has not been run"
+      "sql": "The Step C.4 SQL has not been run",
+      "number": "Type the quote number"
     },
     "projectBar": "Staged quote",
     "projectMade": "Project {code} created on acceptance",
@@ -13038,6 +13057,27 @@
     "projectShort": "Project",
     "depositLine": "Deposit · billed when the quote is signed",
     "whenSign": "When signed",
-    "whenStage": "After stage {n} · {name}"
+    "whenStage": "After stage {n} · {name}",
+    "numberPh": "Type the number",
+    "numPrefs": "Change numbering",
+    "newSite": "New job address",
+    "homeAddr": "Home",
+    "siteSaved": "Address saved to the customer"
+  },
+  "jobSite": {
+    "title": "New job address",
+    "name": "Name",
+    "namePh": "E.g. Lake house",
+    "street": "Street",
+    "unit": "Unit",
+    "city": "City",
+    "state": "State",
+    "zip": "ZIP",
+    "cancel": "Cancel",
+    "save": "Save address",
+    "saving": "Saving…",
+    "hint": "Saved to the customer as a job address (Job Site).",
+    "eNeed": "Type the street and city",
+    "eSave": "The address could not be saved"
   }
 }

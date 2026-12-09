@@ -27,6 +27,8 @@ import { Icon, NumInput, WhoLabel, WhoPicker, btn, btnPri, card, fld, lbl } from
 import { OutlineTag } from "@/components/AppIcons";
 import { QuoteTypePicker } from "@/components/construction/QuoteTypePicker";
 import AutoTextarea from "@/components/ui/AutoTextarea";
+import { NumberModal } from "@/components/sales/DocForm";
+import NewJobSite from "@/components/sales/NewJobSite";
 import { withBack } from "@/lib/back-to";
 
 // =====================================================================
@@ -62,6 +64,11 @@ export default function StagedQuoteForm({ companyId, actor, customers, templates
   const [emails, setEmails] = useState<string[]>(src?.emails ?? []);
   const [lang, setLang] = useState<"en" | "es">("en");
   const [number, setNumber] = useState(editing ? src!.number : "");
+  // C.4e: el engranito del número (igual que en la cotización y la factura normales)
+  const [livePrefs, setLivePrefs] = useState(prefs);
+  const [auto, setAuto] = useState(prefs.quote_auto);
+  const [numModal, setNumModal] = useState(false);
+  const [newSite, setNewSite] = useState(false);
   const [reference, setReference] = useState(src?.reference ?? "");
   const [date, setDate] = useState(editing ? src!.doc_date : today());
   const [expiry, setExpiry] = useState(src?.expiry_date ?? addDays(today(), 30));
@@ -225,7 +232,8 @@ export default function StagedQuoteForm({ companyId, actor, customers, templates
     setSaving(mode);
     const sb = db();
     let num = number.trim();
-    if (!editing) { const n = await nextNumber(companyId, "quote"); if (!n) { setSaving(""); return setToast(t("e.save")); } num = n; }
+    if (!editing && auto) { const n = await nextNumber(companyId, "quote"); if (!n) { setSaving(""); return setToast(t("e.save")); } num = n; }
+    if (!num) { setSaving(""); return setToast(t("e.number")); }
     const st = withWeights(stages);
     const staged: Staged = { v: 1, template_id: tpl?.id ?? null, kind: tpl?.kind ?? "remodeling", start_date: start || null, auto_project: autoProject, stages: st, payments };
     const lines: SalesLine[] = stagesToLines(st, lang).map((l) => (taxPct > 0
@@ -286,10 +294,10 @@ export default function StagedQuoteForm({ companyId, actor, customers, templates
 
   return (
     // Igual que la cotización normal: al crear en computadora, ventana flotante sobre la lista
-    <div className={!editing ? "lg:fixed lg:inset-0 lg:z-[50] lg:flex lg:items-stretch lg:justify-center lg:bg-[#0b1f3a]/45 lg:px-6 lg:py-6" : ""}>
+    <div className={!editing ? "lg:fixed lg:inset-0 lg:z-[50] lg:flex lg:items-stretch lg:justify-center lg:bg-[#0b1f3a]/45 lg:px-4 lg:py-5" : ""}>
       {/* C.4c: la ventana respeta sus esquinas redondas; el encabezado queda fijo arriba de lado a lado
           y la barra de scroll empieza debajo de él */}
-      <div className={`min-h-[calc(100vh-4rem)] bg-[#f4f7f8] ${!editing ? "lg:flex lg:min-h-0 lg:w-full lg:max-w-[1440px] lg:flex-col lg:overflow-hidden lg:rounded-2xl lg:shadow-[0_24px_60px_rgba(11,31,58,0.25)] lg:animate-[bp-pop-in_0.2s_ease-out]" : ""}`}>
+      <div className={`min-h-[calc(100vh-4rem)] bg-[#f4f7f8] ${!editing ? "lg:flex lg:min-h-0 lg:w-full lg:max-w-[1840px] lg:flex-col lg:overflow-hidden lg:rounded-2xl lg:shadow-[0_24px_60px_rgba(11,31,58,0.25)] lg:animate-[bp-pop-in_0.2s_ease-out]" : ""}`}>
         {head}
         <div className={!editing ? "bp-scroll lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain" : ""}>
         <div className="flex flex-wrap items-start gap-4 px-4 pb-16 pt-4 sm:px-6">
@@ -301,14 +309,30 @@ export default function StagedQuoteForm({ companyId, actor, customers, templates
               <div className="min-w-0 sm:col-span-2"><span className={`${lbl} mb-1 block`}>{t("customer")}</span>
                 <CustomerSelect value={customerId} customers={customers} onChange={(v) => { dirty.current = true; setCustomerId(v); }} /></div>
               <div className="min-w-0 sm:col-span-2"><span className={`${lbl} mb-1 block`}>{t("where")}</span>
-                {customerId && addresses.length === 0
-                  ? <p className="rounded-lg border border-dashed border-slate-200 px-3 py-2.5 text-[13px] text-[#5b6b80]">{t("noAddress")} <Link prefetch={false} href={`/dashboard/customers/${customerId}/edit`} className="font-bold text-[#0f766e] hover:underline">{t("addAddress")}</Link></p>
-                  : <SelectMenu value={addressId} onChange={setAddressId} ariaLabel={t("where")} placeholder={t("pickCustomer")}
-                      options={addresses.map((a) => ({ value: a.id, label: `${a.label ? `${a.label} · ` : ""}${addrText(a)}` }))} />}
+                {customerId && addresses.length === 0 && !newSite
+                  ? <p className="rounded-lg border border-dashed border-slate-200 px-3 py-2.5 text-[13px] text-[#5b6b80]">{t("noAddress")} <button type="button" onClick={() => setNewSite(true)} className="font-bold text-[#0f766e] hover:underline">+ {t("newSite")}</button></p>
+                  : <SelectMenu value={addressId} ariaLabel={t("where")} placeholder={t("pickCustomer")}
+                      onChange={(v) => { if (v === "__new") { if (customerId) setNewSite(true); return; } setAddressId(v); }}
+                      options={[
+                        ...addresses.map((a) => ({ value: a.id, label: `${a.is_primary ? `${t("homeAddr")} · ` : a.label ? `${a.label} · ` : ""}${addrText(a)}` })),
+                        ...(customerId ? [{ value: "__new", label: `+ ${t("newSite")}`, divider: true }] : []),
+                      ]} />}
+                {newSite && customerId && (
+                  <NewJobSite companyId={companyId} customerId={customerId} onCancel={() => setNewSite(false)}
+                    onSaved={(a) => { setAddresses((l) => [...l, a as Addr]); setAddressId(a.id); setNewSite(false); setToast(t("siteSaved")); }} />
+                )}
                 {addresses.length > 1 && <span className="mt-1 block text-[11.5px] text-[#7a8899]">{t("nAddresses", { n: addresses.length })}</span>}
               </div>
-              <label className="min-w-0"><span className={`${lbl} mb-1 block`}>{t("number")}</span>
-                <input className={`${fld} ${editing ? "" : "text-slate-500"}`} value={editing ? number : previewNumber(prefs, "quote")} readOnly={!editing} onChange={(e) => setNumber(e.target.value)} /></label>
+              <div className="min-w-0"><span className={`${lbl} mb-1 block`}>{t("number")}</span>
+                <div className="relative">
+                  <input className={`${fld} pr-10 ${!editing && auto ? "text-slate-500" : ""}`} value={editing || !auto ? number : previewNumber(livePrefs, "quote")} readOnly={!editing && auto}
+                    placeholder={!auto ? t("numberPh") : undefined} onChange={(e) => setNumber(e.target.value)} />
+                  <button type="button" onClick={() => setNumModal(true)} aria-label={t("numPrefs")} title={t("numPrefs")}
+                    className="group/g absolute inset-y-0 right-0 flex w-10 items-center justify-center text-[#0f766e]">
+                    <svg viewBox="0 0 24 24" className="h-[18px] w-[18px] transition-transform duration-500 group-hover/g:rotate-90" fill="none" stroke="currentColor" strokeWidth="1.7"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg>
+                  </button>
+                </div>
+              </div>
               <label className="min-w-0"><span className={`${lbl} mb-1 block`}>{t("reference")}</span>
                 <input className={fld} value={reference} placeholder={t("referencePh")} onChange={(e) => setReference(e.target.value)} /></label>
               <div className="min-w-0"><span className={`${lbl} mb-1 block`}>{t("date")}</span><DatePicker value={date} onChange={setDate} /></div>
@@ -492,11 +516,11 @@ export default function StagedQuoteForm({ companyId, actor, customers, templates
           </div>
 
           {/* ===================== Derecha ===================== */}
-          <aside className={`flex min-w-0 flex-[1_1_380px] flex-col gap-4 lg:sticky ${editing ? "lg:top-[4.5rem]" : "lg:top-4"}`}>
+          <aside className={`flex min-w-0 flex-[1_1_600px] flex-col gap-4 lg:sticky ${editing ? "lg:top-[4.5rem]" : "lg:top-4"}`}>
             <section className={`${card} p-4 sm:p-5`}>
               <h2 className="text-[15px] font-bold text-[#0b1f3a]">{t("payTitle")}</h2>
               <p className="mt-0.5 text-[12px] text-[#5b6b80]">{t("payHint")}</p>
-              <div className="mt-3 flex flex-col gap-2.5">
+              <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
                 {plan.map((r) => {
                   const p = payments.find((x) => x.id === r.id)!;
                   const covered = r.stageIdx == null ? [] : stages.slice(r.from, r.to + 1);
@@ -518,11 +542,11 @@ export default function StagedQuoteForm({ companyId, actor, customers, templates
                       <div className="mt-2 border-t border-[#eef2f4] pt-2 text-[12px] text-[#7a8899]">
                         {r.stageIdx == null
                           ? <p>{t("depositLine")}</p>
-                          : <ul className="flex flex-col gap-1">
+                          : <ul className="grid grid-cols-2 gap-x-2 gap-y-0.5 text-[11px]">
                               {covered.map((s, k) => (
-                                <li key={s.id} className="grid grid-cols-[1.4rem_minmax(0,1fr)] items-baseline">
+                                <li key={s.id} className="grid min-w-0 grid-cols-[1.1rem_minmax(0,1fr)] items-baseline" title={s.name}>
                                   <span className="text-right font-semibold tabular-nums text-[#a3b0bf]">{r.from + k + 1}</span>
-                                  <span className="truncate pl-2">{s.name || t("noName")}</span>
+                                  <span className="truncate pl-1.5">{s.name || t("noName")}</span>
                                 </li>
                               ))}
                             </ul>}
@@ -585,6 +609,8 @@ export default function StagedQuoteForm({ companyId, actor, customers, templates
         </div>
       </div>
       <Toast text={toast} />
+      <NumberModal open={numModal} onClose={() => setNumModal(false)} kind="quote" companyId={companyId} prefs={livePrefs}
+        onSaved={(p, isAuto) => { setLivePrefs(p); setAuto(isAuto); if (!isAuto && !editing) setNumber(""); }} />
     </div>
   );
 }

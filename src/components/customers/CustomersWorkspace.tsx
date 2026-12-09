@@ -13,7 +13,8 @@ import MobileSortSheet from "@/components/customers/MobileSortSheet";
 import { cityLine } from "@/lib/customers";
 import { listColors } from "@/lib/types";
 import Nickname from "@/components/customers/Nickname";
-import { ListRow, MOBILE_FILTERS, VIEWS, filterSortCustomers, readListParams } from "@/lib/customer-list";
+import { ListRow, MOBILE_FILTERS, filterSortCustomers, readListParams } from "@/lib/customer-list";
+import CustomerStats from "@/components/customers/CustomerStats";
 import { sheetItem } from "@/components/ui/sheet";
 import RowActions from "@/components/ui/RowActions";
 import { confirmDelete } from "@/lib/confirm";
@@ -75,13 +76,21 @@ export default function CustomersWorkspace({
   const isForm = pathname.endsWith("/new") || pathname.endsWith("/import") || pathname.endsWith("/edit");
   if (isForm) return <>{children}</>;
   const onList = pathname === "/dashboard/customers"; // el botón flotante solo aquí
-  const view = VIEWS.find((v) => v.value === params.view) ?? VIEWS[0];
-  const filtered = Boolean(params.q) || params.view !== "all";
+  const view = MOBILE_FILTERS.find((v) => v.value === params.view) ?? MOBILE_FILTERS[0];
+  const filtered = Boolean(params.q) || params.view !== "all" || Boolean(params.since);
 
 
   function switchView(value: string) {
     const q = new URLSearchParams(sp.toString());
     if (value === "all") q.delete("view"); else q.set("view", value);
+    const s = q.toString();
+    router.replace(`${pathname}${s ? `?${s}` : ""}`, { scroll: false });
+  }
+
+  // C.4e: clientes nuevos por fecha (desde las tarjetas de arriba)
+  function setSince(v: string | null) {
+    const q = new URLSearchParams(sp.toString());
+    if (v) q.set("since", v); else q.delete("since");
     const s = q.toString();
     router.replace(`${pathname}${s ? `?${s}` : ""}`, { scroll: false });
   }
@@ -153,13 +162,14 @@ export default function CustomersWorkspace({
                 <Menu>
                   <MenuButton className={`group flex items-center gap-2 font-semibold tracking-tight text-[#0b1f3a] focus:outline-none ${selectedId ? "text-lg" : "text-2xl sm:text-3xl"}`}>
                     <span className="truncate">{cx.view(view.value)}</span>
-                    <svg viewBox="0 0 20 20" className="h-5 w-5 shrink-0 text-[#0f766e] transition-transform group-data-[open]:rotate-180" fill="currentColor" aria-hidden="true">
-                      <path d="M5.3 7.3a1 1 0 0 1 1.4 0L10 10.6l3.3-3.3a1 1 0 1 1 1.4 1.4l-4 4a1 1 0 0 1-1.4 0l-4-4a1 1 0 0 1 0-1.4z" />
-                    </svg>
+                    {/* C.4e: filtro (Todos · Residenciales · Comerciales · sin teléfono…) */}
+                    <span className={`flex shrink-0 items-center justify-center rounded-lg border transition-colors group-hover:border-[#14a39a] group-hover:bg-[#e9f7f4] group-data-[open]:border-[#0f766e] group-data-[open]:bg-[#e9f7f4] ${selectedId ? "h-7 w-7" : "h-8 w-8"} ${params.view !== "all" ? "border-[#0f766e] bg-[#e9f7f4] text-[#0f766e]" : "border-slate-200 text-[#0f766e]"}`}>
+                      <svg viewBox="0 0 24 24" className="h-[17px] w-[17px]" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 5h17l-6.5 7.6V19l-4 1.8v-8.2z" /></svg>
+                    </span>
                   </MenuButton>
                   <MenuItems anchor="bottom start" transition
                     className="z-50 mt-1 w-56 rounded-xl border border-slate-200 bg-white py-1 shadow-[0_12px_40px_rgba(15,40,60,0.14)] transition duration-150 ease-out focus:outline-none data-[closed]:scale-95 data-[closed]:opacity-0">
-                    {VIEWS.map((v) => (
+                    {MOBILE_FILTERS.map((v) => (
                       <MenuItem key={v.value}>
                         <button type="button" onClick={() => switchView(v.value)}
                           className="flex w-full items-center justify-between px-4 py-2 text-left text-sm text-slate-700 data-[focus]:bg-[#d7f1eb] data-[focus]:text-[#0b1f3a]">
@@ -216,6 +226,9 @@ export default function CustomersWorkspace({
             </div>
           </div>
 
+          {/* C.4e: resumen de clientes (total, nuevos por fecha, este año, comerciales) */}
+          {!selectedId && <CustomerStats customers={customers} since={params.since ?? null} view={params.view} onSince={setSince} onView={switchView} />}
+
           {/* ====== Buscador de la lista: SOLO móvil, y solo montado cuando está abierto ====== */}
           {mSearchOpen && (
             <div className={`pb-4 lg:hidden ${selectedId ? "px-4" : "px-4 sm:px-8"}`}>
@@ -261,7 +274,7 @@ export default function CustomersWorkspace({
               <div className="hidden overflow-hidden rounded-2xl border border-slate-200 bg-white md:block">
                 <div className="hidden items-center border-b border-slate-100 bg-slate-50/70 md:flex">
                   {selMode && <span className="flex w-12 shrink-0 justify-center pl-2"><SelBox on={allOn} some={!allOn && sel.size > 0} onClick={toggleAll} label={t("bulkSelectAllAria")} /></span>}
-                  <div className={`grid flex-1 gap-4 py-3 pr-5 text-[11px] font-semibold uppercase tracking-wide text-slate-500 ${selMode ? "" : "pl-5"} ${COLS}`}>
+                  <div className={`grid flex-1 gap-4 py-2.5 pr-5 text-[11px] font-semibold uppercase tracking-wide text-slate-500 ${selMode ? "" : "pl-5"} ${COLS}`}>
                     {selMode
                       ? <button type="button" onClick={toggleAll} className="text-left font-bold uppercase text-[#0f766e] hover:underline">{t("bulkSelectAllLabel")}</button>
                       : <span>{t("cName")}</span>}
@@ -455,12 +468,12 @@ function WideRow({ c, color, ...rs }: { c: ListRow; color?: string } & RowSel) {
     <li className={`group relative flex items-center ${checked ? "bg-[#f3fbf8]" : ""}`}>
       {selMode && <span className="flex w-12 shrink-0 justify-center pl-2"><SelBox on={checked} onClick={() => onToggle?.()} label={c.display_name} /></span>}
       <Link prefetch={false} href={`/dashboard/customers/${c.id}`} {...press} draggable={false}
-        className={`grid flex-1 select-none gap-1 py-4 pr-5 transition-colors [-webkit-touch-callout:none] hover:bg-[#f0faf7] md:items-center md:gap-4 ${selMode ? "" : "pl-5"} ${COLS}`}>
-        <span className="flex min-w-0 items-center gap-3">
-          <Avatar name={c.display_name} url={null} seed={c.id} size={36} color={color} />
-          <span className="min-w-0">
-            <span className="block truncate font-medium text-[#0f766e]">{c.customer_type === "commercial" && person ? person : c.display_name}</span>
-            <span className="block text-xs text-slate-500">{cx.type(c.customer_type)}</span>
+        className={`grid flex-1 select-none gap-1 py-2 pr-5 transition-colors [-webkit-touch-callout:none] hover:bg-[#f0faf7] md:items-center md:gap-4 ${selMode ? "" : "pl-5"} ${COLS}`}>
+        <span className="flex min-w-0 items-center gap-2.5">
+          <Avatar name={c.display_name} url={null} seed={c.id} size={30} color={color} />
+          <span className="min-w-0 leading-tight">
+            <span className="block truncate text-[14px] font-medium text-[#0f766e]">{c.customer_type === "commercial" && person ? person : c.display_name}</span>
+            <span className="block text-[11.5px] text-slate-500">{cx.type(c.customer_type)}</span>
             <Nickname text={c.nickname} />
           </span>
         </span>
@@ -472,13 +485,13 @@ function WideRow({ c, color, ...rs }: { c: ListRow; color?: string } & RowSel) {
           {more > 0 && <span className="ml-1 text-xs text-slate-400">+{more}</span>}
         </span>
       </Link>
-      <QuickEdit id={c.id} name={c.display_name} className="right-4" />
+      <QuickEdit id={c.id} name={c.display_name} phone={c.phone} className="right-4" />
     </li>
   );
 }
 
 // Botones rápidos al pasar el mouse por la fila: editar y eliminar (con la alerta de siempre)
-function QuickEdit({ id, name, className, compact = false }: { id: string; name: string; className: string; compact?: boolean }) {
+function QuickEdit({ id, name, className, compact = false, phone }: { id: string; name: string; className: string; compact?: boolean; phone?: string | null }) {
   const t = useTranslations("customers");
   const router = useRouter();
   const pathname = usePathname();
@@ -492,7 +505,7 @@ function QuickEdit({ id, name, className, compact = false }: { id: string; name:
   }
   return (
     <span className={`absolute top-1/2 hidden -translate-y-1/2 md:block ${className}`}>
-      <RowActions label={name} editHref={`/dashboard/customers/${id}/edit`} onDelete={compact ? undefined : remove} />
+      <RowActions label={name} phone={compact ? undefined : phone} editHref={`/dashboard/customers/${id}/edit`} onDelete={compact ? undefined : remove} />
     </span>
   );
 }

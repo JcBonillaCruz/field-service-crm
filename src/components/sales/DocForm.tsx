@@ -35,6 +35,7 @@ import { createClient } from "@/lib/supabase/client";
 import { PAIR_FORM_W, PAIR_LEFT } from "@/components/sales/pair-layout";
 import { useSubscriptionsOn } from "@/components/module-ctx";
 import { QuoteTypePicker } from "@/components/construction/QuoteTypePicker";
+import NewJobSite from "@/components/sales/NewJobSite";
 
 type Addr = { id: string; label: string | null; street: string; unit: string | null; city: string; state: string | null; zip: string | null; country: string | null; is_primary: boolean } & TaxSetting;
 const snap = (a?: Addr | null): AddressSnap => (a ? { label: a.label, street: a.street, unit: a.unit, city: a.city, state: a.state, zip: a.zip, country: a.country } : null);
@@ -50,6 +51,7 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
   const subsOn = useSubscriptionsOn(); // Paso C.0m: pestaña "Subscription Quote" solo en marketing / SEO
   const tx = useTranslations("tax");
   const t = useTranslations("docForm");
+  const tq = useTranslations("cquote");
   const tcm = useTranslations("common");
   const sx = useSalesTx();
   const num2 = sx.num2;
@@ -119,15 +121,16 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
   const [finalNote, setFinalNote] = useState(src?.final_note ?? "");
   const [depBox, setDepBox] = useState(false);
   const [constr, setConstr] = useState(false); // Paso C.4: selector Sencilla / Por etapas (solo construcción)
+  const [newSite, setNewSite] = useState(false); // C.4e: nueva dirección de trabajo sin salir
   const depTouched = useRef(false);
   useEffect(() => {
-    if (!isQuote) return;
     let alive = true;
     createClient().from("companies").select("industry").eq("id", companyId).maybeSingle()
       .then(({ data: c }) => {
         const mod = moduleOf((c as { industry: string | null } | null)?.industry ?? null);
         if (!alive || mod === "cleaning") return;
-        setConstr(mod === "construction");
+        setConstr(mod === "construction"); // C.4e: en construcción la ventana es más ancha (cotización y factura)
+        if (!isQuote) return;
         setDepBox(true);
         // Paso C.0n: las cotizaciones nuevas empiezan en "Sin anticipo" (antes 50%) para no mandar un anticipo sin querer
       }, () => undefined);
@@ -353,7 +356,7 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
     // Paso C.0g: al crear (no al editar) en computadora, el formulario es una ventana flotante y el historial del cliente otra a su derecha
     <div className={floating ? `lg:fixed lg:inset-0 lg:z-[50] lg:flex lg:items-stretch lg:bg-[#0b1f3a]/45 lg:py-6 ${sideOpen ? "lg:justify-start lg:pl-[var(--bp-pair-left)] lg:pr-[var(--bp-pair-right)]" : "lg:justify-center lg:px-6"}` : ""}
       style={floating && sideOpen ? ({ "--bp-pair-left": PAIR_LEFT, "--bp-pair-right": `calc(100vw - ${PAIR_LEFT} - ${PAIR_FORM_W})` } as React.CSSProperties) : undefined}>
-    <div className={`flex min-h-[calc(100vh-4rem)] flex-col bg-white max-sm:bg-[#f4f6f8] max-sm:pb-3 ${floating ? "lg:min-h-0 lg:w-full lg:max-w-[1240px] bp-scroll lg:overflow-y-auto lg:overscroll-contain lg:rounded-2xl lg:shadow-[0_24px_60px_rgba(11,31,58,0.25)] lg:animate-[bp-pop-in_0.2s_ease-out]" : ""}`}>
+    <div className={`flex min-h-[calc(100vh-4rem)] flex-col bg-white max-sm:bg-[#f4f6f8] max-sm:pb-3 ${floating ? `lg:min-h-0 lg:w-full ${constr && !sideOpen ? "lg:max-w-[1840px]" : "lg:max-w-[1240px]"} bp-scroll lg:overflow-y-auto lg:overscroll-contain lg:rounded-2xl lg:shadow-[0_24px_60px_rgba(11,31,58,0.25)] lg:animate-[bp-pop-in_0.2s_ease-out]` : ""}`}>
       <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-5 py-3 sm:px-8">
         {isQuote ? (
           <div className="flex gap-6">
@@ -407,7 +410,12 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
                     <Tip text={t("jobSiteTip")} side="top"><span className="cursor-help"><InfoIcon /></span></Tip>
                   </p>
                   <SelectMenu value={siteId} ariaLabel={t("jobSite")} placeholder={t("sameBilling")}
-                    options={[{ value: "", label: t("sameBilling") }, ...addresses.map((a) => ({ value: a.id, label: addrLabel(a, t("billingL"), t("siteL")) }))]} onChange={setSiteId} />
+                    options={[{ value: "", label: t("sameBilling") }, ...addresses.map((a) => ({ value: a.id, label: addrLabel(a, t("billingL"), t("siteL")) })), { value: "__new", label: `+ ${tq("newSite")}`, divider: true }]}
+                    onChange={(v) => { if (v === "__new") { setNewSite(true); return; } setSiteId(v); }} />
+                  {newSite && (
+                    <NewJobSite companyId={companyId} customerId={customerId} onCancel={() => setNewSite(false)}
+                      onSaved={(a) => { setAddresses((l) => [...l, { ...a, tax_mode: "inherit" } as unknown as Addr]); setSiteId(a.id); setNewSite(false); }} />
+                  )}
                   {site && <div className="mt-1.5">{addressLines(snap(site)).map((l, i) => <p key={i} className="text-[13px] text-slate-600">{l}</p>)}</div>}
                 </div>
                 {emailOpts.length > 0 && (
@@ -717,7 +725,7 @@ function TemplatePicker({ kind }: { kind: DocKind }) {
   return <Link prefetch={false} href={`/dashboard/settings/pdf-templates?for=${kind}`} target="_blank" className="font-medium text-[#2563eb] hover:underline">{t("change")}</Link>;
 }
 // "Configure Invoice Number Preferences" (el engranito del número)
-function NumberModal({ open, onClose, kind, companyId, prefs, onSaved }: {
+export function NumberModal({ open, onClose, kind, companyId, prefs, onSaved }: {
   open: boolean; onClose: () => void; kind: DocKind; companyId: string; prefs: SalesPrefs; onSaved: (p: SalesPrefs, auto: boolean) => void;
 }) {
   const t = useTranslations("docForm");
