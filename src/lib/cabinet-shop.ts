@@ -48,7 +48,7 @@ export type StationLog = { s: Station; from?: Station; at: string; by: string };
 export type CabinetOrder = {
   id: string; number: number; code: string; title: string; customer_id: string | null; customer_name: string; project_id: string | null;
   address: string; po_number: string; fulfillment: Fulfillment; station: Station; rush: boolean;
-  promised_date: string | null; measure_date: string | null; measured_by: string;
+  promised_date: string | null; start_date: string | null; measure_date: string | null; measured_by: string;
   measurements: Measure[]; specs: Specs; design_status: DesignStatus; design_notes: string;
   approved_name: string; approved_at: string | null; approved_sig: string;
   price: number; notes: string; station_log: StationLog[]; done_on: string | null; created_at: string; updated_at: string;
@@ -57,7 +57,7 @@ export type CabinetOrder = {
   design_viewed_at: string | null; design_signed_via: "in_person" | "link" | null; design_change_note: string; design_change_at: string | null;
   est_cost: number; initial_expense_id: string | null; // Paso C.10c: costo de material inicial (su gasto en Gastos)
 };
-export const ORDER_COLS = "id, number, code, title, customer_id, project_id, address, po_number, fulfillment, station, rush, promised_date, measure_date, measured_by, measurements, specs, design_status, design_notes, approved_name, approved_at, approved_sig, price, notes, station_log, done_on, created_at, updated_at, share_token, design_show_price, design_sent_at, design_sent_to, design_sent_via, design_viewed_at, design_signed_via, design_change_note, design_change_at, est_cost, initial_expense_id";
+export const ORDER_COLS = "id, number, code, title, customer_id, project_id, address, po_number, fulfillment, station, rush, promised_date, start_date, measure_date, measured_by, measurements, specs, design_status, design_notes, approved_name, approved_at, approved_sig, price, notes, station_log, done_on, created_at, updated_at, share_token, design_show_price, design_sent_at, design_sent_to, design_sent_via, design_viewed_at, design_signed_via, design_change_note, design_change_at, est_cost, initial_expense_id";
 // Para listas (sin firma ni medidas)
 export const ORDER_LIST_COLS = "id, number, code, title, customer_id, project_id, address, po_number, fulfillment, station, rush, promised_date, design_status, price, station_log, done_on, created_at, updated_at";
 
@@ -76,7 +76,7 @@ export function normalizeOrder(r: Record<string, unknown>, customerName = ""): C
     customer_name: customerName || str(r.customer_name), project_id: r.project_id ? str(r.project_id) : null,
     address: str(r.address), po_number: str(r.po_number), fulfillment: pick(r.fulfillment, FULFILLMENT, "install"),
     station: pick(r.station, STATIONS, "measure"), rush: Boolean(r.rush),
-    promised_date: day(r.promised_date), measure_date: day(r.measure_date), measured_by: str(r.measured_by),
+    promised_date: day(r.promised_date), start_date: day(r.start_date), measure_date: day(r.measure_date), measured_by: str(r.measured_by),
     measurements: (Array.isArray(r.measurements) ? r.measurements as Record<string, unknown>[] : []).map((m) => ({
       id: str(m.id) || mid(), area: str(m.area), width: str(m.width), height: str(m.height), depth: str(m.depth), note: str(m.note) })),
     specs: normalizeSpecs(r.specs), design_status: pick(r.design_status, DESIGN_STATUS, "pending"), design_notes: str(r.design_notes),

@@ -50,7 +50,7 @@ export default function JobConstructionLink({ customerId, value, onChange, onSug
   if (value) {
     return (
       <div className="flex items-center gap-3 rounded-xl border border-[#bfe7de] bg-[#f6fbfa] px-3.5 py-2.5">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] bg-gradient-to-br from-[#c2410c]/20 to-[#c2410c]/5 text-[#c2410c]"><Icon d="M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6" /></span>
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] bg-[#c2410c]/12 text-[#c2410c]"><Icon d="M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6" /></span>
         <span className="min-w-0 flex-1"><b className="block truncate text-[13.5px] text-[#0b1f3a]">{value.label}</b><span className="block text-[12px] text-[#5b6b80]">{t(value.kind === "project" ? "linkedHint" : "linkedShopHint")}</span></span>
         <button type="button" onClick={() => onChange(null)} className="text-[12.5px] font-semibold text-slate-400 hover:text-[#be123c]">{t("unlink")}</button>
       </div>

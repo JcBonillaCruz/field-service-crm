@@ -27,7 +27,7 @@ function StationGlyph({ s, size = 34, active = true }: { s: Station; size?: numb
   const c = active ? STATION_COLOR[s] : "#94a3b8";
   const art = STATION_ART[s];
   return (
-    <span className="flex shrink-0 items-center justify-center rounded-[11px]" style={{ width: size, height: size, background: `linear-gradient(140deg, ${c}26, ${c}0a)`, color: c }}>
+    <span className="flex shrink-0 items-center justify-center rounded-[11px]" style={{ width: size, height: size, background: `${c}1a`, color: c }}>
       <svg viewBox="0 0 24 24" width={size * 0.62} height={size * 0.62} fill="none" aria-hidden="true">
         <path d={art.fill} fill="currentColor" opacity="0.16" />
         <path d={art.line} stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
@@ -193,7 +193,7 @@ export default function ShopBoard({ orders: initial, canManage, actor, today, mo
             <span className="absolute inset-x-0 top-0 h-[3px]" style={{ background: c.tone, opacity: 0.85 }} />
             <span className="flex items-start justify-between gap-3">
               <span className="flex min-w-0 items-center gap-2.5">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] transition-transform duration-200 group-hover:scale-105" style={{ background: `linear-gradient(140deg, ${c.tone}2e, ${c.tone}0d)`, color: c.tone }}>
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] transition-transform duration-200 group-hover:scale-105" style={{ background: `${c.tone}1a`, color: c.tone }}>
                   <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={c.d} /></svg>
                 </span>
                 <span className="min-w-0">

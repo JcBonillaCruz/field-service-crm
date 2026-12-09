@@ -292,7 +292,7 @@ export default function ProjectView({ project, addresses, canCost, canDelete, es
             options={PROJECT_STATUS.map((s) => ({ value: s, label: t(`ps.${s}`) }))} /></div>
           {site && <button type="button" className={btn} onClick={() => document.getElementById("photos")?.scrollIntoView({ behavior: "smooth", block: "start" })}><Icon d={PHOTO_ICON} />{ts("photosN", { n: photos.length })}</button>}
           {site && <Link prefetch={false} href={`/dashboard/construction/diary?project=${p.id}`} className={btn}><Icon d="M5 4h11l3 3v13H5zM9 9h6M9 13h6M9 17h3" />{ts("diaryTitle")}</Link>}
-          {visits && (() => {
+          {(() => {
             const cur = p.stages.find((x) => x.status === "run" || x.status === "stop") ?? p.stages.find((x) => x.status !== "done");
             return cur ? <Link prefetch={false} href={newJobHref({ project: p.id, stage: cur.id })} className={btnPri}><Icon d={CAL_ICON} />{tj("scheduleCurrent")}</Link> : null;
           })()}
@@ -339,7 +339,7 @@ export default function ProjectView({ project, addresses, canCost, canDelete, es
           </span>
         </div>
         <div className="relative mt-3 h-4 overflow-hidden rounded-full bg-[#edf1f3]">
-          <div className="h-4 rounded-full transition-[width] duration-700 ease-out" style={{ width: `${prog.actual}%`, background: prog.health === "ok" ? fillColor : `linear-gradient(90deg,#059669 0%,#059669 55%,${fillColor} 100%)` }} />
+          <div className="h-4 rounded-full transition-[width] duration-700 ease-out" style={{ width: `${prog.actual}%`, background: fillColor }} />
           {prog.started && p.status === "active" && <span className="absolute -top-0.5 h-5 w-0.5 bg-[#0b1f3a]" style={{ left: `${Math.min(99.5, prog.planned)}%` }} title={t("whereToday")} />}
         </div>
         <div className="mt-1.5 grid text-center text-[10.5px] font-bold" style={{ gridTemplateColumns: `repeat(${Math.max(1, p.stages.length)},minmax(0,1fr))` }}>
@@ -440,7 +440,7 @@ export default function ProjectView({ project, addresses, canCost, canDelete, es
                 const js = pend.filter((j) => j.stage_id === sid);
                 return (
                   <div key={sid} className="flex flex-wrap items-center gap-3 rounded-xl border border-[#fde2c3] bg-[#fffaf3] px-3.5 py-2.5">
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] bg-gradient-to-br from-[#ea580c]/20 to-[#ea580c]/5 text-[#c2410c]"><Icon d="M9 11l3 3 8-8M20 12v7a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h11" /></span>
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] bg-[#ea580c]/12 text-[#c2410c]"><Icon d="M9 11l3 3 8-8M20 12v7a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h11" /></span>
                     <span className="min-w-0 flex-1 text-[13px] text-[#0b1f3a]">
                       <b className="block">{tj("checkQ", { n: i + 1, name: s.name })}</b>
                       <span className="block text-[12px] text-[#5b6b80]">{tj("checkSub", { jobs: js.map((j) => `#${j.number}`).join(", "), who: Array.from(new Set(js.flatMap((j) => j.techs))).join(", ") || "—" })}</span>
@@ -478,7 +478,7 @@ export default function ProjectView({ project, addresses, canCost, canDelete, es
                   {s.status === "stop" ? <span className="font-bold text-[#ea580c]">{t("st.stop")}</span> : late ? <span className="font-bold text-[#c2410c]">{t("pastDue")}</span> : s.status === "done" && s.done_at ? <span className="font-bold text-[#047857]">✓ {tinyDay(s.done_at)}</span> : null}
                 </div>
                 {/* Paso C.10d: agendar desde la misma tarjeta (sin abrir la etapa) */}
-                {visits && (() => {
+                {(() => {
                   const vs = jobsBy.get(s.id) ?? []; const nx = vs.find((j) => j.status !== "completed" && j.starts_at);
                   return (
                     <div className="flex items-center gap-2 border-t border-[#eef2f4] pt-2 text-[11.5px] font-semibold text-[#5b6b80]">

@@ -26,7 +26,7 @@ import { Icon, btn, btnPri, fld, lbl } from "@/components/construction/Templates
 // =====================================================================
 
 const TYPES = ["material", "labor", "other"] as const;
-type Draft = { id: string | null; date: string; vendor: string; amount: number; type: string; mode: string; notes: string; file: File | null; scanned: boolean; tax: number | null; lines: unknown[] | null; last4: string | null };
+type Draft = { fromInitial: boolean; id: string | null; date: string; vendor: string; amount: number; type: string; mode: string; notes: string; file: File | null; scanned: boolean; tax: number | null; lines: unknown[] | null; last4: string | null };
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
 export function ScanReceiptButton({ label, onFile, busy = false }: { label: string; onFile: (f?: File) => void; busy?: boolean }) {
@@ -49,9 +49,11 @@ export function ScanReceiptButton({ label, onFile, busy = false }: { label: stri
   );
 }
 
-export default function OrderExpenses({ companyId, target, customerId, reference, actor, initial, onTotal }: {
+export default function OrderExpenses({ companyId, target, customerId, reference, actor, initial, onTotal, initialId = null, initialLeft = 0, onUseInitial }: {
   companyId: string; target: { col: "cabinet_order_id" | "project_id"; id: string }; customerId: string | null; reference: string; actor: string;
   initial: OrderExp[]; onTotal?: (n: number) => void;
+  // Paso C.10f: si hay "material inicial", cada gasto nuevo pregunta si ya venía dentro de él (se le resta) o es nuevo (se suma)
+  initialId?: string | null; initialLeft?: number; onUseInitial?: (amount: number) => Promise<number | null>;
 }) {
   const t = useTranslations("oexp");
   const [rows, setRows] = useState<OrderExp[]>(initial);
@@ -63,7 +65,7 @@ export default function OrderExpenses({ companyId, target, customerId, reference
   const total = r2(rows.reduce((a, x) => a + x.amount, 0));
   useEffect(() => { onTotal?.(total); }, [total, onTotal]);
   const set = (x: Partial<Draft>) => d && setD({ ...d, ...x });
-  const blank = (): Draft => ({ id: null, date: todayStr(), vendor: "", amount: 0, type: "material", mode: "Credit Card", notes: "", file: null, scanned: false, tax: null, lines: null, last4: null });
+  const blank = (): Draft => ({ fromInitial: false, id: null, date: todayStr(), vendor: "", amount: 0, type: "material", mode: "Credit Card", notes: "", file: null, scanned: false, tax: null, lines: null, last4: null });
   const scrollEd = () => requestAnimationFrame(() => document.getElementById(`oexp-${target.id}`)?.scrollIntoView({ behavior: "smooth", block: "nearest" }));
 
   async function scan(file?: File) {
@@ -90,6 +92,12 @@ export default function OrderExpenses({ companyId, target, customerId, reference
     if (!(d.amount > 0)) { setMsg(t("eAmount")); return; }
     setBusy(true);
     const sb = createClient();
+    // Ya venía dentro del material inicial: primero se le resta a ese gasto
+    if (!d.id && d.fromInitial && initialId && onUseInitial) {
+      const left = await onUseInitial(d.amount);
+      if (left == null) { setBusy(false); setMsg(t("eSave")); return; }
+      setRows((rs) => (left > 0 ? rs.map((y) => (y.id === initialId ? { ...y, amount: left } : y)) : rs.filter((y) => y.id !== initialId)));
+    }
     let receipt: Record<string, unknown> = {};
     if (d.file) {
       if (d.file.size > 10 * 1024 * 1024) { setBusy(false); setMsg(t("eBig")); return; }
@@ -141,6 +149,24 @@ export default function OrderExpenses({ companyId, target, customerId, reference
             <b className="text-[14px] text-[#0b1f3a]">{d.id ? t("editTitle") : t("newTitle")}</b>
             {d.scanned && <OutlineTag tone="teal">{t("fromScan")}</OutlineTag>}
           </div>
+          {!d.id && initialId && initialLeft > 0 && (
+            <div className="mt-3 rounded-xl border border-[#e3e9ec] bg-[#f8fafb] px-3 py-2.5">
+              <span className={`${lbl} mb-2 block`}>{t("whichQ", { amount: money(initialLeft) })}</span>
+              <div className="flex flex-col gap-2 sm:flex-row sm:gap-5">
+                {([false, true] as const).map((v) => {
+                  const on = d.fromInitial === v;
+                  return (
+                    <button key={String(v)} type="button" onClick={() => set({ fromInitial: v })} className="flex items-start gap-2 text-left text-[13px] font-semibold text-[#0b1f3a]">
+                      <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 border-[#0f766e] transition-colors" style={{ background: on ? "#0f766e" : "#fff" }}>
+                        {on && <svg viewBox="0 0 24 24" className="h-3 w-3" fill="none" stroke="#fff" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10" /></svg>}
+                      </span>
+                      <span>{v ? t("fromInitial") : t("newExpense")}<span className="block text-[11.5px] font-normal text-[#5b6b80]">{v ? t("fromInitialHint") : t("newExpenseHint")}</span></span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
           <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <label className="min-w-0 sm:col-span-2"><span className={`${lbl} mb-1 block`}>{t("vendor")}</span>
               <input className={fld} value={d.vendor} placeholder={t("vendorPh")} onChange={(e) => set({ vendor: e.target.value })} /></label>

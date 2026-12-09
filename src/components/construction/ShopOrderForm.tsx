@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { createClient } from "@/lib/supabase/client";
 import type { CustomerOption } from "@/lib/sales-server";
-import { addrText, tinyDay, type AddressOpt } from "@/lib/construction-projects";
+import { addrText, diffDays, tinyDay, type AddressOpt } from "@/lib/construction-projects";
 import { money } from "@/lib/finance-period";
 import { confirmDelete } from "@/lib/confirm";
 import {
@@ -87,7 +87,7 @@ const SecTitle = ({ n, icon, tone = "#0f766e", title, sub, right }: { n?: string
   <div className="flex flex-wrap items-start justify-between gap-2">
     <div className="flex min-w-0 items-start gap-2.5">
       {icon ? (
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px]" style={{ background: `linear-gradient(140deg, ${tone}2e, ${tone}0d)`, color: tone }}>
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px]" style={{ background: `${tone}1a`, color: tone }}>
           <svg viewBox="0 0 24 24" width="19" height="19" fill="none" aria-hidden="true"><path d={icon} stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></svg>
         </span>
       ) : <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#e9f7f4] text-[11.5px] font-extrabold text-[#0f766e]">{n}</span>}
@@ -128,7 +128,7 @@ export default function ShopOrderForm({ expenses = [], visits = null, companyId,
   const t = useTranslations("cshop");
   const tj = useTranslations("cjobs");
   const router = useRouter();
-  const [o, setO] = useState<CabinetOrder>(() => order ?? normalizeOrder({ customer_id: initialCustomer || null, fulfillment: "install", station: "measure" }));
+  const [o, setO] = useState<CabinetOrder>(() => order ?? normalizeOrder({ customer_id: initialCustomer || null, fulfillment: "install", station: "measure", start_date: today }));
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState("");
@@ -163,7 +163,7 @@ export default function ShopOrderForm({ expenses = [], visits = null, companyId,
   function row() {
     return {
       title: o.title.trim(), customer_id: o.customer_id || null, project_id: o.project_id || null, address: o.address.trim() || null, po_number: o.po_number.trim() || null,
-      fulfillment: o.fulfillment, rush: o.rush, promised_date: o.promised_date || null, measure_date: o.measure_date || null, measured_by: o.measured_by.trim() || null,
+      fulfillment: o.fulfillment, rush: o.rush, promised_date: o.promised_date || null, start_date: o.start_date || null, measure_date: o.measure_date || null, measured_by: o.measured_by.trim() || null,
       measurements: o.measurements.filter((m) => m.area || m.width || m.height || m.depth || m.note), specs: o.specs, design_status: o.design_status,
       design_notes: o.design_notes.trim() || null, price: r2(o.price), notes: o.notes.trim() || null, est_cost: r2(o.est_cost),
     };
@@ -206,6 +206,23 @@ export default function ShopOrderForm({ expenses = [], visits = null, companyId,
       const rows = ((data ?? []) as Record<string, unknown>[]).map(normalizeOrderExp);
       setExpRows(rows); setExpTotal(r2(rows.reduce((a, y) => a + y.amount, 0))); setExpVer((n) => n + 1);
     }
+  }
+  // Paso C.10f: un gasto que ya venía dentro del "material inicial" → se le resta al material inicial (no se cuenta doble)
+  async function applyInitial(amount: number): Promise<number | null> {
+    if (!o.initial_expense_id) return null;
+    const sb = createClient();
+    const left = r2(Math.max(0, o.est_cost - amount));
+    if (left > 0) {
+      const { error } = await sb.from("expenses").update({ amount: left, updated_at: new Date().toISOString() }).eq("id", o.initial_expense_id);
+      if (error) return null;
+      await sb.from("cabinet_orders").update({ est_cost: left }).eq("id", o.id);
+      setO((v) => ({ ...v, est_cost: left }));
+    } else {
+      await sb.from("expenses").delete().eq("id", o.initial_expense_id);
+      await sb.from("cabinet_orders").update({ est_cost: 0, initial_expense_id: null }).eq("id", o.id);
+      setO((v) => ({ ...v, est_cost: 0, initial_expense_id: null }));
+    }
+    return left;
   }
   async function remove() {
     if (!saved || !(await confirmDelete({ title: t("delQ", { code: o.code }) }))) return;
@@ -346,16 +363,23 @@ export default function ShopOrderForm({ expenses = [], visits = null, companyId,
         const pct = stationPct(o.station);
         const cur = STATION_COLOR[o.station];
         const recent = [...o.station_log].reverse().filter((l) => l.at && Date.now() - new Date(l.at).getTime() < 3 * 86400000).slice(0, 3);
+        // Línea de tiempo: inicio → entrega. "Debería ir" = días pasados / días totales
+        const tl = (() => {
+          const st = o.start_date, en = o.promised_date;
+          if (!st || !en || en < st) return { total: 0, dayN: 0, planned: 0, behind: 0, color: o.station === "done" ? "#059669" : "#0f766e" };
+          const total = Math.max(1, diffDays(st, en) + 1);
+          const dayN = Math.min(total, Math.max(0, diffDays(st, today) + 1));
+          const planned = Math.round((dayN / total) * 100);
+          const pastDue = o.station !== "done" && today > en ? diffDays(en, today) : 0;
+          const behind = o.station === "done" ? 0 : Math.max(pastDue, Math.round(((planned - pct) / 100) * total));
+          const color = o.station === "done" || behind <= 0 ? "#059669" : behind <= 5 ? "#ea580c" : "#e11d48";
+          return { total, dayN, planned, behind: Math.max(0, behind), color };
+        })();
         return (
           <div className={`${card} mt-4 p-4 sm:p-5`}>
             <SecTitle icon={IC.flow} tone={cur} title={t("stationTitle")} sub={t("stationSub")}
               right={<div className="flex items-center gap-3"><Ring pct={pct} color={o.station === "done" ? "#059669" : cur} />
                 <div><span className="block text-[11.5px] font-semibold text-[#5b6b80]">{t("nowAt")}</span><b className="block text-[15px]" style={{ color: cur }}>{stationLabel(o.station)}</b></div></div>} />
-            {/* Barra de avance de lado a lado */}
-            <div className="relative mt-4 h-3 rounded-full bg-[#edf1f3]">
-              <div className="h-3 rounded-full transition-[width] duration-700 ease-out" style={{ width: `${Math.max(pct, 3)}%`, background: `linear-gradient(90deg, #14a39a, ${o.station === "done" ? "#059669" : cur})` }} />
-              {STATIONS.slice(1, -1).map((s, i) => <span key={s} className="absolute top-1/2 h-1.5 w-1.5 -translate-y-1/2 rounded-full bg-white/90" style={{ left: `${((i + 1) / (STATIONS.length - 1)) * 100}%` }} />)}
-            </div>
             <div className="bp-scroll mt-5 grid auto-cols-[minmax(7.6rem,1fr)] grid-flow-col gap-3.5 overflow-x-auto px-0.5 pb-2 pt-1 sm:gap-4">
               {STATIONS.map((s, i) => {
                 const on = s === o.station; const past = i < idx;
@@ -364,7 +388,7 @@ export default function ShopOrderForm({ expenses = [], visits = null, companyId,
                 return (
                   <button key={s} type="button" onClick={() => moveTo(s)} title={locked ? t("e.needDesign") : stationLabel(s)}
                     className={`relative flex flex-col items-center gap-1.5 rounded-2xl px-2 pb-2.5 pt-3 text-center transition duration-200 hover:-translate-y-0.5 ${on ? "border-2" : "border"} ${!on && !past ? "border-[#e8eef1] bg-white hover:border-[#cfdde3]" : ""}`}
-                    style={on ? { borderColor: c, background: `linear-gradient(180deg, ${c}14, #ffffff)`, boxShadow: `0 10px 24px ${c}2e` } : past ? { borderColor: `${c}40`, background: `${c}0b` } : undefined}>
+                    style={on ? { borderColor: c, background: `${c}12`, boxShadow: `0 10px 24px ${c}2e` } : past ? { borderColor: `${c}40`, background: `${c}0b` } : undefined}>
                     {past && <span className="absolute right-1.5 top-1.5 flex h-[18px] w-[18px] items-center justify-center rounded-full bg-[#059669] text-white"><svg viewBox="0 0 24 24" className="h-2.5 w-2.5" fill="none" stroke="currentColor" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10" /></svg></span>}
                     {locked && !past && !on && <span className="absolute right-1.5 top-1.5 text-[#94a3b8]"><svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3" /></svg></span>}
                     <span className="relative">
@@ -377,9 +401,21 @@ export default function ShopOrderForm({ expenses = [], visits = null, companyId,
                 );
               })}
             </div>
+            {/* Avance de lado a lado (debajo de las estaciones): verde a tiempo, naranja 1–5 días atrás, rojo +5 */}
+            <div className="mt-3">
+              <div className="flex flex-wrap items-baseline justify-between gap-2 text-[12px] text-[#5b6b80]">
+                <span>{o.start_date ? t("fromTo", { a: tinyDay(o.start_date), b: o.promised_date ? tinyDay(o.promised_date) : "—" }) : t("noDates")}
+                  {tl.total > 0 && o.station !== "done" && <> · {t("dayOf", { n: tl.dayN, total: tl.total })} · {t("shouldBe", { pct: tl.planned })}</>}</span>
+                <b style={{ color: tl.color }}>{o.station === "done" ? t("finished") : tl.behind > 0 ? t("behindDays", { n: tl.behind }) : tl.total > 0 ? t("onTimeTag") : ""}</b>
+              </div>
+              <div className="relative mt-1.5 h-3 rounded-full bg-[#edf1f3]">
+                <div className="h-3 rounded-full transition-[width] duration-700 ease-out" style={{ width: `${Math.max(pct, 3)}%`, background: tl.color }} />
+                {tl.total > 0 && o.station !== "done" && <span className="absolute -top-1 h-5 w-0.5 bg-[#0b1f3a]" style={{ left: `${Math.min(99.5, tl.planned)}%` }} title={t("whereToday")} />}
+              </div>
+            </div>
             {/* Lo más reciente (3 días); todo el historial va al final de la página */}
             {o.station_log.length > 0 && (
-              <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1.5 px-1 text-[12px] text-[#5b6b80]">
+              <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 px-1 text-[12px] text-[#5b6b80]">
                 {recent.map((l, i) => (
                   <span key={i} className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full" style={{ background: STATION_COLOR[l.s] }} /><b className="text-[#0b1f3a]">{stationLabel(l.s)}</b>{l.by ? ` · ${l.by}` : ""} · {when(l.at)}</span>
                 ))}
@@ -419,7 +455,8 @@ export default function ShopOrderForm({ expenses = [], visits = null, companyId,
               <input className={fld} value={o.address} placeholder={t("addressPh")} onChange={(e) => set({ address: e.target.value })} /></div>
             <div className="min-w-0 sm:col-span-2"><span className={`${lbl} mb-2 block`}>{t("fulfillment")}</span>
               <Circles<Fulfillment> values={FULFILLMENT} value={o.fulfillment} onChange={(v) => set({ fulfillment: v })} color={() => "#0f766e"} label={(v) => t(`ful.${v}`)} /></div>
-            <div className="min-w-0"><span className={`${lbl} mb-1 block`}>{t("promised")}</span><DatePicker value={o.promised_date ?? ""} onChange={(v) => set({ promised_date: v || null })} /></div>
+            <div className="min-w-0"><span className={`${lbl} mb-1 block`}>{t("startDate")}</span><DatePicker value={o.start_date ?? ""} onChange={(v) => set({ start_date: v || null })} /></div>
+            <div className="min-w-0"><span className={`${lbl} mb-1 block`}>{t("promised")}</span><DatePicker value={o.promised_date ?? ""} minDate={o.start_date ?? undefined} onChange={(v) => set({ promised_date: v || null })} /></div>
             <label className="min-w-0"><span className={`${lbl} mb-1 block`}>{t("po")}</span>
               <input className={fld} value={o.po_number} placeholder={t("poPh")} onChange={(e) => set({ po_number: e.target.value })} /></label>
             <div className="min-w-0"><span className={`${lbl} mb-1 block`}>{t("price")}</span><MoneyInput value={o.price} onChange={(v) => set({ price: v })} ariaLabel={t("price")} left wrapClassName="max-w-[11rem]" /></div>
@@ -474,6 +511,52 @@ export default function ShopOrderForm({ expenses = [], visits = null, companyId,
               : <p className="rounded-xl bg-[#f8fafb] px-3 py-2.5 text-[12.5px] text-[#5b6b80]">{t("saveForPhotos")}</p>}</div>
         </div>
 
+        {/* 5 · Material (compacto, debajo de Medidas) */}
+        <div className={`${card} p-4 sm:p-5`}>
+          <SecTitle n="5" title={t("matTitle")} sub={t("matSubShort")}
+            right={saved && mats.length > 0 ? <span className="text-[14px] font-bold text-[#be123c]">{money(matCost)}</span> : undefined} />
+          {!saved ? <p className="mt-3 rounded-xl bg-[#f8fafb] px-3 py-2.5 text-[12.5px] text-[#5b6b80]">{t("saveForMat")}</p> : (
+            <>
+              {mats.length > 0 && (
+                <div className="mt-3 hidden grid-cols-[minmax(0,1fr)_4rem_7.5rem_5.5rem_2rem] gap-2 px-0.5 sm:grid">
+                  <span className={lbl}>{t("matName")}</span><span className={`${lbl} text-right`}>{t("qtyShort")}</span><span className={lbl}>{t("unitCost")}</span><span className={`${lbl} text-right`}>{t("total")}</span><span />
+                </div>
+              )}
+              <div className="mt-1.5 flex flex-col gap-2">
+                {mats.map((m) => {
+                  const left = r2(m.qty - m.used_qty);
+                  return (
+                    <div key={m.id} className="rounded-xl border border-[#eef2f4] p-2 sm:border-0 sm:p-0">
+                      <div className="grid grid-cols-[minmax(0,1fr)_4rem] items-center gap-2 sm:grid-cols-[minmax(0,1fr)_4rem_7.5rem_5.5rem_2rem]">
+                        {m.item_id ? <b className="truncate text-[13.5px] text-[#0b1f3a]">{m.name}</b>
+                          : <input className={`${fld} h-9`} value={m.name} aria-label={t("matName")} onChange={(e) => editMat(m, { name: e.target.value })} />}
+                        <input className={`${fld} h-9 px-2 text-right`} type="number" min={0} step="any" inputMode="decimal" aria-label={t("qty")} value={m.qty || ""} placeholder="0"
+                          onChange={(e) => editMat(m, { qty: Math.max(0, Number(e.target.value) || 0) })} />
+                        <MoneyInput value={m.unit_cost} onChange={(v) => editMat(m, { unit_cost: v })} ariaLabel={t("unitCost")} left className="h-9" />
+                        <span className="text-right text-[13px] font-bold text-[#be123c]">{money(m.qty * m.unit_cost)}</span>
+                        <button type="button" aria-label={t("delete")} onClick={() => delMat(m)} className="flex h-8 w-8 items-center justify-center justify-self-end rounded-lg text-slate-400 transition-colors hover:bg-[#fff1f2] hover:text-[#be123c]"><Icon d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /></button>
+                      </div>
+                      {m.item_id && (
+                        <div className="mt-1 flex items-center gap-2 text-[11.5px] text-[#5b6b80]">
+                          <span>{m.used_qty >= m.qty && m.qty > 0 ? t("allUsed") : m.used_qty > 0 ? t("usedOf", { n: m.used_qty, m: m.qty }) : t("fromInventory")}</span>
+                          {left > 0 && <button type="button" className="font-bold text-[#0f766e] hover:underline" onClick={() => useMat(m)}>{t("useBtn", { n: left })}</button>}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+                {mats.length === 0 && <p className="text-[12.5px] text-[#94a3b8]">{t("matEmpty")}</p>}
+              </div>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <button type="button" className={btnPri} onClick={() => addMat(null)}><Icon d="M12 5v14M5 12h14" />{t("addManual")}</button>
+                {items.length > 0 && <div className="min-w-[12rem] flex-1"><SearchSelect value={pickItem} onChange={(v) => { if (v) addMat(v); }} ariaLabel={t("addFromInv")} placeholder={t("addFromInv")}
+                  options={items.map((x) => ({ value: x.id, label: x.name, hint: x.sku ?? undefined, search: `${x.sku ?? ""}` }))} /></div>}
+                {items.length > 0 && warehouses.length > 1 && <div className="w-full sm:w-48"><SelectMenu value={wh} onChange={setWh} ariaLabel={t("warehouse")} options={warehouses.map((w) => ({ value: w.id, label: t("takeFrom", { name: w.name }) }))} /></div>}
+              </div>
+              <p className="mt-2 text-[11.5px] text-[#94a3b8]">{t("matCountsHint")}</p>
+            </>
+          )}
+        </div>
         </div>
         <div className="flex min-w-0 flex-col gap-4">
         {/* 2 · Especificaciones */}
@@ -523,7 +606,8 @@ export default function ShopOrderForm({ expenses = [], visits = null, companyId,
           })()}
           <h3 className="mt-4 text-[13.5px] font-bold text-[#0b1f3a]">{te("listTitle")}</h3>
           <div className="mt-2">
-            {saved ? <OrderExpenses key={expVer} companyId={companyId} target={{ col: "cabinet_order_id", id: o.id }} customerId={o.customer_id} reference={o.code} actor={actor} initial={expRows} onTotal={setExpTotal} />
+            {saved ? <OrderExpenses key={expVer} companyId={companyId} target={{ col: "cabinet_order_id", id: o.id }} customerId={o.customer_id} reference={o.code} actor={actor} initial={expRows} onTotal={setExpTotal}
+              initialId={o.initial_expense_id} initialLeft={o.initial_expense_id ? o.est_cost : 0} onUseInitial={applyInitial} />
               : <p className="rounded-xl bg-[#f8fafb] px-3 py-2.5 text-[12.5px] text-[#5b6b80]">{te("saveFirst")}</p>}
           </div>
         </div>
@@ -569,11 +653,11 @@ export default function ShopOrderForm({ expenses = [], visits = null, companyId,
               )}
               <div className="mt-3 grid gap-2 sm:grid-cols-2">
                 <button type="button" onClick={async () => { if (dirty) await save(); setSendOpen(true); }} className="flex items-center gap-3 rounded-xl border-2 border-[#14a39a] bg-white px-3.5 py-3 text-left transition hover:-translate-y-0.5 hover:bg-[#f3fbf8]">
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-gradient-to-br from-[#14a39a]/25 to-[#14a39a]/5 text-[#0f766e]"><Icon d="M4 12 20 4l-4 16-4-6.5zM12 13.5 20 4" className="h-5 w-5" /></span>
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-[#14a39a]/15 text-[#0f766e]"><Icon d="M4 12 20 4l-4 16-4-6.5zM12 13.5 20 4" className="h-5 w-5" /></span>
                   <span className="min-w-0"><b className="block text-[13.5px] text-[#0b1f3a]">{o.design_sent_at ? t("resend") : t("sendToCustomer")}</b><span className="block text-[11.5px] leading-snug text-[#5b6b80]">{t("sendToCustomerSub")}</span></span>
                 </button>
                 <button type="button" onClick={() => setInPerson((v) => !v)} className={`flex items-center gap-3 rounded-xl border-2 bg-white px-3.5 py-3 text-left transition hover:-translate-y-0.5 hover:bg-[#f3fbf8] ${inPerson ? "border-[#14a39a]" : "border-[#e3e9ec]"}`}>
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-gradient-to-br from-[#7c3aed]/20 to-[#7c3aed]/5 text-[#6d28d9]"><Icon d="M3 21c3-1 5-4 7-4s1 3 3 3 3-2 5-2M14.5 4.5l5 5L9 20H4v-5z" className="h-5 w-5" /></span>
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-[#7c3aed]/12 text-[#6d28d9]"><Icon d="M3 21c3-1 5-4 7-4s1 3 3 3 3-2 5-2M14.5 4.5l5 5L9 20H4v-5z" className="h-5 w-5" /></span>
                   <span className="min-w-0"><b className="block text-[13.5px] text-[#0b1f3a]">{t("signInPerson")}</b><span className="block text-[11.5px] leading-snug text-[#5b6b80]">{t("signInPersonSub")}</span></span>
                 </button>
               </div>
@@ -594,46 +678,6 @@ export default function ShopOrderForm({ expenses = [], visits = null, companyId,
           )}
         </div>
 
-        </div>
-
-        {/* 5 · Material */}
-        <div className={`${card} p-4 sm:p-5 xl:col-span-2`}>
-          <SecTitle n="5" title={t("matTitle")} sub={t("matSub")}
-            right={saved && mats.length > 0 ? <span className="text-[13px] font-bold text-[#be123c]">{money(matCost)}</span> : undefined} />
-          {!saved ? <p className="mt-3 rounded-xl bg-[#f8fafb] px-3 py-2.5 text-[12.5px] text-[#5b6b80]">{t("saveForMat")}</p> : (
-            <>
-              <div className="mt-3 flex flex-col">
-                {mats.map((m) => {
-                  const left = r2(m.qty - m.used_qty);
-                  return (
-                    <div key={m.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-t border-[#eef2f4] py-2.5 sm:grid-cols-[minmax(0,1.6fr)_6rem_8rem_7rem_auto]">
-                      <div className="min-w-0">
-                        {m.item_id ? <b className="block truncate text-[13.5px] text-[#0b1f3a]">{m.name}</b>
-                          : <input className={`${fld} h-9`} value={m.name} aria-label={t("matName")} onChange={(e) => editMat(m, { name: e.target.value })} />}
-                        <span className="block text-[11.5px] text-[#5b6b80]">{m.item_id ? (m.used_qty >= m.qty && m.qty > 0 ? t("allUsed") : m.used_qty > 0 ? t("usedOf", { n: m.used_qty, m: m.qty }) : t("fromInventory")) : t("manual")}</span>
-                      </div>
-                      <input className={`${fld} h-9 text-right`} type="number" min={0} step="any" inputMode="decimal" aria-label={t("qty")} value={m.qty || ""} placeholder="0"
-                        onChange={(e) => editMat(m, { qty: Math.max(0, Number(e.target.value) || 0) })} />
-                      <div className="hidden sm:block"><MoneyInput value={m.unit_cost} onChange={(v) => editMat(m, { unit_cost: v })} ariaLabel={t("unitCost")} /></div>
-                      <span className="hidden text-right text-[13px] font-bold text-[#be123c] sm:block">{money(m.qty * m.unit_cost)}</span>
-                      <div className="col-span-2 flex items-center justify-end gap-1.5 sm:col-span-1">
-                        {m.item_id && left > 0 && <button type="button" className={btn} onClick={() => useMat(m)}><Icon d="M12 3 20 7.5v9L12 21l-8-4.5v-9zM9 12h6" />{t("useBtn", { n: left })}</button>}
-                        <button type="button" aria-label={t("delete")} onClick={() => delMat(m)} className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-[#fff1f2] hover:text-[#be123c]"><Icon d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /></button>
-                      </div>
-                    </div>
-                  );
-                })}
-                {mats.length === 0 && <p className="text-[13px] text-[#94a3b8]">{t("matEmpty")}</p>}
-              </div>
-              <div className="mt-3 grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
-                <SearchSelect value={pickItem} onChange={(v) => { if (v) addMat(v); }} ariaLabel={t("addFromInv")} placeholder={items.length ? t("addFromInv") : t("noInvItems")}
-                  options={items.map((x) => ({ value: x.id, label: x.name, hint: x.sku ?? undefined, search: `${x.sku ?? ""}` }))} />
-                <button type="button" className={btn} onClick={() => addMat(null)}><Icon d="M12 5v14M5 12h14" />{t("addManual")}</button>
-                {warehouses.length > 1 && <div className="w-full sm:w-52"><SelectMenu value={wh} onChange={setWh} ariaLabel={t("warehouse")} options={warehouses.map((w) => ({ value: w.id, label: t("takeFrom", { name: w.name }) }))} /></div>}
-              </div>
-              {mats.some((m) => !m.item_id) && <p className="mt-2 text-[11.5px] text-[#94a3b8]">{t("manualHint")}</p>}
-            </>
-          )}
         </div>
 
         {/* 6 · Fotos del avance en el taller */}

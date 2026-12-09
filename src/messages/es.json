@@ -13936,7 +13936,20 @@
       "split": "Gasto vs ganancia",
       "low": "Margen bajo en {n}: {list}",
       "lowNone": "Ninguna orden con margen bajo"
-    }
+    },
+    "matSubShort": "Lo que se usa para fabricar. Suma al costo de la orden.",
+    "qtyShort": "Cant.",
+    "total": "Total",
+    "matCountsHint": "Cada material suma a “Gastado hasta hoy” y se resta de la ganancia.",
+    "startDate": "Fecha de inicio",
+    "fromTo": "Inicio {a} → Entrega {b}",
+    "noDates": "Pon la fecha de inicio y de entrega para medir si va a tiempo",
+    "dayOf": "Día {n} de {total}",
+    "shouldBe": "Debería ir en {pct}%",
+    "finished": "Terminada",
+    "behindDays": "{n, plural, one {# día atrasada} other {# días atrasada}}",
+    "onTimeTag": "A tiempo",
+    "whereToday": "Dónde debería ir hoy"
   },
   "cshopSend": {
     "title": "Enviar el diseño al cliente",
@@ -14074,6 +14087,11 @@
     "alertLoss": "Esta orden ya está perdiendo {amount}",
     "alertLow": "Tu margen de ganancia es muy bajo: {pct}%",
     "alertWatch": "Cuidado: tu margen de ganancia ya bajó a {pct}%",
-    "alertTip": "Revisa los gastos o habla con el cliente para cobrar los cambios."
+    "alertTip": "Revisa los gastos o habla con el cliente para cobrar los cambios.",
+    "whichQ": "Tienes {amount} de material inicial. ¿Este gasto ya venía dentro de eso?",
+    "newExpense": "Es un gasto nuevo",
+    "newExpenseHint": "Se suma a lo gastado",
+    "fromInitial": "Ya estaba en el material inicial",
+    "fromInitialHint": "Se le resta al material inicial, no se cuenta doble"
   }
 }

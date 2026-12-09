@@ -13941,7 +13941,20 @@
       "split": "Spent vs profit",
       "low": "Low margin on {n}: {list}",
       "lowNone": "No orders with a low margin"
-    }
+    },
+    "matSubShort": "What's used to build it. Adds to the order cost.",
+    "qtyShort": "Qty",
+    "total": "Total",
+    "matCountsHint": "Every material adds to “Spent so far” and comes out of the profit.",
+    "startDate": "Start date",
+    "fromTo": "Start {a} → Due {b}",
+    "noDates": "Set the start and due dates to track if it's on time",
+    "dayOf": "Day {n} of {total}",
+    "shouldBe": "Should be at {pct}%",
+    "finished": "Done",
+    "behindDays": "{n, plural, one {# day behind} other {# days behind}}",
+    "onTimeTag": "On time",
+    "whereToday": "Where it should be today"
   },
   "cshopSend": {
     "title": "Send the design to the customer",
@@ -14079,6 +14092,11 @@
     "alertLoss": "This order is already losing {amount}",
     "alertLow": "Your profit margin is very low: {pct}%",
     "alertWatch": "Heads up: your profit margin dropped to {pct}%",
-    "alertTip": "Review the expenses or talk to the customer about charging for the changes."
+    "alertTip": "Review the expenses or talk to the customer about charging for the changes.",
+    "whichQ": "You have {amount} of initial material. Was this expense already part of it?",
+    "newExpense": "It's a new expense",
+    "newExpenseHint": "Adds to what's been spent",
+    "fromInitial": "Already in the initial material",
+    "fromInitialHint": "Comes out of the initial material, not counted twice"
   }
 }

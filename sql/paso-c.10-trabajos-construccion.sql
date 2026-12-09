@@ -187,3 +187,8 @@ begin
     update public.cabinet_orders set initial_expense_id = eid where id = r.id;
   end loop;
 end $$;
+
+-- ---------- C.10f · Fecha de inicio de la orden (inicio → entrega, para medir si va a tiempo) ----------
+alter table public.cabinet_orders add column if not exists start_date date;
+update public.cabinet_orders set start_date = created_at::date where start_date is null;
+alter table public.cabinet_orders alter column start_date set default current_date;
