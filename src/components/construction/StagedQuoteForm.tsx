@@ -85,6 +85,7 @@ export default function StagedQuoteForm({ companyId, actor, customers, templates
   const [toast, setToast] = useState("");
   const dirty = useRef(false);
   const dragFrom = useRef<number | null>(null);
+  const [dragging, setDragging] = useState<string | null>(null); // C.4d: etapa que se va arrastrando
   const keepAddr = useRef<string | null>(null); // C.4b: dirección que se recupera al regresar de Editar plantillas
   useEffect(() => { if (toast) { const tm = setTimeout(() => setToast(""), 3000); return () => clearTimeout(tm); } }, [toast]);
 
@@ -337,12 +338,19 @@ export default function StagedQuoteForm({ companyId, actor, customers, templates
                 const ctot = stageCostTotals(costs.stages[s.id]);
                 return (
                   <div key={s.id} className="border-t border-[#eef2f4] first:border-t-0"
-                    onDragOver={(e) => { if (dragFrom.current != null) e.preventDefault(); }}
-                    onDrop={() => { if (dragFrom.current != null) move(dragFrom.current, i); dragFrom.current = null; }}>
-                    <div className={`grid cursor-pointer grid-cols-[auto_auto_minmax(0,1fr)_auto] items-center gap-2 rounded-xl px-1 py-2.5 transition-colors hover:bg-[#f3fbf8] sm:grid-cols-[auto_auto_minmax(0,1fr)_10rem_5.5rem_7.5rem] ${isOpen ? "bg-[#f3fbf8]" : ""}`}
+                    // C.4d: arrastrar con el mouse — la etapa se acomoda en vivo mientras la mueves
+                    onDragOver={(e) => {
+                      if (dragFrom.current == null) return;
+                      e.preventDefault(); e.dataTransfer.dropEffect = "move";
+                      if (dragFrom.current !== i) { move(dragFrom.current, i); dragFrom.current = i; }
+                    }}
+                    onDrop={(e) => { e.preventDefault(); dragFrom.current = null; setDragging(null); }}>
+                    <div draggable={!isOpen} title={isOpen ? undefined : t("drag")}
+                      onDragStart={(e) => { dragFrom.current = i; setDragging(s.id); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", s.id); }}
+                      onDragEnd={() => { dragFrom.current = null; setDragging(null); }}
+                      className={`grid grid-cols-[auto_auto_minmax(0,1fr)_auto] items-center gap-2 rounded-xl px-1 py-2.5 transition-[background-color,box-shadow,transform] duration-150 hover:bg-[#f3fbf8] sm:grid-cols-[auto_auto_minmax(0,1fr)_10rem_5.5rem_7.5rem] ${isOpen ? "cursor-pointer bg-[#f3fbf8]" : "cursor-grab active:cursor-grabbing"} ${dragging === s.id ? "scale-[1.01] bg-white opacity-90 shadow-[0_8px_22px_rgba(15,40,60,0.14)] ring-1 ring-[#14a39a]" : ""}`}
                       onClick={() => setOpen(isOpen ? null : s.id)}>
-                      <span draggable onDragStart={(e) => { e.stopPropagation(); dragFrom.current = i; }} onClick={(e) => e.stopPropagation()} title={t("drag")}
-                        className="cursor-grab select-none px-0.5 text-[#cbd5e1] hover:text-[#94a3b8]">⋮⋮</span>
+                      <span className="select-none px-0.5 text-[15px] leading-none tracking-[-0.15em] text-[#cbd5e1] group-hover:text-[#94a3b8]">⋮⋮</span>
                       <span className="flex h-7 w-7 items-center justify-center rounded-lg text-[12.5px] font-extrabold" style={{ background: s.who === "sub" ? "#eef2ff" : "#e9f7f4", color: s.who === "sub" ? "#4338ca" : "#0f766e" }}>{i + 1}</span>
                       <span className="min-w-0 truncate text-[14.5px] font-bold text-[#0b1f3a]">{s.name || <span className="font-medium text-[#94a3b8]">{t("noName")}</span>}</span>
                       <span className="hidden sm:block"><WhoLabel who={s.who} label={tc(`who.${s.who}`)} /></span>
