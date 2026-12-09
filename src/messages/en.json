@@ -4092,7 +4092,8 @@
     "scanGallery": "Pick from gallery",
     "scanShoot": "Take photo",
     "receiptTime": "Time",
-    "scanDupSure": "This receipt was already scanned: {vendor} · {amt} · {date}. If you save it, it will be duplicated."
+    "scanDupSure": "This receipt was already scanned: {vendor} · {amt} · {date}. If you save it, it will be duplicated.",
+    "dupBlocked": "This expense already exists: {vendor} · {amt} · {date}. It can’t be created again (avoids duplicates for taxes)."
   },
   "ledgerCharts": {
     "sub": "{verb} by {unit, select, day {day} week {week} month {month} other {year}} · {range}. Hover a bar to see that {unit, select, day {day} week {week} month {month} other {year}}.",
@@ -13954,7 +13955,25 @@
     "finished": "Done",
     "behindDays": "{n, plural, one {# day behind} other {# days behind}}",
     "onTimeTag": "On time",
-    "whereToday": "Where it should be today"
+    "whereToday": "Where it should be today",
+    "matNewTotal": "new expense",
+    "matKind": "Type",
+    "kind": {
+      "inventory": "From inventory",
+      "initial": "Initial material",
+      "new": "New expense"
+    },
+    "kindHint": {
+      "initial": "Part of the initial material cost · does not add to spent",
+      "new": "Adds to company Expenses and lowers profit"
+    },
+    "scanNoVendor": "Receipt",
+    "dupExists": "This expense already exists: {vendor} · {amount} · {date}. It can’t be added again.",
+    "scanWhich": "Is this receipt part of the initial material or a new expense?",
+    "scanSavedNew": "Receipt saved as a new expense",
+    "scanSavedInitial": "Receipt saved inside the initial material",
+    "initialDetail": "Initial material detailed: {a} of {b} · {c} left to detail",
+    "matCountsHint2": "\"Initial material\" only breaks down the initial cost you already entered. \"New expense\" goes to Expenses and comes out of profit."
   },
   "cshopSend": {
     "title": "Send the design to the customer",
@@ -14099,6 +14118,7 @@
     "newExpense": "It's a new expense",
     "newExpenseHint": "Adds to what's been spent",
     "fromInitial": "Already in the initial material",
-    "fromInitialHint": "Comes out of the initial material, not counted twice"
+    "fromInitialHint": "Comes out of the initial material, not counted twice",
+    "dupExists": "This expense already exists ({vendor} · {amount} · {date}). It can’t be added again."
   }
 }

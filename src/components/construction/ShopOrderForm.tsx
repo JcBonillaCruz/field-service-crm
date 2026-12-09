@@ -11,7 +11,7 @@ import { money } from "@/lib/finance-period";
 import { confirmDelete } from "@/lib/confirm";
 import {
   CabinetOrder, DESIGN_COLOR, DESIGN_STATUS, DesignStatus, FULFILLMENT, Fulfillment, Measure, OrderMaterial, MAT_COLS, ORDER_COLS, SPEC_KEYS, STATIONS, STATION_COLOR,
-  Specs, Station, dueState, lateDays, materialCost, mid, needsApproval, normalizeMaterial, normalizeOrder, orderCode, r2, stationIndex, stationPct,
+  Specs, Station, dueState, lateDays, materialCost, mid, needsApproval, normalizeMaterial, normalizeOrder, orderCode, r2, stationIndex, stationPct, inventoryCost, initialDetailed,
 } from "@/lib/cabinet-shop";
 import CustomerSelect from "@/components/sales/CustomerSelect";
 import SelectMenu from "@/components/ui/SelectMenu";
@@ -21,14 +21,15 @@ import DatePicker from "@/components/ui/DatePicker";
 import AutoTextarea from "@/components/ui/AutoTextarea";
 import { OutlineTag } from "@/components/AppIcons";
 import { Modal, Toast } from "@/components/sales/SalesBits";
-import { ORDER_EXP_COLS, normalizeOrderExp } from "@/lib/order-expenses";
+import { ORDER_EXP_COLS, findDuplicateExpense, normalizeOrderExp } from "@/lib/order-expenses";
+import { scanReceipt } from "@/lib/receipt-scan-client";
 import { SitePhotoStrip } from "@/components/construction/SitePhotos";
 import { StationGlyph } from "@/components/construction/ShopBoard";
 import { Icon, btn, btnPri, card, fld, lbl } from "@/components/construction/TemplatesWorkspace";
 import DesignSendPanel from "@/components/shop/DesignSendPanel";
 import { LinkedJob, newJobHref } from "@/lib/construction-jobs";
 import LinkedVisits, { CAL_ICON } from "@/components/construction/LinkedVisits";
-import OrderExpenses, { type OrderExp } from "@/components/construction/OrderExpenses";
+import OrderExpenses, { ScanReceiptButton, type OrderExp } from "@/components/construction/OrderExpenses";
 
 // =====================================================================
 // Paso C.9 · Orden de gabinetes (nueva / ver y editar) — pantalla completa, todo en la misma página.
@@ -289,11 +290,78 @@ export default function ShopOrderForm({ expenses = [], visits = null, companyId,
     const it = itemId ? items.find((x) => x.id === itemId) : null;
     const { data, error } = await createClient().from("cabinet_order_materials").insert({
       company_id: companyId, order_id: o.id, item_id: it?.id ?? null, name: it?.name ?? t("newMaterial"), unit: it?.unit ?? null,
-      qty: 1, unit_cost: it?.cost_price ?? 0, position: mats.length,
+      qty: 1, unit_cost: it?.cost_price ?? 0, position: mats.length, kind: !it && o.est_cost > 0 ? "initial" : "new",
     }).select(MAT_COLS).single();
     setPickItem("");
     if (error || !data) { setToast(t("e.save")); return; }
     setMats([...mats, normalizeMaterial(data as Record<string, unknown>)]);
+  }
+  // Paso C.10h · Material "gasto nuevo" → su gasto real en Gastos de la compañía; "material inicial" → sin gasto (ya va dentro del costo inicial)
+  async function reloadExp() {
+    const { data } = await createClient().from("expenses").select(ORDER_EXP_COLS).eq("cabinet_order_id", o.id).order("expense_date", { ascending: false }).limit(1000);
+    const rows = ((data ?? []) as Record<string, unknown>[]).map(normalizeOrderExp);
+    setExpRows(rows); setExpTotal(r2(rows.reduce((a, y) => a + y.amount, 0))); setExpVer((n) => n + 1);
+  }
+  async function syncMatExpense(m: OrderMaterial, extra: Record<string, unknown> = {}) {
+    if (m.item_id) return;
+    const sb = createClient();
+    const amount = r2(m.qty * m.unit_cost);
+    if (m.kind === "new" && amount > 0) {
+      const body = { amount, vendor: m.vendor || m.name, notes: m.name, updated_at: new Date().toISOString() };
+      if (m.expense_id) await sb.from("expenses").update(body).eq("id", m.expense_id);
+      else {
+        const { data } = await sb.from("expenses").insert({ ...body, company_id: companyId, expense_date: new Date().toISOString().slice(0, 10), category: "Materials & Supplies",
+          cost_type: "material", cabinet_order_id: o.id, customer_id: o.customer_id, reference: o.code, created_by_name: actor, ...extra }).select("id").single();
+        if (data) {
+          await sb.from("cabinet_order_materials").update({ expense_id: data.id }).eq("id", m.id);
+          setMats((v) => v.map((y) => (y.id === m.id ? { ...y, expense_id: String(data.id) } : y)));
+        }
+      }
+    } else if (m.expense_id) {
+      await sb.from("expenses").delete().eq("id", m.expense_id);
+      await sb.from("cabinet_order_materials").update({ expense_id: null }).eq("id", m.id);
+      setMats((v) => v.map((y) => (y.id === m.id ? { ...y, expense_id: null } : y)));
+    }
+    await reloadExp();
+  }
+  // Escanear un recibo desde Material: primero se pregunta si va dentro del material inicial o es gasto nuevo
+  const [scanning, setScanning] = useState(false);
+  const [pendingScan, setPendingScan] = useState<{ file: File; vendor: string; amount: number; date: string; ref: string; tax: number | null; lines: unknown[] | null; last4: string | null; dup: { date: string; vendor: string | null; amount: number } | null } | null>(null);
+  async function scanMat(file?: File) {
+    if (!file) return;
+    setScanning(true);
+    const res = await scanReceipt(file);
+    setScanning(false);
+    const sc = res.ok ? res.scan : null;
+    const p = { file, vendor: sc?.vendor ?? "", amount: sc?.total ?? 0, date: sc?.date ?? today, ref: sc?.reference ?? "", tax: sc?.tax ?? null, lines: sc?.lines?.length ? sc.lines : null, last4: sc?.last4 ?? null, dup: null as { date: string; vendor: string | null; amount: number } | null };
+    if (!sc || !p.amount) { setToast(te("scanFail")); }
+    if (p.amount > 0) {
+      const d = await findDuplicateExpense(createClient(), companyId, { date: p.date, amount: p.amount, vendor: p.vendor, reference: p.ref });
+      if (d) p.dup = { date: d.expense_date, vendor: d.vendor, amount: Number(d.amount) };
+    }
+    setPendingScan(p);
+  }
+  async function saveScan(kind: "initial" | "new") {
+    const p = pendingScan; if (!p) return;
+    if (kind === "new" && p.dup) return;
+    if (!(p.amount > 0)) { setToast(te("eAmount")); return; }
+    setBusy(true);
+    const sb = createClient();
+    const { data, error } = await sb.from("cabinet_order_materials").insert({
+      company_id: companyId, order_id: o.id, name: p.vendor || t("newMaterial"), vendor: p.vendor || null, qty: 1, unit_cost: p.amount, kind, position: mats.length,
+    }).select(MAT_COLS).single();
+    if (error || !data) { setBusy(false); setToast(t("e.save")); return; }
+    const m = normalizeMaterial(data as Record<string, unknown>);
+    setMats((v) => [...v, m]);
+    if (kind === "new") {
+      let receipt: Record<string, unknown> = {};
+      const path = `${companyId}/expenses/${Date.now()}-${p.file.name.replace(/[^\w.\-]+/g, "_")}`;
+      const up = await sb.storage.from("sales-attachments").upload(path, p.file);
+      if (!up.error) receipt = { receipt_path: path, receipt_name: p.file.name };
+      await syncMatExpense(m, { ...receipt, expense_date: p.date, reference: p.ref || o.code, scanned_at: new Date().toISOString(), tax_amount: p.tax, line_items: p.lines, card_last4: p.last4 });
+    }
+    setBusy(false); setPendingScan(null);
+    setToast(kind === "new" ? t("scanSavedNew") : t("scanSavedInitial"));
   }
   async function patchMat(m: OrderMaterial, x: Partial<OrderMaterial>) {
     setMats((v) => v.map((y) => (y.id === m.id ? { ...y, ...x } : y)));
@@ -302,20 +370,30 @@ export default function ShopOrderForm({ expenses = [], visits = null, companyId,
   }
   // Cambios de nombre / cantidad / costo: se ven al instante y se guardan solos al dejar de escribir
   const timers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  const matsRef = useRef(mats);
+  matsRef.current = mats;
   function editMat(m: OrderMaterial, x: Partial<OrderMaterial>) {
     setMats((v) => v.map((y) => (y.id === m.id ? { ...y, ...x } : y)));
     const k = `${m.id}:${Object.keys(x).join(",")}`;
     clearTimeout(timers.current[k]);
-    timers.current[k] = setTimeout(() => {
+    timers.current[k] = setTimeout(async () => {
       const body = "name" in x ? { ...x, name: String(x.name ?? "").trim() || t("newMaterial") } : x;
-      createClient().from("cabinet_order_materials").update(body).eq("id", m.id).then(({ error }) => { if (error) setToast(t("e.save")); });
-    }, 600);
+      const { error } = await createClient().from("cabinet_order_materials").update(body).eq("id", m.id);
+      if (error) { setToast(t("e.save")); return; }
+      // El gasto ligado se pone al día (monto, nombre, o se crea / se quita al cambiar el tipo)
+      if (!m.item_id) {
+        const cur = matsRef.current.find((y) => y.id === m.id);
+        if (cur) await syncMatExpense({ ...cur, ...body } as OrderMaterial);
+      }
+    }, x.kind ? 0 : 700);
   }
   async function delMat(m: OrderMaterial) {
     if (!(await confirmDelete({ title: t("delMatQ", { name: m.name }) }))) return;
-    const { error } = await createClient().from("cabinet_order_materials").delete().eq("id", m.id);
+    const sb = createClient();
+    const { error } = await sb.from("cabinet_order_materials").delete().eq("id", m.id);
     if (error) { setToast(t("e.save")); return; }
     setMats(mats.filter((x) => x.id !== m.id));
+    if (m.expense_id) { await sb.from("expenses").delete().eq("id", m.expense_id); await reloadExp(); }
   }
   async function useMat(m: OrderMaterial) {
     const left = r2(m.qty - m.used_qty);
@@ -335,7 +413,10 @@ export default function ShopOrderForm({ expenses = [], visits = null, companyId,
   const [expVer, setExpVer] = useState(0);
   const [showHist, setShowHist] = useState(false);
   const [numOpen, setNumOpen] = useState(false);
-  const spent = r2(expTotal + matCost);
+  const invCost = inventoryCost(mats); // material del inventario (lo escrito a mano ya está en Gastos o dentro del inicial)
+  const newMatTotal = r2(mats.filter((x) => !x.item_id && x.kind === "new").reduce((a, x) => a + x.qty * x.unit_cost, 0));
+  const initDetailed = initialDetailed(mats);
+  const spent = r2(expTotal + invCost);
   const profit = r2(o.price - spent);
   const te = useTranslations("oexp");
 
@@ -511,49 +592,73 @@ export default function ShopOrderForm({ expenses = [], visits = null, companyId,
               : <p className="rounded-xl bg-[#f8fafb] px-3 py-2.5 text-[12.5px] text-[#5b6b80]">{t("saveForPhotos")}</p>}</div>
         </div>
 
-        {/* 5 · Material (compacto, debajo de Medidas) */}
+        {/* 5 · Material (compacto, debajo de Medidas). C.10h: cada renglón dice si va dentro del material inicial o es gasto nuevo */}
         <div className={`${card} p-4 sm:p-5`}>
           <SecTitle n="5" title={t("matTitle")} sub={t("matSubShort")}
-            right={saved && mats.length > 0 ? <span className="text-[14px] font-bold text-[#be123c]">{money(matCost)}</span> : undefined} />
+            right={saved && mats.length > 0 ? <span className="text-right"><b className="block text-[14px] text-[#be123c]">{money(newMatTotal + invCost)}</b><span className="text-[11px] text-[#94a3b8]">{t("matNewTotal")}</span></span> : undefined} />
           {!saved ? <p className="mt-3 rounded-xl bg-[#f8fafb] px-3 py-2.5 text-[12.5px] text-[#5b6b80]">{t("saveForMat")}</p> : (
             <>
               {mats.length > 0 && (
-                <div className="mt-3 hidden grid-cols-[minmax(0,1fr)_4rem_7.5rem_5.5rem_2rem] gap-2 px-0.5 sm:grid">
-                  <span className={lbl}>{t("matName")}</span><span className={`${lbl} text-right`}>{t("qtyShort")}</span><span className={lbl}>{t("unitCost")}</span><span className={`${lbl} text-right`}>{t("total")}</span><span />
+                <div className="mt-3 hidden grid-cols-[minmax(0,1fr)_3.5rem_7rem_9.5rem_5.5rem_2rem] gap-2 px-0.5 lg:grid">
+                  <span className={lbl}>{t("matName")}</span><span className={`${lbl} text-right`}>{t("qtyShort")}</span><span className={lbl}>{t("unitCost")}</span><span className={lbl}>{t("matKind")}</span><span className={`${lbl} text-right`}>{t("total")}</span><span />
                 </div>
               )}
               <div className="mt-1.5 flex flex-col gap-2">
                 {mats.map((m) => {
                   const left = r2(m.qty - m.used_qty);
                   return (
-                    <div key={m.id} className="rounded-xl border border-[#eef2f4] p-2 sm:border-0 sm:p-0">
-                      <div className="grid grid-cols-[minmax(0,1fr)_4rem] items-center gap-2 sm:grid-cols-[minmax(0,1fr)_4rem_7.5rem_5.5rem_2rem]">
-                        {m.item_id ? <b className="truncate text-[13.5px] text-[#0b1f3a]">{m.name}</b>
-                          : <input className={`${fld} h-9`} value={m.name} aria-label={t("matName")} onChange={(e) => editMat(m, { name: e.target.value })} />}
-                        <input className={`${fld} h-9 px-2 text-right`} type="number" min={0} step="any" inputMode="decimal" aria-label={t("qty")} value={m.qty || ""} placeholder="0"
+                    <div key={m.id} className="rounded-xl border border-[#eef2f4] p-2 lg:border-0 lg:p-0">
+                      <div className="grid grid-cols-[minmax(0,1fr)_3.5rem] items-center gap-2 lg:grid-cols-[minmax(0,1fr)_3.5rem_7rem_9.5rem_5.5rem_2rem]">
+                        {m.item_id ? <b className="truncate text-[13px] text-[#0b1f3a]">{m.name}</b>
+                          : <input className={`${fld} h-9 text-[13px]`} value={m.name} aria-label={t("matName")} onChange={(e) => editMat(m, { name: e.target.value })} />}
+                        <input className={`${fld} h-9 px-2 text-right text-[13px]`} type="number" min={0} step="any" inputMode="decimal" aria-label={t("qty")} value={m.qty || ""} placeholder="0"
                           onChange={(e) => editMat(m, { qty: Math.max(0, Number(e.target.value) || 0) })} />
-                        <MoneyInput value={m.unit_cost} onChange={(v) => editMat(m, { unit_cost: v })} ariaLabel={t("unitCost")} left className="h-9" />
-                        <span className="text-right text-[13px] font-bold text-[#be123c]">{money(m.qty * m.unit_cost)}</span>
+                        <MoneyInput value={m.unit_cost} onChange={(v) => editMat(m, { unit_cost: v })} ariaLabel={t("unitCost")} left className="h-9 text-[13px]" />
+                        {m.item_id
+                          ? <span className="truncate text-[12px] font-semibold text-[#5b6b80]">{t("kind.inventory")}</span>
+                          : <SelectMenu value={m.kind} onChange={(v) => editMat(m, { kind: v === "initial" ? "initial" : "new" })} ariaLabel={t("matKind")}
+                              options={[{ value: "initial", label: t("kind.initial") }, { value: "new", label: t("kind.new") }]} />}
+                        <span className={`text-right text-[13px] font-bold ${m.kind === "initial" && !m.item_id ? "text-[#94a3b8]" : "text-[#be123c]"}`}>{money(m.qty * m.unit_cost)}</span>
                         <button type="button" aria-label={t("delete")} onClick={() => delMat(m)} className="flex h-8 w-8 items-center justify-center justify-self-end rounded-lg text-slate-400 transition-colors hover:bg-[#fff1f2] hover:text-[#be123c]"><Icon d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /></button>
                       </div>
-                      {m.item_id && (
-                        <div className="mt-1 flex items-center gap-2 text-[11.5px] text-[#5b6b80]">
-                          <span>{m.used_qty >= m.qty && m.qty > 0 ? t("allUsed") : m.used_qty > 0 ? t("usedOf", { n: m.used_qty, m: m.qty }) : t("fromInventory")}</span>
-                          {left > 0 && <button type="button" className="font-bold text-[#0f766e] hover:underline" onClick={() => useMat(m)}>{t("useBtn", { n: left })}</button>}
-                        </div>
-                      )}
+                      <div className="mt-1 flex flex-wrap items-center gap-2 text-[11.5px] text-[#5b6b80]">
+                        {m.vendor && <span>{m.vendor}</span>}
+                        {m.item_id && <span>{m.used_qty >= m.qty && m.qty > 0 ? t("allUsed") : m.used_qty > 0 ? t("usedOf", { n: m.used_qty, m: m.qty }) : t("fromInventory")}</span>}
+                        {m.item_id && left > 0 && <button type="button" className="font-bold text-[#0f766e] hover:underline" onClick={() => useMat(m)}>{t("useBtn", { n: left })}</button>}
+                        {!m.item_id && <span>{m.kind === "initial" ? t("kindHint.initial") : t("kindHint.new")}</span>}
+                      </div>
                     </div>
                   );
                 })}
                 {mats.length === 0 && <p className="text-[12.5px] text-[#94a3b8]">{t("matEmpty")}</p>}
               </div>
+
+              {/* Recibo escaneado esperando: ¿va dentro del material inicial o es gasto nuevo? */}
+              {pendingScan && (
+                <div className="mt-3 rounded-xl border-2 border-[#14a39a] bg-white p-3">
+                  <b className="block text-[13.5px] text-[#0b1f3a]">{pendingScan.vendor || t("scanNoVendor")} · {money(pendingScan.amount)}</b>
+                  <span className="block text-[12px] text-[#5b6b80]">{[pendingScan.date ? tinyDay(pendingScan.date) : "", pendingScan.ref ? `#${pendingScan.ref}` : ""].filter(Boolean).join(" · ")}</span>
+                  {pendingScan.dup && <p className="mt-2 rounded-lg bg-[#fff1f2] px-2.5 py-1.5 text-[12.5px] font-semibold text-[#be123c]">{t("dupExists", { date: tinyDay(pendingScan.dup.date), vendor: pendingScan.dup.vendor || "—", amount: money(pendingScan.dup.amount) })}</p>}
+                  <p className="mt-2 text-[12.5px] font-semibold text-[#0b1f3a]">{t("scanWhich")}</p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <button type="button" className={btn} disabled={busy} onClick={() => saveScan("initial")}>{t("kind.initial")}</button>
+                    <button type="button" className={btnPri} disabled={busy || Boolean(pendingScan.dup)} onClick={() => saveScan("new")}>{t("kind.new")}</button>
+                    <button type="button" className="ml-auto text-[12.5px] font-semibold text-slate-400 hover:text-[#be123c]" onClick={() => setPendingScan(null)}>{t("cancel")}</button>
+                  </div>
+                </div>
+              )}
+
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <button type="button" className={btnPri} onClick={() => addMat(null)}><Icon d="M12 5v14M5 12h14" />{t("addManual")}</button>
+                <ScanReceiptButton label={scanning ? te("reading") : te("scan")} onFile={scanMat} busy={scanning} />
                 {items.length > 0 && <div className="min-w-[12rem] flex-1"><SearchSelect value={pickItem} onChange={(v) => { if (v) addMat(v); }} ariaLabel={t("addFromInv")} placeholder={t("addFromInv")}
                   options={items.map((x) => ({ value: x.id, label: x.name, hint: x.sku ?? undefined, search: `${x.sku ?? ""}` }))} /></div>}
                 {items.length > 0 && warehouses.length > 1 && <div className="w-full sm:w-48"><SelectMenu value={wh} onChange={setWh} ariaLabel={t("warehouse")} options={warehouses.map((w) => ({ value: w.id, label: t("takeFrom", { name: w.name }) }))} /></div>}
               </div>
-              <p className="mt-2 text-[11.5px] text-[#94a3b8]">{t("matCountsHint")}</p>
+              {o.est_cost > 0 && (
+                <p className="mt-2 text-[12px] text-[#5b6b80]">{t("initialDetail", { a: money(initDetailed), b: money(o.est_cost), c: money(Math.max(0, o.est_cost - initDetailed)) })}</p>
+              )}
+              <p className="mt-1 text-[11.5px] text-[#94a3b8]">{t("matCountsHint2")}</p>
             </>
           )}
         </div>
@@ -581,7 +686,7 @@ export default function ShopOrderForm({ expenses = [], visits = null, companyId,
               <span className="mt-1 block text-[11px] text-[#94a3b8]">{te("initialHint")}</span></div>
             <div className="rounded-xl bg-[#f6f9fa] px-3.5 py-3"><span className="block text-[11.5px] font-semibold text-[#5b6b80]">{te("spent")}</span>
               <b className="block text-[18px] text-[#be123c]">{money(spent)}</b>
-              <span className="text-[11px] text-[#94a3b8]">{te("spentSplit", { a: money(expTotal), b: money(matCost) })}</span></div>
+              <span className="text-[11px] text-[#94a3b8]">{te("spentSplit", { a: money(expTotal), b: money(invCost) })}</span></div>
             {canCost && <div className="rounded-xl bg-[#f6f9fa] px-3.5 py-3"><span className="block text-[11.5px] font-semibold text-[#5b6b80]">{t("profit")}</span>
               <b className={`block text-[18px] ${profit >= 0 ? "text-[#059669]" : "text-[#be123c]"}`}>{money(profit)}</b>
               {o.price > 0 && <span className="text-[11px] text-[#94a3b8]">{te("margin", { pct: Math.round((profit / o.price) * 100) })}</span>}</div>}

@@ -4087,7 +4087,8 @@
     "scanGallery": "Elegir de la galería",
     "scanShoot": "Tomar foto",
     "receiptTime": "Hora",
-    "scanDupSure": "Este recibo ya fue escaneado: {vendor} · {amt} · {date}. Si lo guardas, quedará repetido."
+    "scanDupSure": "Este recibo ya fue escaneado: {vendor} · {amt} · {date}. Si lo guardas, quedará repetido.",
+    "dupBlocked": "Este gasto ya existe: {vendor} · {amt} · {date}. No se puede crear otra vez (evita duplicados en los impuestos)."
   },
   "ledgerCharts": {
     "sub": "{verb} por {unit, select, day {día} week {semana} month {mes} other {año}} · {range}. Pasa el mouse sobre una barra para ver {unit, select, day {ese día} week {esa semana} month {ese mes} other {ese año}}.",
@@ -13949,7 +13950,25 @@
     "finished": "Terminada",
     "behindDays": "{n, plural, one {# día atrasada} other {# días atrasada}}",
     "onTimeTag": "A tiempo",
-    "whereToday": "Dónde debería ir hoy"
+    "whereToday": "Dónde debería ir hoy",
+    "matNewTotal": "gasto nuevo",
+    "matKind": "Tipo",
+    "kind": {
+      "inventory": "Del inventario",
+      "initial": "Material inicial",
+      "new": "Gasto nuevo"
+    },
+    "kindHint": {
+      "initial": "Va dentro del costo de material inicial · no suma al gastado",
+      "new": "Suma a Gastos de la compañía y baja la ganancia"
+    },
+    "scanNoVendor": "Recibo",
+    "dupExists": "Este gasto ya existe: {vendor} · {amount} · {date}. No se puede anotar otra vez.",
+    "scanWhich": "¿Este recibo va dentro del material inicial o es un gasto nuevo?",
+    "scanSavedNew": "Recibo guardado como gasto nuevo",
+    "scanSavedInitial": "Recibo guardado dentro del material inicial",
+    "initialDetail": "Detallado del material inicial: {a} de {b} · falta detallar {c}",
+    "matCountsHint2": "\"Material inicial\" es solo el detalle de lo que ya pusiste como costo inicial. \"Gasto nuevo\" va a Gastos y se resta de la ganancia."
   },
   "cshopSend": {
     "title": "Enviar el diseño al cliente",
@@ -14094,6 +14113,7 @@
     "newExpense": "Es un gasto nuevo",
     "newExpenseHint": "Se suma a lo gastado",
     "fromInitial": "Ya estaba en el material inicial",
-    "fromInitialHint": "Se le resta al material inicial, no se cuenta doble"
+    "fromInitialHint": "Se le resta al material inicial, no se cuenta doble",
+    "dupExists": "Este gasto ya existe ({vendor} · {amount} · {date}). No se puede anotar otra vez."
   }
 }

@@ -26,6 +26,7 @@ import { LeadSourceSelect } from "@/components/customers/LeadSourcePicker";
 import type { LeadSource } from "@/lib/lead-sources";
 import { MARKETING_CATEGORY } from "@/lib/marketing-roi";
 import type { ReceiptLine, ReceiptScan } from "@/lib/receipt-parse";
+import { findDuplicateExpense } from "@/lib/order-expenses";
 import { scanReceipt } from "@/lib/receipt-scan-client";
 import ReceiptCamera from "@/components/expenses/ReceiptCamera";
 import SearchSelect from "@/components/ui/SearchSelect";
@@ -747,6 +748,11 @@ function ExpenseModal({ cfg, kind, open, expense, onClose, companyId, actor, onS
   async function save() {
     const a = round2(Number(amount.replace(/[^0-9.]/g, "")));
     if (!a || a <= 0) return setError(t("eAmount"));
+    // Paso C.10h: el mismo recibo no se puede anotar dos veces (problemas con los impuestos)
+    if (!expense && kind === "expense") {
+      const d0 = await findDuplicateExpense(createClient(), companyId, { date, amount: a, vendor: vendor.trim() || null, reference: ref.trim() || null });
+      if (d0) return setError(t("dupBlocked", { amt: fx.money(Number(d0.amount)), date: fx.fmtD(d0.expense_date), vendor: d0.vendor ?? "—" }));
+    }
     setBusy(true); setError("");
     const s = createClient();
     let receipt: { receipt_path?: string; receipt_name?: string } = {};

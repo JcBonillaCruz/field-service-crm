@@ -254,3 +254,19 @@ do $$ declare c record; begin
     perform public.construction_job_types_seed(c.id);
   end loop;
 end $$;
+
+-- ---------- C.10h · Material de la orden: "material inicial" (ya va dentro del costo inicial) o "gasto nuevo" (va a Gastos) ----------
+alter table public.cabinet_order_materials add column if not exists kind text not null default 'new' check (kind in ('initial', 'new'));
+alter table public.cabinet_order_materials add column if not exists expense_id uuid references public.expenses(id) on delete set null;
+alter table public.cabinet_order_materials add column if not exists vendor text;
+do $$
+declare m record; o record; eid uuid;
+begin
+  for m in select * from public.cabinet_order_materials where item_id is null and expense_id is null and kind = 'new' and qty * unit_cost > 0 loop
+    select * into o from public.cabinet_orders where id = m.order_id;
+    insert into public.expenses (company_id, expense_date, category, vendor, amount, cost_type, notes, cabinet_order_id, customer_id, reference, created_by_name)
+    values (m.company_id, current_date, 'Materials & Supplies', coalesce(m.vendor, m.name), round(m.qty * m.unit_cost, 2), 'material', m.name, m.order_id, o.customer_id, o.code, o.created_by_name)
+    returning id into eid;
+    update public.cabinet_order_materials set expense_id = eid where id = m.id;
+  end loop;
+end $$;

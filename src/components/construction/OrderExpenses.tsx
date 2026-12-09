@@ -14,7 +14,7 @@ import MoneyInput from "@/components/ui/MoneyInput";
 import DatePicker from "@/components/ui/DatePicker";
 import ReceiptCamera from "@/components/expenses/ReceiptCamera";
 import { OutlineTag } from "@/components/AppIcons";
-import { ORDER_EXP_COLS, normalizeOrderExp, type OrderExp } from "@/lib/order-expenses";
+import { ORDER_EXP_COLS, findDuplicateExpense, normalizeOrderExp, type OrderExp } from "@/lib/order-expenses";
 export type { OrderExp };
 import { Icon, btn, btnPri, fld, lbl } from "@/components/construction/TemplatesWorkspace";
 
@@ -26,7 +26,7 @@ import { Icon, btn, btnPri, fld, lbl } from "@/components/construction/Templates
 // =====================================================================
 
 const TYPES = ["material", "labor", "other"] as const;
-type Draft = { fromInitial: boolean; id: string | null; date: string; vendor: string; amount: number; type: string; mode: string; notes: string; file: File | null; scanned: boolean; tax: number | null; lines: unknown[] | null; last4: string | null };
+type Draft = { ref: string; fromInitial: boolean; id: string | null; date: string; vendor: string; amount: number; type: string; mode: string; notes: string; file: File | null; scanned: boolean; tax: number | null; lines: unknown[] | null; last4: string | null };
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
 export function ScanReceiptButton({ label, onFile, busy = false }: { label: string; onFile: (f?: File) => void; busy?: boolean }) {
@@ -65,7 +65,7 @@ export default function OrderExpenses({ companyId, target, customerId, reference
   const total = r2(rows.reduce((a, x) => a + x.amount, 0));
   useEffect(() => { onTotal?.(total); }, [total, onTotal]);
   const set = (x: Partial<Draft>) => d && setD({ ...d, ...x });
-  const blank = (): Draft => ({ fromInitial: false, id: null, date: todayStr(), vendor: "", amount: 0, type: "material", mode: "Credit Card", notes: "", file: null, scanned: false, tax: null, lines: null, last4: null });
+  const blank = (): Draft => ({ ref: "", fromInitial: false, id: null, date: todayStr(), vendor: "", amount: 0, type: "material", mode: "Credit Card", notes: "", file: null, scanned: false, tax: null, lines: null, last4: null });
   const scrollEd = () => requestAnimationFrame(() => document.getElementById(`oexp-${target.id}`)?.scrollIntoView({ behavior: "smooth", block: "nearest" }));
 
   async function scan(file?: File) {
@@ -77,7 +77,7 @@ export default function OrderExpenses({ companyId, target, customerId, reference
     if (res.ok) {
       const s = res.scan;
       setD({ ...base, file, scanned: true, vendor: s.vendor ?? "", date: s.date ?? base.date, amount: s.total ?? 0,
-        mode: s.payMode && PAYMENT_MODES.includes(s.payMode) ? s.payMode : base.mode, tax: s.tax, lines: s.lines?.length ? s.lines : null, last4: s.last4 });
+        mode: s.payMode && PAYMENT_MODES.includes(s.payMode) ? s.payMode : base.mode, ref: s.reference ?? "", tax: s.tax, lines: s.lines?.length ? s.lines : null, last4: s.last4 });
       setMsg(s.total ? t("scanOk") : t("scanPartial"));
     } else { setD({ ...base, file }); setMsg(t("scanFail")); }
     scrollEd();
@@ -92,6 +92,11 @@ export default function OrderExpenses({ companyId, target, customerId, reference
     if (!(d.amount > 0)) { setMsg(t("eAmount")); return; }
     setBusy(true);
     const sb = createClient();
+    // Paso C.10h: el mismo recibo no se anota dos veces (mismo No. de recibo, o misma fecha + monto + tienda)
+    if (!d.id) {
+      const dup = await findDuplicateExpense(sb, companyId, { date: d.date, amount: r2(d.amount), vendor: d.vendor.trim() || null, reference: d.ref || null });
+      if (dup) { setBusy(false); setMsg(t("dupExists", { date: tinyDay(dup.expense_date), vendor: dup.vendor || "—", amount: money(Number(dup.amount)) })); return; }
+    }
     // Ya venía dentro del material inicial: primero se le resta a ese gasto
     if (!d.id && d.fromInitial && initialId && onUseInitial) {
       const left = await onUseInitial(d.amount);
@@ -107,7 +112,7 @@ export default function OrderExpenses({ companyId, target, customerId, reference
     }
     const row: Record<string, unknown> = {
       expense_date: d.date, category: CATEGORY_BY_TYPE[d.type] ?? "Other", vendor: d.vendor.trim() || null, amount: r2(d.amount), cost_type: d.type,
-      payment_mode: d.mode || null, notes: d.notes.trim() || null, [target.col]: target.id, customer_id: customerId, reference,
+      payment_mode: d.mode || null, notes: d.notes.trim() || null, [target.col]: target.id, customer_id: customerId, reference: d.ref || reference,
       updated_at: new Date().toISOString(), ...receipt,
       ...(d.scanned ? { scanned_at: new Date().toISOString(), tax_amount: d.tax, line_items: d.lines, card_last4: d.last4 } : {}),
     };

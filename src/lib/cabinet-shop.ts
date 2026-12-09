@@ -111,14 +111,18 @@ export function dueState(o: Pick<CabinetOrder, "station" | "promised_date">, tod
 export const stationPct = (s: Station) => Math.round((stationIndex(s) / (STATIONS.length - 1)) * 100);
 
 // Material de la orden
-export type OrderMaterial = { id: string; item_id: string | null; name: string; unit: string; qty: number; unit_cost: number; used_qty: number; position: number };
-export const MAT_COLS = "id, item_id, name, unit, qty, unit_cost, used_qty, position";
+export type OrderMaterial = { id: string; item_id: string | null; name: string; unit: string; qty: number; unit_cost: number; used_qty: number; position: number; kind: "initial" | "new"; expense_id: string | null; vendor: string };
+export const MAT_COLS = "id, item_id, name, unit, qty, unit_cost, used_qty, position, kind, expense_id, vendor";
 export const normalizeMaterial = (r: Record<string, unknown>): OrderMaterial => ({
   id: str(r.id), item_id: r.item_id ? str(r.item_id) : null, name: str(r.name), unit: str(r.unit),
   qty: Number(r.qty) || 0, unit_cost: Number(r.unit_cost) || 0, used_qty: Number(r.used_qty) || 0, position: Number(r.position) || 0,
+  kind: r.kind === "initial" ? "initial" : "new", expense_id: r.expense_id ? str(r.expense_id) : null, vendor: str(r.vendor),
 });
 export const r2 = (n: number) => Math.round(n * 100) / 100;
 export const materialCost = (m: OrderMaterial[]) => r2(m.reduce((a, x) => a + x.qty * x.unit_cost, 0));
+// Paso C.10h: lo que suma aparte de Gastos = solo el material del inventario (lo escrito a mano "nuevo" ya tiene su gasto; "inicial" va dentro del costo inicial)
+export const inventoryCost = (m: OrderMaterial[]) => r2(m.filter((x) => x.item_id).reduce((a, x) => a + x.qty * x.unit_cost, 0));
+export const initialDetailed = (m: OrderMaterial[]) => r2(m.filter((x) => !x.item_id && x.kind === "initial").reduce((a, x) => a + x.qty * x.unit_cost, 0));
 
 // Paso C.9b · Enlace público del diseño (/design/<token>)
 export const designUrl = (token: string) => `${typeof window !== "undefined" ? window.location.origin : ""}/design/${token}`;
