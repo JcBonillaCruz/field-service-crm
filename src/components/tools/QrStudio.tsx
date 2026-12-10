@@ -311,12 +311,46 @@ export default function QrStudio({ companyId, company, logoUrl, phone, website, 
       const s = outSvg();
       const holder = document.createElement("div"); holder.style.cssText = "position:fixed;left:-99999px;top:0"; holder.innerHTML = s; document.body.appendChild(holder);
       const el = holder.querySelector("svg") as SVGSVGElement;
+      // Paso QR.7: el PDF no entiende sombras (filtros) y perdía la transparencia del logo (salía NEGRO).
+      // 1) Se quitan los filtros para que la tarjeta blanca SÍ se dibuje. 2) El logo se "aplana" sobre blanco
+      // (o sobre el fondo del código si se escogió "Transparente") antes de meterlo al PDF.
+      el.querySelectorAll("[filter]").forEach((n) => {
+        // la sombra se cambia por un borde gris muy suave (si no, la tarjeta blanca no se ve sobre el fondo blanco)
+        if (n.tagName.toLowerCase() === "rect" && !n.getAttribute("stroke") && n.getAttribute("fill") !== "none") { n.setAttribute("stroke", "#dfe4ea"); n.setAttribute("stroke-width", String(Math.max(1, Number(el.getAttribute("width")) / 900))); }
+        n.removeAttribute("filter");
+      });
+      el.querySelectorAll("filter").forEach((n) => n.remove());
+      const flatBg = o.logoFill === "none" ? (o.transparent ? "#ffffff" : o.bg) : "#ffffff";
+      for (const im of Array.from(el.querySelectorAll("image"))) {
+        const href = im.getAttribute("href") || im.getAttribute("xlink:href") || "";
+        if (!href || href.startsWith("data:image/svg+xml")) continue; // los logos SVG se quedan en vector
+        const flat = await new Promise<string | null>((res) => {
+          const img = new Image();
+          img.onload = () => {
+            const nw = img.naturalWidth || 600, nh = img.naturalHeight || 600, k = 1400 / Math.max(nw, nh);
+            const w = Math.max(1, Math.round(nw * k)), h = Math.max(1, Math.round(nh * k));
+            const c = document.createElement("canvas"); c.width = w; c.height = h;
+            const x = c.getContext("2d")!; x.fillStyle = flatBg; x.fillRect(0, 0, w, h); x.drawImage(img, 0, 0, w, h);
+            res(c.toDataURL("image/jpeg", 0.95));
+          };
+          img.onerror = () => res(null);
+          img.src = href;
+        });
+        if (flat) { im.setAttribute("href", flat); im.removeAttribute("xlink:href"); }
+      }
       const W = Number(el.getAttribute("width")), H = Number(el.getAttribute("height"));
       const r = { w: W, h: H };
       const [{ jsPDF }, { svg2pdf }, { PDFDocument, StandardFonts, rgb }] = await Promise.all([import("jspdf"), import("svg2pdf.js"), import("pdf-lib")]);
       const doc = new jsPDF({ unit: "pt", format: [W, H], orientation: W > H ? "landscape" : "portrait", compress: true });
       try { await svg2pdf(el, doc, { x: 0, y: 0, width: W, height: H }); } finally { holder.remove(); }
       const pdf = await PDFDocument.load(doc.output("arraybuffer"));
+      // Que el visor (teléfono, Acrobat) abra mostrando la hoja COMPLETA dentro de la pantalla
+      try {
+        const { PDFName, PDFArray } = await import("pdf-lib");
+        const fit = PDFArray.withContext(pdf.context); fit.push(pdf.getPage(0).ref); fit.push(PDFName.of("Fit"));
+        pdf.catalog.set(PDFName.of("OpenAction"), fit);
+        pdf.catalog.set(PDFName.of("PageLayout"), PDFName.of("SinglePage"));
+      } catch { /* nada */ }
       // Hoja 2: colores para la imprenta (HEX · RGB · CMYK)
       const font = await pdf.embedFont(StandardFonts.Helvetica), bold = await pdf.embedFont(StandardFonts.HelveticaBold);
       const pg = pdf.addPage([612, 792]); let y = 740;
