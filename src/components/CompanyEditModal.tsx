@@ -83,7 +83,7 @@ export default function CompanyEditModal({ companyId, open, onClose }: { company
 
   const L = ({ children, opt }: { children: React.ReactNode; opt?: boolean }) => <label className="mb-1.5 block text-sm font-medium text-slate-700">{children}{opt && <span className="font-normal text-slate-400"> {t("optional")}</span>}</label>;
   return (
-    <Modal open={open} onClose={onClose} title={t("editTitle")} width="max-w-2xl"
+    <Modal open={open} onClose={onClose} title={t("editTitle")} width="max-w-4xl"
       footer={<><button type="button" onClick={save} disabled={busy} className={btnPrimary}>{busy ? tc("saving") : tc("save")}</button><button type="button" onClick={onClose} className={btnGhost}>{tc("cancel")}</button>{msg && <p className="text-sm text-red-600">{msg}</p>}</>}>
       <div className="space-y-5">
         <div className="flex flex-wrap items-center gap-4 rounded-xl border border-slate-200 p-4">

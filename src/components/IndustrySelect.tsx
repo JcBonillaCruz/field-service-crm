@@ -7,6 +7,7 @@ import { useIndustry } from "@/i18n/useIndustry";
 import { INDUSTRY_ART } from "@/components/IndustryArt";
 
 // Paso C.0c: tipo de negocio en dos pasos — primero el tipo (6 tarjetas), luego la rama (círculos con check).
+// 10 dic: tarjetas compactas (íconos chicos, nombre en una línea) y ramas con más aire y letra un poco más chica.
 // Solo los negocios que BrightPro atiende. Se guarda la rama en inglés ("Roofing", "Residential cleaning"…).
 
 export default function IndustrySelect({ value, onChange, id }: { value: string; onChange: (v: string) => void; id?: string }) {
@@ -25,15 +26,15 @@ export default function IndustrySelect({ value, onChange, id }: { value: string;
 
   return (
     <div id={id} className="space-y-3">
-      <div role="radiogroup" aria-label={t("typeQ")} className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+      <div role="radiogroup" aria-label={t("typeQ")} className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {INDUSTRY_GROUPS.map((g) => {
           const on = type === g.key;
           const Art = INDUSTRY_ART[g.key];
           return (
             <button key={g.key} type="button" role="radio" aria-checked={on} onClick={() => pickType(g.key)}
-              className={`group flex min-w-0 flex-col items-center gap-1.5 rounded-2xl border bg-white px-2 py-3 text-center text-[14px] font-semibold transition-[transform,border-color,background-color] duration-100 hover:-translate-y-0.5 sm:py-3.5 sm:text-[15px] ${on ? "border-[#0f766e] text-[#0b1f3a] ring-2 ring-[#14a39a]/20" : "border-slate-200 text-slate-700 hover:border-[#14a39a] hover:bg-[#e9f7f4]"}`}>
-              <Art size={56} className="h-12 w-12 sm:h-14 sm:w-14" />
-              <span className="min-w-0 leading-tight">{t(`g.${g.key}`)}</span>
+              className={`group flex min-w-0 flex-col items-center gap-1 rounded-xl border bg-white px-1.5 py-2 text-center text-[13px] font-semibold transition-[transform,border-color,background-color] duration-100 hover:-translate-y-0.5 sm:py-2.5 sm:text-[13.5px] ${on ? "border-[#0f766e] text-[#0b1f3a] ring-2 ring-[#14a39a]/20" : "border-slate-200 text-slate-700 hover:border-[#14a39a] hover:bg-[#e9f7f4]"}`}>
+              <Art size={36} className="h-8 w-8 sm:h-9 sm:w-9" />
+              <span className="w-full min-w-0 truncate leading-tight sm:whitespace-nowrap" title={t(`g.${g.key}`)}>{t(`g.${g.key}`)}</span>
             </button>
           );
         })}
@@ -41,13 +42,13 @@ export default function IndustrySelect({ value, onChange, id }: { value: string;
 
       {group && group.items.length > 1 && (
         <div className="animate-[bp-fade_0.25s_ease-out]">
-          <p className="mb-2.5 text-[14.5px] font-semibold text-slate-700">{t("branchQ")}</p>
-          <div role="radiogroup" aria-label={t("branchQ")} className="flex flex-wrap gap-x-5 gap-y-3">
+          <p className="mb-2 text-[13.5px] font-semibold text-slate-700">{t("branchQ")}</p>
+          <div role="radiogroup" aria-label={t("branchQ")} className="flex flex-wrap gap-x-7 gap-y-2.5">
             {group.items.map((it) => {
               const on = value === it;
               return (
-                <button key={it} type="button" role="radio" aria-checked={on} onClick={() => onChange(it)} className="group flex items-center gap-2 text-[15px] text-slate-700">
-                  <span className={`flex h-5 w-5 flex-none items-center justify-center rounded-full border-2 transition-colors ${on ? "border-[#0f766e] bg-[#0f766e]" : "border-slate-300 bg-white group-hover:border-[#14a39a]"}`}>
+                <button key={it} type="button" role="radio" aria-checked={on} onClick={() => onChange(it)} className="group flex items-center gap-2 text-[13.5px] text-slate-700">
+                  <span className={`flex h-[18px] w-[18px] flex-none items-center justify-center rounded-full border-2 transition-colors ${on ? "border-[#0f766e] bg-[#0f766e]" : "border-slate-300 bg-white group-hover:border-[#14a39a]"}`}>
                     {on && <svg viewBox="0 0 20 20" className="h-3 w-3 text-white" fill="currentColor" aria-hidden="true"><path d="M16.7 5.3a1 1 0 0 1 0 1.4l-8 8a1 1 0 0 1-1.4 0l-4-4a1 1 0 1 1 1.4-1.4L8 12.6l7.3-7.3a1 1 0 0 1 1.4 0z" /></svg>}
                   </span>
                   <span className={on ? "font-semibold text-[#0b1f3a]" : ""}>{tr(it)}</span>
