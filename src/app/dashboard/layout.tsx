@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import AppShell from "@/components/AppShell";
 import { getSession } from "@/lib/session";
+import { cached } from "@/lib/data-cache";
 import LocationPinger from "@/components/jobs/tech/LocationPinger";
 import LanguageSync from "@/components/LanguageSync";
 import { StatusColorsProvider } from "@/components/StatusColors";
@@ -29,28 +30,37 @@ import NoticeBar, { type Notice } from "@/components/billing/NoticeBar";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const { supabase, user, companies, current, language } = await getSession();
-  // Paso 6.4: colores por estado de la compañía. Si la columna aún no existe (falta el SQL), se usan los de fábrica.
-  let stored: StoredPalette = null;
-  if (current) {
-    const { data, error } = await supabase.from("job_settings").select("status_colors").eq("company_id", current.id).maybeSingle();
-    if (!error) stored = ((data as { status_colors?: StoredPalette } | null)?.status_colors ?? null);
-  }
-  // Paso 6.25: acceso de cada empresa (prueba / plan / bloqueo a medianoche) y modo mantenimiento
+  // Velocidad (10 dic): TODO lo que el panel necesita sale en UNA sola tanda en paralelo.
+  // Antes eran 5 tandas una detrás de otra (colores → planes → cobro automático → avisos → tour) y cada tanda esperaba a la anterior.
   const ids = companies.map((c) => c.id);
-  const [{ data: bills }, settings, isAdmin] = await Promise.all([
+  const canPay = Boolean(current && (current.role === "owner" || current.role === "manager"));
+  const card = stripeReady();
+  const mayTour = Boolean(current && (current.role === "owner" || current.role === "manager") && Date.now() - new Date(current.createdAt).getTime() < 14 * 864e5);
+  const nowIso = new Date().toISOString();
+  const [colors, { data: bills }, settings, isAdmin, autoRaw, ns, ds, prof] = await Promise.all([
+    // Paso 6.4: colores por estado de la compañía. Si la columna aún no existe (falta el SQL), se usan los de fábrica.
+    current ? supabase.from("job_settings").select("status_colors").eq("company_id", current.id).maybeSingle() : Promise.resolve({ data: null, error: null }),
+    // Paso 6.25: acceso de cada empresa (prueba / plan / bloqueo a medianoche) y modo mantenimiento
     ids.length ? supabase.from("company_billing").select("company_id, plan, access_until, suspended, suspended_reason, founder, notes").in("company_id", ids) : Promise.resolve({ data: [] as Billing[] }),
-    platformSettings(),
-    isPlatformAdmin(user.email),
+    // Ajustes de la plataforma y "¿es superusuario?": casi nunca cambian → caché corta del servidor
+    cached(["platform-settings"], ["platform"], 60, () => platformSettings()),
+    cached(["platform-admin", (user.email || "").toLowerCase()], ["platform"], 300, () => isPlatformAdmin(user.email)),
+    // Paso 10.4: estado del cobro automático (se usa solo si aplica, ver abajo)
+    current && card && canPay ? autoPayFor(supabase, current.id) : Promise.resolve(null),
+    // Paso 6.26: avisos de BrightPro para esta empresa (o para todas) que el usuario no ha cerrado
+    current ? supabase.from("platform_notices").select("id, title, body, tone, company_id, kind, placement, countdown, cta_label, cta_url, video_url, expires_at, bg_color, text_color, accent_color, icon, image_url, repeat_daily")
+      .or(`expires_at.is.null,expires_at.gt.${nowIso}`).order("created_at", { ascending: false }).limit(10) : Promise.resolve({ data: [] }),
+    current ? supabase.from("platform_notice_dismissals").select("notice_id, created_at").eq("user_id", user.id) : Promise.resolve({ data: [] }),
+    // Paso 10k: el tour sale solo una vez por persona (se guarda en su perfil)
+    mayTour ? supabase.from("profiles").select("tour_done_at").eq("id", user.id).maybeSingle() : Promise.resolve({ data: null, error: null }),
   ]);
+  const stored: StoredPalette = colors && !colors.error ? ((colors.data as { status_colors?: StoredPalette } | null)?.status_colors ?? null) : null;
   const billOf = (id: string) => ((bills ?? []) as Billing[]).find((b) => b.company_id === id) ?? null;
   // El superusuario sin empresa propia va directo a su panel (no al asistente de "crea tu empresa")
   if (isAdmin && companies.length === 0) redirect("/admin");
   if (settings.maintenance && !isAdmin) return <Maintenance message={settings.maintenance_msg} />;
   const access = current ? accessOf(billOf(current.id)) : null;
-  // Paso 10.4: pago con tarjeta (cobro automático) si el servidor tiene Stripe; estado del cobro de esta empresa
-  const card = stripeReady();
-  const canPay = Boolean(current && (current.role === "owner" || current.role === "manager"));
-  const auto = current && card && canPay && access?.state !== "courtesy" ? await autoPayFor(supabase, current.id) : null;
+  const auto = access?.state !== "courtesy" ? autoRaw : null;
   // Paso 10.4b: con la cuenta bloqueada, el dueño o gerente sí puede entrar a Facturación (cambiar la tarjeta, pagar)
   const inBilling = (headers().get("x-bp-path") || "").startsWith("/dashboard/billing");
   if (current && access && blocked(access) && !isAdmin && !(inBilling && canPay)) {
@@ -59,30 +69,19 @@ export default async function DashboardLayout({ children }: { children: React.Re
     const picker = db ? await pickerFor(db, current.id).catch(() => null) : null;
     return <PlanLock access={access} settings={settings} companyName={current.name} isOwner={canPay} others={others} card={card} auto={auto} picker={picker} />;
   }
-  // Paso 6.26: avisos de BrightPro para esta empresa (o para todas) que el usuario no ha cerrado
   let notices: Notice[] = [];
   if (current) {
-    const [{ data: ns }, { data: ds }] = await Promise.all([
-      supabase.from("platform_notices").select("id, title, body, tone, company_id, kind, placement, countdown, cta_label, cta_url, video_url, expires_at, bg_color, text_color, accent_color, icon, image_url, repeat_daily")
-        .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`).order("created_at", { ascending: false }).limit(10),
-      supabase.from("platform_notice_dismissals").select("notice_id, created_at").eq("user_id", user.id),
-    ]);
     // Paso 10.4b: un anuncio "diario" que se cerró ayer vuelve a salir hoy (día de Dallas)
     const day = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: "America/Chicago" });
-    const today = day(new Date().toISOString());
-    const closed = new Map(((ds ?? []) as { notice_id: string; created_at: string }[]).map((d) => [d.notice_id, d.created_at]));
-    notices = ((ns ?? []) as (Notice & { company_id: string | null; repeat_daily?: boolean | null })[])
+    const today = day(nowIso);
+    const closed = new Map(((ds.data ?? []) as { notice_id: string; created_at: string }[]).map((d) => [d.notice_id, d.created_at]));
+    notices = ((ns.data ?? []) as (Notice & { company_id: string | null; repeat_daily?: boolean | null })[])
       .filter((n) => { const c = closed.get(n.id); return !c || (n.repeat_daily && day(c) !== today); })
       .filter((n) => n.company_id === null || n.company_id === current.id).slice(0, 5);
   }
   const pay = { prices: settings.prices, phone: settings.pay_phone, methods: settings.pay_methods, card, auto };
 
-  // Paso 10k: el tour sale solo una vez por persona (se guarda en su perfil): dueño o gerente de una empresa con menos de 14 días
-  let tourAuto = Boolean(current && (current.role === "owner" || current.role === "manager") && Date.now() - new Date(current.createdAt).getTime() < 14 * 864e5);
-  if (tourAuto) {
-    const { data: prof, error: profErr } = await supabase.from("profiles").select("tour_done_at").eq("id", user.id).maybeSingle();
-    tourAuto = !profErr && !prof?.tour_done_at;
-  }
+  const tourAuto = mayTour && !prof.error && !(prof.data as { tour_done_at?: string | null } | null)?.tour_done_at;
 
   return (
     <AppShell user={user} companies={companies} currentId={current?.id ?? null} access={access} pay={pay} isAdmin={isAdmin}>

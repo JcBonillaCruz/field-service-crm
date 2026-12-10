@@ -64,7 +64,8 @@ export default function LeadAlert({ companyId }: { companyId: string }) {
     let tm: ReturnType<typeof setTimeout>;
     const again = () => { clearTimeout(tm); tm = setTimeout(load, 400); };
     const ch = sb.channel(`leads-${companyId}`).on("postgres_changes", { event: "*", schema: "public", table: "leads", filter: `company_id=eq.${companyId}` }, again).subscribe();
-    const iv = setInterval(load, 60000); // también revisa si ya pasaron las 2 horas
+    // también revisa si ya pasaron las 2 horas (solo con la pestaña a la vista; los leads nuevos llegan al instante por tiempo real)
+    const iv = setInterval(() => { if (document.visibilityState === "visible") load(); }, 120000);
     const onShow = () => { if (document.visibilityState === "visible") again(); };
     document.addEventListener("visibilitychange", onShow);
     return () => { clearTimeout(tm); clearInterval(iv); sb.removeChannel(ch); document.removeEventListener("visibilitychange", onShow); };

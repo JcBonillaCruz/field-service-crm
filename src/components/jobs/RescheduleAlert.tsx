@@ -83,7 +83,7 @@ export default function RescheduleAlert({ companyId }: { companyId: string }) {
         const n = p.new as { customer_reply?: string | null }, o = p.old as { customer_reply?: string | null };
         if (n.customer_reply === "reschedule" && o.customer_reply !== "reschedule") again(); else { clearTimeout(tm); tm = setTimeout(load, 500); }
       }).subscribe();
-    const iv = setInterval(load, 90000);
+    const iv = setInterval(() => { if (document.visibilityState === "visible") load(); }, 180000); // respaldo; lo normal llega por tiempo real
     return () => { clearTimeout(tm); clearInterval(iv); sb.removeChannel(ch); };
   }, [companyId, load]);
 

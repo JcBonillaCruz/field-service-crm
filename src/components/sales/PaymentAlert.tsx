@@ -79,7 +79,8 @@ export default function PaymentAlert({ companyId }: { companyId: string }) {
     const ch = sb.channel(`pay-${companyId}`).on("postgres_changes", { event: "INSERT", schema: "public", table: "sales_activity", filter: `company_id=eq.${companyId}` }, again)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "alert_seen" }, again) // lo cerró en otro aparato → se quita aquí
       .subscribe();
-    const iv = setInterval(load, 20000);
+    // Velocidad (10 dic): el aviso llega al instante por tiempo real; la revisión de respaldo es cada 3 min y solo con la pestaña a la vista
+    const iv = setInterval(() => { if (document.visibilityState === "visible") load(); }, 180000);
     const onShow = () => { if (document.visibilityState === "visible") again(); };
     document.addEventListener("visibilitychange", onShow);
     return () => { clearTimeout(tm); clearInterval(iv); sb.removeChannel(ch); document.removeEventListener("visibilitychange", onShow); };

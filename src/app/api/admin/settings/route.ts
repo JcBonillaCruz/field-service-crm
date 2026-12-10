@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireAdminApi } from "@/lib/admin-guard";
+import { revalidateTag } from "next/cache";
 
 export const dynamic = "force-dynamic";
 
@@ -28,6 +29,7 @@ export async function POST(req: NextRequest) {
   if (error && /included_users|extra_|founder_/i.test(error.message)) ({ error } = await g.db.from("platform_settings").update({ ...row, ...scan }).eq("id", 1));
   if (error && /scan_/i.test(error.message)) ({ error } = await g.db.from("platform_settings").update(row).eq("id", 1));
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  revalidateTag("platform"); // el panel de cada cliente ve el cambio al instante (mantenimiento, precios)
   return NextResponse.json({ ok: true });
 }
 
