@@ -3,6 +3,7 @@ import { getSession } from "@/lib/session";
 import { canManageJobs } from "@/lib/jobs";
 import JobsNeedSql from "@/components/jobs/JobsNeedSql";
 import CancelledJobs, { CancelledJob } from "@/components/jobs/CancelledJobs";
+import { OpsTabs } from "@/components/ui/MergedTabs";
 
 export const dynamic = "force-dynamic";
 
@@ -15,5 +16,5 @@ export default async function CancelledJobsPage() {
     .select("id, number, customer_name, customer_phone, title, site_address, type_name, type_color, estimated_total, cancelled_at, cancelled_by_name, cancel_reason, created_at, source")
     .eq("company_id", current.id).not("cancelled_at", "is", null).order("cancelled_at", { ascending: false }).limit(500);
   if (error) return <JobsNeedSql />;
-  return <CancelledJobs jobs={(data ?? []) as CancelledJob[]} />;
+  return <><OpsTabs active="cancel" /><CancelledJobs jobs={(data ?? []) as CancelledJob[]} /></>;
 }

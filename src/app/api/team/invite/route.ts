@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getSession } from "@/lib/session";
+import { seatCheck, seatMessage } from "@/lib/seats";
 import { canManageTeam, inviteLink, teamError, ROLE_INFO } from "@/lib/team";
 
 export const runtime = "nodejs";
@@ -31,6 +32,9 @@ export async function POST(request: NextRequest) {
     if (!b.full_name?.trim()) return NextResponse.json({ error: "Enter the person's name." }, { status: 400 });
     if (!["manager", "office", "technician"].includes(b.role ?? "")) return NextResponse.json({ error: "Choose a role." }, { status: 400 });
     if (b.role === "manager" && current.role !== "owner") return NextResponse.json({ error: "Only the owner can invite managers." }, { status: 403 });
+    // Paso 10.4b: límite de usuarios del plan
+    const seats = await seatCheck(current.id);
+    if (!seats.ok) return NextResponse.json({ error: seatMessage(seats.limit, seats.price ?? 5), seats: true }, { status: 402 });
     // ¿Ya es miembro?
     const { data: members } = await supabase.rpc("team_members", { p_company: current.id });
     if (((members ?? []) as { email: string }[]).some((m) => m.email?.toLowerCase() === email)) {

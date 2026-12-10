@@ -4,6 +4,9 @@ import "./globals.css";
 import SplashScreen from "@/components/SplashScreen";
 import ConfirmHost from "@/components/ConfirmHost";
 import InstallPrompt from "@/components/InstallPrompt";
+import DropdownRoom from "@/components/DropdownRoom";
+import NavProgress from "@/components/NavProgress";
+import { Suspense } from "react";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale } from "next-intl/server";
 
@@ -40,10 +43,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang={locale}>
       <body className={`${jakarta.className} bg-white text-slate-900 antialiased`}>
         <NextIntlClientProvider>
+          <Suspense fallback={null}><NavProgress /></Suspense>
           <SplashScreen />
           <ConfirmHost />
           <InstallPrompt />
           {children}
+          <DropdownRoom />
         </NextIntlClientProvider>
       </body>
     </html>

@@ -1,84 +1,65 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import {
-  Combobox,
-  ComboboxButton,
-  ComboboxInput,
-  ComboboxOption,
-  ComboboxOptions,
-} from "@headlessui/react";
+import { useState } from "react";
 import { INDUSTRY_GROUPS } from "@/lib/types";
 import { useTranslations } from "next-intl";
 import { useIndustry } from "@/i18n/useIndustry";
+import { INDUSTRY_ART } from "@/components/IndustryArt";
 
-export default function IndustrySelect({
-  value,
-  onChange,
-  id,
-}: {
-  value: string;
-  onChange: (v: string) => void;
-  id?: string;
-}) {
+// Paso C.0c: tipo de negocio en dos pasos — primero el tipo (6 tarjetas), luego la rama (círculos con check).
+// Solo los negocios que BrightPro atiende. Se guarda la rama en inglés ("Roofing", "Residential cleaning"…).
+
+export default function IndustrySelect({ value, onChange, id }: { value: string; onChange: (v: string) => void; id?: string }) {
   const t = useTranslations("industry");
   const tr = useIndustry();
-  const [query, setQuery] = useState("");
+  const found = INDUSTRY_GROUPS.find((g) => g.items.includes(value));
+  const [type, setType] = useState<string | null>(found?.key ?? null);
+  const group = INDUSTRY_GROUPS.find((g) => g.key === type);
 
-  const groups = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return INDUSTRY_GROUPS;
-    return INDUSTRY_GROUPS.map((g) => ({
-      group: g.group,
-      items: g.items.filter((i) => i.toLowerCase().includes(q) || tr(i).toLowerCase().includes(q)),
-    })).filter((g) => g.items.length > 0);
-  }, [query, tr]);
+  const pickType = (k: string) => {
+    setType(k);
+    const g = INDUSTRY_GROUPS.find((x) => x.key === k)!;
+    if (g.items.length === 1) onChange(g.items[0]);
+    else if (!g.items.includes(value)) onChange("");
+  };
 
   return (
-    <Combobox value={value} onChange={(v: string | null) => { onChange(v ?? ""); setQuery(""); }} onClose={() => setQuery("")}>
-      <div className="relative">
-        <ComboboxInput
-          id={id}
-          autoComplete="off"
-          placeholder={t("ph")}
-          displayValue={(v: string) => tr(v)}
-          onChange={(e) => setQuery(e.target.value)}
-          className="w-full rounded-lg border border-slate-200 bg-slate-50 py-3 pl-4 pr-10 text-[15px] placeholder:text-slate-400 focus:bg-white focus:border-[#0f766e] focus:outline-none focus:ring-4 focus:ring-[#14a39a]/15"
-        />
-        <ComboboxButton className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 hover:text-slate-600" aria-label={t("all")}>
-          <svg viewBox="0 0 20 20" className="h-5 w-5" fill="currentColor" aria-hidden="true">
-            <path d="M5.3 7.3a1 1 0 0 1 1.4 0L10 10.6l3.3-3.3a1 1 0 1 1 1.4 1.4l-4 4a1 1 0 0 1-1.4 0l-4-4a1 1 0 0 1 0-1.4z" />
-          </svg>
-        </ComboboxButton>
+    <div id={id} className="space-y-3">
+      <div role="radiogroup" aria-label={t("typeQ")} className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+        {INDUSTRY_GROUPS.map((g) => {
+          const on = type === g.key;
+          const Art = INDUSTRY_ART[g.key];
+          return (
+            <button key={g.key} type="button" role="radio" aria-checked={on} onClick={() => pickType(g.key)}
+              className={`group flex min-w-0 flex-col items-center gap-1.5 rounded-2xl border bg-white px-2 py-3 text-center text-[14px] font-semibold transition-[transform,border-color,background-color] duration-100 hover:-translate-y-0.5 sm:py-3.5 sm:text-[15px] ${on ? "border-[#0f766e] text-[#0b1f3a] ring-2 ring-[#14a39a]/20" : "border-slate-200 text-slate-700 hover:border-[#14a39a] hover:bg-[#e9f7f4]"}`}>
+              <Art size={56} className="h-12 w-12 sm:h-14 sm:w-14" />
+              <span className="min-w-0 leading-tight">{t(`g.${g.key}`)}</span>
+            </button>
+          );
+        })}
       </div>
 
-      <ComboboxOptions
-        anchor="bottom start"
-        className="z-[100] mt-1 max-h-72 w-[var(--input-width)] overflow-y-auto rounded-xl border border-slate-200 bg-white py-1 shadow-[0_12px_40px_rgba(15,40,60,0.14)] empty:invisible"
-      >
-        {groups.length === 0 && (
-          <div className="px-4 py-3 text-sm text-slate-500">
-            {t.rich("none", { b: (c) => <span className="font-medium text-slate-700">{c}</span> })}
+      {group && group.items.length > 1 && (
+        <div className="animate-[bp-fade_0.25s_ease-out]">
+          <p className="mb-2.5 text-[14.5px] font-semibold text-slate-700">{t("branchQ")}</p>
+          <div role="radiogroup" aria-label={t("branchQ")} className="flex flex-wrap gap-x-5 gap-y-3">
+            {group.items.map((it) => {
+              const on = value === it;
+              return (
+                <button key={it} type="button" role="radio" aria-checked={on} onClick={() => onChange(it)} className="group flex items-center gap-2 text-[15px] text-slate-700">
+                  <span className={`flex h-5 w-5 flex-none items-center justify-center rounded-full border-2 transition-colors ${on ? "border-[#0f766e] bg-[#0f766e]" : "border-slate-300 bg-white group-hover:border-[#14a39a]"}`}>
+                    {on && <svg viewBox="0 0 20 20" className="h-3 w-3 text-white" fill="currentColor" aria-hidden="true"><path d="M16.7 5.3a1 1 0 0 1 0 1.4l-8 8a1 1 0 0 1-1.4 0l-4-4a1 1 0 1 1 1.4-1.4L8 12.6l7.3-7.3a1 1 0 0 1 1.4 0z" /></svg>}
+                  </span>
+                  <span className={on ? "font-semibold text-[#0b1f3a]" : ""}>{tr(it)}</span>
+                </button>
+              );
+            })}
           </div>
-        )}
-        {groups.map((g) => (
-          <div key={g.group}>
-            <div className="px-4 pb-1 pt-3 text-xs font-medium text-slate-400">{tr(g.group)}</div>
-            {g.items.map((item) => (
-              <ComboboxOption
-                key={item}
-                value={item}
-                className="group flex cursor-pointer items-center justify-between px-4 py-2 text-[15px] text-slate-700 data-[focus]:bg-[#f0faf7] data-[focus]:text-[#0b1f3a]"
-              >
-                <span>{tr(item)}</span>
-                <svg viewBox="0 0 20 20" className="invisible h-4 w-4 text-[#0f766e] group-data-[selected]:visible" fill="currentColor" aria-hidden="true">
-                  <path d="M16.7 5.3a1 1 0 0 1 0 1.4l-8 8a1 1 0 0 1-1.4 0l-4-4a1 1 0 1 1 1.4-1.4L8 12.6l7.3-7.3a1 1 0 0 1 1.4 0z" />
-                </svg>
-              </ComboboxOption>
-            ))}
-          </div>
-        ))}
-      </ComboboxOptions>
-    </Combobox>
+        </div>
+      )}
+
+      {/* Empresas viejas con un tipo que ya no está en la lista: se ve cuál tienen hasta que escojan otro */}
+      {value && !found && !group && <p className="text-[12.5px] text-slate-500">{t("current", { name: tr(value) })}</p>}
+    </div>
   );
 }

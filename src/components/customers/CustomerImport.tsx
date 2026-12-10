@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { downloadCsv, parseCsv } from "@/lib/csv";
+import { readXlsx } from "@/lib/xlsx-read";
 import { ImportRow, SAMPLE_ROWS, TARGETS, TARGET_LABEL, autoMap, buildRow } from "@/lib/customer-import";
 import SearchSelect, { SelectOption } from "@/components/ui/SearchSelect";
 import { primaryButton, secondaryButton } from "@/components/customers/ui";
@@ -52,9 +53,16 @@ export default function CustomerImport({ companyId }: { companyId: string }) {
 
   async function readFile(file: File) {
     setError("");
-    if (!/\.(csv|txt)$/i.test(file.name)) return setError(t("eCsv"));
+    // Paso C.0p: CSV o Excel (.xlsx) de QuickBooks, Jobber, Housecall Pro, Zoho, Excel o Google Sheets
+    const isXlsx = /\.xlsx$/i.test(file.name);
+    if (!isXlsx && !/\.(csv|txt)$/i.test(file.name)) return setError(t("eCsv"));
     if (file.size > 5 * 1024 * 1024) return setError(t("e5mb"));
-    const all = parseCsv(await file.text());
+    let all: string[][];
+    try { all = isXlsx ? await readXlsx(file) : parseCsv(await file.text()); }
+    catch { return setError(t("eCsv")); }
+    // Algunos reportes (QuickBooks) traen título arriba: el encabezado es el primer renglón con 2 o más columnas llenas
+    const head = all.findIndex((r) => r.filter((x) => x.trim()).length >= 2);
+    if (head > 0) all = all.slice(head);
     if (all.length < 2) return setError(t("eEmpty"));
     if (all.length - 1 > MAX_ROWS) return setError(t("eTooMany", { n: all.length - 1, max: MAX_ROWS }));
     const h = all[0].map((x, i) => x.trim() || t("columnN", { n: i + 1 }));
@@ -98,6 +106,12 @@ export default function CustomerImport({ companyId }: { companyId: string }) {
       setProgress(Math.min(100, Math.round(((i + chunk.length) / ready.length) * 100)));
     }
     total.errors.sort((a, b) => a.row - b.row);
+    // Paso C.2b: si todo entró bien, se cierra el importador y te lleva directo a la lista de clientes
+    if (total.errors.length === 0) {
+      router.push("/dashboard/customers");
+      router.refresh();
+      return;
+    }
     setResult(total);
     setProgress(null);
     router.refresh();
@@ -169,7 +183,7 @@ export default function CustomerImport({ companyId }: { companyId: string }) {
             <span className="mt-3 font-semibold text-[#0b1f3a]">{t("drag")}</span>
             <span className="mt-1 text-sm text-slate-500">{t("limits", { max: MAX_ROWS })}</span>
           </button>
-          <input ref={fileInput} type="file" accept=".csv,text/csv" className="hidden"
+          <input ref={fileInput} type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="hidden"
             onChange={(e) => { const f = e.target.files?.[0]; if (f) readFile(f); e.target.value = ""; }} />
 
           {error && <p className="mt-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}

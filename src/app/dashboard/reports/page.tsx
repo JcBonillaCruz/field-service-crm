@@ -1,3 +1,4 @@
+import MoneyTabs from "@/components/expenses/MoneyTabs";
 import { redirect } from "next/navigation";
 import NoAccess from "@/components/customers/NoAccess";
 import CompanyReportView from "@/components/finances/CompanyReportView";
@@ -19,6 +20,6 @@ export default async function CompanyReportPage({ searchParams }: { searchParams
     loadCompanyReport(supabase, current.id, range, tz, weekStartsOn, today),
     loadMarketingRaw(supabase, current.id, range.from, range.to, tz).catch(() => null), // Paso 6.16-M
   ]);
-  return <CompanyReportView range={range} today={today} report={r.report} extras={r.extras} buckets={r.buckets}
-    needsExpensesSql={r.needsExpensesSql} needsPayrollSql={r.needsPayrollSql} companyName={current.name} preparedBy={user.fullName || user.email || ""} marketing={marketing} />;
+  return <><MoneyTabs active="reports" canMoney /><CompanyReportView range={range} today={today} report={r.report} extras={r.extras} buckets={r.buckets}
+    needsExpensesSql={r.needsExpensesSql} needsPayrollSql={r.needsPayrollSql} companyName={current.name} preparedBy={user.fullName || user.email || ""} marketing={marketing} /></>;
 }

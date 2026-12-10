@@ -1,0 +1,28 @@
+// Paso QR.1 · Nombres de los diseños del QR Studio en español (llave = nombre en inglés)
+const ES: Record<string, string> = {
+  Square: "Cuadrado", Liquid: "Líquido", "Soft liquid": "Líquido suave", Classy: "Elegante", "Classy 2": "Elegante 2",
+  "Vertical lines": "Líneas verticales", "Thin vertical": "Verticales finas", "Horizontal lines": "Líneas horizontales", "Thin horizontal": "Horizontales finas",
+  Rounded: "Redondeado", "Slightly rounded": "Poco redondeado", Squircle: "Squircle", "Small square": "Cuadro chico", Circle: "Círculo", Dot: "Punto",
+  "Small dot": "Punto chico", Diamond: "Diamante", "Soft diamond": "Diamante suave", "Small diamond": "Diamante chico", Hexagon: "Hexágono", "Hexagon 2": "Hexágono 2",
+  Octagon: "Octágono", "Cut corners": "Esquinas cortadas", Plus: "Más", "Soft plus": "Más suave", X: "X", Sparkle: "Destello", Star: "Estrella", Heart: "Corazón",
+  Leaf: "Hoja", "Leaf 2": "Hoja 2", Drop: "Gota", "Drop 2": "Gota 2", "Vertical pill": "Píldora vertical", "Horizontal pill": "Píldora horizontal", Shield: "Escudo",
+  Flower: "Flor", "Four dots": "Cuatro puntos", Triangle: "Triángulo", Mosaic: "Mosaico", Ring: "Anillo", "Square ring": "Anillo cuadrado", "Soft star": "Estrella suave",
+  Kite: "Cometa", Pebble: "Piedrita", "Soft square": "Cuadro suave", "Extra round": "Muy redondo", "Thin square": "Cuadro fino", "Thin round": "Redondo fino",
+  "Thin circle": "Círculo fino", "Bold square": "Cuadro grueso", "Bold round": "Redondo grueso", "One round corner": "Una esquina redonda", "Thin cut": "Corte fino",
+  "One cut corner": "Una esquina cortada", "Square + round": "Cuadro + redondo", "Round + square": "Redondo + cuadro", "Circle + square": "Círculo + cuadro",
+  "Double line": "Doble línea", "Double round": "Doble redondo", "Double circle": "Doble círculo", Dashed: "Guiones", Dotted: "Puntos", "Dot circle": "Círculo de puntos",
+  Corners: "Esquinas", "Round corners": "Esquinas redondas", "Bold squircle": "Squircle grueso", "Bold circle": "Círculo grueso", "Thin leaf": "Hoja fina",
+  "Thin drop": "Gota fina", "Cut + round": "Corte + redondo", "Double squircle": "Doble squircle", "Four bars": "Cuatro barras", "Thin octagon": "Octágono fino",
+  Pillow: "Almohada", "Tile ring": "Anillo de mosaicos", "Small circle": "Círculo chico", Burst: "Explosión", Clover: "Trébol", "Nine dots": "Nueve puntos",
+  "Vertical bars": "Barras verticales", "Horizontal bars": "Barras horizontales", Target: "Diana", "Small rounded": "Redondeado chico", Pentagon: "Pentágono",
+  "Star 6": "Estrella 6", "Star 4": "Estrella 4", "Four leaves": "Cuatro hojas", Bolt: "Rayo",
+  "No frame": "Sin marco", "Banner below": "Banda abajo", "Banner above": "Banda arriba", "Bold frame": "Marco grueso", "Outline + text": "Contorno + texto",
+  "Pill label": "Etiqueta", Button: "Botón", "Bubble above": "Burbuja arriba", "Bubble below": "Burbuja abajo", "Tab below": "Pestaña abajo", "Tab above": "Pestaña arriba",
+  Ribbon: "Listón", Sticker: "Calcomanía", "Round badge": "Insignia redonda", "Map pin": "Pin de mapa", Phone: "Teléfono", Browser: "Navegador", Clipboard: "Portapapeles",
+  Polaroid: "Polaroid", Stamp: "Estampilla", "Corner accents": "Esquinas de color", "Scan corners": "Esquinas de escaneo", "Dashed ticket": "Boleto",
+  "Title on top": "Título arriba", "Side label": "Etiqueta al lado", Arrows: "Flechas", Underlined: "Subrayado", "Text only": "Solo texto",
+  "Big title + arrow": "Título grande + flecha", "Arrow on the left": "Flecha a la izquierda", "Title + down arrow": "Título + flecha abajo", "Button above": "Botón arriba",
+  "Gift box": "Caja de regalo", "Shopping bag": "Bolsa de compras", House: "Casa", "Service van": "Camioneta", Envelope: "Sobre", "Price tag": "Etiqueta de precio",
+  "Chat bubble": "Globo de chat", "Star seal": "Sello estrella", "Round text": "Texto redondo", Storefront: "Tiendita", "ID badge": "Gafete",
+};
+export const shapeLabel = (label: string, locale: string) => (locale.startsWith("es") ? ES[label] ?? label : label);

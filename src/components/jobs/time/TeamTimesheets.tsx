@@ -19,8 +19,9 @@ type Row = { m: TeamMember; days: DaySum[]; total: Totals; live: TimeEntry | nul
 
 // Timesheets de la oficina (Paso 5.7): horas de todo el equipo por semana, 2 semanas o mes.
 // Se corrige con motivo (queda firmado) y se exporta a Excel con el mismo pop-up de siempre.
-export default function TeamTimesheets({ companyId, team, weekStartsOn, canDelete }: {
+export default function TeamTimesheets({ companyId, team, weekStartsOn, canDelete, openUser = null, openDay = null }: {
   companyId: string; team: TeamMember[]; weekStartsOn: number; canDelete: boolean;
+  openUser?: string | null; openDay?: string | null; // Paso C.11c: viene de la gente de una etapa → esa persona abierta en esa fecha
 }) {
   const t = useTranslations("teamTime");
   const tc = useTranslations("common");
@@ -32,7 +33,7 @@ export default function TeamTimesheets({ companyId, team, weekStartsOn, canDelet
   const SHOW_OPTIONS = [{ value: "all", label: t("sAll") }, { value: "hours", label: t("sHours") }, { value: "live", label: t("sLive") }, { value: "review", label: t("sReview") }];
   const PERIOD_OPTIONS = [{ value: "week", label: t("pWeek") }, { value: "2weeks", label: t("p2weeks") }, { value: "month", label: t("pMonth") }];
   const [period, setPeriod] = useState<Period>("week");
-  const [anchor, setAnchor] = useState(() => dayStart(new Date()));
+  const [anchor, setAnchor] = useState(() => (openDay && /^\d{4}-\d{2}-\d{2}$/.test(openDay) ? dayStart(new Date(`${openDay}T12:00:00`)) : dayStart(new Date())));
   const [entries, setEntries] = useState<TimeEntry[]>([]);
   const [removed, setRemoved] = useState<RemovedTime[]>([]);
   const [loading, setLoading] = useState(true);
@@ -40,7 +41,12 @@ export default function TeamTimesheets({ companyId, team, weekStartsOn, canDelet
   const [needSql, setNeedSql] = useState(false);
   const [q, setQ] = useState("");
   const [show, setShow] = useState<Show>("all");
-  const [openIds, setOpenIds] = useState<string[]>([]);
+  const [openIds, setOpenIds] = useState<string[]>(openUser ? [openUser] : []);
+  useEffect(() => {
+    if (!openUser) return;
+    const tm = setTimeout(() => [`ts-${openUser}`, `ts-m-${openUser}`].map((id) => document.getElementById(id)).find((el) => el && el.offsetParent)?.scrollIntoView({ behavior: "smooth", block: "center" }), 700);
+    return () => clearTimeout(tm);
+  }, [openUser]);
   const [ask, setAsk] = useState<TimeAsk | null>(null);
   const [exportOpen, setExportOpen] = useState(false);
   const [now, setNow] = useState(() => Date.now());
@@ -121,7 +127,7 @@ export default function TeamTimesheets({ companyId, team, weekStartsOn, canDelet
 
   const status = (r: Row) =>
     r.stale.length ? <span className="inline-flex items-center gap-1.5 rounded-full bg-[#fff1f2] px-2 py-0.5 text-[11.5px] font-semibold text-[#be123c]"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#e11d48]" />{t("missed")}</span>
-      : r.doing ? <span className="inline-flex items-center gap-1.5 rounded-full bg-[#fff6e6] px-2 py-0.5 text-[11.5px] font-semibold text-[#b45309]"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#f59e0b]" />{r.doing.kind === "travel" ? t("driving") : t("onSite")}{r.doing.job_number ? ` · ${r.doing.job_number}` : ""}</span>
+      : r.doing ? <span className="inline-flex items-center gap-1.5 rounded-full bg-[#fff6e6] px-2 py-0.5 text-[11.5px] font-semibold text-[#b45309]"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#f59e0b]" />{r.doing.kind === "travel" ? t("driving") : r.doing.kind === "lunch" ? t("atLunch") : r.doing.kind === "break" ? t("onBreak") : t("onSite")}{r.doing.job_number ? ` · ${r.doing.job_number}` : ""}</span>
         : r.live ? <span className="inline-flex items-center gap-1.5 rounded-full bg-[#e7f8ee] px-2 py-0.5 text-[11.5px] font-semibold text-[#15803d]"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#22c55e]" />{t("inSince", { t: fmtClock(r.live.started_at) })}</span>
           : <span className="text-[12.5px] text-slate-400">{t("off")}</span>;
 
@@ -252,13 +258,13 @@ export default function TeamTimesheets({ companyId, team, weekStartsOn, canDelet
             <table className="w-full text-left text-[14px]">
               <thead><tr className="border-b border-slate-200 text-[11.5px] font-semibold uppercase tracking-wide text-slate-400">
                 <th className="py-3 pl-5 pr-3">{t("thMember")}</th><th className="py-3 pr-3">{t("thNow")}</th><th className="py-3 pr-3 text-right" title={t("thDaysHint")}>{t("thDays")}</th><th className="py-3 pr-3 text-right">{t("thSite")}</th>
-                <th className="py-3 pr-3 text-right">{t("thTravel")}</th><th className="py-3 pr-3 text-right">{t("thOther")}</th><th className="py-3 pr-3 text-right">{t("thJobs")}</th><th className="w-56 py-3 pr-3">{t("thHours")}</th><th className="w-10 py-3 pr-4" />
+                <th className="py-3 pr-3 text-right">{t("thTravel")}</th><th className="py-3 pr-3 text-right">{t("thOther")}</th><th className="py-3 pr-3 text-right" title={t("thLunchHint")}>{t("thLunch")}</th><th className="py-3 pr-3 text-right">{t("thJobs")}</th><th className="w-56 py-3 pr-3">{t("thHours")}</th><th className="w-10 py-3 pr-4" />
               </tr></thead>
               <tbody>
                 {list.map((r) => {
                   const open = openIds.includes(r.m.user_id);
                   return [
-                    <tr key={r.m.user_id} onClick={() => toggle(r.m.user_id)} className={`cursor-pointer border-b border-slate-100 transition-colors hover:bg-[#f6fcfa] ${open ? "bg-[#f6fcfa]" : ""}`}>
+                    <tr key={r.m.user_id} id={`ts-${r.m.user_id}`} onClick={() => toggle(r.m.user_id)} className={`cursor-pointer border-b border-slate-100 transition-colors hover:bg-[#f6fcfa] ${open ? "bg-[#f6fcfa]" : ""}`}>
                       <td className="py-2.5 pl-5 pr-3"><span className="flex items-center gap-2.5"><TechDot t={{ initials: r.m.initials, color: r.m.color, avatar_url: r.m.avatar_url, name: r.m.full_name }} size={32} />
                         <span className="min-w-0"><span className="block truncate font-medium text-[#0b1f3a]">{r.m.full_name}</span>
                           <span className="block truncate text-[12px] capitalize text-slate-500">{r.m.job_title || (tr.has(r.m.role as never) ? tr(r.m.role as never) : r.m.role)}{r.m.worker_type === "subcontractor" ? t("sub") : ""}</span></span></span></td>
@@ -267,6 +273,7 @@ export default function TeamTimesheets({ companyId, team, weekStartsOn, canDelet
                       <td className="py-2.5 pr-3 text-right tabular-nums text-slate-700">{hm(r.total.site)}</td>
                       <td className="py-2.5 pr-3 text-right tabular-nums text-slate-700">{hm(r.total.travel)}</td>
                       <td className="py-2.5 pr-3 text-right tabular-nums text-slate-500">{hm(r.total.other)}</td>
+                      <td className="py-2.5 pr-3 text-right tabular-nums text-slate-500">{hm(r.total.lunch + r.total.brk)}{r.total.unpaid > 0 && <span className="block text-[11px] text-slate-400">{t("unpaidX", { t: hm(r.total.unpaid) })}</span>}</td>
                       <td className="py-2.5 pr-3 text-right tabular-nums text-slate-700">{r.total.jobs || "—"}</td>
                       <td className="py-2.5 pr-3"><span className="flex items-center gap-2.5">
                         <span className="w-[4.6rem] shrink-0 font-semibold tabular-nums text-[#0b1f3a]">{hm(r.total.worked)}</span>
@@ -274,7 +281,7 @@ export default function TeamTimesheets({ companyId, team, weekStartsOn, canDelet
                         {r.total.edited && <span title={t("corrections")} className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#f59e0b]" />}</span></td>
                       <td className="py-2.5 pr-4"><Chevron open={open} /></td>
                     </tr>,
-                    open && <tr key={`${r.m.user_id}-d`} className="border-b border-slate-100"><td colSpan={9} className="p-0">{detail(r)}</td></tr>,
+                    open && <tr key={`${r.m.user_id}-d`} className="border-b border-slate-100"><td colSpan={10} className="p-0">{detail(r)}</td></tr>,
                   ];
                 })}
               </tbody>
@@ -286,7 +293,7 @@ export default function TeamTimesheets({ companyId, team, weekStartsOn, canDelet
             {list.map((r) => {
               const open = openIds.includes(r.m.user_id);
               return (
-                <li key={r.m.user_id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+                <li key={r.m.user_id} id={`ts-m-${r.m.user_id}`} className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
                   <button type="button" onClick={() => toggle(r.m.user_id)} aria-expanded={open} className="flex w-full items-center gap-3 px-3.5 py-3 text-left">
                     <TechDot t={{ initials: r.m.initials, color: r.m.color, avatar_url: r.m.avatar_url, name: r.m.full_name }} size={36} />
                     <span className="min-w-0 flex-1">

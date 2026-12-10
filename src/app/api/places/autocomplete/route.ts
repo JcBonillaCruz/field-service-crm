@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { PLACES_MIN_CHARS, type PlaceSuggestion } from "@/lib/places";
-import { companyCenter, googleFetch, okCenter, okSession, placesContext, placesKey, takePlaces } from "@/lib/places-server";
+import { companyCenter, googleFetch, okCenter, okSession, placesContext, placesKey, placesSignupOk, takePlaces } from "@/lib/places-server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,18 +12,20 @@ export async function POST(request: NextRequest) {
   const key = placesKey();
   if (!key) return NextResponse.json({ off: "nokey" });
   const ctx = await placesContext();
-  if (!ctx) return NextResponse.json({ error: "Not allowed" }, { status: 403 });
   const b = await request.json().catch(() => null) as { input?: unknown; session?: unknown; country?: unknown; center?: unknown } | null;
   const input = typeof b?.input === "string" ? b.input.trim().slice(0, 120) : "";
   const country = typeof b?.country === "string" && /^[A-Za-z]{2}$/.test(b.country) ? b.country.toLowerCase() : "us";
   if (input.length < PLACES_MIN_CHARS || !okSession(b?.session)) return NextResponse.json({ suggestions: [] });
 
   // El permiso/contador y el centro van al mismo tiempo (el navegador manda el centro que ya conoce)
-  const [take, center] = await Promise.all([
-    takePlaces(ctx.sb, ctx.companyId, "search"),
-    okCenter(b?.center) ? Promise.resolve(b!.center as { lat: number; lng: number }) : companyCenter(ctx.sb, ctx.companyId).catch(() => null),
-  ]);
-  if (!take.ok) return NextResponse.json({ off: take.off });
+  // Sin compañía (registro nuevo / empresa de prueba) o compañía que no es suya: tope por persona (C.0f)
+  let take: Awaited<ReturnType<typeof takePlaces>> | null = ctx ? await takePlaces(ctx.sb, ctx.companyId, "search") : null;
+  if (!take || (!take.ok && take.off === "denied")) {
+    if (!(await placesSignupOk())) return ctx ? NextResponse.json({ off: "denied" }) : NextResponse.json({ error: "Not allowed" }, { status: 403 });
+    take = null;
+  }
+  if (take && !take.ok) return NextResponse.json({ off: take.off });
+  const center = okCenter(b?.center) ? (b!.center as { lat: number; lng: number }) : take && ctx ? await companyCenter(ctx.sb, ctx.companyId).catch(() => null) : null;
   const body: Record<string, unknown> = {
     input, sessionToken: b!.session, languageCode: "en",
     includedRegionCodes: [country],

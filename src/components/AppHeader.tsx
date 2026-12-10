@@ -94,7 +94,7 @@ export default function AppHeader({
         <div className="fixed inset-0 z-[70] overflow-y-auto">
           <button type="button" aria-label={t("close")} onClick={() => setCreating(false)} className="fixed inset-0 bg-slate-900/30" />
           <div className="relative flex min-h-full items-center justify-center p-4">
-          <div role="dialog" aria-modal="true" aria-labelledby="new-company-title" className="relative w-full max-w-xl rounded-2xl bg-white p-6 shadow-2xl sm:p-7 animate-[bp-fade_0.2s_ease-out]">
+          <div role="dialog" aria-modal="true" aria-labelledby="new-company-title" className="relative w-full max-w-3xl rounded-2xl bg-white p-6 shadow-2xl sm:p-10 animate-[bp-fade_0.2s_ease-out]">
             <button type="button" onClick={() => setCreating(false)} aria-label={t("close")} className="group/x absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600">
               <svg viewBox="0 0 20 20" className="h-5 w-5 transition-transform duration-300 group-hover/x:rotate-90" fill="currentColor"><path d="M5.3 5.3a1 1 0 0 1 1.4 0L10 8.6l3.3-3.3a1 1 0 1 1 1.4 1.4L11.4 10l3.3 3.3a1 1 0 0 1-1.4 1.4L10 11.4l-3.3 3.3a1 1 0 0 1-1.4-1.4L8.6 10 5.3 6.7a1 1 0 0 1 0-1.4z" /></svg>
             </button>

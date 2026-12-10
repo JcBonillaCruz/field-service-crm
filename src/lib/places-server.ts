@@ -66,3 +66,20 @@ export async function googleFetch(url: string, init: RequestInit, ms = 6000): Pr
 }
 
 export const okSession = (s: unknown): s is string => typeof s === "string" && /^[A-Za-z0-9_-]{8,64}$/.test(s);
+
+// Paso C.0f: quien se acaba de registrar (aún sin compañía) o el superusuario creando una empresa de prueba
+// también tiene sugerencias al escribir la dirección. Sin compañía no hay contador por empresa:
+// tope propio por persona (60 llamadas por hora) para que no se pueda abusar.
+const signupHits = new Map<string, { at: number; n: number }>();
+export async function placesSignupOk(): Promise<boolean> {
+  let uid: string | null = null;
+  for (const admin of [false, true]) {
+    const { data } = await createClient({ admin }).auth.getUser().catch(() => ({ data: { user: null } }));
+    if (data.user) { uid = data.user.id; break; }
+  }
+  if (!uid) return false;
+  const now = Date.now(), h = signupHits.get(uid);
+  if (!h || now - h.at > 3600_000) { signupHits.set(uid, { at: now, n: 1 }); return true; }
+  if (h.n >= 60) return false;
+  h.n++; return true;
+}

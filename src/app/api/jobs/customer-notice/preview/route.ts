@@ -3,7 +3,7 @@ import { getSession } from "@/lib/session";
 import { canManageJobs } from "@/lib/jobs";
 import { admin, brandOf } from "@/lib/jobs-notify";
 import { cnSettings, noticeHtml } from "@/lib/customer-notices";
-import { CnKind, clockText, dayText, noticeCopy } from "@/lib/customer-notice-text";
+import { CnKind, clockText, dayText, noticeCopy, remDays } from "@/lib/customer-notice-text";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -15,10 +15,10 @@ export async function GET(request: NextRequest) {
   const db = admin();
   if (!db) return new NextResponse("Not available", { status: 503 });
   const q = request.nextUrl.searchParams;
-  const kind = (["on_my_way", "reminder", "review"].includes(q.get("kind") ?? "") ? q.get("kind") : "reminder") as CnKind;
+  const kind = (["on_my_way", "reminder", "review", "rescheduled"].includes(q.get("kind") ?? "") ? q.get("kind") : "reminder") as CnKind;
   const lang = q.get("lang") === "es" ? "es" : "en";
   const [brand, cn, { data: prefs }] = await Promise.all([brandOf(db, current.id), cnSettings(db, current.id), db.from("sales_prefs").select("org_info").eq("company_id", current.id).maybeSingle()]);
-  const days = cn?.cn_reminder_days === 2 ? 2 : 1;
+  const days = remDays(cn?.cn_reminder_days);
   const visit = new Date(Date.now() + days * 86400000); visit.setUTCMinutes(0, 0, 0);
   const tz = brand.timezone;
   const copy = noticeCopy(kind, lang, {

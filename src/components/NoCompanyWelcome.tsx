@@ -33,7 +33,7 @@ export default function NoCompanyWelcome({ firstName, invites }: { firstName: st
   }
 
   return (
-    <section className="relative mx-auto max-w-xl px-5 py-10 sm:py-14">
+    <section className="relative mx-auto max-w-3xl px-5 py-10 sm:py-14">
       {/* Fondo con formas suaves */}
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 -top-10 -z-10 h-72 overflow-hidden">
         <span className="absolute -left-10 top-6 h-48 w-48 rounded-full bg-[#14a39a]/15 blur-2xl animate-[bp-float_9s_ease-in-out_infinite]" />
@@ -68,7 +68,7 @@ export default function NoCompanyWelcome({ firstName, invites }: { firstName: st
       ) : (
         <>
           <p className="mt-2 text-slate-500">{t("setup")}</p>
-          <div className="mt-7 rounded-2xl bg-white p-6 shadow-[0_12px_40px_rgba(15,40,60,0.07)] sm:p-8">
+          <div className="mt-7 rounded-2xl bg-white p-6 shadow-[0_12px_40px_rgba(15,40,60,0.07)] sm:p-10">
             <CreateCompanyForm onCancel={invites.length ? () => setCreating(false) : undefined} />
           </div>
         </>

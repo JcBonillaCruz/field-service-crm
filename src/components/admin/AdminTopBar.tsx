@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import LanguagePicker from "@/components/LanguagePicker";
 import AdminIcon from "@/components/admin/AdminIcon";
+import AdminPushButton from "@/components/admin/AdminPushButton";
 
 // Paso 6.27 · Barra de arriba: buscador (lleva a Companies), etiqueta del ambiente e idioma
 export default function AdminTopBar({ env, betaDeploy, searchLabel }: { env: "prod" | "beta"; betaDeploy: boolean; searchLabel: string }) {
@@ -23,6 +24,7 @@ export default function AdminTopBar({ env, betaDeploy, searchLabel }: { env: "pr
         <span className={`hidden whitespace-nowrap rounded-full px-3 py-1.5 text-[12px] font-semibold sm:inline ${beta ? "bg-[#fdeee6] text-[#b4501f]" : "bg-[#e2f3ef] text-[#0f766e]"}`}>
           ● {beta ? t("x.betaData") : t("x.prodData")}
         </span>
+        <AdminPushButton />
         <LanguagePicker compact />
       </div>
     </header>

@@ -17,6 +17,7 @@ import { I, Ico, Modal, SlideOver, btnGhost, btnPrimary } from "@/components/sal
 import { useTranslations } from "next-intl";
 import { useSalesTx } from "@/i18n/useSalesTx";
 import { DocLang, docDate, docEmailBody, docEmailSubject, docTextMessage } from "@/lib/doc-lang";
+import { clientCardPct, shownBalance } from "@/lib/card-price";
 
 const Label = ({ children, req }: { children: React.ReactNode; req?: boolean }) => (
   <label className={`mb-1.5 block text-sm font-medium ${req ? "text-red-600" : "text-slate-700"}`}>{children}{req && "*"}</label>
@@ -167,9 +168,15 @@ export function SendEmailModal({ open, onClose, doc, companyName, actor, reminde
   // Asunto y texto en el idioma del cliente (Paso 6.2d). Como Zoho: "Quote - QT-001126 is awaiting your approval - Sent Using BrightPro"
   useEffect(() => {
     if (!open) return;
-    const v = { kind: doc.kind, number: doc.number, customer: doc.customer_name, amount: money(doc.kind === "invoice" ? balanceOf(doc) : doc.total), due: docDate(doc.due_date, lang), actor, company: companyName, whiteLabel, reminder };
-    setSubject(docEmailSubject(lang, v));
-    setBody(docEmailBody(lang, v));
+    let alive = true;
+    // Paso 10d: el cliente ve el precio normal (con el % de la tarjeta, si la empresa lo usa)
+    clientCardPct(db(), doc).catch(() => 0).then((pct) => {
+      if (!alive) return;
+      const v = { kind: doc.kind, number: doc.number, customer: doc.customer_name, amount: money(doc.kind === "invoice" ? shownBalance(doc, pct) : doc.total), due: docDate(doc.due_date, lang), actor, company: companyName, whiteLabel, reminder };
+      setSubject(docEmailSubject(lang, v));
+      setBody(docEmailBody(lang, v));
+    });
+    return () => { alive = false; };
   }, [open, doc, companyName, actor, reminder, whiteLabel, lang]);
 
   function wrap(mark: string) {
@@ -306,6 +313,14 @@ export function ShareModal({ open, onClose, doc, actor, companyName = "", lang =
   const [token, setToken] = useState(doc.share_token);
   const [phone, setPhone] = useState("");
   const [phones, setPhones] = useState<Contact[]>([]);
+  // Paso 10.2: ¿la empresa ya cobra en línea? (el texto invita a pagar desde el enlace)
+  const [canPay, setCanPay] = useState(false);
+  const [sharePct, setSharePct] = useState(0); // Paso 10d
+  useEffect(() => {
+    if (!open || doc.kind !== "invoice" || balanceOf(doc) <= 0) { setCanPay(false); setSharePct(0); return; }
+    db().from("stripe_accounts").select("charges_enabled").eq("company_id", doc.company_id).maybeSingle().then(({ data }) => setCanPay(Boolean(data?.charges_enabled)), () => setCanPay(false));
+    clientCardPct(db(), doc).then(setSharePct, () => setSharePct(0));
+  }, [open, doc]);
   // Teléfonos del cliente para mandarlo por mensaje o WhatsApp (se elige el principal; puedes cambiarlo con un toque)
   useEffect(() => {
     if (!open || !doc.customer_id) { setPhones([]); return; }
@@ -319,9 +334,9 @@ export function ShareModal({ open, onClose, doc, actor, companyName = "", lang =
   async function sendBy(channel: "sms" | "whatsapp" | "native") {
     let t = token;
     if (!t) { t = randomToken(); await db().from("sales_docs").update({ share_token: t }).eq("id", doc.id); setToken(t); }
-    const amount = money(doc.kind === "invoice" ? balanceOf(doc) : doc.total);
+    const amount = money(doc.kind === "invoice" ? shownBalance(doc, sharePct) : doc.total);
     // Paso 6.2d: el texto sale en el idioma del cliente
-    const text = docTextMessage(lang, { kind: doc.kind, number: doc.number, customer: doc.customer_name, amount, company: companyName, url: shareUrl(t) });
+    const text = docTextMessage(lang, { kind: doc.kind, number: doc.number, customer: doc.customer_name, amount, company: companyName, url: shareUrl(t), pay: canPay });
     const digits = phone.replace(/\D/g, "");
     const intl = digits.length === 10 ? `1${digits}` : digits;
     if (channel === "native" && navigator.share) { try { await navigator.share({ title: `${noun} ${doc.number}`, text }); } catch { return; } }

@@ -16,6 +16,7 @@ import { ARRIVAL_WINDOWS, JobSettings, JobType, TeamMember, addressLine, duratio
 import { askConfirm } from "@/lib/confirm";
 import { CLEANING_PRESETS, FreqPreset, HORIZON_DAYS, Plan, PlanBilling, PlanService, cleaningFreq, freqFromPreset, presetOf } from "@/lib/maintenance";
 import { useCompanyModule } from "@/components/AppShell";
+import { useSubscriptionsOn } from "@/components/module-ctx";
 import JobCleaningPrice, { CalcState, FreqOption, JobPriceLine, PriceResult, serviceForType, useCleaningPrices } from "@/components/jobs/JobCleaningPrice";
 import { PriceModal, PriceSummary } from "@/components/jobs/PriceModal";
 
@@ -44,7 +45,9 @@ export default function PlanForm({ companyId, actor, settings, types, team, cust
   const editing = Boolean(initial);
   // Paso 7.3: en Limpieza el plan es una "Limpieza recurrente": precio con la calculadora y visita especial (ej. Deep cada 4 visitas)
   const cleaning = useCompanyModule() === "cleaning";
-  const MONTHS = px.months, BILLING = px.billing;
+  // Paso C.0m: "Cubierto por una suscripción" solo en marketing / SEO (o si este plan ya lo tenía)
+  const subsOn = useSubscriptionsOn();
+  const MONTHS = px.months, BILLING = px.billing.filter((b) => b.value !== "subscription" || subsOn || initial?.billing === "subscription");
   const FREQ_PRESETS = cleaning ? px.presets.filter((p) => CLEANING_PRESETS.includes(p.value)) : px.presets;
   const [customers, setCustomers] = useState(initialCustomers);
   const [customerId, setCustomerId] = useState<string | null>(initial?.customer_id ?? defaults?.customer ?? null);

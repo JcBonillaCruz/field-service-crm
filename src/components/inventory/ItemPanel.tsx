@@ -1,5 +1,6 @@
 "use client";
 
+import ItemPhotos from "@/components/inventory/ItemPhotos";
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { bustCache } from "@/lib/cache-client";
@@ -94,25 +95,7 @@ function PanelBody({ item, companyId, locations, categories, photos, stock, onEd
     <div className="pb-8">
       {/* Fotos */}
       <div className="border-b border-slate-100 bg-white px-5 pt-5">
-        <div className="flex aspect-[16/10] items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br from-[#f4f7fa] to-[#e9f7f4]">
-          {pics[main] ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img key={pics[main].id} src={pics[main].url} alt={item.name} className="h-full w-full object-contain animate-[bp-fade_0.25s_ease-out]" />
-          ) : (
-            <svg viewBox="0 0 24 24" className="h-16 w-16 text-[#9fc9c0]" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3 20 7.5v9L12 21l-8-4.5v-9zM4 7.5 12 12l8-4.5M12 12v9" /></svg>
-          )}
-        </div>
-        {pics.length > 1 && (
-          <div className="mt-3 flex gap-2">
-            {pics.map((p, i) => (
-              <button key={p.id} type="button" onClick={() => setMain(i)} aria-label={`Photo ${i + 1}`}
-                className={`h-14 w-14 overflow-hidden rounded-lg border-2 transition-all hover:-translate-y-0.5 ${i === main ? "border-[#0f766e]" : "border-transparent opacity-70 hover:opacity-100"}`}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={p.url} alt="" className="h-full w-full object-cover" />
-              </button>
-            ))}
-          </div>
-        )}
+        <ItemPhotos companyId={companyId} itemId={item.id} itemName={item.name} photos={pics} editable />
         <div className="flex flex-wrap items-center gap-2 py-4">
           <button type="button" onClick={() => { navigator.clipboard?.writeText(item.sku ?? ""); setCopied(true); setTimeout(() => setCopied(false), 1400); }}
             title="Copy SKU" className="flex items-center gap-1.5 rounded-lg bg-slate-100 px-2.5 py-1 font-mono text-[13px] text-slate-600 transition-colors hover:bg-[#e9f7f4] hover:text-[#0f766e]">

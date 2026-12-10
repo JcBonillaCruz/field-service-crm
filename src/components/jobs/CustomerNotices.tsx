@@ -3,9 +3,11 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { askConfirm } from "@/lib/confirm";
-import { smsLink, waLink } from "@/lib/customer-notice-text";
+import { remDays, smsLink, waLink } from "@/lib/customer-notice-text";
 
 import { useTranslations } from "next-intl";
+import { useRouter } from "next/navigation";
+import { acceptNewDate } from "@/components/jobs/RescheduleAlert";
 import { useJobsTx } from "@/i18n/useJobsTx";
 // =====================================================================
 // Paso 5.8 · Avisos al cliente en la ficha del trabajo (oficina y dueño):
@@ -17,7 +19,7 @@ export type CnState = {
   needsSql: boolean;
   settings?: { cn_on_my_way: boolean; cn_reminder: boolean; cn_reminder_days: number; cn_review: boolean; review_url: string | null; review_ok: boolean };
   contact?: { email: string | null; phone: string | null; lang: "en" | "es" };
-  visit?: { id: string; when: string; reminder_sent_at: string | null; reply: "confirmed" | "reschedule" | null; reply_at: string | null; reply_note: string | null } | null;
+  visit?: { id: string; when: string; reminder_sent_at: string | null; reply: "confirmed" | "reschedule" | null; reply_at: string | null; reply_note: string | null; requested?: string | null } | null;
   review?: { asked_at: string | null; can_ask: boolean; recently: boolean };
   texts?: { reminder: string | null; review: string | null };
 };
@@ -64,6 +66,8 @@ const viaBtn = "flex h-9 items-center justify-center gap-1.5 rounded-lg border b
 export default function CustomerNotices({ jobId, state, reload, cancelled, onToast, startOpen = null }: {
   jobId: string; state: CnState | null; reload: () => void; cancelled: boolean; onToast: (m: string, err?: boolean) => void; startOpen?: Kind | null;
 }) {
+  const tr = useTranslations("resched");
+  const router = useRouter();
   const t = useTranslations("cnotice");
   const { dateTime } = useJobsTx();
   const when = (iso: string | null | undefined) => (iso ? dateTime(new Date(iso)) : "");
@@ -102,13 +106,18 @@ export default function CustomerNotices({ jobId, state, reload, cancelled, onToa
             <Dot tone={v.reply === "confirmed" ? "green" : v.reply === "reschedule" ? "rose" : v.reminder_sent_at ? "amber" : "slate"} />
             <p className="min-w-0 flex-1 text-[14px] text-slate-700">
               {v.reply === "confirmed" ? <><b className="text-[#0f766e]">{t("confirmedBy")}</b>{v.reply_at ? ` · ${when(v.reply_at)}` : ""}</>
-                : v.reply === "reschedule" ? <><b className="text-[#be123c]">{t("askedAnother")}</b>{v.reply_note ? ` — “${v.reply_note}”` : ""}</>
+                : v.reply === "reschedule" ? <><b className="text-[#be123c]">{t("askedAnother")}</b>{v.reply_note ? ` — “${v.reply_note}”` : ""}{v.requested && <span className="block font-medium text-[#0b1f3a]">{tr("pending", { when: v.requested })}</span>}</>
                 : v.reminder_sent_at ? <>{t("reminderSent", { when: when(v.reminder_sent_at) })}<span className="text-slate-500">{t("noAnswer")}</span></>
-                : s.cn_reminder ? <>{t("autoReminder", { days: s.cn_reminder_days === 2 ? 2 : 1 })}</>
+                : s.cn_reminder ? <>{t("autoReminder", { days: remDays(s.cn_reminder_days) })}</>
                 : <>{t("remindersOff")}</>}
               <span className="block text-[12.5px] text-slate-500">{v.when}</span>
             </p>
           </div>
+          {/* Paso 11.2: aceptar con un clic la fecha que escogió el cliente */}
+          {!cancelled && v.reply === "reschedule" && v.requested && (
+            <button type="button" disabled={!!busy} onClick={async () => { setBusy("accept"); const r = await acceptNewDate(v.id); setBusy(""); if (r.ok) { onToast(r.emailed ? tr("acceptedMail") : tr("accepted")); reload(); router.refresh(); } else onToast(r.error === "past" ? tr("past") : r.error || tr("error"), true); }}
+              className="ml-4 mt-2 h-8 rounded-lg bg-[#0f766e] px-3 text-[13px] font-semibold text-white hover:bg-[#0c5f59] disabled:opacity-60">{busy === "accept" ? "…" : tr("accept")}</button>
+          )}
           {!cancelled && <button type="button" onClick={() => setOpen(open === "reminder" ? null : "reminder")} className={`${linkBtn} ml-4 mt-1`}>{v.reminder_sent_at ? t("sendAgain") : t("sendNow")}</button>}
         </div>
       ) : <p className="text-[13.5px] text-slate-400">{t("noUpcoming")}</p>}

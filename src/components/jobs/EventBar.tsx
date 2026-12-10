@@ -174,5 +174,5 @@ export function AfterHoursMoon({ size = 18, withText = false }: { size?: number;
     </span>
   );
   if (!withText) return icon;
-  return <span className="inline-flex items-center gap-1 rounded-full bg-[#eef0ff] py-0.5 pl-0.5 pr-2 text-[11px] font-semibold text-[#4338ca] ring-1 ring-[#c7d2fe]">{icon}{te("afterHours")}</span>;
+  return <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-[#eef0ff] py-0.5 pl-0.5 pr-2 text-[11px] font-semibold text-[#4338ca] ring-1 ring-[#c7d2fe]">{icon}{te("afterHours")}</span>;
 }

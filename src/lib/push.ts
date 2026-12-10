@@ -56,6 +56,19 @@ export async function pushToUsers(companyId: string, userIds: string[], payload:
   return sent;
 }
 
+// Paso 10.8: aviso a los teléfonos del super admin (app BrightPro Admin), en la base de este servidor
+export async function pushToAdmins(payload: PushPayload) {
+  if (!setup()) return 0;
+  const db = admin(); if (!db) return 0;
+  const { data: subs } = await db.from("admin_push_subscriptions").select("endpoint, p256dh, auth");
+  let sent = 0;
+  await Promise.all((subs ?? []).map(async (s) => {
+    try { await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(payload), { TTL: 60 * 60 * 24, urgency: "high" }); sent++; }
+    catch (e) { const code = (e as { statusCode?: number }).statusCode; if (code === 404 || code === 410) await db.from("admin_push_subscriptions").delete().eq("endpoint", s.endpoint); }
+  }));
+  return sent;
+}
+
 // Busca el documento del enlace público (para avisarle al dueño)
 export async function docByToken(token: string) {
   const db = admin(); if (!db) return null;

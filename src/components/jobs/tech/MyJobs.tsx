@@ -13,6 +13,7 @@ import {
   JobStatus, SiteAddress, TechChip, VisitStatus, addDays, addressLine, dayStart, isoDay, navLink, sameDay, startOfMonth, startOfWeek,
 } from "@/lib/jobs";
 import { StatusArt } from "@/components/jobs/EventBar";
+import { fmtDrive, fmtMiles, googleRouteUrl } from "@/lib/routes";
 import { ProgressRing } from "@/components/jobs/ops/OpsBits";
 import { TimesheetArt } from "@/components/jobs/time/TimeBits";
 import { CallArt, ChatArt, ClockArt, DoneArt, EmptyArt, HoursArt, JobArt, NavArt, OpenArt, ScanArt, TabArt, ToolboxArt, VanArt } from "@/components/jobs/tech/TechArt";
@@ -22,7 +23,7 @@ export type MyVisit = {
   visit_status: VisitStatus; job_status: JobStatus; title: string | null; priority: string; customer_name: string; customer_phone: string | null;
   site_address: SiteAddress; type_name: string | null; type_color: string | null; form_kind: string | null; estimated_total: number | null; techs: TechChip[];
 };
-type TimeRow = { id: string; kind: string; started_at: string; ended_at: string | null };
+type TimeRow = { id: string; kind: string; started_at: string; ended_at: string | null; is_paid?: boolean | null };
 type Tab = "today" | "new" | "paused" | "done";
 
 const PILL: Record<string, string> = {
@@ -36,6 +37,7 @@ const span = (min: number) => { const m = Math.max(0, Math.round(min)); return m
 // Inicio del técnico o colaborador: saludo, reloj del día, resumen, el próximo trabajo, la semana y su lista.
 // La lógica es la de siempre (misma consulta tech_my_visits, mismo Clock in / out); aquí solo cambia cómo se ve.
 export default function MyJobs({ companyId, userId, firstName = "", supplies = null, tools = null }: { companyId: string; userId: string; firstName?: string; supplies?: number | null; tools?: number | null }) {
+  const rt = useTranslations("routes");
   const [day, setDay] = useState(() => dayStart(new Date()));
   const t = useTranslations("myJobs");
   const ts = useTranslations("status");
@@ -48,6 +50,8 @@ export default function MyJobs({ companyId, userId, firstName = "", supplies = n
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState<Tab>("today");
+  // Paso 11.3: la ruta que la oficina optimizó para el día que se está viendo
+  const [route, setRoute] = useState<{ miles: number; drive_min: number; start_point: { lat: number; lng: number } | null; end_point: { lat: number; lng: number } | null } | null>(null);
   const [now, setNow] = useState(() => Date.now());
 
   const load = useCallback(async () => {
@@ -59,8 +63,11 @@ export default function MyJobs({ companyId, userId, firstName = "", supplies = n
         p_from: new Date(Math.min(addDays(t0, -60).getTime(), addDays(month, -7).getTime())).toISOString(),
         p_to: new Date(Math.max(addDays(t0, 45).getTime(), addDays(month, 45).getTime())).toISOString() }),
       // Registros de tiempo de hoy y los que siguen abiertos: de aquí salen las horas del día y el "working 48 min"
-      sb.from("tech_time_entries").select("id, kind, started_at, ended_at").eq("company_id", companyId).eq("user_id", userId)
-        .or(`ended_at.is.null,started_at.gte.${t0.toISOString()}`).order("started_at", { ascending: true }),
+      sb.from("tech_time_entries").select("id, kind, started_at, ended_at, is_paid").eq("company_id", companyId).eq("user_id", userId)
+        .or(`ended_at.is.null,started_at.gte.${t0.toISOString()}`).order("started_at", { ascending: true })
+        // Si todavía no corre el SQL de la C.11d (sin columna is_paid), el reloj se sigue viendo igual
+        .then((r) => r.error ? sb.from("tech_time_entries").select("id, kind, started_at, ended_at").eq("company_id", companyId).eq("user_id", userId)
+          .or(`ended_at.is.null,started_at.gte.${t0.toISOString()}`).order("started_at", { ascending: true }) : r),
     ]);
     if (v.error) setError(jobErr(v.error)); else { setError(""); setVisits((v.data ?? []) as MyVisit[]); }
     setTimes((s.data ?? []) as TimeRow[]);
@@ -87,6 +94,15 @@ export default function MyJobs({ companyId, userId, firstName = "", supplies = n
   }, [companyId, userId, load]);
 
   const shift = times.find((r) => r.kind === "shift" && !r.ended_at) ?? null;
+  // C.11d: almuerzo o descanso abierto
+  const pause = times.find((r) => (r.kind === "lunch" || r.kind === "break") && !r.ended_at) ?? null;
+  async function pauseAct(action: "lunch" | "break" | "end") {
+    setBusy(true);
+    const { error: e } = await createClient().rpc("tech_pause", { p_company: companyId, p_action: action });
+    setBusy(false);
+    if (e) return setError(jobErr(e));
+    load();
+  }
 
   async function clock() {
     setBusy(true);
@@ -97,6 +113,14 @@ export default function MyJobs({ companyId, userId, firstName = "", supplies = n
     locCheck(); // Paso 5.9: empieza o deja de compartir la ubicación al momento
     load();
   }
+  const routeDay = isoDay(day);
+  useEffect(() => {
+    let off = false;
+    createClient().from("job_routes").select("miles, drive_min, start_point, end_point").eq("company_id", companyId).eq("user_id", userId).eq("day", routeDay).maybeSingle()
+      .then(({ data, error }) => { if (!off) setRoute(error || !data ? null : { ...(data as NonNullable<typeof route>), miles: Number((data as { miles: number }).miles) }); });
+    return () => { off = true; };
+  }, [companyId, userId, routeDay, visits]); // eslint-disable-line react-hooks/exhaustive-deps
+
   function goDay(d: Date) { setDay(d); const m = startOfMonth(d); if (m.getTime() !== month.getTime()) setMonth(m); }
   const goMonth = (dir: -1 | 1) => setMonth(new Date(month.getFullYear(), month.getMonth() + dir, 1));
 
@@ -126,10 +150,11 @@ export default function MyJobs({ companyId, userId, firstName = "", supplies = n
   const todayLeft = todays.filter((v) => ["scheduled", "on_my_way", "in_progress"].includes(v.visit_status)).length;
   const todayDone = todays.filter((v) => v.visit_status === "completed").length;
   const pct = todays.length ? Math.round((todayDone / todays.length) * 100) : 0;
-  const hours = times.filter((r) => r.kind === "shift").reduce((sum, r) => {
-    const a = Math.max(new Date(r.started_at).getTime(), t0), b = r.ended_at ? new Date(r.ended_at).getTime() : now;
-    return sum + Math.max(0, b - a);
-  }, 0) / 3600000;
+  const msToday = (r: TimeRow) => Math.max(0, (r.ended_at ? new Date(r.ended_at).getTime() : now) - Math.max(new Date(r.started_at).getTime(), t0));
+  // Horas de hoy: la jornada menos el almuerzo que no se paga
+  const hours = Math.max(0, times.filter((r) => r.kind === "shift").reduce((sum, r) => sum + msToday(r), 0)
+    - times.filter((r) => (r.kind === "lunch" || r.kind === "break") && r.is_paid === false).reduce((sum, r) => sum + msToday(r), 0)) / 3600000;
+  const pauseMin = pause ? Math.max(0, Math.round((now - new Date(pause.started_at).getTime()) / 60000)) : 0;
 
   // Tarjeta grande: lo que está haciendo ahora o, si no, el siguiente trabajo programado
   const live = open[0] ?? null;
@@ -157,21 +182,41 @@ export default function MyJobs({ companyId, userId, firstName = "", supplies = n
       <div className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-3 lg:grid-cols-[minmax(0,1fr)_23rem] lg:grid-rows-[auto_1fr] lg:items-start lg:gap-5">
         {/* ===== Resumen: reloj, avance del día y el próximo trabajo (arriba en el celular, a la derecha en la computadora) ===== */}
         <div className="min-w-0 space-y-3 lg:col-start-2 lg:row-start-1">
-          {/* Reloj del día */}
-          <div className={`group flex items-center gap-3 px-3 py-2.5 ${box} ${shift ? "border-[#9ad9cd]" : ""}`}>
-            <ClockArt size={46} running={Boolean(shift)} />
+          {/* Reloj del día (C.11d: con almuerzo y descanso) */}
+          <div className={`${box} ${shift ? "border-[#9ad9cd]" : ""}`}>
+          <div className="group flex items-center gap-3 px-3 py-2.5">
+            {pause ? <PauseArt kind={pause.kind as "lunch" | "break"} size={46} /> : <ClockArt size={46} running={Boolean(shift)} />}
             <div className="min-w-0 flex-1">
-              <p className="text-[14.5px] font-semibold leading-tight text-[#0b1f3a]">{shift ? t("onClock") : t("startDay")}</p>
+              <p className="text-[14.5px] font-semibold leading-tight text-[#0b1f3a]">{pause ? t(pause.kind === "lunch" ? "onLunch" : "onBreak") : shift ? t("onClock") : t("startDay")}</p>
               <p className="mt-0.5 truncate text-[12.5px] text-slate-500" suppressHydrationWarning>
-                {shift ? <>{t("since", { time: fmt.time(new Date(shift.started_at)) })} · <span className="font-semibold text-[#0f766e]">{hours.toFixed(1)} h</span></>
+                {pause ? <>{t("since", { time: fmt.time(new Date(pause.started_at)) })} · <span className="font-semibold text-slate-700">{pauseMin} min</span>{pause.is_paid === false ? ` · ${t("unpaid")}` : ` · ${t("paid")}`}</>
+                  : shift ? <>{t("since", { time: fmt.time(new Date(shift.started_at)) })} · <span className="font-semibold text-[#0f766e]">{hours.toFixed(1)} h</span></>
                   : hours > 0 ? t("workedToday", { h: hours.toFixed(1) }) : t("tapClockIn")}
               </p>
             </div>
+            {pause ? (
+              <button type="button" onClick={() => pauseAct("end")} disabled={busy}
+                className="flex shrink-0 items-center gap-1.5 rounded-lg bg-[#0f766e] px-3 py-2 text-[13px] font-semibold text-white transition-all duration-150 hover:-translate-y-px hover:bg-[#0c5f59] active:scale-95 disabled:opacity-60">
+                <span className="h-1.5 w-1.5 rounded-full bg-white" />{t("backToWork")}
+              </button>
+            ) : (
             <button type="button" onClick={clock} disabled={busy}
               className={`flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-[13px] font-semibold transition-all duration-150 hover:-translate-y-px active:scale-95 disabled:opacity-60 ${shift ? "bg-[#fff1f2] text-[#be123c] ring-1 ring-[#fecdd3] hover:bg-[#ffe4e6]" : "bg-[#0f766e] text-white hover:bg-[#0c5f59]"}`}>
               <span className={`h-1.5 w-1.5 rounded-full ${shift ? "animate-pulse bg-[#e11d48]" : "bg-white"}`} />
               {shift ? t("clockOut") : t("clockIn")}
             </button>
+            )}
+          </div>
+          {shift && !pause && (
+            <div className="grid grid-cols-2 gap-2 border-t border-slate-100 px-3 py-2">
+              {(["lunch", "break"] as const).map((k) => (
+                <button key={k} type="button" onClick={() => pauseAct(k)} disabled={busy}
+                  className="group/p flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-[13px] font-semibold text-slate-600 transition-all duration-150 hover:-translate-y-px hover:border-[#9ad9cd] hover:bg-[#e9f7f4] hover:text-[#0f766e] active:scale-95 disabled:opacity-60">
+                  <PauseArt kind={k} size={22} />{t(k === "lunch" ? "lunch" : "break")}
+                </button>
+              ))}
+            </div>
+          )}
           </div>
 
           {/* Avance de hoy */}
@@ -262,7 +307,27 @@ export default function MyJobs({ companyId, userId, firstName = "", supplies = n
               <Empty title={sameDay(day, today) && todayDone > 0 && open.length === 0 ? t("allDoneToday") : t("noJobsDay")}
                 hint={sameDay(day, today) && todayDone > 0 && open.length === 0 ? t("allDoneHint") : t("noJobsDayHint")} />
             ) : (
-              <div className="space-y-2">{ofDay.map((v, i) => <JobRow key={v.visit_id} v={v} delay={i} />)}</div>
+              <>
+                {/* Paso 11.3: ruta del día en orden, de un toque a Google Maps */}
+                {(() => {
+                  const stops = ofDay.map((v) => addressLine(v.site_address)).filter(Boolean);
+                  const url = stops.length ? googleRouteUrl(route?.start_point ?? null, stops, route?.end_point ?? null) : null;
+                  if (!url || (stops.length < 2 && !route)) return null;
+                  return (
+                    <div className={`${box} mb-2 flex items-center gap-3 px-3.5 py-2.5`}>
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#e9f7f4] text-[#0f766e]">
+                        <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><circle cx="6" cy="18" r="2.2" /><circle cx="18" cy="6" r="2.2" /><path d="M8.2 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.8" /></svg>
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[13.5px] font-semibold text-[#0b1f3a]">{rt("todayRoute")}</span>
+                        <span className="block truncate text-[12px] text-slate-500">{route ? rt("routeLine", { n: ofDay.length, m: fmtMiles(route.miles), t: fmtDrive(route.drive_min) }) : rt("stops", { n: ofDay.length })}</span>
+                      </span>
+                      <a href={url} target="_blank" rel="noreferrer" className="shrink-0 whitespace-nowrap rounded-lg bg-[#0f766e] px-3 py-2 text-[12.5px] font-semibold text-white transition-transform active:scale-95">{rt("openGoogle")}</a>
+                    </div>
+                  );
+                })()}
+                <div className="space-y-2">{ofDay.map((v, i) => <JobRow key={v.visit_id} v={v} delay={i} />)}</div>
+              </>
             )}
             {/* Paso 5.11b: en un día que no es hoy también salen los terminados o en pausa de ese día */}
             {!loading && ofDayPast.length > 0 && (
@@ -432,5 +497,25 @@ function JobRow({ v, live = false, showDay = false, delay = 0 }: { v: MyVisit; l
       </div>
       <svg viewBox="0 0 20 20" className="h-4 w-4 shrink-0 text-slate-300 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-[#0f766e]" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m8 5 5 5-5 5" /></svg>
     </Link>
+  );
+}
+
+// C.11d: íconos de almuerzo (plato con cubiertos) y descanso (taza), dos tonos
+function PauseArt({ kind, size = 46 }: { kind: "lunch" | "break"; size?: number }) {
+  return (
+    <svg viewBox="0 0 48 48" width={size} height={size} className="shrink-0 transition-transform duration-200 group-hover/p:scale-110" aria-hidden="true">
+      <circle cx="24" cy="24" r="21" fill={kind === "lunch" ? "#fff6e6" : "#eef6ff"} />
+      {kind === "lunch" ? <>
+        <circle cx="24" cy="25" r="10.5" fill="#fff" stroke="#e8713a" strokeWidth="1.8" />
+        <circle cx="24" cy="25" r="6.2" fill="#ffe4cf" />
+        <path d="M10.5 14v7.2a2.2 2.2 0 0 0 4.4 0V14M12.7 14v22" stroke="#0b1f3a" strokeWidth="1.7" strokeLinecap="round" fill="none" />
+        <path d="M36.8 14c-2.4 1.4-3.2 4.4-3.2 7.6 0 1.6 1.4 2.4 3.2 2.4V36" stroke="#0b1f3a" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+      </> : <>
+        <path d="M13 20h18v8.5a7.5 7.5 0 0 1-7.5 7.5h-3A7.5 7.5 0 0 1 13 28.5z" fill="#dbeafe" stroke="#2563eb" strokeWidth="1.8" strokeLinejoin="round" />
+        <path d="M31 22.5h2.2a3.6 3.6 0 0 1 0 7.2H31" stroke="#2563eb" strokeWidth="1.8" fill="none" strokeLinecap="round" />
+        <path d="M18 11.5c-1.2 1.4 1.2 2.6 0 4M22.5 11.5c-1.2 1.4 1.2 2.6 0 4M27 11.5c-1.2 1.4 1.2 2.6 0 4" stroke="#94a3b8" strokeWidth="1.5" strokeLinecap="round" fill="none" />
+        <path d="M11 38.5h22" stroke="#0b1f3a" strokeWidth="1.7" strokeLinecap="round" />
+      </>}
+    </svg>
   );
 }

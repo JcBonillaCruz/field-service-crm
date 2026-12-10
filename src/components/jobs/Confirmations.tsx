@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import { askConfirm } from "@/lib/confirm";
 import SelectMenu from "@/components/ui/SelectMenu";
 import CustomerNotices, { useCustomerNotices } from "@/components/jobs/CustomerNotices";
+import { acceptNewDate, useWhen } from "@/components/jobs/RescheduleAlert";
 import { CONF_META, CONF_ORDER, ConfRow, ConfState, countStates } from "@/lib/confirmations";
 
 import { useTranslations } from "next-intl";
@@ -58,6 +59,9 @@ export default function Confirmations({ companyId, rows, autoOn, days, initialSh
   const SHOWS: { value: Show; label: string }[] = [{ value: "all", label: t("allVisits") }, ...CONF_ORDER.map((s) => ({ value: s as Show, label: label(s) }))];
   const tc = useTranslations("common");
   const tn = useTranslations("cnotice");
+  const tr = useTranslations("resched");
+  const whenR = useWhen();
+  const [accepting, setAccepting] = useState("");
   const router = useRouter();
   const [show, setShow] = useState<Show>(initialShow);
   const [period, setPeriod] = useState("7");
@@ -165,11 +169,16 @@ export default function Confirmations({ companyId, rows, autoOn, days, initialSh
                     <div className="min-w-0 flex-1 basis-40">
                       <Link prefetch={false} href={`/dashboard/jobs/${r.job_id}`} className="block truncate text-[15px] font-semibold text-[#0b1f3a] hover:text-[#0f766e]">{r.customer_name || t("customer")}</Link>
                       <p className="truncate text-[12.5px] text-slate-500">{time(r)}{r.title ? ` · ${r.title}` : ""} · <span className="text-[11.5px]">{r.number}</span></p>
+                      {r.state === "asked" && r.requested_start && <p className="mt-0.5 text-[12.5px] font-semibold text-[#0b1f3a]">{tr("pending", { when: whenR(r.requested_start) })}</p>}
                       {r.state === "asked" && r.reply_note && <p className="mt-0.5 text-[12.5px] text-[#be123c]">“{r.reply_note}”</p>}
                     </div>
                     <span className={`shrink-0 rounded-full px-2.5 py-1 text-[12px] font-semibold ring-1 ${m.pill}`} title={r.state === "waiting" ? t("reminded", { when: ago(r.reminder_sent_at) }) : r.reply_at ? ago(r.reply_at) : undefined}>{short(r.state)}</span>
                     <div className="flex shrink-0 items-center gap-1.5">
                       {r.customer_phone && <a href={`tel:${r.customer_phone.replace(/[^\d+]/g, "")}`} className="flex h-9 items-center rounded-lg border border-slate-200 bg-white px-3 text-[13px] font-semibold text-slate-700 transition-colors hover:border-[#b6dcd5] hover:bg-[#e9f7f4] hover:text-[#0f766e]">{tc("call")}</a>}
+                      {r.state === "asked" && r.requested_start && (
+                        <button type="button" disabled={accepting === r.visit_id} onClick={async () => { setAccepting(r.visit_id); const x = await acceptNewDate(r.visit_id); setAccepting(""); if (x.ok) { flash(x.emailed ? tr("acceptedMail") : tr("accepted")); router.refresh(); } else flash(x.error === "past" ? tr("past") : x.error || tr("error"), true); }}
+                          className="flex h-9 items-center whitespace-nowrap rounded-lg bg-[#0f766e] px-3 text-[13px] font-semibold text-white transition-colors hover:bg-[#0c5f59] disabled:opacity-60">{accepting === r.visit_id ? "…" : tr("accept")}</button>
+                      )}
                       {r.state === "asked"
                         ? <Link prefetch={false} href={`/dashboard/jobs/${r.job_id}/edit`} className="flex h-9 items-center rounded-lg bg-[#be123c] px-3 text-[13px] font-semibold text-white transition-colors hover:bg-[#9f1239]">{tn("reschedule")}</Link>
                         : r.state !== "confirmed" && <button type="button" onClick={() => setOpen(isOpen ? null : r.visit_id)} aria-expanded={isOpen}
@@ -224,6 +233,84 @@ export function ConfirmationsStrip({ className = "" }: { className?: string }) {
           ))}
         </div>
       </div>
+    </section>
+  );
+}
+
+// Paso 10h: en escritorio, las confirmaciones van como una tarjeta más arriba en el Panel de Trabajos (junto a Sin asignar, Asignados…).
+// Cada número lleva directo a esa lista. En el celular se sigue usando la tira de abajo.
+export function ConfirmationsKpi() {
+  const { t, short } = useConfTx();
+  const [d, setD] = useState<{ total: number; counts: Record<ConfState, number> } | null>(null);
+  useEffect(() => {
+    let live = true;
+    const load = () => fetch("/api/jobs/confirmations", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((r) => { if (live && r && !r.needsSql) setD(r); }).catch(() => null);
+    load();
+    const iv = setInterval(load, 120000);
+    return () => { live = false; clearInterval(iv); };
+  }, []);
+  const c = d?.counts;
+  const need = c ? c.asked + c.waiting + c.not_reminded : 0;
+  return (
+    <div className="group relative hidden min-h-[7rem] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-[0_14px_30px_rgba(15,40,60,0.10)] lg:flex">
+      <Link prefetch={false} href="/dashboard/jobs/confirmations" className="flex items-start justify-between gap-2">
+        <span className="min-w-0">
+          <span className="block text-[13.5px] font-medium text-slate-500">{t("title")}</span>
+          <span className={`mt-1 block text-[28px] font-bold leading-none tabular-nums ${c?.asked ? "text-rose-600" : "text-[#0b1f3a]"}`}>{d ? `${c!.confirmed}/${d.total}` : "—"}</span>
+        </span>
+        <span className="-mr-1 -mt-1 shrink-0"><ConfirmArt size={32} state={c?.asked ? "asked" : c?.waiting ? "waiting" : "confirmed"} /></span>
+      </Link>
+      <div className="mt-auto flex flex-wrap gap-1.5 pt-2">
+        {!d ? null : need === 0 ? <span className="text-[12.5px] text-slate-500">{d.total ? short("confirmed") : t("next7Visits")}</span>
+          : CONF_ORDER.filter((s) => s !== "confirmed" && c![s] > 0).map((s) => (
+            <Link key={s} prefetch={false} href={`/dashboard/jobs/confirmations?show=${s}`} className={`rounded-full px-2 py-0.5 text-[11.5px] font-semibold ring-1 ${CONF_META[s].pill}`}>{c![s]} {short(s)}</Link>
+          ))}
+      </div>
+    </div>
+  );
+}
+
+// Paso 10i: tarjeta pequeña con anillo (fila de 3 en los paneles). Cada estado lleva a su lista.
+export function ConfirmationsCard({ className = "" }: { className?: string }) {
+  const { t, short } = useConfTx();
+  const [d, setD] = useState<{ total: number; counts: Record<ConfState, number> } | null>(null);
+  useEffect(() => {
+    let live = true;
+    const load = () => fetch("/api/jobs/confirmations", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((r) => { if (live && r && !r.needsSql) setD(r); }).catch(() => null);
+    load();
+    const iv = setInterval(load, 120000);
+    return () => { live = false; clearInterval(iv); };
+  }, []);
+  const total = d?.total ?? 0;
+  const C = 2 * Math.PI * 15;
+  let off = 0;
+  const arcs = d ? CONF_ORDER.filter((s) => d.counts[s] > 0).map((s) => { const len = (d.counts[s] / Math.max(1, total)) * C; const a = { s, len, off }; off += len; return a; }) : [];
+  return (
+    <section aria-label={t("title")} className={`flex flex-col rounded-2xl border border-slate-200 bg-white p-3.5 ${className}`}>
+      <div className="flex items-center justify-between gap-2">
+        <Link prefetch={false} href="/dashboard/jobs/confirmations" className="group flex min-w-0 items-center gap-2">
+          <ConfirmArt size={28} /><span className="truncate text-[14px] font-semibold text-[#0b1f3a] group-hover:text-[#0f766e]">{t("title")}</span>
+        </Link>
+        <Link prefetch={false} href="/dashboard/jobs/confirmations" className="shrink-0 text-[12.5px] font-semibold text-[#0f766e] hover:underline">{t("open")}</Link>
+      </div>
+      <div className="mt-3 flex items-center gap-4">
+        <Link prefetch={false} href="/dashboard/jobs/confirmations" className="relative shrink-0" aria-label={t("title")}>
+          <svg viewBox="0 0 36 36" className="h-[66px] w-[66px] -rotate-90" aria-hidden="true">
+            <circle cx="18" cy="18" r="15" fill="none" stroke="#eef2f6" strokeWidth="4" />
+            {arcs.map((a) => <circle key={a.s} cx="18" cy="18" r="15" fill="none" stroke={CONF_META[a.s].dot} strokeWidth="4" strokeDasharray={`${a.len} ${C}`} strokeDashoffset={-a.off} className="transition-all duration-700" />)}
+          </svg>
+          <span className="absolute inset-0 flex items-center justify-center text-[15px] font-bold tabular-nums text-[#0b1f3a]">{d ? total : "—"}</span>
+        </Link>
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          {CONF_ORDER.map((s) => (
+            <Link key={s} prefetch={false} href={`/dashboard/jobs/confirmations?show=${s}`} className="flex items-center justify-between gap-2 rounded-md px-1.5 py-0.5 text-[12.5px] hover:bg-slate-50">
+              <span className="flex min-w-0 items-center gap-1.5 text-slate-600"><span className="h-2 w-2 shrink-0 rounded-full" style={{ background: CONF_META[s].dot }} /><span className="truncate">{short(s)}</span></span>
+              <b className="tabular-nums text-[#0b1f3a]">{d?.counts[s] ?? 0}</b>
+            </Link>
+          ))}
+        </div>
+      </div>
+      <p className="mt-2 text-[11.5px] text-slate-400">{t("next7Visits")}</p>
     </section>
   );
 }

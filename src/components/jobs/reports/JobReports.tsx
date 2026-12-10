@@ -69,8 +69,8 @@ function useReportTx() {
   return { t, tag, L, P, rangeText: (a: Date, b: Date) => rangeTextEn(a, b, tag), shortDay: (iso: string | null) => shortDayEn(iso, tag) };
 }
 
-export default function JobReports({ companyId, team, weekStartsOn, initialTab = "team", companyName = "", preparedBy = "" }: {
-  companyId: string; team: TeamMember[]; weekStartsOn: number; initialTab?: Tab; companyName?: string; preparedBy?: string;
+export default function JobReports({ companyId, team, weekStartsOn, initialTab = "team", companyName = "", preparedBy = "", hideTabs = false }: {
+  companyId: string; team: TeamMember[]; weekStartsOn: number; initialTab?: Tab; companyName?: string; preparedBy?: string; hideTabs?: boolean;
 }) {
   const { t, L, P, rangeText, shortDay } = useReportTx();
   const tc = useTranslations("common");
@@ -126,15 +126,17 @@ export default function JobReports({ companyId, team, weekStartsOn, initialTab =
   const onTouchStart = (e: React.TouchEvent) => { touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }; };
   const onTouchEnd = (e: React.TouchEvent) => {
     const s = touch.current; touch.current = null;
-    if (!s) return;
+    if (!s || hideTabs) return; // Paso 10h: con las pestañas de arriba (Reportes) no se cambia deslizando aquí
     const dx = e.changedTouches[0].clientX - s.x, dy = e.changedTouches[0].clientY - s.y;
     if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.8) return;
     const i = tabs.indexOf(shown) + (dx < 0 ? 1 : -1);
     if (i >= 0 && i < tabs.length) setTab(tabs[i]);
   };
 
-  const kpi = (art: ReportArtKind, title: string, value: string, hint: string, tone = "text-[#0b1f3a]", lock = false) => (
-    <div className="group flex min-w-0 items-center gap-3 rounded-2xl border border-slate-200 bg-white px-3.5 py-3 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_8px_24px_rgba(15,40,60,0.08)]">
+  // Paso 10h: toda tarjeta de arriba se puede tocar y lleva a su detalle
+  const kpi = (art: ReportArtKind, title: string, value: string, hint: string, tone = "text-[#0b1f3a]", lock = false, go?: () => void) => (
+    <div role={go ? "button" : undefined} tabIndex={go ? 0 : undefined} onClick={go} onKeyDown={go ? (e) => { if (e.key === "Enter") go(); } : undefined}
+      className={`group flex min-w-0 items-center gap-3 rounded-2xl border border-slate-200 bg-white px-3.5 py-3 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_8px_24px_rgba(15,40,60,0.08)] ${go ? "cursor-pointer hover:border-slate-300" : ""}`}>
       <ReportArt kind={art} size={44} />
       <span className="min-w-0">
         <span className="block truncate text-[12px] font-medium text-slate-500">{title} {lock && <Lock />}</span>
@@ -303,8 +305,8 @@ export default function JobReports({ companyId, team, weekStartsOn, initialTab =
         <div className="group mr-auto flex min-w-0 items-center gap-3">
           <span className="hidden shrink-0 sm:inline-flex"><ReportArt kind="title" size={44} /></span>
           <div className="min-w-0">
-            <h1 className="text-[19px] lg:text-[21px] font-semibold tracking-tight text-[#0b1f3a]">{t("title")}</h1>
-            <p className="text-[13px] text-slate-500">{t("intro")}</p>
+            <h1 className="text-[19px] lg:text-[21px] font-semibold tracking-tight text-[#0b1f3a]">{hideTabs ? (shown === "pnl" ? t("tabPnl") : shown === "parts" ? t("tabParts") : t("tabTeam")) : t("title")}</h1>
+            {!hideTabs && <p className="text-[13px] text-slate-500">{t("intro")}</p>}
           </div>
         </div>
         <div className="w-40"><SelectMenu ariaLabel={t("period")} value={period} onChange={(v) => { setPeriod(v as ReportPeriod); setOpenIds([]); }} options={PERIODS} /></div>
@@ -315,11 +317,11 @@ export default function JobReports({ companyId, team, weekStartsOn, initialTab =
       </div>
 
       <div className="mt-4 flex flex-wrap items-center gap-3">
-        <div role="tablist" className="flex w-full gap-1 rounded-2xl bg-slate-200/60 p-1 sm:w-auto">
+        {!hideTabs && <div role="tablist" className="flex w-full gap-1 rounded-2xl bg-slate-200/60 p-1 sm:w-auto">
           {tabBtn("team", t("tabTeam"), t("tabTeamS"))}
           {tabBtn("parts", t("tabParts"), t("tabPartsS"), pt?.jobs)}
           {owner && tabBtn("pnl", t("tabPnl"), t("tabPnlS"), pnl?.totals.lossJobs)}
-        </div>
+        </div>}
         <p className="text-[12.5px] text-slate-500">{rangeText(from, to)}</p>
         {shown !== "pnl" && <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("searchPerson")} aria-label={t("searchPerson")}
           className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-[14px] placeholder:text-slate-400 focus:border-[#0f766e] focus:outline-none focus:ring-4 focus:ring-[#14a39a]/15 sm:ml-auto sm:w-56" />}
@@ -391,10 +393,12 @@ export default function JobReports({ companyId, team, weekStartsOn, initialTab =
 }
 
 // ---------- Profit & loss (dueño y manager) ----------
-type KpiFn = (art: ReportArtKind, title: string, value: string, hint: string, tone?: string, lock?: boolean) => React.ReactNode;
+type KpiFn = (art: ReportArtKind, title: string, value: string, hint: string, tone?: string, lock?: boolean, go?: () => void) => React.ReactNode;
 function PnlView({ pnl, oldSql, kpi, shortDay }: { pnl: import("@/lib/job-reports").Pnl; oldSql: boolean; kpi: KpiFn; shortDay: (iso: string | null) => string }) {
   const T = useTranslations("jobReports");
   const [all, setAll] = useState(false);
+  const [onlyLoss, setOnlyLoss] = useState(false);
+  const jump = (id: string) => setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" }), 30);
   const t = pnl.totals;
   const tone = (v: number) => (v < 0 ? "text-[#be123c]" : "text-[#15803d]");
   const share = (v: number) => (t.revenue > 0 ? Math.max(0, Math.min(100, (v / t.revenue) * 100)) : 0);
@@ -402,7 +406,8 @@ function PnlView({ pnl, oldSql, kpi, shortDay }: { pnl: import("@/lib/job-report
     { label: T("bar.labor"), v: t.labor, color: "#f59e0b" }, { label: T("bar.materials"), v: t.materials, color: "#2563eb" },
     { label: T("bar.expenses"), v: t.expenses, color: "#7c3aed" }, { label: t.profit >= 0 ? T("profit") : T("loss"), v: t.profit, color: t.profit >= 0 ? "#16a34a" : "#e11d48" },
   ];
-  const list = all ? pnl.jobs : pnl.jobs.slice(0, 12);
+  const src = onlyLoss ? pnl.jobs.filter((j) => j.loss) : pnl.jobs;
+  const list = all || onlyLoss ? src : src.slice(0, 12);
   const cell = (label: string, value: React.ReactNode, cls = "") => (
     <span className={`min-w-0 ${cls}`}>
       <span className="block text-[11px] font-medium text-slate-400 lg:hidden">{label}</span>
@@ -454,23 +459,34 @@ function PnlView({ pnl, oldSql, kpi, shortDay }: { pnl: import("@/lib/job-report
     <>
       {oldSql && <p className="mt-4 rounded-xl border border-[#fcd38d] bg-[#fffbf3] px-4 py-3 text-[13px] text-[#92400e]">{T.rich("oldSql", { b: (c) => <b>{c}</b> })}</p>}
       <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
-        {kpi("revenue", T("c.revenue"), money0(t.revenue), T("jobsFinished", { n: t.jobs }))}
-        {kpi("idle", T("c.costs"), money0(t.costs), T("laborParts", { a: money0(t.labor), b: money0(t.materials) }))}
-        {kpi("profit", t.profit >= 0 ? T("profit") : T("loss"), money0(t.profit), t.margin == null ? T("noRevenue") : T("marginN", { n: t.margin }), tone(t.profit))}
-        {kpi("value", T("k.lossJobs"), String(t.lossJobs), t.lossJobs ? T("lostV", { v: money0(t.lossAmount) }) : T("none"), t.lossJobs ? "text-[#be123c]" : undefined)}
-        {kpi("parts", T("k.notAccounted"), money0(t.unscannedValue + t.countValue), T("notAccHint"), t.unscannedValue + t.countValue > 0 ? "text-[#b45309]" : undefined)}
+        {kpi("revenue", T("c.revenue"), money0(t.revenue), T("jobsFinished", { n: t.jobs }), undefined, false, () => { setOnlyLoss(false); jump("pnl-jobs"); })}
+        {kpi("idle", T("c.costs"), money0(t.costs), T("laborParts", { a: money0(t.labor), b: money0(t.materials) }), undefined, false, () => jump("pnl-where"))}
+        {kpi("profit", t.profit >= 0 ? T("profit") : T("loss"), money0(t.profit), t.margin == null ? T("noRevenue") : T("marginN", { n: t.margin }), tone(t.profit), false, () => { setOnlyLoss(t.profit < 0); jump("pnl-jobs"); })}
+        {kpi("value", T("k.lossJobs"), String(t.lossJobs), t.lossJobs ? T("lostV", { v: money0(t.lossAmount) }) : T("none"), t.lossJobs ? "text-[#be123c]" : undefined, false, t.lossJobs ? () => { setOnlyLoss(true); jump("pnl-jobs"); } : undefined)}
+        {kpi("parts", T("k.notAccounted"), money0(t.unscannedValue + t.countValue), T("notAccHint"), t.unscannedValue + t.countValue > 0 ? "text-[#b45309]" : undefined, false, () => { window.location.href = "/dashboard/jobs/reports?tab=parts"; })}
       </div>
 
       <div className="mt-4 grid gap-4 xl:grid-cols-2">
         <section className={`${card} p-4 lg:p-5`}>
           <p className="text-[15px] font-semibold text-[#0b1f3a]">{T("ownerSummary")}</p>
           <ul className="mt-2 space-y-1.5">
-            {pnl.findings.map((f) => (
-              <li key={f} className="flex gap-2 text-[13.5px] text-slate-700"><span className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-[#14a39a]" />{f}</li>
-            ))}
+            {pnl.findings.map((f, i) => {
+              // Paso 10h: cada punto lleva a su lugar. El de "trabajos que perdieron" abre la lista solo con esos.
+              const lost = t.lossJobs > 0 && pnl.jobs.filter((j) => j.loss).slice(0, 1).some((j) => f.includes(j.number));
+              return (
+                <li key={f}>
+                  <button type="button" onClick={() => { if (i === 0) setOnlyLoss(false); if (lost) setOnlyLoss(true); jump(lost || i === 0 ? "pnl-jobs" : "pnl-where"); }}
+                    className={`flex w-full gap-2 rounded-lg px-1.5 py-1 text-left text-[13.5px] transition-colors hover:bg-slate-50 ${lost ? "text-[#be123c]" : "text-slate-700"}`}>
+                    <span className={`mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full ${lost ? "bg-[#e11d48]" : "bg-[#14a39a]"}`} />
+                    <span className="flex-1">{f}</span>
+                    <span className="shrink-0 text-slate-300">›</span>
+                  </button>
+                </li>
+              );
+            })}
           </ul>
         </section>
-        <section className={`${card} p-4 lg:p-5`}>
+        <section id="pnl-where" className={`${card} scroll-mt-24 p-4 lg:p-5`}>
           <p className="text-[15px] font-semibold text-[#0b1f3a]">{T("whereMoney")}</p>
           <p className="text-[12.5px] text-slate-500">{T("perDollar")}</p>
           <ul className="mt-3 space-y-2.5">
@@ -485,13 +501,20 @@ function PnlView({ pnl, oldSql, kpi, shortDay }: { pnl: import("@/lib/job-report
         </section>
       </div>
 
-      <section className={`${card} mt-4 overflow-hidden`}>
-        <div className="border-b border-slate-100 px-4 py-3 lg:px-5"><p className="text-[15px] font-semibold text-[#0b1f3a]">{T("jobByJob")}</p><p className="text-[12.5px] text-slate-500">{T("jobByJobHint")}</p></div>
+      <section id="pnl-jobs" className={`${card} mt-4 scroll-mt-24 overflow-hidden`}>
+        <div className="flex flex-wrap items-center gap-3 border-b border-slate-100 px-4 py-3 lg:px-5">
+          <div className="mr-auto"><p className="text-[15px] font-semibold text-[#0b1f3a]">{T("jobByJob")}</p><p className="text-[12.5px] text-slate-500">{T("jobByJobHint")}</p></div>
+          {t.lossJobs > 0 && (
+            <button type="button" onClick={() => setOnlyLoss((v) => !v)} className={`rounded-full px-3 py-1 text-[12.5px] font-semibold ring-1 ${onlyLoss ? "bg-[#be123c] text-white ring-[#be123c]" : "bg-[#fff1f2] text-[#be123c] ring-[#fecdd3]"}`}>
+              {onlyLoss ? T("showAllJobs") : T("onlyLosses", { n: t.lossJobs })}
+            </button>
+          )}
+        </div>
         <div className={`hidden items-center gap-x-3 border-b border-slate-100 px-5 py-2.5 text-[11.5px] font-semibold uppercase tracking-wide text-slate-400 lg:grid ${PNL_COLS}`}>
           {[T("h.job"), T("c.revenue"), T("c.labor"), T("c.materials"), T("c.expenses"), T("c.profit"), T("c.margin")].map((l) => <span key={l}>{l}</span>)}
         </div>
         {pnl.jobs.length === 0 ? <Empty text={T("noneFinished")} /> : <ul className="divide-y divide-slate-100">{list.map(jobLine)}</ul>}
-        {pnl.jobs.length > 12 && (
+        {!onlyLoss && pnl.jobs.length > 12 && (
           <button type="button" onClick={() => setAll((a) => !a)} className="w-full border-t border-slate-100 py-2.5 text-[13px] font-semibold text-[#0f766e] hover:bg-[#f6fbfa]">{all ? T("showFewer") : T("showAll", { n: pnl.jobs.length })}</button>
         )}
       </section>

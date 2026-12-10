@@ -26,7 +26,7 @@ export default function NotificationsBell() {
         {unread > 0 && <span className="absolute -right-0.5 top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#e11d48] px-1 text-[10.5px] font-bold tabular-nums leading-none text-white ring-2 ring-white">{unread > 999 ? "999+" : unread}</span>}
       </PopoverButton>
       <PopoverPanel anchor="bottom end" transition
-        className="z-50 mt-2 flex max-h-[min(34rem,calc(100dvh-6rem))] w-[22rem] max-w-[calc(100vw-1.5rem)] origin-top-right flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_16px_50px_rgba(15,40,60,0.18)] transition duration-200 ease-out data-[closed]:scale-95 data-[closed]:opacity-0">
+        className="z-50 mt-2 flex max-h-[min(34rem,calc(100dvh-6rem))] w-[min(18.5rem,calc(100vw-2.5rem))] origin-top-right sm:w-[22rem] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_16px_50px_rgba(15,40,60,0.18)] transition duration-200 ease-out data-[closed]:scale-95 data-[closed]:opacity-0">
         {({ close }) => (
           <>
             <div className="flex shrink-0 items-center justify-between border-b border-slate-100 px-4 py-2.5 sm:px-5 sm:py-3">

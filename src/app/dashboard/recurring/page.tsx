@@ -1,3 +1,4 @@
+import MoneyTabs from "@/components/expenses/MoneyTabs";
 import { redirect } from "next/navigation";
 import NoAccess from "@/components/customers/NoAccess";
 import RecurringWorkspace from "@/components/finances/RecurringWorkspace";
@@ -15,5 +16,5 @@ export default async function RecurringPage() {
   // Primero se crean los que ya tocan, luego se lista
   await supabase.rpc("recurring_expenses_run", { p_company: current.id, p_today: today }).then(() => null, () => null);
   const { data, error } = await supabase.from("recurring_expenses").select("*").eq("company_id", current.id).order("is_active", { ascending: false }).order("next_date").limit(500);
-  return <RecurringWorkspace companyId={current.id} actor={user.fullName || user.email || ""} today={today} rows={(data ?? []) as Recurring[]} needsSql={Boolean(error)} />;
+  return <><MoneyTabs active="expenses" canMoney={current.role === "owner" || current.role === "manager"} sub="recurring" /><RecurringWorkspace companyId={current.id} actor={user.fullName || user.email || ""} today={today} rows={(data ?? []) as Recurring[]} needsSql={Boolean(error)} /></>;
 }

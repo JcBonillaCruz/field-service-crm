@@ -1,4 +1,6 @@
+import { whiteRow } from "@/lib/white-label";
 import { NextResponse, type NextRequest } from "next/server";
+import { logoImg, logoSize } from "@/lib/email-logo";
 import { getSession } from "@/lib/session";
 import { canManageSales, pdfOf } from "@/lib/sales";
 import { isDocLang } from "@/lib/doc-lang";
@@ -40,13 +42,14 @@ export async function POST(request: NextRequest) {
     supabase.from("jobs").select("number").eq("id", row.job_id).maybeSingle(),
     supabase.from("companies").select("name").eq("id", current.id).maybeSingle(),
     supabase.from("sales_prefs").select("logo_url, org_info, pdf_settings").eq("company_id", current.id).maybeSingle(),
-    supabase.from("company_plans").select("white_label").eq("company_id", current.id).maybeSingle(),
+    whiteRow(supabase, current.id),
   ]);
   const lang = isDocLang(b.lang) ? b.lang : (isDocLang(row.lang) ? row.lang : "en");
   const company = (co?.name as string | undefined) || "BrightPro";
   const accent0 = pdfOf((prefs?.pdf_settings ?? null) as never).accent;
   const accent = accent0 === "#2f3437" ? "#0f766e" : accent0;
   const logo = (prefs?.logo_url as string | null | undefined) ?? null;
+  const logoDims = await logoSize(logo); // Paso 10e: Outlook
   const white = Boolean((plan as { white_label?: boolean } | null)?.white_label);
   const origin = request.headers.get("origin") || `https://${request.headers.get("host")}`;
   const link = `${origin}/report/${b.token}`;
@@ -59,7 +62,7 @@ export async function POST(request: NextRequest) {
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f6f8;padding:28px 12px"><tr><td align="center">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#ffffff;border-radius:14px;overflow:hidden;border:1px solid #e5e7eb">
 <tr><td style="background:${accent};height:6px;font-size:0">&nbsp;</td></tr>
-<tr><td style="padding:26px 32px 8px">${logo ? `<img src="${logo}" alt="${esc(company)}" style="max-height:70px;max-width:220px;display:block">` : `<p style="margin:0;font-size:20px;font-weight:700;color:#0b1f3a">${esc(company)}</p>`}</td></tr>
+<tr><td style="padding:26px 32px 8px">${logo ? logoImg(logo, company, logoDims, 220, 70) : `<p style="margin:0;font-size:20px;font-weight:700;color:#0b1f3a">${esc(company)}</p>`}</td></tr>
 <tr><td style="padding:8px 32px 4px"><table role="presentation" width="100%" style="background:#f8fafc;border-radius:10px"><tr>
 <td style="padding:14px 18px"><p style="margin:0;color:#64748b;font-size:12px;text-transform:uppercase;letter-spacing:.5px">${es ? "Reporte de servicio" : "Service report"}</p>
 <p style="margin:4px 0 0;font-size:18px;font-weight:700;color:#0b1f3a">${esc(String(job?.number ?? ""))}</p></td></tr></table></td></tr>

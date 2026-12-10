@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
+import { useRouter } from "next/navigation";
 import { AdminCompany, MODULE_ICON, accessOfRow, ago, idleDays, lastSeen, moduleOf } from "@/lib/admin-data";
 import { Access, Prices, lastDay, usd0 } from "@/lib/billing";
 import SelectMenu from "@/components/ui/SelectMenu";
@@ -34,6 +35,7 @@ const ini = (s: string) => s.split(/\s+/).filter(Boolean).slice(0, 2).map((w) =>
 
 // Paso 6.27 · Companies a todo lo ancho: pestañas con contador, vista rápida al pasar el mouse y ficha al lado
 export default function AdminCompanies({ rows, locale, prices, initialQ = "", initialOpen = null }: { rows: AdminCompany[]; locale: string; prices: Prices; initialQ?: string; initialOpen?: string | null }) {
+  const router = useRouter();
   const t = useTranslations("admin");
   const [q, setQ] = useState(initialQ);
   const [f, setF] = useState<F>("all");
@@ -75,7 +77,7 @@ export default function AdminCompanies({ rows, locale, prices, initialQ = "", in
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("search")} aria-label={t("search")} className="min-w-0 flex-1 bg-transparent text-[#0b1f3a] outline-none" />
           </label>
           <div className="w-44"><SelectMenu value={ind} onChange={setInd} ariaLabel={t("module")}
-            options={[{ value: "all", label: t("x.allIndustries") }, ...(["hvac", "cleaning", "restoration", "general"] as const).map((k) => ({ value: k, label: t(`mod.${k}`) }))]} /></div>
+            options={[{ value: "all", label: t("x.allIndustries") }, ...(["hvac", "cleaning", "restoration", "construction", "general"] as const).map((k) => ({ value: k, label: t(`mod.${k}`) }))]} /></div>
           <div className="w-48"><SelectMenu value={sort} onChange={setSort} ariaLabel={t("x.sortBy")}
             options={(["days", "recent", "newest", "name"] as const).map((k) => ({ value: k, label: t(`x.sort.${k}`) }))} /></div>
           <button type="button" onClick={exportCsv} className={`${btn} ml-auto`}><AdminIcon name="note" size={15} />{t("x.export")}</button>
@@ -137,7 +139,7 @@ export default function AdminCompanies({ rows, locale, prices, initialQ = "", in
                     <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
                       <div className="flex justify-end gap-1">
                         <Link href={`/admin/companies/${c.id}/view`} prefetch={false} title={t("viewAccount")} aria-label={t("viewAccount")} className="flex h-[30px] w-[30px] items-center justify-center rounded-lg text-[#5b6675] transition-colors hover:bg-[#e2f3ef] hover:text-[#0f766e]"><AdminIcon name="eye" size={16} /></Link>
-                        <Link href={`/admin/companies/${c.id}`} prefetch={false} title={t("x.fullRecord")} aria-label={t("x.fullRecord")} className="flex h-[30px] w-[30px] items-center justify-center rounded-lg text-[#5b6675] transition-colors hover:bg-[#e2f3ef] hover:text-[#0f766e]"><AdminIcon name="open" size={16} /></Link>
+                        <Link href={`/admin/companies/${c.id}`} prefetch={false} onTouchStart={() => router.prefetch(`/admin/companies/${c.id}`)} onMouseEnter={() => router.prefetch(`/admin/companies/${c.id}`)} title={t("x.fullRecord")} aria-label={t("x.fullRecord")} className="flex h-[30px] w-[30px] items-center justify-center rounded-lg text-[#5b6675] transition-colors hover:bg-[#e2f3ef] hover:text-[#0f766e]"><AdminIcon name="open" size={16} /></Link>
                       </div>
                     </td>
                   </tr>
@@ -195,7 +197,7 @@ export default function AdminCompanies({ rows, locale, prices, initialQ = "", in
                 ))}
               </ul>
             </div>
-            <Link href={`/admin/companies/${cur.c.id}`} prefetch={false} className="flex items-center justify-center gap-2 rounded-[10px] border border-[#e1e5ea] py-2.5 text-[13px] font-semibold text-[#0f766e] hover:bg-[#f4f9f8]">{t("x.fullRecord")}<AdminIcon name="back" size={15} className="rotate-180" /></Link>
+            <Link href={`/admin/companies/${cur.c.id}`} prefetch={false} onTouchStart={() => router.prefetch(`/admin/companies/${cur.c.id}`)} onMouseEnter={() => router.prefetch(`/admin/companies/${cur.c.id}`)} className="flex items-center justify-center gap-2 rounded-[10px] border border-[#e1e5ea] py-2.5 text-[13px] font-semibold text-[#0f766e] hover:bg-[#f4f9f8]">{t("x.fullRecord")}<AdminIcon name="back" size={15} className="rotate-180" /></Link>
           </div>
         </aside>
       )}

@@ -8,12 +8,15 @@ import { addDays, dayStart, isoDay, startOfMonth, startOfWeek } from "@/lib/jobs
 //   on_site = en sitio (Start → Pause / Finish)
 // Aquí solo se suman y se muestran. La oficina corrige con motivo (queda en tech_time_log).
 // =====================================================================
-export type TimeKind = "shift" | "travel" | "on_site";
+export type TimeKind = "shift" | "travel" | "on_site" | "lunch" | "break";
+// C.11d: almuerzo y descanso. is_paid se guarda al empezar (almuerzo según Ajustes; descanso siempre pagado)
+export const isPause = (k: TimeKind) => k === "lunch" || k === "break";
 export type TimeEntry = {
   id: string; user_id: string; kind: TimeKind; started_at: string; ended_at: string | null;
   job_id: string | null; job_number: string | null; customer_name: string | null; visit_no: number | null; note: string | null;
   is_manual: boolean; edited_by_name: string | null; edited_at: string | null;
   fix_reason: string | null; orig_started_at: string | null; orig_ended_at: string | null;
+  is_paid?: boolean | null;
 };
 // Registro borrado por dueño/manager (sale tachado en la hoja, con quién y por qué)
 export type RemovedTime = {
@@ -25,15 +28,19 @@ export const KIND_META: Record<TimeKind, { label: string; short: string; color: 
   shift: { label: "Work day", short: "Clocked", color: "#0f766e", soft: "#e9f7f4" },
   on_site: { label: "On site", short: "On site", color: "#d97706", soft: "#fff6e6" },
   travel: { label: "Travel", short: "Travel", color: "#6d28d9", soft: "#f3efff" },
+  lunch: { label: "Lunch", short: "Lunch", color: "#64748b", soft: "#f1f5f9" },
+  break: { label: "Break", short: "Break", color: "#94a3b8", soft: "#f8fafc" },
 };
 export const KIND_OPTIONS = [
   { value: "shift", label: "Work day (clock in / clock out)" },
   { value: "on_site", label: "On site (working at a job)" },
   { value: "travel", label: "Travel (driving to a job)" },
+  { value: "lunch", label: "Lunch" },
+  { value: "break", label: "Break" },
 ];
 
 // Un registro abierto por más de este tiempo casi seguro es un olvido (no marcó salida)
-export const STALE_MIN: Record<TimeKind, number> = { shift: 16 * 60, on_site: 14 * 60, travel: 6 * 60 };
+export const STALE_MIN: Record<TimeKind, number> = { shift: 16 * 60, on_site: 14 * 60, travel: 6 * 60, lunch: 4 * 60, break: 3 * 60 };
 export const rawMinutes = (e: Pick<TimeEntry, "started_at" | "ended_at">, now: number) =>
   Math.max(0, ((e.ended_at ? new Date(e.ended_at).getTime() : now) - new Date(e.started_at).getTime()) / 60000);
 export const isStale = (e: TimeEntry, now: number) => !e.ended_at && rawMinutes(e, now) > STALE_MIN[e.kind];
@@ -43,7 +50,8 @@ export const minutesOf = (e: TimeEntry, now: number) => (isStale(e, now) ? 0 : r
 export type DaySum = {
   key: string; entries: TimeEntry[];
   shift: number; travel: number; site: number;
-  worked: number;       // horas del día: entrada→salida; si no marcó entrada, traslado + en sitio
+  lunch: number; brk: number; unpaid: number;   // C.11d: almuerzo, descanso y lo que no se paga (se resta)
+  worked: number;       // horas del día: entrada→salida menos pausas sin pago; si no marcó entrada, traslado + en sitio
   other: number;        // tiempo del día que no fue ni traslado ni en sitio (taller, espera, comida)
   firstIn: string | null; lastOut: string | null;
   open: boolean; stale: boolean; edited: boolean; jobs: number;
@@ -51,19 +59,22 @@ export type DaySum = {
 
 export function sumDay(key: string, entries: TimeEntry[], now: number): DaySum {
   const list = [...entries].sort((a, b) => a.started_at.localeCompare(b.started_at));
-  let shift = 0, travel = 0, site = 0;
+  let shift = 0, travel = 0, site = 0, lunch = 0, brk = 0, unpaid = 0;
   const jobs = new Set<string>();
   for (const e of list) {
     const m = minutesOf(e, now);
-    if (e.kind === "shift") shift += m; else if (e.kind === "travel") travel += m; else site += m;
+    if (e.kind === "shift") shift += m; else if (e.kind === "travel") travel += m;
+    else if (e.kind === "lunch") lunch += m; else if (e.kind === "break") brk += m; else site += m;
+    if (isPause(e.kind) && e.is_paid === false) unpaid += m;
     if (e.job_id && e.kind === "on_site") jobs.add(e.job_id);
   }
   const shifts = list.filter((e) => e.kind === "shift");
-  const span = shifts.length ? shifts : list;
+  const span = shifts.length ? shifts : list.filter((e) => !isPause(e.kind));
   const open = span.some((e) => !e.ended_at);
-  const worked = shifts.length ? shift : travel + site;
+  const worked = shifts.length ? Math.max(0, shift - unpaid) : travel + site;
   return {
-    key, entries: list, shift, travel, site, worked, other: Math.max(0, worked - travel - site),
+    key, entries: list, shift, travel, site, lunch, brk, unpaid, worked,
+    other: Math.max(0, worked - travel - site - (lunch + brk - unpaid)),
     firstIn: span[0]?.started_at ?? null,
     lastOut: open || !span.length ? null : span.map((e) => e.ended_at as string).sort().at(-1) ?? null,
     open, stale: list.some((e) => isStale(e, now)), edited: list.some((e) => e.edited_at || e.is_manual), jobs: jobs.size,
@@ -78,11 +89,12 @@ export function byDay(entries: TimeEntry[], now: number, keyOf: (iso: string) =>
   return new Map(Array.from(groups, ([k, list]) => [k, sumDay(k, list, now)]));
 }
 
-export type Totals = { worked: number; shift: number; travel: number; site: number; other: number; days: number; jobs: number; open: boolean; stale: boolean; edited: boolean };
+export type Totals = { worked: number; shift: number; travel: number; site: number; other: number; lunch: number; brk: number; unpaid: number; days: number; jobs: number; open: boolean; stale: boolean; edited: boolean };
 export function totalOf(days: DaySum[]): Totals {
-  const t: Totals = { worked: 0, shift: 0, travel: 0, site: 0, other: 0, days: 0, jobs: 0, open: false, stale: false, edited: false };
+  const t: Totals = { worked: 0, shift: 0, travel: 0, site: 0, other: 0, lunch: 0, brk: 0, unpaid: 0, days: 0, jobs: 0, open: false, stale: false, edited: false };
   for (const d of days) {
     t.worked += d.worked; t.shift += d.shift; t.travel += d.travel; t.site += d.site; t.other += d.other; t.jobs += d.jobs;
+    t.lunch += d.lunch; t.brk += d.brk; t.unpaid += d.unpaid;
     if (d.worked > 0 || d.entries.length) t.days += 1;
     t.open = t.open || d.open; t.stale = t.stale || d.stale; t.edited = t.edited || d.edited;
   }
@@ -131,6 +143,7 @@ export function timeError(e: { message?: string; code?: string; hint?: string } 
     return "Run paso-5.7-timesheets.sql in Supabase first.";
   if (e.hint) return e.hint;
   if (m.includes("NO_ACCESS")) return "You don't have permission to do this.";
+  if (m.includes("tech_time_one_open_pause")) return "This person is already on a lunch or break. End it first.";
   if (m.includes("tech_time_one_open")) return "This person already has an open entry of that kind. Close it first.";
   return "Something went wrong. Try again.";
 }

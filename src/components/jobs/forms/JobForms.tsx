@@ -1,5 +1,6 @@
 "use client";
 
+import { lockScroll } from "@/lib/use-scroll-lock";
 import { useTranslations } from "next-intl";
 import { useEquipText, useFormTitle, useFormTx } from "@/i18n/useFormTx";
 import { useFmt, useJobError } from "@/i18n/useFmt";
@@ -208,7 +209,7 @@ export function FormEditor({ ed, setEd, jobId, visitId, ranges, equip, readOnly,
   const empty = Object.keys(cleanForm(ed.kind, ed.data)).filter((k) => k !== "mode").length === 0;
 
   // Sin desplazar la página de atrás mientras el formulario está abierto
-  useEffect(() => { const o = document.body.style.overflow; document.body.style.overflow = "hidden"; return () => { document.body.style.overflow = o; }; }, []);
+  useEffect(() => lockScroll(), []);
 
   async function save(submit: boolean) {
     if (busy) return false;

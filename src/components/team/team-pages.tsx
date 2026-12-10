@@ -6,6 +6,8 @@ import TeamView, { WorkInfo } from "@/components/team/TeamView";
 import InviteForm from "@/components/team/InviteForm";
 import MemberForm, { MemberTypeRate, PayRate, WorkProfile } from "@/components/team/MemberForm";
 import CrewPeople, { CrewPerson } from "@/components/team/CrewPeople";
+import { TeamTabs } from "@/components/ui/MergedTabs";
+import { canManageJobs } from "@/lib/jobs";
 
 // =====================================================================
 // Team es el mismo en todas las apps; solo cambia la dirección para que el menú
@@ -43,6 +45,8 @@ export async function TeamListPage({ searchParams }: { searchParams: { tab?: str
   ((work.data ?? []) as (WorkInfo & { user_id: string })[]).forEach((w) => { workOf[w.user_id] = { worker_type: w.worker_type, can_receive_jobs: w.can_receive_jobs }; });
   return (
     <>
+      {/* Paso 10k: Días libres ahora vive aquí, como pestaña de Equipo */}
+      <TeamTabs active="team" showOff={canManageJobs(current.role)} />
       <TeamView companyId={current.id} members={(members.data ?? []) as Member[]} invites={(invites.data ?? []) as Invite[]} vanOf={vanOf} work={workOf}
         me={user.id} myRole={current.role} needsSql={Boolean(members.error || invites.error)} initialTab={searchParams.tab === "invites" ? "invites" : "members"} />
       <CrewPeople companyId={current.id} people={people} canPay={canPay}

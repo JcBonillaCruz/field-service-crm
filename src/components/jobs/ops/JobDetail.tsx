@@ -1,6 +1,7 @@
 "use client";
 
 import CrewAttendance from "@/components/jobs/crews/CrewAttendance";
+import JobLinkChip from "@/components/construction/JobLinkChip";
 import { ArrivalCard, FinalCard, RoomChecklist, useCleanReview } from "@/components/jobs/cleaning/CleanChecks";
 import ServiceReportStudio from "@/components/jobs/report/ServiceReportStudio";
 import { PlanTag } from "@/components/jobs/plans/PlanArt";
@@ -11,7 +12,7 @@ import { createClient } from "@/lib/supabase/client";
 import { askConfirm } from "@/lib/confirm";
 import {
   JobSettings, JobStatus, Priority, SiteAddress, TechChip, VisitStatus, addressLine, afterHoursFee, afterHoursOf,
-  mapsLink,
+  isoDay, mapsLink,
 } from "@/lib/jobs";
 import { OpsJob, groupOf, progressOf } from "@/lib/operations";
 import { AfterHoursMoon, StatusArt, TechDot } from "@/components/jobs/EventBar";
@@ -79,6 +80,8 @@ export default function JobDetail({ companyId, data, docs, photoUrls, isOwner, s
   const jobError = useJobError();
   const { usd, dayShort: fmtDayShort, time: fmtTime, businessHours: businessHoursLabel } = jt;
   const when = (iso: string | null) => (iso ? jt.dateTime(new Date(iso)) : null);
+  // Paso 10h: "Asignar" abre Asignar trabajos en el DÍA de esa visita y con esa visita ya escogida (cada visita puede llevar otra gente)
+  const assignHref = (v: { id: string; starts_at: string | null }) => `/dashboard/jobs/assign?${v.starts_at ? `date=${isoDay(new Date(v.starts_at))}&` : ""}visit=${v.id}`;
   const router = useRouter();
   const j = data.job;
   const [now, setNow] = useState(() => Date.now());
@@ -193,15 +196,19 @@ export default function JobDetail({ companyId, data, docs, photoUrls, isOwner, s
     <div className="min-h-[calc(100dvh-4rem)] bg-[#f4f6f8] pb-24 lg:pb-10">
       {/* Encabezado */}
       <div className="border-b border-slate-200 bg-white px-4 py-4 lg:px-8">
-        <div className="flex flex-wrap items-start gap-4">
+        {/* Paso 10.5g: en el celular → fila 1: atrás · ícono chico · número · Llamar/Editar; abajo el resto a todo lo ancho */}
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-3 lg:items-start lg:gap-4">
           <Link prefetch={false} href="/dashboard/jobs/operations" aria-label={T("back")}
             className="mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-slate-200 text-slate-500 transition-all hover:-translate-x-0.5 hover:border-[#14a39a] hover:text-[#0f766e]">
             <Icon d="M15 5 8 12l7 7" />
           </Link>
-          {group === "done" && !cancelled ? <StatusArt s="completed" size={58} /> : <ProgressRing pct={cancelled ? 0 : pct} size={58} stroke={5} color={cancelled ? "#94a3b8" : groupTone[group]} />}
-          <div className="min-w-0 flex-1">
+          <span className="lg:hidden">{group === "done" && !cancelled ? <StatusArt s="completed" size={34} /> : <ProgressRing pct={cancelled ? 0 : pct} size={34} stroke={4} color={cancelled ? "#94a3b8" : groupTone[group]} />}</span>
+          <span className="hidden lg:block">{group === "done" && !cancelled ? <StatusArt s="completed" size={58} /> : <ProgressRing pct={cancelled ? 0 : pct} size={58} stroke={5} color={cancelled ? "#94a3b8" : groupTone[group]} />}</span>
+          <span className="min-w-0 flex-1 truncate whitespace-nowrap text-[13px] font-semibold text-slate-400 lg:hidden">{T("jobNum", { n: j.number })}</span>
+          <div className="order-last min-w-0 basis-full lg:order-none lg:basis-auto lg:flex-1">
             <p className="flex flex-wrap items-center gap-2 text-[13px] font-semibold text-slate-400">
-              <span>{T("jobNum", { n: j.number })}</span>
+              <span className="hidden lg:inline">{T("jobNum", { n: j.number })}</span>
+              <JobLinkChip jobId={j.id} />
               {plan && <Link prefetch={false} href={`/dashboard/jobs/plans/${plan.id}`} title={T("planTitle", { name: plan.name })} className="transition-transform hover:-translate-y-px"><PlanTag label={T("planLabel")} /></Link>}
               {data.type && <span className="rounded-full px-2 py-0.5 text-[11.5px]" style={{ background: `${data.type.color}18`, color: data.type.color }}>{data.type.name}</span>}
               {(j.priority === "urgent" || j.priority === "high") && <span className={`rounded-full px-2 py-0.5 text-[10.5px] font-bold uppercase ${j.priority === "urgent" ? "bg-[#ffe4e6] text-[#be123c]" : "bg-[#fff4e0] text-[#b45309]"}`}>{jt.priority(j.priority)}</span>}
@@ -209,28 +216,28 @@ export default function JobDetail({ companyId, data, docs, photoUrls, isOwner, s
             </p>
             <h1 className="mt-0.5 truncate text-[19px] lg:text-[21px] font-semibold tracking-tight text-[#0b1f3a]">{j.customer_name || j.title || T("job")}</h1>
             {j.title && j.customer_name && <p className="truncate text-[14px] text-slate-500">{j.title}</p>}
-            <div className="mt-2 flex flex-wrap items-center gap-2">
-              <JobStatusBadge s={j.status} />
+            <div className="mt-2 flex items-center gap-2 overflow-x-auto [scrollbar-width:none] lg:flex-wrap lg:overflow-visible">
+              <span className="shrink-0"><JobStatusBadge s={j.status} /></span>
               {!cancelled && (
                 <button type="button" disabled={srBusy} onClick={openReport} title={T("reportTitle")}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-[12.5px] font-semibold text-[#0f766e] transition-colors hover:border-[#0f766e] disabled:opacity-50">
+                  className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-[12.5px] font-semibold text-[#0f766e] transition-colors hover:border-[#0f766e] disabled:opacity-50">
                   <svg viewBox="0 0 20 20" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M5 2.5h7l3.5 3.5V17a.5.5 0 0 1-.5.5H5a.5.5 0 0 1-.5-.5V3a.5.5 0 0 1 .5-.5zM11.5 2.5v4h4M7.5 10.5h5M7.5 13.5h5" /></svg>
                   {srBusy ? T("preparing") : T("report")}
                 </button>
               )}
               <DelayTag job={ops} now={now} />
               {j.status === "on_hold" && j.hold_reason && <span className="rounded-full bg-[#fff1f2] px-2.5 py-0.5 text-[12px] font-semibold text-[#be123c]">{jt.hold(j.hold_reason)}</span>}
-              {afterHours && <AfterHoursMoon withText size={20} />}
+              {afterHours && <AfterHoursMoon withText size={18} />}
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {phone && <a href={`tel:${phone}`} className="inline-flex h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-[14px] font-medium text-slate-700 transition-colors hover:border-[#14a39a] hover:text-[#0f766e]"><Icon d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z" />{T("call")}</a>}
+          <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+            {phone && <a href={`tel:${phone}`} className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-2.5 text-[13.5px] lg:h-10 lg:gap-2 lg:px-3 lg:text-[14px] font-medium text-slate-700 transition-colors hover:border-[#14a39a] hover:text-[#0f766e]"><Icon d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z" />{T("call")}</a>}
             {!cancelled && cv && ["paused", "on_hold"].includes(cv.status) && <button type="button" disabled={busy === "resume"} onClick={() => officeAction("resume")} className="inline-flex h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-[14px] font-medium text-slate-700 transition-colors hover:border-[#14a39a] hover:text-[#0f766e] disabled:opacity-60"><Icon d="M8 5v14l11-7z" />{T("resume")}</button>}
             {!cancelled && cv && ["on_my_way", "in_progress", "paused"].includes(cv.status) && <button type="button" disabled={busy === "finish"} onClick={() => officeAction("finish")} className="inline-flex h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-[14px] font-medium text-slate-700 transition-colors hover:border-[#14a39a] hover:text-[#0f766e] disabled:opacity-60"><Icon d="m5 12.5 4.5 4.5L19 7" />{T("finish")}</button>}
             {!cancelled && !j.invoice_id && j.customer_id && (j.status === "completed" || data.lines.length > 0) && (
               <button type="button" disabled={busy === "invoice"} onClick={createInvoice} className="inline-flex h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-[14px] font-medium text-slate-700 transition-colors hover:border-[#14a39a] hover:text-[#0f766e] disabled:opacity-60"><Icon d="M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h4" />{T("createInvoice")}</button>
             )}
-            <Link prefetch={false} href={`/dashboard/jobs/${j.id}/edit`} className="group inline-flex h-10 items-center gap-2 rounded-lg bg-[#0f766e] px-4 text-[14px] font-semibold text-white shadow-sm shadow-[#0f766e]/30 transition-colors hover:bg-[#0c5f59]">
+            <Link prefetch={false} href={`/dashboard/jobs/${j.id}/edit`} className="group inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#0f766e] px-3 text-[13.5px] font-semibold text-white lg:h-10 lg:gap-2 lg:px-4 lg:text-[14px] shadow-sm shadow-[#0f766e]/30 transition-colors hover:bg-[#0c5f59]">
               <span className="transition-transform duration-200 group-hover:-rotate-12 group-hover:scale-110"><Icon d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" /></span>{T("edit")}
             </Link>
           </div>
@@ -238,7 +245,9 @@ export default function JobDetail({ companyId, data, docs, photoUrls, isOwner, s
 
         {/* Barra de pasos */}
         {!cancelled && (
-          <ol className="mt-5 grid grid-cols-4 gap-y-3 sm:grid-cols-8">
+          <>
+          <MobileSteps steps={steps} reached={reached} when={when} />
+          <ol className="mt-5 hidden grid-cols-8 sm:grid">
             {steps.map((s, i) => (
               <li key={s.label} className="relative flex flex-col items-center text-center">
                 {i > 0 && <span className={`absolute right-1/2 top-[11px] h-[3px] w-full ${i <= reached && s.at ? "bg-[#14a39a]" : "bg-slate-200"}`} style={{ transformOrigin: "left", animation: s.at ? `bp-bar-in .5s ${i * 0.06}s ease-out both` : undefined }} />}
@@ -250,6 +259,7 @@ export default function JobDetail({ companyId, data, docs, photoUrls, isOwner, s
               </li>
             ))}
           </ol>
+          </>
         )}
         {cancelled && <p className="mt-4 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-[14px] text-slate-600">{T("cancelledLine", { when: when(j.cancelled_at) ?? "" })}{j.cancelled_by_name ? T("byX", { name: j.cancelled_by_name }) : ""}{j.cancel_reason ? ` — ${j.cancel_reason}` : ""}</p>}
       </div>
@@ -294,24 +304,31 @@ export default function JobDetail({ companyId, data, docs, photoUrls, isOwner, s
             </div>
             <ul className="mt-3 space-y-2.5">
               {data.visits.map((v) => (
-                <li key={v.id} className={`flex flex-wrap items-center gap-3 rounded-xl border px-3.5 py-3 ${v.id === cv?.id ? "border-[#bfe6da] bg-[#f6fcfa]" : "border-slate-100"}`}>
-                  {["on_my_way", "in_progress", "paused", "on_hold", "completed"].includes(v.status) ? <StatusArt s={v.status} size={34} /> :
-                    <span className="flex h-[34px] w-[34px] items-center justify-center rounded-full bg-slate-100 text-[12px] font-bold text-slate-500">{v.visit_no}</span>}
+                // Paso 10.8f: tarjeta de visita compacta (2 líneas): número · título y estado · fecha y hora; a la derecha las caras del equipo y Cambiar
+                <li key={v.id} className={`flex items-center gap-3 rounded-xl border px-3 py-2.5 ${v.id === cv?.id ? "border-[#bfe6da] bg-[#f6fcfa]" : "border-slate-100"}`}>
+                  {["on_my_way", "in_progress", "paused", "on_hold", "completed"].includes(v.status) ? <StatusArt s={v.status} size={30} /> :
+                    <span className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full bg-slate-100 text-[12px] font-bold text-slate-500">{v.visit_no}</span>}
                   <div className="min-w-0 flex-1">
-                    <p className="text-[14.5px] font-semibold text-[#0b1f3a]">{T("visitN", { n: v.visit_no })} · <span className="font-medium text-slate-600">{jt.visitStatus(v.status)}</span></p>
-                    <p className="text-[13px] text-slate-500">{v.starts_at ? `${fmtDayShort(new Date(v.starts_at))} · ${fmtTime(new Date(v.starts_at))}${v.ends_at ? ` – ${fmtTime(new Date(v.ends_at))}` : ""}` : T("notScheduled")}</p>
+                    <p className="flex min-w-0 items-center gap-1.5">
+                      <span className="whitespace-nowrap text-[14px] font-semibold text-[#0b1f3a]">{T("visitN", { n: v.visit_no })}</span>
+                      <span className="truncate rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">{jt.visitStatus(v.status)}</span>
+                    </p>
+                    <p className="mt-0.5 truncate text-[12.5px] text-slate-500">{v.starts_at ? `${fmtDayShort(new Date(v.starts_at))} · ${fmtTime(new Date(v.starts_at))}${v.ends_at ? `–${fmtTime(new Date(v.ends_at))}` : ""}` : T("notScheduled")}</p>
                     {(v.on_my_way_at || v.started_at || v.finished_at) && (
-                      <p className="mt-0.5 text-[12px] text-slate-400">{[v.on_my_way_at && T("onWayAt", { when: when(v.on_my_way_at) ?? "" }), v.started_at && T("startedAt", { when: when(v.started_at) ?? "" }), v.finished_at && T("endedAt", { when: when(v.finished_at) ?? "" })].filter(Boolean).join(" · ")}</p>
+                      <p className="truncate text-[11.5px] text-slate-400">{[v.on_my_way_at && T("onWayAt", { when: when(v.on_my_way_at) ?? "" }), v.started_at && T("startedAt", { when: when(v.started_at) ?? "" }), v.finished_at && T("endedAt", { when: when(v.finished_at) ?? "" })].filter(Boolean).join(" · ")}</p>
                     )}
                   </div>
-                  <div className="flex items-center gap-1.5">
-                    {v.techs.length === 0 ? <Link prefetch={false} href="/dashboard/jobs/assign" className="rounded-full border border-dashed border-slate-300 px-2.5 py-1 text-[12px] font-semibold text-slate-500 hover:border-[#14a39a] hover:text-[#0f766e]">{T("assign")}</Link>
-                      : v.techs.map((t) => (
-                        <span key={t.user_id} className="flex items-center gap-1.5 rounded-full bg-white py-0.5 pl-0.5 pr-2.5 ring-1 ring-slate-200" title={t.is_lead ? T("lead") : undefined}>
-                          <TechDot t={t} size={22} ring={false} /><span className="text-[12.5px] font-medium text-slate-700">{t.name.split(" ")[0]}</span>
-                          {t.is_lead && v.techs.length > 1 && <span className="text-[9.5px] font-bold uppercase text-[#0f766e]">{T("lead")}</span>}
-                        </span>
-                      ))}
+                  <div className="flex shrink-0 items-center gap-1">
+                    {v.techs.length === 0 ? <Link prefetch={false} href={assignHref(v)} className="rounded-full border border-dashed border-slate-300 px-2.5 py-1 text-[12px] font-semibold text-slate-500 hover:border-[#14a39a] hover:text-[#0f766e]">{T("assign")}</Link> : (
+                      <span className="flex items-center -space-x-1.5" title={v.techs.map((t) => t.name).join(", ")}>
+                        {v.techs.slice(0, 3).map((t) => <span key={t.user_id} className="rounded-full ring-2 ring-white"><TechDot t={t} size={26} ring={false} /></span>)}
+                        {v.techs.length > 3 && <span className="flex h-[26px] w-[26px] items-center justify-center rounded-full bg-slate-100 text-[10.5px] font-bold text-slate-600 ring-2 ring-white">+{v.techs.length - 3}</span>}
+                      </span>
+                    )}
+                    {v.techs.length === 1 && <span className="hidden max-w-[90px] truncate pl-1 text-[12.5px] font-medium text-slate-700 sm:inline">{v.techs[0].name.split(" ")[0]}</span>}
+                    {v.techs.length > 0 && !["completed", "cancelled"].includes(v.status) && (
+                      <Link prefetch={false} href={assignHref(v)} className="rounded-full px-2 py-1 text-[12px] font-semibold text-[#0f766e] hover:bg-[#eefaf6]">{T("change")}</Link>
+                    )}
                   </div>
                 </li>
               ))}
@@ -433,7 +450,7 @@ export default function JobDetail({ companyId, data, docs, photoUrls, isOwner, s
 
           <section className={`${card} p-5`}>
             <div className="flex items-center justify-between"><h2 className="text-[13px] font-semibold uppercase tracking-wide text-slate-400">{T("collabs")}</h2>
-              <Link prefetch={false} href="/dashboard/jobs/assign" className="text-[13px] font-semibold text-[#0f766e] hover:underline">{T("assignLink")}</Link></div>
+              <Link prefetch={false} href={(() => { const v = data.visits.find((x) => !x.techs.length && x.status !== "completed" && x.status !== "cancelled") ?? data.visits.find((x) => x.status !== "completed" && x.status !== "cancelled"); return v ? assignHref(v) : "/dashboard/jobs/assign"; })()} className="text-[13px] font-semibold text-[#0f766e] hover:underline">{T("assignLink")}</Link></div>
             {people.length === 0 ? <p className="mt-2 text-[14px] text-slate-500">{T("nobody")}</p> : (
               <ul className="mt-2 space-y-2">
                 {people.map((p) => (
@@ -495,5 +512,41 @@ function DocLink({ href, label, status, total, paid }: { href: string; label: st
         <span className="block text-[12px] capitalize text-slate-500">{T.has(`doc.${status}` as never) ? T(`doc.${status}` as never) : status.replace(/_/g, " ")}{paid ? T("paid", { v: usd(paid) }) : ""}</span></span>
       <span className="text-[13.5px] font-semibold tabular-nums text-[#0b1f3a]">{usd(Number(total))}</span>
     </Link>
+  );
+}
+
+// Paso 10.5g · Pasos del trabajo en el celular: dos filas de 4 unidas por una curva a la derecha (la segunda fila va de derecha a izquierda),
+// así la línea nunca se corta: Creado → Asignado → Programado → En camino ↴ Empezó ← Terminó ← Facturado ← Pagado
+function MobileSteps({ steps, reached, when }: { steps: { label: string; at: string | null }[]; reached: number; when: (iso: string | null) => string | null }) {
+  const ROW = 66, GAP = 14; // alto fijo de cada fila para que la curva caiga exacta en el centro del círculo
+  const on = (i: number) => Boolean(i <= reached && steps[i]?.at);
+  const Node = ({ i }: { i: number }) => {
+    const s = steps[i];
+    return (
+      <li className="relative flex flex-col items-center text-center" style={{ height: ROW }}>
+        <span className={`relative z-10 flex h-6 w-6 items-center justify-center rounded-full border-2 bg-white ${s.at ? "border-[#14a39a] text-[#0f766e]" : "border-slate-200 text-slate-300"}`}>
+          {s.at ? <svg viewBox="0 0 20 20" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="m5 10.5 3 3 7-7" /></svg> : <span className="h-1.5 w-1.5 rounded-full bg-slate-300" />}
+        </span>
+        <span className={`mt-1 w-full truncate px-0.5 text-[11.5px] font-semibold leading-tight ${s.at ? "text-[#0b1f3a]" : "text-slate-400"}`}>{s.label}</span>
+        <span className="w-full truncate px-0.5 text-[10.5px] leading-tight text-slate-400">{when(s.at) ?? "—"}</span>
+      </li>
+    );
+  };
+  // segmentos entre círculos de una fila (centros en 12.5 / 37.5 / 62.5 / 87.5 %)
+  const Seg = ({ k, top, from }: { k: number; top: number; from: number }) => (
+    <span className={`absolute h-[3px] ${on(k) ? "bg-[#14a39a]" : "bg-slate-200"}`} style={{ top: top + 10.5, left: `${12.5 + from * 25}%`, width: "25%" }} />
+  );
+  return (
+    <div className="relative mt-5 sm:hidden" style={{ height: ROW * 2 + GAP }}>
+      {/* fila 1: 0→1→2→3 */}
+      <Seg k={1} top={0} from={0} /><Seg k={2} top={0} from={1} /><Seg k={3} top={0} from={2} />
+      {/* curva: 3 ↴ 4 */}
+      <span className={`absolute rounded-r-[22px] border-y-[3px] border-r-[3px] ${on(4) ? "border-[#14a39a]" : "border-slate-200"}`}
+        style={{ top: 10.5, left: "87.5%", right: 2, height: ROW + GAP + 3 }} />
+      {/* fila 2 (de derecha a izquierda): 4 ← 5 ← 6 ← 7 */}
+      <Seg k={5} top={ROW + GAP} from={2} /><Seg k={6} top={ROW + GAP} from={1} /><Seg k={7} top={ROW + GAP} from={0} />
+      <ol className="absolute inset-x-0 top-0 grid grid-cols-4">{[0, 1, 2, 3].map((i) => <Node key={i} i={i} />)}</ol>
+      <ol className="absolute inset-x-0 grid grid-cols-4" style={{ top: ROW + GAP }}>{[7, 6, 5, 4].map((i) => <Node key={i} i={i} />)}</ol>
+    </div>
   );
 }

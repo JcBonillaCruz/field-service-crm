@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 import SelectMenu from "@/components/ui/SelectMenu";
 import { OutIcon, groupsFor, itemAt } from "@/components/settings/SettingsHub";
 import type { Role } from "@/lib/types";
+import { useSubscriptionsOn } from "@/components/module-ctx";
 
 // =====================================================================
 // Settings como ventana flotante (Paso 6.17), igual que Inventory settings:
@@ -20,7 +21,7 @@ export default function SettingsWindow({ role, company, children }: { role: Role
   const tc = useTranslations("common");
   const router = useRouter();
   const path = usePathname() || "";
-  const groups = groupsFor(role);
+  const groups = groupsFor(role, useSubscriptionsOn());
   const here = itemAt(path);
   const home = path === "/dashboard/settings";
   const close = () => {

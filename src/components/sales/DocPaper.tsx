@@ -1,8 +1,124 @@
 import { PdfSettings, SalesDoc, SalesLine, Status, addressLines, balanceOf, discountSummary, num2, pdfOf, taxRows } from "@/lib/sales";
+import { cardView, cashDiscountLabel } from "@/lib/card-price";
 import { depositAmount } from "@/lib/templates";
 import { DocLang, docDateTime, docMeta, docRibbon, docTitle, docTx, metaIcon } from "@/lib/doc-lang";
 import { TPL_ICONS, tplOf } from "@/lib/pdf-templates";
 import { Ribbon } from "@/components/sales/SalesBits";
+import { isSnap, progressView, remainingText } from "@/lib/progress-invoice";
+import { scheduleView } from "@/lib/staged-quote";
+import { coView, isChangeOrder } from "@/lib/change-orders";
+
+// Paso C.5: orden de cambio — qué cambia, etapa, lo que escogió el cliente, opciones A/B/C y cómo se cobra
+function CoBlock({ co, lang }: { co: unknown; lang: DocLang }) {
+  const v = coView(co, lang);
+  if (!v) return null;
+  return (
+    <div className="mt-8 break-inside-avoid">
+      <p className="mb-2 text-[0.75em] font-semibold tracking-[0.06em] text-[#5b6b80]">{v.title}{v.name ? ` · ${v.name}` : ""}</p>
+      {v.stage && <p className="text-[0.9em] font-semibold text-[#0b1f3a]">{v.stage}</p>}
+      {v.description && <p className="mt-1 whitespace-pre-line text-[#34465c]">{v.description}</p>}
+      {v.details.length > 0 && (
+        <div className="mt-3 grid gap-x-6 gap-y-1 sm:max-w-[560px] sm:grid-cols-2">
+          {v.details.map((d) => <div key={d.id} className="flex justify-between gap-3 border-t border-[#edf1f3] py-1.5"><span className="text-[#5b6b80]">{d.label}</span><b className="text-right text-[#0b1f3a]">{d.value}</b></div>)}
+        </div>
+      )}
+      {v.options.length > 0 && (
+        <div className="mt-4">
+          <p className="mb-1.5 text-[0.85em] font-semibold text-[#5b6b80]">{v.T.options}</p>
+          <div className="grid gap-2 sm:grid-cols-3">
+            {v.options.map((o) => (
+              <div key={o.id} className="rounded-lg border px-3 py-2" style={{ borderColor: o.on ? "#14a39a" : "#e3e9ec", borderWidth: o.on ? 2 : 1 }}>
+                <div className="flex items-baseline justify-between gap-2"><b className="text-[#0b1f3a]">{o.letter} · {o.title}</b>{o.on && <span className="text-[0.75em] font-bold text-[#0f766e]">{v.T.chosen}</span>}</div>
+                {o.desc && <p className="text-[0.85em] text-[#5b6b80]">{o.desc}</p>}
+                <b className="tabular-nums text-[#0b1f3a]">${num2(o.price)}</b>
+              </div>
+            ))}
+          </div>
+          <p className="mt-1.5 text-[0.85em] text-[#5b6b80]">{v.T.pick}</p>
+        </div>
+      )}
+      <ul className="mt-3 space-y-0.5 text-[0.85em] text-[#5b6b80]">{v.notes.map((n, i) => <li key={i}>• {n}</li>)}</ul>
+    </div>
+  );
+}
+
+// Paso C.4: calendario de pagos de la cotización por etapas (pantalla 5 del diseño)
+function ScheduleBlock({ staged, total, lang }: { staged: unknown; total: number; lang: DocLang }) {
+  const v = scheduleView(staged, total, lang);
+  if (!v) return null;
+  return (
+    <div className="mt-8 break-inside-avoid">
+      <p className="mb-2 text-[0.75em] font-semibold tracking-[0.06em] text-[#5b6b80]">{v.title}</p>
+      <div className="sm:max-w-[560px]">
+        {v.rows.map((r, i) => (
+          <div key={i} className="grid grid-cols-[3.2em_minmax(0,1fr)_auto] gap-3 border-t border-[#edf1f3] py-1.5">
+            <b className="text-[#0b1f3a]">{r.pct}</b><span className="text-[#34465c]">{r.when}</span><b className="tabular-nums text-[#0b1f3a]">${num2(r.amount)}</b>
+          </div>
+        ))}
+      </div>
+      <p className="mt-2 text-[0.85em] leading-relaxed text-[#5b6b80]">{v.foot}</p>
+    </div>
+  );
+}
+
+// Paso C.3: bloque "Project progress" de la factura de avance (pantalla 6 del diseño)
+function ProgressBlock({ snap, lang, amount }: { snap: unknown; lang: DocLang; amount: number }) {
+  if (!isSnap(snap)) return null;
+  const v = progressView(snap, lang, amount);
+  const DOT = { paid: { bg: "#059669", bd: "#059669", tc: "#0b1f3a", sc: "#047857" }, now: { bg: "#0f766e", bd: "#0f766e", tc: "#0b1f3a", sc: "#0f766e" }, wait: { bg: "#fff", bd: "#cbd5e1", tc: "#7a8899", sc: "#7a8899" } };
+  const BOX = { done: { bg: "#059669", bd: "#059669", c: "#0b1f3a" }, run: { bg: "#e9f7f4", bd: "#14a39a", c: "#0b1f3a" }, wait: { bg: "#fff", bd: "#cbd5e1", c: "#7a8899" } };
+  const ln = "flex justify-between border-t border-[#edf1f3] py-1.5";
+  const rem = remainingText(v, (n) => `$${num2(n)}`);
+  return (
+    <div className="mt-8 break-inside-avoid">
+      <p className="mb-2 text-[0.75em] font-semibold tracking-[0.06em] text-[#5b6b80]">{v.title}</p>
+      <div className="flex flex-col">
+        {v.steps.map((g) => {
+          const d = DOT[g.state];
+          return (
+            <div key={g.key} className="grid grid-cols-[26px_minmax(0,1fr)] gap-3">
+              <div className="flex flex-col items-center">
+                <span className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full border-2 text-[11px] font-extrabold text-white" style={{ background: d.bg, borderColor: d.bd }}>
+                  {g.state === "paid" ? <svg viewBox="0 0 24 24" className="h-3 w-3" fill="none" stroke="#fff" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10" /></svg> : g.state === "now" ? g.n : ""}
+                </span>
+                {!g.last && <span className="min-h-[12px] w-[2px] flex-1" style={{ background: g.state === "paid" ? "#059669" : "#e3e9ec" }} />}
+              </div>
+              <div className="pb-3.5">
+                <div className="flex items-baseline justify-between gap-3"><b style={{ color: d.tc }}>{g.title}</b><span className="font-bold tabular-nums" style={{ color: d.tc }}>${num2(g.amount)}</span></div>
+                <div className="mb-1 text-[0.85em] font-semibold" style={{ color: d.sc }}>{g.status}</div>
+                <div className="flex flex-col gap-1">
+                  {g.stages.map((x, i) => {
+                    const b = BOX[x.state];
+                    return (
+                      <div key={i} className="flex items-center gap-2 text-[0.88em]" style={{ color: b.c }}>
+                        <span className="inline-flex h-[15px] w-[15px] shrink-0 items-center justify-center rounded-[4px] border-[1.5px]" style={{ background: b.bg, borderColor: b.bd }}>
+                          {x.state === "done" && <svg viewBox="0 0 24 24" className="h-2.5 w-2.5" fill="none" stroke="#fff" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10" /></svg>}
+                        </span>
+                        <span><b>{x.label}</b> {x.name} {x.note && <span className="text-[#7a8899]">{x.note}</span>}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <div className="mt-2 grid gap-6 sm:grid-cols-2">
+        <div className="text-[0.92em]">
+          <p className="mb-1 text-[0.82em] font-semibold tracking-[0.06em] text-[#5b6b80]">{v.T.summary}</p>
+          <div className={ln}><span>{v.T.original}</span><span className="tabular-nums">${num2(snap.contract)}</span></div>
+          {snap.change_orders !== 0 && <div className={ln}><span>{v.T.co}</span><span className="tabular-nums">+${num2(snap.change_orders)}</span></div>}
+          {snap.change_orders !== 0 && <div className={ln}><b>{v.T.revised}</b><b className="tabular-nums">${num2(v.revised)}</b></div>}
+          <div className={ln}><span>{v.T.prev}</span><span className="tabular-nums">−${num2(v.prev)}</span></div>
+          <div className={ln}><span>{v.T.thisLine}</span><span className="tabular-nums">−${num2(amount)}</span></div>
+          <div className="flex justify-between border-t border-[#0b1f3a] py-1.5 text-[#0b1f3a]"><b>{v.T.after}</b><b className="tabular-nums">${num2(v.after)}</b></div>
+        </div>
+        {rem && <p className="self-end text-[0.85em] leading-relaxed text-[#34465c]">{rem}</p>}
+      </div>
+    </div>
+  );
+}
 
 // Ícono dentro de un cuadrito suave del color de la plantilla (plantillas ✦)
 function TI({ d, accent }: { d: string; accent: string }) {
@@ -21,10 +137,12 @@ export type PaperPrefs = {
 
 // El documento como se ve en "PDF" (mismo diseño que el PDF real), en cualquiera de las 30 plantillas.
 // Paso 6.2d: `lang` = idioma del CLIENTE (Customer Language), no el de quien usa BrightPro.
-export default function DocPaper({ doc, lines, prefs, companyName, status, variant = "full", ribbon = true, compact = false, stack = true, lang = "en" }: {
+export default function DocPaper({ doc: docIn, lines: linesIn, prefs, companyName, status, variant = "full", ribbon = true, compact = false, stack = true, lang = "en", cardPct = 0 }: {
   doc: SalesDoc; lines: SalesLine[]; prefs: PaperPrefs; companyName: string; status?: Status; variant?: PaperVariant; ribbon?: boolean; compact?: boolean; lang?: DocLang;
   stack?: boolean; // en el celular, los artículos se ven en renglones (sin deslizar de lado)
+  cardPct?: number; // Paso 10d: el cliente ve el precio normal (con tarjeta) y el descuento si pagó en efectivo
 }) {
+  const { doc, lines } = cardView(docIn, linesIn, cardPct);
   const s = pdfOf(prefs.pdf_settings);
   const tp = tplOf(s.template);
   const A = s.accent;
@@ -33,7 +151,7 @@ export default function DocPaper({ doc, lines, prefs, companyName, status, varia
   const hideZero = isQuote ? prefs.quote_settings?.hide_zero_lines : prefs.invoice_settings?.hide_zero_lines;
   const rows = lines.filter((l) => !(priced && hideZero && Number(l.amount) === 0));
   const L = docTx(lang);
-  const title = docTitle(lang, doc.kind, variant);
+  const title = isChangeOrder(doc) && variant === "full" ? (lang === "es" ? "ORDEN DE CAMBIO" : "CHANGE ORDER") : docTitle(lang, doc.kind, variant);
   const org = prefs.org_info ?? {};
   const bill = addressLines(doc.billing_address);
   const site = addressLines(doc.site_address);
@@ -212,15 +330,23 @@ export default function DocPaper({ doc, lines, prefs, companyName, status, varia
                   {isQuote && depAmt > 0 && depAmt < Number(doc.total) && <tr><td className="py-1.5 pr-6 text-right text-slate-500">{L.depositRest}</td><td className="py-1.5 pr-3 text-right tabular-nums text-slate-500">{num2(Number(doc.total) - depAmt)}</td></tr>}
                   {!isQuote && depApplied > 0 && <tr><td className="py-2 pr-6 text-right">{L.depositApplied("")}</td><td className="py-2 pr-3 text-right tabular-nums text-[#e11d48]">(-) {num2(depApplied)}</td></tr>}
                   {!isQuote && Number(doc.amount_paid) - depApplied > 0.004 && <tr><td className="py-2 pr-6 text-right">{L.paymentMade}</td><td className="py-2 pr-3 text-right tabular-nums text-[#e11d48]">(-) {num2(Number(doc.amount_paid) - depApplied)}</td></tr>}
-                  {!isQuote && Number(doc.written_off) > 0 && <tr><td className="py-2 pr-6 text-right">{L.writtenOff}</td><td className="py-2 pr-3 text-right tabular-nums">(-) {num2(doc.written_off)}</td></tr>}
+                  {!isQuote && Number(doc.written_off) - Number(doc.cash_discount ?? 0) > 0.004 && <tr><td className="py-2 pr-6 text-right">{L.writtenOff}</td><td className="py-2 pr-3 text-right tabular-nums">(-) {num2(Number(doc.written_off) - Number(doc.cash_discount ?? 0))}</td></tr>}
+                  {!isQuote && Number(doc.cash_discount ?? 0) > 0 && <tr><td className="py-2 pr-6 text-right">{cashDiscountLabel(lang)}</td><td className="py-2 pr-3 text-right tabular-nums text-[#e11d48]">(-) {num2(Number(doc.cash_discount))}</td></tr>}
                   {!isQuote && <tr className="font-semibold text-[#0b1f3a]" style={finalStyle}><td className="px-3 py-3 text-right">{L.balanceDue}</td><td className="px-3 py-3 text-right tabular-nums">${num2(balanceOf(doc))}</td></tr>}
                 </tbody>
               </table>
             </div>
           )}
 
-          {(doc.notes || doc.terms) && (
+          {isQuote && priced && isChangeOrder(doc) && <CoBlock co={doc.change_order} lang={lang} />}
+          {isQuote && priced && doc.staged != null && <ScheduleBlock staged={doc.staged} total={Number(doc.total) || 0} lang={lang} />}
+          {!isQuote && priced && doc.progress != null && <ProgressBlock snap={doc.progress} lang={lang} amount={Number(doc.total) || 0} />}
+
+          {(doc.notes || doc.terms || (depAmt > 0 && (doc.deposit_note || doc.final_note))) && (
             <div className="mt-10 space-y-5">
+              {/* Paso C.0: qué cubre el anticipo y qué cubre el pago final */}
+              {depAmt > 0 && doc.deposit_note && <div><p className="text-slate-500">{ic(TPL_ICONS.note)}{L.depositCovers}</p><p className="whitespace-pre-line text-[#0b1f3a]">{doc.deposit_note}</p></div>}
+              {depAmt > 0 && doc.final_note && <div><p className="text-slate-500">{ic(TPL_ICONS.note)}{L.finalCovers}</p><p className="whitespace-pre-line text-[#0b1f3a]">{doc.final_note}</p></div>}
               {doc.notes && <div><p className="text-slate-500">{ic(TPL_ICONS.note)}{L.notes}</p><p className="whitespace-pre-line text-[#0b1f3a]">{doc.notes}</p></div>}
               {doc.terms && <div><p className="text-slate-500">{ic(TPL_ICONS.shield)}{L.termsConditions}</p><p className="whitespace-pre-line text-[#0b1f3a]">{doc.terms}</p></div>}
             </div>
@@ -240,8 +366,11 @@ export default function DocPaper({ doc, lines, prefs, companyName, status, varia
               <div className="border-t border-slate-400 pt-2 text-slate-500">{L.date}</div>
             </div>
           )}
-          {(s.footer_text || showPowered) && (
+          {(s.footer_text || showPowered || (prefs.white_label && s.footer_logo && prefs.logo_url)) && (
             <div className="mt-12 flex items-center gap-4 border-t border-slate-200 pt-3 font-sans text-[11px] text-slate-400">
+              {/* C.4f: con marca blanca la compañía puede poner su logo en el pie */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {prefs.white_label && s.footer_logo && prefs.logo_url && <img src={prefs.logo_url} alt="" className="h-6 max-w-[110px] object-contain" />}
               {s.footer_text && <span>{s.footer_text}</span>}
               {showPowered && <span className="flex items-center gap-1.5">{L.poweredBy} <b className="text-[13px] text-[#0b1f3a]">Bright<span className="text-[#e8713a]">Pro</span></b></span>}
             </div>

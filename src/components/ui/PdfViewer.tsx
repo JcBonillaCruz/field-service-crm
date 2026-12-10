@@ -1,12 +1,15 @@
 "use client";
 
+import { lockScroll } from "@/lib/use-scroll-lock";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { PdfDoc, buildReportPdf } from "@/lib/report-pdf";
+import { useTranslations } from "next-intl";
 
 // Visor de PDF real (Paso 5.10d): el reporte se arma como PDF y se ve aquí mismo, con Print y Download.
 // Computadora: el PDF dentro de la ventana. Celular: el navegador no muestra PDFs incrustados, así que se abre,
 // se comparte o se descarga con un toque.
 export default function PdfViewer({ doc, onClose }: { doc: PdfDoc; onClose: () => void }) {
+  const t = useTranslations("pdfViewer");
   const [url, setUrl] = useState<string | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState("");
@@ -24,14 +27,14 @@ export default function PdfViewer({ doc, onClose }: { doc: PdfDoc; onClose: () =
       const f = new File([bytes as BlobPart], doc.fileName, { type: "application/pdf" });
       made = URL.createObjectURL(f);
       setFile(f); setUrl(made);
-    }).catch(() => { if (alive) setError("The PDF couldn't be created. Try again."); });
+    }).catch(() => { if (alive) setError(t("error")); });
     return () => { alive = false; if (made) URL.revokeObjectURL(made); };
   }, [doc]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
     document.addEventListener("keydown", onKey);
-    document.body.style.overflow = "hidden";
-    return () => { document.removeEventListener("keydown", onKey); document.body.style.overflow = ""; };
+    const unlock = lockScroll();
+    return () => { document.removeEventListener("keydown", onKey); unlock(); };
   }, [onClose]);
 
   const download = () => {
@@ -65,10 +68,12 @@ export default function PdfViewer({ doc, onClose }: { doc: PdfDoc; onClose: () =
             <p className="truncate text-[12px] text-slate-500">{doc.fileName}</p>
           </div>
           {embedded && <>
-            <button type="button" onClick={download} disabled={!url} className={`${btn} border border-slate-200 text-slate-700 hover:bg-slate-50`}>{icon(I.down)}<span className="hidden sm:inline">Download</span></button>
-            <button type="button" onClick={print} disabled={!url} className={`${btn} bg-[#0f766e] text-white hover:bg-[#0b5f59]`}>{icon(I.print)}Print</button>
+            {/* Paso 11.9e: Ver PDF (el PDF de verdad en otra pestaña) · Descargar PDF · Imprimir */}
+            <button type="button" onClick={open} disabled={!url} className={`${btn} border border-slate-200 text-slate-700 hover:bg-slate-50`}>{icon(I.open)}<span className="hidden sm:inline">{t("view")}</span></button>
+            <button type="button" onClick={download} disabled={!url} className={`${btn} border border-slate-200 text-slate-700 hover:bg-slate-50`}>{icon(I.down)}<span className="hidden sm:inline">{t("download")}</span></button>
+            <button type="button" onClick={print} disabled={!url} className={`${btn} bg-[#0f766e] text-white hover:bg-[#0b5f59]`}>{icon(I.print)}{t("print")}</button>
           </>}
-          <button type="button" onClick={onClose} aria-label="Close" className="group flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-[#fff1f2] hover:text-[#e11d48]">
+          <button type="button" onClick={onClose} aria-label={t("close")} className="group flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-[#fff1f2] hover:text-[#e11d48]">
             <svg viewBox="0 0 20 20" className="h-5 w-5 transition-transform duration-200 group-hover:rotate-90" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round"><path d="M5 5l10 10M15 5 5 15" /></svg>
           </button>
         </div>
@@ -78,19 +83,19 @@ export default function PdfViewer({ doc, onClose }: { doc: PdfDoc; onClose: () =
             : !url ? (
               <div className="flex h-full flex-col items-center justify-center gap-3 py-16">
                 <span className="h-8 w-8 animate-spin rounded-full border-[3px] border-[#d7f1eb] border-t-[#0f766e]" />
-                <p className="text-[13.5px] text-slate-500">Creating the PDF…</p>
+                <p className="text-[13.5px] text-slate-500">{t("creating")}</p>
               </div>
             ) : embedded ? (
-              <iframe ref={frame} src={`${url}#toolbar=0&navpanes=0&view=FitH`} title={doc.title} className="h-full w-full border-0" />
+              <iframe ref={frame} src={`${url}#navpanes=0&view=FitH`} title={doc.title} className="h-full w-full border-0" />
             ) : (
               <div className="flex h-full flex-col items-center justify-center px-6 py-12 text-center">
                 <span className="flex h-20 w-16 items-end justify-center rounded-lg border border-slate-200 bg-white pb-2 text-[12px] font-bold tracking-wide text-[#be123c] shadow-sm">PDF</span>
-                <p className="mt-4 text-[16px] font-semibold text-[#0b1f3a]">Your PDF is ready</p>
-                <p className="mt-1 max-w-xs text-[13.5px] text-slate-500">Open it to see it and print it from your phone, or share it by text, WhatsApp or email.</p>
+                <p className="mt-4 text-[16px] font-semibold text-[#0b1f3a]">{t("ready")}</p>
+                <p className="mt-1 max-w-xs text-[13.5px] text-slate-500">{t("readyHint")}</p>
                 <div className="mt-5 flex w-full max-w-xs flex-col gap-2">
-                  <button type="button" onClick={open} className={`${btn} h-11 justify-center bg-[#0f766e] text-[14px] text-white`}>{icon(I.open)}Open PDF</button>
-                  {canShare && <button type="button" onClick={share} className={`${btn} h-11 justify-center border border-slate-200 bg-white text-[14px] text-slate-700`}>{icon(I.share)}Share</button>}
-                  <button type="button" onClick={download} className={`${btn} h-11 justify-center border border-slate-200 bg-white text-[14px] text-slate-700`}>{icon(I.down)}Download</button>
+                  <button type="button" onClick={open} className={`${btn} h-11 justify-center bg-[#0f766e] text-[14px] text-white`}>{icon(I.open)}{t("view")}</button>
+                  {canShare && <button type="button" onClick={share} className={`${btn} h-11 justify-center border border-slate-200 bg-white text-[14px] text-slate-700`}>{icon(I.share)}{t("share")}</button>}
+                  <button type="button" onClick={download} className={`${btn} h-11 justify-center border border-slate-200 bg-white text-[14px] text-slate-700`}>{icon(I.down)}{t("download")}</button>
                 </div>
               </div>
             )}

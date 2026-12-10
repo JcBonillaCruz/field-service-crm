@@ -1,10 +1,13 @@
 "use client";
 
+import { lockScroll } from "@/lib/use-scroll-lock";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Listbox, ListboxButton, ListboxOption, ListboxOptions } from "@headlessui/react";
 import DatePicker from "@/components/ui/DatePicker";
 import { useTranslations } from "next-intl";
 import { catKey } from "@/i18n/useFinTx";
+import { useSubscriptionsOn } from "@/components/module-ctx";
+import SelectMenu from "@/components/ui/SelectMenu";
 
 // Pop-up único para exportar desde cualquier módulo (Customers, Items, Coupons… el resto llega después)
 const MODULE_GROUPS: { group: string; items: string[] }[] = [
@@ -63,6 +66,8 @@ export default function ExportModal({ open, onClose, initialModule = "Customers"
   const [to, setTo] = useState("");
   const [decimal, setDecimal] = useState(DECIMALS[0]);
   const [format, setFormat] = useState<"csv" | "xlsx">("csv");
+  // Paso C.2c: clientes con las columnas exactas de otra plataforma (para llevarlos allá o traerlos de vuelta)
+  const [layout, setLayout] = useState<"brightpro" | "quickbooks" | "jobber" | "housecall">("brightpro");
   const [password, setPassword] = useState("");
   const [showPw, setShowPw] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -80,8 +85,8 @@ export default function ExportModal({ open, onClose, initialModule = "Customers"
     if (!open) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
     document.addEventListener("keydown", onKey);
-    document.body.style.overflow = "hidden";
-    return () => { document.removeEventListener("keydown", onKey); document.body.style.overflow = ""; };
+    const unlock = lockScroll();
+    return () => { document.removeEventListener("keydown", onKey); unlock(); };
   }, [open, onClose]);
 
   useEffect(() => {
@@ -91,10 +96,11 @@ export default function ExportModal({ open, onClose, initialModule = "Customers"
     return () => document.removeEventListener("mousedown", onDown);
   }, [moduleOpen]);
 
+  const subsOn = useSubscriptionsOn(); // Paso C.0m
   const filteredGroups = useMemo(() => {
     const q = moduleQuery.trim().toLowerCase();
-    return MODULE_GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => i.toLowerCase().includes(q) || mod(i).toLowerCase().includes(q)) })).filter((g) => g.items.length);
-  }, [moduleQuery]); // eslint-disable-line react-hooks/exhaustive-deps
+    return MODULE_GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => (subsOn || i !== "Subscriptions") && (i.toLowerCase().includes(q) || mod(i).toLowerCase().includes(q))) })).filter((g) => g.items.length);
+  }, [moduleQuery, subsOn]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!open) return null;
 
@@ -118,7 +124,7 @@ export default function ExportModal({ open, onClose, initialModule = "Customers"
         body: JSON.stringify({
           scope: module === "Customers" ? "all" : useView ? "view" : records === "period" ? "period" : "all",
           ids: useView ? view!.ids : undefined, columns: useView ? view!.columns : undefined,
-          format, password: password || undefined, decimal,
+          format, password: password || undefined, decimal, layout: module === "Customers" ? layout : undefined,
           period: records === "period" ? { from: from || undefined, to: to || undefined } : undefined,
           range: useView ? view!.range : undefined,
           tz: Intl.DateTimeFormat().resolvedOptions().timeZone,
@@ -249,6 +255,16 @@ export default function ExportModal({ open, onClose, initialModule = "Customers"
             </Listbox>
             <p className="mt-1 text-xs text-slate-400">{t("decimalHint")}</p>
           </div>
+
+          {/* Paso C.2c: columnas compatibles con otras plataformas (solo clientes) */}
+          {module === "Customers" && (
+            <div className="mb-5">
+              <Label req>{t("layout")}</Label>
+              <SelectMenu value={layout} onChange={(v) => setLayout(v as typeof layout)} ariaLabel={t("layout")}
+                options={(["brightpro", "quickbooks", "jobber", "housecall"] as const).map((v) => ({ value: v, label: t(`layouts.${v}`) }))} />
+              <p className="mt-1 text-xs text-slate-400">{t("layoutHint")}</p>
+            </div>
+          )}
 
           {/* Formato de archivo */}
           <div className="mb-5">

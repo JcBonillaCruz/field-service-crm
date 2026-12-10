@@ -3,19 +3,22 @@ import type { PayerOption } from "@/components/expenses/ExpensesWorkspace";
 import { ChecklistTemplate, DEFAULT_SETTINGS, JobSettings, JobTag, JobType, TeamMember } from "@/lib/jobs";
 
 // Jobs: siempre en vivo (el calendario cambia todo el día)
+// Ojo: también la usa una ventana del navegador (NewJobHost), así que nada de React cache aquí
 export async function loadJobBasics(supabase: SupabaseClient, companyId: string) {
-  let settings = await supabase.from("job_settings").select("*").eq("company_id", companyId).maybeSingle();
-  // Compañía nueva: crea ajustes, tipos y etiquetas la primera vez
-  if (!settings.error && !settings.data) {
-    await supabase.rpc("job_ensure_setup", { p_company: companyId });
-    settings = await supabase.from("job_settings").select("*").eq("company_id", companyId).maybeSingle();
-  }
-  const [types, tags, team, templates] = await Promise.all([
+  // Velocidad (10 dic): ajustes, tipos, etiquetas, equipo y plantillas en UNA sola tanda (antes: ajustes primero, luego lo demás)
+  const all = () => Promise.all([
+    supabase.from("job_settings").select("*").eq("company_id", companyId).maybeSingle(),
     supabase.from("job_types").select("id, name, color, default_duration_min, form_kind, position, is_active").eq("company_id", companyId).order("position").order("name"),
     supabase.from("job_tags").select("id, name, color").eq("company_id", companyId).order("name"),
     supabase.rpc("job_team", { p_company: companyId }),
     supabase.from("job_checklist_templates").select("id, name, job_type_id, items").eq("company_id", companyId).order("name"),
   ]);
+  let [settings, types, tags, team, templates] = await all();
+  // Compañía nueva: crea ajustes, tipos y etiquetas la primera vez (y vuelve a leer)
+  if (!settings.error && !settings.data) {
+    await supabase.rpc("job_ensure_setup", { p_company: companyId });
+    [settings, types, tags, team, templates] = await all();
+  }
   const s = (settings.data ?? {}) as Partial<JobSettings>;
   return {
     needsSql: Boolean(settings.error || types.error),

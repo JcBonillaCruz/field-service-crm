@@ -6,7 +6,6 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useFinTx } from "@/i18n/useFinTx";
 import { useCountUp } from "@/components/dashboard/MobileWidgets";
-import DesktopInsights from "@/components/dashboard/DesktopInsights";
 
 const short = (v: number) => (Math.abs(v) >= 1000 ? `$${(v / 1000).toFixed(Math.abs(v) >= 10000 ? 0 : 1)}K` : `$${Math.round(v)}`);
 
@@ -28,38 +27,38 @@ function Spark({ values, color }: { values: number[]; color: string }) {
   return <svg viewBox="0 0 100 30" className="h-8 w-full" preserveAspectRatio="none"><path d={smooth(pts)} fill="none" stroke={color} strokeWidth="2" vectorEffect="non-scaling-stroke" /></svg>;
 }
 
-// Tarjetas de arriba (estilo "Your store at a glance"): fondo pastel suavecito, ícono en cuadrito blanco,
-// formas decorativas que se mueven, número que sube y un mensajito al pasar el mouse.
-type KpiTheme = { bg: string; blob: string; icon: string; iconColor: string };
+// Paso 10i · Tarjetas de arriba, sobrias: fondo blanco, número grande con su color (recibido negro, gastado rojo,
+// ganancia verde, te deben naranja) y barras suaves detrás como marca de agua. Toda la tarjeta lleva a su detalle.
+type KpiTheme = { value: string; bars: string; href: string };
 const KPI_THEME: Record<"in" | "out" | "profit" | "owe", KpiTheme> = {
-  in: { bg: "linear-gradient(135deg,#e6f6f2 0%,#f3fbf9 100%)", blob: "#c9ece3", icon: "M12 19V5M5 12l7-7 7 7", iconColor: "#0f766e" },
-  out: { bg: "linear-gradient(135deg,#fdecee 0%,#fff6f6 100%)", blob: "#f8d3d8", icon: "M12 5v14M5 12l7 7 7-7", iconColor: "#e11d48" },
-  profit: { bg: "linear-gradient(135deg,#e8edfb 0%,#f5f7fe 100%)", blob: "#d3dcf6", icon: "M3 17l6-6 4 4 8-8M15 7h6v6", iconColor: "#3b5bdb" },
-  owe: { bg: "linear-gradient(135deg,#fdf1e2 0%,#fff9f1 100%)", blob: "#f7dfbf", icon: "M4 6h16v12H4zM4 10h16M8 15h3", iconColor: "#c2410c" },
+  in: { value: "text-[#0b1f3a]", bars: "#0b1f3a", href: "/dashboard/jobs/reports?tab=payments&p=year" },
+  out: { value: "text-[#be123c]", bars: "#e11d48", href: "/dashboard/expenses" },
+  profit: { value: "text-[#047857]", bars: "#059669", href: "/dashboard/reports" },
+  owe: { value: "text-[#c2410c]", bars: "#ea580c", href: "/dashboard/jobs/reports#owing" },
 };
-function Kpi({ label, value, sub, color, tone, series, theme, tip, delay = 0 }: { label: string; value: number; sub: string; color: string; tone: string; series: number[]; theme: KpiTheme; tip: string; delay?: number }) {
+function Kpi({ label, value, sub, tone, series, theme, tip, delay = 0 }: { label: string; value: number; sub: string; color?: string; tone: string; series: number[]; theme: KpiTheme; tip: string; delay?: number }) {
   const $ = useFinTx().money0;
   const v = useCountUp(value, 1200);
+  const last = series.slice(-10);
+  const top = Math.max(1, ...last.map(Math.abs));
   return (
     <div className="group relative animate-[bp-pop-in_0.5s_cubic-bezier(.2,.8,.2,1)_both]" style={{ animationDelay: `${delay}ms` }}>
-      {/* Mensajito al pasar el mouse */}
       <div className="pointer-events-none absolute -top-2 left-1/2 z-20 w-[min(17rem,92%)] -translate-x-1/2 -translate-y-full rounded-xl bg-[#0b1f3a] px-3.5 py-2.5 text-[12.5px] leading-snug text-white opacity-0 shadow-[0_12px_30px_rgba(11,31,58,0.28)] transition-all duration-200 group-hover:-translate-y-[calc(100%+4px)] group-hover:opacity-100">
         {tip}
         <span className="absolute -bottom-1.5 left-1/2 h-3 w-3 -translate-x-1/2 rotate-45 bg-[#0b1f3a]" />
       </div>
-      <div className="relative overflow-hidden rounded-2xl border border-white p-5 shadow-[0_1px_2px_rgba(15,40,60,0.04)] ring-1 ring-slate-200/70 transition-all duration-300 group-hover:-translate-y-1 group-hover:shadow-[0_18px_36px_rgba(15,40,60,0.10)]" style={{ background: theme.bg }}>
-        <span className="pointer-events-none absolute -bottom-10 -right-6 h-32 w-32 rounded-full opacity-70 transition-transform duration-700 group-hover:-translate-x-4 group-hover:-translate-y-3 group-hover:scale-125" style={{ background: theme.blob }} />
-        <span className="pointer-events-none absolute -bottom-14 right-20 h-24 w-24 rounded-full opacity-40 transition-transform duration-700 group-hover:translate-x-3 group-hover:scale-110" style={{ background: theme.blob }} />
-        <div className="relative flex items-start justify-between gap-3">
-          <p className={`pt-1 text-[12px] font-semibold uppercase tracking-wide ${tone}`}>{label}</p>
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white shadow-[0_4px_12px_rgba(15,40,60,0.08)] transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-110" style={{ color: theme.iconColor }}>
-            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={theme.icon} /></svg>
-          </span>
-        </div>
-        <p className="relative mt-3 text-[22px] font-bold leading-none tracking-tight tabular-nums text-[#0b1f3a]">{value < 0 ? "-" : ""}{$(Math.abs(v))}</p>
-        <p className="relative mt-1.5 text-[12.5px] font-medium text-slate-500">{sub}</p>
-        <div className="relative mt-2 opacity-80 transition-opacity group-hover:opacity-100"><Spark values={series} color={color} /></div>
-      </div>
+      <Link prefetch={false} href={theme.href} className="relative block overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 transition-all duration-300 group-hover:-translate-y-1 group-hover:border-slate-300 group-hover:shadow-[0_18px_36px_rgba(15,40,60,0.10)]">
+        {/* Marca de agua: barras de los últimos meses */}
+        <span aria-hidden="true" className="pointer-events-none absolute bottom-0 right-0 flex h-[70%] w-[58%] items-end gap-[5px] pr-4 opacity-[0.12] transition-opacity duration-300 group-hover:opacity-[0.2]">
+          {last.map((x, i) => (
+            <span key={i} className="flex-1 origin-bottom rounded-t-[3px] animate-[bp-bar-up_1.1s_cubic-bezier(.2,.8,.2,1)_both]"
+              style={{ height: `${Math.max(6, (Math.abs(x) / top) * 100)}%`, background: theme.bars, animationDelay: `${delay + i * 50}ms` }} />
+          ))}
+        </span>
+        <p className={`relative text-[11.5px] font-semibold uppercase tracking-[0.06em] ${tone}`}>{label}</p>
+        <p className={`relative mt-2.5 text-[28px] font-bold leading-none tracking-tight tabular-nums ${value < 0 ? "text-[#be123c]" : theme.value}`}>{value < 0 ? "-" : ""}{$(Math.abs(v))}</p>
+        <p className="relative mt-2 text-[12.5px] font-medium text-slate-500">{sub}</p>
+      </Link>
     </div>
   );
 }
@@ -126,13 +125,13 @@ export default function FinanceOverview({ st }: { st: MobileStats }) {
   return (
     <section className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Kpi delay={0} theme={KPI_THEME.in} label={t("received")} value={st.ytdReceived} sub={t("last12", { amt: $(st.receipts12) })} color="#14b8a6" tone="text-[#0f766e]" series={st.receipts}
+        <Kpi delay={0} theme={KPI_THEME.in} label={t("received")} value={st.ytdReceived} sub={t("last12", { amt: $(st.receipts12) })} color="#14b8a6" tone="text-slate-500" series={st.receipts}
           tip={st.ytdReceived > 0 ? t("receivedTip", { amt: $(st.ytdReceived) }) : t("receivedEmpty")} />
-        <Kpi delay={80} theme={KPI_THEME.out} label={t("spent")} value={st.ytdExpenses} sub={t("spentSub")} color="#f97316" tone="text-[#e11d48]" series={st.expenses}
+        <Kpi delay={80} theme={KPI_THEME.out} label={t("spent")} value={st.ytdExpenses} sub={t("spentSub")} color="#f97316" tone="text-slate-500" series={st.expenses}
           tip={st.ytdExpenses > 0 ? t("spentTip", { amt: $(st.ytdExpenses) }) : t("spentEmpty")} />
-        <Kpi delay={160} theme={KPI_THEME.profit} label={t("net")} value={profitYtd} sub={st.ytdReceived ? t("margin", { n: Math.round(margin * 100) }) : t("netEmpty")} color="#0b1f3a" tone={profitYtd >= 0 ? "text-[#047857]" : "text-[#e11d48]"} series={profitM}
+        <Kpi delay={160} theme={KPI_THEME.profit} label={t("net")} value={profitYtd} sub={st.ytdReceived ? t("margin", { n: Math.round(margin * 100) }) : t("netEmpty")} color="#0b1f3a" tone="text-slate-500" series={profitM}
           tip={profitYtd >= 0 ? t("netTip", { amt: $(profitYtd) }) : t("lossTip", { amt: $(Math.abs(profitYtd)) })} />
-        <Kpi delay={240} theme={KPI_THEME.owe} label={t("owe")} value={st.total} sub={t("overdueSub", { amt: $(st.overdue) })} color="#f59e0b" tone="text-[#b45309]" series={st.income}
+        <Kpi delay={240} theme={KPI_THEME.owe} label={t("owe")} value={st.total} sub={t("overdueSub", { amt: $(st.overdue) })} color="#f59e0b" tone="text-slate-500" series={st.income}
           tip={st.total > 0 ? (st.overdue > 0 ? t("oweTipLate", { amt: $(st.total), late: $(st.overdue) }) : t("oweTip", { amt: $(st.total) })) : t("oweNone")} />
       </div>
 
@@ -214,7 +213,6 @@ export default function FinanceOverview({ st }: { st: MobileStats }) {
         </div>
       </div>
 
-      <DesktopInsights st={st} />
     </section>
   );
 }

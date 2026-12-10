@@ -30,7 +30,8 @@ export type CompanyReportLoad = {
 type SourceLoad = { src: RepSource; purchases: Financed[]; expensesError: boolean; financingError: boolean };
 async function loadReportSource(supabase: SupabaseClient, companyId: string, lo: string, hi: string, today: string): Promise<SourceLoad> {
   // Antes de sumar: crea en Expenses los gastos que se repiten y ya tocan (renta, seguro…). Si falta el SQL 5.10d, no pasa nada.
-  await supabase.rpc("recurring_expenses_run", { p_company: companyId, p_today: today }).then(() => null, () => null);
+  // Velocidad (10 dic): ya no detiene todo; solo los gastos esperan a que termine (pagos, ingresos y lo demás salen al mismo tiempo)
+  const run = supabase.rpc("recurring_expenses_run", { p_company: companyId, p_today: today }).then(() => null, () => null);
   // Paso 5.12: y las cuotas de las compras a pagos que ya tocan
   const expenses = async () => {
     const full = await fetchAll<RepExpense>((a, b) => supabase.from("expenses").select("id, amount, expense_date, category, cost_type, doc_id, customer_id")
@@ -48,7 +49,7 @@ async function loadReportSource(supabase: SupabaseClient, companyId: string, lo:
       .eq("company_id", companyId).eq("kind", "invoice").gt("tax_amount", 0).order("id").range(a, b)),
     fetchAll<RepIncome>((a, b) => supabase.from("other_income").select("amount, income_date, category")
       .eq("company_id", companyId).gte("income_date", lo).lte("income_date", hi).order("income_date").order("id").range(a, b)),
-    expenses(),
+    run.then(() => expenses()),
     // Paso 5.10d: qué gastos son pagos de una compra a pagos, y cuánto se debe todavía
     fetchAll<{ expense_id: string | null; purchase_id: string }>((a, b) => supabase.from("financing_payments").select("expense_id, purchase_id")
       .eq("company_id", companyId).not("expense_id", "is", null).order("id").range(a, b)),

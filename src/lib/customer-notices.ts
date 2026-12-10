@@ -1,26 +1,29 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { Brand, JobInfo, VisitInfo, addressText, brandOf, emailShell, sendEmail } from "@/lib/jobs-notify";
 import {
-  CnCopy, CnKind, CnSettings, Lang, REVIEW_GAP_DAYS, arrivalText, clockText, dayText, daysUntil, firstName, langOf, noticeCopy, validReviewUrl,
+  CnCopy, CnKind, CnSettings, Lang, REVIEW_GAP_DAYS, arrivalText, clockText, dayText, daysUntil, firstName, langOf, noticeCopy, rem2Days, remDays, validReviewUrl,
 } from "@/lib/customer-notice-text";
 
 // =====================================================================
 // Paso 5.8 · Avisos al cliente (solo servidor): "va en camino", recordatorio y reseña en Google.
 // Salen por correo (Resend). Cada aviso queda en el historial del trabajo (job_events).
 // =====================================================================
-export const CN_OFF: CnSettings = { cn_on_my_way: false, cn_reminder: false, cn_reminder_days: 1, cn_review: false, review_url: null };
+export const CN_OFF: CnSettings = { cn_on_my_way: false, cn_reminder: false, cn_reminder_days: 1, cn_review: false, review_url: null, cn_reminder2_days: null, cn_resched_online: true };
 
 // null = todavía no se corrió el SQL del Paso 5.8
 export async function cnSettings(db: SupabaseClient, companyId: string): Promise<CnSettings | null> {
   const base = "cn_on_my_way, cn_reminder, cn_reminder_days, cn_review, review_url";
   // Con el SQL del 5.8b vienen también los mensajes propios de la reseña; sin él, todo lo demás sigue funcionando
-  let r = await db.from("job_settings").select(`${base}, review_msg_en, review_msg_es`).eq("company_id", companyId).maybeSingle();
+  // Paso 11: segundo recordatorio y reagendar en línea (sin ese SQL, lo demás sigue igual)
+  let r = await db.from("job_settings").select(`${base}, review_msg_en, review_msg_es, cn_reminder2_days, cn_resched_online`).eq("company_id", companyId).maybeSingle();
+  if (r.error) r = await db.from("job_settings").select(`${base}, review_msg_en, review_msg_es`).eq("company_id", companyId).maybeSingle() as typeof r;
   if (r.error) r = await db.from("job_settings").select(base).eq("company_id", companyId).maybeSingle() as typeof r;
   if (r.error) return null;
   const d = (r.data ?? {}) as Partial<CnSettings>;
   return {
-    cn_on_my_way: Boolean(d.cn_on_my_way), cn_reminder: Boolean(d.cn_reminder), cn_reminder_days: d.cn_reminder_days === 2 ? 2 : 1, cn_review: Boolean(d.cn_review), review_url: d.review_url?.trim() || null,
+    cn_on_my_way: Boolean(d.cn_on_my_way), cn_reminder: Boolean(d.cn_reminder), cn_reminder_days: remDays(d.cn_reminder_days), cn_review: Boolean(d.cn_review), review_url: d.review_url?.trim() || null,
     review_msg_en: d.review_msg_en?.trim() || null, review_msg_es: d.review_msg_es?.trim() || null,
+    cn_reminder2_days: rem2Days(d.cn_reminder2_days, remDays(d.cn_reminder_days)), cn_resched_online: d.cn_resched_online !== false,
   };
 }
 
@@ -65,7 +68,7 @@ export async function logNotice(db: SupabaseClient, o: { job: Pick<JobInfo, "id"
 }
 
 export type NoticeInput = {
-  kind: CnKind; job: JobInfo; visit: (VisitInfo & { customer_token?: string | null }) | null; brand: Brand; origin: string;
+  kind: CnKind; job: JobInfo; visit: (VisitInfo & { customer_token?: string | null; customer_reply?: string | null }) | null; brand: Brand; origin: string;
   etaAt?: Date | null; techName?: string | null; reviewUrl?: string | null; contact?: Contact;
   reviewMsg?: { en?: string | null; es?: string | null }; // mensaje propio de la reseña (Jobs → Settings)
 };
@@ -74,7 +77,7 @@ export async function buildNotice(db: SupabaseClient, o: NoticeInput): Promise<{
   const contact = o.contact ?? await customerContact(db, o.job);
   const lang = contact.lang, tz = o.brand.timezone;
   let confirmUrl: string | undefined, changeUrl: string | undefined;
-  if (o.kind === "reminder" && o.visit) {
+  if ((o.kind === "reminder" || o.kind === "rescheduled") && o.visit) {
     const token = o.visit.customer_token ?? await ensureToken(db, o.visit.id);
     if (token) { confirmUrl = `${o.origin}/visit/${token}`; changeUrl = `${o.origin}/visit/${token}?a=change`; }
   }
@@ -84,13 +87,14 @@ export async function buildNotice(db: SupabaseClient, o: NoticeInput): Promise<{
     daysAway: o.visit?.starts_at ? daysUntil(o.visit.starts_at, tz) : undefined, eta: o.etaAt ? clockText(o.etaAt, tz, lang) : null,
     companyPhone: await companyPhone(db, o.job.company_id), confirmUrl, changeUrl, reviewUrl: o.reviewUrl,
     customReview: o.kind === "review" ? (lang === "es" ? o.reviewMsg?.es : o.reviewMsg?.en) : null,
+    confirmed: o.kind === "reminder" && o.visit?.customer_reply === "confirmed",
   });
   return { copy, contact, lang };
 }
 export const noticeHtml = (brand: Brand, copy: CnCopy) => emailShell({ brand, heading: copy.heading, intro: copy.intro, rows: copy.rows, button: copy.button, button2: copy.button2, footer: copy.footer });
 
-const SENT: Record<CnKind, string> = { on_my_way: "On-my-way notice emailed to the customer", reminder: "Appointment reminder emailed to the customer", review: "Google review request emailed to the customer" };
-const NOT_SENT: Record<CnKind, string> = { on_my_way: "On-my-way notice not sent", reminder: "Appointment reminder not sent", review: "Google review request not sent" };
+const SENT: Record<CnKind, string> = { on_my_way: "On-my-way notice emailed to the customer", reminder: "Appointment reminder emailed to the customer", review: "Google review request emailed to the customer", rescheduled: "New date emailed to the customer" };
+const NOT_SENT: Record<CnKind, string> = { on_my_way: "On-my-way notice not sent", reminder: "Appointment reminder not sent", review: "Google review request not sent", rescheduled: "New date not emailed" };
 
 export type NoticeResult = { ok: boolean; reason: null | "no_customer" | "no_email" | "send_failed" | "no_review_link"; to: string | null };
 // Manda el correo y lo deja en el historial del trabajo
@@ -120,40 +124,66 @@ export async function reviewAllowed(db: SupabaseClient, job: Pick<JobInfo, "id" 
 }
 export const markReviewAsked = (db: SupabaseClient, jobId: string) => db.from("jobs").update({ review_asked_at: new Date().toISOString() }).eq("id", jobId);
 
-// Cada mañana (Vercel Cron): recordatorio a los clientes con visita en 1 o 2 días, según el ajuste de cada compañía.
-// Una visita solo recibe un recordatorio; si le cambian la fecha, la base lo vuelve a habilitar.
+// Cada mañana (Vercel Cron): recordatorio a los clientes con visita en 1 a 7 días, según el ajuste de cada compañía,
+// y el segundo recordatorio (Paso 11.1) si la compañía lo eligió. Si la visita cambia de fecha, la base los vuelve a habilitar.
 export async function processCustomerReminders(db: SupabaseClient, origin: string): Promise<number> {
-  const { data: companies, error } = await db.from("job_settings").select("company_id, cn_reminder_days").eq("cn_reminder", true).limit(2000);
-  if (error) return 0; // falta el SQL del Paso 5.8
+  let r = await db.from("job_settings").select("company_id, cn_reminder_days, cn_reminder2_days").eq("cn_reminder", true).limit(2000);
+  if (r.error) r = await db.from("job_settings").select("company_id, cn_reminder_days").eq("cn_reminder", true).limit(2000) as typeof r;
+  if (r.error) return 0; // falta el SQL del Paso 5.8
   let sent = 0;
-  for (const c of companies ?? []) sent += (await remindCompany(db, c.company_id as string, c.cn_reminder_days === 2 ? 2 : 1, origin)).sent;
+  for (const c of (r.data ?? []) as { company_id: string; cn_reminder_days: number; cn_reminder2_days?: number | null }[]) {
+    const first = remDays(c.cn_reminder_days);
+    sent += (await remindCompany(db, c.company_id, first, origin)).sent;
+    const second = rem2Days(c.cn_reminder2_days, first);
+    if (second) sent += await remindSecond(db, c.company_id, second, origin).catch(() => 0);
+  }
   return sent;
+}
+
+type ReminderRow = VisitInfo & { customer_token: string | null; customer_reply: string | null; jobs: JobInfo & { cancelled_at: string | null } };
+const VISIT_COLS = "id, visit_no, starts_at, ends_at, arrival_window_min, customer_token, customer_reply, jobs!inner ( id, company_id, number, title, customer_id, customer_name, customer_phone, site_address, cancelled_at )";
+
+// Manda de 5 en 5; cada visita se aparta primero (si la tarea corre dos veces, el cliente recibe un solo correo)
+async function sendBatch(db: SupabaseClient, due: ReminderRow[], col: "reminder_sent_at" | "reminder2_sent_at", brand: Brand, origin: string, actor?: { id: string | null; name: string }) {
+  const out = { sent: 0, noEmail: 0, failed: 0 };
+  for (let i = 0; i < due.length; i += 5) {
+    const oks = await Promise.all(due.slice(i, i + 5).map(async (v) => {
+      const { data: claimed } = await db.from("job_visits").update({ [col]: new Date().toISOString() }).eq("id", v.id).is(col, null).select("id");
+      if (!claimed?.length) return null;
+      return sendCustomerNotice(db, { kind: "reminder", job: v.jobs, visit: v, brand, origin, actor });
+    }));
+    for (const r of oks) { if (!r) continue; if (r.ok) out.sent++; else if (r.reason === "no_email") out.noEmail++; else out.failed++; }
+  }
+  return out;
 }
 
 // Los recordatorios pendientes de UNA compañía (la tarea diaria, o el botón "Send reminders now" de la oficina)
 export async function remindCompany(db: SupabaseClient, companyId: string, days: number, origin: string, actor?: { id: string | null; name: string }) {
-  const out = { sent: 0, noEmail: 0, failed: 0 };
-  {
-    const c = { company_id: companyId };
-    const { data: visits } = await db.from("job_visits")
-      .select("id, visit_no, starts_at, ends_at, arrival_window_min, customer_token, jobs!inner ( id, company_id, number, title, customer_id, customer_name, customer_phone, site_address, cancelled_at )")
-      .eq("company_id", c.company_id).eq("status", "scheduled").is("reminder_sent_at", null)
-      .gt("starts_at", new Date().toISOString()).lt("starts_at", new Date(Date.now() + (days + 1) * 86400000).toISOString()).order("starts_at").limit(500);
-    type Row = VisitInfo & { customer_token: string | null; jobs: JobInfo & { cancelled_at: string | null } };
-    const all = (visits ?? []) as unknown as Row[];
-    if (!all.length) return out;
-    const brand = await brandOf(db, c.company_id as string);
-    // Mañana (o pasado mañana, si la compañía eligió 2 días). Nunca el mismo día de la visita.
-    const due = all.filter((v) => { const d = daysUntil(v.starts_at!, brand.timezone); return d >= 1 && d <= days && !v.jobs.cancelled_at && v.jobs.customer_id; });
-    for (let i = 0; i < due.length; i += 5) {
-      const oks = await Promise.all(due.slice(i, i + 5).map(async (v) => {
-        // Se aparta primero: si la tarea corre dos veces, el cliente recibe un solo correo
-        const { data: claimed } = await db.from("job_visits").update({ reminder_sent_at: new Date().toISOString() }).eq("id", v.id).is("reminder_sent_at", null).select("id");
-        if (!claimed?.length) return null;
-        return sendCustomerNotice(db, { kind: "reminder", job: v.jobs, visit: v, brand, origin, actor });
-      }));
-      for (const r of oks) { if (!r) continue; if (r.ok) out.sent++; else if (r.reason === "no_email") out.noEmail++; else out.failed++; }
-    }
-  }
-  return out;
+  const empty = { sent: 0, noEmail: 0, failed: 0 };
+  let q = await db.from("job_visits").select(VISIT_COLS)
+    .eq("company_id", companyId).eq("status", "scheduled").is("reminder_sent_at", null)
+    .gt("starts_at", new Date().toISOString()).lt("starts_at", new Date(Date.now() + (days + 1) * 86400000).toISOString()).order("starts_at").limit(500);
+  if (q.error) q = await db.from("job_visits").select(VISIT_COLS.replace(" customer_reply,", ""))
+    .eq("company_id", companyId).eq("status", "scheduled").is("reminder_sent_at", null)
+    .gt("starts_at", new Date().toISOString()).lt("starts_at", new Date(Date.now() + (days + 1) * 86400000).toISOString()).order("starts_at").limit(500) as typeof q;
+  const all = (q.data ?? []) as unknown as ReminderRow[];
+  if (!all.length) return empty;
+  const brand = await brandOf(db, companyId);
+  // Entre 1 y N días antes (si la visita se agendó tarde, igual le llega uno). Nunca el mismo día de la visita.
+  const due = all.filter((v) => { const d = daysUntil(v.starts_at!, brand.timezone); return d >= 1 && d <= days && !v.jobs.cancelled_at && v.jobs.customer_id; });
+  return sendBatch(db, due, "reminder_sent_at", brand, origin, actor);
+}
+
+// Paso 11.1 · Segundo recordatorio: solo a visitas que ya recibieron el primero en otro día y que no pidieron otra fecha
+async function remindSecond(db: SupabaseClient, companyId: string, days: number, origin: string): Promise<number> {
+  const { data, error } = await db.from("job_visits").select(VISIT_COLS)
+    .eq("company_id", companyId).eq("status", "scheduled").is("reminder2_sent_at", null).not("reminder_sent_at", "is", null)
+    .lt("reminder_sent_at", new Date(Date.now() - 12 * 3600000).toISOString())
+    .gt("starts_at", new Date().toISOString()).lt("starts_at", new Date(Date.now() + (days + 1) * 86400000).toISOString()).order("starts_at").limit(500);
+  if (error) return 0; // falta el SQL del Paso 11
+  const all = (data ?? []) as unknown as ReminderRow[];
+  if (!all.length) return 0;
+  const brand = await brandOf(db, companyId);
+  const due = all.filter((v) => { const d = daysUntil(v.starts_at!, brand.timezone); return d >= 1 && d <= days && !v.jobs.cancelled_at && v.jobs.customer_id && v.customer_reply !== "reschedule"; });
+  return (await sendBatch(db, due, "reminder2_sent_at", brand, origin)).sent;
 }

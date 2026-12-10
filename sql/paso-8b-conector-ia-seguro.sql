@@ -1,0 +1,7 @@
+-- Paso 8b · Conector de IA súper seguro. Ya corrido en la base de BETA (brightpro-beta).
+-- Al pasar a producción: correr las dos migraciones "paso_8b_ai_connector_settings" y "paso_8b_ai_tokens_read_only"
+-- (Claude las aplica con el conector de Supabase). Resumen:
+--  · company_ai_settings: el dueño enciende/apaga el conector, técnicos y envío de correos.
+--  · bp_check_request (pgrst.db_pre_request): con token de app de IA (claim client_id) solo se LEE.
+--  · mcp_create_draft / mcp_share_token / mcp_mark_sent / mcp_sends_last_hour: lo único que la IA puede escribir.
+--  · storage.objects: la IA no sube, cambia ni borra archivos.

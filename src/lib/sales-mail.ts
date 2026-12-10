@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { SalesDoc, SalesLine, SalesPrefs, money, balanceOf } from "@/lib/sales";
+import { logoImg } from "@/lib/email-logo";
 import { DocLang, docDate, docLangOf, docTx } from "@/lib/doc-lang";
 import { PdfInput } from "@/lib/sales-pdf";
 
@@ -40,19 +41,28 @@ const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 const rich = (t: string) => esc(t).replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>").replace(/__([^_]+)__/g, "<u>$1</u>").replace(/\*([^*]+)\*/g, "<i>$1</i>");
 
 // Correo bonito con botón, en los colores de la compañía
-export function emailHtml(o: { body: string; link: string; pixel: string; doc: SalesDoc; companyName: string; logoUrl: string | null; accent: string; whiteLabel: boolean; lang?: DocLang }) {
+export function emailHtml(o: { body: string; link: string; pixel: string; doc: SalesDoc; companyName: string; logoUrl: string | null; accent: string; whiteLabel: boolean; lang?: DocLang; payLink?: string | null; logoSize?: { w: number; h: number } | null }) {
   const isQuote = o.doc.kind === "quote";
   const lang: DocLang = o.lang ?? "en", L = docTx(lang);
-  const btn = `<a href="${o.link}" style="display:inline-block;background:${o.accent};color:#ffffff;text-decoration:none;font-weight:600;padding:12px 26px;border-radius:8px;font-size:15px">${L.viewBtn[o.doc.kind]}</a>`;
+  // Paso 10.2/10e: botones "a prueba de Outlook" (tabla con color de fondo), centrados, uno debajo del otro con espacio
+  const button = (href: string, label: string, solid: boolean) =>
+    `<table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0" style="margin:0 auto;border-collapse:separate">`
+    + `<tr><td align="center" bgcolor="${solid ? o.accent : "#ffffff"}" style="background:${solid ? o.accent : "#ffffff"};border:1px solid ${o.accent};border-radius:8px;padding:11px 24px">`
+    + `<a href="${href}" style="color:${solid ? "#ffffff" : o.accent};font-family:Arial,Helvetica,sans-serif;font-size:14px;font-weight:bold;line-height:18px;text-decoration:none;display:inline-block">${label}</a>`
+    + `</td></tr></table>`;
+  const payBtn = !isQuote && o.payLink ? button(o.payLink, `${lang === "es" ? "Pagar ahora" : "Pay now"} · ${money(balanceOf(o.doc))}`, false) : "";
+  // Outlook no respeta márgenes: el espacio entre botones va como un renglón vacío de 12px
+  const gap = `<table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0"><tr><td height="12" style="height:12px;font-size:0;line-height:0">&nbsp;</td></tr></table>`;
+  const btn = `${button(o.link, L.viewBtn[o.doc.kind], true)}${payBtn ? gap + payBtn : ""}`;
   const paras = o.body.split(/\n{2,}/).map((p) => p.includes("{link}")
-    ? `<p style="margin:0 0 16px">${rich(p.replace("{link}", "").trim()).replace(/\n/g, "<br>")}</p><p style="margin:0 0 20px">${btn}</p>`
+    ? `<p style="margin:0 0 16px">${rich(p.replace("{link}", "").trim()).replace(/\n/g, "<br>")}</p><div style="margin:0 0 20px">${btn}</div>`
     : `<p style="margin:0 0 16px">${rich(p).replace(/\n/g, "<br>")}</p>`).join("");
   const amount = isQuote ? money(o.doc.total) : money(balanceOf(o.doc));
   return `<!doctype html><html><body style="margin:0;background:#f4f6f8;font-family:Arial,Helvetica,sans-serif;color:#1f2937">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f6f8;padding:28px 12px"><tr><td align="center">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#ffffff;border-radius:14px;overflow:hidden;border:1px solid #e5e7eb">
 <tr><td style="background:${o.accent};height:6px;font-size:0">&nbsp;</td></tr>
-<tr><td style="padding:26px 32px 8px">${o.logoUrl ? `<img src="${o.logoUrl}" alt="${esc(o.companyName)}" style="max-height:70px;max-width:220px;display:block">` : `<p style="margin:0;font-size:20px;font-weight:700;color:#0b1f3a">${esc(o.companyName)}</p>`}</td></tr>
+<tr><td style="padding:26px 32px 8px">${o.logoUrl ? logoImg(o.logoUrl, o.companyName, o.logoSize, 220, 70) : `<p style="margin:0;font-size:20px;font-weight:700;color:#0b1f3a">${esc(o.companyName)}</p>`}</td></tr>
 <tr><td style="padding:8px 32px 4px"><table role="presentation" width="100%" style="background:#f8fafc;border-radius:10px"><tr>
 <td style="padding:16px 18px"><p style="margin:0;color:#64748b;font-size:12px;text-transform:uppercase;letter-spacing:.5px">${L.noun[o.doc.kind]} ${esc(o.doc.number)}</p>
 <p style="margin:4px 0 0;font-size:24px;font-weight:700;color:#0b1f3a">${amount}</p>

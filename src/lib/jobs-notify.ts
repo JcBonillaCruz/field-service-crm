@@ -1,4 +1,5 @@
 import webpush from "web-push";
+import { logoImg, logoSize } from "@/lib/email-logo";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { admin } from "@/lib/push";
 
@@ -10,7 +11,7 @@ export type JobInfo = {
   site_address: { street?: string | null; unit?: string | null; city?: string | null; state?: string | null; zip?: string | null } | null;
 };
 export type VisitInfo = { id: string; visit_no: number; starts_at: string | null; ends_at: string | null; arrival_window_min: number };
-export type Brand = { companyName: string; logoUrl: string | null; replyTo: string | null; timezone: string };
+export type Brand = { companyName: string; logoUrl: string | null; logoSize?: { w: number; h: number } | null; replyTo: string | null; timezone: string };
 
 const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 export const addressText = (a: JobInfo["site_address"]) => (a ? [a.street, a.unit, a.city, [a.state, a.zip].filter(Boolean).join(" ")].filter((x) => x && String(x).trim()).join(", ") : "");
@@ -35,8 +36,9 @@ export async function brandOf(db: SupabaseClient, companyId: string): Promise<Br
     db.from("sales_prefs").select("logo_url, org_info").eq("company_id", companyId).maybeSingle(),
     db.from("job_settings").select("timezone").eq("company_id", companyId).maybeSingle(),
   ]);
+  const logoUrl = (p?.logo_url as string | null) ?? null;
   return {
-    companyName: (c?.name as string) || "BrightPro", logoUrl: (p?.logo_url as string | null) ?? null,
+    companyName: (c?.name as string) || "BrightPro", logoUrl, logoSize: await logoSize(logoUrl), // Paso 10e: medidas para Outlook
     replyTo: ((p?.org_info as { email?: string } | null)?.email) || null, timezone: (s?.timezone as string) || "America/Chicago",
   };
 }
@@ -69,7 +71,7 @@ export function emailShell(o: { brand: Brand; heading: string; rows: [string, st
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f6f8;padding:28px 12px"><tr><td align="center">
 <table role="presentation" width="560" cellpadding="0" cellspacing="0" style="max-width:560px;width:100%;background:#ffffff;border-radius:14px;overflow:hidden;border:1px solid #e5e7eb">
 <tr><td style="background:${accent};height:6px;font-size:0">&nbsp;</td></tr>
-<tr><td style="padding:24px 30px 6px">${o.brand.logoUrl ? `<img src="${o.brand.logoUrl}" alt="${esc(o.brand.companyName)}" style="max-height:60px;max-width:200px;display:block">` : `<p style="margin:0;font-size:19px;font-weight:700;color:#0b1f3a">${esc(o.brand.companyName)}</p>`}</td></tr>
+<tr><td style="padding:24px 30px 6px">${o.brand.logoUrl ? logoImg(o.brand.logoUrl, o.brand.companyName, o.brand.logoSize, 200, 60) : `<p style="margin:0;font-size:19px;font-weight:700;color:#0b1f3a">${esc(o.brand.companyName)}</p>`}</td></tr>
 <tr><td style="padding:10px 30px 0"><p style="margin:0;font-size:21px;font-weight:700;color:#0b1f3a">${esc(o.heading)}</p>
 <p style="margin:8px 0 0;font-size:15px;line-height:1.55">${esc(o.intro)}</p></td></tr>
 <tr><td style="padding:14px 30px"><table role="presentation" width="100%" style="background:#f8fafc;border-radius:10px;padding:8px 16px">${rows}</table></td></tr>

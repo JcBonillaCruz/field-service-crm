@@ -6,6 +6,7 @@ import { resolveRange, todayIn } from "@/lib/expense-range";
 import type { Entry, LedgerKind, PayerOption } from "@/components/expenses/ExpensesWorkspace";
 import { Profit, loadProfit } from "@/lib/job-costing";
 import { FinBrief, loadFinancingBrief } from "@/lib/financing-server";
+import { loadReceived } from "@/lib/payments-report-server";
 
 const SRC = {
   expense: { table: "expenses", date: "expense_date", party: "vendor" },
@@ -20,11 +21,16 @@ export async function loadLedger(kind: LedgerKind, sp?: { range?: string; from?:
   const s = SRC[kind];
   const range = resolveRange(sp?.range, todayIn(headers().get("x-vercel-ip-timezone")), sp?.from, sp?.to);
   // Paso 5.10d: antes de listar, crea los gastos que se repiten y ya tocan (renta, seguro…). Sin el SQL nuevo no pasa nada.
-  if (kind === "expense") await supabase.rpc("recurring_expenses_run", { p_company: current.id, p_today: todayIn(headers().get("x-vercel-ip-timezone")) }).then(() => null, () => null);
   // Paso 5.12: las cuotas de las compras a pagos que ya tocan entran solas, y Expenses muestra las que vienen
+  // Velocidad (10 dic): los clientes y (en Entradas) los cobros de facturas salen al mismo tiempo; solo la lista de gastos espera a que se creen los automáticos
   const todayIso = todayIn(headers().get("x-vercel-ip-timezone"));
-  let financing: FinBrief[] = [];
-  if (kind === "expense") { financing = await loadFinancingBrief(supabase, current.id, todayIso).catch(() => []); }
+  const ready = kind === "expense"
+    ? supabase.rpc("recurring_expenses_run", { p_company: current.id, p_today: todayIso }).then(() => null, () => null)
+        .then(() => loadFinancingBrief(supabase, current.id, todayIso).catch(() => [] as FinBrief[]))
+    : Promise.resolve([] as FinBrief[]);
+  const custP = supabase.from("customers").select("id, display_name, nickname, company_name, email, phone").eq("company_id", current.id).order("display_name").limit(5000);
+  const recP = kind === "income" ? loadReceived(supabase, current.id, range.from, range.to).catch(() => ({ rows: [], ok: false })) : null;
+  const financing: FinBrief[] = await ready;
   const base = `id, company_id, ${s.date}, category, ${s.party}, amount, payment_mode, reference, notes, receipt_path, receipt_name, created_by_name, created_at`;
   // Columnas de "a qué cliente / trabajo pertenece" (SQL nuevo). Si aún no se corrió, todo sigue funcionando como antes.
   const linkCols = kind === "income" ? "customer_id" : "customer_id, doc_id, cost_type";
@@ -35,18 +41,37 @@ export async function loadLedger(kind: LedgerKind, sp?: { range?: string; from?:
     return q.order(s.date, { ascending: false }).order("created_at", { ascending: false }).limit(5000);
   };
   // Paso 6.16-M: y la fuente de clientes de los gastos de Marketing (si ya se corrió su SQL)
-  let res = kind === "expense" ? await query(`${base}, ${linkCols}, lead_source_id`, true) : await query(`${base}, ${linkCols}`, true);
+  // Paso 11.4: + trabajo, impuesto, tarjeta y renglones del recibo escaneado
+  let res = kind === "expense" ? await query(`${base}, ${linkCols}, lead_source_id, job_id, tax_amount, card_last4, line_items, scanned_at, receipt_time`, true) : await query(`${base}, ${linkCols}`, true);
+  // Paso 10.5b: sin la hora del recibo si aún no se corrió su SQL
+  if (res.error && kind === "expense") res = await query(`${base}, ${linkCols}, lead_source_id, job_id, tax_amount, card_last4, line_items, scanned_at`, true);
+  if (res.error && kind === "expense") res = await query(`${base}, ${linkCols}, lead_source_id`, true);
   if (res.error && kind === "expense") res = await query(`${base}, ${linkCols}`, true);
   let linkReady = !res.error;
   if (res.error) { res = await query(base, false); linkReady = false; }
   const { data, error } = res;
-  const rows: Entry[] = ((data ?? []) as unknown as Record<string, unknown>[]).map((r) => ({
+  let rows: Entry[] = ((data ?? []) as unknown as Record<string, unknown>[]).map((r) => ({
     ...(r as unknown as Entry), date: r[s.date] as string, party: (r[s.party] as string | null) ?? null,
     customer_id: (r.customer_id as string | null | undefined) ?? null, doc_id: (r.doc_id as string | null | undefined) ?? null, cost_type: (r.cost_type as string | null | undefined) ?? null,
     lead_source_id: (r.lead_source_id as string | null | undefined) ?? null,
+    job_id: (r.job_id as string | null | undefined) ?? null, tax_amount: r.tax_amount == null ? null : Number(r.tax_amount),
+    card_last4: (r.card_last4 as string | null | undefined) ?? null, line_items: (r.line_items as Entry["line_items"]) ?? null, scanned_at: (r.scanned_at as string | null | undefined) ?? null, receipt_time: (r.receipt_time as string | null | undefined) ?? null,
   }));
+  // Paso 10l · Entradas de dinero = lo anotado a mano + los cobros de facturas (solo lectura; abren la factura).
+  // La diferencia del precio con tarjeta ("Card price") no sale como renglón aparte: va dentro del cobro con tarjeta.
+  if (kind === "income") {
+    rows = rows.filter((r) => r.category !== "Card price");
+    const rec = (await recP) ?? { rows: [], ok: false };
+    const pays: Entry[] = rec.rows.filter((p) => !customerId || p.customer_id === customerId).map((p) => ({
+      id: `pay-${p.id}`, company_id: current.id, date: p.paid_on, category: p.online ? "Invoice payment (card)" : "Invoice payment",
+      party: p.customer || null, amount: p.amount, payment_mode: p.online ? null : p.method, reference: p.number,
+      notes: p.online && p.extra > 0 ? `${p.number} · ${p.detail ?? ""}` : p.number, receipt_path: null, receipt_name: null, created_by_name: null, created_at: p.created_at,
+      customer_id: p.customer_id, doc_id: p.invoice_id, readonly: true, href: `/dashboard/invoices/${p.invoice_id}`,
+    }));
+    rows = [...rows, ...pays].sort((a, b) => b.date.localeCompare(a.date) || b.created_at.localeCompare(a.created_at));
+  }
   // Clientes (la MISMA base de datos de Customers): buscador del formulario y filtro de la lista
-  const { data: cs } = await supabase.from("customers").select("id, display_name, nickname, company_name, email, phone").eq("company_id", current.id).order("display_name").limit(5000);
+  const { data: cs } = await custP;
   const customers = (cs ?? []) as PayerOption[];
   // Filtrado por un cliente: resumen de rentabilidad de ese cliente en el mismo periodo
   const filterCustomer = customerId && linkReady ? customers.find((c) => c.id === customerId) ?? null : null;

@@ -26,6 +26,8 @@ import { TemplateButton, TemplatePickerModal, useTemplates } from "@/components/
 import { WorkTemplate, tplTotal } from "@/lib/templates";
 import JobCleaningPrice, { CalcState, PriceResult, serviceForType, useCleaningPrices } from "@/components/jobs/JobCleaningPrice";
 import { PriceModal, PriceSummary } from "@/components/jobs/PriceModal";
+import { useCompanyModule } from "@/components/module-ctx";
+import JobConstructionLink, { type JobLink } from "@/components/construction/JobConstructionLink";
 type Addr = { id: string; label: string | null; street: string | null; unit: string | null; city: string | null; state: string | null; zip: string | null; is_primary: boolean };
 type CheckRow = { id?: string; label: string; required: boolean; done?: boolean };
 export type JobFormInitial = {
@@ -47,11 +49,13 @@ export type JobFormModal = {
 
 export default function JobForm({ companyId, settings, types, tags, team, templates, customers: initialCustomers, initial, defaults, modal }: {
   companyId: string; settings: JobSettings; types: JobType[]; tags: JobTag[]; team: TeamMember[]; templates: ChecklistTemplate[]; customers: PayerOption[];
-  initial?: JobFormInitial; defaults?: { start?: string; end?: string; tech?: string; unscheduled?: boolean; customer?: string }; modal?: JobFormModal;
+  initial?: JobFormInitial; defaults?: { start?: string; end?: string; tech?: string; unscheduled?: boolean; customer?: string; lead?: string; title?: string; description?: string; site?: string; link?: JobLink | null }; modal?: JobFormModal;
 }) {
   const t = useTranslations("jobForm");
   const tc = useTranslations("common");
   const jt = useJobsTx();
+  const tl = useTranslations("leads");
+  const tcj = useTranslations("cjobs");
   const jobError = useJobError();
   const { arrival: arrivalLabel, businessHours: businessHoursLabel } = jt;
   const PRIORITIES = jt.priorities;
@@ -62,11 +66,26 @@ export default function JobForm({ companyId, settings, types, tags, team, templa
   const [customerId, setCustomerId] = useState<string | null>(initial?.customer_id ?? defaults?.customer ?? null);
   const [typed, setTyped] = useState("");
   const [addresses, setAddresses] = useState<Addr[]>([]);
-  const [addressId, setAddressId] = useState(initial?.address_id ?? "");
+  const [addressId, setAddressId] = useState(initial?.address_id ?? defaults?.site ?? "");
   const [newSite, setNewSite] = useState<{ street: string; unit: string; city: string; state: string; zip: string } | null>(null);
   const [typeId, setTypeId] = useState(initial?.job_type_id ?? "");
-  const [title, setTitle] = useState(initial?.title ?? "");
-  const [description, setDescription] = useState(initial?.description ?? "");
+  const [title, setTitle] = useState(initial?.title ?? defaults?.title ?? "");
+  const [description, setDescription] = useState(initial?.description ?? defaults?.description ?? "");
+  // Paso 9.3: trabajo creado desde un lead (reserva en línea) → al guardar el lead queda "Convertido"
+  const fromLead = !initial && defaults?.lead ? defaults.lead : null;
+  // Paso C.10: trabajo ligado a un proyecto + etapa o a una orden del taller (solo construcción)
+  const isCons = useCompanyModule() === "construction";
+  const [link, setLink] = useState<JobLink | null>(!initial ? defaults?.link ?? null : null);
+  const firstCustomer = useRef(true);
+  useEffect(() => { if (firstCustomer.current) { firstCustomer.current = false; return; } setLink(null); }, [customerId]); // otro cliente → se quita el enlace
+  // Ligado a etapa / medición / instalación → escoge solo el tipo de trabajo de construcción que corresponde (si no hay uno)
+  useEffect(() => {
+    if (!isCons || !link || typeId) return;
+    const want = link.kind === "project" ? ["trabajo en la obra", "site work"] : link.visit === "measure" ? ["medición", "measurement"] : ["instalación", "install", "entrega", "delivery"];
+    const ty = types.find((x) => x.is_active && want.includes(x.name.trim().toLowerCase()));
+    if (ty) applyType(ty.id);
+  }, [link]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [leadNotify, setLeadNotify] = useState(true);
   const [priority, setPriority] = useState<Priority>(initial?.priority ?? "normal");
   const [tagIds, setTagIds] = useState<string[]>(initial?.tag_ids ?? []);
   const [estimate, setEstimate] = useState(initial ? String(initial.estimated_total || "") : "");
@@ -179,7 +198,8 @@ export default function JobForm({ companyId, settings, types, tags, team, templa
   }
   function pickType(id: string) {
     applyType(id);
-    if (!editing && id !== typeId) {
+    // Paso 10.5e: también al editar (ej. trabajo que viene de una cotización) se abre la calculadora al cambiar el tipo
+    if (id !== typeId) {
       setCalcPrice(null);
       if (hasCalc(id)) { priceSnap.current = { calcPrice: null, calcState, estimate: "" }; setPriceOpen(true); }
     }
@@ -262,11 +282,24 @@ export default function JobForm({ companyId, settings, types, tags, team, templa
         },
       });
       if (err || !data) { setSaving(false); return setError(jobError(err)); }
+      // Paso C.10: ligar el trabajo a la etapa del proyecto o a la orden del taller
+      if (link) {
+        await sb.from("jobs").update(link.kind === "project"
+          ? { construction_project_id: link.project_id, construction_stage_id: link.stage_id }
+          : { cabinet_order_id: link.order_id, cabinet_visit: link.visit }).eq("id", data).then(() => null, () => null);
+      }
       // Paso 7.3c: el código promocional cuenta 1 en cuanto se pone en el trabajo
       if (calcPrice?.coupon) await sb.rpc("coupon_apply", { p_company: companyId, p_code: calcPrice.coupon.code, p_kind: "job", p_ref: data, p_amount: calcPrice.coupon.off }).then(() => null, () => null);
       if (crewId) await sb.rpc("visit_set_crew", { p_job: data, p_visit: null, p_crew: crewId }).then(() => null, () => null);
       if (techIds.length) await notify({ jobId: data, assignAll: true });
+      if (fromLead) await fetch("/api/leads/converted", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lead: fromLead, job: data, notify: leadNotify && scheduleNow }) }).catch(() => null);
       if (modal) { setSaving(false); modal.onSaved(date, scheduleNow); return; }
+      // Vino de la etapa / la orden: regresa ahí (se ve la visita ya agendada)
+      if (defaults?.link && link) {
+        router.push(link.kind === "project" ? `/dashboard/construction/projects/${link.project_id}#stages` : `/dashboard/construction/shop/${link.order_id}#visits`);
+        router.refresh();
+        return;
+      }
       router.push(scheduleNow ? `/dashboard/jobs/schedule?view=day&date=${date}` : "/dashboard/jobs/schedule");
       router.refresh();
       return;
@@ -284,6 +317,12 @@ export default function JobForm({ companyId, settings, types, tags, team, templa
       office_notes: officeNotes.trim() || null, tech_notes: techNotes.trim() || null, estimated_total: Number(estimate) || 0, updated_at: new Date().toISOString(),
     }).eq("id", job.id);
     if (upErr) { setSaving(false); return setError(jobError(upErr)); }
+    // Paso 10.5e: precio de la calculadora → renglones del trabajo (cambia los de oficina/cotización) y estimado
+    if (calcPrice) {
+      const { error: lnErr } = await sb.rpc("job_replace_lines", { p_job: job.id, p_lines: calcPrice.lines, p_total: calcPrice.total });
+      if (lnErr && !/does not exist|schema cache/i.test(lnErr.message)) { setSaving(false); return setError(jobError(lnErr)); }
+      if (calcPrice.coupon) await sb.rpc("coupon_apply", { p_company: companyId, p_code: calcPrice.coupon.code, p_kind: "job", p_ref: job.id, p_amount: calcPrice.coupon.off }).then(() => null, () => null);
+    }
 
     // Etiquetas
     const gone = job.tag_ids.filter((x) => !tagIds.includes(x)), added = tagIds.filter((x) => !job.tag_ids.includes(x));
@@ -365,6 +404,15 @@ export default function JobForm({ companyId, settings, types, tags, team, templa
         </div>
       )}
 
+      {fromLead && (
+        <div className="mx-5 mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-[#bfe7de] bg-[#f6fbfa] px-4 py-3 sm:mx-8">
+          <p className="text-[14px] font-medium text-[#0b5e57]">{tl("fromLead")}</p>
+          <label className="flex items-center gap-2 text-[13.5px] text-slate-700">
+            <input type="checkbox" checked={leadNotify} onChange={(e) => setLeadNotify(e.target.checked)} className="h-4 w-4 rounded border-slate-300 accent-[#0f766e]" />{tl("emailConfirm")}
+          </label>
+        </div>
+      )}
+
       <div className="space-y-6 border-b border-slate-200 px-5 py-7 sm:px-8">
         <div className="grid max-w-[1000px] grid-cols-[minmax(0,1fr)] gap-6">
           <FormRow label={t("customer")} hint={t("customerHint")} alignTop width="max-w-[560px]">
@@ -372,6 +420,11 @@ export default function JobForm({ companyId, settings, types, tags, team, templa
               onPick={(c) => setCustomerId(c?.id ?? null)} onType={setTyped}
               onCreated={(c) => { setCustomers((l) => [c, ...l]); setCustomerId(c.id); }} hint={t("pickerHint")} />
           </FormRow>
+          {isCons && !editing && customerId && (
+            <FormRow label={tcj("linkLabel")} hint={tcj("linkHint")} alignTop width="max-w-[560px]">
+              <JobConstructionLink customerId={customerId} value={link} onChange={setLink} onSuggestTitle={(x) => setTitle((cur) => cur.trim() ? cur : x)} />
+            </FormRow>
+          )}
 
           {customerId && (
             <FormRow label={t("site")} hint={t("siteHint")} alignTop width="max-w-[560px]">
@@ -417,9 +470,9 @@ export default function JobForm({ companyId, settings, types, tags, team, templa
             <SelectMenu value={typeId} ariaLabel={t("type")} placeholder={t("chooseType")}
               options={[{ value: "", label: t("noType") }, ...activeTypes.map((x) => ({ value: x.id, label: `${x.name}${x.form_kind === "tune_up" ? t("tuneForm") : ""}` }))]} onChange={pickType} />
           </FormRow>
-          {!editing && typeId && hasCalc(typeId) && cleanPrices && (
+          {typeId && hasCalc(typeId) && cleanPrices && (
             <>
-              <PriceSummary total={calcPrice?.total ?? null} lines={calcPrice?.lines ?? []} onEdit={openPrice} emptyText={calcState && !calcState.on ? t("priceManual") : undefined} />
+              <PriceSummary total={calcPrice?.total ?? null} lines={calcPrice?.lines ?? []} onEdit={openPrice} emptyText={calcState && !calcState.on ? t("priceManual") : editing ? t("priceKeep", { amt: `$${(Number(estimate) || 0).toFixed(2)}` }) : undefined} />
               <PriceModal open={priceOpen} title={types.find((x) => x.id === typeId)?.name ?? ""} subtitle={t("priceSub")} onClose={cancelPrice} onSave={savePrice}
                 canSave={!(calcState?.on && !calcPrice)} saveHint={t("priceNeedSqft")}>
                 <JobCleaningPrice companyId={companyId} typeName={types.find((x) => x.id === typeId)?.name ?? ""} onChange={setCalcPrice}
@@ -459,12 +512,15 @@ export default function JobForm({ companyId, settings, types, tags, team, templa
               </div>
             </FormRow>
           )}
+          {/* Paso C.10f: en construcción no hay "Estimado" (se cobra con la cotización / factura de avance o la orden) */}
+          {!isCons && (
           <FormRow label={t("estimate")} htmlFor="j-est" hint={t("estimateHint")} width="max-w-[220px]">
             <div className="relative">
               <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400">$</span>
               <input id="j-est" inputMode="decimal" value={estimate} readOnly={Boolean(calcPrice)} onChange={(e) => setEstimate(e.target.value.replace(/[^\d.]/g, ""))} placeholder="0.00" className={`${inputClass} pl-7 ${calcPrice ? "bg-[#f6fbf9] font-semibold text-[#0f766e]" : ""}`} />
             </div>
           </FormRow>
+          )}
         </div>
       </div>
 
@@ -597,12 +653,19 @@ export default function JobForm({ companyId, settings, types, tags, team, templa
           </div>
 
           <SectionTitle>{t("notes")}</SectionTitle>
+          {isCons ? (
+            // Paso C.10f: construcción → una sola caja de notas (la ve todo el equipo que va)
+            <FormRow label={tcj("notesLabel")} htmlFor="j-tn" hint={tcj("notesHint")} alignTop width="max-w-[560px]">
+              <textarea id="j-tn" value={techNotes} onChange={(e) => setTechNotes(e.target.value)} rows={3} className={`${inputClass} resize-y`} />
+            </FormRow>
+          ) : (<>
           <FormRow label={t("forTech")} htmlFor="j-tn" hint={t("forTechHint")} alignTop width="max-w-[560px]">
             <textarea id="j-tn" value={techNotes} onChange={(e) => setTechNotes(e.target.value)} rows={2} className={`${inputClass} resize-y`} />
           </FormRow>
           <FormRow label={t("officeOnly")} htmlFor="j-on" hint={t("officeOnlyHint")} alignTop width="max-w-[560px]">
             <textarea id="j-on" value={officeNotes} onChange={(e) => setOfficeNotes(e.target.value)} rows={2} className={`${inputClass} resize-y`} />
           </FormRow>
+          </>)}
         </div>
       </div>
 

@@ -29,19 +29,29 @@ import { DocTax, NO_TAX, SurchargePreset, TAX_COLS, TaxRate, TaxSetting, certExp
 import type { Surcharge } from "@/lib/sales";
 import { SaveTemplateModal, TemplateButton, TemplatePickerModal, useTemplates } from "@/components/templates/TemplatePicker";
 import { WorkTemplate, depositAmount, linesToTpl, tplToLines } from "@/lib/templates";
+import DepositBox from "@/components/sales/DepositBox";
+import { moduleOf } from "@/lib/admin-data";
+import { createClient } from "@/lib/supabase/client";
+import { PAIR_FORM_W, PAIR_LEFT } from "@/components/sales/pair-layout";
+import { useSubscriptionsOn } from "@/components/module-ctx";
+import { QuoteTypePicker } from "@/components/construction/QuoteTypePicker";
+import NewJobSite from "@/components/sales/NewJobSite";
 
 type Addr = { id: string; label: string | null; street: string; unit: string | null; city: string; state: string | null; zip: string | null; country: string | null; is_primary: boolean } & TaxSetting;
 const snap = (a?: Addr | null): AddressSnap => (a ? { label: a.label, street: a.street, unit: a.unit, city: a.city, state: a.state, zip: a.zip, country: a.country } : null);
 const addrLabel = (a: Addr, billingL: string, siteL: string) => `${a.label || (a.is_primary ? billingL : siteL)} · ${[a.street, a.city].filter(Boolean).join(", ")}`;
 
-export default function DocForm({ kind, companyId, actor, customers, items, coupons, salespeople, prefs, doc, lines: initLines, clone, presetCustomer, presetSite, walkthroughId, presetCoupon, taxRates: ratesIn = [], taxSql = false, surchargePresets = [] }: {
+export default function DocForm({ kind, companyId, actor, customers, items, coupons, salespeople, prefs, doc, lines: initLines, clone, presetCustomer, presetSite, walkthroughId, presetCoupon, leadId, taxRates: ratesIn = [], taxSql = false, surchargePresets = [] }: {
   kind: DocKind; companyId: string; actor: string; customers: CustomerOption[]; items: ItemOption[]; coupons: CouponOption[]; salespeople: string[];
   prefs: SalesPrefs; doc?: SalesDoc | null; lines?: SalesLine[]; clone?: boolean; presetCustomer?: string;
-  presetSite?: string; walkthroughId?: string; presetCoupon?: string; // Paso 7.6d: cupón puesto en la revisión // Paso 7.2: cotización armada desde una revisión de casa
+  presetSite?: string; walkthroughId?: string; presetCoupon?: string; leadId?: string; // Paso 9.3: cotización desde un lead
+  // Paso 7.6d: cupón puesto en la revisión // Paso 7.2: cotización armada desde una revisión de casa
   taxRates?: TaxRate[]; taxSql?: boolean; surchargePresets?: SurchargePreset[]; // Paso 6.9
 }) {
+  const subsOn = useSubscriptionsOn(); // Paso C.0m: pestaña "Subscription Quote" solo en marketing / SEO
   const tx = useTranslations("tax");
   const t = useTranslations("docForm");
+  const tq = useTranslations("cquote");
   const tcm = useTranslations("common");
   const sx = useSalesTx();
   const num2 = sx.num2;
@@ -50,6 +60,15 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
   const noun = isQuote ? "Quote" : "Invoice";
   const base = isQuote ? "/dashboard/quotes" : "/dashboard/invoices";
   const editing = Boolean(doc && !clone);
+  const floating = !editing;
+  const [sideOpen, setSideOpen] = useState(false);
+  // Con la ventana flotante abierta, la página de atrás no se mueve
+  useEffect(() => {
+    if (!floating || !window.matchMedia("(min-width: 1024px)").matches) return;
+    const h = document.documentElement, b = document.body, ph = h.style.overflow, pb = b.style.overflow;
+    h.style.overflow = "hidden"; b.style.overflow = "hidden";
+    return () => { h.style.overflow = ph; b.style.overflow = pb; };
+  }, [floating]);
   const src = doc ?? null;
   const settings = isQuote ? prefs.quote_settings : prefs.invoice_settings;
 
@@ -97,6 +116,29 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
   // Paso 6.10: depósito que pide la cotización (vacío o 0 = sin depósito)
   const [depType, setDepType] = useState<"percent" | "flat">(src?.deposit_type === "flat" ? "flat" : "percent");
   const [depValue, setDepValue] = useState(src?.deposit_type && Number(src.deposit_value) ? String(+Number(src.deposit_value)) : "");
+  // Paso C.0: anticipo con sus dos notas (todos los módulos menos limpieza; viene en 50% en cotizaciones nuevas)
+  const [depNote, setDepNote] = useState(src?.deposit_note ?? "");
+  const [finalNote, setFinalNote] = useState(src?.final_note ?? "");
+  const [depBox, setDepBox] = useState(false);
+  const [constr, setConstr] = useState(false); // Paso C.4: selector Sencilla / Por etapas (solo construcción)
+  const [newSite, setNewSite] = useState(false); // C.4e: nueva dirección de trabajo sin salir
+  const depTouched = useRef(false);
+  useEffect(() => {
+    let alive = true;
+    createClient().from("companies").select("industry").eq("id", companyId).maybeSingle()
+      .then(({ data: c }) => {
+        const mod = moduleOf((c as { industry: string | null } | null)?.industry ?? null);
+        if (!alive || mod === "cleaning") return;
+        setConstr(mod === "construction"); // C.4e: en construcción la ventana es más ancha (cotización y factura)
+        if (!isQuote) return;
+        setDepBox(true);
+        // Paso C.0n: las cotizaciones nuevas empiezan en "Sin anticipo" (antes 50%) para no mandar un anticipo sin querer
+      }, () => undefined);
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isQuote, companyId]);
+  const onDepValue = (v: string) => { depTouched.current = true; setDepValue(v); };
+  const onDepType = (k: "percent" | "flat") => { depTouched.current = true; setDepType(k); };
   const [tplOpen, setTplOpen] = useState(false);
   const [saveTpl, setSaveTpl] = useState(false);
   const [tplMsg, setTplMsg] = useState("");
@@ -215,11 +257,19 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
     if (tp.subject && !subject.trim()) { setSubject(tp.subject); setShowSubject(true); }
     if (tp.notes && (!notes.trim() || notes === (settings.default_notes ?? ""))) setNotes(tp.notes);
     if (tp.terms && !tc.trim()) { setTc(tp.terms); setShowTc(true); }
-    if (isQuote && tp.deposit_type && tp.deposit_value > 0) { setDepType(tp.deposit_type); setDepValue(String(+tp.deposit_value)); }
+    if (isQuote && tp.deposit_type && tp.deposit_value > 0) { depTouched.current = true; setDepType(tp.deposit_type); setDepValue(String(+tp.deposit_value)); }
     setTplMsg(t("tplApplied", { name: tp.name }));
     setTimeout(() => setTplMsg(""), 2600);
   }
   const depAmount = isQuote ? depositAmount(totals.total, depType, Number(depValue) || 0) : 0;
+  const showDepBox = isQuote && depBox;
+  const notesBlock = (
+    <div>
+      <label className="mb-1.5 block text-[15px] text-slate-700">{t("notes")}</label>
+      <textarea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} className={inputClass} />
+      <p className="mt-1 text-[12px] text-slate-500">{showDepBox ? t("notesNoDep") : t("notesHint", { kind })}</p>
+    </div>
+  );
 
   function onTerms(v: string) { setTerms(v); if (v !== "Custom") setDue(dueFromTerms(date, v)); }
   function onDate(d: string) { setDate(d); if (!isQuote && terms !== "Custom") setDue(dueFromTerms(d, terms)); }
@@ -265,9 +315,11 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
       notes: notes.trim() || null, terms: tc.trim() || null, updated_at: now,
       // Paso 6.10: depósito (solo si lo pidieron o ya estaba guardado; sin el SQL 6.10 se guarda sin él)
       ...(isQuote && (Number(depValue) > 0 || src?.deposit_type) ? { deposit_type: Number(depValue) > 0 ? depType : null, deposit_value: Number(depValue) > 0 ? round2(Number(depValue)) : 0 } : {}),
+      // Paso C.0 (SQL C.0): qué cubre el anticipo y qué cubre el pago final
+      ...(isQuote && (depNote.trim() || finalNote.trim() || src?.deposit_note || src?.final_note) ? { deposit_note: Number(depValue) > 0 ? depNote.trim() || null : null, final_note: Number(depValue) > 0 ? finalNote.trim() || null : null } : {}),
     };
-    const noDep = (e: { message?: string } | null) => Boolean(e && /deposit_/i.test(e.message ?? ""));
-    const strip = (r: Record<string, unknown>) => { const { deposit_type: _a, deposit_value: _b, ...rest } = r; return rest; };
+    const noDep = (e: { message?: string } | null) => Boolean(e && /deposit_|final_note/i.test(e.message ?? ""));
+    const strip = (r: Record<string, unknown>) => { const { deposit_type: _a, deposit_value: _b, deposit_note: _c, final_note: _d, ...rest } = r; return rest; };
     let id = editing ? src!.id : "";
     if (editing) {
       const upd = { ...row, number: num, ...(mode === "sent" && src!.status === "draft" ? { status: "sent", sent_at: now } : {}) };
@@ -282,6 +334,8 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
       id = data.id;
       // Paso 7.2: la revisión de casa queda ligada a su cotización
       if (walkthroughId && isQuote) await supabase.from("cleaning_walkthroughs").update({ quote_id: id }).eq("id", walkthroughId);
+      // Paso 9.3: el lead de la reserva en línea queda "Convertido" con su cotización
+      if (leadId && isQuote) await fetch("/api/leads/converted", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lead: leadId, quote: id }) }).catch(() => null);
     }
     const le = await saveLines(companyId, { doc_id: id }, real);
     if (le) { setSaving(""); return setError(t("eLines")); }
@@ -299,12 +353,15 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
   const label = (text: string, req = false, hint?: string) => ({ label: text, required: req, hint });
 
   return (
-    <div className="flex min-h-[calc(100vh-4rem)] flex-col bg-white max-sm:bg-[#f4f6f8] max-sm:pb-3">
+    // Paso C.0g: al crear (no al editar) en computadora, el formulario es una ventana flotante y el historial del cliente otra a su derecha
+    <div className={floating ? `lg:fixed lg:inset-0 lg:z-[50] lg:flex lg:items-stretch lg:bg-[#0b1f3a]/45 lg:py-6 ${sideOpen ? "lg:justify-start lg:pl-[var(--bp-pair-left)] lg:pr-[var(--bp-pair-right)]" : "lg:justify-center lg:px-6"}` : ""}
+      style={floating && sideOpen ? ({ "--bp-pair-left": PAIR_LEFT, "--bp-pair-right": `calc(100vw - ${PAIR_LEFT} - ${PAIR_FORM_W})` } as React.CSSProperties) : undefined}>
+    <div className={`flex min-h-[calc(100vh-4rem)] flex-col bg-white max-sm:bg-[#f4f6f8] max-sm:pb-3 ${floating ? `lg:min-h-0 lg:w-full ${constr && !sideOpen ? "lg:max-w-[1840px]" : "lg:max-w-[1240px]"} bp-scroll lg:overflow-y-auto lg:overscroll-contain lg:rounded-2xl lg:shadow-[0_24px_60px_rgba(11,31,58,0.25)] lg:animate-[bp-pop-in_0.2s_ease-out]` : ""}`}>
       <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-5 py-3 sm:px-8">
         {isQuote ? (
           <div className="flex gap-6">
             <span className="relative py-2 text-xl font-semibold text-[#0b1f3a]">{editing ? t("editQuote") : t("quote")}<span className="absolute inset-x-0 bottom-0 h-[3px] rounded-full bg-[#0f766e]" /></span>
-            {!editing && <Link prefetch={false} href={`/dashboard/subscriptions/new${customerId ? `?customer=${customerId}` : ""}`} className="py-2 text-xl text-slate-500 transition-colors hover:text-[#0b1f3a]">{t("subQuote")}</Link>}
+            {!editing && subsOn && <Link prefetch={false} href={`/dashboard/subscriptions/new${customerId ? `?customer=${customerId}` : ""}`} className="py-2 text-xl text-slate-500 transition-colors hover:text-[#0b1f3a]">{t("subQuote")}</Link>}
           </div>
         ) : (
           <div className="flex items-center gap-4">
@@ -326,13 +383,19 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
       </div>
 
       <div className="flex-1">
+        {/* Paso C.4: en construcción se escoge el tipo de cotización (Sencilla / Por etapas) */}
+        {isQuote && !editing && constr && (
+          <div className="px-5 pt-4 sm:px-8 max-sm:px-3 max-sm:pt-3">
+            <div className="max-w-[1100px]"><QuoteTypePicker value="simple" sencillaHref="#" stagedHref={`/dashboard/quotes/new?staged=1${customerId ? `&customer=${customerId}` : ""}`} /></div>
+          </div>
+        )}
         {/* Cliente */}
         <div className="border-b border-slate-200 bg-[#fafbfc] px-5 py-6 sm:px-8 max-sm:mx-3 max-sm:mt-3 max-sm:rounded-2xl max-sm:border max-sm:border-slate-200 max-sm:bg-white max-sm:px-4 max-sm:shadow-[0_1px_4px_rgba(15,40,60,0.06)]">
           <div className="max-w-[1100px] space-y-4">
             <FormRow {...label(t("customer"), true)} htmlFor="d-cust" width="max-w-[560px]">
               <CustomerSelect id="d-cust" value={customerId} customers={customers} onChange={setCustomerId} />
               <div className="mt-1 flex flex-wrap items-center gap-x-4">
-                <CustomerDrawer customerId={customerId || null} />
+                <CustomerDrawer customerId={customerId || null} floating={floating} onFloatOpen={setSideOpen} />
               </div>
             </FormRow>
             {customerId && (
@@ -347,7 +410,12 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
                     <Tip text={t("jobSiteTip")} side="top"><span className="cursor-help"><InfoIcon /></span></Tip>
                   </p>
                   <SelectMenu value={siteId} ariaLabel={t("jobSite")} placeholder={t("sameBilling")}
-                    options={[{ value: "", label: t("sameBilling") }, ...addresses.map((a) => ({ value: a.id, label: addrLabel(a, t("billingL"), t("siteL")) }))]} onChange={setSiteId} />
+                    options={[{ value: "", label: t("sameBilling") }, ...addresses.map((a) => ({ value: a.id, label: addrLabel(a, t("billingL"), t("siteL")) })), { value: "__new", label: `+ ${tq("newSite")}`, divider: true }]}
+                    onChange={(v) => { if (v === "__new") { setNewSite(true); return; } setSiteId(v); }} />
+                  {newSite && (
+                    <NewJobSite companyId={companyId} customerId={customerId} onCancel={() => setNewSite(false)}
+                      onSaved={(a) => { setAddresses((l) => [...l, { ...a, tax_mode: "inherit" } as unknown as Addr]); setSiteId(a.id); setNewSite(false); }} />
+                  )}
                   {site && <div className="mt-1.5">{addressLines(snap(site)).map((l, i) => <p key={i} className="text-[13px] text-slate-600">{l}</p>)}</div>}
                 </div>
                 {emailOpts.length > 0 && (
@@ -369,6 +437,7 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
 
         <div className="space-y-5 border-b border-slate-200 px-5 py-6 sm:px-8 max-sm:mx-3 max-sm:mt-3 max-sm:rounded-2xl max-sm:border max-sm:border-slate-200 max-sm:bg-white max-sm:px-4 max-sm:shadow-[0_1px_4px_rgba(15,40,60,0.06)]">
           <div className="grid max-w-[1100px] gap-5">
+            <div className="grid gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
             <FormRow {...label(isQuote ? t("quoteNo") : t("invoiceNo"), true)} htmlFor="d-num" width="max-w-[340px]">
               <div className="relative">
                 <input id="d-num" value={editing || !auto ? number : previewNumber(livePrefs, kind)} readOnly={!editing && auto}
@@ -380,16 +449,17 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
               </div>
             </FormRow>
             {(isQuote || !simple) && (
-              <FormRow {...label(isQuote ? t("reference") : t("order"), false, isQuote ? t("referenceHint") : t("orderHint"))} htmlFor="d-ref" width="max-w-[340px]">
+              <FormRow tight {...label(isQuote ? t("reference") : t("order"), false, isQuote ? t("referenceHint") : t("orderHint"))} htmlFor="d-ref" width="max-w-[340px]">
                 <input id="d-ref" value={isQuote ? reference : orderNo} onChange={(e) => (isQuote ? setReference(e.target.value) : setOrderNo(e.target.value))} className={inputClass} />
               </FormRow>
             )}
-            <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+            </div>
+            <div className={`grid gap-5 ${isQuote ? "lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]" : "xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"}`}>
               <FormRow {...label(isQuote ? t("quoteDate") : t("invoiceDate"), true)} width="max-w-[340px]">
                 <DatePicker value={date} onChange={onDate} />
               </FormRow>
               {isQuote ? (
-                <FormRow {...label(t("expiry"), false, t("expiryHint"))} width="max-w-[340px]">
+                <FormRow tight {...label(t("expiry"), false, t("expiryHint"))} width="max-w-[340px]">
                   <DatePicker value={expiry} onChange={setExpiry} minDate={date} placeholder={t("datePh")} />
                 </FormRow>
               ) : (
@@ -404,25 +474,25 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
 
         {(isQuote || !simple) && (
           <div className="space-y-5 border-b border-slate-200 px-5 py-6 sm:px-8 max-sm:mx-3 max-sm:mt-3 max-sm:rounded-2xl max-sm:border max-sm:border-slate-200 max-sm:bg-white max-sm:px-4 max-sm:shadow-[0_1px_4px_rgba(15,40,60,0.06)]">
+            {/* Paso C.0o: sin "Vendedor" (empresas de servicio no lo usan); las cotizaciones viejas guardan el que tenían */}
             <div className="grid max-w-[1100px] gap-5">
-              <FormRow label={t("salesperson")} htmlFor="d-sp" width="max-w-[340px]">
-                <Combobox immediate value={salesperson} onChange={(v: string | null) => v != null && setSalesperson(v)}>
-                  <div className="relative">
-                    <ComboboxInput id="d-sp" autoComplete="off" placeholder={t("salespersonPh")} displayValue={(v: string) => v} onChange={(e) => setSalesperson(e.target.value)} className={`${inputClass} pr-10`} />
-                    <ComboboxButton className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400"><Chevron /></ComboboxButton>
-                  </div>
-                  <ComboboxOptions anchor="bottom start" transition className={`${panelClass} w-[var(--input-width)]`}>
-                    {[actor, ...salespeople].filter((v, i, a) => v && a.indexOf(v) === i).map((p) => <ComboboxOption key={p} value={p} className={optionClass}><span>{p}</span><Check /></ComboboxOption>)}
-                  </ComboboxOptions>
-                </Combobox>
-              </FormRow>
               {mobile && !showSubject ? (
                 <button type="button" onClick={() => setShowSubject(true)} className="text-left text-[14px] font-medium text-[#2563eb]">{t("addSubject")}</button>
               ) : (
-                <FormRow label={t("subject")} htmlFor="d-subj" alignTop width="max-w-[460px]" hint={t("subjectHint", { kind })}>
-                  <textarea id="d-subj" rows={2} value={subject} onChange={(e) => setSubject(e.target.value)} placeholder={t("subjectHint", { kind })} className={inputClass} />
+                <FormRow label={t("subjectPo")} htmlFor="d-subj" width="max-w-[460px]" hint={t("subjectHint", { kind })}>
+                  <input id="d-subj" value={subject} onChange={(e) => setSubject(e.target.value.replace(/\n/g, " "))} placeholder={t("subjectPoPh")} className={inputClass} />
                 </FormRow>
               )}
+            </div>
+          </div>
+        )}
+
+        {/* Paso C.0l: anticipo en una sola barra a todo lo ancho, debajo de vendedor y asunto (computadora y celular) */}
+        {showDepBox && (
+          <div className="border-b border-slate-200 px-5 py-4 sm:px-8 max-sm:mx-3 max-sm:mt-3 max-sm:rounded-2xl max-sm:border-0 max-sm:px-0 max-sm:py-0">
+            <div className="max-w-[1100px]">
+              <DepositBox bar kind={depType} value={depValue} onKind={onDepType} onValue={onDepValue} deposit={depAmount} rest={round2(totals.total - depAmount)}
+                depNote={depNote} onDepNote={setDepNote} finalNote={finalNote} onFinalNote={setFinalNote} money={(n) => `$${num2(n)}`} />
             </div>
           </div>
         )}
@@ -437,12 +507,9 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
             {/* Paso 7.1b: calculadora de limpieza (solo sale en empresas con el módulo Limpieza) */}
             <CleaningCalculator companyId={companyId} onAdd={(add) => setLines((prev) => [...prev.filter((l) => l.item_id || l.name.trim()), ...add].map((l, i) => ({ ...l, position: i })))} />
             <LineItems lines={lines} setLines={setLines} items={items} />
-            <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-              <div>
-                <label className="mb-1.5 block text-[15px] text-slate-700">{t("notes")}</label>
-                <textarea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} className={inputClass} />
-                <p className="mt-1 text-[12px] text-slate-500">{t("notesHint", { kind })}</p>
-              </div>
+            <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+              {notesBlock}
+              <div className="flex min-w-0 flex-col gap-3.5">
               <div className="min-w-0 rounded-xl bg-[#f7f9fa] p-4">
                 {(!compactTotals || showSummary) && (
                   <div className="space-y-3.5 text-[15px]">
@@ -558,8 +625,15 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
                   </div>
                 )}
                 <div className={`flex justify-between text-[18px] font-semibold text-[#0b1f3a] ${(!compactTotals || showSummary) ? "mt-4 border-t border-slate-200 pt-4" : ""}`}><span>{t("total")}</span><span className="tabular-nums">{num2(totals.total)}</span></div>
+                {/* Paso C.0: anticipo escogido en el recuadro de la izquierda */}
+                {showDepBox && depAmount > 0 && (
+                  <div className="mt-3 border-t border-dashed border-[#d5dee3] pt-2.5 text-[15px]">
+                    <div className="flex justify-between font-bold text-[#047857]"><span>{depType === "percent" ? t("depRowPct", { p: +Number(depValue) }) : t("deposit")}</span><span className="tabular-nums">${num2(depAmount)}</span></div>
+                    <p className="mt-1 text-right text-[13px] text-slate-500">{t("depLeft", { amount: `$${num2(round2(totals.total - depAmount))}` })}</p>
+                  </div>
+                )}
                 {/* Paso 6.10: depósito al aceptar (ej. 50% al aceptar y 50% al terminar) */}
-                {isQuote && (
+                {isQuote && !showDepBox && (
                   <div className="mt-4 space-y-1.5 border-t border-dashed border-slate-200 pt-4 text-[15px]">
                     <TotRow label={t("deposit")}
                       amount={<span className={depAmount > 0 ? "font-semibold text-[#0b1f3a]" : ""}>{num2(depAmount)}</span>}>
@@ -573,6 +647,8 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
                     {showSummary ? t("hideSummary") : t("showSummary")}<svg viewBox="0 0 20 20" className={`h-4 w-4 transition-transform ${showSummary ? "rotate-180" : ""}`} fill="currentColor"><path d="M5.3 7.3a1 1 0 0 1 1.4 0L10 10.6l3.3-3.3a1 1 0 1 1 1.4 1.4l-4 4a1 1 0 0 1-1.4 0l-4-4a1 1 0 0 1 0-1.4z" /></svg>
                   </button>
                 )}
+              </div>
+
               </div>
             </div>
           </div>
@@ -590,7 +666,7 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
                 <label className="mb-1.5 block text-[15px] text-slate-700">{t("tc")}</label>
                 <textarea rows={4} value={tc} onChange={(e) => setTc(e.target.value)} placeholder={t("tcPh")} className={inputClass} />
               </div>
-              <div>
+              {!isQuote && <div>
                 <label className="mb-1.5 block text-[15px] text-slate-700">{t("attach", { kind })}</label>
                 <UploadChoices onFiles={(list) => {
                   const add = Array.from(list ?? []);
@@ -603,7 +679,7 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
                 {files.map((f, i) => (
                   <p key={i} className="mt-1 flex items-center gap-2 text-sm text-slate-700">{f.name}<button type="button" onClick={() => setFiles((l) => l.filter((_, j) => j !== i))} className="text-red-500 hover:underline">{t("remove")}</button></p>
                 ))}
-              </div>
+              </div>}
             </div>
           )}
         </div>
@@ -614,7 +690,7 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
         <div className="flex">
           <button type="button" onClick={() => submit("send")} disabled={!!saving} className={`${btnPrimary} rounded-r-none max-sm:px-3 max-sm:py-2 max-sm:text-[13px] max-sm:whitespace-nowrap`}>{saving === "send" ? tcm("saving") : t("saveSend")}</button>
           <Menu>
-            <MenuButton aria-label={t("moreSave")} className="group flex items-center rounded-r-lg border-l border-white/25 bg-[#0f766e] px-2 text-white hover:bg-[#0c5f59] focus:outline-none">
+            <MenuButton data-no-room aria-label={t("moreSave")} className="group flex items-center rounded-r-lg border-l border-white/25 bg-[#0f766e] px-2 text-white hover:bg-[#0c5f59] focus:outline-none">
               <svg viewBox="0 0 20 20" className="h-4 w-4 rotate-180 transition-transform group-data-[open]:rotate-0" fill="currentColor"><path d="M5.3 7.3a1 1 0 0 1 1.4 0L10 10.6l3.3-3.3a1 1 0 1 1 1.4 1.4l-4 4a1 1 0 0 1-1.4 0l-4-4a1 1 0 0 1 0-1.4z" /></svg>
             </MenuButton>
             <MenuItems anchor="top end" transition className="z-[80] mb-1 w-56 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl transition duration-150 data-[closed]:scale-95 data-[closed]:opacity-0 focus:outline-none">
@@ -638,6 +714,7 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
       <NumberModal open={numModal} onClose={() => setNumModal(false)} kind={kind} companyId={companyId} prefs={livePrefs}
         onSaved={(p, isAuto) => { setLivePrefs(p); setAuto(isAuto); if (!isAuto && !editing) setNumber(""); }} />
     </div>
+    </div>
   );
 }
 
@@ -648,7 +725,7 @@ function TemplatePicker({ kind }: { kind: DocKind }) {
   return <Link prefetch={false} href={`/dashboard/settings/pdf-templates?for=${kind}`} target="_blank" className="font-medium text-[#2563eb] hover:underline">{t("change")}</Link>;
 }
 // "Configure Invoice Number Preferences" (el engranito del número)
-function NumberModal({ open, onClose, kind, companyId, prefs, onSaved }: {
+export function NumberModal({ open, onClose, kind, companyId, prefs, onSaved }: {
   open: boolean; onClose: () => void; kind: DocKind; companyId: string; prefs: SalesPrefs; onSaved: (p: SalesPrefs, auto: boolean) => void;
 }) {
   const t = useTranslations("docForm");

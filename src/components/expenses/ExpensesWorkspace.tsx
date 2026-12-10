@@ -15,7 +15,7 @@ import DatePicker from "@/components/ui/DatePicker";
 import SelectMenu from "@/components/ui/SelectMenu";
 import { Modal, Toast, btnGhost, btnPrimary } from "@/components/sales/SalesBits";
 import { useCountUp } from "@/components/dashboard/MobileWidgets";
-import { LedgerTracker, LedgerGlance, LedgerMobileHero } from "@/components/expenses/LedgerCharts";
+import LedgerSummary from "@/components/expenses/LedgerSummary";
 import PayerPicker from "@/components/expenses/PayerPicker";
 import { ProfitSummary } from "@/components/expenses/ProfitPanels";
 import CustomerFilter from "@/components/expenses/CustomerFilter";
@@ -25,6 +25,23 @@ import { useFinTx } from "@/i18n/useFinTx";
 import { LeadSourceSelect } from "@/components/customers/LeadSourcePicker";
 import type { LeadSource } from "@/lib/lead-sources";
 import { MARKETING_CATEGORY } from "@/lib/marketing-roi";
+import type { ReceiptLine, ReceiptScan } from "@/lib/receipt-parse";
+import { findDuplicateExpense } from "@/lib/order-expenses";
+import { scanReceipt } from "@/lib/receipt-scan-client";
+import ReceiptCamera from "@/components/expenses/ReceiptCamera";
+import SearchSelect from "@/components/ui/SearchSelect";
+import { PAYMENT_MODES } from "@/lib/sales";
+
+// Paso 11.4: lo que trae el escáner al abrir "Nuevo gasto"
+type Seed = { file: File; scan: ReceiptScan | null; off?: string };
+type JobOpt = { id: string; number: string | null; title: string | null; customer_id: string | null; customer_name: string | null; scheduled_at: string | null; created_at: string; invoice_id: string | null; site_address?: string | Record<string, unknown> | null };
+// Paso 11.7b: jobs.site_address es un objeto (street, city…), no texto → "1201 W Belt Line Rd, Carrollton"
+function siteText(a: JobOpt["site_address"]): string {
+  if (!a) return "";
+  if (typeof a === "string") return a.split(",").slice(0, 2).join(",").trim();
+  const v = (k: string) => (typeof a[k] === "string" ? (a[k] as string).trim() : "");
+  return [v("street"), v("city")].filter(Boolean).join(", ");
+}
 
 // =====================================================================
 // Libro de Finanzas: el mismo diseño sirve para Gastos (rojo) y Entradas de dinero (verde).
@@ -36,6 +53,8 @@ export type Entry = {
   doc_id?: string | null;      // Gastos: invoice / trabajo ligado
   cost_type?: string | null;   // Gastos: material | labor | other
   lead_source_id?: string | null; // Paso 6.16-M: gastos de Marketing → para qué fuente de clientes
+  job_id?: string | null; tax_amount?: number | null; card_last4?: string | null; line_items?: ReceiptLine[] | null; scanned_at?: string | null; receipt_time?: string | null; // Paso 11.4 · 10.5b
+  readonly?: boolean; href?: string; // Paso 10l: cobros de facturas en Entradas de dinero (solo lectura, abren la factura)
 };
 export type PayerOption = { id: string; display_name: string; nickname?: string | null; company_name: string | null; email: string | null; phone: string | null };
 // Barras de categorías: colores MUY distintos entre sí (por puesto, no por categoría), con degradado
@@ -45,7 +64,7 @@ export const BAR_COLORS: [string, string][] = [
 ];
 export type Expense = Entry; // compatibilidad
 export type LedgerKind = "expense" | "income";
-type Cat = { name: string; icon: string; color: string };
+type Cat = { name: string; icon: string; color: string; auto?: boolean }; // auto: solo la pone el sistema (no se elige a mano)
 
 // Categorías comunes para negocios de servicio (HVAC, limpieza, restauración…)
 export const CATEGORIES: Cat[] = [
@@ -79,6 +98,10 @@ export const INCOME_CATEGORIES: Cat[] = [
   { name: "Equipment sale", icon: "M14 6l4 4-9 9H5v-4zM12 8l4 4", color: "#b45309" },
   { name: "Rental income", icon: "M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z", color: "#ca8a04" },
   { name: "Interest", icon: "M5 19 19 5M7 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM17 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z", color: "#15803d" },
+  { name: "Card price", icon: "M3 6.5h18v11H3zM3 10h18M7 14.5h3M15 14.5h2", color: "#0f766e", auto: true }, // Paso 10b: diferencia del precio con tarjeta (va dentro del cobro)
+  // Paso 10l: cobros de facturas (solo lectura en Entradas de dinero)
+  { name: "Invoice payment", icon: "M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6M9 16h3", color: "#047857", auto: true },
+  { name: "Invoice payment (card)", icon: "M3 6.5h18v11H3zM3 10h18M7 14.5h3", color: "#0d9488", auto: true },
   { name: "Other", icon: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8 12h.01M12 12h.01M16 12h.01", color: "#64748b" },
 ];
 
@@ -214,6 +237,19 @@ export default function ExpensesWorkspace({ kind = "expense", companyId, actor, 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const [toast, setToast] = useState("");
+  // Paso 11.4: escanear recibo → leer → abrir "Nuevo gasto" ya lleno
+  const [seed, setSeed] = useState<Seed | null>(null);
+  const [reading, setReading] = useState<string | null>(null); // vista previa mientras se lee
+  async function startScan(file?: File) {
+    if (!file) return;
+    const url = file.type.startsWith("image/") ? URL.createObjectURL(file) : "pdf";
+    setReading(url);
+    const res = await scanReceipt(file);
+    setReading(null);
+    if (url !== "pdf") URL.revokeObjectURL(url);
+    setSeed({ file, scan: res.ok ? res.scan : null, off: res.ok ? undefined : res.off });
+    setNewCat(null); setEdit("new");
+  }
   const [searchOpen, setSearchOpen] = useState(false);
   const importRef = useRef<HTMLInputElement>(null);
   // El rango ya viene filtrado desde la base de datos; aquí solo se aplica la búsqueda
@@ -244,6 +280,8 @@ export default function ExpensesWorkspace({ kind = "expense", companyId, actor, 
     router.refresh(); flash(t("deleted"));
   }
   const amt = (v: number) => `${cfg.sign}${money(v)}`;
+  // Paso 11.9e: solo los montos llevan color — lo que entra en azul marino, lo que sale en rojo
+  const amtColor = kind === "expense" ? "text-[#be123c]" : "text-[#0b1f3a]";
   const shownTotal = useCountUp(total, 1000); // el número grande sube hasta el total
   const [people, setPeople] = useState<PayerOption[]>(customers);
 
@@ -306,7 +344,10 @@ export default function ExpensesWorkspace({ kind = "expense", companyId, actor, 
             <h1 className="text-2xl font-semibold tracking-tight text-[#0b1f3a]">{L.title}</h1>
             <p className="text-[14px] text-slate-500">{L.subtitle}</p>
           </div>
-          <NewButton label={L.newLabel} kind={kind} onClick={() => setEdit("new")} />
+          <div className="flex shrink-0 items-start gap-1.5">
+            {kind === "expense" && <ScanButton label={t("scanBtn")} onFile={startScan} />}
+            <NewButton label={L.newLabel} kind={kind} onClick={() => setEdit("new")} />
+          </div>
         </div>
         {needsSql && <p className="mt-4 rounded-xl bg-[#fff7ef] px-4 py-3 text-sm text-[#9a3412]">{L.sql}</p>}
 
@@ -341,7 +382,7 @@ export default function ExpensesWorkspace({ kind = "expense", companyId, actor, 
         <div className={`transition-opacity duration-200 ${pending ? "opacity-50" : "opacity-100"}`}>
           {/* Filtrado por un cliente: resumen de rentabilidad arriba */}
           {filterCustomer && (
-            <div className="mt-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_6px_20px_rgba(15,40,60,0.04)] animate-[bp-pop-in_0.35s_ease-out] sm:p-5">
+            <div className="mt-4 animate-[bp-pop-in_0.35s_ease-out]">
               <div className="mb-3 flex flex-wrap items-center gap-2">
                 <p className="text-[13px] font-semibold uppercase tracking-wide text-slate-500">{t("profitability")}</p>
                 <span className="inline-flex min-w-0 items-center gap-1.5 rounded-full bg-[#e9f7f4] py-1 pl-3 pr-1 text-[13.5px] font-semibold text-[#0b1f3a]">
@@ -358,18 +399,10 @@ export default function ExpensesWorkspace({ kind = "expense", companyId, actor, 
             </div>
           )}
 
-          {/* Celular: tarjeta interactiva (número que sube + paletas que se tocan + resumen) */}
-          <div className="lg:hidden">
-            <LedgerMobileHero kind={kind} rows={list} range={{ ...range, label: rangeLabel }} total={shownTotal} realTotal={total} color={cfg.color} sign={cfg.sign} verb={L.verb} />
-          </div>
+          {/* Paso 10l: resumen elegante (celular y computadora): total, barras delgadas y un mini reporte en frases */}
+          <LedgerSummary kind={kind} rows={list} range={{ ...range, label: rangeLabel }} total={total} />
 
-          {/* Escritorio: tracker con barritas + resumen rápido */}
-          <div className="mt-4 hidden gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] 2xl:grid-cols-[minmax(0,1fr)_420px]">
-            <LedgerTracker kind={kind} rows={list} range={{ ...range, label: rangeLabel }} total={shownTotal} realTotal={total} color={cfg.color} sign={cfg.sign} verb={L.verb} title={t("tracker", k)} />
-            <LedgerGlance kind={kind} rows={list} />
-          </div>
-
-          <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_340px] 2xl:grid-cols-[minmax(0,1fr)_420px]">
+          <div className={`mt-4 grid grid-cols-[minmax(0,1fr)] gap-4 ${kind === "expense" && financing.length > 0 ? "lg:grid-cols-[minmax(0,1fr)_340px] 2xl:grid-cols-[minmax(0,1fr)_420px]" : ""}`}>
             <div className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white">
               {list.length === 0 ? (
                 <div className="px-6 py-16 text-center">
@@ -384,28 +417,34 @@ export default function ExpensesWorkspace({ kind = "expense", companyId, actor, 
                       {/* Encabezado de fecha (normal, no pegajoso: así nunca tapa los montos) */}
                       <div className="flex items-center justify-between border-y border-slate-100 bg-slate-50 px-4 py-2 text-[12px] font-semibold uppercase tracking-wide text-slate-500 first:border-t-0">
                         <span>{fmtD(day)}</span>
-                        <span className="tabular-nums text-[#0b1f3a]">{amt(items.reduce((a, r) => a + Number(r.amount), 0))}</span>
+                        <span className={`tabular-nums ${amtColor}`}>{amt(items.reduce((a, r) => a + Number(r.amount), 0))}</span>
                       </div>
                       <ul className="divide-y divide-slate-100">
                         {items.map((r) => (
                           <li key={r.id} className={`group/row flex items-center transition-colors hover:bg-[#f6fbfa] ${removing === r.id ? "pointer-events-none opacity-40" : ""}`}>
-                            <button type="button" onClick={() => setEdit(r)} className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-4 text-left active:bg-[#e9f7f4]">
+                            <button type="button" onClick={() => (r.href ? router.push(r.href) : setEdit(r))} className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-4 text-left active:bg-[#e9f7f4]">
                               <CatIcon cats={cats} name={r.category} />
                               <span className="min-w-0 flex-1">
                                 <span className="block truncate text-[15px] font-medium text-[#0b1f3a]">{fx.cat(r.category)}</span>
                                 <span className="flex min-w-0 items-center gap-1.5 text-[13px] text-slate-500">
                                   {kind === "expense" && r.cost_type && r.cost_type !== "other" && (
-                                    <span className="shrink-0 rounded-md px-1.5 py-px text-[10.5px] font-bold uppercase tracking-wide" style={{ background: costTypeOf(r.cost_type).soft, color: costTypeOf(r.cost_type).color }}>{fx.costShort(r.cost_type)}</span>
+                                    <span className="shrink-0 rounded-md bg-slate-100 px-1.5 py-px text-[10.5px] font-bold uppercase tracking-wide text-slate-500">{fx.costShort(r.cost_type)}</span>
+                                  )}
+                                  {kind === "expense" && r.scanned_at && (
+                                    <span title={t("scannedTip")} className="flex h-4 w-4 shrink-0 items-center justify-center rounded text-[#0f766e]">
+                                      <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 9h8M8 12h8M8 15h5" /></svg>
+                                    </span>
                                   )}
                                   {kind === "expense" && r.customer_id && nameOf.get(r.customer_id) && !filterCustomer && (
-                                    <span className="max-w-[45%] shrink-0 truncate rounded-md bg-[#e9f7f4] px-1.5 py-px text-[11.5px] font-semibold text-[#0f766e]">{nameOf.get(r.customer_id)}</span>
+                                    <span className="max-w-[45%] shrink-0 truncate rounded-md bg-slate-100 px-1.5 py-px text-[11.5px] font-semibold text-slate-600">{nameOf.get(r.customer_id)}</span>
                                   )}
-                                  <span className="truncate">{[r.party, r.payment_mode ? fx.pay(r.payment_mode) : null, r.notes].filter(Boolean).join(" · ") || "—"}</span>
+                                  <span className="truncate">{[r.party, r.payment_mode ? `${fx.pay(r.payment_mode)}${r.card_last4 ? ` ••${r.card_last4}` : ""}` : r.card_last4 ? `••${r.card_last4}` : null, r.notes].filter(Boolean).join(" · ") || "—"}</span>
                                 </span>
                               </span>
-                              <span className="shrink-0 pl-2 font-semibold tabular-nums text-[#0b1f3a]">{amt(r.amount)}</span>
+                              <span className={`shrink-0 pl-2 font-semibold tabular-nums ${amtColor}`}>{amt(r.amount)}</span>
                             </button>
                             {/* Borrar directo (papelera roja con la tapa que se levanta) */}
+                            {r.readonly ? <span className="mx-2 flex h-9 w-9 shrink-0 items-center justify-center text-slate-300" title={t("fromInvoice")}>›</span> : (
                             <button type="button" onClick={() => removeEntry(r)} aria-label={t("delThis", k)} title={t("delete")}
                               className="group/trash mx-2 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-slate-400 transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#fff1f2] hover:text-[#e11d48] active:scale-90">
                               <svg viewBox="0 0 24 24" className="h-[19px] w-[19px]" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -413,6 +452,7 @@ export default function ExpensesWorkspace({ kind = "expense", companyId, actor, 
                                 <path className="transition-transform duration-300 group-hover/trash:translate-y-[0.5px]" d="M6 6.5l.9 12.4c.1 1 .9 1.6 1.8 1.6h6.6c.9 0 1.7-.7 1.8-1.6L18 6.5M10 10.5v6M14 10.5v6" />
                               </svg>
                             </button>
+                            )}
                           </li>
                         ))}
                       </ul>
@@ -421,47 +461,16 @@ export default function ExpensesWorkspace({ kind = "expense", companyId, actor, 
                 </div>
               )}
             </div>
-            <div className="grid h-fit min-w-0 gap-4">
-            {kind === "expense" && financing.length > 0 && <FinancingPanel list={financing} today={todayIso} />}
-            {byCat.length > 0 && (
-              <div className="h-fit rounded-2xl border border-slate-200 bg-white p-4 lg:p-5">
-                <div className="mb-3 flex items-center justify-between">
-                  <p className="text-[13px] font-semibold uppercase tracking-wide text-slate-500">{t("byCategory")}</p>
-                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-500">{byCat.length}</span>
-                </div>
-                <ul className="space-y-3.5">
-                  {byCat.slice(0, 8).map(([name, v], k) => {
-                    const [c1, c2] = BAR_COLORS[k % BAR_COLORS.length];
-                    const share = total > 0 ? v / total : 0;
-                    return (
-                      <li key={name} className="group animate-[bp-fade_0.4s_ease-out_both]" style={{ animationDelay: `${120 + k * 70}ms` }}>
-                        <div className="flex items-center gap-2.5 text-[14px]">
-                          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-transform duration-200 group-hover:scale-110 group-hover:-rotate-6" style={{ background: `${c1}18`, color: c1 }}>
-                            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d={catOf(cats, name).icon} /></svg>
-                          </span>
-                          <span className="flex-1 truncate text-slate-700">{fx.cat(name)}</span>
-                          <span className="text-[11.5px] font-semibold tabular-nums" style={{ color: c1 }}>{Math.round(share * 100)}%</span>
-                          <span className="font-semibold tabular-nums text-[#0b1f3a]">{amt(v)}</span>
-                        </div>
-                        <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-slate-100">
-                          <div className="bp-shimmer h-full origin-left rounded-full animate-[bp-bar-in_0.9s_cubic-bezier(.2,.8,.2,1)_both] transition-[width] duration-700"
-                            style={{ width: `${Math.max(4, (v / (byCat[0][1] || 1)) * 100)}%`, background: `linear-gradient(90deg, ${c1}, ${c2})`, boxShadow: `0 0 10px ${c1}55`, animationDelay: `${150 + k * 90}ms`, ["--bp-delay" as string]: `${1 + k * 0.35}s` }} />
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            )}
-            </div>
+            {kind === "expense" && financing.length > 0 && <div className="grid h-fit min-w-0 gap-4"><FinancingPanel list={financing} today={todayIso} /></div>}
           </div>
         </div>
       </div>
 
-      <ExpenseModal cfg={cfg} kind={kind} open={edit !== null} expense={edit === "new" ? null : edit} onClose={() => { setEdit(null); setNewCat(null); }} companyId={companyId} actor={actor}
+      {reading && <ReadingCard src={reading} />}
+      <ExpenseModal cfg={cfg} kind={kind} open={edit !== null} expense={edit === "new" ? null : edit} onClose={() => { setEdit(null); setNewCat(null); setSeed(null); }} companyId={companyId} actor={actor} seed={edit === "new" ? seed : null}
         people={people} onPersonCreated={(c) => setPeople((p) => [...p, c].sort((a, b) => a.display_name.localeCompare(b.display_name)))} linkReady={linkReady}
         defaultCustomer={filterCustomer?.id ?? null} defaultCategory={newCat}
-        onSaved={(m) => { setEdit(null); setNewCat(null); router.refresh(); flash(m); }} />
+        onSaved={(m) => { setEdit(null); setNewCat(null); setSeed(null); router.refresh(); flash(m); }} />
       <Toast text={toast} />
     </div>
   );
@@ -493,6 +502,56 @@ function NewButton({ label, kind, onClick }: { label: string; kind: LedgerKind; 
       </span>
       <span className="whitespace-nowrap text-[11.5px] font-semibold leading-none text-[#0f766e]">{label}</span>
     </button>
+  );
+}
+
+// Paso 11.4 · "Escanear": en el celular abre la cámara directo; en la computadora, elegir foto o PDF
+// Paso 10.4b: en el celular abre la cámara de BrightPro (esquinas + láser + foto automática)
+function ScanButton({ label, onFile }: { label: string; onFile: (f?: File) => void }) {
+  const pick = useRef<HTMLInputElement>(null);
+  const [cam, setCam] = useState(false);
+  const open = () => {
+    const touch = typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches;
+    if (touch && typeof navigator.mediaDevices?.getUserMedia === "function") setCam(true); else pick.current?.click();
+  };
+  return (
+    <>
+      <ReceiptCamera open={cam} onClose={() => setCam(false)} onFile={(f) => onFile(f)} />
+      <input ref={pick} type="file" accept="image/*,application/pdf" className="hidden" onChange={(e) => { onFile(e.target.files?.[0]); e.target.value = ""; }} />
+      <button type="button" onClick={open} aria-label={label} className="group flex shrink-0 flex-col items-center gap-1 rounded-2xl px-1 transition-transform duration-150 active:scale-95 focus:outline-none">
+        <span className="relative flex h-[52px] w-[52px] items-center justify-center rounded-full bg-white shadow-[0_6px_16px_rgba(15,118,110,0.22)] ring-1 ring-[#bfe7de] transition-all duration-200 group-hover:-translate-y-0.5 group-hover:shadow-[0_10px_22px_rgba(15,118,110,0.3)] group-focus-visible:ring-2 group-focus-visible:ring-[#0f766e]">
+          <svg viewBox="0 0 48 48" className="h-9 w-9 transition-transform duration-300 group-hover:scale-110" aria-hidden="true">
+            {/* recibo dentro del visor de la cámara */}
+            <path d="M15 9h18a1.5 1.5 0 0 1 1.5 1.5V38l-3.4-2.2-3.3 2.2-3.3-2.2-3.3 2.2-3.3-2.2L13.5 38V10.5A1.5 1.5 0 0 1 15 9z" fill="#fff" stroke="#0f766e" strokeWidth="1.8" strokeLinejoin="round" />
+            <path d="M18 15h12M18 20h12M18 25h7" stroke="#9fd8cf" strokeWidth="2.2" strokeLinecap="round" />
+            <path d="M26.5 25H30" stroke="#f43f5e" strokeWidth="2.2" strokeLinecap="round" />
+            <path className="origin-center transition-transform duration-300 group-hover:scale-[1.06]" d="M5 13V8a3 3 0 0 1 3-3h5M35 5h5a3 3 0 0 1 3 3v5M43 35v5a3 3 0 0 1-3 3h-5M13 43H8a3 3 0 0 1-3-3v-5" fill="none" stroke="#e8713a" strokeWidth="2.6" strokeLinecap="round" />
+            <path className="opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-hover:animate-[bp-scanline_1.2s_ease-in-out_infinite]" d="M9 24h30" stroke="#14a39a" strokeWidth="1.6" strokeLinecap="round" />
+          </svg>
+        </span>
+        <span className="whitespace-nowrap text-[11.5px] font-semibold leading-none text-[#0f766e]">{label}</span>
+      </button>
+    </>
+  );
+}
+
+// Mientras Google lee el recibo: ventanita centrada con la foto y una línea que la recorre
+function ReadingCard({ src }: { src: string }) {
+  const t = useTranslations("ledger");
+  return (
+    <div className="fixed inset-0 z-[95] flex items-center justify-center bg-[#0b1f3a]/20 p-6 backdrop-blur-[1px]">
+      <div className="w-[min(18rem,100%)] rounded-2xl border border-slate-200 bg-white p-4 text-center shadow-[0_20px_50px_rgba(15,40,60,0.22)] animate-[bp-pop-in_0.25s_ease-out]">
+        <div className="relative mx-auto h-40 w-32 overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
+          {src === "pdf"
+            ? <span className="flex h-full items-center justify-center text-[13px] font-bold text-[#0f766e]">PDF</span>
+            // eslint-disable-next-line @next/next/no-img-element
+            : <img src={src} alt="" className="h-full w-full object-cover" />}
+          <span className="absolute inset-x-0 top-0 h-0.5 bg-[#14a39a] shadow-[0_0_10px_#14a39a] animate-[bp-scanmove_1.6s_ease-in-out_infinite]" />
+        </div>
+        <p className="mt-3 text-[14.5px] font-semibold text-[#0b1f3a]">{t("reading")}</p>
+        <p className="text-[12.5px] text-slate-500">{t("readingSub")}</p>
+      </div>
+    </div>
   );
 }
 
@@ -534,8 +593,8 @@ function FinancingPanel({ list, today }: { list: FinBrief[]; today: string }) {
 // Tipo de costo sugerido por la categoría (se puede cambiar con un toque)
 const guessType = (cat: string): CostType => (/material|supplies|equipment|tools/i.test(cat) ? "material" : /payroll|labor|subcontract/i.test(cat) ? "labor" : "other");
 
-function ExpenseModal({ cfg, kind, open, expense, onClose, companyId, actor, onSaved, people, onPersonCreated, linkReady, defaultCustomer, defaultCategory = null }: {
-  cfg: Cfg; kind: LedgerKind; open: boolean; expense: Entry | null; onClose: () => void; companyId: string; actor: string; onSaved: (msg: string) => void;
+function ExpenseModal({ cfg, kind, open, expense, onClose, companyId, actor, onSaved, people, onPersonCreated, linkReady, defaultCustomer, defaultCategory = null, seed = null }: {
+  cfg: Cfg; kind: LedgerKind; open: boolean; expense: Entry | null; onClose: () => void; companyId: string; actor: string; onSaved: (msg: string) => void; seed?: Seed | null;
   people: PayerOption[]; onPersonCreated: (c: PayerOption) => void; linkReady: boolean; defaultCustomer: string | null; defaultCategory?: string | null;
 }) {
   const L = useLedgerTx(kind);
@@ -549,6 +608,7 @@ function ExpenseModal({ cfg, kind, open, expense, onClose, companyId, actor, onS
   const [typeTouched, setTypeTouched] = useState(false);
   const [jobs, setJobs] = useState<{ id: string; number: string; doc_date: string; total: number; status: string }[]>([]);
   const [date, setDate] = useState(today());
+  const [rTime, setRTime] = useState(""); // Paso 10.5b · hora impresa en el recibo
   const cats = cfg.cats;
   const [cat, setCat] = useState<string>(cats[0].name);
   const [custom, setCustom] = useState("");
@@ -559,6 +619,18 @@ function ExpenseModal({ cfg, kind, open, expense, onClose, companyId, actor, onS
   const [ref, setRef] = useState("");
   const [notes, setNotes] = useState("");
   const [file, setFile] = useState<File | null>(null);
+  // Paso 11.4: datos que trae el recibo escaneado
+  const [tax, setTax] = useState("");
+  const [last4, setLast4] = useState("");
+  const [lines, setLines] = useState<ReceiptLine[]>([]);
+  const [showLines, setShowLines] = useState(false);
+  const [scannedAt, setScannedAt] = useState<string | null>(null);
+  const [scanNote, setScanNote] = useState<"ok" | "partial" | "fail" | null>(null);
+  const [scanBusy, setScanBusy] = useState(false);
+  const [dup, setDup] = useState<{ vendor: string | null; amount: number; date: string; sure?: boolean } | null>(null);
+  const [dupKey, setDupKey] = useState("");
+  const [jobId, setJobId] = useState<string | null>(null);
+  const [jobList, setJobList] = useState<JobOpt[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   // Paso 6.16-M: fuente de clientes de un gasto de Marketing
@@ -587,8 +659,76 @@ function ExpenseModal({ cfg, kind, open, expense, onClose, companyId, actor, onS
     setDocId(expense?.doc_id ?? null);
     setCostType((expense ? (["material", "labor"].includes(expense.cost_type ?? "") ? expense.cost_type : "other") : guessType(defaultCategory ?? cats[0].name)) as CostType);
     setTypeTouched(Boolean(expense));
+    setTax(expense?.tax_amount != null ? String(expense.tax_amount) : ""); setLast4(expense?.card_last4 ?? "");
+    setLines(expense?.line_items ?? []); setShowLines(false); setScannedAt(expense?.scanned_at ?? null); setRTime(expense?.receipt_time ?? ""); setScanNote(null); setDup(null); setDupKey("");
+    setJobId(expense?.job_id ?? null);
+    if (!expense && seed) { setFile(seed.file); if (seed.scan) applyScan(seed.scan); else setScanNote("fail"); }
   }
   if (!open && loaded) setLoaded("");
+
+  // Paso 11.4: llena el formulario con lo leído (solo lo que se encontró; lo demás queda como está)
+  function applyScan(sc: ReceiptScan) {
+    if (sc.total != null) setAmount(String(sc.total));
+    if (sc.date) setDate(sc.date);
+    if (sc.time) setRTime(sc.time);
+    if (sc.vendor) setVendor(sc.vendor);
+    if (sc.category && cats.some((c) => c.name === sc.category)) { setCat(sc.category); setCustom(""); if (jobCosting) setCostType(guessType(sc.category)); }
+    if (sc.payMode && PAYMENT_MODES.includes(sc.payMode)) setMode(sc.payMode);
+    if (sc.reference) setRef(sc.reference);
+    setTax(sc.tax != null ? String(sc.tax) : ""); setLast4(sc.last4 ?? ""); setLines(sc.lines);
+    if (sc.lines.length) setNotes((n) => n.trim() ? n : sc.lines.slice(0, 4).map((l) => l.d).join(", ").slice(0, 160));
+    setScannedAt(new Date().toISOString());
+    setScanNote(sc.total != null && sc.vendor && sc.date ? "ok" : "partial");
+    setDupKey(sc.total != null && sc.date ? `${sc.date}|${sc.total}|${(sc.reference ?? "").replace(/[^A-Za-z0-9-]/g, "")}` : "");
+  }
+  // ¿Ya se anotó este mismo recibo? Paso 10.5k: mismo No. de recibo (seguro) o mismo monto el mismo día (posible)
+  useEffect(() => {
+    if (!open || expense || !dupKey) { setDup(null); return; }
+    const [d0, a0, ref0] = dupKey.split("|");
+    let alive = true;
+    const q = createClient().from("expenses").select("vendor, amount, expense_date, reference, receipt_time").eq("company_id", companyId);
+    (ref0 && ref0.length >= 4 ? q.or(`reference.eq.${ref0},and(expense_date.eq.${d0},amount.eq.${Number(a0)})`) : q.eq("expense_date", d0).eq("amount", Number(a0))).limit(5)
+      .then(({ data }) => {
+        const rows = (data ?? []) as { vendor: string | null; amount: number; expense_date: string; reference: string | null }[];
+        const d = rows.find((x) => ref0 && x.reference === ref0) ?? rows[0];
+        if (alive) setDup(d ? { vendor: d.vendor, amount: Number(d.amount), date: d.expense_date, sure: Boolean(ref0 && d.reference === ref0) } : null);
+      }, () => undefined);
+    return () => { alive = false; };
+  }, [open, expense, dupKey, companyId]);
+  // Leer la foto que se adjuntó a mano (botón "Leer recibo")
+  async function readAttached() {
+    if (!file) return;
+    setScanBusy(true);
+    const res = await scanReceipt(file);
+    setScanBusy(false);
+    if (res.ok) applyScan(res.scan); else setScanNote("fail");
+  }
+
+  // Trabajos recientes de la compañía (o del cliente elegido) para ligar el gasto a uno
+  useEffect(() => {
+    if (!open || !jobCosting || jobList) return;
+    let alive = true;
+    createClient().from("jobs").select("id, number, title, customer_id, customer_name, scheduled_at, created_at, invoice_id, site_address").eq("company_id", companyId)
+      .neq("status", "cancelled").order("created_at", { ascending: false }).limit(400)
+      .then(({ data }) => { if (alive) setJobList((data ?? []) as JobOpt[]); });
+    return () => { alive = false; };
+  }, [open, jobCosting, jobList, companyId]);
+  function pickJob(id: string) {
+    const j = jobList?.find((x) => x.id === id) ?? null;
+    setJobId(j?.id ?? null);
+    if (!j) return;
+    if (j.customer_id) { setCustomerId(j.customer_id); setCustName(people.find((p) => p.id === j.customer_id)?.display_name ?? j.customer_name ?? ""); }
+    setDocId(j.invoice_id ?? null);
+  }
+  // Paso 10.4b: se busca por cliente, dirección, tipo o número; agrupado por cliente y el más reciente primero
+  const jobOpts = useMemo(() => [{ value: "", label: t("noJob") }, ...(jobList ?? []).filter((j) => !customerId || j.customer_id === customerId || j.id === jobId)
+    .map((j) => ({ j, at: j.scheduled_at ?? j.created_at }))
+    .sort((a, b) => (a.j.customer_name ?? "").localeCompare(b.j.customer_name ?? "") || b.at.localeCompare(a.at))
+    .map(({ j, at }) => ({
+      value: j.id, group: j.customer_name || t("noCustomerGroup"),
+      label: [j.title, siteText(j.site_address)].filter(Boolean).join(" · ") || `#${j.number ?? "—"}`,
+      hint: fx.fmtD(at.slice(0, 10)), search: `${j.number ?? ""} ${j.customer_name ?? ""} ${siteText(j.site_address)}`,
+    }))], [jobList, customerId, jobId, t, fx]);
 
   // Invoices (trabajos) del cliente elegido, para ligar el gasto a uno
   useEffect(() => {
@@ -608,6 +748,11 @@ function ExpenseModal({ cfg, kind, open, expense, onClose, companyId, actor, onS
   async function save() {
     const a = round2(Number(amount.replace(/[^0-9.]/g, "")));
     if (!a || a <= 0) return setError(t("eAmount"));
+    // Paso C.10h: el mismo recibo no se puede anotar dos veces (problemas con los impuestos)
+    if (!expense && kind === "expense") {
+      const d0 = await findDuplicateExpense(createClient(), companyId, { date, amount: a, vendor: vendor.trim() || null, reference: ref.trim() || null });
+      if (d0) return setError(t("dupBlocked", { amt: fx.money(Number(d0.amount)), date: fx.fmtD(d0.expense_date), vendor: d0.vendor ?? "—" }));
+    }
     setBusy(true); setError("");
     const s = createClient();
     let receipt: { receipt_path?: string; receipt_name?: string } = {};
@@ -625,10 +770,15 @@ function ExpenseModal({ cfg, kind, open, expense, onClose, companyId, actor, onS
     // Money In: se guarda el cliente ligado (si ya se corrió el SQL); si no, solo el nombre
     const link = isIncome && linkReady ? { customer_id: customerId }
       : jobCosting ? { customer_id: customerId, doc_id: customerId ? docId : null, cost_type: costType } : null;
+    // Paso 11.4: trabajo, impuesto, tarjeta y renglones del recibo (si el SQL nuevo aún no está, se guarda sin ellos)
+    const tx = round2(Number(tax.replace(/[^0-9.]/g, "")));
+    const scanCols = !isIncome ? { job_id: jobCosting ? jobId : null, tax_amount: tax.trim() && tx > 0 ? tx : null, card_last4: /^\d{4}$/.test(last4) ? last4 : null,
+      line_items: lines.length ? lines : null, scanned_at: scannedAt, receipt_time: /^\d{2}:\d{2}$/.test(rTime) ? rTime : null } : null;
     // Paso 6.16-M: la fuente solo se guarda en gastos de Marketing (si la columna aún no existe, se guarda sin ella)
     const src = !isIncome ? { lead_source_id: isMarketing && leadSource ? leadSource : null } : null;
-    const full = { ...row, ...(link ?? {}), ...(src ?? {}) };
+    const full = { ...row, ...(link ?? {}), ...(src ?? {}), ...(scanCols ?? {}) };
     let { error: e } = await write(full);
+    if (e && scanCols && /job_id|tax_amount|card_last4|line_items|scanned_at|receipt_time/i.test(e.message)) ({ error: e } = await write({ ...row, ...(link ?? {}), ...(src ?? {}) }));
     if (e && src && /lead_source_id/i.test(e.message)) ({ error: e } = await write({ ...row, ...(link ?? {}) }));
     if (e && link && /customer_id|doc_id|cost_type/i.test(e.message)) ({ error: e } = await write(row));
     setBusy(false);
@@ -657,6 +807,24 @@ function ExpenseModal({ cfg, kind, open, expense, onClose, companyId, actor, onS
         {error && <p role="alert" className="w-full text-sm text-red-600">{error}</p>}
       </>}>
       <div className="space-y-4">
+        {scanNote && (
+          <div className={`flex items-start gap-2.5 rounded-xl border px-3 py-2.5 text-[13px] leading-snug animate-[bp-fade_0.2s_ease-out] ${scanNote === "ok" ? "border-[#cfe9e2] bg-[#f3faf8] text-[#0b3f3b]" : "border-[#f1e2c4] bg-[#fffbf2] text-[#7a4b07]"}`}>
+            <svg viewBox="0 0 24 24" className="mt-px h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              {scanNote === "ok" ? <path d="M20 6 9 17l-5-5" /> : <path d="M12 9v4M12 17h.01M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" />}
+            </svg>
+            <span>{t(scanNote === "ok" ? "scanOk" : scanNote === "partial" ? "scanPartial" : "scanFail")}</span>
+          </div>
+        )}
+        {dup && (dup.sure ? (
+          <p role="alert" className="flex items-start gap-2 rounded-xl border border-[#fecdd3] bg-[#fff1f2] px-3 py-2.5 text-[13px] font-semibold leading-snug text-[#be123c] animate-[bp-fade_0.2s_ease-out]">
+            <svg viewBox="0 0 24 24" className="mt-px h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M12 9v4M12 17h.01M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" /></svg>
+            {t("scanDupSure", { amt: fx.money(dup.amount), date: fx.fmtD(dup.date), vendor: dup.vendor ?? "—" })}
+          </p>
+        ) : (
+          <p className="rounded-xl border border-[#f1e2c4] bg-[#fffbf2] px-3 py-2.5 text-[13px] leading-snug text-[#7a4b07]">
+            {t("scanDup", { amt: fx.money(dup.amount), date: fx.fmtD(dup.date), vendor: dup.vendor ?? "—" })}
+          </p>
+        ))}
         <div>
           <p className="mb-1.5 text-sm font-medium text-slate-700">{t("category")}</p>
           <Listbox value={isCustom ? "Other" : cat} onChange={onCategory}>
@@ -665,7 +833,7 @@ function ExpenseModal({ cfg, kind, open, expense, onClose, companyId, actor, onS
               <svg viewBox="0 0 20 20" className="h-4 w-4 text-slate-400 transition-transform group-data-[open]:rotate-180" fill="currentColor"><path d="M5.3 7.3a1 1 0 0 1 1.4 0L10 10.6l3.3-3.3a1 1 0 1 1 1.4 1.4l-4 4a1 1 0 0 1-1.4 0l-4-4a1 1 0 0 1 0-1.4z" /></svg>
             </ListboxButton>
             <ListboxOptions anchor="bottom start" transition className="z-[100] mt-1 max-h-72 w-[var(--button-width)] overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-[0_16px_44px_rgba(15,40,60,0.16)] transition duration-150 data-[closed]:scale-95 data-[closed]:opacity-0 focus:outline-none">
-              {cats.map((c) => (
+              {cats.filter((c) => !c.auto).map((c) => (
                 <ListboxOption key={c.name} value={c.name} className="group flex cursor-pointer items-center gap-3 rounded-lg px-2.5 py-2 text-[14px] text-slate-700 data-[focus]:bg-[#eef8f5] data-[selected]:bg-[#d7f1eb] data-[selected]:font-semibold data-[selected]:text-[#0b3f3b]">
                   <CatIcon cats={cats} name={c.name} size={28} />{fx.cat(c.name)}
                 </ListboxOption>
@@ -706,12 +874,18 @@ function ExpenseModal({ cfg, kind, open, expense, onClose, companyId, actor, onS
               </div>
             </div>
             <div className="min-w-0">
+              <p className="mb-1.5 text-sm font-medium text-slate-700">{t("job")} <span className="font-normal text-slate-400">({t("optional")})</span></p>
+              {jobList ? <SearchSelect id="exp-job" value={jobId ?? ""} options={jobOpts} onChange={pickJob} ariaLabel={t("job")} placeholder={t("jobPh")} />
+                : <div className="h-10 animate-pulse rounded-lg bg-slate-100" />}
+              <p className="mt-1 text-[12px] text-slate-400">{t("jobHint")}</p>
+            </div>
+            <div className="min-w-0">
               <p className="mb-1.5 text-sm font-medium text-slate-700">{t("customerJob")} <span className="font-normal text-slate-400">({t("optional")})</span></p>
               <PayerPicker companyId={companyId} people={people} customerId={customerId} name={custName}
                 hint={t("customerHint")}
-                onPick={(c) => { setCustomerId(c?.id ?? null); setCustName(c?.display_name ?? ""); setDocId(null); }}
-                onType={(v) => { setCustName(v); setCustomerId(null); setDocId(null); }}
-                onCreated={(c) => { onPersonCreated(c); setCustomerId(c.id); setCustName(c.display_name); setDocId(null); }} />
+                onPick={(c) => { setCustomerId(c?.id ?? null); setCustName(c?.display_name ?? ""); setDocId(null); if (c?.id !== customerId) setJobId(null); }}
+                onType={(v) => { setCustName(v); setCustomerId(null); setDocId(null); setJobId(null); }}
+                onCreated={(c) => { onPersonCreated(c); setCustomerId(c.id); setCustName(c.display_name); setDocId(null); setJobId(null); }} />
             </div>
             {customerId && (
               <div className="animate-[bp-fade_0.2s_ease-out]">
@@ -727,7 +901,13 @@ function ExpenseModal({ cfg, kind, open, expense, onClose, companyId, actor, onS
           <label className="block"><span className="mb-1.5 block text-sm font-medium text-red-600">{t("amountReq")}</span>
             <div className="flex"><span className="flex items-center rounded-l-lg border border-r-0 border-slate-200 bg-slate-100 px-3 text-sm text-slate-600">USD</span>
               <input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))} placeholder="0.00" className={`${inputClass} rounded-l-none`} /></div></label>
-          <div><span className="mb-1.5 block text-sm font-medium text-slate-700">{t("date")}</span><DatePicker value={date} onChange={setDate} /></div>
+          {isIncome ? <div><span className="mb-1.5 block text-sm font-medium text-slate-700">{t("date")}</span><DatePicker value={date} onChange={setDate} /></div> : (
+            <div className="grid grid-cols-[minmax(0,1fr)_118px] gap-2">
+              <div className="min-w-0"><span className="mb-1.5 block text-sm font-medium text-slate-700">{t("date")}</span><DatePicker value={date} onChange={setDate} /></div>
+              <label className="block"><span className="mb-1.5 block truncate text-sm font-medium text-slate-700">{t("receiptTime")}</span>
+                <input type="time" value={rTime} onChange={(e) => setRTime(e.target.value)} aria-label={t("receiptTime")} className={inputClass} /></label>
+            </div>
+          )}
           {isIncome ? (
             <div className="sm:col-span-2"><span className="mb-1.5 block text-sm font-medium text-slate-700">{L.partyLabel}</span>
               <PayerPicker companyId={companyId} people={people} customerId={customerId} name={vendor}
@@ -749,8 +929,43 @@ function ExpenseModal({ cfg, kind, open, expense, onClose, companyId, actor, onS
               <span className="truncate">{file ? file.name : expense?.receipt_name ? t("replace") : t("takePhoto")}</span>
             </button>
             {expense?.receipt_path && !file && <button type="button" onClick={openReceipt} className="mt-1 text-[13px] font-medium text-[#0f766e] hover:underline">{t("viewReceipt", { name: expense.receipt_name ?? "" })}</button>}
+            {!isIncome && file && !scannedAt && (
+              <button type="button" onClick={readAttached} disabled={scanBusy} className="mt-1.5 inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#0f766e] px-2.5 py-1.5 text-[13px] font-semibold text-[#0f766e] hover:bg-[#f0faf7] disabled:opacity-50">
+                <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 12h8" /></svg>
+                {scanBusy ? t("readingShort") : t("readReceipt")}
+              </button>
+            )}
           </div>
+          {!isIncome && <>
+            <label className="block"><span className="mb-1.5 block text-sm font-medium text-slate-700">{t("taxIncl")} <span className="font-normal text-slate-400">({t("optional")})</span></span>
+              <input inputMode="decimal" value={tax} onChange={(e) => setTax(e.target.value.replace(/[^0-9.]/g, ""))} placeholder="0.00" className={inputClass} /></label>
+            <label className="block"><span className="mb-1.5 block text-sm font-medium text-slate-700">{t("cardLast4")} <span className="font-normal text-slate-400">({t("optional")})</span></span>
+              <div className="flex"><span className="flex items-center rounded-l-lg border border-r-0 border-slate-200 bg-slate-100 px-3 text-sm tracking-widest text-slate-500">••••</span>
+                <input inputMode="numeric" maxLength={4} value={last4} onChange={(e) => setLast4(e.target.value.replace(/\D/g, "").slice(0, 4))} placeholder="1234" className={`${inputClass} rounded-l-none tabular-nums`} /></div></label>
+          </>}
         </div>
+        {!isIncome && lines.length > 0 && (
+          <div className="overflow-hidden rounded-2xl border border-slate-200">
+            <button type="button" onClick={() => setShowLines((v) => !v)} className="flex w-full items-center gap-2 bg-[#fbfcfd] px-3.5 py-2.5 text-left text-[13.5px] font-semibold text-[#0b1f3a] hover:bg-slate-50">
+              <span className="flex-1">{t("linesTitle", { n: lines.length })}</span>
+              <span className="tabular-nums text-slate-500">{fx.money(round2(lines.reduce((a, l) => a + l.a, 0)))}</span>
+              <svg viewBox="0 0 20 20" className={`h-4 w-4 text-slate-400 transition-transform ${showLines ? "rotate-180" : ""}`} fill="currentColor"><path d="M5.3 7.3a1 1 0 0 1 1.4 0L10 10.6l3.3-3.3a1 1 0 1 1 1.4 1.4l-4 4a1 1 0 0 1-1.4 0l-4-4a1 1 0 0 1 0-1.4z" /></svg>
+            </button>
+            {showLines && (
+              <ul className="max-h-56 divide-y divide-slate-100 overflow-y-auto animate-[bp-fade_0.2s_ease-out]">
+                {lines.map((l, i) => (
+                  <li key={i} className="flex items-center gap-2 px-3.5 py-2 text-[13.5px]">
+                    <span className="min-w-0 flex-1 truncate text-slate-700">{l.q ? <span className="mr-1 font-semibold text-slate-500">{l.q}×</span> : null}{l.d}</span>
+                    <span className="shrink-0 tabular-nums text-[#0b1f3a]">{fx.money(l.a)}</span>
+                    <button type="button" aria-label={t("delete")} onClick={() => setLines((x) => x.filter((_, k) => k !== i))} className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-slate-300 hover:bg-[#fff1f2] hover:text-[#e11d48]">
+                      <svg viewBox="0 0 20 20" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M5 5l10 10M15 5 5 15" /></svg>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
         <label className="block"><span className="mb-1.5 block text-sm font-medium text-slate-700">{t("notes")}</span>
           <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={t("notesPh")} className={inputClass} /></label>
       </div>

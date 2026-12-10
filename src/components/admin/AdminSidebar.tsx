@@ -13,6 +13,7 @@ const ITEMS = [
   { href: "/admin", key: "overview", icon: "dashboard" },
   { href: "/admin/companies", key: "companies", icon: "building" },
   { href: "/admin/payments", key: "payments", icon: "cash" },
+  { href: "/admin/online", key: "online", icon: "card" },
   { href: "/admin/messages", key: "messages", icon: "send" },
   { href: "/admin/lab", key: "lab", icon: "flask" },
 ] as const;
@@ -74,7 +75,7 @@ export default function AdminSidebar({ email, companies, envInfo, settings, admi
       <nav className="flex flex-col gap-0.5 px-3 py-3">
         <p className="px-2.5 pb-1.5 pt-2 text-[10.5px] font-bold tracking-[0.1em] text-[#6b7583]">{t("x.platform")}</p>
         {ITEMS.map((i) => (
-          <Link key={i.href} href={i.href} prefetch={false}
+          <Link key={i.href} href={i.href} prefetch={false} onMouseEnter={() => router.prefetch(i.href)} onTouchStart={() => router.prefetch(i.href)}
             className={`${item} ${on(i.href) ? "bg-white text-[#0f766e] shadow-[0_1px_2px_rgba(11,31,58,0.06)]" : "text-[#334155] hover:bg-[#e3ece9] hover:text-[#0b1f3a]"}`}>
             <AdminIcon name={i.icon} size={18} className="transition-transform duration-150 group-hover:scale-110" />
             <span className="flex-1">{t(`nav.${i.key}`)}</span>
@@ -104,7 +105,7 @@ export default function AdminSidebar({ email, companies, envInfo, settings, admi
       <button type="button" onClick={() => setOpen(true)} aria-label={t("x.menu")} className="fixed left-3 top-3 z-40 flex h-10 w-10 items-center justify-center rounded-[10px] border border-[#e1e5ea] bg-white text-[#334155] lg:hidden">
         <AdminIcon name="menu" size={20} />
       </button>
-      <div className={`fixed inset-0 z-50 lg:hidden ${open ? "" : "pointer-events-none"}`}>
+      <div style={{ height: "100lvh" }} className={`fixed inset-0 z-50 overscroll-none lg:hidden ${open ? "" : "pointer-events-none"}`}>
         <div onClick={() => setOpen(false)} className={`absolute inset-0 bg-[#0b1f3a]/30 transition-opacity ${open ? "opacity-100" : "opacity-0"}`} />
         <aside className={`absolute inset-y-0 left-0 w-[284px] max-w-[85vw] bg-[#f1f3f5] shadow-xl transition-transform duration-200 ${open ? "translate-x-0" : "-translate-x-full"}`}>{panel}</aside>
       </div>

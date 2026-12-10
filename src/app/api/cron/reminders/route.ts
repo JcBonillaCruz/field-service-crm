@@ -6,6 +6,8 @@ import { processCustomerReminders } from "@/lib/customer-notices";
 import { appOrigin } from "@/lib/team";
 import { processBillingNotices } from "@/lib/billing-notify";
 import { processFinancingReminders } from "@/lib/financing-reminders";
+import { processLeadRealerts } from "@/lib/booking-server";
+import { processQuoteFollowups } from "@/lib/quote-followups";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -37,6 +39,8 @@ export async function GET(request: NextRequest) {
   sent += await processInventoryAlerts(db).catch(() => 0);
   // Paso 5.8: recordatorio a los clientes con visita mañana (o en 2 días), solo en compañías que lo encendieron
   const reminders = await processCustomerReminders(db, appOrigin(`https://${request.headers.get("host")}`)).catch(() => 0);
+  // Paso 9: leads sin atender (respaldo diario; el aviso normal corre cada 15 min desde la base de datos)
+  await processLeadRealerts(db, appOrigin(`https://${request.headers.get("host")}`)).catch(() => 0);
   // Paso 5.10d: gastos que se repiten (renta, seguro…) que tocan hoy, en todas las compañías. Sin el SQL nuevo no pasa nada.
   const recurring = await db.rpc("recurring_expenses_run_all").then((r) => Number(r.data) || 0, () => 0);
   // Paso 5.11: planes de mantenimiento. Crea las visitas que entran en los próximos 60 días, en todas las compañías. Sin el SQL nuevo no pasa nada.
@@ -45,6 +49,8 @@ export async function GET(request: NextRequest) {
   // Financing: cuotas que vencen en 2 días, mañana y hoy → celular + correo del dueño y managers
   const financing = await processFinancingReminders(db, appOrigin(`https://${request.headers.get("host")}`)).catch(() => 0);
   const billing = await processBillingNotices(db, appOrigin(`https://${request.headers.get("host")}`)).catch(() => 0);
+  // Paso 11.6: seguimiento automático de cotizaciones sin respuesta (solo compañías que lo encendieron)
+  const followups = await processQuoteFollowups(db, appOrigin(`https://${request.headers.get("host")}`)).catch(() => 0);
   await db.from("push_log").delete().lt("created_at", new Date(Date.now() - 30 * 86400000).toISOString());
-  return NextResponse.json({ ok: true, sent, reminders, recurring, maintenance, billing, financing });
+  return NextResponse.json({ ok: true, sent, reminders, recurring, maintenance, billing, followups, financing });
 }

@@ -296,11 +296,11 @@ export function displayValue(f: Field, v: unknown, yes = "Yes"): string {
 // ---------- Equipos del cliente (viven en el Job Site) ----------
 export type Equipment = {
   id: string; address_id: string | null; kind: string; brand: string | null; model: string | null; serial: string | null;
-  tonnage: number | null; seer: number | null; refrigerant: string | null; location_note: string | null; install_date: string | null;
+  tonnage: number | null; seer: number | null; refrigerant: string | null; mfg_year?: number | null; created_by?: string | null; location_note: string | null; install_date: string | null;
   parts_warranty_until: string | null; labor_warranty_until: string | null; registered: boolean; notes: string | null; is_active: boolean;
   created_by_name: string | null; updated_at: string | null;
 };
-export const EQUIPMENT_COLS = "id, address_id, kind, brand, model, serial, tonnage, seer, refrigerant, location_note, install_date, parts_warranty_until, labor_warranty_until, registered, notes, is_active, created_by_name, updated_at";
+export const EQUIPMENT_COLS = "id, address_id, kind, brand, model, serial, tonnage, seer, refrigerant, mfg_year, location_note, install_date, parts_warranty_until, labor_warranty_until, registered, notes, is_active, created_by, created_by_name, updated_at";
 export const EQUIPMENT_KINDS: { value: string; label: string }[] = [
   { value: "condenser", label: "Condenser (outdoor unit)" }, { value: "air_handler", label: "Air handler" }, { value: "furnace", label: "Furnace" },
   { value: "heat_pump", label: "Heat pump" }, { value: "package_unit", label: "Package unit" }, { value: "mini_split", label: "Mini split" },

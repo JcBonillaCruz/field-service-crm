@@ -139,3 +139,139 @@ export function TeamAppArt({ size = 48, className = "" }: { size?: number; class
     </svg>
   );
 }
+
+// Paso 10.4b · App "Facturación" (tu plan de BrightPro): tarjeta + recibo + moneda, mismo estilo que las otras apps
+export function BillingAppArt({ size = 48, className = "" }: { size?: number; className?: string }) {
+  return (
+    <svg viewBox="0 0 48 48" width={size} height={size} className={className} aria-hidden="true">
+      <circle cx="24" cy="25" r="20" fill="#fff1e6" />
+      <path d="M20 7h17a1.5 1.5 0 0 1 1.5 1.5V33l-3-1.9-3 1.9-3-1.9-3 1.9-3-1.9-3 1.9V8.5A1.5 1.5 0 0 1 20 7z" fill="#fff" stroke="#f2b089" strokeWidth="1.4" strokeLinejoin="round" />
+      <path d="M23 13h11M23 17.5h11M23 22h7" stroke="#f6cfb6" strokeWidth="2" strokeLinecap="round" />
+      <rect x="6" y="20" width="26" height="17" rx="3" fill="#24305e" />
+      <rect x="6" y="24" width="26" height="3.4" fill="#e8713a" />
+      <rect x="9.5" y="30.5" width="8" height="2.6" rx="1.3" fill="#9cc3f2" />
+      <rect x="20" y="30.5" width="5" height="2.6" rx="1.3" fill="#56708f" />
+      <g className="origin-[37px_35px] transition-transform duration-300 group-hover/app:scale-110 group-hover:scale-110">
+        <circle cx="37" cy="35" r="6.5" fill="#14a39a" stroke="#fff" strokeWidth="1.8" />
+        <path d="M38.3 32.9c-.4-.5-1-.7-1.6-.6-.8.1-1.2.6-1.1 1.1.1 1.1 2.9.6 3 2 .1.7-.5 1.2-1.4 1.2-.7 0-1.3-.3-1.7-.8M37 31.6v.8M37 37.6v.8" fill="none" stroke="#fff" strokeWidth="1.1" strokeLinecap="round" />
+      </g>
+    </svg>
+  );
+}
+
+// Paso C.1: Construcción — casa en obra con andamio, casco y barra de avance por etapas
+export function ConstructionArt({ size = 48, className = "" }: { size?: number; className?: string }) {
+  return (
+    <svg viewBox="0 0 48 48" width={size} height={size} className={className} aria-hidden="true">
+      <circle cx="24" cy="25" r="20" fill="#fff1e6" />
+      {/* casa */}
+      <path d="M9 22 22 11l13 11v15a1.5 1.5 0 0 1-1.5 1.5h-23A1.5 1.5 0 0 1 9 37z" fill="#fff" stroke="#c2410c" strokeWidth="1.4" strokeLinejoin="round" />
+      <path d="M6.5 23.5 22 10.5l15.5 13" fill="none" stroke="#0b1f3a" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      <rect x="18.5" y="29" width="7" height="9.5" rx="1" fill="#ffd9bf" stroke="#c2410c" strokeWidth="1.2" />
+      {/* barra de avance por etapas */}
+      <rect x="12.5" y="23" width="19" height="3" rx="1.5" fill="#f1e4da" />
+      <rect x="12.5" y="23" width="12" height="3" rx="1.5" fill="#14a39a" />
+      {/* casco */}
+      <g className="origin-[36px_33px] transition-transform duration-300 group-hover/app:-rotate-12 group-hover/app:scale-110 group-hover:-rotate-12 group-hover:scale-110">
+        <path d="M29.5 36a6.5 6.5 0 0 1 13 0z" fill="#e8713a" />
+        <path d="M28 36h16" stroke="#0b1f3a" strokeWidth="2" strokeLinecap="round" />
+        <path d="M36 29.5V33" stroke="#fff" strokeWidth="1.4" strokeLinecap="round" />
+      </g>
+    </svg>
+  );
+}
+
+// ---------- Paso C.4b: tipo de cotización (Sencilla / Por etapas), mismo estilo que los íconos de las apps ----------
+export function SimpleQuoteArt({ size = 48, className = "" }: { size?: number; className?: string }) {
+  return (
+    <svg viewBox="0 0 48 48" width={size} height={size} className={className} aria-hidden="true">
+      <circle cx="24" cy="25" r="20" fill="#e8f0fe" />
+      {/* hoja de la cotización */}
+      <g className="origin-[22px_25px] transition-transform duration-300 group-hover:-rotate-3 group-hover:-translate-y-0.5">
+        <path d="M13 9.5h14.5l7 7V38a1.5 1.5 0 0 1-1.5 1.5H13a1.5 1.5 0 0 1-1.5-1.5V11A1.5 1.5 0 0 1 13 9.5z" fill="#fff" stroke="#2563eb" strokeWidth="1.4" strokeLinejoin="round" />
+        <path d="M27.5 9.5V15a1.5 1.5 0 0 0 1.5 1.5h5.5" fill="#dbe7ff" stroke="#2563eb" strokeWidth="1.4" strokeLinejoin="round" />
+        <path d="M16 15h7M16 20.5h13M16 25h13" stroke="#0b1f3a" strokeWidth="1.8" strokeLinecap="round" />
+        <rect x="16" y="29.5" width="13" height="5" rx="1.5" fill="#dbe7ff" />
+        <path d="M24 32h3.5" stroke="#2563eb" strokeWidth="1.8" strokeLinecap="round" />
+      </g>
+      {/* sello de firmado */}
+      <g className="origin-[36px_35px] transition-transform duration-300 group-hover:scale-110">
+        <circle cx="36" cy="35" r="6.5" fill="#e8713a" />
+        <path d="m33.2 35 2 2 3.8-4" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      </g>
+    </svg>
+  );
+}
+
+export function StagedQuoteArt({ size = 48, className = "" }: { size?: number; className?: string }) {
+  return (
+    <svg viewBox="0 0 48 48" width={size} height={size} className={className} aria-hidden="true">
+      <circle cx="24" cy="25" r="20" fill="#e3f6f2" />
+      {/* tablero con etapas que suben */}
+      <rect x="8.5" y="10.5" width="28" height="28" rx="3" fill="#fff" stroke="#0f766e" strokeWidth="1.4" />
+      <path d="M8.5 16.5h28" stroke="#0f766e" strokeWidth="1.2" />
+      <circle cx="12" cy="13.5" r="1" fill="#0f766e" /><circle cx="15" cy="13.5" r="1" fill="#0f766e" />
+      <g className="transition-transform duration-300 group-hover:-translate-y-0.5">
+        <rect x="12.5" y="29" width="5" height="6" rx="1" fill="#14a39a" />
+        <rect x="19.5" y="24.5" width="5" height="10.5" rx="1" fill="#14a39a" />
+        <rect x="26.5" y="20" width="5" height="15" rx="1" fill="#b6e6dd" />
+      </g>
+      <path d="M12 35.5h21" stroke="#0b1f3a" strokeWidth="1.8" strokeLinecap="round" />
+      {/* moneda: cobras por avance */}
+      <g className="origin-[37px_34px] transition-transform duration-300 group-hover:rotate-12 group-hover:scale-110">
+        <circle cx="37" cy="34" r="6.5" fill="#e8713a" />
+        <path d="M38.6 31.6c-.4-.5-1-.8-1.7-.8-1 0-1.8.6-1.8 1.4 0 1.9 3.6 1 3.6 2.9 0 .8-.8 1.4-1.8 1.4-.8 0-1.5-.3-1.9-.9M37 29.8v1M37 37.4v1" fill="none" stroke="#fff" strokeWidth="1.4" strokeLinecap="round" />
+      </g>
+    </svg>
+  );
+}
+
+// ---------- Paso C.4c: "Quién la hace" con íconos ilustrados (mismo estilo de las apps) ----------
+export type WhoKind = "us" | "sub" | "owner" | "tbd" | "allowance";
+export function WhoArt({ who, size = 22, className = "" }: { who: WhoKind; size?: number; className?: string }) {
+  const N = "#0b1f3a";
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} className={`shrink-0 ${className}`} aria-hidden="true">
+      {who === "us" && (<>
+        <circle cx="12" cy="12" r="11" fill="#e3f6f2" />
+        <circle cx="15.6" cy="8.6" r="2.6" fill="#b6e6dd" stroke="#0f766e" strokeWidth="1" />
+        <path d="M11.4 18.5a4.2 4.2 0 0 1 8.4 0z" fill="#b6e6dd" stroke="#0f766e" strokeWidth="1" strokeLinejoin="round" />
+        <circle cx="9.2" cy="9.4" r="3" fill="#fff" stroke="#0f766e" strokeWidth="1.2" />
+        <path d="M4 19a5.2 5.2 0 0 1 10.4 0z" fill="#14a39a" stroke={N} strokeWidth="1.1" strokeLinejoin="round" />
+      </>)}
+      {who === "sub" && (<>
+        <circle cx="12" cy="12" r="11" fill="#eef2ff" />
+        <path d="M9.3 8V6.6c0-.6.4-1 1-1h3.4c.6 0 1 .4 1 1V8" fill="none" stroke={N} strokeWidth="1.3" strokeLinecap="round" />
+        <rect x="4.8" y="8" width="14.4" height="10" rx="2" fill="#fff" stroke="#4338ca" strokeWidth="1.2" />
+        <path d="M4.8 12.2h14.4" stroke="#4338ca" strokeWidth="1.1" />
+        <rect x="10.6" y="11" width="2.8" height="2.6" rx=".7" fill="#e8713a" />
+      </>)}
+      {who === "owner" && (<>
+        <circle cx="12" cy="12" r="11" fill="#f3e8ff" />
+        <path d="M6 11.2 12 6.4l6 4.8v6.6c0 .5-.4.9-.9.9H6.9a.9.9 0 0 1-.9-.9z" fill="#fff" stroke="#6d28d9" strokeWidth="1.2" strokeLinejoin="round" />
+        <path d="M4.6 12.2 12 6.2l7.4 6" fill="none" stroke={N} strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+        <rect x="10.3" y="13.6" width="3.4" height="5.1" rx=".6" fill="#ddd6fe" stroke="#6d28d9" strokeWidth="1" />
+      </>)}
+      {who === "tbd" && (<>
+        <circle cx="12" cy="12" r="11" fill="#f1f5f9" />
+        <path d="M5.5 7.8c0-1.2 1-2.2 2.2-2.2h8.6c1.2 0 2.2 1 2.2 2.2v6c0 1.2-1 2.2-2.2 2.2H11l-3.3 2.6V16h0c-1.2 0-2.2-1-2.2-2.2z" fill="#fff" stroke="#64748b" strokeWidth="1.2" strokeLinejoin="round" />
+        <path d="M10.4 9.3a1.7 1.7 0 0 1 3.3.5c0 1.1-1.7 1.3-1.7 2.3" fill="none" stroke={N} strokeWidth="1.3" strokeLinecap="round" />
+        <circle cx="12" cy="13.8" r=".75" fill="#e8713a" />
+      </>)}
+      {who === "allowance" && (<>
+        <circle cx="12" cy="12" r="11" fill="#fff1e6" />
+        <rect x="4.8" y="7.6" width="14.4" height="10.6" rx="2" fill="#fff" stroke="#c2410c" strokeWidth="1.2" />
+        <path d="M4.8 9.6c0-1.1.9-2 2-2h9.6" fill="none" stroke={N} strokeWidth="1.3" strokeLinecap="round" />
+        <path d="M14.6 11.3h4.6v3.6h-4.6a1.8 1.8 0 0 1 0-3.6z" fill="#ffd9bf" stroke="#c2410c" strokeWidth="1.1" />
+        <circle cx="15" cy="13.1" r=".9" fill="#e8713a" />
+      </>)}
+    </svg>
+  );
+}
+
+// Etiqueta con solo borde (sin fondo, esquinas de 10 px): "Solo tú", "Suma 100%", "Borrador"…
+export function OutlineTag({ children, tone = "orange", className = "" }: { children: React.ReactNode; tone?: "orange" | "green" | "red" | "gray" | "teal"; className?: string }) {
+  const c = { orange: "#e8713a", green: "#059669", red: "#e11d48", gray: "#94a3b8", teal: "#14a39a" }[tone];
+  const tx = { orange: "#c2410c", green: "#047857", red: "#be123c", gray: "#475569", teal: "#0f766e" }[tone];
+  return <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-[10px] border-[1.5px] bg-transparent px-2.5 py-[3px] text-[11.5px] font-bold ${className}`} style={{ borderColor: c, color: tx }}>{children}</span>;
+}

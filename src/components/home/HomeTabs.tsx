@@ -7,6 +7,7 @@ import { HeaderPattern } from "@/components/dashboard/DesktopDashboard";
 import { useSwipe } from "@/components/ui/useSwipe";
 import { FinanceArt } from "@/components/AppIcons";
 import { DashboardArt, HelpArt } from "@/components/home/DashArt";
+import HelpCenter from "@/components/home/HelpCenter";
 
 import { useTranslations } from "next-intl";
 // =====================================================================
@@ -44,7 +45,7 @@ export default function HomeTabs({ firstName, companyId, companyName, companyInd
   const swipe = useSwipe(() => i > 0 && setTab(tabs[i - 1]), () => i < tabs.length - 1 && setTab(tabs[i + 1]));
 
   const buttons = (
-    <div className="flex shrink-0 items-center gap-2">
+    <div className="flex shrink-0 items-center gap-2" data-tour="quick-add">
       <Link prefetch={false} href="/dashboard/jobs/new"
         className="group inline-flex h-10 items-center gap-1.5 rounded-lg border border-[#0f766e] bg-white px-3.5 text-[14px] font-semibold text-[#0f766e] transition-all duration-150 hover:-translate-y-px hover:bg-[#e9f7f4] hover:shadow-sm lg:h-11 lg:px-4 lg:text-[15px]">
         <svg viewBox="0 0 24 24" className="h-4 w-4 transition-transform duration-200 group-hover:-rotate-6 group-hover:scale-110" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M12 13v4M10 15h4" /></svg>
@@ -77,7 +78,7 @@ export default function HomeTabs({ firstName, companyId, companyName, companyInd
           </div>
           {buttons}
         </div>
-        <div role="tablist" aria-label={t("sections")} className="relative flex h-[3.25rem] items-end gap-9 px-8">
+        <div role="tablist" aria-label={t("sections")} data-tour="home-tabs" className="relative flex h-[3.25rem] items-end gap-9 px-8">
           {tabs.map((x) => (
             <button key={x} type="button" role="tab" aria-selected={tab === x} onClick={() => setTab(x)}
               className={`group relative flex items-center gap-2 pb-2.5 text-[16px] transition-colors ${tab === x ? "font-semibold text-[#0b1f3a]" : "font-medium text-slate-500 hover:text-[#0b1f3a]"}`}>
@@ -114,35 +115,7 @@ export default function HomeTabs({ firstName, companyId, companyName, companyInd
             {financesExtra && <div className="bg-[#f4f6f8] px-3 pb-24 pt-1 lg:bg-white lg:px-8 lg:pb-10 lg:pt-2">{financesExtra}</div>}
           </>
         )}
-        {tab === "help" && <HelpTab />}
-      </div>
-    </div>
-  );
-}
-
-function HelpTab() {
-  const t = useTranslations("homeTabs");
-  const links = [
-    { label: t("jobsSettings"), text: t("jobsSettingsText"), href: "/dashboard/jobs/settings" },
-    { label: t("team"), text: t("teamText"), href: "/dashboard/jobs/team" },
-    { label: t("notifications"), text: t("notificationsText"), href: "/dashboard" },
-  ];
-  return (
-    <div className="w-full px-4 py-6 lg:px-8 lg:py-8">
-      <div className="group rounded-2xl border border-slate-200 bg-white p-6 text-center lg:p-10">
-        <span className="inline-flex"><HelpArt size={72} /></span>
-        <p className="mt-2 text-[20px] font-semibold text-[#0b1f3a]">{t("needHelp")}</p>
-        <p className="mt-1 text-[14.5px] text-slate-500">{t("helpText")}</p>
-        <ul className="mx-auto mt-6 grid max-w-4xl gap-3 text-left sm:grid-cols-3">
-          {links.map((l) => (
-            <li key={l.label}>
-              <Link prefetch={false} href={l.href} className="group block rounded-xl border border-slate-200 p-3.5 transition-all duration-150 hover:-translate-y-0.5 hover:border-[#14a39a] hover:shadow-sm">
-                <span className="block text-[14.5px] font-semibold text-[#0b1f3a] group-hover:text-[#0f766e]">{l.label} →</span>
-                <span className="mt-0.5 block text-[12.5px] text-slate-500">{l.text}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
+        {tab === "help" && <HelpCenter />}
       </div>
     </div>
   );

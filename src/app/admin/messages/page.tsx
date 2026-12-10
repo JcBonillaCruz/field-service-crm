@@ -1,5 +1,5 @@
 import { getLocale, getTranslations } from "next-intl/server";
-import { requireAdminPage } from "@/lib/admin-guard";
+import { requireAdminPage, showsTestCompanies } from "@/lib/admin-guard";
 import { AdminCompany, accessOfRow, ago, idleDays } from "@/lib/admin-data";
 import { PageTitle } from "@/components/admin/ui";
 import MessageForm from "@/components/admin/MessageForm";
@@ -11,7 +11,7 @@ type N = { id: string; batch_id: string | null; company_id: string | null; title
 
 // Paso 6.27 · Messages: redactar a la izquierda (con vista previa) y lo enviado abajo, agrupado por envío
 export default async function AdminMessages() {
-  const { db } = await requireAdminPage();
+  const { db, env } = await requireAdminPage();
   const t = await getTranslations("admin");
   const locale = await getLocale();
   const [{ data: rows }, { data: hist }, { data: ds }] = await Promise.all([
@@ -19,7 +19,10 @@ export default async function AdminMessages() {
     db.from("platform_notices").select("id, batch_id, company_id, title, kind, placement, via_app, via_email, emailed, expires_at, created_at").order("created_at", { ascending: false }).limit(300),
     db.from("platform_notice_dismissals").select("notice_id"),
   ]);
-  const all = ((rows ?? []) as AdminCompany[]).filter((c) => !c.is_demo);
+  // Paso 10.4b: en la beta también cuentan las empresas de prueba (para ver cómo se ven los anuncios)
+  const beta = showsTestCompanies(env);
+  const every = (rows ?? []) as AdminCompany[];
+  const all = beta ? every : every.filter((c) => !c.is_demo);
   const acc = all.map((c) => ({ c, a: accessOfRow(c) }));
   const counts: Record<string, number> = {
     all: all.length,
@@ -46,7 +49,7 @@ export default async function AdminMessages() {
   return (
     <>
       <PageTitle title={t("nav.messages")} sub={t("x.messagesSub")} />
-      <MessageForm companies={all.map((c) => ({ id: c.id, name: c.name }))} counts={counts} />
+      <MessageForm companies={every.map((c) => ({ id: c.id, name: c.name, demo: Boolean(c.is_demo) }))} counts={counts} beta={beta} />
       <section className="mt-4 overflow-hidden rounded-[14px] border border-[#e6e9ed] bg-white">
         <h2 className="border-b border-[#eef1f4] px-5 py-3.5 text-[15px] font-bold">{t("sentMessages")}</h2>
         {sent.length === 0 ? <p className="px-5 py-8 text-center text-[14px] text-[#5b6675]">{t("noMessages")}</p> : (

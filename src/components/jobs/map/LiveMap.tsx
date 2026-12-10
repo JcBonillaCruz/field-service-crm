@@ -5,6 +5,7 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { createClient } from "@/lib/supabase/client";
 import { CalVisit, TeamMember, UNASSIGNED_COLOR, addDays, addressLine, dayStart, isoDay, leadOf, sameDay } from "@/lib/jobs";
+import { fmtDrive, fmtMiles } from "@/lib/routes";
 import { GeoRow, LiveRow, RoutePoint, TILE_ATTR, TILE_URL, esc, isFresh, needsMapSql } from "@/lib/live-map";
 
 import { useTranslations } from "next-intl";
@@ -31,6 +32,7 @@ const techHtml = (p: Person, fresh: boolean) =>
 
 export default function LiveMap({ companyId, day, visits, team }: { companyId: string; day: Date; visits: CalVisit[]; team: TeamMember[] }) {
   const t = useTranslations("liveMap");
+  const rt = useTranslations("routes");
   const jt = useJobsTx();
   const { time: fmtTime } = jt;
   const VISIT_LABEL = { get: (s: string) => jt.visitStatus(s) };
@@ -57,6 +59,8 @@ export default function LiveMap({ companyId, day, visits, team }: { companyId: s
   const [showMissing, setShowMissing] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const dayKey = isoDay(day);
+  // Paso 11.3: rutas aplicadas con "Optimizar ruta" para este día
+  const [planned, setPlanned] = useState<Record<string, { geometry: [number, number][]; miles: number; drive_min: number }>>({});
   const isToday = sameDay(day, new Date(now));
 
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(t); }, []);
@@ -94,6 +98,17 @@ export default function LiveMap({ companyId, day, visits, team }: { companyId: s
     const iv = setInterval(() => { if (document.visibilityState === "visible") loadLive(); }, 60000);
     return () => { clearTimeout(t); clearInterval(iv); sb.removeChannel(ch); };
   }, [companyId, loadLive]);
+
+  useEffect(() => {
+    let off = false;
+    createClient().from("job_routes").select("user_id, geometry, miles, drive_min").eq("company_id", companyId).eq("day", dayKey)
+      .then(({ data, error }) => {
+        if (off || error) { if (!off) setPlanned({}); return; }
+        setPlanned(Object.fromEntries(((data ?? []) as { user_id: string; geometry: [number, number][] | null; miles: number; drive_min: number }[])
+          .map((r) => [r.user_id, { geometry: Array.isArray(r.geometry) ? r.geometry : [], miles: Number(r.miles), drive_min: r.drive_min }])));
+      });
+    return () => { off = true; };
+  }, [companyId, dayKey, visits]);
 
   // ---------- Trabajos del día y sus coordenadas ----------
   const dayVisits = useMemo(() => visits
@@ -219,6 +234,9 @@ export default function LiveMap({ companyId, day, visits, team }: { companyId: s
     if (!ready || !lay) return;
     lay.route.clearLayers();
     if (!selected) return;
+    // Ruta planeada (Paso 11.3): ancha y suave, debajo de lo que de verdad recorrió
+    const plan = planned[selected.id];
+    if (plan && plan.geometry.length > 1) L.polyline(plan.geometry, { color: selected.color, weight: 6, opacity: 0.28, lineJoin: "round" }).addTo(lay.route);
     if (route.length > 1) L.polyline(route.map((r) => [r.lat, r.lng] as L.LatLngTuple), { color: selected.color, weight: 4, opacity: 0.85, lineJoin: "round" }).addTo(lay.route);
     if (route.length) L.circleMarker([route[0].lat, route[0].lng], { radius: 5, color: selected.color, fillColor: "#fff", fillOpacity: 1, weight: 3 }).bindTooltip(t("firstPoint", { t: fmtTime(new Date(route[0].recorded_at)) })).addTo(lay.route);
     // Lo que falta: de donde está ahora a las paradas pendientes, en orden
@@ -226,7 +244,7 @@ export default function LiveMap({ companyId, day, visits, team }: { companyId: s
     const from: L.LatLngTuple[] = isToday && selected.live?.on_shift ? [[selected.live.lat, selected.live.lng]] : [];
     const line = [...from, ...todo.map((s) => [s.lat as number, s.lng as number] as L.LatLngTuple)];
     if (line.length > 1) L.polyline(line, { color: selected.color, weight: 2.5, opacity: 0.55, dashArray: "6 8" }).addTo(lay.route);
-  }, [ready, selected, route, isToday]);
+  }, [ready, selected, route, isToday, planned]);
 
   // Encuadre: una vez por día / persona elegida (el mapa no se mueve solo cada vez que llega una posición)
   useEffect(() => {
@@ -267,7 +285,7 @@ export default function LiveMap({ companyId, day, visits, team }: { companyId: s
         <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex w-full items-center gap-2 px-3.5 py-2.5 text-left lg:cursor-default lg:py-3">
           <span className="min-w-0 flex-1">
             <span className="block text-[14px] font-semibold text-[#0b1f3a]">{selected ? selected.name : t("team")}</span>
-            <span className="block truncate text-[12px] text-slate-500">{selected ? `${t("stops", { n: selected.stops.length })} · ${selected.status}` : isToday ? `${t("sharing", { n: sharing })} · ${t("jobs", { n: dayVisits.length })}` : t("jobsDay", { n: dayVisits.length })}</span>
+            <span className="block truncate text-[12px] text-slate-500">{selected && planned[selected.id] ? rt("optimized", { m: fmtMiles(planned[selected.id].miles), t: fmtDrive(planned[selected.id].drive_min) }) : selected ? `${t("stops", { n: selected.stops.length })} · ${selected.status}` : isToday ? `${t("sharing", { n: sharing })} · ${t("jobs", { n: dayVisits.length })}` : t("jobsDay", { n: dayVisits.length })}</span>
           </span>
           {searching && <span className="h-3.5 w-3.5 shrink-0 animate-spin rounded-full border-2 border-[#14a39a] border-t-transparent" aria-label={t("finding")} />}
           <svg viewBox="0 0 20 20" className={`h-4 w-4 shrink-0 text-slate-400 transition-transform duration-150 lg:hidden ${open ? "" : "rotate-180"}`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m5 8 5 5 5-5" /></svg>

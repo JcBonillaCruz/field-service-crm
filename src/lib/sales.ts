@@ -43,8 +43,17 @@ export type SalesDoc = {
   surcharges?: Surcharge[] | null; surcharge_total?: number | null;
   shipping_type?: "flat" | "percent" | null; shipping_value?: number | null; // Paso 6.9c
   // Paso 6.10: depósito pedido en la cotización · factura de depósito · crédito de depósitos en la factura final
-  deposit_type?: "percent" | "flat" | null; deposit_value?: number | null; is_deposit?: boolean | null; deposit_applied?: number | null;
+  deposit_type?: "percent" | "flat" | null; deposit_value?: number | null; deposit_note?: string | null; final_note?: string | null; /* Paso C.0 */ is_deposit?: boolean | null; deposit_applied?: number | null;
   signature_data?: string | null; signed_name?: string | null; signed_at?: string | null; last_email_at?: string | null; email_opened_at?: string | null;
+  // Paso 10d: descuento por pago en efectivo (precio normal = precio con tarjeta)
+  card_pct?: number | null; card_paid?: number | null;
+  // Paso 11.6: pipeline de ventas
+  followups_sent?: number | null; last_followup_at?: string | null; pipeline_followup?: boolean | null; lost_reason?: string | null;
+  cash_discount?: number | null; // solo en la vista para el cliente (no se guarda)
+  // Paso C.3: factura de avance de un proyecto de construcción (foto del avance para el PDF)
+  construction_project_id?: string | null; construction_payment_id?: string | null; progress?: unknown;
+  change_order?: unknown; // Paso C.5: orden de cambio del proyecto (lib/change-orders.ts)
+  staged?: unknown; // Paso C.4: cotización por etapas (etapas + calendario de pagos)
 };
 
 export type Subscription = {
@@ -61,6 +70,7 @@ export type Payment = {
   id: string; invoice_id: string; kind: "payment" | "write_off" | "deposit"; amount: number; paid_on: string; mode: string | null;
   reference: string | null; notes: string | null; created_by_name: string | null; created_at: string;
   source_invoice_id?: string | null; // Paso 6.10: depósito aplicado → la factura de depósito de donde viene
+  stripe_payment_id?: string | null; // Paso 10: pago en línea (se reembolsa desde aquí, no se borra)
 };
 export type Activity = { id: string; message: string; detail: string | null; actor_name: string | null; created_at: string };
 export type Comment = { id: string; body: string; author_name: string | null; created_at: string };
@@ -70,6 +80,8 @@ export type QuoteSettings = {
   allow_edit_accepted?: boolean; allow_customer_respond?: boolean; auto_convert?: "none" | "draft" | "send";
   hide_zero_lines?: boolean; retain_notes?: boolean; retain_terms?: boolean; retain_address?: boolean;
   default_notes?: string; default_terms?: string;
+  // Paso 11.6: seguimiento automático de cotizaciones sin respuesta (días después de enviarla; 1 a 3 correos)
+  followup_on?: boolean; followup_days?: number[];
 };
 export type InvoiceSettings = { hide_zero_lines?: boolean; default_notes?: string; default_terms?: string; overdue_reminder_days?: number };
 export type OrgInfo = { address?: string; phone?: string; email?: string; website?: string };
@@ -78,10 +90,11 @@ export type PdfTemplate = string;
 export type PdfSettings = {
   template?: PdfTemplate; accent?: string; margin?: "narrow" | "normal" | "wide"; font_size?: "small" | "normal" | "large";
   logo_size?: "small" | "medium" | "large"; logo_px?: number; show_org_address?: boolean; footer_text?: string; show_powered?: boolean;
+  footer_logo?: boolean; // C.4f: marca blanca — el logo de la compañía también en el pie de página
 };
 export const TEMPLATES = TEMPLATE_DEFS;
 export const DEFAULT_PDF: Required<PdfSettings> = {
-  template: "standard", accent: "", margin: "normal", font_size: "normal", logo_size: "medium", logo_px: 0, show_org_address: true, footer_text: "", show_powered: false,
+  template: "standard", accent: "", margin: "normal", font_size: "normal", logo_size: "medium", logo_px: 0, show_org_address: true, footer_text: "", show_powered: false, footer_logo: false,
 };
 export const pdfOf = (p?: PdfSettings | null): Required<PdfSettings> => {
   const merged = { ...DEFAULT_PDF, ...Object.fromEntries(Object.entries(p ?? {}).filter(([, v]) => v !== undefined && v !== null)) } as Required<PdfSettings>;
@@ -206,6 +219,7 @@ export function quoteStatus(d: Pick<SalesDoc, "status" | "expiry_date">): Status
     draft: { key: "draft", label: "Draft", tone: "draft" }, sent: { key: "sent", label: "Sent", tone: "sent" },
     viewed: { key: "viewed", label: "Customer Viewed", tone: "viewed" }, accepted: { key: "accepted", label: "Accepted", tone: "accepted" },
     declined: { key: "declined", label: "Declined", tone: "declined" }, invoiced: { key: "invoiced", label: "Invoiced", tone: "invoiced" },
+    paid: { key: "paid", label: "Paid", tone: "paid" }, // Paso 10.5g: todas sus facturas pagadas
   };
   return { ...(map[s] ?? map.draft), quote: true };
 }

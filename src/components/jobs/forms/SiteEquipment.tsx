@@ -3,11 +3,13 @@
 import { useTranslations } from "next-intl";
 import { useDayFmt, useJobError } from "@/i18n/useFmt";
 import { useEquipText } from "@/i18n/useFormTx";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import SelectMenu from "@/components/ui/SelectMenu";
 import DatePicker from "@/components/ui/DatePicker";
 import BarcodeScanner from "@/components/catalog/BarcodeScanner";
+import { scanNameplate } from "@/lib/nameplate-scan-client";
+import type { NameplateScan } from "@/lib/nameplate-parse";
 import { confirmDelete } from "@/lib/confirm";
 import { EQUIPMENT_COLS, Equipment, WARRANTY_META, warrantyOf } from "@/lib/job-forms";
 import { EquipmentArt } from "@/components/jobs/forms/FormArt";
@@ -21,19 +23,19 @@ import { EquipmentArt } from "@/components/jobs/forms/FormArt";
 type Site = { id: string; label: string };
 export type Draft = {
   id: string | null; address_id: string; kind: string; brand: string; model: string; serial: string; location_note: string; install_date: string;
-  parts_warranty_until: string; labor_warranty_until: string; registered: boolean; tonnage: string; seer: string; refrigerant: string; notes: string; is_active: boolean;
+  parts_warranty_until: string; labor_warranty_until: string; registered: boolean; tonnage: string; seer: string; refrigerant: string; mfg_year: string; notes: string; is_active: boolean;
 };
 const blank = (addressId: string): Draft => ({
   id: null, address_id: addressId, kind: "condenser", brand: "", model: "", serial: "", location_note: "", install_date: "", parts_warranty_until: "", labor_warranty_until: "",
-  registered: false, tonnage: "", seer: "", refrigerant: "", notes: "", is_active: true,
+  registered: false, tonnage: "", seer: "", refrigerant: "", mfg_year: "", notes: "", is_active: true,
 });
 const toDraft = (e: Equipment): Draft => ({
   id: e.id, address_id: e.address_id ?? "", kind: e.kind, brand: e.brand ?? "", model: e.model ?? "", serial: e.serial ?? "", location_note: e.location_note ?? "",
   install_date: e.install_date ?? "", parts_warranty_until: e.parts_warranty_until ?? "", labor_warranty_until: e.labor_warranty_until ?? "", registered: e.registered,
-  tonnage: e.tonnage != null ? String(e.tonnage) : "", seer: e.seer != null ? String(e.seer) : "", refrigerant: e.refrigerant ?? "", notes: e.notes ?? "", is_active: e.is_active,
+  tonnage: e.tonnage != null ? String(e.tonnage) : "", seer: e.seer != null ? String(e.seer) : "", refrigerant: e.refrigerant ?? "", mfg_year: e.mfg_year != null ? String(e.mfg_year) : "", notes: e.notes ?? "", is_active: e.is_active,
 });
 
-export default function SiteEquipment({ companyId, jobId, addressId, customerId, sites, variant = "office", readOnly = false, onToast }: {
+function SiteEquipmentInner({ companyId, jobId, addressId, customerId, sites, variant = "office", readOnly = false, onToast }: {
   companyId: string; jobId?: string; addressId?: string | null; customerId?: string; sites?: Site[];
   variant?: "tech" | "office" | "customer"; readOnly?: boolean; onToast?: (m: string, err?: boolean) => void;
 }) {
@@ -45,7 +47,7 @@ export default function SiteEquipment({ companyId, jobId, addressId, customerId,
   const [off, setOff] = useState(false);
   const [draft, setDraft] = useState<Draft | null>(null);
   const tech = variant === "tech", byCustomer = variant === "customer";
-  const canDelete = !tech && !readOnly;
+  const canDelete = !readOnly; // Paso 11.8c: el técnico también (solo lo que él agregó; el servidor lo revisa)
 
   const load = useCallback(async () => {
     if (!byCustomer && !addressId) { setList([]); return; }
@@ -55,6 +57,21 @@ export default function SiteEquipment({ companyId, jobId, addressId, customerId,
     setOff(false); setList((data ?? []) as Equipment[]);
   }, [byCustomer, addressId, customerId]);
   useEffect(() => { load(); }, [load]);
+  // Paso 11.8d: borrar directo desde la lista con el circulito rojo (el técnico solo lo que él agregó)
+  const [me, setMe] = useState<string | null>(null);
+  const [delId, setDelId] = useState<string | null>(null);
+  const jobErr = useJobError();
+  useEffect(() => { createClient().auth.getUser().then(({ data }) => setMe(data.user?.id ?? null)); }, []);
+  async function quickDelete(e: Equipment) {
+    if (delId) return;
+    if (!(await confirmDelete({ title: t("deleteQ", { kind: eq.kindLabel(e.kind).toLowerCase() }), message: t("deleteBody") }))) return;
+    setDelId(e.id);
+    const sb = createClient();
+    const { error } = jobId ? await sb.rpc("tech_delete_equipment", { p_job: jobId, p_id: e.id }) : await sb.from("customer_equipment").delete().eq("id", e.id);
+    setDelId(null);
+    if (error) return onToast?.(jobErr(error), true);
+    onToast?.(t("deleted")); load();
+  }
 
   if (off || !list) return null;
   const noSite = byCustomer ? !(sites ?? []).length : !addressId;
@@ -63,9 +80,11 @@ export default function SiteEquipment({ companyId, jobId, addressId, customerId,
   const row = (e: Equipment) => {
     const w = warrantyOf(e), meta = WARRANTY_META[w.status];
     const sub = [e.serial ? `S/N ${e.serial}` : t("noSerial"), e.location_note, e.install_date ? t("installedOn", { date: fmtDate(e.install_date) }) : ""].filter(Boolean).join(" · ");
+    const canX = !readOnly && (!tech || (me !== null && e.created_by === me));
     return (
-      <button key={e.id} type="button" onClick={() => !readOnly && setDraft(toDraft(e))} disabled={readOnly}
-        className={`group flex w-full items-center gap-3 rounded-xl border border-slate-100 px-3 py-2.5 text-left transition-colors duration-150 enabled:hover:bg-slate-50 disabled:cursor-default ${e.is_active ? "" : "opacity-60"}`}>
+      <div key={e.id} className={`flex items-center gap-2 transition-opacity ${delId === e.id ? "pointer-events-none opacity-40" : ""}`}>
+      <button type="button" onClick={() => !readOnly && setDraft(toDraft(e))} disabled={readOnly}
+        className={`group flex min-w-0 flex-1 items-center gap-3 rounded-xl border border-slate-100 px-3 py-2.5 text-left transition-colors duration-150 enabled:hover:bg-slate-50 disabled:cursor-default ${e.is_active ? "" : "opacity-60"}`}>
         <EquipmentArt size={36} className="shrink-0" />
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
@@ -77,6 +96,13 @@ export default function SiteEquipment({ companyId, jobId, addressId, customerId,
         </span>
         {!readOnly && <svg viewBox="0 0 20 20" className="h-4 w-4 shrink-0 text-slate-300 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-[#0f766e]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m8 5 5 5-5 5" /></svg>}
       </button>
+      {canX && (
+        <button type="button" onClick={() => quickDelete(e)} aria-label={`${tc("delete")} · ${eq.equipmentName(e)}`} title={tc("delete")}
+          className="group/x flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#fff1f2] text-[#e11d48] transition-all duration-150 hover:scale-110 hover:bg-[#e11d48] hover:text-white">
+          <svg viewBox="0 0 20 20" className="h-4 w-4 transition-transform duration-200 group-hover/x:rotate-90" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l8 8M14 6l-8 8" /></svg>
+        </button>
+      )}
+      </div>
     );
   };
   const addBtn = !readOnly && !noSite && (
@@ -130,11 +156,37 @@ export function EquipmentEditor({ draft: d, setDraft, companyId, jobId, customer
   const tc = useTranslations("common");
   const eq = useEquipText();
   const jobErr = useJobError();
-  const REFRIGERANTS = [{ value: "", label: t("notSet") }, ...["R-410A", "R-22", "R-32", "R-454B", "Other"].map((v) => ({ value: v, label: v === "Other" ? t("other") : v }))];
+  const REFRIGERANTS = [{ value: "", label: t("notSet") }, ...["R-410A", "R-454B", "R-32", "R-22", "R-407C", "R-134A", "Other"].map((v) => ({ value: v, label: v === "Other" ? t("other") : v }))];
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [scan, setScan] = useState(false);
   const [more, setMore] = useState(Boolean(d.tonnage || d.seer || d.refrigerant || d.notes));
+  // Paso 11.8: foto de la placa del equipo → Google Vision llena marca, modelo, serie, año, refrigerante, tipo y tonelaje
+  const plate = useRef<HTMLInputElement>(null);
+  const [reading, setReading] = useState<string | null>(null);
+  const [readNote, setReadNote] = useState<"ok" | "partial" | "fail" | null>(null);
+  const [fromSerial, setFromSerial] = useState(false);
+  async function readPlate(file?: File) {
+    if (!file) return;
+    const url = URL.createObjectURL(file);
+    setReading(url); setReadNote(null); setErr("");
+    const res = await scanNameplate(file);
+    setReading(null); URL.revokeObjectURL(url);
+    if (!res.ok) return setReadNote("fail");
+    const s: NameplateScan = res.scan;
+    const p: Partial<Draft> = {};
+    if (s.brand) p.brand = s.brand;
+    if (s.model) p.model = s.model;
+    if (s.serial) p.serial = s.serial;
+    if (s.mfgYear) p.mfg_year = String(s.mfgYear);
+    if (s.kind && eq.kindOptions.some((o) => o.value === s.kind)) p.kind = s.kind;
+    if (s.refrigerant) p.refrigerant = REFRIGERANTS.some((o) => o.value === s.refrigerant) ? s.refrigerant : "Other";
+    if (s.tonnage) p.tonnage = s.tonnage; // lo de la placa / el modelo manda sobre lo que estaba escrito
+    if (p.refrigerant || p.tonnage) setMore(true);
+    setFromSerial(Boolean(s.mfgYear && s.yearFromSerial));
+    setDraft({ ...d, ...p });
+    setReadNote(s.brand && s.model && s.serial ? "ok" : "partial");
+  }
   const set = (p: Partial<Draft>) => { setErr(""); setDraft({ ...d, ...p }); };
   const w = warrantyOf(d.parts_warranty_until || d.labor_warranty_until ? { parts_warranty_until: d.parts_warranty_until || null, labor_warranty_until: d.labor_warranty_until || null } : { parts_warranty_until: null, labor_warranty_until: null });
 
@@ -142,13 +194,15 @@ export function EquipmentEditor({ draft: d, setDraft, companyId, jobId, customer
     if (busy) return;
     if (!d.brand.trim() && !d.model.trim() && !d.serial.trim()) return setErr(t("needOne"));
     const bad = [d.tonnage, d.seer].some((x) => x.trim() && !Number.isFinite(Number(x)));
+    const yr = d.mfg_year.trim();
+    if (yr && !(/^\d{4}$/.test(yr) && Number(yr) >= 1950 && Number(yr) <= new Date().getFullYear() + 1)) return setErr(t("badYear"));
     if (bad) return setErr(t("mustNumbers"));
     setBusy(true); setErr("");
     const sb = createClient();
     const fields = {
       kind: d.kind, brand: d.brand.trim(), model: d.model.trim(), serial: d.serial.trim(), location_note: d.location_note.trim(), install_date: d.install_date,
       parts_warranty_until: d.parts_warranty_until, labor_warranty_until: d.labor_warranty_until, registered: d.registered, tonnage: d.tonnage.trim(), seer: d.seer.trim(),
-      refrigerant: d.refrigerant, notes: d.notes.trim(), is_active: d.is_active,
+      refrigerant: d.refrigerant, mfg_year: d.mfg_year.trim(), notes: d.notes.trim(), is_active: d.is_active,
     };
     let error: { message?: string; hint?: string; code?: string } | null = null;
     if (jobId) {
@@ -158,7 +212,7 @@ export function EquipmentEditor({ draft: d, setDraft, companyId, jobId, customer
       const n = (v: string) => (v === "" ? null : v);
       const rowData = { ...fields, brand: n(fields.brand), model: n(fields.model), serial: n(fields.serial), location_note: n(fields.location_note), install_date: n(fields.install_date),
         parts_warranty_until: n(fields.parts_warranty_until), labor_warranty_until: n(fields.labor_warranty_until), tonnage: fields.tonnage === "" ? null : Number(fields.tonnage),
-        seer: fields.seer === "" ? null : Number(fields.seer), refrigerant: n(fields.refrigerant), notes: n(fields.notes), address_id: d.address_id, updated_at: new Date().toISOString() };
+        seer: fields.seer === "" ? null : Number(fields.seer), mfg_year: fields.mfg_year === "" ? null : Number(fields.mfg_year), refrigerant: n(fields.refrigerant), notes: n(fields.notes), address_id: d.address_id, updated_at: new Date().toISOString() };
       ({ error } = d.id ? await sb.from("customer_equipment").update(rowData).eq("id", d.id)
         : await sb.from("customer_equipment").insert({ ...rowData, company_id: companyId, customer_id: customerId }));
     }
@@ -170,7 +224,8 @@ export function EquipmentEditor({ draft: d, setDraft, companyId, jobId, customer
     if (!d.id || busy) return;
     if (!(await confirmDelete({ title: t("deleteQ", { kind: eq.kindLabel(d.kind).toLowerCase() }), message: t("deleteBody") }))) return;
     setBusy(true);
-    const { error } = await createClient().from("customer_equipment").delete().eq("id", d.id);
+    const sb = createClient();
+    const { error } = jobId ? await sb.rpc("tech_delete_equipment", { p_job: jobId, p_id: d.id }) : await sb.from("customer_equipment").delete().eq("id", d.id);
     setBusy(false);
     if (error) return setErr(jobErr(error));
     onDone(t("deleted"));
@@ -195,7 +250,7 @@ export function EquipmentEditor({ draft: d, setDraft, companyId, jobId, customer
   );
 
   return (
-    <div className="fixed inset-0 z-[90] flex items-end justify-center bg-slate-900/40 sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label={t("equipment")} onClick={() => !busy && setDraft(null)}>
+    <div className="fixed inset-0 z-[90] flex items-end justify-center bg-slate-900/40 sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label={t("equipment")} onClick={() => !busy && !reading && setDraft(null)}>
       <div onClick={(e) => e.stopPropagation()} className="flex max-h-[92dvh] w-full max-w-xl flex-col rounded-t-3xl bg-white animate-[bp-sheet_0.22s_ease-out] sm:rounded-3xl">
         <div className="flex items-center gap-3 border-b border-slate-100 px-4 py-3">
           <EquipmentArt size={34} className="shrink-0" />
@@ -206,6 +261,20 @@ export function EquipmentEditor({ draft: d, setDraft, companyId, jobId, customer
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3">
+          <input ref={plate} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => { readPlate(e.target.files?.[0]); e.target.value = ""; }} />
+          <button type="button" onClick={() => plate.current?.click()} disabled={Boolean(reading)}
+            className="group mb-3 flex w-full items-center gap-3 rounded-2xl border border-[#cfe9e2] bg-[#f3faf8] px-3.5 py-3 text-left transition-colors hover:border-[#14a39a] disabled:opacity-60">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#0f766e] text-white transition-transform duration-150 group-hover:scale-105">
+              <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 10h8M8 14h5" /></svg>
+            </span>
+            <span className="min-w-0 flex-1"><span className="block text-[14.5px] font-semibold text-[#0b1f3a]">{t("scanPlate")}</span>
+              <span className="block text-[12.5px] leading-snug text-slate-500">{t("scanPlateHint")}</span></span>
+          </button>
+          {readNote && (
+            <p role="status" className={`mb-3 rounded-xl border px-3 py-2 text-[13px] leading-snug ${readNote === "ok" ? "border-[#cfe9e2] bg-[#f3faf8] text-[#0b3f3b]" : "border-[#f1e2c4] bg-[#fffbf2] text-[#7a4b07]"}`}>
+              {t(readNote === "ok" ? "readOk" : readNote === "partial" ? "readPartial" : "readFail")}
+            </p>
+          )}
           <div className="grid grid-cols-2 gap-x-3 gap-y-3">
             {sites.length > 1 && (
               <div className="col-span-2"><span className={lab}>{t("jobSite")}</span>
@@ -224,7 +293,10 @@ export function EquipmentEditor({ draft: d, setDraft, companyId, jobId, customer
                 </button>
               </div>
             </div>
-            <label className="col-span-2 block"><span className={lab}>{t("where")}</span><input value={d.location_note} maxLength={80} onChange={(e) => set({ location_note: e.target.value })} placeholder={t("wherePh")} className={inp} /></label>
+            <label className="block"><span className={lab}>{t("mfgYear")}</span>
+              <input inputMode="numeric" value={d.mfg_year} maxLength={4} onChange={(e) => { setFromSerial(false); set({ mfg_year: e.target.value.replace(/\D/g, "").slice(0, 4) }); }} placeholder="2021" className={inp} />
+              {fromSerial && d.mfg_year && <span className="mt-0.5 block text-[11.5px] text-slate-400">{t("yearFromSerial")}</span>}</label>
+            <label className="block"><span className={lab}>{t("where")}</span><input value={d.location_note} maxLength={80} onChange={(e) => set({ location_note: e.target.value })} placeholder={t("wherePh")} className={inp} /></label>
           </div>
 
           <p className="mb-2 mt-5 flex flex-wrap items-center gap-2 text-[12.5px] font-semibold uppercase tracking-wide text-slate-500"><span className="h-1.5 w-1.5 rounded-full bg-[#e8713a]" />{t("warrantyTitle")}
@@ -253,16 +325,52 @@ export function EquipmentEditor({ draft: d, setDraft, companyId, jobId, customer
         <div className="border-t border-slate-100 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2.5">
           {err && <p role="alert" className="mb-2 rounded-lg bg-[#fff1f2] px-3 py-2 text-[13px] font-medium text-[#be123c]">{err}</p>}
           <div className="flex items-center gap-2">
-            {d.id && canDelete && <button type="button" onClick={remove} disabled={busy} className="h-10 rounded-xl px-3 text-[13.5px] font-semibold text-slate-400 transition-colors hover:bg-[#fff1f2] hover:text-[#e11d48] disabled:opacity-50">{tc("delete")}</button>}
+            {d.id && canDelete && (
+              <button type="button" onClick={remove} disabled={busy} aria-label={tc("delete")}
+                className="group inline-flex h-10 items-center gap-1.5 rounded-xl border border-[#fecdd3] px-3 text-[13.5px] font-semibold text-[#e11d48] transition-colors hover:bg-[#fff1f2] disabled:opacity-50">
+                <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13" /><path d="M9 7V4h6v3" className="origin-bottom transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:-rotate-12" /></svg>
+                <span className="hidden min-[380px]:inline">{tc("delete")}</span>
+              </button>
+            )}
             <span className="flex-1" />
             <button type="button" onClick={() => setDraft(null)} disabled={busy} className="h-10 rounded-xl border border-slate-200 px-3.5 text-[13.5px] font-semibold text-slate-700 transition-colors hover:bg-slate-50">{tc("cancel")}</button>
             <button type="button" onClick={save} disabled={busy} className="h-10 rounded-xl bg-[#0f766e] px-5 text-[14px] font-semibold text-white transition-all duration-150 hover:bg-[#0c5f59] active:scale-[0.98] disabled:opacity-60">{busy ? tc("saving") : tc("save")}</button>
           </div>
         </div>
       </div>
+      {reading && (
+        <div className="fixed inset-0 z-[97] flex items-center justify-center bg-slate-900/40 p-6" onClick={(e) => e.stopPropagation()}>
+          <div className="w-full max-w-xs rounded-3xl bg-white p-5 text-center shadow-[0_20px_60px_rgba(15,40,60,0.25)] animate-[bp-fade_0.2s_ease-out]">
+            <div className="relative mx-auto h-40 w-full overflow-hidden rounded-2xl bg-slate-100">
+              <img src={reading} alt="" className="h-full w-full object-cover" />
+              <span className="absolute inset-x-0 h-[3px] bg-[#2dd4bf] shadow-[0_0_14px_4px_rgba(45,212,191,0.7)] animate-[bp-laser_2.4s_ease-in-out_infinite]" />
+            </div>
+            <p className="mt-3 text-[16px] font-semibold text-[#0b1f3a]">{t("readingPlate")}</p>
+            <p className="text-[12.5px] text-slate-500">{t("readingPlateSub")}</p>
+          </div>
+        </div>
+      )}
       <span onClick={(e) => e.stopPropagation()}>
         <BarcodeScanner open={scan} everywhere onClose={() => setScan(false)} onCode={(code) => { setScan(false); set({ serial: code.trim().slice(0, 60) }); }} />
       </span>
     </div>
   );
+}
+
+// Paso 10.5f · "Equipos en esta dirección" (modelo, serie, garantía) es cosa de HVAC y servicios técnicos.
+// Las compañías de limpieza o restauración no lo ven (ni en el trabajo, ni en la app del técnico, ni en el cliente).
+type Props = Parameters<typeof SiteEquipmentInner>[0];
+const industryCache = new Map<string, string | null>();
+export default function SiteEquipment(props: Props) {
+  const [ind, setInd] = useState<string | null | undefined>(industryCache.has(props.companyId) ? industryCache.get(props.companyId) : undefined);
+  useEffect(() => {
+    if (ind !== undefined) return;
+    let alive = true;
+    createClient().from("companies").select("industry").eq("id", props.companyId).maybeSingle()
+      .then(({ data }) => { const v = (data as { industry: string | null } | null)?.industry ?? null; industryCache.set(props.companyId, v); if (alive) setInd(v); }, () => { if (alive) setInd(null); });
+    return () => { alive = false; };
+  }, [ind, props.companyId]);
+  if (ind === undefined) return null;
+  if (/clean|limpi|janitor|maid|restor|water|flood|mold/i.test(ind ?? "")) return null;
+  return <SiteEquipmentInner {...props} />;
 }

@@ -10,6 +10,7 @@ import { inputClass } from "@/components/customers/ui";
 import { SlideOver, XButton, btnGhost, btnPrimary } from "@/components/sales/SalesBits";
 import { Tip } from "@/components/catalog/FormBits";
 import { useTranslations } from "next-intl";
+import AddressLine from "@/components/AddressLine";
 
 const fk = (s: string) => s.replace(/[^A-Za-z]/g, "");
 
@@ -181,7 +182,7 @@ export default function PrefsPanel({ open, onClose, module, companyId, prefs }: 
                 {p.logo_url && <button type="button" onClick={() => setP((x) => ({ ...x, logo_url: null }))} className="text-sm text-red-600 hover:underline">{tc("remove")}</button>}
               </div>
             </div>
-            <textarea rows={2} value={p.org_info.address ?? ""} onChange={(e) => setO({ address: e.target.value })} className={`${inputClass} mt-2`} placeholder={t("addrPh")} />
+            <div className="mt-2"><AddressLine value={p.org_info.address ?? ""} onChange={(v) => setO({ address: v })} className={inputClass} placeholder={t("addrPh")} /></div>
             <div className="mt-2 grid gap-2 sm:grid-cols-3">
               <input value={p.org_info.phone ?? ""} onChange={(e) => setO({ phone: e.target.value })} className={inputClass} placeholder={t("phone")} />
               <input value={p.org_info.email ?? ""} onChange={(e) => setO({ email: e.target.value })} className={inputClass} placeholder={t("email")} />

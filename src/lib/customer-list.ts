@@ -28,13 +28,27 @@ export const SORTS = [
   { value: "created", label: "Created time", column: "created_at" },
 ] as const;
 
-export type ListParams = { q: string; view: string; sort: string; dir: "asc" | "desc" };
+// C.4e: clientes nuevos por fecha (tarjetas de resumen arriba de la lista)
+export const SINCE = ["30d", "month", "2m", "3m", "year"] as const;
+export type Since = (typeof SINCE)[number];
+export function sinceStart(v: string, now = new Date()): Date | null {
+  const d = new Date(now);
+  if (v === "30d") { d.setDate(d.getDate() - 30); return d; }
+  if (v === "2m") { d.setDate(d.getDate() - 60); return d; }
+  if (v === "3m") { d.setDate(d.getDate() - 90); return d; }
+  if (v === "month") return new Date(now.getFullYear(), now.getMonth(), 1);
+  if (v === "year") return new Date(now.getFullYear(), 0, 1);
+  return null;
+}
+
+export type ListParams = { q: string; view: string; sort: string; dir: "asc" | "desc"; since?: string };
 
 export function readListParams(sp: Record<string, string | undefined>): ListParams {
   const view = MOBILE_FILTERS.some((v) => v.value === sp.view) ? sp.view! : "all";
   const sort = SORTS.some((s) => s.value === sp.sort) ? sp.sort! : "name";
   const dir = sp.dir === "desc" ? "desc" : "asc";
-  return { q: (sp.q ?? "").trim(), view, sort, dir };
+  const since = (SINCE as readonly string[]).includes(sp.since ?? "") ? sp.since : undefined;
+  return { q: (sp.q ?? "").trim(), view, sort, dir, since };
 }
 
 export function listQueryString(p: Partial<ListParams>) {
@@ -43,6 +57,7 @@ export function listQueryString(p: Partial<ListParams>) {
   if (p.view && p.view !== "all") s.set("view", p.view);
   if (p.sort && p.sort !== "name") s.set("sort", p.sort);
   if (p.dir === "desc") s.set("dir", "desc");
+  if (p.since) s.set("since", p.since);
   const str = s.toString();
   return str ? `?${str}` : "";
 }
@@ -55,6 +70,8 @@ export function customerListQuery(supabase: SupabaseClient, companyId: string, p
     .eq("is_archived", false);
 
   if (p.view === "residential" || p.view === "commercial") query = query.eq("customer_type", p.view);
+  const from = p.since ? sinceStart(p.since) : null;
+  if (from) query = query.gte("created_at", from.toISOString());
 
   if (p.q) {
     const safe = p.q.replace(/[,()%*\\]/g, " ").trim();
@@ -94,6 +111,8 @@ export function filterSortCustomers(list: ListRow[], p: ListParams): ListRow[] {
   else if (p.view === "missing-phone") out = out.filter((c) => !c.phone);
   else if (p.view === "missing-email") out = out.filter((c) => !c.email);
   else if (p.view === "missing-address") out = out.filter((c) => c.customer_addresses.length === 0);
+  const from = p.since ? sinceStart(p.since) : null;
+  if (from) out = out.filter((c) => new Date(c.created_at) >= from);
 
   if (p.q.trim()) {
     const terms = fold(p.q).split(/\s+/).filter(Boolean);

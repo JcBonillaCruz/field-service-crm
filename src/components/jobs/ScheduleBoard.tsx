@@ -6,6 +6,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
+import LeadPanel from "@/components/jobs/leads/LeadKit";
+import { LEAD_SELECT, type Lead } from "@/lib/booking";
 import { Listbox, ListboxButton, ListboxOption, ListboxOptions, Popover, PopoverButton, PopoverPanel } from "@headlessui/react";
 import { createClient } from "@/lib/supabase/client";
 import {
@@ -32,6 +34,8 @@ import { useJobsTx } from "@/i18n/useJobsTx";
 import { useJobError } from "@/i18n/useFmt";
 // Paso 5.9: el mapa solo se descarga cuando alguien abre la vista Map (no pesa en el calendario)
 const LiveMap = dynamic(() => import("@/components/jobs/map/LiveMap"), { ssr: false, loading: () => <MapLoading /> });
+// Paso 11.3: la ventana de rutas también se descarga solo al abrirla
+const RouteOptimizer = dynamic(() => import("@/components/jobs/routes/RouteOptimizer"), { ssr: false });
 function MapLoading() { return <div className="flex h-full items-center justify-center text-[13.5px] text-slate-400">{useTranslations("sched")("loadingMap")}</div>; }
 
 const VIEWS: { id: CalView; label: string }[] = [
@@ -63,6 +67,7 @@ export default function ScheduleBoard({ companyId, settings, types, team, canSee
   tags?: JobTag[]; templates?: ChecklistTemplate[]; customers?: PayerOption[]; canQuote?: boolean;
 }) {
   const T = useTranslations("sched");
+  const RT = useTranslations("routes");
   const jt = useJobsTx();
   const jobError = useJobError();
   const { dayShort: fmtDayShort, time: fmtTime, rangeLabel } = jt;
@@ -75,8 +80,14 @@ export default function ScheduleBoard({ companyId, settings, types, team, canSee
   // Paso 6.5: modal grande (Job / Quote / Time off) en lugar de la tarjetita
   const [draft, setDraft] = useState<{ slot: NewSlot; tab?: NewTab; editOff?: TimeOff | null } | null>(null);
   const [offs, setOffs] = useState<TimeOff[]>([]);
+  // Paso 9.3: leads con la hora que pidió el cliente (bloque tentativo; no ocupa al técnico)
+  const [leads, setLeads] = useState<Lead[]>([]);
+  const [leadOpen, setLeadOpen] = useState<Lead | null>(null);
+  const [leadGlow, setLeadGlow] = useState<string | null>(null);
+  const leadParam = useRef(sp.get("lead"));
   const [offReady, setOffReady] = useState(true);
   const [ask, setAsk] = useState<{ v: CalVisit; start: Date } | null>(null);
+  const [routeOpen, setRouteOpen] = useState(false); // Paso 11.3
   const [anchor, setAnchor] = useState<Date>(() => (sp.get("date") ? fromIsoDay(sp.get("date") as string) : dayStart(new Date())));
   const [visits, setVisits] = useState<CalVisit[]>([]);
   const [tray, setTray] = useState<JobRow[]>([]);
@@ -132,7 +143,7 @@ export default function ScheduleBoard({ companyId, settings, types, team, canSee
     if (drag.current?.active) { pendingReload.current = true; return; }
     const id = ++reqId.current;
     const sb = createClient();
-    const [cal, tr, planIds, off] = await Promise.all([
+    const [cal, tr, planIds, off, lds] = await Promise.all([
       sb.from("v_job_calendar").select("*").eq("company_id", companyId)
         .lt("starts_at", rangeEnd.toISOString()).gt("ends_at", rangeStart.toISOString()).order("starts_at").limit(3000),
       sb.from("v_jobs").select("id, company_id, number, customer_id, customer_name, customer_phone, address_id, site_address, job_type_id, title, description, priority, status, estimated_total, visit_count, hold_reason, hold_note, hold_at, needs_followup, created_at, type_name, type_color, techs, tech_ids, tags")
@@ -141,6 +152,8 @@ export default function ScheduleBoard({ companyId, settings, types, team, canSee
       // Paso 6.5: días libres del equipo (si falta el SQL, el calendario sigue igual)
       sb.from("team_time_off").select(OFF_SELECT).eq("company_id", companyId)
         .lt("starts_at", rangeEnd.toISOString()).gt("ends_at", rangeStart.toISOString()).order("starts_at").limit(1000),
+      sb.from("leads").select(LEAD_SELECT).eq("company_id", companyId).in("status", ["new", "contacted"])
+        .lt("preferred_start", rangeEnd.toISOString()).gte("preferred_start", rangeStart.toISOString()).limit(300),
     ]);
     if (id !== reqId.current) return;
     if (cal.error) flash(jobError(cal.error), "error");
@@ -148,11 +161,26 @@ export default function ScheduleBoard({ companyId, settings, types, team, canSee
     if (!tr.error) setTray((tr.data ?? []) as unknown as JobRow[]);
     setOffs(off.error ? [] : ((off.data ?? []) as TimeOff[]));
     setOffReady(!off.error);
+    const ls = lds.error ? [] : ((lds.data ?? []) as Lead[]);
+    setLeads(ls);
+    // "Ver en calendario": el lead se resalta unos segundos (sin abrir la ventana, para seguir trabajando en la agenda)
+    if (leadParam.current) { const hit = ls.find((l) => l.id === leadParam.current); if (hit) { setLeadGlow(hit.id); setTimeout(() => setLeadGlow((g) => (g === hit.id ? null : g)), 6000); } leadParam.current = null; }
     setLoading(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [companyId, rangeKey, flash]);
 
   useEffect(() => { setLoading(true); load(); }, [load]);
+
+  // Paso 9.3b: "Ver en calendario" desde un lead estando ya en esta pantalla → brinca a esa semana y abre el lead
+  const spLead = sp.get("lead"), spDate = sp.get("date");
+  useEffect(() => {
+    if (!spLead) return;
+    leadParam.current = spLead;
+    setView("week");
+    if (spDate) setAnchor(fromIsoDay(spDate));
+    load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [spLead, spDate]);
 
   // Tiempo real: si alguien mueve una barra o el técnico cambia el estado, se actualiza solo
   useEffect(() => {
@@ -164,6 +192,7 @@ export default function ScheduleBoard({ companyId, settings, types, team, canSee
       .on("postgres_changes", { event: "*", schema: "public", table: "jobs", filter: `company_id=eq.${companyId}` }, again)
       .on("postgres_changes", { event: "*", schema: "public", table: "job_visit_techs", filter: `company_id=eq.${companyId}` }, again)
       .on("postgres_changes", { event: "*", schema: "public", table: "team_time_off", filter: `company_id=eq.${companyId}` }, again)
+      .on("postgres_changes", { event: "*", schema: "public", table: "leads", filter: `company_id=eq.${companyId}` }, again)
       .subscribe();
     const onShow = () => { if (document.visibilityState === "visible") again(); };
     document.addEventListener("visibilitychange", onShow);
@@ -533,6 +562,10 @@ export default function ScheduleBoard({ companyId, settings, types, team, canSee
 
   return (
     <div className="flex h-[calc(100dvh-4rem)] flex-col bg-white lg:bg-[#f4f6f8]">
+      {routeOpen && (
+        <RouteOptimizer anchor={anchor} weekStartsOn={settings.week_starts_on} businessDays={settings.business_days ?? [1, 2, 3, 4, 5]} visits={visits} team={team}
+          onClose={() => setRouteOpen(false)} onApplied={(msg) => { flash(msg); load(); }} />
+      )}
       {/* Encabezado (solo computadora): título a la izquierda y "New job" a la derecha */}
       <div className="hidden items-center justify-between gap-4 px-6 pb-4 pt-5 lg:flex xl:px-8">
         <div className="group flex min-w-0 items-center gap-3">
@@ -575,6 +608,12 @@ export default function ScheduleBoard({ companyId, settings, types, team, canSee
           <FiltersMenu statusF={statusF} setStatusF={setStatusF} counts={counts} team={techs} techF={techF} setTechF={setTechF}
             types={types.filter((t) => t.is_active)} typeF={typeF} setTypeF={setTypeF}
             colorBy={colorBy} setColorBy={(v) => { setColorBy(v); try { localStorage.setItem(COLOR_KEY, v); } catch { /* */ } }} />
+          {/* Paso 11.3: Optimizar ruta del día o de la semana */}
+          <button type="button" onClick={() => setRouteOpen(true)} aria-label={RT("optimize")} title={RT("optimize")}
+            className="group/r flex h-10 min-w-[2.5rem] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 px-2.5 text-[13px] font-semibold text-slate-700 transition-all duration-150 hover:-translate-y-px hover:border-[#14a39a] hover:bg-[#f3fbf8] hover:text-[#0f766e] sm:h-9 sm:min-w-0 sm:rounded-lg lg:h-10 lg:rounded-xl lg:px-3">
+            <svg viewBox="0 0 24 24" className="h-5 w-5 transition-transform duration-200 group-hover/r:-rotate-6 sm:h-4 sm:w-4" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><circle cx="6" cy="18" r="2.2" /><circle cx="18" cy="6" r="2.2" /><path d="M8.2 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.8" /></svg>
+            <span className="hidden xl:inline">{RT("optimize")}</span>
+          </button>
           <button type="button" onClick={toggleTray} aria-pressed={trayOpen} aria-label={T("toSchedule")} title={T("toSchedule")}
             className={`relative h-10 min-w-[2.5rem] items-center justify-center gap-1.5 rounded-xl border px-2.5 text-[13px] font-semibold transition-colors sm:flex sm:h-9 sm:min-w-0 sm:rounded-lg lg:h-10 lg:rounded-xl lg:px-3 ${trayCount > 0 ? "flex" : "hidden"} ${trayOpen ? "border-[#0f766e] bg-[#e9f7f4] text-[#0f766e]" : "border-slate-200 text-slate-700 hover:border-[#14a39a]"}`}>
             <svg viewBox="0 0 24 24" className="h-5 w-5 sm:h-4 sm:w-4" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M4 5h16v14H4zM15 5v14" /></svg>
@@ -601,7 +640,8 @@ export default function ScheduleBoard({ companyId, settings, types, team, canSee
               onOpenDay={(d) => { setAnchor(d); setView("day"); }} />
           ) : (
             <TimeGrid cols={cols} visits={shown} visStart={visStart} visEnd={visEnd} workStart={workStart} workEnd={workEnd} slot={slot}
-              preview={preview} handlers={handlers} apiRef={apiRef} now={now} dispatch={false} scrollTo={scrollTo} offs={offs} team={team} onOff={openOff} />
+              preview={preview} handlers={handlers} apiRef={apiRef} now={now} dispatch={false} scrollTo={scrollTo} offs={offs} team={team} onOff={openOff}
+              leads={leads} onLead={setLeadOpen} leadGlow={leadGlow} />
           )}
           {!loading && visits.length === 0 && view !== "month" && view !== "map" && (
             <div className="pointer-events-none absolute left-1/2 top-24 -translate-x-1/2 rounded-full bg-white/90 px-4 py-2 text-[13px] text-slate-500 shadow-sm ring-1 ring-slate-200">
@@ -649,6 +689,8 @@ export default function ScheduleBoard({ companyId, settings, types, team, canSee
             if (date && !days.some((d) => isoDay(d) === date)) setAnchor(fromIsoDay(date));
           }} />
       )}
+
+      {leadOpen && <LeadPanel lead={leadOpen} onClose={() => setLeadOpen(null)} onChanged={(l) => { setLeadOpen(l); load(); }} />}
 
       {ask && (
         <div className="fixed inset-0 z-[96] flex items-center justify-center bg-slate-900/30 p-4 animate-[bp-fade_0.15s_ease-out]" onPointerDown={(e) => e.stopPropagation()}>

@@ -1,5 +1,6 @@
 "use client";
 
+import { lockScroll } from "@/lib/use-scroll-lock";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
@@ -29,8 +30,8 @@ export default function CompanySwitcher({
     const r = requestAnimationFrame(() => setShown(true));
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
     document.addEventListener("keydown", onKey);
-    document.body.style.overflow = "hidden";
-    return () => { cancelAnimationFrame(r); document.removeEventListener("keydown", onKey); document.body.style.overflow = ""; };
+    const unlock = lockScroll();
+    return () => { cancelAnimationFrame(r); document.removeEventListener("keydown", onKey); unlock(); };
   }, [open]);
 
   if (companies.length === 0) return null;

@@ -8,6 +8,7 @@ import { createClient } from "@/lib/supabase/client";
 import IndustrySelect from "@/components/IndustrySelect";
 import { formatPhone } from "@/lib/types";
 import { Modal, btnGhost, btnPrimary } from "@/components/sales/SalesBits";
+import AddressLine from "@/components/AddressLine";
 
 const input = "w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-[15px] placeholder:text-slate-400 focus:border-[#0f766e] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#14a39a]/15";
 type Form = { name: string; industry: string; phone: string; email: string; website: string; address: string; tax_id: string; license_no: string; service_area: string };
@@ -106,7 +107,7 @@ export default function CompanyEditModal({ companyId, open, onClose }: { company
           <div><L opt>{t("phone")}</L><input type="tel" inputMode="tel" maxLength={14} value={f.phone} onChange={(e) => set("phone", formatPhone(e.target.value))} placeholder="(214) 555-0123" className={input} /></div>
           <div><L opt>{t("email")}</L><input value={f.email} onChange={(e) => set("email", e.target.value)} placeholder="office@company.com" className={input} /></div>
           <div className="sm:col-span-2"><L opt>{t("website")}</L><input value={f.website} onChange={(e) => set("website", e.target.value)} placeholder="www.company.com" className={input} /></div>
-          <div className="sm:col-span-2"><L opt>{t("address")}</L><textarea rows={2} value={f.address} onChange={(e) => set("address", e.target.value)} placeholder={t("addrPh")} className={input} /></div>
+          <div className="sm:col-span-2"><L opt>{t("address")}</L><AddressLine value={f.address} onChange={(v) => set("address", v)} placeholder={t("addrPh")} className={input} /></div>
           <div><L opt>{t("area")}</L><input value={f.service_area} onChange={(e) => set("service_area", e.target.value)} placeholder={t("areaPh")} className={input} /></div>
           <div><L opt>{t("license")}</L><input value={f.license_no} onChange={(e) => set("license_no", e.target.value)} placeholder={t("licensePh")} className={input} /></div>
           <div><L opt>{t("tax")}</L><input value={f.tax_id} onChange={(e) => set("tax_id", e.target.value)} placeholder="12-3456789" className={input} /></div>

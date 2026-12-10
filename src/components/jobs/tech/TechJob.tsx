@@ -35,7 +35,7 @@ type Data = {
   prices_visible: boolean; type: { name: string; color: string; form_kind: string } | null;
   visits: Visit[]; lines: Line[]; checklist: Check[]; parts: Part[]; events: Ev[];
 };
-type Stock = { item_id: string; name: string; sku: string | null; unit: string | null; image_url: string | null; location_id: string; qty: number };
+type Stock = { item_id: string; name: string; sku: string | null; unit: string | null; image_url: string | null; location_id: string; qty: number; location_name?: string; mine?: boolean };
 
 const Icon = ({ d, className = "h-5 w-5" }: { d: string; className?: string }) => (
   <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
@@ -474,7 +474,8 @@ function PartPicker({ companyId, visitId, onClose, onDone }: { companyId: string
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    createClient().rpc("inv_tech_stock", { p_company: companyId }).then(({ data, error }) => {
+    // Paso 11.7: la van propia primero; dueño/oficina (o quien no tiene van) también ve las bodegas
+    createClient().rpc("job_part_stock", { p_company: companyId }).then(({ data, error }) => {
       if (error) { setErr(t("vanLoadErr")); setStock([]); return; }
       setStock(((data as { stock: Stock[] })?.stock ?? []).map((s) => ({ ...s, qty: Number(s.qty) })).filter((s) => s.qty > 0));
     });
@@ -502,7 +503,7 @@ function PartPicker({ companyId, visitId, onClose, onDone }: { companyId: string
         <>
           <div className="flex items-center gap-3 rounded-xl bg-slate-50 p-3">
             {pick.image_url ? <img src={pick.image_url} alt="" className="h-12 w-12 rounded-lg object-cover" /> : <span className="h-12 w-12 rounded-lg bg-[#fff7e6]" />}
-            <span className="min-w-0"><span className="block truncate text-[15px] font-semibold text-[#0b1f3a]">{pick.name}</span><span className="text-[12.5px] text-slate-500">{t("inVan", { qty: pick.qty })}{pick.sku ? ` · ${pick.sku}` : ""}</span></span>
+            <span className="min-w-0"><span className="block truncate text-[15px] font-semibold text-[#0b1f3a]">{pick.name}</span><span className="text-[12.5px] text-slate-500">{pick.mine ? t("inVan", { qty: pick.qty }) : t("inPlace", { qty: pick.qty, place: pick.location_name ?? "" })}{pick.sku ? ` · ${pick.sku}` : ""}</span></span>
           </div>
           <div className="mt-4 flex items-center justify-center gap-4">
             <button type="button" onClick={() => setQty(String(Math.max(1, Number(qty) - 1)))} className="h-12 w-12 rounded-full border border-slate-200 text-[22px] text-slate-600">−</button>
@@ -528,7 +529,7 @@ function PartPicker({ companyId, visitId, onClose, onDone }: { companyId: string
             {list.map((sItem) => (
               <button key={`${sItem.item_id}-${sItem.location_id}`} type="button" onClick={() => { setPick(sItem); setQty("1"); setErr(""); }} className="flex w-full items-center gap-3 py-2.5 text-left active:bg-slate-50">
                 {sItem.image_url ? <img src={sItem.image_url} alt="" className="h-10 w-10 rounded-lg object-cover" /> : <span className="h-10 w-10 rounded-lg bg-[#fff7e6]" />}
-                <span className="min-w-0 flex-1"><span className="block truncate text-[15px] text-[#0b1f3a]">{sItem.name}</span><span className="text-[12px] text-slate-500">{sItem.sku ?? t("noSku")}</span></span>
+                <span className="min-w-0 flex-1"><span className="block truncate text-[15px] text-[#0b1f3a]">{sItem.name}</span><span className="block truncate text-[12px] text-slate-500">{sItem.sku ?? t("noSku")}{sItem.mine ? "" : ` · ${sItem.location_name ?? ""}`}</span></span>
                 <span className="text-[13px] font-semibold text-slate-600">{sItem.qty}</span>
               </button>
             ))}

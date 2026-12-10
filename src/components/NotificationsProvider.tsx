@@ -62,7 +62,7 @@ export default function NotificationsProvider({ companyId, userId, enabled, tech
     try {
       const sb = createClient();
       // Avisos personales de Jobs (trabajo asignado, cambios, agenda de mañana). Si la tabla no existe, no trae nada.
-      const mineQ = sb.from("job_notices").select("id, job_id, kind, title, body, created_at").eq("company_id", companyId).eq("user_id", userId)
+      const mineQ = sb.from("job_notices").select("id, job_id, kind, title, body, created_at, href").eq("company_id", companyId).eq("user_id", userId)
         .is("read_at", null).order("created_at", { ascending: false }).limit(20);
       if (tech) {
         // Técnico: solo sus avisos (nada de facturas ni inventario de la empresa)

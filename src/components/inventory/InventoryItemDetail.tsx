@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import { bustCache } from "@/lib/cache-client";
 import { confirmDelete } from "@/lib/confirm";
 import { CloseButton, ICONS, MoreMenu, PencilButton, Tabs } from "@/components/catalog/DetailBits";
+import ItemPhotos from "@/components/inventory/ItemPhotos";
 import { useSwipe } from "@/components/ui/useSwipe";
 import { Toast } from "@/components/sales/SalesBits";
 import StockModal from "@/components/inventory/StockModal";
@@ -243,25 +244,8 @@ export default function InventoryItemDetail({ companyId, item, stock, locations,
           <div className="mx-auto max-w-[1180px] px-4 pt-5 sm:px-6 min-[1500px]:grid min-[1500px]:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] min-[1500px]:items-start min-[1500px]:gap-6">
             {/* ===== Columna 1: fotos, código de barras, otros códigos y proveedores ===== */}
             <div className="min-w-0">
-              <div className="flex aspect-[16/10] items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br from-[#f4f7fa] to-[#e9f7f4] min-[1500px]:aspect-[4/3]">
-                {pics[main] ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img key={pics[main].id} src={pics[main].url} alt={item.name} className="h-full w-full object-contain transition-transform duration-300 hover:scale-[1.03]" />
-                ) : (
-                  <svg viewBox="0 0 24 24" className="h-16 w-16 text-[#9fc9c0]" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3 20 7.5v9L12 21l-8-4.5v-9zM4 7.5 12 12l8-4.5M12 12v9" /></svg>
-                )}
-              </div>
-              {pics.length > 1 && (
-                <div className="mt-3 flex gap-2">
-                  {pics.map((p, i) => (
-                    <button key={p.id} type="button" onClick={() => setMain(i)} aria-label={t("photoN", { n: i + 1 })}
-                      className={`h-14 w-14 overflow-hidden rounded-lg border-2 transition-all ${i === main ? "border-[#0f766e]" : "border-transparent opacity-70 hover:opacity-100"}`}>
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={p.url} alt="" className="h-full w-full object-cover" />
-                    </button>
-                  ))}
-                </div>
-              )}
+              {/* Paso 11.10: tocar la foto la abre completa; circulito rojo para borrarla; agregar otra */}
+              <ItemPhotos companyId={companyId} itemId={item.id} itemName={item.name} photos={pics} editable />
               <div className="flex flex-wrap items-center gap-2 py-4">
                 <button type="button" onClick={() => { navigator.clipboard?.writeText(item.sku ?? ""); setCopied(true); setTimeout(() => setCopied(false), 1400); }}
                   title={t("copySku")} className="flex items-center gap-1.5 rounded-lg bg-slate-100 px-2.5 py-1 font-mono text-[13px] text-slate-600 transition-colors hover:bg-[#e9f7f4] hover:text-[#0f766e]">

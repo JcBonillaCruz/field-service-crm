@@ -41,6 +41,7 @@ export type JobSettings = {
   company_id: string; job_prefix: string; job_next: number; tech_can_see_prices: boolean; default_duration_min: number;
   default_arrival_window_min: number; day_start: string; day_end: string; week_starts_on: number; slot_minutes: 15 | 30 | 60;
   auto_clock_in: boolean; require_gps_on_start: boolean;
+  lunch_paid?: boolean; // C.11d: el dueño decide si el almuerzo se paga (por defecto no)
   timezone: string; notify_tech_assign: boolean; notify_tech_agenda: boolean; notify_customer: "ask" | "always" | "never";
   // Paso 5.3b: horario de oficina (day_start/day_end) vs. lo que muestra el calendario (cal_start/cal_end)
   cal_start: string; cal_end: string; business_days: number[]; after_hours_fee_type: "percent" | "flat"; after_hours_fee: number;
@@ -50,8 +51,10 @@ export type JobSettings = {
   // Paso 5.9: compartir ubicación con el día iniciado (sin el SQL nuevo llega vacío = encendido)
   track_location?: boolean;
   cn_on_my_way?: boolean; cn_reminder?: boolean; cn_reminder_days?: number; cn_review?: boolean; review_url?: string | null; review_msg_en?: string | null; review_msg_es?: string | null;
+  cn_reminder2_days?: number | null; cn_resched_online?: boolean; // Paso 11
   // Paso 7.7: reporte para el cliente (lo de fábrica de la empresa y si sale marcado al mandar la factura)
   report_defaults?: { template?: string; brand?: string | null; show?: Record<string, boolean>; message?: string } | null; report_with_invoice?: boolean;
+  lead_realert_hours?: number; // Paso 9: re-aviso de leads sin atender (0 = no)
 };
 export type JobType = { id: string; name: string; color: string; default_duration_min: number; form_kind: "work" | "tune_up"; position: number; is_active: boolean };
 export type JobTag = { id: string; name: string; color: string };

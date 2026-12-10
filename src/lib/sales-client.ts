@@ -169,7 +169,7 @@ export async function createDepositInvoice(quote: SalesDoc, actor: string, label
     billing_address: quote.billing_address, site_address: quote.site_address, address_id: quote.address_id,
     reference: quote.number, doc_date: date, payment_terms: "Due on Receipt", due_date: date, salesperson: quote.salesperson, subject: quote.subject,
     status: "draft", discount_value: 0, discount_type: "flat", tax_name: null, tax_rate: 0, tax_amount: 0, shipping: 0, adjustment: 0, adjustment_label: "Adjustment",
-    subtotal: amount, total: amount, notes: quote.notes, quote_id: quote.id, created_by_name: actor, is_deposit: true, tax_mode: "none", tax_breakdown: [],
+    subtotal: amount, total: amount, notes: quote.deposit_note || quote.notes, quote_id: quote.id, created_by_name: actor, is_deposit: true, tax_mode: "none", tax_breakdown: [],
   }).select("id").single();
   if (error || !data) return null;
   await saveLines(quote.company_id, { doc_id: data.id }, [{

@@ -1,26 +1,32 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { setCurrentCompany } from "@/lib/types";
 import { MODULE_ICON, moduleOf } from "@/lib/admin-data";
 import AdminIcon from "@/components/admin/AdminIcon";
-import SelectMenu from "@/components/ui/SelectMenu";
+import CreateCompanyForm from "@/components/CreateCompanyForm";
 
 type Demo = { id: string; name: string; industry: string | null; customers: number; jobs: number; invoices: number };
 const MODULES = [
   { key: "hvac", industry: "HVAC", status: "ready" },
   { key: "cleaning", industry: "Residential cleaning", status: "building" },
   { key: "restoration", industry: "Water damage restoration", status: "planned" },
-  { key: "general", industry: "General contractor", status: "ready" },
+  { key: "construction", industry: "Remodeling", status: "building" },
+  { key: "general", industry: "Other", status: "ready" },
 ] as const;
 
 export default function LabPanel({ demos, openBase = "" }: { demos: Demo[]; openBase?: string }) {
   const t = useTranslations("admin");
   const router = useRouter();
-  const [name, setName] = useState("");
-  const [mod, setMod] = useState<string>("HVAC");
+  const [creating, setCreating] = useState(false);
+  // Con la ventana abierta, nada de atrás se mueve
+  useEffect(() => {
+    if (!creating) return;
+    const prev = document.body.style.overflow; document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = prev; };
+  }, [creating]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [del, setDel] = useState<string | null>(null);
@@ -43,7 +49,7 @@ export default function LabPanel({ demos, openBase = "" }: { demos: Demo[]; open
 
   return (
     <div className="space-y-6">
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         {MODULES.map((m) => (
           <div key={m.key} className="rounded-[14px] border border-[#e6e9ed] bg-white transition-all hover:-translate-y-0.5 hover:shadow-[0_8px_22px_rgba(11,31,58,0.07)] p-4">
             <div className="flex items-center justify-between">
@@ -56,17 +62,34 @@ export default function LabPanel({ demos, openBase = "" }: { demos: Demo[]; open
         ))}
       </div>
 
-      <section className="rounded-[14px] border border-[#e6e9ed] bg-white transition-all p-5">
-        <h2 className="flex items-center gap-2 text-[15px] font-semibold"><AdminIcon name="plus" size={18} className="text-slate-400" />{t("newDemo")}</h2>
-        <div className="mt-3 flex flex-wrap gap-2">
-          <input className="h-10 min-w-[220px] flex-1 rounded-lg border border-slate-200 px-3 text-[14.5px] outline-none focus:border-[#14a39a]" placeholder={t("demoNamePh")} value={name} onChange={(e) => setName(e.target.value)} />
-          <div className="w-52"><SelectMenu value={mod} onChange={setMod} ariaLabel={t("module")} options={MODULES.map((m) => ({ value: m.industry, label: t(`mod.${m.key}`) }))} /></div>
-          <button type="button" disabled={busy || !name.trim()} onClick={async () => { if (await call({ action: "create", name, industry: mod })) setName(""); }}
-            className="flex items-center gap-2 whitespace-nowrap rounded-xl bg-[#0f766e] px-4 py-2 text-[14px] font-semibold text-white hover:bg-[#0c5f59] disabled:opacity-50"><AdminIcon name="plus" size={16} />{t("createDemo")}</button>
+      <section className="flex flex-wrap items-center gap-4 rounded-[14px] border border-[#e6e9ed] bg-white p-5">
+        <div className="min-w-0 flex-1">
+          <h2 className="flex items-center gap-2 text-[15px] font-semibold"><AdminIcon name="plus" size={18} className="text-slate-400" />{t("newDemo")}</h2>
+          <p className="mt-1 text-[13px] text-slate-500">{t("newDemoSub")}</p>
+          <p className="mt-0.5 text-[12.5px] text-slate-500">{t("demoHint")}</p>
         </div>
-        <p className="mt-2 text-[12.5px] text-slate-500">{t("demoHint")}</p>
-        {err && <p className="mt-2 text-[13.5px] font-medium text-red-600">{err}</p>}
+        <button type="button" onClick={() => setCreating(true)}
+          className="flex items-center gap-2 whitespace-nowrap rounded-xl bg-[#0f766e] px-4 py-2.5 text-[14px] font-semibold text-white transition-transform hover:-translate-y-px hover:bg-[#0c5f59]"><AdminIcon name="plus" size={16} />{t("newDemoBtn")}</button>
+        {err && <p className="w-full text-[13.5px] font-medium text-red-600">{err}</p>}
       </section>
+
+      {/* Paso C.0b: la empresa de prueba se crea con los mismos pasos que ve un cliente recién registrado */}
+      {creating && (
+        <div className="fixed inset-0 z-[90] flex items-start justify-center overflow-y-auto overscroll-contain bg-[#0b1f3a]/45 px-4 py-8 sm:items-center" role="dialog" aria-modal="true" aria-label={t("newDemo")}>
+          <div className="relative w-full max-w-4xl rounded-3xl bg-[#f7f9fa] p-5 shadow-[0_24px_60px_rgba(11,31,58,0.25)] animate-[bp-pop-in_0.25s_ease-out] sm:p-10">
+            <button type="button" onClick={() => setCreating(false)} aria-label={t("x.cancel")}
+              className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full text-slate-400 transition-all hover:rotate-90 hover:bg-red-50 hover:text-red-600">
+              <svg viewBox="0 0 20 20" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M5 5l10 10M15 5 5 15" /></svg>
+            </button>
+            <p className="text-[13px] font-semibold uppercase tracking-wide text-[#0f766e]">{t("demoWelcome")}</p>
+            <h2 className="mt-1 text-2xl font-semibold tracking-tight text-[#0b1f3a] sm:text-[30px]">{t("demoTitle")}</h2>
+            <div className="mt-6 rounded-2xl bg-white p-5 shadow-[0_12px_40px_rgba(15,40,60,0.07)] sm:p-10">
+              <CreateCompanyForm demo onCancel={() => setCreating(false)}
+                onDemoCreated={(id) => { setCreating(false); router.refresh(); open(id); }} />
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
         {demos.map((d) => (
@@ -78,7 +101,7 @@ export default function LabPanel({ demos, openBase = "" }: { demos: Demo[]; open
                 <p className="text-[13px] text-slate-500">{t("usageShort", { c: d.customers, j: d.jobs, i: d.invoices })}</p>
               </div>
             </div>
-            <div className="mt-3 grid grid-cols-2 gap-[3px] rounded-[10px] bg-[#f1f3f5] p-[3px]">
+            <div className="mt-3 grid grid-cols-3 gap-[3px] rounded-[10px] bg-[#f1f3f5] p-[3px]">
               {MODULES.map((m) => {
                 const on = moduleOf(d.industry) === m.key;
                 return (

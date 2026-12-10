@@ -1,5 +1,6 @@
 "use client";
 
+import { lockScroll } from "@/lib/use-scroll-lock";
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 
@@ -21,8 +22,8 @@ export default function BottomSheet({
     const r = requestAnimationFrame(() => setShown(true));
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
     document.addEventListener("keydown", onKey);
-    document.body.style.overflow = "hidden";
-    return () => { cancelAnimationFrame(r); document.removeEventListener("keydown", onKey); document.body.style.overflow = ""; };
+    const unlock = lockScroll();
+    return () => { cancelAnimationFrame(r); document.removeEventListener("keydown", onKey); unlock(); };
   }, [open, onClose]);
 
   if (!open) return null;

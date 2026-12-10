@@ -7,6 +7,7 @@ import { loadCustomerOptions, loadJobBasics } from "@/lib/jobs-server";
 import { addDays, dayStart, timeToMin } from "@/lib/jobs";
 import { OFF_SELECT, TimeOff } from "@/lib/time-off";
 import NewItemModal, { NewSlot } from "@/components/jobs/NewItemModal";
+import { constructionPrefill } from "@/lib/construction-jobs";
 
 type Data = Omit<Awaited<ReturnType<typeof loadJobBasics>>, "needsSql"> & {
   customers: Awaited<ReturnType<typeof loadCustomerOptions>>; offs: TimeOff[]; offReady: boolean;
@@ -59,20 +60,55 @@ export default function NewJobHost({ companyId, canQuote }: { companyId: string;
       if (!a || (a.target && a.target !== "_self")) return;
       const url = new URL(a.href, window.location.href);
       if (url.origin !== window.location.origin || url.pathname !== "/dashboard/jobs/new") return;
-      if (Array.from(url.searchParams.keys()).some((k) => k !== "unscheduled")) return; // casos especiales: página normal
-      const d = dataRef.current;
-      if (!d) return;
+      const q = url.searchParams;
+      // Paso C.10f: "Agendar" desde una etapa del proyecto o una orden del taller también abre la ventana flotante
+      const cons = (q.get("project") && q.get("stage")) || q.get("cabinet");
+      if (!cons && Array.from(q.keys()).some((k) => k !== "unscheduled")) return; // otros casos especiales: página normal
       e.preventDefault();
       e.stopPropagation();
-      const start = Math.max(timeToMin(d.settings.day_start), 8 * 60);
-      setSlot({ day: dayStart(new Date()), startMin: start, endMin: Math.min(24 * 60 - 15, start + d.settings.default_duration_min),
-        techId: null, dragged: false, unscheduled: url.searchParams.get("unscheduled") === "1" });
+      (async () => {
+        let d = dataRef.current;
+        if (!d) { await fetchData(); d = dataRef.current; }
+        if (!d) { window.location.href = url.toString(); return; }
+        const base = Math.max(timeToMin(d.settings.day_start), 8 * 60);
+        let extra: NewSlot["extra"] | undefined;
+        let day = dayStart(new Date());
+        if (cons) {
+          const pre = await constructionPrefill(createClient(), companyId, q, /^es/i.test(document.documentElement.lang || navigator.language));
+          if (pre) {
+            extra = { customer: pre.customer, site: pre.site, title: pre.title, link: pre.link };
+            if (pre.start) day = dayStart(new Date(`${pre.start}T00:00`));
+          }
+        }
+        setSlot({ day, startMin: base, endMin: Math.min(24 * 60 - 15, base + d.settings.default_duration_min),
+          techId: null, dragged: false, unscheduled: q.get("unscheduled") === "1", extra });
+      })();
     };
     document.addEventListener("click", onClick, true);
     return () => document.removeEventListener("click", onClick, true);
-  }, []);
+  }, [companyId, fetchData]);
 
   const close = useCallback(() => { setSlot(null); fetchData(); }, [fetchData]);
+
+  // Paso 9.3b: "Crear trabajo" desde un lead abre esta misma ventana con cliente, lugar, servicio y hora ya puestos
+  useEffect(() => {
+    const w = window as unknown as { __bpNewJob?: (q: URLSearchParams) => Promise<boolean> };
+    w.__bpNewJob = async (q) => {
+      const d = dataRef.current;
+      if (!d) return false;
+      const customers = await loadCustomerOptions(createClient(), companyId).catch(() => d.customers);
+      const fresh = { ...d, customers };
+      dataRef.current = fresh; setData(fresh);
+      const st = q.get("start") ? new Date(q.get("start")!) : null, en = q.get("end") ? new Date(q.get("end")!) : null;
+      const base = Math.max(timeToMin(d.settings.day_start), 8 * 60);
+      const sMin = st ? st.getHours() * 60 + st.getMinutes() : base;
+      const eMin = en ? en.getHours() * 60 + en.getMinutes() || 24 * 60 - 15 : Math.min(24 * 60 - 15, base + d.settings.default_duration_min);
+      setSlot({ day: dayStart(st ?? new Date()), startMin: sMin, endMin: Math.max(eMin, sMin + 15), techId: null, dragged: false, unscheduled: !st,
+        extra: { customer: q.get("customer") ?? undefined, lead: q.get("lead") ?? undefined, title: q.get("title") ?? undefined, description: q.get("description") ?? undefined, site: q.get("site") ?? undefined } });
+      return true;
+    };
+    return () => { delete w.__bpNewJob; };
+  }, [companyId]);
 
   return (
     <>

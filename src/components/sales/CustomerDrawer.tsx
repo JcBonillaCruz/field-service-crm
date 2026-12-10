@@ -9,6 +9,7 @@ import { useSalesTx } from "@/i18n/useSalesTx";
 import BottomSheet from "@/components/customers/BottomSheet";
 import { Initials } from "@/components/sales/CustomerSelect";
 import { StatusPill, XButton } from "@/components/sales/SalesBits";
+import { PAIR_FORM_W, PAIR_LEFT } from "@/components/sales/pair-layout";
 
 type Info = {
   customer: { id: string; display_name: string; company_name: string | null; customer_type: string; payment_terms: string | null; currency: string | null; email: string | null } | null;
@@ -46,12 +47,13 @@ function Fold({ icon, title, count, open, onToggle, children }: { icon: string; 
   );
 }
 
-export default function CustomerDrawer({ customerId }: { customerId: string | null }) {
+// floating (C.0g): al crear una cotización/factura nueva, el historial del cliente es una segunda ventana flotante a la derecha
+export default function CustomerDrawer({ customerId, floating, onFloatOpen }: { customerId: string | null; floating?: boolean; onFloatOpen?: (open: boolean) => void }) {
   const t = useTranslations("custDrawer");
   const sx = useSalesTx();
   const money = sx.money; const fmtD = sx.fmtD;
   const [info, setInfo] = useState<Info | null>(null);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(Boolean(floating));
   const [tab, setTab] = useState<"details" | "activity">("details");
   const [folds, setFolds] = useState<Record<Section, boolean>>({ unpaid: true, address: false, details: true, contacts: false });
   const [mobile, setMobile] = useState(false);
@@ -79,6 +81,11 @@ export default function CustomerDrawer({ customerId }: { customerId: string | nu
     })();
     return () => { alive = false; };
   }, [customerId]);
+
+  // Ventana flotante: le avisa al formulario si está abierta para que le haga espacio
+  const floatShown = Boolean(floating && !mobile && open && customerId && info?.customer);
+  useEffect(() => { onFloatOpen?.(floatShown); }, [floatShown]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => onFloatOpen?.(false), []); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!customerId || !info?.customer) return null;
   const c = info.customer;
@@ -187,6 +194,52 @@ export default function CustomerDrawer({ customerId }: { customerId: string | nu
     );
   }
 
+  const body = (
+    <>
+      <div className="flex items-start gap-3 border-b border-slate-100 bg-white px-5 py-4">
+        <Initials name={c.display_name} seed={c.id} size={44} />
+        <div className="min-w-0 flex-1">
+          <p className="text-[11px] font-medium uppercase tracking-wide text-slate-400">{t("customer")}</p>
+          <Link prefetch={false} href={`/dashboard/customers/${c.id}`} className="flex items-center gap-1.5 text-[17px] font-semibold text-[#0b1f3a] hover:text-[#0f766e]">
+            <span className="truncate">{c.display_name}</span><Svg d={I.ext} cls="h-4 w-4 text-[#0f766e]" />
+          </Link>
+          {emails[0] && <p className="mt-0.5 flex items-center gap-1.5 truncate text-[13px] text-slate-500"><Svg d={I.mail} cls="h-3.5 w-3.5" />{emails[0]}</p>}
+        </div>
+        <XButton onClick={() => setOpen(false)} />
+      </div>
+      <div className="flex gap-6 border-b border-slate-100 bg-white px-5">
+        {(["details", "activity"] as const).map((k) => (
+          <button key={k} type="button" onClick={() => setTab(k)} className={`relative py-3 text-[14px] ${tab === k ? "font-semibold text-[#0f766e]" : "text-slate-500 hover:text-[#0b1f3a]"}`}>
+            {k === "details" ? t("tabDetails") : t("tabActivity")}<span className={`absolute inset-x-0 bottom-0 h-[3px] rounded-full bg-[#0f766e] transition-transform ${tab === k ? "scale-x-100" : "scale-x-0"}`} />
+          </button>
+        ))}
+      </div>
+      <div className="bp-scroll min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
+        {tab === "details" ? <>{metrics}{folds$}</> : <div className="rounded-2xl border border-slate-200 bg-white px-4">{activity}</div>}
+      </div>
+    </>
+  );
+
+  // ---------- Computadora, crear nuevo: segunda ventana flotante a la derecha ----------
+  if (floating) {
+    return (
+      <>
+        {!open && (
+          <button type="button" onClick={() => setOpen(true)}
+            className="group fixed right-6 top-6 z-[60] flex max-w-[17rem] items-center gap-3 rounded-xl bg-[#0b1f3a] py-2.5 pl-4 pr-3 text-left text-white shadow-[0_10px_30px_rgba(11,31,58,0.3)] hover:bg-[#13294b]">
+            <span className="min-w-0"><span className="block truncate text-[14px] font-semibold">{c.display_name}</span><span className="text-[12px] text-white/75">{t("unpaidN", { n: unpaid.length })}</span></span>
+            <svg viewBox="0 0 20 20" className="h-4 w-4 shrink-0 rotate-180" fill="currentColor"><path d="M7.3 5.3a1 1 0 0 1 1.4 0l4 4a1 1 0 0 1 0 1.4l-4 4a1 1 0 0 1-1.4-1.4L10.6 10 7.3 6.7a1 1 0 0 1 0-1.4z" /></svg>
+          </button>
+        )}
+        {open && (
+          <aside style={{ left: `calc(${PAIR_LEFT} + ${PAIR_FORM_W} + 12px)` }} className="fixed bottom-6 top-6 z-[60] flex w-[400px] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-[#fbfcfc] shadow-[0_24px_60px_rgba(11,31,58,0.25)] animate-[bp-pop-in_0.2s_ease-out]">
+            {body}
+          </aside>
+        )}
+      </>
+    );
+  }
+
   // ---------- Computadora: pestañita + panel suave a la derecha ----------
   const W = "min(440px, 100vw)";
   return (
@@ -219,7 +272,7 @@ export default function CustomerDrawer({ customerId }: { customerId: string | nu
             </button>
           ))}
         </div>
-        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
+        <div className="bp-scroll min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
           {tab === "details" ? <>{metrics}{folds$}</> : <div className="rounded-2xl border border-slate-200 bg-white px-4">{activity}</div>}
         </div>
       </aside>

@@ -17,8 +17,9 @@ export type AssignTech = {
 type Row = {
   id: string; job_id: string; status: string; starts_at: string | null; ends_at: string | null; tech_ids: string[]; lead_id: string | null;
   number: string; customer_name: string; customer_phone: string | null; title: string | null; priority: string; site_address: SiteAddress;
-  type_name: string | null; type_color: string | null;
+  type_name: string | null; type_color: string | null; plan_id: string | null;
 };
+type Crew = { id: string; name: string; color: string; lead_id: string | null; users: string[] };
 type Range = "today" | "tomorrow" | "week" | "date";
 const fold = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
@@ -46,6 +47,32 @@ export default function AssignBoard({ companyId, techs, weekStartsOn }: { compan
   const [pulse, setPulse] = useState<string | null>(null);
   const [toast, setToast] = useState<{ msg: string; error?: boolean } | null>(null);
   const reqId = useRef(0);
+  const [otherUn, setOtherUn] = useState<{ count: number; day: string; visit: string } | null>(null);
+  // Paso 10h: equipos de trabajo (asignar el grupo con un toque) y "¿las siguientes visitas también?" en limpiezas recurrentes
+  const [crews, setCrews] = useState<Crew[]>([]);
+  const [series, setSeries] = useState<{ visit: string; users: string[]; lead: string | null; crew?: string | null; who: string } | null>(null);
+  const [seriesBusy, setSeriesBusy] = useState(false);
+  useEffect(() => {
+    createClient().from("crews").select("id, name, color, lead_id, crew_members ( user_id, is_active )").eq("company_id", companyId).eq("is_active", true).order("position")
+      .then(({ data }) => setCrews(((data ?? []) as unknown as { id: string; name: string; color: string; lead_id: string | null; crew_members: { user_id: string | null; is_active: boolean }[] }[])
+        .map((c) => ({ id: c.id, name: c.name, color: c.color, lead_id: c.lead_id, users: c.crew_members.filter((m) => m.is_active && m.user_id && techs.some((t) => t.user_id === m.user_id)).map((m) => m.user_id!) }))
+        .filter((c) => c.users.length)), () => null);
+  }, [companyId, techs]);
+  async function applySeries() {
+    if (!series) return;
+    setSeriesBusy(true);
+    const r = await fetch("/api/jobs/assign-series", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ visit: series.visit, users: series.users, lead: series.lead, ...(series.crew !== undefined ? { crew: series.crew } : {}) }) }).then((x) => x.json()).catch(() => null);
+    setSeriesBusy(false); setSeries(null);
+    if (!r || r.error) { flash(T("seriesError"), true); return; }
+    flash(T("seriesDone", { n: r.updated ?? 0 }));
+    load();
+  }
+  async function assignCrew(row: Row, c: Crew) {
+    const lead = c.lead_id && c.users.includes(c.lead_id) ? c.lead_id : c.users[0];
+    await createClient().rpc("visit_set_crew", { p_job: row.job_id, p_visit: row.id, p_crew: c.id }).then(() => null, () => null);
+    await setCollaborators(row.id, c.users, lead, T("crewAssigned", { crew: c.name }), lead, false, c.id);
+  }
 
   const [from, to] = useMemo(() => {
     const today = dayStart(new Date());
@@ -74,7 +101,7 @@ export default function AssignBoard({ companyId, techs, weekStartsOn }: { compan
   const load = useCallback(async () => {
     const id = ++reqId.current;
     const sb = createClient();
-    const sel = "id, job_id, status, starts_at, ends_at, job_visit_techs ( user_id, is_lead ), jobs!inner ( number, customer_name, customer_phone, title, priority, site_address, cancelled_at, job_types ( name, color ) )";
+    const sel = "id, job_id, status, starts_at, ends_at, job_visit_techs ( user_id, is_lead ), jobs!inner ( number, customer_name, customer_phone, title, priority, site_address, cancelled_at, plan_id, job_types ( name, color ) )";
     const [a, b] = await Promise.all([
       sb.from("job_visits").select(sel).eq("company_id", companyId).eq("status", "unscheduled").limit(500),
       sb.from("job_visits").select(sel).eq("company_id", companyId).in("status", ["scheduled", "on_my_way", "in_progress", "paused"])
@@ -83,14 +110,22 @@ export default function AssignBoard({ companyId, techs, weekStartsOn }: { compan
     if (id !== reqId.current) return;
     if (a.error || b.error) { flash(jobError(a.error ?? b.error), true); setLoading(false); return; }
     type Raw = { id: string; job_id: string; status: string; starts_at: string | null; ends_at: string | null; job_visit_techs: { user_id: string; is_lead: boolean }[];
-      jobs: { number: string; customer_name: string; customer_phone: string | null; title: string | null; priority: string; site_address: SiteAddress; cancelled_at: string | null; job_types: { name: string; color: string } | null } };
+      jobs: { number: string; customer_name: string; customer_phone: string | null; title: string | null; priority: string; site_address: SiteAddress; cancelled_at: string | null; plan_id: string | null; job_types: { name: string; color: string } | null } };
     const map = (r: Raw): Row => ({
       id: r.id, job_id: r.job_id, status: r.status, starts_at: r.starts_at, ends_at: r.ends_at, tech_ids: r.job_visit_techs.map((t) => t.user_id), lead_id: r.job_visit_techs.find((t) => t.is_lead)?.user_id ?? null,
       number: r.jobs.number, customer_name: r.jobs.customer_name, customer_phone: r.jobs.customer_phone, title: r.jobs.title, priority: r.jobs.priority,
-      site_address: r.jobs.site_address, type_name: r.jobs.job_types?.name ?? null, type_color: r.jobs.job_types?.color ?? null,
+      site_address: r.jobs.site_address, type_name: r.jobs.job_types?.name ?? null, type_color: r.jobs.job_types?.color ?? null, plan_id: r.jobs.plan_id ?? null,
     });
     setRows([...((b.data ?? []) as unknown as Raw[]), ...((a.data ?? []) as unknown as Raw[])].filter((r) => !r.jobs.cancelled_at).map(map));
     setLoading(false);
+    // Paso 10h: visitas sin nadie en OTROS días (próximos 60): para no decir "todo asignado" cuando el pendiente es otro día
+    const today0 = dayStart(new Date());
+    const { data: up } = await sb.from("job_visits").select("id, starts_at, job_visit_techs ( user_id ), jobs!inner ( cancelled_at )").eq("company_id", companyId)
+      .eq("status", "scheduled").gte("starts_at", today0.toISOString()).lt("starts_at", addDays(today0, 60).toISOString()).order("starts_at").limit(1000);
+    if (id !== reqId.current) return;
+    type Up = { id: string; starts_at: string; job_visit_techs: { user_id: string }[]; jobs: { cancelled_at: string | null } };
+    const others = ((up ?? []) as unknown as Up[]).filter((v) => !v.jobs.cancelled_at && !v.job_visit_techs.length && (new Date(v.starts_at) < from || new Date(v.starts_at) >= to));
+    setOtherUn(others.length ? { count: others.length, day: isoDay(new Date(others[0].starts_at)), visit: others[0].id } : null);
   }, [companyId, from, to]);
 
   useEffect(() => { setLoading(true); load(); }, [load]);
@@ -98,6 +133,7 @@ export default function AssignBoard({ companyId, techs, weekStartsOn }: { compan
     const id = wanted.current;
     if (!id || loading || !rows.some((r) => r.id === id)) return;
     wanted.current = null;
+    if (rows.find((r) => r.id === id)?.tech_ids.length) setListAll(true); // ya tiene gente: se ve en "Todos" para cambiarla
     setPicked(id);
     setTimeout(() => document.querySelector(`[data-visit="${id}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 80);
   }, [rows, loading]);
@@ -116,7 +152,7 @@ export default function AssignBoard({ companyId, techs, weekStartsOn }: { compan
   //   · soltar un trabajo en una persona la AGREGA (los que ya estaban se quedan)
   //   · arrastrarlo de una persona a otra lo MUEVE (sale de la primera, entra en la segunda)
   //   · la X o soltarlo a la izquierda quita solo a esa persona
-  async function setCollaborators(rowId: string, next: string[], lead: string | null, message: string, pulseId: string | null, keepPicked = false) {
+  async function setCollaborators(rowId: string, next: string[], lead: string | null, message: string, pulseId: string | null, keepPicked = false, crewId?: string) {
     const row = rows.find((r) => r.id === rowId); if (!row) return;
     const before = row.tech_ids, beforeLead = row.lead_id;
     if (before.length === next.length && before.every((t) => next.includes(t))) return;
@@ -131,6 +167,11 @@ export default function AssignBoard({ companyId, techs, weekStartsOn }: { compan
     // Solo a quien se AGREGA al trabajo le llega su aviso (campana + push + correo). Mover o quitar no avisa a nadie.
     const added = next.filter((t) => !before.includes(t));
     if (added.length) notifyAssigned({ visitId: rowId }, added).then((why) => { if (why) flash(T("notNotified", { m: message, why }), true); });
+    // Limpieza recurrente: pregunta si las siguientes visitas van con la misma gente (o cada visita se elige aparte)
+    if (row.plan_id && next.length) {
+      const who = crewId ? crews.find((c) => c.id === crewId)?.name ?? "" : next.map((x) => nameOf(x).split(" ")[0]).join(", ");
+      setSeries({ visit: rowId, users: next, lead: newLead, ...(crewId ? { crew: crewId } : {}), who });
+    }
   }
   const nameOf = (id: string) => techs.find((t) => t.user_id === id)?.full_name ?? T("collaborator");
   const label = (r: Row) => r.customer_name || r.number;
@@ -213,7 +254,7 @@ export default function AssignBoard({ companyId, techs, weekStartsOn }: { compan
   );
 
   return (
-    <div className="flex min-h-[calc(100dvh-4rem)] flex-col bg-[#f4f6f8] lg:h-[calc(100dvh-4rem)]">
+    <div data-tour="assign" className="flex min-h-[calc(100dvh-4rem)] flex-col bg-[#f4f6f8] lg:h-[calc(100dvh-4rem)]">
       <div className="flex flex-wrap items-center gap-3 border-b border-slate-200 bg-white px-4 py-3 lg:px-6">
         <div className="mr-auto">
           {fromOps && <a href="/dashboard/jobs/operations" className="mb-0.5 inline-flex items-center gap-1 text-[13px] font-semibold text-[#0f766e] hover:underline">
@@ -259,6 +300,16 @@ export default function AssignBoard({ companyId, techs, weekStartsOn }: { compan
                 <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#e7f6f1] text-[#0f766e]"><svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5 9.5 17 19 7" /></svg></span>
                 <p className="mt-3 text-[15px] font-semibold text-[#0b1f3a]">{q ? T("noMatch") : T("allHave")}</p>
                 <p className="mt-1 text-[13px] text-slate-500">{T("emptyHint")}</p>
+                {!q && otherUn && (
+                  <button type="button" onClick={() => { wanted.current = otherUn.visit; setDate(otherUn.day); setRange("date"); }}
+                    className="mx-auto mt-4 flex max-w-md items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-left transition-colors hover:bg-amber-100">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-amber-500 text-[15px] font-bold text-white">{otherUn.count}</span>
+                    <span className="min-w-0">
+                      <span className="block text-[14px] font-semibold text-[#7c2d12]">{T("otherUn", { n: otherUn.count })}</span>
+                      <span className="block text-[12.5px] text-amber-800">{T("otherUnNext", { day: fromIsoDay(otherUn.day).toLocaleDateString(jt.tag, { weekday: "long", month: "short", day: "numeric" }) })} →</span>
+                    </span>
+                  </button>
+                )}
               </div>
             ) : (
               <div className="grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-2">
@@ -367,10 +418,41 @@ export default function AssignBoard({ companyId, techs, weekStartsOn }: { compan
             </>
           ) : (
             <>
-              <p className="min-w-0 flex-1 truncate text-[14px]">{T.rich("nowTap", { job: pickedRow.customer_name || pickedRow.number, b: (c) => <b>{c}</b> })}</p>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[14px]">{T.rich("nowTap", { job: pickedRow.customer_name || pickedRow.number, b: (c) => <b>{c}</b> })}</p>
+                {crews.length > 0 && (
+                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                    <span className="text-[12px] text-white/60">{T("orCrew")}</span>
+                    {crews.map((c) => (
+                      <button key={c.id} type="button" onClick={() => assignCrew(pickedRow, c)}
+                        className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-[12.5px] font-semibold text-white ring-1 ring-white/20 hover:bg-white/20">
+                        <span className="h-2 w-2 rounded-full" style={{ background: c.color }} />{c.name} <span className="text-white/60">· {c.users.length}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
               <button type="button" onClick={() => setPicked(null)} className="text-[13px] font-semibold text-white/70">{tc("cancel")}</button>
             </>
           )}
+        </div>
+      )}
+      {series && (
+        <div className="fixed inset-0 z-[96] flex items-end justify-center bg-[#0b1f3a]/40 p-3 sm:items-center" onClick={() => !seriesBusy && setSeries(null)}>
+          <div role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()} className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl animate-[bp-pop-in_0.2s_ease-out]">
+            <p className="text-[17px] font-semibold text-[#0b1f3a]">{T("seriesTitle")}</p>
+            <p className="mt-1 text-[14px] text-slate-600">{T.rich("seriesBody", { who: series.who, b: (c) => <b>{c}</b> })}</p>
+            <div className="mt-4 grid gap-2">
+              <button type="button" disabled={seriesBusy} onClick={applySeries} className="rounded-xl bg-[#0f766e] px-4 py-3 text-left text-white hover:bg-[#0b5f59] disabled:opacity-60">
+                <span className="block text-[14.5px] font-semibold">{seriesBusy ? tc("saving") : T("seriesAll")}</span>
+                <span className="block text-[12.5px] text-white/75">{T("seriesAllHint")}</span>
+              </button>
+              <button type="button" disabled={seriesBusy} onClick={() => setSeries(null)} className="rounded-xl border border-slate-200 px-4 py-3 text-left hover:bg-slate-50">
+                <span className="block text-[14.5px] font-semibold text-[#0b1f3a]">{T("seriesOne")}</span>
+                <span className="block text-[12.5px] text-slate-500">{T("seriesOneHint")}</span>
+              </button>
+            </div>
+          </div>
         </div>
       )}
       {toast && <div role="status" className={`fixed ${picked ? "bottom-24" : "bottom-5"} left-1/2 z-[95] max-w-[92vw] -translate-x-1/2 rounded-xl px-4 py-2.5 text-[13.5px] font-medium text-white shadow-lg animate-[bp-pop-in_0.2s_ease-out] ${toast.error ? "bg-[#be123c]" : "bg-[#0b1f3a]"}`}>{toast.msg}</div>}

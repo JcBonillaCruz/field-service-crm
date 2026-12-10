@@ -1,5 +1,6 @@
 "use client";
 
+import { lockScroll } from "@/lib/use-scroll-lock";
 import { useEffect } from "react";
 import { useTranslations } from "next-intl";
 import type { JobPriceLine } from "@/components/jobs/JobCleaningPrice";
@@ -17,11 +18,10 @@ export function PriceModal({ open, title, subtitle, onClose, onSave, canSave = t
   const t = useTranslations("priceModal");
   useEffect(() => {
     if (!open) return;
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const unlock = lockScroll();
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
     window.addEventListener("keydown", onKey);
-    return () => { document.body.style.overflow = prev; window.removeEventListener("keydown", onKey); };
+    return () => { unlock(); window.removeEventListener("keydown", onKey); };
   }, [open, onClose]);
   if (!open) return null;
   return (

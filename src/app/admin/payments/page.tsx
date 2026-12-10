@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
-import { requireAdminPage } from "@/lib/admin-guard";
+import { requireAdminPage, showsTestCompanies } from "@/lib/admin-guard";
 import { platformSettings } from "@/lib/platform";
 import { AdminCompany, accessOfRow, live } from "@/lib/admin-data";
 import { PAID_PLANS, lastDay, usd0 } from "@/lib/billing";
@@ -13,7 +13,7 @@ type P = { id: string; company_id: string; amount: number; plan: string; method:
 
 // Paso 6.27 · Payments: totales, renovaciones que vienen, planes vendidos e historial con filtro por forma de pago
 export default async function AdminPayments() {
-  const { db } = await requireAdminPage();
+  const { db, env } = await requireAdminPage();
   const t = await getTranslations("admin");
   const locale = await getLocale();
   const [{ data }, { data: cos }, settings] = await Promise.all([
@@ -22,7 +22,7 @@ export default async function AdminPayments() {
     platformSettings(db),
   ]);
   const pays = (data ?? []) as P[];
-  const rows = ((cos ?? []) as AdminCompany[]).filter((c) => !c.is_demo);
+  const rows = ((cos ?? []) as AdminCompany[]).filter((c) => showsTestCompanies(env) || !c.is_demo);
   const name = Object.fromEntries(rows.map((c) => [c.id, c.name]));
   const now = new Date();
   const ym = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;

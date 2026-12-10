@@ -8,8 +8,9 @@ export default function AdminSignOut({ label, compact = false }: { label: string
   const [busy, setBusy] = useState(false);
   async function out() {
     setBusy(true);
-    await createClient().auth.signOut().catch(() => null);
-    window.location.assign("/");
+    // Paso 10.5c: cierra solo la sesión del panel (y en este navegador); la cuenta de trabajo sigue abierta
+    await createClient({ admin: true }).auth.signOut({ scope: "local" }).catch(() => null);
+    window.location.assign("/admin-login");
   }
   return compact ? (
     <button type="button" onClick={out} disabled={busy} aria-label={label} className="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:border-red-200 hover:bg-red-50 hover:text-red-600"><AdminIcon name="logout" size={19} /></button>

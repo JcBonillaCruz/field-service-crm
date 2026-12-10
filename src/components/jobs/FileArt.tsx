@@ -71,3 +71,25 @@ export function ReportArt({ size = 48, className = "" }: P) {
     </svg>
   );
 }
+
+// Paso 11.5 · Marcar el problema en una foto (foto con flecha y círculo rojos)
+export function MarkupArt({ size = 48, className = "" }: P) {
+  return (
+    <svg viewBox="0 0 48 48" width={size} height={size} className={className} aria-hidden="true">
+      <circle cx="24" cy="24" r="22" fill="#fff0ea" />
+      <g className={`origin-center ${move}`}>
+        <rect x="9" y="12" width="30" height="24" rx="3.5" fill="#fff" stroke="#94a3b8" strokeWidth="1.4" />
+        <rect x="11.5" y="14.5" width="25" height="19" rx="1.8" fill="#d9ecff" />
+        <path d="M11.5 31.5 19 24.5l4.5 4.3 3.6-3.2 9.4 8.2v-.3H11.5z" fill="#7cc4a4" />
+        <ellipse cx="28.5" cy="21.5" rx="5.2" ry="4.2" fill="none" stroke="#ef4444" strokeWidth="2" />
+        <path d="M14.5 17.5 22 20.3" stroke="#ef4444" strokeWidth="2" strokeLinecap="round" />
+        <path d="M23.5 20.9 19.6 22.3l1.2-3.9z" fill="#ef4444" />
+        <g transform="rotate(38 36 32)">
+          <rect x="33.5" y="23" width="4.6" height="15" rx="1.1" fill="#f5b52a" />
+          <rect x="33.5" y="23" width="4.6" height="3.4" rx="1.1" fill="#e8713a" />
+          <path d="M33.5 38h4.6l-2.3 4.2z" fill="#0b1f3a" />
+        </g>
+      </g>
+    </svg>
+  );
+}

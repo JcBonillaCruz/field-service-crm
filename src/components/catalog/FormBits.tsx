@@ -26,12 +26,13 @@ export const InfoIcon = () => (
 );
 
 // Fila del formulario. Si tiene ayuda, el nombre lleva subrayado punteado + (i) y al hacer clic NO salta al campo.
-export function FormRow({ label, htmlFor, required, hint, alignTop, children, width = "max-w-[460px]" }: {
+export function FormRow({ label, htmlFor, required, hint, alignTop, children, width = "max-w-[460px]", tight = false }: {
   label: string; htmlFor?: string; required?: boolean; hint?: string; alignTop?: boolean; children: React.ReactNode; width?: string;
+  tight?: boolean; // Paso C.0j: segundo campo de un renglón (etiqueta del ancho de su texto, pegada al campo)
 }) {
   const text = <>{label}{required && "*"}</>;
   return (
-    <div className={`grid grid-cols-[minmax(0,1fr)] gap-1.5 lg:grid-cols-[10.5rem_minmax(0,1fr)] lg:gap-6 ${alignTop ? "lg:items-start" : "lg:items-center"}`}>
+    <div className={`grid grid-cols-[minmax(0,1fr)] gap-1.5 ${tight ? "lg:grid-cols-[auto_minmax(0,1fr)] lg:gap-3" : "lg:grid-cols-[10.5rem_minmax(0,1fr)] lg:gap-6"} ${alignTop ? "lg:items-start" : "lg:items-center"}`}>
       <div className={`flex items-center text-[15px] ${alignTop ? "lg:pt-2.5" : ""} ${required ? "text-red-600" : "text-slate-700"}`}>
         {hint ? (
           <Tip text={hint}>
