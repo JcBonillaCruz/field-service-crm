@@ -568,7 +568,14 @@
       "urgent": "Urgente"
     },
     "teamSupplies": "Suministros",
-    "myTools": "Herramientas"
+    "myTools": "Herramientas",
+    "onLunch": "En almuerzo",
+    "onBreak": "En descanso",
+    "unpaid": "sin pago",
+    "paid": "pagado",
+    "backToWork": "Volver",
+    "lunch": "Almuerzo",
+    "break": "Descanso"
   },
   "eta": {
     "less": "Menos tiempo",
@@ -1186,7 +1193,9 @@
     "kind": {
       "shift": "Día de trabajo",
       "on_site": "En el sitio",
-      "travel": "Traslado"
+      "travel": "Traslado",
+      "lunch": "Almuerzo",
+      "break": "Descanso"
     },
     "addedByOffice": "Agregado por la oficina",
     "noClockOut": "sin salida",
@@ -1198,7 +1207,10 @@
     "staleHint": "Parece que faltó marcar la salida. Estas horas no cuentan hasta que la oficina lo arregle.",
     "correct": "Corregir este tiempo",
     "time": "Tiempo",
-    "removedBy": "Quitado por {name}"
+    "removedBy": "Quitado por {name}",
+    "lunchUnpaid": "Almuerzo (sin pago)",
+    "lunchPaid": "Almuerzo (pagado)",
+    "breaks": "Descansos"
   },
   "scanner": {
     "noCamera": "No pudimos abrir la cámara. Permite el acceso a la cámara para este sitio en la configuración del navegador.",
@@ -1236,7 +1248,9 @@
     "kindOpt": {
       "shift": "Jornada (entrada / salida)",
       "on_site": "En el lugar (trabajando en un trabajo)",
-      "travel": "Traslado (manejando a un trabajo)"
+      "travel": "Traslado (manejando a un trabajo)",
+      "lunch": "Almuerzo",
+      "break": "Descanso"
     },
     "kindShort": {
       "shift": "Marcado",
@@ -2269,7 +2283,9 @@
       "checklists": "Checklists",
       "report": "Reporte para el cliente",
       "booking": "Reservas en línea"
-    }
+    },
+    "lunchPaid": "Pagar el almuerzo",
+    "lunchPaidText": "Apagado: el almuerzo se anota pero se resta de las horas que se pagan. Encendido: el almuerzo cuenta como tiempo pagado. Los descansos siempre se pagan. Aplica a los almuerzos desde ahora."
   },
   "teamTime": {
     "sAll": "Todos",
@@ -2330,7 +2346,12 @@
     "corrections": "Tiene correcciones",
     "nDays": "{n, plural, one {# día} other {# días}}",
     "noHours": "Sin horas",
-    "footer": "Horas trabajadas = de la entrada a la salida. Si alguien no marcó entrada ese día, son su traslado + el tiempo en el lugar. Una salida sin marcar no cuenta hasta que la corrijas."
+    "footer": "Horas trabajadas = de la entrada a la salida. Si alguien no marcó entrada ese día, son su traslado + el tiempo en el lugar. Una salida sin marcar no cuenta hasta que la corrijas.",
+    "atLunch": "En almuerzo",
+    "onBreak": "En descanso",
+    "thLunch": "Almuerzo",
+    "thLunchHint": "Almuerzo y descansos. El almuerzo sin pago se resta de las horas.",
+    "unpaidX": "{t} sin pago"
   },
   "liveMap": {
     "justNow": "justo ahora",

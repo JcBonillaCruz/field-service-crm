@@ -127,7 +127,7 @@ export default function TeamTimesheets({ companyId, team, weekStartsOn, canDelet
 
   const status = (r: Row) =>
     r.stale.length ? <span className="inline-flex items-center gap-1.5 rounded-full bg-[#fff1f2] px-2 py-0.5 text-[11.5px] font-semibold text-[#be123c]"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#e11d48]" />{t("missed")}</span>
-      : r.doing ? <span className="inline-flex items-center gap-1.5 rounded-full bg-[#fff6e6] px-2 py-0.5 text-[11.5px] font-semibold text-[#b45309]"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#f59e0b]" />{r.doing.kind === "travel" ? t("driving") : t("onSite")}{r.doing.job_number ? ` · ${r.doing.job_number}` : ""}</span>
+      : r.doing ? <span className="inline-flex items-center gap-1.5 rounded-full bg-[#fff6e6] px-2 py-0.5 text-[11.5px] font-semibold text-[#b45309]"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#f59e0b]" />{r.doing.kind === "travel" ? t("driving") : r.doing.kind === "lunch" ? t("atLunch") : r.doing.kind === "break" ? t("onBreak") : t("onSite")}{r.doing.job_number ? ` · ${r.doing.job_number}` : ""}</span>
         : r.live ? <span className="inline-flex items-center gap-1.5 rounded-full bg-[#e7f8ee] px-2 py-0.5 text-[11.5px] font-semibold text-[#15803d]"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#22c55e]" />{t("inSince", { t: fmtClock(r.live.started_at) })}</span>
           : <span className="text-[12.5px] text-slate-400">{t("off")}</span>;
 
@@ -258,7 +258,7 @@ export default function TeamTimesheets({ companyId, team, weekStartsOn, canDelet
             <table className="w-full text-left text-[14px]">
               <thead><tr className="border-b border-slate-200 text-[11.5px] font-semibold uppercase tracking-wide text-slate-400">
                 <th className="py-3 pl-5 pr-3">{t("thMember")}</th><th className="py-3 pr-3">{t("thNow")}</th><th className="py-3 pr-3 text-right" title={t("thDaysHint")}>{t("thDays")}</th><th className="py-3 pr-3 text-right">{t("thSite")}</th>
-                <th className="py-3 pr-3 text-right">{t("thTravel")}</th><th className="py-3 pr-3 text-right">{t("thOther")}</th><th className="py-3 pr-3 text-right">{t("thJobs")}</th><th className="w-56 py-3 pr-3">{t("thHours")}</th><th className="w-10 py-3 pr-4" />
+                <th className="py-3 pr-3 text-right">{t("thTravel")}</th><th className="py-3 pr-3 text-right">{t("thOther")}</th><th className="py-3 pr-3 text-right" title={t("thLunchHint")}>{t("thLunch")}</th><th className="py-3 pr-3 text-right">{t("thJobs")}</th><th className="w-56 py-3 pr-3">{t("thHours")}</th><th className="w-10 py-3 pr-4" />
               </tr></thead>
               <tbody>
                 {list.map((r) => {
@@ -273,6 +273,7 @@ export default function TeamTimesheets({ companyId, team, weekStartsOn, canDelet
                       <td className="py-2.5 pr-3 text-right tabular-nums text-slate-700">{hm(r.total.site)}</td>
                       <td className="py-2.5 pr-3 text-right tabular-nums text-slate-700">{hm(r.total.travel)}</td>
                       <td className="py-2.5 pr-3 text-right tabular-nums text-slate-500">{hm(r.total.other)}</td>
+                      <td className="py-2.5 pr-3 text-right tabular-nums text-slate-500">{hm(r.total.lunch + r.total.brk)}{r.total.unpaid > 0 && <span className="block text-[11px] text-slate-400">{t("unpaidX", { t: hm(r.total.unpaid) })}</span>}</td>
                       <td className="py-2.5 pr-3 text-right tabular-nums text-slate-700">{r.total.jobs || "—"}</td>
                       <td className="py-2.5 pr-3"><span className="flex items-center gap-2.5">
                         <span className="w-[4.6rem] shrink-0 font-semibold tabular-nums text-[#0b1f3a]">{hm(r.total.worked)}</span>
@@ -280,7 +281,7 @@ export default function TeamTimesheets({ companyId, team, weekStartsOn, canDelet
                         {r.total.edited && <span title={t("corrections")} className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#f59e0b]" />}</span></td>
                       <td className="py-2.5 pr-4"><Chevron open={open} /></td>
                     </tr>,
-                    open && <tr key={`${r.m.user_id}-d`} className="border-b border-slate-100"><td colSpan={9} className="p-0">{detail(r)}</td></tr>,
+                    open && <tr key={`${r.m.user_id}-d`} className="border-b border-slate-100"><td colSpan={10} className="p-0">{detail(r)}</td></tr>,
                   ];
                 })}
               </tbody>

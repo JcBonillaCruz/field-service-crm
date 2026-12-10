@@ -41,6 +41,7 @@ export type JobSettings = {
   company_id: string; job_prefix: string; job_next: number; tech_can_see_prices: boolean; default_duration_min: number;
   default_arrival_window_min: number; day_start: string; day_end: string; week_starts_on: number; slot_minutes: 15 | 30 | 60;
   auto_clock_in: boolean; require_gps_on_start: boolean;
+  lunch_paid?: boolean; // C.11d: el dueño decide si el almuerzo se paga (por defecto no)
   timezone: string; notify_tech_assign: boolean; notify_tech_agenda: boolean; notify_customer: "ask" | "always" | "never";
   // Paso 5.3b: horario de oficina (day_start/day_end) vs. lo que muestra el calendario (cal_start/cal_end)
   cal_start: string; cal_end: string; business_days: number[]; after_hours_fee_type: "percent" | "flat"; after_hours_fee: number;

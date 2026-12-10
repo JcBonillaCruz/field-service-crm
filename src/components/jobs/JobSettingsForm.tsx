@@ -212,6 +212,8 @@ export default function JobSettingsForm({ companyId, settings, types: t0, tags: 
             text={T("liveText")} />
           <Switch on={s.auto_clock_in} onChange={(v) => patch({ auto_clock_in: v })} label={T("autoClock")}
             text={T("autoClockText")} />
+          <Switch on={s.lunch_paid === true} onChange={(v) => patch({ lunch_paid: v })} label={T("lunchPaid")}
+            text={T("lunchPaidText")} />
         </section>
 
             </>)}

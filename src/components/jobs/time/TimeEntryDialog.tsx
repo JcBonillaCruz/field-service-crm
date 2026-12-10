@@ -62,7 +62,7 @@ export default function TimeEntryDialog({ ask, companyId, team, canDelete, onClo
 
   // Al agregar traslado / en sitio: se puede amarrar a un trabajo de esa persona (así cuenta en el costo del trabajo)
   useEffect(() => {
-    if (!ask || entry || kind === "shift" || !userId) { setJobs([]); return; }
+    if (!ask || entry || kind === "shift" || kind === "lunch" || kind === "break" || !userId) { setJobs([]); return; }
     let live = true;
     createClient().from("v_jobs").select("id, number, customer_name").eq("company_id", companyId).contains("tech_ids", [userId])
       .is("cancelled_at", null).order("job_date", { ascending: false }).limit(60)
@@ -90,7 +90,7 @@ export default function TimeEntryDialog({ ask, companyId, team, canDelete, onClo
     setBusy(true);
     const { error: e } = await createClient().rpc("time_entry_save", {
       p_company: companyId, p_id: entry?.id ?? null, p_user: entry?.user_id ?? userId, p_kind: entry?.kind ?? kind,
-      p_started: startAt.toISOString(), p_ended: endAt ? endAt.toISOString() : null, p_reason: reason.trim(), p_job: !entry && kind !== "shift" && jobId ? jobId : null,
+      p_started: startAt.toISOString(), p_ended: endAt ? endAt.toISOString() : null, p_reason: reason.trim(), p_job: !entry && (kind === "travel" || kind === "on_site") && jobId ? jobId : null,
     });
     setBusy(false);
     if (e) return setError(timeError(e));
@@ -132,7 +132,7 @@ export default function TimeEntryDialog({ ask, companyId, team, canDelete, onClo
           <>
             <div><Label>{t("member")}</Label><SearchSelect value={userId} options={people} onChange={setUserId} placeholder={t("searchMember")} ariaLabel={t("member")} /></div>
             <div><Label>{t("kindQ")}</Label><SelectMenu value={kind} options={kindOptions} onChange={(v) => setKind(v as TimeKind)} ariaLabel={t("kindAria")} /></div>
-            {kind !== "shift" && (
+            {(kind === "travel" || kind === "on_site") && (
               <div><Label>{t("job")} <span className="font-normal text-slate-400">{t("optional")}</span></Label>
                 <SearchSelect value={jobId} onChange={setJobId} ariaLabel={t("job")}
                   placeholder={!userId ? t("memberFirst") : jobs.length ? t("searchJob") : t("noJobs")}

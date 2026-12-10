@@ -138,6 +138,8 @@ export default function MyTimesheet({ companyId, userId, weekStartsOn }: { compa
               {metric(t("onSite"), total.site, KIND_META.on_site.color)}
               {metric(t("travel"), total.travel, KIND_META.travel.color)}
               {metric(t("other"), total.other, "#9ad9cd")}
+              {total.lunch > 0 && metric(total.unpaid > 0 ? t("lunchUnpaid") : t("lunchPaid"), total.lunch, KIND_META.lunch.color)}
+              {total.brk > 0 && metric(t("breaks"), total.brk, KIND_META.break.color)}
             </div>
           </>
         )}

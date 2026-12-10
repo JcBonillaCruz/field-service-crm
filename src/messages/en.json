@@ -568,7 +568,14 @@
       "urgent": "Urgent"
     },
     "teamSupplies": "Supplies",
-    "myTools": "My tools"
+    "myTools": "My tools",
+    "onLunch": "On lunch",
+    "onBreak": "On break",
+    "unpaid": "unpaid",
+    "paid": "paid",
+    "backToWork": "Back to work",
+    "lunch": "Lunch",
+    "break": "Break"
   },
   "eta": {
     "less": "Less time",
@@ -1191,7 +1198,9 @@
     "kind": {
       "shift": "Work day",
       "on_site": "On site",
-      "travel": "Travel"
+      "travel": "Travel",
+      "lunch": "Lunch",
+      "break": "Break"
     },
     "addedByOffice": "Added by office",
     "noClockOut": "no clock-out",
@@ -1203,7 +1212,10 @@
     "staleHint": "Looks like the clock-out was missed. These hours don't count until the office fixes it.",
     "correct": "Correct this time",
     "time": "Time",
-    "removedBy": "Removed by {name}"
+    "removedBy": "Removed by {name}",
+    "lunchUnpaid": "Lunch (unpaid)",
+    "lunchPaid": "Lunch (paid)",
+    "breaks": "Breaks"
   },
   "scanner": {
     "noCamera": "We couldn't open the camera. Allow camera access for this site in your browser settings.",
@@ -1241,7 +1253,9 @@
     "kindOpt": {
       "shift": "Work day (clock in / clock out)",
       "on_site": "On site (working at a job)",
-      "travel": "Travel (driving to a job)"
+      "travel": "Travel (driving to a job)",
+      "lunch": "Lunch",
+      "break": "Break"
     },
     "kindShort": {
       "shift": "Clocked",
@@ -2274,7 +2288,9 @@
       "checklists": "Checklists",
       "report": "Customer report",
       "booking": "Online booking"
-    }
+    },
+    "lunchPaid": "Pay for lunch",
+    "lunchPaidText": "Off: lunch is recorded but taken out of the hours that get paid. On: lunch counts as paid time. Breaks are always paid. Applies to lunches from now on."
   },
   "teamTime": {
     "sAll": "Everyone",
@@ -2335,7 +2351,12 @@
     "corrections": "Has corrections",
     "nDays": "{n, plural, one {# day} other {# days}}",
     "noHours": "No hours",
-    "footer": "Hours worked = clock in to clock out. If someone didn't clock in that day, it's their travel + on-site time. A missed clock-out doesn't count until you fix it."
+    "footer": "Hours worked = clock in to clock out. If someone didn't clock in that day, it's their travel + on-site time. A missed clock-out doesn't count until you fix it.",
+    "atLunch": "At lunch",
+    "onBreak": "On break",
+    "thLunch": "Lunch / break",
+    "thLunchHint": "Lunch and breaks. Unpaid lunch is taken out of the hours.",
+    "unpaidX": "{t} unpaid"
   },
   "liveMap": {
     "justNow": "just now",

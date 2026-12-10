@@ -64,14 +64,14 @@ export async function POST(request: NextRequest) {
   const people = Array.from(byUser.keys()).sort((a, b) => (members.get(a)?.full_name ?? "").localeCompare(members.get(b)?.full_name ?? ""));
 
   const matrix: unknown[][] = [[
-    "Team Member", "Role", "Date", "Day", "Clock In", "Clock Out", "Hours Worked", "On-site Hours", "Travel Hours", "Other Hours", "Jobs", "Job Numbers", "Corrected", "Correction Notes",
+    "Team Member", "Role", "Date", "Day", "Clock In", "Clock Out", "Hours Worked", "On-site Hours", "Travel Hours", "Other Hours", "Lunch Hours", "Unpaid Lunch", "Break Hours", "Jobs", "Job Numbers", "Corrected", "Correction Notes",
   ]];
   for (const uid of people) {
     const m = members.get(uid);
     const name = m?.full_name ?? "Former team member";
     const role = m ? `${m.job_title || m.role}${m.worker_type === "subcontractor" ? " (subcontractor)" : ""}` : "";
     const days = Array.from(byDay(byUser.get(uid) ?? [], now, dayKey).values()).sort((a, b) => a.key.localeCompare(b.key));
-    const t = { worked: 0, site: 0, travel: 0, other: 0, jobs: 0 };
+    const t = { worked: 0, site: 0, travel: 0, other: 0, lunch: 0, unpaid: 0, brk: 0, jobs: 0 };
     for (const d of days) {
       const date = new Date(`${d.key}T12:00:00Z`);
       const numbers = Array.from(new Set(d.entries.map((e) => e.job_number).filter(Boolean))).join(", ");
@@ -80,11 +80,11 @@ export async function POST(request: NextRequest) {
       matrix.push([
         name, role, d.key, date.toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" }),
         clock(d.firstIn), d.stale ? "MISSED CLOCK-OUT" : d.open ? "Still clocked in" : clock(d.lastOut),
-        hoursDec(d.worked), hoursDec(d.site), hoursDec(d.travel), hoursDec(d.other), d.jobs, numbers, d.edited ? "Yes" : "", notes,
+        hoursDec(d.worked), hoursDec(d.site), hoursDec(d.travel), hoursDec(d.other), hoursDec(d.lunch), d.unpaid > 0 ? "Yes" : "", hoursDec(d.brk), d.jobs, numbers, d.edited ? "Yes" : "", notes,
       ]);
-      t.worked += d.worked; t.site += d.site; t.travel += d.travel; t.other += d.other; t.jobs += d.jobs;
+      t.worked += d.worked; t.site += d.site; t.travel += d.travel; t.other += d.other; t.jobs += d.jobs; t.lunch += d.lunch; t.unpaid += d.unpaid; t.brk += d.brk;
     }
-    matrix.push([name, role, "TOTAL", `${days.length} day${days.length === 1 ? "" : "s"}`, "", "", hoursDec(t.worked), hoursDec(t.site), hoursDec(t.travel), hoursDec(t.other), t.jobs, "", "", ""]);
+    matrix.push([name, role, "TOTAL", `${days.length} day${days.length === 1 ? "" : "s"}`, "", "", hoursDec(t.worked), hoursDec(t.site), hoursDec(t.travel), hoursDec(t.other), hoursDec(t.lunch), t.unpaid > 0 ? hoursDec(t.unpaid) : "", hoursDec(t.brk), t.jobs, "", "", ""]);
   }
   return exportResponse(matrix, `${fileBase("timesheets", current.name)}_${fromKey}_to_${toKey}`, format, password, "Timesheets");
 }
