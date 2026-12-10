@@ -388,8 +388,16 @@ export default function JobsDashboard({ companyId, team, weekStartsOn, canSeePri
       <div className="w-full px-4 pt-5 lg:px-8 lg:pt-6">
         {error && <p role="alert" className="mb-4 rounded-xl border border-[#fecdd3] bg-[#fff1f2] px-4 py-3 text-[14px] text-[#be123c]">{error}</p>}
 
-        {/* Paso 10i · Arriba, juntas: lo urgente de hoy, los leads y las confirmaciones */}
-        <div data-tour="home-top" className="grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-2 lg:gap-4 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_minmax(0,1fr)]">
+        {/* 10 dic · Hasta arriba: cuatro tarjetas angostas: el mes, cobros, cotizaciones e inventario (todo se puede tocar) */}
+        <div className={`grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 lg:gap-4 ${canSeePrice ? "xl:grid-cols-4" : "xl:grid-cols-2"}`}>
+          {canSeePrice && monthReport}
+          {canSeePrice && !sample && <MoneyStrip compact />}
+          {canQuotes && <QuotesMini items={quotes} />}
+          <InventoryMini items={stock} />
+        </div>
+
+        {/* Debajo de las cuatro tarjetas: lo urgente de hoy, los leads y las confirmaciones */}
+        <div data-tour="home-top" className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-2 lg:mt-5 lg:gap-4 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_minmax(0,1fr)]">
           <TodayCard items={today} loading={loading} className="md:col-span-2 xl:col-span-1" />
           {!sample && <NewLeadsStrip companyId={companyId} compact />}
           <ConfirmationsCard />
@@ -399,14 +407,6 @@ export default function JobsDashboard({ companyId, team, weekStartsOn, canSeePri
         <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-3 lg:mt-5 lg:gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(20rem,1fr)]">
           <JobsAlertsSection items={jobAlerts} loading={loading} />
           <TeamCard people={people} loading={loading || !members} onPick={setOpenPerson} />
-        </div>
-
-        {/* Paso 10i · Cuatro tarjetas angostas: el mes, cobros, cotizaciones e inventario (todo se puede tocar) */}
-        <div className={`mt-4 grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 lg:mt-5 lg:gap-4 ${canSeePrice ? "xl:grid-cols-4" : "xl:grid-cols-2"}`}>
-          {canSeePrice && monthReport}
-          {canSeePrice && !sample && <MoneyStrip compact />}
-          {canQuotes && <QuotesMini items={quotes} />}
-          <InventoryMini items={stock} />
         </div>
 
         {/* ======= Ingresos (dueño y manager): barras delgadas ======= */}
