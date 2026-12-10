@@ -1,11 +1,10 @@
-import { cache } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { PayerOption } from "@/components/expenses/ExpensesWorkspace";
 import { ChecklistTemplate, DEFAULT_SETTINGS, JobSettings, JobTag, JobType, TeamMember } from "@/lib/jobs";
 
 // Jobs: siempre en vivo (el calendario cambia todo el día)
-// React cache: si el layout y la página la piden en la misma carga, se consulta una sola vez
-export const loadJobBasics = cache(async (supabase: SupabaseClient, companyId: string) => {
+// Ojo: también la usa una ventana del navegador (NewJobHost), así que nada de React cache aquí
+export async function loadJobBasics(supabase: SupabaseClient, companyId: string) {
   // Velocidad (10 dic): ajustes, tipos, etiquetas, equipo y plantillas en UNA sola tanda (antes: ajustes primero, luego lo demás)
   const all = () => Promise.all([
     supabase.from("job_settings").select("*").eq("company_id", companyId).maybeSingle(),
@@ -37,7 +36,7 @@ export const loadJobBasics = cache(async (supabase: SupabaseClient, companyId: s
     team: (team.data ?? []) as TeamMember[],
     templates: (templates.data ?? []) as ChecklistTemplate[],
   };
-});
+}
 
 export async function loadCustomerOptions(supabase: SupabaseClient, companyId: string): Promise<PayerOption[]> {
   const { data } = await supabase.from("customers").select("id, display_name, nickname, company_name, email, phone").eq("company_id", companyId).order("display_name").limit(5000);
