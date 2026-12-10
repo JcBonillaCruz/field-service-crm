@@ -314,10 +314,28 @@ export default function QrStudio({ companyId, company, logoUrl, phone, website, 
       // Paso QR.7: el PDF no entiende sombras (filtros) y perdía la transparencia del logo (salía NEGRO).
       // 1) Se quitan los filtros para que la tarjeta blanca SÍ se dibuje. 2) El logo se "aplana" sobre blanco
       // (o sobre el fondo del código si se escogió "Transparente") antes de meterlo al PDF.
+      // Paso QR.7b: el PDF no entiende sombras (filtros). La sombra suave se rehace en VECTOR con capas muy
+      // transparentes (como el PNG), sin ningún borde gris.
+      const NS = "http://www.w3.org/2000/svg";
       el.querySelectorAll("[filter]").forEach((n) => {
-        // la sombra se cambia por un borde gris muy suave (si no, la tarjeta blanca no se ve sobre el fondo blanco)
-        if (n.tagName.toLowerCase() === "rect" && !n.getAttribute("stroke") && n.getAttribute("fill") !== "none") { n.setAttribute("stroke", "#dfe4ea"); n.setAttribute("stroke-width", String(Math.max(1, Number(el.getAttribute("width")) / 900))); }
-        n.removeAttribute("filter");
+        const fid = (n.getAttribute("filter") || "").replace(/^url\(#|\)$/g, "");
+        const isBlur = Boolean(el.querySelector(`#${fid} feGaussianBlur`)) && !el.querySelector(`#${fid} feDropShadow`);
+        if (n.tagName.toLowerCase() === "rect" && !isBlur) {
+          const ds = el.querySelector(`#${fid} feDropShadow`);
+          const g = (a: string) => Number(n.getAttribute(a) || 0);
+          const x = g("x"), y = g("y"), w = g("width"), h = g("height"), rx = g("rx");
+          const dev = Number(ds?.getAttribute("stdDeviation") || w / 40), dy = Number(ds?.getAttribute("dy") || 0);
+          const op = Number(ds?.getAttribute("flood-opacity") || 0.15), color = ds?.getAttribute("flood-color") || "#0b1f3a";
+          const layers = 10;
+          for (let k = layers; k >= 1; k--) {
+            const e = (dev * 1.5 * k) / layers, r = document.createElementNS(NS, "rect");
+            r.setAttribute("x", String(x - e)); r.setAttribute("y", String(y - e + dy)); r.setAttribute("width", String(w + 2 * e)); r.setAttribute("height", String(h + 2 * e));
+            r.setAttribute("rx", String(rx + e)); r.setAttribute("fill", color); r.setAttribute("fill-opacity", String(((op * 0.6) / layers).toFixed(4)));
+            n.parentNode?.insertBefore(r, n);
+          }
+          n.removeAttribute("filter");
+        } else if (isBlur) n.remove(); // el halo borroso se quita (la tarjeta blanca de encima se queda)
+        else n.removeAttribute("filter");
       });
       el.querySelectorAll("filter").forEach((n) => n.remove());
       const flatBg = o.logoFill === "none" ? (o.transparent ? "#ffffff" : o.bg) : "#ffffff";
@@ -327,16 +345,20 @@ export default function QrStudio({ companyId, company, logoUrl, phone, website, 
         const flat = await new Promise<string | null>((res) => {
           const img = new Image();
           img.onload = () => {
-            const nw = img.naturalWidth || 600, nh = img.naturalHeight || 600, k = 1400 / Math.max(nw, nh);
-            const w = Math.max(1, Math.round(nw * k)), h = Math.max(1, Math.round(nh * k));
+            // Se dibuja en un lienzo del MISMO tamaño que la caja del logo, centrado y sin deformar ("meet"),
+            // para que en el PDF el logo mida exactamente lo mismo que en el PNG
+            const bw = Number(im.getAttribute("width")) || 1, bh = Number(im.getAttribute("height")) || 1, K = 1400 / Math.max(bw, bh);
+            const w = Math.round(bw * K), h = Math.round(bh * K), nw = img.naturalWidth || 600, nh = img.naturalHeight || 600;
+            const fit = im.getAttribute("preserveAspectRatio")?.includes("slice") ? Math.max(w / nw, h / nh) : Math.min(w / nw, h / nh);
+            const dw = nw * fit, dh = nh * fit;
             const c = document.createElement("canvas"); c.width = w; c.height = h;
-            const x = c.getContext("2d")!; x.fillStyle = flatBg; x.fillRect(0, 0, w, h); x.drawImage(img, 0, 0, w, h);
+            const x = c.getContext("2d")!; x.fillStyle = flatBg; x.fillRect(0, 0, w, h); x.drawImage(img, (w - dw) / 2, (h - dh) / 2, dw, dh);
             res(c.toDataURL("image/jpeg", 0.95));
           };
           img.onerror = () => res(null);
           img.src = href;
         });
-        if (flat) { im.setAttribute("href", flat); im.removeAttribute("xlink:href"); }
+        if (flat) { im.setAttribute("href", flat); im.removeAttribute("xlink:href"); im.setAttribute("preserveAspectRatio", "none"); }
       }
       const W = Number(el.getAttribute("width")), H = Number(el.getAttribute("height"));
       const r = { w: W, h: H };
