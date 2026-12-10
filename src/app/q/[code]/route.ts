@@ -74,12 +74,10 @@ export async function GET(req: NextRequest, { params }: { params: { code: string
     case "url": return go(withScheme(f.url) || "/");
     case "review": return go(withScheme(f.review) || "/");
     case "whatsapp": return go(qrPayload("whatsapp", f));
-    case "phone": case "sms": case "email": {
-      const ph = `+${intlPhone(f.phone)}`;
-      const to = r.kind === "phone" ? `tel:${ph}` : r.kind === "sms" ? `sms:${ph}${f.msg ? `?&body=${encodeURIComponent(f.msg)}` : ""}` : qrPayload("email", f);
-      const label = r.kind === "phone" ? `Call · Llamar ${e(f.phone || "")}` : r.kind === "sms" ? `Text · Mensaje ${e(f.phone || "")}` : `Email · Correo ${e(f.email || "")}`;
-      return html(r.company || "Contact", `<h1>${co}</h1><a class="b" id="go" href="${e(to)}">${label}</a><script>setTimeout(function(){location.href=${JSON.stringify(to)}},250)</script>`);
-    }
+    // Paso QR.4: llamar / mensaje / correo abren DIRECTO la app del teléfono (sin pantalla intermedia)
+    case "phone": return go(`tel:+${intlPhone(f.phone)}`);
+    case "sms": return go(`sms:+${intlPhone(f.phone)}${f.msg ? `?body=${encodeURIComponent(f.msg)}` : ""}`);
+    case "email": return go(qrPayload("email", f));
     case "vcard": {
       const name = `${f.first ?? ""} ${f.last ?? ""}`.trim() || f.org || r.company || "contact";
       return new NextResponse(vcard(f, r.company || ""), { headers: {
