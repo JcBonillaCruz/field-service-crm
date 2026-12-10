@@ -12975,7 +12975,8 @@
     "addPay": "Payment",
     "percent": "Percent",
     "payWhen": "When it’s billed",
-    "payMustBe100": "must add up to 100%"
+    "payMustBe100": "must add up to 100%",
+    "editedTag": "Edited"
   },
   "cquote": {
     "type": "Quote type",

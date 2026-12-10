@@ -47,6 +47,7 @@ export default function ProjectForm({ companyId, canCost, customers, templates, 
   const [plan, setPlan] = useState<{ stages: ProjectStage[]; payments: ProjectPayment[] } | null>(null);
   const [edited, setEdited] = useState(false);
   const [editStages, setEditStages] = useState(false);
+  const [payTouched, setPayTouched] = useState<string[]>([]); // pagos que cambiaste aquí (se pintan de otro color)
   const prevStart = useRef(start);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState("");
@@ -67,7 +68,7 @@ export default function ProjectForm({ companyId, canCost, customers, templates, 
   // Al cambiar de plantilla se vuelve a copiar; al cambiar el inicio se recalcula (o se recorre lo que ya cambiaste)
   useEffect(() => {
     if (!tpl) { setPlan(null); return; }
-    setPlan(fromTemplate(tpl.stages, tpl.payments, start || todayStr())); setEdited(false); setEditStages(false); prevStart.current = start;
+    setPlan(fromTemplate(tpl.stages, tpl.payments, start || todayStr())); setEdited(false); setPayTouched([]); setEditStages(false); prevStart.current = start;
   }, [tplId]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const delta = diffDays(prevStart.current, start); prevStart.current = start;
@@ -96,10 +97,13 @@ export default function ProjectForm({ companyId, canCost, customers, templates, 
     }) } : pl));
   }
   function setPay(id: string, x: Partial<ProjectPayment>) {
+    setPayTouched((v) => (v.includes(id) ? v : [...v, id]));
     setPlan((pl) => (pl ? { ...pl, payments: pl.payments.map((y) => (y.id === id ? { ...y, ...x } : y)) } : pl));
   }
   function addPay() {
-    setPlan((pl) => (pl ? { ...pl, payments: [...pl.payments, { id: newId(), percent: Math.max(0, Math.round((100 - paySum) * 100) / 100), trigger: "stage", stage_id: pl.stages[pl.stages.length - 1]?.id ?? null, paid_at: null, paid_amount: 0, invoice_id: null, co_amount: 0, co: [] }] } : pl));
+    const id = newId();
+    setPayTouched((v) => [...v, id]);
+    setPlan((pl) => (pl ? { ...pl, payments: [...pl.payments, { id, percent: Math.max(0, Math.round((100 - paySum) * 100) / 100), trigger: "stage", stage_id: pl.stages[pl.stages.length - 1]?.id ?? null, paid_at: null, paid_amount: 0, invoice_id: null, co_amount: 0, co: [] }] } : pl));
   }
   function delPay(id: string) { setPlan((pl) => (pl ? { ...pl, payments: pl.payments.filter((y) => y.id !== id) } : pl)); }
 
@@ -190,7 +194,7 @@ export default function ProjectForm({ companyId, canCost, customers, templates, 
                   <Icon d={editStages ? "M5 12.5 10 17 19 7.5" : "M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"} />{editStages ? t("doneEditing") : t("editStages")}</button>
               </div>
             </div>
-            <div className="bp-scroll mt-3 max-h-[34rem] overflow-y-auto pr-1">
+            <div className="mt-3">
               {preview.stages.map((s, i) => (
                 <div key={s.id} className="border-t border-[#eef2f4] py-2 text-[13px] first:border-t-0">
                   <div className="grid grid-cols-[1.75rem_minmax(0,1fr)_auto] items-center gap-2">
@@ -217,13 +221,15 @@ export default function ProjectForm({ companyId, canCost, customers, templates, 
               <h2 className="text-[15px] font-bold text-[#0b1f3a]">{t("payments")}</h2>
               <button type="button" className={btn} onClick={addPay}><Icon d="M12 5v14M5 12h14" />{t("addPay")}</button>
             </div>
-            <div className="mt-3 grid gap-2.5">
+            <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
               {plan.payments.map((x, i) => {
                 const row = preview.pays.find((r) => r.id === x.id);
+                const mine = payTouched.includes(x.id);
                 return (
-                  <div key={x.id} className="rounded-xl border border-[#e3e9ec] p-3">
+                  <div key={x.id} className={`rounded-xl border p-3 transition-colors duration-300 ${mine ? "border-[#14a39a] bg-[#ecf8f5] shadow-[0_6px_16px_rgba(20,163,154,0.12)]" : "border-[#e3e9ec] bg-white"}`}>
                     <div className="flex items-center justify-between gap-2">
-                      <b className="text-[12.5px] text-[#5b6b80]">{t("payN", { n: i + 1 })}</b>
+                      <b className={`flex items-center gap-1.5 text-[12.5px] ${mine ? "text-[#0f766e]" : "text-[#5b6b80]"}`}>{t("payN", { n: i + 1 })}
+                        {mine && <span className="rounded-full bg-[#0f766e] px-1.5 py-px text-[10px] font-bold text-white">{t("editedTag")}</span>}</b>
                       <div className="flex items-center gap-2">
                         <b className="text-[16px] font-extrabold text-[#0b1f3a]">{money(row?.amount ?? 0)}</b>
                         {plan.payments.length > 1 && <button type="button" aria-label={t("delete")} onClick={() => delPay(x.id)} className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-[#fff1f2] hover:text-[#be123c]"><Icon d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /></button>}

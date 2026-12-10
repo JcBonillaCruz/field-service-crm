@@ -12970,7 +12970,8 @@
     "addPay": "Pago",
     "percent": "Porcentaje",
     "payWhen": "Cuándo se cobra",
-    "payMustBe100": "debe sumar 100%"
+    "payMustBe100": "debe sumar 100%",
+    "editedTag": "Editado"
   },
   "cquote": {
     "type": "Tipo de cotización",
