@@ -15,11 +15,18 @@ type Reply = { jsonrpc: "2.0"; id: string | number | null; result?: unknown; err
 
 const INSTRUCTIONS = [
   "BrightPro is a field-service CRM (customers, quotes, invoices, jobs/schedule, crews, inventory, expenses).",
-  "Start with today_summary when the user asks what needs attention. Amounts are USD; dates use the business time zone.",
+  "Start with today_summary when the user asks what needs attention. For 'notifications' use notifications; for new money use payments_received; for 'everything' / 'the full report' / a daily briefing use full_report. Amounts are USD; dates use the business time zone.",
   "Every tool respects the user's role: technicians only see their own jobs and no money.",
   "Writing is limited to DRAFTS (create_draft, create_invoice_from_job). send_document emails the customer: always preview first (confirm=false), show the preview, and only send with confirm=true after the user clearly says yes.",
   "Answer in the user's language. Each record includes a link to open it in BrightPro.",
 ].join(" ");
+
+// Paso 8d: logo de BrightPro para la app de IA (especificación MCP 2025-11-25, "icons")
+const icons = (site: string) => [
+  { src: `${site}/mcp-icon-64.png`, mimeType: "image/png", sizes: ["64x64"] },
+  { src: `${site}/mcp-icon-128.png`, mimeType: "image/png", sizes: ["128x128"] },
+  { src: `${site}/icon-app-navy-512.png`, mimeType: "image/png", sizes: ["512x512"] },
+];
 
 const ok = (id: Msg["id"], result: unknown): Reply => ({ jsonrpc: "2.0", id: id ?? null, result });
 const fail = (id: Msg["id"], code: number, message: string): Reply => ({ jsonrpc: "2.0", id: id ?? null, error: { code, message } });
@@ -35,7 +42,8 @@ async function handleOne(ctx: McpCtx, m: Msg): Promise<Reply | null> {
         return ok(m.id, {
           protocolVersion: SUPPORTED.includes(asked) ? asked : LATEST,
           capabilities: { tools: { listChanged: false } },
-          serverInfo: { name: "brightpro", title: "BrightPro", version: APP_VERSION, websiteUrl: "https://brightproapp.com" },
+          serverInfo: { name: "brightpro", title: "BrightPro", version: APP_VERSION, websiteUrl: "https://brightproapp.com",
+            description: "BrightPro field-service CRM: jobs, invoices, payments, notifications and reports.", icons: icons(ctx.origin) },
           instructions: INSTRUCTIONS,
         });
       }

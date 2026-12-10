@@ -1,4 +1,5 @@
 import { whiteRow } from "@/lib/white-label";
+import { PROJECT_COLS, moneySummary, normalizeProject, projectProgress } from "@/lib/construction-projects";
 import { docEmailBody, docEmailSubject, docLangOf, docDate } from "@/lib/doc-lang";
 import { DEFAULT_PREFS, dueFromTerms, lineAmount, money, round2 } from "@/lib/sales";
 import { sendSalesDoc, okEmail } from "@/lib/sales-send";
@@ -608,6 +609,181 @@ export const TOOLS: Tool[] = [
         id: d.id, to, subject, body, attachPdf: true, reminder, lang, via: "AI assistant" });
       if (!r.ok) throw new ToolError(r.error);
       return { sent: true, document: `${d.kind} ${d.number}`, to: r.to, at: localTime(new Date().toISOString()), link: link(ctx, `/dashboard/${d.kind === "quote" ? "quotes" : "invoices"}/${d.id}`) };
+    },
+  },
+  // ===================================================================
+  // Paso 8d · Notificaciones, pagos recibidos y reporte completo (solo lectura)
+  // ===================================================================
+  {
+    name: "notifications", title: "Notifications",
+    description: "Everything that reached the BrightPro notification bell in a period (default: today): technician activity (on my way, started, paused, finished), jobs assigned or rescheduled, after-hours jobs, new leads/online bookings, quote and invoice activity (sent, opened, accepted, declined, signed, paid, customer says they paid by Zelle/check/cash), job alerts (needs follow-up, Tune-Up out of range), low stock, and invoices overdue / due today / due in 2 days. Each item says if it is already read in the app. Reading them here does NOT mark them as read. Technicians only get their own job notices.",
+    inputSchema: obj({ ...companyArg, ...periodArg, only_unread: { type: "boolean", description: "Only notices not yet read in the app. Default false." } }),
+    annotations: { readOnlyHint: true, openWorldHint: false },
+    run: async (ctx, a) => {
+      const c = pickCompany(ctx, a.company);
+      const p = periodRange(a.period ?? "today", a.from, a.to);
+      const fromUTC = startOfDayUTC(p.from), toUTC = startOfDayUTC(addDaysISO(p.to, 1));
+      const onlyUnread = a.only_unread === true;
+      const today = todayISO();
+      const office = isOffice(c.role);
+
+      const mineQ = ctx.supabase.from("job_notices").select("id, job_id, kind, title, body, created_at, read_at, href")
+        .eq("company_id", c.id).eq("user_id", ctx.user.id).gte("created_at", fromUTC).lt("created_at", toUTC).order("created_at", { ascending: false }).limit(200);
+      const readsQ = ctx.supabase.from("notification_reads").select("key").eq("user_id", ctx.user.id).order("key").limit(5000);
+      const [mineR, readsR] = await Promise.all([mineQ, readsQ]);
+      const reads = new Set(((readsR.data ?? []) as { key: string }[]).map((r) => r.key));
+      type JN = { id: string; job_id: string | null; kind: string; title: string; body: string | null; created_at: string; read_at: string | null; href: string | null };
+      const KIND: Record<string, string> = { on_my_way: "on the way", started: "started", paused: "paused", resumed: "resumed", on_hold: "on hold", finished: "finished",
+        part_used: "part used", assigned: "assigned", rescheduled: "rescheduled", after_hours: "after-hours job", lead: "new lead", message: "job chat message",
+        customer_reply: "customer reply", invoiced: "invoiced", phase_blocked: "phase blocked", cabinet_design: "cabinet design" };
+      const jobActivity = (must(mineR, "notices") as JN[])
+        .map((n) => ({ type: KIND[n.kind] ?? n.kind, title: n.title, detail: n.body, when: localTime(n.created_at), read: !!n.read_at || reads.has(`jn-${n.id}`),
+          link: link(ctx, n.href || (n.kind === "lead" ? "/dashboard/jobs/leads" : n.job_id ? `/dashboard/jobs/${n.job_id}` : "/dashboard/jobs")) }))
+        .filter((n) => !onlyUnread || !n.read);
+
+      const out: Record<string, unknown> = { company: c.name, period: `${p.label}: ${p.from} → ${p.to}`, job_activity: { count: jobActivity.length, list: jobActivity.slice(0, 80) } };
+      if (!office) return { ...out, note: "As a technician you only get your own job notices." };
+
+      const [actR, alertR, stockR, leadR, invR] = await Promise.all([
+        ctx.supabase.from("sales_activity").select("id, entity, entity_id, message, detail, actor_name, created_at").eq("company_id", c.id)
+          .gte("created_at", fromUTC).lt("created_at", toUTC).order("created_at", { ascending: false }).limit(300),
+        ctx.supabase.from("job_alerts").select("id, job_id, kind, title, body, created_at").eq("company_id", c.id).is("resolved_at", null).order("created_at", { ascending: false }).limit(50),
+        ctx.supabase.from("inventory_alerts").select("id, qty, min_qty, created_at, item_id, items ( name ), inventory_locations ( name )").eq("company_id", c.id).is("resolved_at", null).order("created_at", { ascending: false }).limit(50),
+        ctx.supabase.from("leads").select("id, name, phone, email, service, source, form_name, status, preferred_start, note, created_at").eq("company_id", c.id)
+          .gte("created_at", fromUTC).lt("created_at", toUTC).order("created_at", { ascending: false }).limit(100),
+        ctx.supabase.from("sales_docs").select(INV_COLS).eq("company_id", c.id).eq("kind", "invoice").not("status", "in", "(draft,void,written_off,paid)").limit(2000),
+      ]);
+      type Act = { id: string; entity: string; entity_id: string; message: string; detail: string | null; actor_name: string | null; created_at: string };
+      const acts = (must(actR, "activity") as Act[]).map((x) => {
+        const m = x.message.toLowerCase();
+        const type = /will pay/.test(m) ? "customer says they paid (record it when received)" : /payment|paid/.test(m) ? "payment" : /accept/.test(m) ? "accepted"
+          : /declin|reject/.test(m) ? "declined" : /sign/.test(m) ? "signed" : /open|view/.test(m) ? "opened by customer" : /sent|email/.test(m) ? "sent" : "activity";
+        return { type, document: x.entity, title: x.message, detail: x.detail, by: x.actor_name, when: localTime(x.created_at), read: reads.has(`a-${x.id}`),
+          link: link(ctx, `/dashboard/${x.entity === "quote" ? "quotes" : "invoices"}/${x.entity_id}`) };
+      }).filter((n) => !onlyUnread || !n.read);
+      type JA = { id: string; job_id: string; kind: string; title: string; body: string | null; created_at: string };
+      const jobAlerts = (must(alertR, "job alerts") as JA[]).map((x) => ({ type: x.kind === "needs_followup" ? "needs follow-up visit" : x.kind, title: x.title, detail: x.body,
+        since: localTime(x.created_at), read: reads.has(`ja-${x.id}`), link: link(ctx, `/dashboard/jobs/${x.job_id}`) })).filter((n) => !onlyUnread || !n.read);
+      type SA = { id: string; qty: number; min_qty: number; created_at: string; item_id: string; items: { name: string } | null; inventory_locations: { name: string } | null };
+      const stock = (must(stockR, "stock alerts") as unknown as SA[]).map((x) => ({ item: x.items?.name ?? "item", where: x.inventory_locations?.name ?? null,
+        left: Number(x.qty), alert_at: Number(x.min_qty), out_of_stock: Number(x.qty) <= 0, since: localTime(x.created_at), read: reads.has(`ls-${x.id}`),
+        link: link(ctx, `/dashboard/inventory/${x.item_id}`) })).filter((n) => !onlyUnread || !n.read);
+      type LD = { id: string; name: string; phone: string | null; email: string | null; service: string | null; source: string; form_name: string | null; status: string; preferred_start: string | null; note: string | null; created_at: string };
+      const leads = (must(leadR, "leads") as LD[]).map((l) => ({ name: l.name, phone: l.phone, email: l.email, service: l.service, source: l.source, form: l.form_name,
+        status: l.status, wants: localTime(l.preferred_start), note: l.note, arrived: localTime(l.created_at), link: link(ctx, "/dashboard/jobs/leads") }));
+      const open = (must(invR, "invoices") as InvRow[]).filter((d) => balance(d) > 0 && d.due_date);
+      const due = open.map((d) => ({ d, days: daysBetweenISO(today, d.due_date!) })).filter((x) => x.days <= 2)
+        .sort((x, y) => x.days - y.days)
+        .map(({ d, days }) => ({ alert: days < 0 ? `overdue ${-days} days` : days === 0 ? "due today" : `due in ${days} days`, ...invOut(ctx, d, today) }));
+      return {
+        ...out,
+        quotes_and_invoices_activity: { count: acts.length, list: acts.slice(0, 100) },
+        new_leads: { count: leads.length, list: leads },
+        invoices_to_follow_up: { count: due.length, list: due.slice(0, 40) },
+        job_alerts_open: jobAlerts,
+        low_stock_alerts_open: stock,
+      };
+    },
+  },
+
+  {
+    name: "payments_received", title: "Payments received",
+    description: "Money that came in during a period (default: today): every payment recorded on invoices — card payments through Stripe (with card brand/last 4 and Stripe fee), Zelle, check, cash, etc. — with invoice, customer, method and totals by method. Also lists customers who said they paid by Zelle/check/cash but the payment isn't recorded yet. Office roles only.",
+    inputSchema: obj({ ...companyArg, ...periodArg }), annotations: { readOnlyHint: true, openWorldHint: false },
+    run: async (ctx, a) => {
+      const c = pickCompany(ctx, a.company); needOffice(c);
+      const p = periodRange(a.period ?? "today", a.from, a.to);
+      const [payR, stripeR, saysR] = await Promise.all([
+        ctx.supabase.from("sales_payments").select("id, invoice_id, kind, amount, paid_on, mode, reference, notes, created_by_name, created_at, stripe_payment_id")
+          .eq("company_id", c.id).eq("kind", "payment").gte("paid_on", p.from).lte("paid_on", p.to).order("paid_on", { ascending: false }).limit(1000),
+        ctx.supabase.from("stripe_payments").select("id, invoice_id, amount, fee, refunded, method, last4, status, sales_payment_id, created_at")
+          .eq("company_id", c.id).gte("created_at", startOfDayUTC(p.from)).lt("created_at", startOfDayUTC(addDaysISO(p.to, 1))).limit(1000),
+        ctx.supabase.from("sales_activity").select("entity_id, message, created_at").eq("company_id", c.id).eq("entity", "invoice").ilike("message", "Customer will pay%")
+          .gte("created_at", startOfDayUTC(addDaysISO(todayISO(), -30))).order("created_at", { ascending: false }).limit(100),
+      ]);
+      type P = { id: string; invoice_id: string; amount: number; paid_on: string; mode: string | null; reference: string | null; notes: string | null; created_by_name: string | null; created_at: string; stripe_payment_id: string | null };
+      type SP = { id: string; invoice_id: string | null; amount: number; fee: number | null; refunded: number | null; method: string | null; last4: string | null; status: string; sales_payment_id: string | null; created_at: string };
+      const pays = must(payR, "payments") as P[];
+      const stripe = must(stripeR, "card payments") as SP[];
+      const says = must(saysR, "payment notices") as { entity_id: string; message: string; created_at: string }[];
+      const ids = Array.from(new Set([...pays.map((x) => x.invoice_id), ...stripe.map((x) => x.invoice_id ?? ""), ...says.map((x) => x.entity_id)].filter(Boolean)));
+      const docs = new Map<string, InvRow>();
+      for (let i = 0; i < ids.length; i += 200) {
+        const r = await ctx.supabase.from("sales_docs").select(INV_COLS).in("id", ids.slice(i, i + 200));
+        (must(r, "invoices") as InvRow[]).forEach((d) => docs.set(d.id, d));
+      }
+      const today = todayISO();
+      const sByPay = new Map(stripe.filter((s) => s.sales_payment_id).map((s) => [s.sales_payment_id!, s]));
+      const sById = new Map(stripe.map((s) => [s.id, s]));
+      const byMethod = new Map<string, number>();
+      const list = pays.map((x) => {
+        const s = sByPay.get(x.id) ?? (x.stripe_payment_id ? sById.get(x.stripe_payment_id) : undefined);
+        const method = s ? `Card online (Stripe)${s.method ? ` · ${s.method}` : ""}${s.last4 ? ` •••• ${s.last4}` : ""}` : x.mode || "Other";
+        const key = s ? "Card online (Stripe)" : x.mode || "Other";
+        byMethod.set(key, r2((byMethod.get(key) ?? 0) + Number(x.amount)));
+        const d = docs.get(x.invoice_id);
+        return { amount: usd(x.amount), date: x.paid_on, method, reference: x.reference, recorded_by: x.created_by_name, recorded: localTime(x.created_at),
+          ...(s?.fee ? { stripe_fee: usd(s.fee) } : {}), ...(s?.refunded ? { refunded: usd(s.refunded) } : {}),
+          invoice: d?.number ?? null, customer: d?.customer_name ?? null, invoice_status: d ? invState(d, today) : null,
+          link: link(ctx, `/dashboard/invoices/${x.invoice_id}`) };
+      });
+      const notApplied = stripe.filter((s) => s.status !== "succeeded" || !s.sales_payment_id).map((s) => ({ amount: usd(s.amount), status: s.status, when: localTime(s.created_at),
+        invoice: s.invoice_id ? docs.get(s.invoice_id)?.number ?? null : null }));
+      const seen = new Set<string>();
+      const waiting = says.filter((x) => { const d = docs.get(x.entity_id); if (!d || seen.has(d.id) || balance(d) <= 0) return false; seen.add(d.id); return true; })
+        .map((x) => { const d = docs.get(x.entity_id)!; return { invoice: d.number, customer: d.customer_name, said: x.message, when: localTime(x.created_at), balance: usd(balance(d)), link: link(ctx, `/dashboard/invoices/${d.id}`) }; });
+      const total = r2(pays.reduce((s, x) => s + Number(x.amount), 0));
+      return {
+        company: c.name, period: `${p.label}: ${p.from} → ${p.to}`,
+        payments: { count: list.length, total: usd(total), by_method: Array.from(byMethod.entries()).map(([m, v]) => ({ method: m, total: usd(v) })), list },
+        stripe_fees: usd(stripe.reduce((s, x) => s + Number(x.fee ?? 0), 0)),
+        ...(notApplied.length ? { card_payments_not_applied_yet: notApplied } : {}),
+        customer_says_paid_not_recorded: waiting,
+      };
+    },
+  },
+
+  {
+    name: "full_report", title: "Full report",
+    description: "The complete BrightPro report in one call — use it when the user asks for 'everything', 'the full report', 'dame todo el reporte' or a daily briefing. Includes: today's notifications, payments received today and this week, what's urgent today (overdue/due invoices, late, unassigned and unscheduled jobs, finished jobs without invoice, accepted quotes to convert, tomorrow's unconfirmed visits, low stock), new leads waiting for contact, money this month (collected, expenses, profit, receivables) and, for construction companies, projects running late and stages ready to bill. Technicians get only their own jobs and notices.",
+    inputSchema: obj(companyArg), annotations: { readOnlyHint: true, openWorldHint: false },
+    run: async (ctx, a) => {
+      const c = pickCompany(ctx, a.company);
+      const run = (name: string, args: Args) => {
+        const t = TOOLS.find((x) => x.name === name)!;
+        return t.run(ctx, { company: c.id, ...args }).catch((e: unknown) => ({ error: e instanceof ToolError ? e.message : "Couldn't load this part." }));
+      };
+      const [today, notices] = await Promise.all([run("today_summary", {}), run("notifications", { period: "today" })]);
+      if (!isOffice(c.role)) return { company: c.name, role: c.role, date: todayISO(), today, notifications: notices };
+
+      const [payToday, payWeek, money, leadsR, projR] = await Promise.all([
+        run("payments_received", { period: "today" }), run("payments_received", { period: "this_week" }), run("finance_summary", { period: "this_month" }),
+        ctx.supabase.from("leads").select("id, name, phone, service, source, preferred_start, created_at").eq("company_id", c.id).eq("status", "new").order("created_at", { ascending: false }).limit(50),
+        ctx.supabase.from("construction_projects").select(PROJECT_COLS).eq("company_id", c.id).in("status", ["active", "paused"]).limit(300),
+      ]);
+      const waitingLeads = ((leadsR.data ?? []) as { id: string; name: string; phone: string | null; service: string | null; source: string; preferred_start: string | null; created_at: string }[])
+        .map((l) => ({ name: l.name, phone: l.phone, service: l.service, source: l.source, wants: localTime(l.preferred_start), arrived: localTime(l.created_at), link: link(ctx, "/dashboard/jobs/leads") }));
+      let construction: unknown = undefined;
+      const projRows = (projR.error ? [] : projR.data ?? []) as Record<string, unknown>[];
+      if (projRows.length) {
+        const day = todayISO();
+        const ps = projRows.map((r) => normalizeProject(r));
+        const late = ps.map((p) => ({ p, g: projectProgress(p, day) })).filter((x) => x.g.late >= 1 || x.p.status === "paused" || x.p.stages.some((s) => s.status === "stop"))
+          .map(({ p, g }) => ({ project: p.name, status: p.status === "paused" ? "paused" : p.stages.some((s) => s.status === "stop") ? "stopped" : `${g.late} days late`,
+            progress: `${g.actual}% (planned ${g.planned}%)`, link: link(ctx, `/dashboard/construction/projects/${p.id}`) }));
+        const ready = ps.flatMap((p) => moneySummary(p).ready.filter((r) => !r.invoice_id).map((r) => ({ project: p.name, payment: `Payment ${r.n}`,
+          stage: r.stageIdx != null ? p.stages[r.stageIdx]?.name ?? null : "on signing", amount: usd(r.amount), link: link(ctx, `/dashboard/construction/projects/${p.id}`) })));
+        construction = { active_projects: ps.length, late_or_stopped: late, stages_ready_to_bill: { count: ready.length, total: usd(ready.reduce((s, r) => s + Number(r.amount.replace(/[$,]/g, "")), 0)), list: ready } };
+      }
+      return {
+        company: c.name, role: c.role, date: todayISO(),
+        payments_today: payToday, payments_this_week: payWeek,
+        today, notifications: notices,
+        new_leads_waiting: { count: waitingLeads.length, list: waitingLeads },
+        money_this_month: money,
+        ...(construction ? { construction } : {}),
+        how_to_answer: "Lead with what needs action now (overdue money, late jobs, new leads, customers who said they paid), then good news (payments received), then the rest. Keep it short and give the links.",
+      };
     },
   },
 ];
