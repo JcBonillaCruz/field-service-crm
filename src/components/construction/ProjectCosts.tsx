@@ -23,6 +23,9 @@ import { PAYMENT_MODES } from "@/lib/sales";
 import { scanReceipt } from "@/lib/receipt-scan-client";
 import { ScanReceiptButton } from "@/components/construction/OrderExpenses";
 import { invCostByStage, type StageMat } from "@/lib/stage-materials";
+import Link from "next/link";
+import { hm } from "@/lib/timesheets";
+import { crewCost, crewMinutes, hoursHref, hoursKey, laborByStage, type StageCrew, type StageHours } from "@/lib/stage-crew";
 
 // =====================================================================
 // Paso C.7 · En el proyecto (solo dueño y manager):
@@ -61,10 +64,11 @@ type PayDraft = { id: string | null; date: string; amount: number; mode: string;
 
 const emptySub = (): SubDraft => ({ id: "", vendor_id: null, name: "", trade: "", stage_ids: [], quote_ref: "", invoice_ref: "", cost: 0, price: 0, status: "wait", start_date: null, due_date: null, done_at: null, phone: "", email: "", notes: "" });
 
-export default function ProjectCosts({ project, estCost, budgets: budgets0, subs: subs0, expenses: exps0, vendors: vendors0 = [], actor, onTotals, materials = [] }: {
+export default function ProjectCosts({ project, estCost, budgets: budgets0, subs: subs0, expenses: exps0, vendors: vendors0 = [], actor, onTotals, materials = [], crew = null, hours = new Map() }: {
   project: Project; estCost: number; budgets: Record<string, number>; subs: Sub[]; expenses: CostExp[]; vendors?: Vendor[]; actor: string;
   onTotals?: (t: { spent: number; projected: number }) => void;
   materials?: StageMat[]; // Paso C.11b: material por etapa (lo sacado del inventario suma al gastado)
+  crew?: StageCrew[] | null; hours?: Map<string, StageHours>; // Paso C.11c: gente por etapa → mano de obra (aparte del material)
 }) {
   const t = useTranslations("ccost");
   const to = useTranslations("oexp");
@@ -96,6 +100,11 @@ export default function ProjectCosts({ project, estCost, budgets: budgets0, subs
 
   const invMap = useMemo(() => invCostByStage(materials), [materials]);
   const c = useMemo(() => stageCosts(p, estCost, budgets, exps, subs, invMap), [p, estCost, budgets, exps, subs, invMap]);
+  // Paso C.11c: mano de obra por etapa (horas del reloj o a mano × tarifa, o monto por trabajo)
+  const laborMap = useMemo(() => (crew ? laborByStage(crew, hours) : new Map<string, number>()), [crew, hours]);
+  const laborOf = (stageId: string | null) => stageId ? laborMap.get(stageId) ?? 0 : r2(Array.from(laborMap).filter(([k]) => !p.stages.some((x) => x.id === k)).reduce((a, [, v]) => a + v, 0));
+  const laborAll = r2(Array.from(laborMap.values()).reduce((a, v) => a + v, 0));
+  const cols = crew ? "md:grid-cols-[minmax(0,1.5fr)_repeat(5,minmax(0,0.8fr))]" : "md:grid-cols-[minmax(0,1.6fr)_repeat(4,minmax(0,0.8fr))]";
   useEffect(() => { onTotals?.({ spent: c.total.spent, projected: c.total.projected }); }, [c.total.spent, c.total.projected]); // eslint-disable-line react-hooks/exhaustive-deps
   const stageName = (id: string | null) => { const i = p.stages.findIndex((s) => s.id === id); return i >= 0 ? `${i + 1} · ${p.stages[i].name}` : t("noStage"); };
   const stageOpts = [{ value: "", label: t("noStage") }, ...p.stages.map((s, i) => ({ value: s.id, label: `${i + 1} · ${s.name}` }))];
@@ -294,10 +303,11 @@ export default function ProjectCosts({ project, estCost, budgets: budgets0, subs
         </div>
 
         {/* 4 números arriba */}
-        <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 rounded-xl bg-[#f6f9fa] px-3.5 py-3 lg:grid-cols-4">
+        <div className={`mt-3 grid grid-cols-2 gap-x-4 gap-y-3 rounded-xl bg-[#f6f9fa] px-3.5 py-3 ${crew ? "lg:grid-cols-5" : "lg:grid-cols-4"}`}>
           <div><div className={lbl}>{t("budget")}</div><div className="text-[17px] font-extrabold tabular-nums text-[#0b1f3a]">{money(c.total.budget)}</div></div>
           <div><div className={lbl}>{t("spent")}</div><div className="text-[17px] font-extrabold tabular-nums text-[#be123c]">{money(c.total.spent)}</div></div>
           <div><div className={lbl}>{t("subOwed")}</div><div className="text-[17px] font-extrabold tabular-nums text-[#be123c]">{money(c.total.subOwed)}</div></div>
+          {crew && <div><div className={lbl}>{t("labor")}</div><div className="text-[17px] font-extrabold tabular-nums text-[#be123c]">{money(laborAll)}</div></div>}
           <div><div className={lbl}>{c.total.diff >= 0 ? t("left") : t("overBy")}</div><div className="text-[17px] font-extrabold tabular-nums" style={{ color: c.total.diff >= 0 ? "#047857" : "#be123c" }}>{money(Math.abs(c.total.diff))}</div></div>
         </div>
         {estCost === 0 && Object.keys(budgets).length === 0 && <p className="mt-2 text-[12px] text-[#94a3b8]">{t("noBudgetHint")}</p>}
@@ -329,8 +339,8 @@ export default function ProjectCosts({ project, estCost, budgets: budgets0, subs
 
         {/* Tabla por etapa */}
         <div className="mt-3">
-          <div className="hidden grid-cols-[minmax(0,1.6fr)_repeat(4,minmax(0,0.8fr))] gap-3 px-2 pb-1.5 text-[11px] font-bold uppercase text-[#5b6b80] md:grid">
-            <span>{t("stage")}</span><span className="text-right">{t("budget")}</span><span className="text-right">{t("spent")}</span><span className="text-right">{t("subOwed")}</span><span className="text-right">{t("diff")}</span>
+          <div className={`hidden gap-3 px-2 pb-1.5 text-[11px] font-bold uppercase text-[#5b6b80] md:grid ${cols}`}>
+            <span>{t("stage")}</span><span className="text-right">{t("budget")}</span><span className="text-right">{t("spent")}</span><span className="text-right">{t("subOwed")}</span>{crew && <span className="text-right">{t("labor")}</span>}<span className="text-right">{t("diff")}</span>
           </div>
           {c.rows.map((r) => {
             const key = r.stage?.id ?? "_";
@@ -339,7 +349,7 @@ export default function ProjectCosts({ project, estCost, budgets: budgets0, subs
             return (
               <div key={key} className="border-t border-[#eef2f4]">
                 <div role="button" tabIndex={0} onClick={() => !editB && setOpenRow(on ? null : key)} onKeyDown={(e) => { if (e.key === "Enter" && !editB) setOpenRow(on ? null : key); }}
-                  className={`grid cursor-pointer grid-cols-2 items-center gap-x-3 gap-y-1 rounded-xl px-2 py-2.5 text-[13px] transition-colors hover:bg-[#f3fbf8] md:grid-cols-[minmax(0,1.6fr)_repeat(4,minmax(0,0.8fr))] ${on ? "bg-[#f3fbf8]" : ""}`}>
+                  className={`grid cursor-pointer grid-cols-2 items-center gap-x-3 gap-y-1 rounded-xl px-2 py-2.5 text-[13px] transition-colors hover:bg-[#f3fbf8] ${cols} ${on ? "bg-[#f3fbf8]" : ""}`}>
                   <div className="col-span-2 min-w-0 md:col-span-1">
                     <div className="truncate font-bold text-[#0b1f3a]">{r.stage ? `${r.idx + 1} · ${r.stage.name}` : t("noStage")}</div>
                     <div className="mt-1 h-1.5 rounded-full bg-[#edf1f3]"><div className="h-1.5 rounded-full transition-[width] duration-500" style={{ width: `${pct}%`, background: bad ? "#e11d48" : pct >= 85 ? "#f59e0b" : "#059669" }} /></div>
@@ -353,12 +363,13 @@ export default function ProjectCosts({ project, estCost, budgets: budgets0, subs
                   </div>
                   <div className="text-right"><span className="mr-1 text-[11px] font-semibold text-[#94a3b8] md:hidden">{t("spent")}</span><b className="tabular-nums text-[#be123c]">{money(r.spent)}</b></div>
                   <div className="text-left md:text-right"><span className="mr-1 text-[11px] font-semibold text-[#94a3b8] md:hidden">{t("subOwed")}</span><b className="tabular-nums" style={{ color: r.subOwed ? "#be123c" : "#94a3b8" }}>{money(r.subOwed)}</b></div>
+                  {crew && (() => { const lb = laborOf(r.stage?.id ?? null); return <div className="text-right md:order-none"><span className="mr-1 text-[11px] font-semibold text-[#94a3b8] md:hidden">{t("labor")}</span><b className="tabular-nums" style={{ color: lb ? "#be123c" : "#94a3b8" }}>{money(lb)}</b></div>; })()}
                   <div className="text-right"><span className="mr-1 text-[11px] font-semibold text-[#94a3b8] md:hidden">{t("diff")}</span>
                     <b className="tabular-nums" style={{ color: r.diff >= 0 ? "#047857" : "#be123c" }}>{r.diff >= 0 ? money(r.diff) : `−${money(-r.diff)}`}</b></div>
                 </div>
                 {on && !editB && (
                   <div className="mb-2 ml-2 rounded-xl border border-[#e3e9ec] bg-white p-3">
-                    {r.exps.length === 0 && !r.inv ? <p className="text-[12.5px] text-[#5b6b80]">{t("noExps")}</p> : r.exps.map((e) => (
+                    {r.exps.length === 0 && !r.inv && !(crew ?? []).some((x) => (r.stage ? x.stage_id === r.stage.id : !p.stages.some((y) => y.id === x.stage_id))) ? <p className="text-[12.5px] text-[#5b6b80]">{t("noExps")}</p> : r.exps.map((e) => (
                       <button key={e.id} type="button" onClick={() => editExp(e)} className="grid w-full grid-cols-[70px_minmax(0,1fr)_auto] items-center gap-3 border-b border-[#f1f4f6] py-2 text-left text-[12.5px] last:border-0 hover:bg-[#f3fbf8]">
                         <span className="text-[#5b6b80]">{shortDay(e.expense_date)}</span>
                         <span className="min-w-0 truncate text-[#0b1f3a]"><b>{e.vendor || fx.cat(e.category)}</b><span className="text-[#5b6b80]"> · {e.subcontract_id ? t("subPayment") : t(`ct.${e.cost_type}`)}{e.notes ? ` · ${e.notes}` : ""}</span></span>
@@ -373,17 +384,31 @@ export default function ProjectCosts({ project, estCost, budgets: budgets0, subs
                         <b className="tabular-nums text-[#be123c]">{money(m.used_qty * m.unit_cost)}</b>
                       </div>
                     ))}
+                    {/* Paso C.11c: mano de obra de esta etapa (tocar a la persona con app → sus horas en Reportes) */}
+                    {(crew ?? []).filter((x) => (r.stage ? x.stage_id === r.stage.id : !p.stages.some((y) => y.id === x.stage_id))).map((x) => {
+                      const mm = crewMinutes(x, hours); const hh = x.user_id ? hours.get(hoursKey(x.stage_id, x.user_id)) : undefined;
+                      const inner = (<>
+                        <span className="text-[#5b6b80]">{t("laborShort")}</span>
+                        <span className="min-w-0 truncate text-[#0b1f3a]"><b>{x.name}</b><span className="text-[#5b6b80]"> · {x.pay_type === "per_job" ? t("laborPerJob") : t("laborHours", { h: hm(mm.total, "0h"), rate: money(x.rate) })}</span></span>
+                        <b className="tabular-nums text-[#be123c]">{money(crewCost(x, hours))}</b>
+                      </>);
+                      const cls = "grid w-full grid-cols-[70px_minmax(0,1fr)_auto] items-center gap-3 border-b border-[#f1f4f6] py-2 text-left text-[12.5px] last:border-0";
+                      return x.user_id
+                        ? <Link key={x.id} prefetch={false} href={hoursHref(x.user_id, hh?.first_day ?? p.start_date)} title={t("seeHours")} className={`${cls} hover:bg-[#f3fbf8]`}>{inner}</Link>
+                        : <div key={x.id} className={cls}>{inner}</div>;
+                    })}
                     <button type="button" className="mt-2 text-[12.5px] font-bold text-[#0f766e] hover:underline" onClick={() => newExp(r.stage?.id ?? "")}>+ {t("addExpHere")}</button>
                   </div>
                 )}
               </div>
             );
           })}
-          <div className="grid grid-cols-2 items-center gap-x-3 border-t-2 border-[#e3e9ec] px-2 pt-2.5 text-[13px] md:grid-cols-[minmax(0,1.6fr)_repeat(4,minmax(0,0.8fr))]">
+          <div className={`grid grid-cols-2 items-center gap-x-3 border-t-2 border-[#e3e9ec] px-2 pt-2.5 text-[13px] ${cols}`}>
             <b className="col-span-2 text-[#0b1f3a] md:col-span-1">{t("total")}</b>
             <b className="tabular-nums text-[#0b1f3a] md:text-right">{money(c.total.budget)}</b>
             <b className="text-right tabular-nums text-[#be123c]">{money(c.total.spent)}</b>
             <b className="tabular-nums text-[#be123c] md:text-right">{money(c.total.subOwed)}</b>
+            {crew && <b className="text-right tabular-nums text-[#be123c]">{money(laborAll)}</b>}
             <b className="text-right tabular-nums" style={{ color: c.total.diff >= 0 ? "#047857" : "#be123c" }}>{c.total.diff >= 0 ? money(c.total.diff) : `−${money(-c.total.diff)}`}</b>
           </div>
         </div>

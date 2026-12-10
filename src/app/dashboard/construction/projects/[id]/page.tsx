@@ -10,6 +10,7 @@ import type { ProjInvoice } from "@/components/construction/ProjectView";
 import { LOG_COLS, PHOTO_COLS, PUNCH_COLS, normalizeLog, normalizePhoto, normalizePunch } from "@/lib/construction-site";
 import { loadLinkedJobs } from "@/lib/construction-jobs";
 import { SMAT_COLS, invCostByStage, normalizeStageMat } from "@/lib/stage-materials";
+import { SCREW_COLS, normalizeHours, normalizeStageCrew, type CrewOption } from "@/lib/stage-crew";
 import { COST_EXP_COLS, SUB_COLS, VENDOR_COLS, normalizeExp, normalizeSub, normalizeVendor, stageCosts } from "@/lib/construction-costs";
 
 export const dynamic = "force-dynamic";
@@ -24,7 +25,8 @@ export default async function ProjectPage({ params }: { params: { id: string } }
   if (!data) notFound();
   const p = normalizeProject(data as Record<string, unknown>);
   const canCost = ["owner", "manager"].includes(current.role);
-  const [cust, addrs, cost, invs, quote, cos, subs, exps, vens, photos, punch, logs, visits, smats, itemsQ, whQ] = await Promise.all([
+  const none = Promise.resolve({ data: null, error: null });
+  const [cust, addrs, cost, invs, quote, cos, subs, exps, vens, photos, punch, logs, visits, smats, itemsQ, whQ, screw, shours, teamQ, ratesQ, cmemQ, cpayQ, crewsQ] = await Promise.all([
     p.customer_id ? supabase.from("customers").select("id, display_name").eq("id", p.customer_id).maybeSingle() : Promise.resolve({ data: null }),
     p.customer_id ? supabase.from("customer_addresses").select("id, label, street, unit, city, state, zip, is_primary").eq("customer_id", p.customer_id).order("is_primary", { ascending: false }).order("created_at") : Promise.resolve({ data: [] }),
     canCost ? supabase.from("construction_project_costs").select("*").eq("project_id", p.id).maybeSingle() : Promise.resolve({ data: null }),
@@ -50,7 +52,37 @@ export default async function ProjectPage({ params }: { params: { id: string } }
     canCost ? supabase.from("construction_stage_materials").select(SMAT_COLS).eq("project_id", p.id).order("position").order("created_at") : Promise.resolve({ data: null, error: null }),
     canCost ? supabase.from("items").select("id, name, sku, unit, cost_price").eq("company_id", current.id).eq("track_inventory", true).eq("is_active", true).order("name").limit(3000) : Promise.resolve({ data: null, error: null }),
     canCost ? supabase.from("inventory_locations").select("id, name, is_default").eq("company_id", current.id).eq("kind", "warehouse").eq("is_active", true).order("is_default", { ascending: false }).order("name") : Promise.resolve({ data: null, error: null }),
+    // Paso C.11c: gente por etapa, horas del reloj por etapa, tu equipo con app y la gente sin app de tus cuadrillas (con su tarifa)
+    canCost ? supabase.from("construction_stage_crew").select(SCREW_COLS).eq("project_id", p.id).order("position").order("created_at") : none,
+    canCost ? supabase.rpc("construction_stage_hours", { p_project: p.id }) : none,
+    canCost ? supabase.rpc("job_team", { p_company: current.id }) : none,
+    canCost ? supabase.from("member_pay_rates").select("user_id, pay_type, rate").eq("company_id", current.id) : none,
+    canCost ? supabase.from("crew_members").select("id, crew_id, name, is_active").eq("company_id", current.id).is("user_id", null).eq("is_active", true) : none,
+    canCost ? supabase.from("crew_member_pay").select("member_id, pay_type, pay_rate").eq("company_id", current.id) : none,
+    canCost ? supabase.from("crews").select("id, name").eq("company_id", current.id) : none,
   ]);
+  // Si el SQL de C.11c no se ha corrido, la sección de gente no sale
+  const crewData = canCost && !screw.error && screw.data != null ? (() => {
+    const rates = new Map(((ratesQ.data ?? []) as { user_id: string; pay_type: string; rate: number | null }[]).map((r) => [r.user_id, r]));
+    const cpay = new Map(((cpayQ.data ?? []) as { member_id: string; pay_type: string | null; pay_rate: number | null }[]).map((r) => [r.member_id, r]));
+    const crewName = new Map(((crewsQ.data ?? []) as { id: string; name: string }[]).map((c) => [c.id, c.name]));
+    const payOf = (pt: string | null | undefined, rate: number | null | undefined) => ({ pay_type: (pt === "per_job" ? "per_job" : "hourly") as "hourly" | "per_job", rate: pt === "hourly" || pt === "per_job" ? Number(rate) || 0 : 0 });
+    const options: CrewOption[] = [
+      ...((teamQ.data ?? []) as { user_id: string; full_name: string; job_title?: string | null; role: string }[]).map((m) => {
+        const r = rates.get(m.user_id);
+        return { key: `u:${m.user_id}`, user_id: m.user_id, crew_member_id: null, name: m.full_name, hint: m.job_title || m.role, ...payOf(r?.pay_type, r?.rate) };
+      }),
+      ...((cmemQ.data ?? []) as { id: string; crew_id: string; name: string | null }[]).filter((m) => m.name).map((m) => {
+        const r = cpay.get(m.id);
+        return { key: `c:${m.id}`, user_id: null, crew_member_id: m.id, name: String(m.name), hint: crewName.get(m.crew_id) ?? "", ...payOf(r?.pay_type, r?.pay_rate) };
+      }),
+    ].sort((a, b) => a.name.localeCompare(b.name));
+    return {
+      crew: (screw.data as Record<string, unknown>[]).map(normalizeStageCrew),
+      hours: shours.error ? [] : ((shours.data ?? []) as Record<string, unknown>[]).map(normalizeHours),
+      options,
+    };
+  })() : null;
   // Si el SQL de C.11b no se ha corrido, la sección de material no sale
   const matData = canCost && !smats.error && smats.data != null ? {
     mats: (smats.data as Record<string, unknown>[]).map(normalizeStageMat),
@@ -81,7 +113,7 @@ export default async function ProjectPage({ params }: { params: { id: string } }
       addresses={(addrs.data ?? []) as AddressOpt[]} canCost={canCost} canDelete={canCost}
       estCost={canCost ? estCost : null} costData={costData}
       invoices={(invs.error ? [] : invs.data ?? []) as ProjInvoice[]} actor={user.fullName || user.email}
-      quote={(quote.data as { id: string; number: string } | null) ?? null} site={site} visits={visits} matData={matData}
+      quote={(quote.data as { id: string; number: string } | null) ?? null} site={site} visits={visits} matData={matData} crewData={crewData}
       changeOrders={(cos.error ? [] : (cos.data ?? []) as { id: string; number: string; status: string; total: number; change_order: unknown; created_at: string }[])
         .map((x) => ({ id: x.id, number: x.number, status: x.status, total: Number(x.total) || 0, title: normalizeCo(x.change_order)?.title ?? "", created_at: x.created_at }))} />
   );

@@ -12971,7 +12971,8 @@
     "percent": "Porcentaje",
     "payWhen": "Cuándo se cobra",
     "payMustBe100": "debe sumar 100%",
-    "editedTag": "Editado"
+    "editedTag": "Editado",
+    "laborCost": "Mano de obra"
   },
   "cquote": {
     "type": "Tipo de cotización",
@@ -13605,7 +13606,12 @@
     "vendorJobs": "{n, plural, one {# obra} other {# obras}}",
     "vendorNoJobs": "Sin obras todavía",
     "onJobsTitle": "En tus obras",
-    "onJobsEmpty": "Todavía no hay subcontratistas trabajando en tus obras"
+    "onJobsEmpty": "Todavía no hay subcontratistas trabajando en tus obras",
+    "labor": "Mano de obra",
+    "laborShort": "Mano obra",
+    "laborPerJob": "por trabajo",
+    "laborHours": "{h} × {rate}/h",
+    "seeHours": "Ver sus horas en Reportes"
   },
   "csite": {
     "diaryTitle": "Diario de obra",
@@ -14156,5 +14162,40 @@
       "new": "Va a Gastos de la compañía y suma en Costo vs. presupuesto"
     },
     "initialDetail": "Material inicial detallado (todo el proyecto): {a} de {b} · falta detallar {c}"
+  },
+  "screw": {
+    "title": "Gente de esta etapa",
+    "sub": "Con app, sus horas salen solas del reloj. Sin app, escribe las horas. Suma como Mano de obra.",
+    "labor": "mano de obra",
+    "person": "Persona",
+    "pay": "Pago",
+    "rate": "Tarifa",
+    "hours": "Horas",
+    "cost": "Costo",
+    "hourly": "Por hora",
+    "perJob": "Por trabajo",
+    "rateHour": "Tarifa por hora",
+    "amountStage": "Monto por la etapa",
+    "withApp": "Con app",
+    "noApp": "Sin app",
+    "fixed": "Monto fijo",
+    "clock": "Reloj {h}",
+    "extraHours": "Horas extra a mano",
+    "hoursHand": "Horas trabajadas",
+    "seeHours": "Ver sus horas en Reportes",
+    "add": "Agregar persona a la etapa",
+    "addNoApp": "Persona sin app (escribir nombre)",
+    "newPerson": "Persona nueva",
+    "empty": "Nadie anotado en esta etapa.",
+    "delete": "Quitar",
+    "delQ": "¿Quitar a {name} de esta etapa?",
+    "err": "No se pudo guardar",
+    "already": "Esa persona ya está en esta etapa",
+    "hint": {
+      "perJob": "Se le paga un monto fijo por esta etapa",
+      "clock": "{h} trabajadas en los trabajos de esta etapa",
+      "noClock": "Todavía sin horas del reloj en los trabajos de esta etapa",
+      "hand": "Sin app: escribe las horas que trabajó"
+    }
   }
 }

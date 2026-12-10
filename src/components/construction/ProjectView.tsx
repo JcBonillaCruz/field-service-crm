@@ -24,6 +24,8 @@ import type { CoDocRow } from "@/components/construction/ChangeOrderForm";
 import { OutlineTag } from "@/components/AppIcons";
 import ProjectCosts from "@/components/construction/ProjectCosts";
 import StageMaterials, { type InvItem } from "@/components/construction/StageMaterials";
+import StageCrewBox from "@/components/construction/StageCrew";
+import { hoursMap, laborTotal, type CrewOption, type StageCrew, type StageHours } from "@/lib/stage-crew";
 import type { StageMat } from "@/lib/stage-materials";
 import { effectiveCost, type CostExp, type Sub, type Vendor } from "@/lib/construction-costs";
 import SearchSelect from "@/components/ui/SearchSelect";
@@ -93,13 +95,14 @@ export type ProjInvoice = { id: string; number: string; status: string; total: n
 type InfoDraft = { name: string; address_id: string; start_date: string; due_date: string; contract_amount: number; est_cost: number; reference: string; notes: string; shift: boolean };
 
 export type SiteData = { me: string; photos: SitePhoto[]; punch: PunchItem[]; logs: SiteLog[]; logCount: number };
-export default function ProjectView({ project, addresses, canCost, canDelete, estCost, invoices = [], actor = "", quote = null, changeOrders = [], costData = null, site = null, visits = null, matData = null }: {
+export default function ProjectView({ project, addresses, canCost, canDelete, estCost, invoices = [], actor = "", quote = null, changeOrders = [], costData = null, site = null, visits = null, matData = null, crewData = null }: {
   project: Project; addresses: AddressOpt[]; canCost: boolean; canDelete: boolean; estCost: number | null; invoices?: ProjInvoice[]; actor?: string; changeOrders?: CoDocRow[];
   costData?: { budgets: Record<string, number>; subs: Sub[]; expenses: CostExp[]; spent: number; projected: number; vendors: Vendor[] } | null; // Paso C.7 (solo dueño/manager)
   quote?: { id: string; number: string } | null; // Paso C.4: cotización por etapas de donde salió el proyecto
   site?: SiteData | null; // Paso C.8 (null si falta el SQL de C.8)
   visits?: LinkedJob[] | null; // Paso C.10 (null si falta el SQL de C.10)
   matData?: { mats: StageMat[]; items: InvItem[]; warehouses: { id: string; name: string }[] } | null; // Paso C.11b (solo dueño/manager)
+  crewData?: { crew: StageCrew[]; hours: StageHours[]; options: CrewOption[] } | null; // Paso C.11c (solo dueño/manager)
 }) {
   const t = useTranslations("cproj");
   const tc = useTranslations("construction");
@@ -121,6 +124,10 @@ export default function ProjectView({ project, addresses, canCost, canDelete, es
   const [stageDraft, setStageDraft] = useState<StageDraft | null>(null);
   // Paso C.11b: material por etapa
   const [mats, setMats] = useState<StageMat[]>(matData?.mats ?? []);
+  // Paso C.11c: gente por etapa y horas del reloj → mano de obra
+  const [crew, setCrew] = useState<StageCrew[]>(crewData?.crew ?? []);
+  const hrs = useMemo(() => hoursMap(crewData?.hours ?? []), [crewData]);
+  const labor = useMemo(() => laborTotal(crew, hrs), [crew, hrs]);
   const [payOpen, setPayOpen] = useState<string | null>(null);
   const [info, setInfo] = useState<InfoDraft | null>(null);
   // Paso C.8: fotos, punch list y diario
@@ -149,7 +156,8 @@ export default function ProjectView({ project, addresses, canCost, canDelete, es
   const address = addresses.find((a) => a.id === p.address_id) ?? null;
   // Paso C.7: lo gastado de verdad (Gastos ligados a la obra + lo que falta pagar a subs). Si ya se pasó del estimado, la ganancia usa lo proyectado.
   const [real, setReal] = useState({ spent: costData?.spent ?? 0, projected: costData?.projected ?? 0 });
-  const profit = p.contract_amount + p.change_orders_total - effectiveCost(cost, real.projected);
+  // C.11c: la mano de obra se cuenta aparte del material y también baja la ganancia
+  const profit = p.contract_amount + p.change_orders_total - effectiveCost(cost, real.projected) - (crewData ? labor : 0);
   const tco = useTranslations("co");
   // C.5: lo cobrado de las órdenes que se facturaron aparte
   const coSepPaid = invoices.filter((x) => !x.construction_payment_id).reduce((a, x) => a + Number(x.amount_paid || 0), 0);
@@ -413,6 +421,7 @@ export default function ProjectView({ project, addresses, canCost, canDelete, es
                 <span className="flex justify-between"><span>{t("estCost")}</span><b className="text-[#be123c]">{money(cost)}</b></span>
                 {costData && <span className="flex justify-between"><span>{t("spentSoFar")}</span><b className="text-[#be123c]">{money(real.spent)}</b></span>}
                 {costData && real.projected > real.spent && <span className="flex justify-between"><span>{t("projectedCost")}</span><b className="text-[#be123c]">{money(real.projected)}</b></span>}
+                {crewData && labor > 0 && <span className="flex justify-between"><span>{t("laborCost")}</span><b className="text-[#be123c]">{money(labor)}</b></span>}
                 {costData && real.projected > cost && cost > 0 && <span className="text-[11.5px] font-semibold text-[#be123c]">{t("overEstimate", { amount: money(real.projected - cost) })}</span>}
                 {cost === 0 && real.projected === 0 && <span className="text-[11.5px] text-[#94a3b8]">{t("addCostHint")}</span>}
               </div>
@@ -586,6 +595,10 @@ export default function ProjectView({ project, addresses, canCost, canDelete, es
               {canCost && matData && (
                 <StageMaterials project={p} stageId={d.id} stageName={old.name} mats={mats} setMats={setMats} items={matData.items} warehouses={matData.warehouses}
                   estCost={cost} actor={actor} onToast={setToast} />
+              )}
+              {/* Paso C.11c: gente de esta etapa → mano de obra (solo dueño/manager) */}
+              {canCost && crewData && (
+                <StageCrewBox project={p} stageId={d.id} crew={crew} setCrew={setCrew} hours={hrs} options={crewData.options} actor={actor} onToast={setToast} />
               )}
               {/* Paso C.10: visitas agendadas de esta etapa */}
               {visits && (
@@ -793,7 +806,7 @@ export default function ProjectView({ project, addresses, canCost, canDelete, es
 
       {/* Paso C.7: costo vs presupuesto por etapa + subcontratistas (solo dueño/manager) */}
       {canCost && costData && (
-        <ProjectCosts project={p} estCost={cost} budgets={costData.budgets} subs={costData.subs} expenses={costData.expenses} vendors={costData.vendors} actor={actor} onTotals={setReal} materials={mats} />
+        <ProjectCosts project={p} estCost={cost} budgets={costData.budgets} subs={costData.subs} expenses={costData.expenses} vendors={costData.vendors} actor={actor} onTotals={setReal} materials={mats} crew={crewData ? crew : null} hours={hrs} />
       )}
 
       {p.notes && (

@@ -12976,7 +12976,8 @@
     "percent": "Percent",
     "payWhen": "When it’s billed",
     "payMustBe100": "must add up to 100%",
-    "editedTag": "Edited"
+    "editedTag": "Edited",
+    "laborCost": "Labor"
   },
   "cquote": {
     "type": "Quote type",
@@ -13610,7 +13611,12 @@
     "vendorJobs": "{n, plural, one {# job} other {# jobs}}",
     "vendorNoJobs": "No jobs yet",
     "onJobsTitle": "On your jobs",
-    "onJobsEmpty": "No subcontractors working on your jobs yet"
+    "onJobsEmpty": "No subcontractors working on your jobs yet",
+    "labor": "Labor",
+    "laborShort": "Labor",
+    "laborPerJob": "per job",
+    "laborHours": "{h} × {rate}/h",
+    "seeHours": "See their hours in Reports"
   },
   "csite": {
     "diaryTitle": "Site diary",
@@ -14161,5 +14167,40 @@
       "new": "Goes to company Expenses and adds up in Cost vs. budget"
     },
     "initialDetail": "Initial material itemized (whole project): {a} of {b} · {c} left to itemize"
+  },
+  "screw": {
+    "title": "People on this stage",
+    "sub": "With the app, their hours come from the clock. Without the app, type the hours. Adds up as Labor.",
+    "labor": "labor",
+    "person": "Person",
+    "pay": "Pay",
+    "rate": "Rate",
+    "hours": "Hours",
+    "cost": "Cost",
+    "hourly": "Hourly",
+    "perJob": "Per job",
+    "rateHour": "Hourly rate",
+    "amountStage": "Amount for the stage",
+    "withApp": "With app",
+    "noApp": "No app",
+    "fixed": "Fixed amount",
+    "clock": "Clock {h}",
+    "extraHours": "Extra hours by hand",
+    "hoursHand": "Hours worked",
+    "seeHours": "See their hours in Reports",
+    "add": "Add a person to the stage",
+    "addNoApp": "Person without the app (type a name)",
+    "newPerson": "New person",
+    "empty": "No one on this stage yet.",
+    "delete": "Remove",
+    "delQ": "Remove {name} from this stage?",
+    "err": "Couldn't save",
+    "already": "That person is already on this stage",
+    "hint": {
+      "perJob": "Paid a fixed amount for this stage",
+      "clock": "{h} worked on this stage's jobs",
+      "noClock": "No clock hours yet on this stage's jobs",
+      "hand": "No app: type the hours they worked"
+    }
   }
 }
