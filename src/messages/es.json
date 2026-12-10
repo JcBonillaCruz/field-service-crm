@@ -14434,6 +14434,17 @@
     "scanWarnBody": "Los teléfonos no pueden leer este código con el diseño actual (casi siempre es un color claro en los ojos, como el amarillo, o una forma de ojo muy decorada). Arréglalo antes de imprimir.",
     "scanFix": "Arreglar el diseño",
     "scanAnyway": "Descargar de todos modos",
-    "lowContrast": "Muy claro para la cámara: los teléfonos no van a leer el código. Usa un color oscuro aquí (los colores claros como el amarillo van en el logo o en el marco, no en el código)."
+    "lowContrast": "Muy claro para la cámara: los teléfonos no van a leer el código. Usa un color oscuro aquí (los colores claros como el amarillo van en el logo o en el marco, no en el código).",
+    "modeDirect": "Directo (recomendado)",
+    "modeDirectHint": "Tu información va dentro del código: al escanear abre tu página, llama a tu número o abre el mensaje al instante. No aparece nada de BrightPro.",
+    "modeEditable": "Editable + historial de escaneos",
+    "modeEditableHint": "El código lleva un enlace corto de BrightPro que manda a tu información. Se puede cambiar después de imprimir y cuenta los escaneos, pero el teléfono muestra primero el enlace de BrightPro.",
+    "opensLabel": "Al escanear abre",
+    "opensCall": "Llamar al {x}",
+    "opensSms": "Mensaje de texto al {x}",
+    "opensWa": "WhatsApp al {x}",
+    "opensEmail": "Correo a {x}",
+    "opensCard": "Guardar contacto: {x}",
+    "opensWifi": "Conectarse al Wi‑Fi: {x}"
   }
 }

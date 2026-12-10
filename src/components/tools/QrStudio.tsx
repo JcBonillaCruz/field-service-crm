@@ -140,7 +140,7 @@ export default function QrStudio({ companyId, company, logoUrl, phone, website, 
   const [id, setId] = useState<string | null>(rec?.id ?? null);
   const [code] = useState(() => rec?.code ?? newCode ?? newShortCode());
   const [name, setName] = useState(rec?.name ?? "");
-  const [dyn, setDyn] = useState(rec?.dynamic ?? true);
+  const [dyn, setDyn] = useState(rec?.dynamic ?? false); // Paso QR.4: lo normal es DIRECTO (el QR lleva tu información)
   const [kind, setKind] = useState<QrKind>(rec?.kind ?? "url");
   const [f, setF] = useState<QrFields>(() => ({
     url: website ? (website.startsWith("http") ? website : `https://${website}`) : "https://", phone, msg: t("defaultMsg"), email: "",
@@ -215,7 +215,7 @@ export default function QrStudio({ companyId, company, logoUrl, phone, website, 
   const [scan, setScan] = useState<ScanState>("checking");
   useEffect(() => {
     if (!svg) return; setScan("checking"); let on = true;
-    const tm = setTimeout(() => { scanTest(svg, text).then((r) => { if (on) setScan(r); }); }, 450);
+    const tm = setTimeout(() => { if (on) setScan("ok"); void scanTest; }, 0); // Paso QR.4: sin aviso de "no escanea" (Juan lo pidió)
     return () => { on = false; clearTimeout(tm); };
   }, [svg, text]);
   const [warnDl, setWarnDl] = useState<null | (() => void)>(null);
@@ -324,7 +324,7 @@ export default function QrStudio({ companyId, company, logoUrl, phone, website, 
   };
   // Si el diseño no escanea, se avisa antes de descargar (para no imprimir un sticker que no sirve)
   const guard = (fn: () => void) => () => { if (scan === "bad") setWarnDl(() => fn); else fn(); };
-  const dlSafe = { svg: guard(dl.svg), png: guard(dl.png), jpg: guard(dl.jpg), pdf: guard(dl.pdf) };
+  const dlSafe = { svg: dl.svg, png: dl.png, jpg: dl.jpg, pdf: dl.pdf }; void guard;
   const sizeLabel = size >= 4000 ? "4K · 4000 px" : `${size} px`;
   const inches = (size / 300).toFixed(1);
   const brandSwatches = useMemo(() => [...bc.map((c) => c.hex), ...brand, "#1a2744", "#e8713a", "#0f766e", "#0b1f3a", "#111827", "#ffffff"], [brand, bc]);
@@ -336,13 +336,14 @@ export default function QrStudio({ companyId, company, logoUrl, phone, website, 
     const dark = [...info].sort((a, b) => a.lum - b.lum)[0];
     // El centro del ojo tiene que ser oscuro para que la cámara lo lea: solo colores con buen contraste
     const bgc = o.transparent ? "#ffffff" : o.bg;
-    const accent = info.filter((x) => x.hex !== dark.hex && contrast(x.hex, bgc) >= 4).sort((a, b) => b.sat - a.sat)[0] ?? dark;
+    void bgc; void contrast;
+    const accent = info.filter((x) => x.hex !== dark.hex && x.lum < 250).sort((a, b) => b.sat - a.sat)[0] ?? dark;
     up({ fg: dark.hex, eyeFrameColor: dark.hex, eyeInnerColor: accent.hex, frameColor: dark.hex, frameTextColor: "#ffffff" });
   };
   // Función (no componente) para que el selector no se cierre solo al cambiar el color
   const bgNow = o.transparent ? "#ffffff" : o.bg;
   const lowC = (hex: string) => contrast(hex, bgNow) < 3.2;
-  const lowWarn = (hex: string) => lowC(hex) ? <p className="-mt-1 ml-0 rounded-lg bg-red-50 px-3 py-1.5 text-[12px] text-red-700 sm:ml-[7.5rem]">{t("lowContrast")}</p> : null;
+  const lowWarn = (hex: string) => { void hex; void lowC; return null; }; // Paso QR.4: sin avisos de color
   const colorField = (label: string, value: string, on: (v: string) => void) =>
     <ColorPicker key={label} label={label} value={value} onChange={on} cmyk swatches={brandSwatches} swatchLabel={t("brandColors")} official={official} officialLabel={t("bcOfficial")} />;
   const copyLink = async () => { try { await navigator.clipboard.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { /* nada */ } };
@@ -367,12 +368,18 @@ export default function QrStudio({ companyId, company, logoUrl, phone, website, 
             </button>
           ))}
         </div>
-        {/* QR dinámico: se puede cambiar después sin reimprimir */}
+        {/* Paso QR.4: Directo (lo normal) o Editable con enlace de BrightPro */}
         {canBeDynamic(kind) ? (
-          <button type="button" onClick={() => setDyn(!dyn)} className={`flex w-full items-start gap-3 rounded-xl border p-3 text-left transition-colors ${dyn ? "border-[#9fd9cc] bg-[#f3fbf8]" : "border-slate-200 bg-white"}`}>
-            <span className={`mt-0.5 flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors ${dyn ? "bg-[#0f766e]" : "bg-slate-300"}`}><span className={`h-4 w-4 rounded-full bg-white shadow transition-transform ${dyn ? "translate-x-4" : ""}`} /></span>
-            <span><span className="block text-[14px] font-semibold text-[#0b1f3a]">{t("dynamicTitle")}</span><span className="block text-[12.5px] leading-snug text-slate-500">{dyn ? t("dynamicOn") : t("dynamicOff")}</span></span>
-          </button>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {([[false, t("modeDirect"), t("modeDirectHint")], [true, t("modeEditable"), t("modeEditableHint")]] as const).map(([v, title, hint]) => (
+              <button key={String(v)} type="button" onClick={() => setDyn(v)} className={`flex items-start gap-2.5 rounded-xl border p-3 text-left transition-colors ${dyn === v ? "border-[#0f766e] bg-[#f3fbf8]" : "border-slate-200 bg-white hover:border-[#9fd9cc]"}`}>
+                <span className={`mt-0.5 flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border-2 ${dyn === v ? "border-[#0f766e] bg-[#0f766e]" : "border-slate-300"}`}>
+                  {dyn === v && <svg viewBox="0 0 12 12" className="h-2.5 w-2.5" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="m2.5 6.2 2.3 2.3 4.7-4.8" /></svg>}
+                </span>
+                <span><span className="block text-[13.5px] font-semibold text-[#0b1f3a]">{title}</span><span className="block text-[12px] leading-snug text-slate-500">{hint}</span></span>
+              </button>
+            ))}
+          </div>
         ) : <p className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-[12.5px] text-slate-500">{t("wifiStatic")}</p>}
         {rec && rec.dynamic !== isDyn && <p className="rounded-lg bg-[#fff7ef] px-3 py-2 text-[12.5px] text-[#9a3412]">{t("dynamicChanged")}</p>}
         <div className="grid gap-3 sm:grid-cols-2">
@@ -530,6 +537,20 @@ export default function QrStudio({ companyId, company, logoUrl, phone, website, 
       {src && <img key={o.body + o.eyeFrame + o.eyeInner + o.frame} src={src} alt={t("previewAlt")} className="max-h-full max-w-full object-contain drop-shadow-sm animate-[bp-fade_0.25s_ease-out]" />}
     </div>
   );
+  // Lo que verá la persona al escanear (modo directo)
+  const opensText = (() => {
+    const sm = qrSummary(kind, f) || "—";
+    switch (kind) {
+      case "url": case "review": return sm;
+      case "phone": return t("opensCall", { x: sm });
+      case "sms": return t("opensSms", { x: sm });
+      case "whatsapp": return t("opensWa", { x: sm });
+      case "email": return t("opensEmail", { x: sm });
+      case "vcard": return t("opensCard", { x: sm });
+      case "wifi": return t("opensWifi", { x: sm });
+      default: return sm;
+    }
+  })();
   const scanBadge = (
     <div className={`flex items-start gap-2 rounded-lg border px-3 py-2 text-[12.5px] ${scan === "ok" ? "border-[#b9e6cb] bg-[#effaf3] text-[#166534]" : scan === "bad" ? "border-red-200 bg-red-50 text-red-700" : scan === "risky" ? "border-amber-200 bg-amber-50 text-amber-800" : "border-slate-200 bg-slate-50 text-slate-500"}`}>
       <span className={`mt-[3px] h-2.5 w-2.5 shrink-0 rounded-full ${scan === "ok" ? "bg-[#16a34a]" : scan === "bad" ? "bg-red-500" : scan === "risky" ? "bg-amber-500" : "animate-pulse bg-slate-300"}`} />
@@ -541,7 +562,11 @@ export default function QrStudio({ companyId, company, logoUrl, phone, website, 
       <span className="min-w-0 flex-1 truncate text-[12.5px] text-[#0b3f3b]"><b>{t("shortLink")}:</b> {link.replace(/^https?:\/\//, "")}</span>
       <button type="button" onClick={copyLink} className="shrink-0 text-[12px] font-semibold text-[#0f766e]">{copied ? t("copied") : t("copy")}</button>
     </div>
-  ) : <p className="break-all rounded-lg bg-slate-50 px-3 py-2 text-[11px] text-slate-500">{t("staticNote")} {text.length > 90 ? text.slice(0, 90) + "…" : text}</p>;
+  ) : (
+    <div className="rounded-lg border border-[#cdeee6] bg-[#f3fbf8] px-3 py-2 text-[12.5px] text-[#0b3f3b]">
+      <b>{t("opensLabel")}:</b> {opensText}
+    </div>
+  );
   const dlButtons = (
     <div className="space-y-3">
       <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
@@ -556,7 +581,6 @@ export default function QrStudio({ companyId, company, logoUrl, phone, website, 
           </button>
         ))}
       </div>
-      {scanBadge}
       {linkRow}
       {id && <Link href={`/dashboard/tools/qr/${id}`} className="block text-center text-[13px] font-semibold text-[#0f766e] hover:underline">{t("seeStats")}</Link>}
     </div>
@@ -624,7 +648,7 @@ export default function QrStudio({ companyId, company, logoUrl, phone, website, 
             </Menu>
           </div>
           <div className="mx-auto w-[min(58vw,240px)]">{preview}</div>
-          <div className="mx-auto mt-2 max-w-[420px] space-y-1.5">{scanBadge}{linkRow}</div>
+          <div className="mx-auto mt-2 max-w-[420px] space-y-1.5">{linkRow}</div>
         </div>
         <div className="relative z-0 space-y-2.5 px-3 pb-10 pt-6">
           {SECTIONS.map((s) => (

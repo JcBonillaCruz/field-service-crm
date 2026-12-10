@@ -14439,6 +14439,17 @@
     "scanWarnBody": "Phones can't read this code with the current design (usually a light color in the eyes, like yellow, or a very decorative eye shape). Fix it before printing.",
     "scanFix": "Fix the design",
     "scanAnyway": "Download anyway",
-    "lowContrast": "Too light for cameras: phones won't read the code. Use a dark color here (light colors like yellow work in the logo or the frame, not in the code)."
+    "lowContrast": "Too light for cameras: phones won't read the code. Use a dark color here (light colors like yellow work in the logo or the frame, not in the code).",
+    "modeDirect": "Direct (recommended)",
+    "modeDirectHint": "Your information goes inside the code: scanning opens your website, calls your number or opens the message right away. Nothing from BrightPro appears.",
+    "modeEditable": "Editable + scan history",
+    "modeEditableHint": "The code carries a BrightPro short link that sends people to your information. You can change it after printing and count scans, but the phone shows the BrightPro link first.",
+    "opensLabel": "When scanned it opens",
+    "opensCall": "Call {x}",
+    "opensSms": "Text message to {x}",
+    "opensWa": "WhatsApp to {x}",
+    "opensEmail": "Email to {x}",
+    "opensCard": "Save contact: {x}",
+    "opensWifi": "Join Wi‑Fi: {x}"
   }
 }
