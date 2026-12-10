@@ -64,7 +64,10 @@ export default function MyJobs({ companyId, userId, firstName = "", supplies = n
         p_to: new Date(Math.max(addDays(t0, 45).getTime(), addDays(month, 45).getTime())).toISOString() }),
       // Registros de tiempo de hoy y los que siguen abiertos: de aquí salen las horas del día y el "working 48 min"
       sb.from("tech_time_entries").select("id, kind, started_at, ended_at, is_paid").eq("company_id", companyId).eq("user_id", userId)
-        .or(`ended_at.is.null,started_at.gte.${t0.toISOString()}`).order("started_at", { ascending: true }),
+        .or(`ended_at.is.null,started_at.gte.${t0.toISOString()}`).order("started_at", { ascending: true })
+        // Si todavía no corre el SQL de la C.11d (sin columna is_paid), el reloj se sigue viendo igual
+        .then((r) => r.error ? sb.from("tech_time_entries").select("id, kind, started_at, ended_at").eq("company_id", companyId).eq("user_id", userId)
+          .or(`ended_at.is.null,started_at.gte.${t0.toISOString()}`).order("started_at", { ascending: true }) : r),
     ]);
     if (v.error) setError(jobErr(v.error)); else { setError(""); setVisits((v.data ?? []) as MyVisit[]); }
     setTimes((s.data ?? []) as TimeRow[]);
