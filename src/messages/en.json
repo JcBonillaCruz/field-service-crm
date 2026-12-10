@@ -12790,7 +12790,8 @@
     "addStarters": "Add starter templates",
     "startersNone": "You already have all the starter templates",
     "backTo": "Back to where you were",
-    "saveBack": "Save and go back"
+    "saveBack": "Save and go back",
+    "daysN": "{n, plural, one {# day} other {# days}}"
   },
   "cproj": {
     "title": "Projects",
@@ -12853,7 +12854,8 @@
       "contract": "Enter the contract amount",
       "save": "Couldn't save. Try again.",
       "name": "Give the project a name",
-      "dueBefore": "The delivery date can’t be before the start date"
+      "dueBefore": "The delivery date can’t be before the start date",
+      "paySum": "Payments add up to {n}%: they must add up to 100%"
     },
     "onTime": "On time",
     "lateDays": "{n, plural, one {# day behind} other {# days behind}}",
@@ -12964,7 +12966,16 @@
     "dueOn": "Delivery {d}:",
     "duePassed": "{n, plural, one {# day} other {# days}} past due",
     "dueLeft": "{n, plural, =0 {it is today} one {# day left} other {# days left}}",
-    "planOver": "the plan ends {n, plural, one {# day} other {# days}} after delivery"
+    "planOver": "the plan ends {n, plural, one {# day} other {# days}} after delivery",
+    "estCostShort": "Material cost",
+    "editedHere": "changed here",
+    "resetDates": "Back to template dates",
+    "doneEditing": "Done",
+    "editStages": "Edit stages",
+    "addPay": "Payment",
+    "percent": "Percent",
+    "payWhen": "When it’s billed",
+    "payMustBe100": "must add up to 100%"
   },
   "cquote": {
     "type": "Quote type",

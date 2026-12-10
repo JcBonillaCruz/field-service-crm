@@ -12785,7 +12785,8 @@
     "addStarters": "Agregar plantillas de inicio",
     "startersNone": "Ya tienes todas las plantillas de inicio",
     "backTo": "Volver a donde estabas",
-    "saveBack": "Guardar y volver"
+    "saveBack": "Guardar y volver",
+    "daysN": "{n, plural, one {# día} other {# días}}"
   },
   "cproj": {
     "title": "Proyectos",
@@ -12848,7 +12849,8 @@
       "contract": "Escribe el monto del contrato",
       "save": "No se pudo guardar. Intenta otra vez.",
       "name": "Ponle nombre al proyecto",
-      "dueBefore": "La fecha de entrega no puede ser antes del inicio"
+      "dueBefore": "La fecha de entrega no puede ser antes del inicio",
+      "paySum": "Los pagos suman {n}%: deben sumar 100%"
     },
     "onTime": "A tiempo",
     "lateDays": "{n, plural, one {# día atrasado} other {# días atrasado}}",
@@ -12959,7 +12961,16 @@
     "dueOn": "Entrega {d}:",
     "duePassed": "se pasó por {n, plural, one {# día} other {# días}}",
     "dueLeft": "{n, plural, =0 {es hoy} one {falta # día} other {faltan # días}}",
-    "planOver": "el plan termina {n, plural, one {# día} other {# días}} después de la entrega"
+    "planOver": "el plan termina {n, plural, one {# día} other {# días}} después de la entrega",
+    "estCostShort": "Costo de material",
+    "editedHere": "cambiadas aquí",
+    "resetDates": "Volver a las de la plantilla",
+    "doneEditing": "Listo",
+    "editStages": "Editar etapas",
+    "addPay": "Pago",
+    "percent": "Porcentaje",
+    "payWhen": "Cuándo se cobra",
+    "payMustBe100": "debe sumar 100%"
   },
   "cquote": {
     "type": "Tipo de cotización",
