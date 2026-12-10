@@ -20,7 +20,7 @@ export default async function ConstructionDashboardPage() {
   const canCost = ["owner", "manager"].includes(current.role);
 
   const cab = isCabinetShop(current.industry);
-  const [{ data: pr, error }, invs, cos, seen, costs, tpl, subsQ, expQ, punchQ, photoQ, diaryQ, checkQ, shopQ] = await Promise.all([
+  const [{ data: pr, error }, invs, cos, seen, costs, tpl, subsQ, expQ, punchQ, photoQ, diaryQ, checkQ, shopQ, payQ] = await Promise.all([
     supabase.from("construction_projects").select(PROJECT_COLS).eq("company_id", current.id).in("status", ["active", "paused"]).order("created_at", { ascending: false }).limit(500),
     supabase.from("sales_docs").select("id, number, status, total, amount_paid, written_off, doc_date, due_date, construction_project_id, construction_payment_id")
       .eq("company_id", current.id).eq("kind", "invoice").not("construction_project_id", "is", null).neq("status", "void").limit(5000),
@@ -41,6 +41,9 @@ export default async function ConstructionDashboardPage() {
     supabase.from("jobs").select("id, number, construction_project_id, construction_stage_id").eq("company_id", current.id).eq("status", "completed")
       .not("construction_project_id", "is", null).is("stage_check_at", null).is("cancelled_at", null).limit(500),
     cab ? supabase.from("cabinet_orders").select("id, number, code, title, promised_date, station, fulfillment, customer_id").eq("company_id", current.id).neq("station", "done").limit(2000) : Promise.resolve({ data: null, error: null }),
+    // Velocidad (10 dic): los cobros de las facturas de obra en esta MISMA tanda (antes: después, en grupos de 300 uno tras otro)
+    supabase.from("sales_payments").select("amount, paid_on, invoice_id, inv:sales_docs!sales_payments_invoice_id_fkey!inner(construction_project_id, status)")
+      .eq("company_id", current.id).eq("kind", "payment").not("inv.construction_project_id", "is", null).neq("inv.status", "void").limit(20000),
   ]);
   const photoN = new Map<string, number>();
   if (!photoQ.error) ((photoQ.data ?? []) as { punch_id: string }[]).forEach((x) => photoN.set(x.punch_id, (photoN.get(x.punch_id) ?? 0) + 1));
@@ -68,11 +71,13 @@ export default async function ConstructionDashboardPage() {
     (cs ?? []).forEach((c) => names.set(c.id as string, c.display_name as string));
   }
   const invoices = (invs.error ? [] : invs.data ?? []) as DashInvoice[];
-  const ids = invoices.filter((x) => x.status !== "draft").map((x) => x.id);
-  let payments: DashPayment[] = [];
-  for (let i = 0; i < ids.length; i += 300) {
-    const { data } = await supabase.from("sales_payments").select("amount, paid_on, invoice_id").eq("company_id", current.id).eq("kind", "payment").in("invoice_id", ids.slice(i, i + 300));
-    payments = payments.concat((data ?? []) as DashPayment[]);
+  const invIds = new Set(invoices.filter((x) => x.status !== "draft").map((x) => x.id));
+  let payments: DashPayment[] = payQ.error ? [] : ((payQ.data ?? []) as unknown as DashPayment[]).filter((x) => invIds.has(x.invoice_id)).map((x) => ({ amount: x.amount, paid_on: x.paid_on, invoice_id: x.invoice_id }));
+  // Si la consulta unida falla (versión vieja de la base), se cae al camino de antes, en paralelo
+  if (payQ.error && invIds.size) {
+    const ids = Array.from(invIds); const parts: Promise<{ data: unknown }>[] = [];
+    for (let i = 0; i < ids.length; i += 300) parts.push(supabase.from("sales_payments").select("amount, paid_on, invoice_id").eq("company_id", current.id).eq("kind", "payment").in("invoice_id", ids.slice(i, i + 300)) as unknown as Promise<{ data: unknown }>);
+    payments = (await Promise.all(parts)).flatMap((r) => (r.data ?? []) as DashPayment[]);
   }
   const changeOrders: DashCo[] = (cos.error ? [] : cos.data ?? []).map((x) => ({
     id: x.id as string, number: x.number as string, status: x.status as string, total: Number(x.total) || 0,

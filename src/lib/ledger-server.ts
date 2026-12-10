@@ -21,11 +21,16 @@ export async function loadLedger(kind: LedgerKind, sp?: { range?: string; from?:
   const s = SRC[kind];
   const range = resolveRange(sp?.range, todayIn(headers().get("x-vercel-ip-timezone")), sp?.from, sp?.to);
   // Paso 5.10d: antes de listar, crea los gastos que se repiten y ya tocan (renta, seguro…). Sin el SQL nuevo no pasa nada.
-  if (kind === "expense") await supabase.rpc("recurring_expenses_run", { p_company: current.id, p_today: todayIn(headers().get("x-vercel-ip-timezone")) }).then(() => null, () => null);
   // Paso 5.12: las cuotas de las compras a pagos que ya tocan entran solas, y Expenses muestra las que vienen
+  // Velocidad (10 dic): los clientes y (en Entradas) los cobros de facturas salen al mismo tiempo; solo la lista de gastos espera a que se creen los automáticos
   const todayIso = todayIn(headers().get("x-vercel-ip-timezone"));
-  let financing: FinBrief[] = [];
-  if (kind === "expense") { financing = await loadFinancingBrief(supabase, current.id, todayIso).catch(() => []); }
+  const ready = kind === "expense"
+    ? supabase.rpc("recurring_expenses_run", { p_company: current.id, p_today: todayIso }).then(() => null, () => null)
+        .then(() => loadFinancingBrief(supabase, current.id, todayIso).catch(() => [] as FinBrief[]))
+    : Promise.resolve([] as FinBrief[]);
+  const custP = supabase.from("customers").select("id, display_name, nickname, company_name, email, phone").eq("company_id", current.id).order("display_name").limit(5000);
+  const recP = kind === "income" ? loadReceived(supabase, current.id, range.from, range.to).catch(() => ({ rows: [], ok: false })) : null;
+  const financing: FinBrief[] = await ready;
   const base = `id, company_id, ${s.date}, category, ${s.party}, amount, payment_mode, reference, notes, receipt_path, receipt_name, created_by_name, created_at`;
   // Columnas de "a qué cliente / trabajo pertenece" (SQL nuevo). Si aún no se corrió, todo sigue funcionando como antes.
   const linkCols = kind === "income" ? "customer_id" : "customer_id, doc_id, cost_type";
@@ -56,7 +61,7 @@ export async function loadLedger(kind: LedgerKind, sp?: { range?: string; from?:
   // La diferencia del precio con tarjeta ("Card price") no sale como renglón aparte: va dentro del cobro con tarjeta.
   if (kind === "income") {
     rows = rows.filter((r) => r.category !== "Card price");
-    const rec = await loadReceived(supabase, current.id, range.from, range.to).catch(() => ({ rows: [], ok: false }));
+    const rec = (await recP) ?? { rows: [], ok: false };
     const pays: Entry[] = rec.rows.filter((p) => !customerId || p.customer_id === customerId).map((p) => ({
       id: `pay-${p.id}`, company_id: current.id, date: p.paid_on, category: p.online ? "Invoice payment (card)" : "Invoice payment",
       party: p.customer || null, amount: p.amount, payment_mode: p.online ? null : p.method, reference: p.number,
@@ -66,7 +71,7 @@ export async function loadLedger(kind: LedgerKind, sp?: { range?: string; from?:
     rows = [...rows, ...pays].sort((a, b) => b.date.localeCompare(a.date) || b.created_at.localeCompare(a.created_at));
   }
   // Clientes (la MISMA base de datos de Customers): buscador del formulario y filtro de la lista
-  const { data: cs } = await supabase.from("customers").select("id, display_name, nickname, company_name, email, phone").eq("company_id", current.id).order("display_name").limit(5000);
+  const { data: cs } = await custP;
   const customers = (cs ?? []) as PayerOption[];
   // Filtrado por un cliente: resumen de rentabilidad de ese cliente en el mismo periodo
   const filterCustomer = customerId && linkReady ? customers.find((c) => c.id === customerId) ?? null : null;

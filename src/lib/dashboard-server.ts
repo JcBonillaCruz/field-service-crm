@@ -20,6 +20,8 @@ const monthly = (s: Pick<Subscription, "total" | "bill_every" | "bill_unit">) =>
 
 // Llena el dashboard con lo que de verdad pasa en Quotes / Invoices / Payments / Subscriptions
 export async function loadDashboard(supabase: SupabaseClient, companyId: string): Promise<{ data: DashboardData; mobile: MobileStats }> {
+  // Velocidad (10 dic): las compras a pagos (Financing) salen en la misma tanda que lo demás (antes, en una segunda tanda al final)
+  const finP = supabase.rpc("financing_list", { p_company: companyId }).then((r) => (r.error || !Array.isArray(r.data) ? null : (r.data as { owed: number; monthly_payment: number; next_due: string | null }[])), () => null);
   const [{ data: inv }, { data: pays }, { data: subs }, { data: exps }, { data: qts }, { data: other }] = await Promise.all([
     // Solo las columnas que usan las métricas (antes select=* traía las ~55 columnas, firmas incluidas)
     supabase.from("sales_docs").select("id, number, customer_name, doc_date, due_date, status, total, amount_paid, written_off").eq("company_id", companyId).eq("kind", "invoice").not("status", "in", "(draft,void)").limit(10000),
@@ -101,7 +103,7 @@ export async function loadDashboard(supabase: SupabaseClient, companyId: string)
     declined: q.filter((x) => x.status === "declined").length, open: openQ.length, openValue: openQ.reduce((a, x) => a + Number(x.total), 0),
   };
   // Compras a pagos abiertas (Financing). Sin permiso o sin el SQL: null y la tarjeta no lo muestra.
-  const fin = await supabase.rpc("financing_list", { p_company: companyId }).then((r) => (r.error || !Array.isArray(r.data) ? null : (r.data as { owed: number; monthly_payment: number; next_due: string | null }[])), () => null);
+  const fin = await finP;
   const openFin = (fin ?? []).filter((f) => Number(f.owed) > 0.004);
   const owe = fin ? { total: openFin.reduce((a, f) => a + Number(f.owed), 0), monthly: openFin.reduce((a, f) => a + Math.min(Number(f.owed), Number(f.monthly_payment)), 0), count: openFin.length,
     nextDue: openFin.map((f) => f.next_due).filter(Boolean).sort()[0] ?? null } : null;

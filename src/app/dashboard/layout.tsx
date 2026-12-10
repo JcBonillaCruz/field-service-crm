@@ -13,6 +13,7 @@ import LeadAlert from "@/components/jobs/leads/LeadAlert";
 import RescheduleAlert from "@/components/jobs/RescheduleAlert";
 import PaymentAlert from "@/components/sales/PaymentAlert";
 import LiveSync from "@/components/LiveSync";
+import HoverPrefetch from "@/components/HoverPrefetch";
 import TourHost from "@/components/help/TourHost";
 import { canManageJobs } from "@/lib/jobs";
 import { canManageSales } from "@/lib/sales";
@@ -101,6 +102,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
       {/* Paso 10h: "Entró un nuevo pago" / "El cliente dice que ya pagó" (verde con $, arriba al centro, en todas las pantallas) */}
       {current && canManageSales(current.role) && <PaymentAlert companyId={current.id} />}
       {current && <LiveSync companyId={current.id} />}
+      {/* Velocidad (10 dic): las pantallas se piden al pasar el mouse / al tocar, antes del clic */}
+      {current && <HoverPrefetch />}
       {current && canManageJobs(current.role) && <NewJobHost companyId={current.id} canQuote={canManageSales(current.role)} />}
       {/* Paso 10j: tour guiado en vivo (desde Ayuda; solo una vez y sola para empresas nuevas de dueño o gerente) */}
       {current && <TourHost autoStart={tourAuto} />}
