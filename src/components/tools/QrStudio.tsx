@@ -10,6 +10,7 @@ import { BrandColor, DEFAULT_DESIGN, QR_KINDS, QrDesign, QrFields, QrKind, QrRec
 import { shapeLabel } from "@/lib/qr-labels";
 import { createClient } from "@/lib/supabase/client";
 import AddressLine from "@/components/AddressLine";
+import FloatModal from "@/components/ui/FloatModal";
 import { KIND_TONE, KindArt, QrSec, SecArt } from "@/components/tools/QrArt";
 import QrBrandColors from "@/components/tools/QrBrandColors";
 
@@ -96,6 +97,38 @@ function Checks<T extends string>({ value, opts, on }: { value: T; opts: [T, str
   );
 }
 
+// ---------- Paso QR.3: prueba de escaneo en vivo con un lector real (el mismo motor que usan los teléfonos Android) ----------
+// ---------- Paso QR.3: contraste. La cámara necesita colores OSCUROS sobre fondo claro (ojos y módulos) ----------
+const lum = (hex: string) => { const n = parseInt((hex || "#000000").replace("#", "").padEnd(6, "0").slice(0, 6), 16); const c = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+export const contrast = (a: string, b: string) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+
+type ScanState = "checking" | "ok" | "risky" | "bad" | "unknown";
+let detectorP: Promise<{ detect: (s: CanvasImageSource) => Promise<{ rawValue: string }[]> } | null> | null = null;
+// El motor del lector (wasm) se sirve desde la misma app (/zxing/), no de internet
+const detector = () => (detectorP ??= import("barcode-detector/ponyfill")
+  .then((m) => { try { m.setZXingModuleOverrides({ locateFile: (path: string, prefix: string) => (path.endsWith(".wasm") ? `/zxing/${path}` : prefix + path) }); } catch { /* nada */ } return m; })
+  .then((m) => new (m.BarcodeDetector as unknown as new (o: object) => { detect: (s: CanvasImageSource) => Promise<{ rawValue: string }[]> })({ formats: ["qr_code"] }))
+  .catch(() => null));
+async function scanTest(svg: string, expected: string): Promise<ScanState> {
+  const d = await detector(); if (!d) return "unknown";
+  const img = new Image();
+  const loaded = new Promise<boolean>((r) => { img.onload = () => r(true); img.onerror = () => r(false); });
+  img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+  if (!(await loaded)) return "unknown";
+  // Como una cámara: se prueba a varias distancias (tamaños), algunas un poco borrosas.
+  // Escanea bien = lee en casi todas; al límite = lee en algunas; no escanea = casi ninguna.
+  let ok = 0; const tries = [[520, 0], [420, 0], [340, 0.6], [280, 0], [230, 0.8]] as const;
+  for (const [px, blur] of tries) {
+    const c = document.createElement("canvas"), k = px / Math.max(img.naturalWidth, img.naturalHeight);
+    c.width = Math.round(img.naturalWidth * k) + 40; c.height = Math.round(img.naturalHeight * k) + 40;
+    const x = c.getContext("2d")!; x.fillStyle = "#ffffff"; x.fillRect(0, 0, c.width, c.height);
+    if (blur) x.filter = `blur(${blur}px)`;
+    x.drawImage(img, 20, 20, c.width - 40, c.height - 40);
+    try { const r = await d.detect(c); if (r.some((v) => v.rawValue === expected)) ok++; } catch { return "unknown"; }
+  }
+  return ok >= 4 ? "ok" : ok >= 2 ? "risky" : "bad";
+}
+
 type Props = { companyId: string; company: string; logoUrl: string | null; phone: string; website: string; brand: string[]; brandColors?: BrandColor[]; record?: QrRecord | null; newCode?: string };
 
 export default function QrStudio({ companyId, company, logoUrl, phone, website, brand, brandColors = [], record, newCode }: Props) {
@@ -179,6 +212,13 @@ export default function QrStudio({ companyId, company, logoUrl, phone, website, 
   const opts = useMemo(() => ({ ...o, logoBg: logoStyleOf(o) !== "none", text, logo }) as QrOptions, [o, text, logo]);
   const svg = useMemo(() => { try { return buildQrSvg(opts); } catch { return ""; } }, [opts]);
   const logoReduced = useMemo(() => logoWasReduced(opts), [opts]);
+  const [scan, setScan] = useState<ScanState>("checking");
+  useEffect(() => {
+    if (!svg) return; setScan("checking"); let on = true;
+    const tm = setTimeout(() => { scanTest(svg, text).then((r) => { if (on) setScan(r); }); }, 450);
+    return () => { on = false; clearTimeout(tm); };
+  }, [svg, text]);
+  const [warnDl, setWarnDl] = useState<null | (() => void)>(null);
   const src = svg ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}` : "";
   const thumbs = useMemo(() => {
     const out: Record<string, string> = {};
@@ -282,6 +322,9 @@ export default function QrStudio({ companyId, company, logoUrl, phone, website, 
       const bytes = await pdf.save(); saveFile(new Blob([bytes.buffer as ArrayBuffer], { type: "application/pdf" }), `${slug}-qr.pdf`);
     },
   };
+  // Si el diseño no escanea, se avisa antes de descargar (para no imprimir un sticker que no sirve)
+  const guard = (fn: () => void) => () => { if (scan === "bad") setWarnDl(() => fn); else fn(); };
+  const dlSafe = { svg: guard(dl.svg), png: guard(dl.png), jpg: guard(dl.jpg), pdf: guard(dl.pdf) };
   const sizeLabel = size >= 4000 ? "4K · 4000 px" : `${size} px`;
   const inches = (size / 300).toFixed(1);
   const brandSwatches = useMemo(() => [...bc.map((c) => c.hex), ...brand, "#1a2744", "#e8713a", "#0f766e", "#0b1f3a", "#111827", "#ffffff"], [brand, bc]);
@@ -291,10 +334,15 @@ export default function QrStudio({ companyId, company, logoUrl, phone, website, 
     const info = cs.map((c) => { const n = parseInt(c.hex.slice(1), 16), r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b);
       return { hex: c.hex, lum: 0.2126 * r + 0.7152 * g + 0.0722 * b, sat: mx ? (mx - mn) / mx : 0 }; });
     const dark = [...info].sort((a, b) => a.lum - b.lum)[0];
-    const accent = info.filter((x) => x.hex !== dark.hex && x.lum < 245).sort((a, b) => b.sat * b.lum - a.sat * a.lum)[0] ?? dark;
+    // El centro del ojo tiene que ser oscuro para que la cámara lo lea: solo colores con buen contraste
+    const bgc = o.transparent ? "#ffffff" : o.bg;
+    const accent = info.filter((x) => x.hex !== dark.hex && contrast(x.hex, bgc) >= 4).sort((a, b) => b.sat - a.sat)[0] ?? dark;
     up({ fg: dark.hex, eyeFrameColor: dark.hex, eyeInnerColor: accent.hex, frameColor: dark.hex, frameTextColor: "#ffffff" });
   };
   // Función (no componente) para que el selector no se cierre solo al cambiar el color
+  const bgNow = o.transparent ? "#ffffff" : o.bg;
+  const lowC = (hex: string) => contrast(hex, bgNow) < 3.2;
+  const lowWarn = (hex: string) => lowC(hex) ? <p className="-mt-1 ml-0 rounded-lg bg-red-50 px-3 py-1.5 text-[12px] text-red-700 sm:ml-[7.5rem]">{t("lowContrast")}</p> : null;
   const colorField = (label: string, value: string, on: (v: string) => void) =>
     <ColorPicker key={label} label={label} value={value} onChange={on} cmyk swatches={brandSwatches} swatchLabel={t("brandColors")} official={official} officialLabel={t("bcOfficial")} />;
   const copyLink = async () => { try { await navigator.clipboard.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { /* nada */ } };
@@ -379,10 +427,10 @@ export default function QrStudio({ companyId, company, logoUrl, phone, website, 
           ))}
         </div>
         <QrBrandColors companyId={companyId} colors={bc} onChange={setBc} onApply={applyBrand} />
-        {colorField(t("cModules"), o.fg, (v) => up({ fg: v }))}
+        {colorField(t("cModules"), o.fg, (v) => up({ fg: v }))}{lowWarn(o.fg)}
         {colorField(t("cBackground"), o.bg, (v) => up({ bg: v }))}
-        {colorField(t("cEyeFrame"), o.eyeFrameColor, (v) => up({ eyeFrameColor: v }))}
-        {colorField(t("cEyeCenter"), o.eyeInnerColor, (v) => up({ eyeInnerColor: v }))}
+        {colorField(t("cEyeFrame"), o.eyeFrameColor, (v) => up({ eyeFrameColor: v }))}{lowWarn(o.eyeFrameColor)}
+        {colorField(t("cEyeCenter"), o.eyeInnerColor, (v) => up({ eyeInnerColor: v }))}{lowWarn(o.eyeInnerColor)}
         <div>
           <Lbl>{t("gradient")}</Lbl>
           <div className="inline-flex rounded-lg bg-slate-100 p-0.5 text-sm">
@@ -482,6 +530,12 @@ export default function QrStudio({ companyId, company, logoUrl, phone, website, 
       {src && <img key={o.body + o.eyeFrame + o.eyeInner + o.frame} src={src} alt={t("previewAlt")} className="max-h-full max-w-full object-contain drop-shadow-sm animate-[bp-fade_0.25s_ease-out]" />}
     </div>
   );
+  const scanBadge = (
+    <div className={`flex items-start gap-2 rounded-lg border px-3 py-2 text-[12.5px] ${scan === "ok" ? "border-[#b9e6cb] bg-[#effaf3] text-[#166534]" : scan === "bad" ? "border-red-200 bg-red-50 text-red-700" : scan === "risky" ? "border-amber-200 bg-amber-50 text-amber-800" : "border-slate-200 bg-slate-50 text-slate-500"}`}>
+      <span className={`mt-[3px] h-2.5 w-2.5 shrink-0 rounded-full ${scan === "ok" ? "bg-[#16a34a]" : scan === "bad" ? "bg-red-500" : scan === "risky" ? "bg-amber-500" : "animate-pulse bg-slate-300"}`} />
+      <span>{t(`scan.${scan}`)}</span>
+    </div>
+  );
   const linkRow = isDyn ? (
     <div className="flex items-center gap-2 rounded-lg border border-[#cdeee6] bg-[#f3fbf8] px-3 py-2">
       <span className="min-w-0 flex-1 truncate text-[12.5px] text-[#0b3f3b]"><b>{t("shortLink")}:</b> {link.replace(/^https?:\/\//, "")}</span>
@@ -496,12 +550,13 @@ export default function QrStudio({ companyId, company, logoUrl, phone, website, 
         <label className="mt-1 flex items-center gap-2 text-[12.5px] text-slate-600"><input type="checkbox" checked={o.transparent} onChange={(e) => up({ transparent: e.target.checked })} className="h-4 w-4 accent-[#0f766e]" />{t("transparentShort")}</label>
       </div>
       <div className="grid grid-cols-4 gap-2">
-        {([["SVG", dl.svg, "bg-[#0f766e] text-white"], ["PNG", dl.png, "bg-[#2563eb] text-white"], ["JPG", dl.jpg, "bg-[#0b1f3a] text-white"], ["PDF", dl.pdf, "border border-slate-200 bg-white text-slate-700"]] as const).map(([l, fn, c]) => (
+        {([["SVG", dlSafe.svg, "bg-[#0f766e] text-white"], ["PNG", dlSafe.png, "bg-[#2563eb] text-white"], ["JPG", dlSafe.jpg, "bg-[#0b1f3a] text-white"], ["PDF", dlSafe.pdf, "border border-slate-200 bg-white text-slate-700"]] as const).map(([l, fn, c]) => (
           <button key={l} type="button" onClick={fn} className={`flex items-center justify-center gap-1 rounded-lg py-2.5 text-sm font-semibold transition-transform hover:-translate-y-0.5 active:scale-95 ${c}`}>
             <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2"><path d="M10 3v10m0 0-3.5-3.5M10 13l3.5-3.5M4 16h12" strokeLinecap="round" strokeLinejoin="round" /></svg>{l}
           </button>
         ))}
       </div>
+      {scanBadge}
       {linkRow}
       {id && <Link href={`/dashboard/tools/qr/${id}`} className="block text-center text-[13px] font-semibold text-[#0f766e] hover:underline">{t("seeStats")}</Link>}
     </div>
@@ -534,6 +589,16 @@ export default function QrStudio({ companyId, company, logoUrl, phone, website, 
         </div>
       </div>
 
+      <FloatModal open={Boolean(warnDl)} onClose={() => setWarnDl(null)} label={t("scanWarnTitle")} width={430}>
+        <div className="p-5">
+          <h3 className="text-[17px] font-semibold text-[#0b1f3a]">{t("scanWarnTitle")}</h3>
+          <p className="mt-2 text-[14px] text-slate-600">{t("scanWarnBody")}</p>
+          <div className="mt-5 flex justify-end gap-2">
+            <button type="button" onClick={() => setWarnDl(null)} className="rounded-lg bg-[#0f766e] px-4 py-2 text-[14px] font-semibold text-white">{t("scanFix")}</button>
+            <button type="button" onClick={() => { const f = warnDl; setWarnDl(null); f?.(); }} className="rounded-lg border border-slate-200 px-4 py-2 text-[14px] text-slate-600">{t("scanAnyway")}</button>
+          </div>
+        </div>
+      </FloatModal>
       {/* ---------- Celular ---------- */}
       <div className="lg:hidden">
         <div ref={stickyRef} className="sticky top-16 z-30 border-b border-slate-200 bg-white px-4 pb-3 pt-3 shadow-[0_6px_16px_rgba(15,40,60,0.06)]">
@@ -549,7 +614,7 @@ export default function QrStudio({ companyId, company, logoUrl, phone, website, 
                   <div className="flex items-center justify-between"><span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">{t("quality")}</span><span className="text-[12px] font-semibold text-[#0f766e]">{sizeLabel}</span></div>
                   <div className="mt-1 grid grid-cols-4 gap-1">{[1000, 2000, 3000, 4000].map((v) => <button key={v} type="button" onClick={(e) => { e.preventDefault(); setSize(v); }} className={`rounded-md py-1 text-[12px] ${size === v ? "bg-[#0f766e] font-semibold text-white" : "bg-slate-100 text-slate-600"}`}>{v === 4000 ? "4K" : `${v / 1000}K`}</button>)}</div>
                 </div>
-                {([["PNG", t("dlPng"), dl.png], ["JPG", t("dlJpg"), dl.jpg], ["SVG", t("dlSvg"), dl.svg], ["PDF", t("dlPdf"), dl.pdf]] as const).map(([l, sub, fn]) => (
+                {([["PNG", t("dlPng"), dlSafe.png], ["JPG", t("dlJpg"), dlSafe.jpg], ["SVG", t("dlSvg"), dlSafe.svg], ["PDF", t("dlPdf"), dlSafe.pdf]] as const).map(([l, sub, fn]) => (
                   <MenuItem key={l}><button type="button" onClick={fn} className="flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left data-[focus]:bg-[#e9f7f4]">
                     <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#eef8f5] text-[12px] font-bold text-[#0f766e]">{l}</span>
                     <span><span className="block text-[14px] font-medium text-[#0b1f3a]">{t("downloadX", { x: l })}</span><span className="text-[12px] text-slate-500">{sub}</span></span>
@@ -559,7 +624,7 @@ export default function QrStudio({ companyId, company, logoUrl, phone, website, 
             </Menu>
           </div>
           <div className="mx-auto w-[min(58vw,240px)]">{preview}</div>
-          <div className="mx-auto mt-2 max-w-[420px]">{linkRow}</div>
+          <div className="mx-auto mt-2 max-w-[420px] space-y-1.5">{scanBadge}{linkRow}</div>
         </div>
         <div className="relative z-0 space-y-2.5 px-3 pb-10 pt-6">
           {SECTIONS.map((s) => (

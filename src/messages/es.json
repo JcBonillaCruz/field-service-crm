@@ -14422,6 +14422,18 @@
     "exportOne": "Exportar (.bpqr)",
     "importDone": "{n} código(s) QR importado(s) con el mismo enlace, diseño e historial.",
     "importFailed": "No se importó: {names} (ese enlace ya es de otra empresa).",
-    "importBad": "Ese archivo no es un respaldo de QR de BrightPro (.bpqr)."
+    "importBad": "Ese archivo no es un respaldo de QR de BrightPro (.bpqr).",
+    "scan": {
+      "checking": "Probando que el código escanee…",
+      "ok": "Escanea bien — probado con un lector real.",
+      "bad": "Este diseño NO escanea. Usa un color oscuro en los ojos y módulos, una forma de ojo más sencilla o un logo más chico.",
+      "unknown": "No se pudo probar el escaneo aquí. Pruébalo con tu teléfono antes de imprimir.",
+      "risky": "Escanea, pero al límite: puede fallar de lejos o con poca luz. Ojos más sencillos o un logo más chico lo hacen más seguro."
+    },
+    "scanWarnTitle": "Este diseño no escanea",
+    "scanWarnBody": "Los teléfonos no pueden leer este código con el diseño actual (casi siempre es un color claro en los ojos, como el amarillo, o una forma de ojo muy decorada). Arréglalo antes de imprimir.",
+    "scanFix": "Arreglar el diseño",
+    "scanAnyway": "Descargar de todos modos",
+    "lowContrast": "Muy claro para la cámara: los teléfonos no van a leer el código. Usa un color oscuro aquí (los colores claros como el amarillo van en el logo o en el marco, no en el código)."
   }
 }

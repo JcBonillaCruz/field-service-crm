@@ -135,12 +135,9 @@ export const BODY: Record<string, BodyShape> = {
   hpill: { label: "Horizontal pill", d: rr(0.02, 0.22, 0.96, 0.56, 0.28) },
   shield: { label: "Shield", d: shield(0.06, 0.04, 0.88, 0.92) },
   flower: { label: "Flower", d: circle(0.5, 0.27, 0.23) + circle(0.73, 0.5, 0.23) + circle(0.5, 0.73, 0.23) + circle(0.27, 0.5, 0.23) + circle(0.5, 0.5, 0.2) },
-  dots4: { label: "Four dots", d: dotsGrid(0, 0, 1, 2, 0.38) },
   triangle: { label: "Triangle", d: "M.5 .06L.98 .92H.02Z" },
   // Paso QR.1: 6 diseños nuevos
   mosaic: { label: "Mosaic", d: rr(0.09, 0.09, 0.82, 0.82, 0.1) },
-  ring: { label: "Ring", d: circle(0.5, 0.5, 0.47) + circleR(0.5, 0.5, 0.2) },
-  "square-ring": { label: "Square ring", d: rr(0.04, 0.04, 0.92, 0.92, 0.18) + rectR(0.32, 0.32, 0.36, 0.36) },
   "soft-star": { label: "Soft star", d: sparkle(0.5, 0.5, 0.58, 0.34) },
   kite: { label: "Kite", d: "M.5 0L.86 .5L.5 1L.14 .5Z" },
   pebble: { label: "Pebble", d: rr4(0.04, 0.04, 0.92, 0.92, 0.46, 0.14, 0.46, 0.14) },
@@ -187,9 +184,6 @@ export const EYE_FRAME: Record<string, { label: string; d: string }> = {
   "rounded-lg": { label: "Extra round", d: ring(rr(0, 0, 7, 7, 2.9), rr(1, 1, 5, 5, 2)) },
   squircle: { label: "Squircle", d: ring(squircle(0, 0, 7, 0.46), squircle(1, 1, 5, 0.4)) },
   circle: { label: "Circle", d: ring(circle(3.5, 3.5, 3.5), circle(3.5, 3.5, 2.5)) },
-  thin: { label: "Thin square", d: ring(rect(0, 0, 7, 7), rect(0.65, 0.65, 5.7, 5.7)) },
-  "thin-round": { label: "Thin round", d: ring(rr(0, 0, 7, 7, 2.2), rr(0.65, 0.65, 5.7, 5.7, 1.7)) },
-  "thin-circle": { label: "Thin circle", d: ring(circle(3.5, 3.5, 3.5), circle(3.5, 3.5, 2.85)) },
   thick: { label: "Bold square", d: ring(rect(0, 0, 7, 7), rect(1.3, 1.3, 4.4, 4.4)) },
   "thick-round": { label: "Bold round", d: ring(rr(0, 0, 7, 7, 2.2), rr(1.3, 1.3, 4.4, 4.4, 1.1)) },
   "leaf-l": { label: "Leaf", d: ring(rr4(0, 0, 7, 7, 3, 0, 3, 0), rr4(1, 1, 5, 5, 2.1, 0, 2.1, 0)) },
@@ -198,37 +192,19 @@ export const EYE_FRAME: Record<string, { label: string; d: string }> = {
   "drop-in": { label: "Drop 2", d: ring(rr4(0, 0, 7, 7, 3.2, 3.2, 3.2, 0), rr4(1, 1, 5, 5, 2.3, 2.3, 2.3, 0)) },
   "one-corner": { label: "One round corner", d: ring(rr4(0, 0, 7, 7, 3, 0, 0, 0), rr4(1, 1, 5, 5, 2.1, 0, 0, 0)) },
   chamfer: { label: "Cut corners", d: ring(chamfer(0, 0, 7, 2), chamfer(1, 1, 5, 1.4)) },
-  "chamfer-thin": { label: "Thin cut", d: ring(chamfer(0, 0, 7, 1.6), chamfer(0.7, 0.7, 5.6, 1.3)) },
   "one-cut": { label: "One cut corner", d: ring("M2 0H7V7H0V2Z", "M2.4 1H6V6H1V2.4Z") },
   octagon: { label: "Octagon", d: ring(poly(3.5, 3.5, 8, 3.79, Math.PI / 8), poly(3.5, 3.5, 8, 2.75, Math.PI / 8)) },
   shield: { label: "Shield", d: ring(shield(0, 0, 7, 7), shield(1, 1, 5, 5)) },
   "sq-round-in": { label: "Square + round", d: ring(rect(0, 0, 7, 7), rr(1, 1, 5, 5, 1.8)) },
-  "round-sq-in": { label: "Round + square", d: ring(rr(0, 0, 7, 7, 2.4), rect(1, 1, 5, 5)) },
-  "circle-sq-in": { label: "Circle + square", d: ring(circle(3.5, 3.5, 3.5), rr(1.35, 1.35, 4.3, 4.3, 0.6)) },
-  double: { label: "Double line", d: rect(0, 0, 7, 7) + rect(0.55, 0.55, 5.9, 5.9) + rect(1.05, 1.05, 4.9, 4.9) + rect(1.5, 1.5, 4, 4) },
-  "double-round": { label: "Double round", d: rr(0, 0, 7, 7, 2.3) + rr(0.55, 0.55, 5.9, 5.9, 1.9) + rr(1.05, 1.05, 4.9, 4.9, 1.5) + rr(1.5, 1.5, 4, 4, 1.1) },
-  "double-circle": { label: "Double circle", d: circle(3.5, 3.5, 3.5) + circle(3.5, 3.5, 2.95) + circle(3.5, 3.5, 2.45) + circle(3.5, 3.5, 2.05) },
-  dashed: { label: "Dashed", d: dashes() },
-  dotted: { label: "Dotted", d: dotsRing() },
-  "dotted-circle": { label: "Dot circle", d: dotsCircle() },
-  brackets: { label: "Corners", d: brackets(0) },
-  "brackets-round": { label: "Round corners", d: brackets(1.4) },
   hexagon: { label: "Hexagon", d: ring(poly(3.5, 3.5, 6, 3.75, 0), poly(3.5, 3.5, 6, 2.8, 0)) },
   // Paso QR.1: 10 diseños nuevos
   "squircle-bold": { label: "Bold squircle", d: ring(squircle(0, 0, 7, 0.46), squircle(1.3, 1.3, 4.4, 0.38)) },
-  "circle-bold": { label: "Bold circle", d: ring(circle(3.5, 3.5, 3.5), circle(3.5, 3.5, 2.2)) },
-  "leaf-thin": { label: "Thin leaf", d: ring(rr4(0, 0, 7, 7, 3, 0, 3, 0), rr4(0.65, 0.65, 5.7, 5.7, 2.5, 0, 2.5, 0)) },
-  "drop-thin": { label: "Thin drop", d: ring(rr4(0, 0, 7, 7, 3.2, 3.2, 0, 3.2), rr4(0.65, 0.65, 5.7, 5.7, 2.7, 2.7, 0, 2.7)) },
-  "chamfer-round": { label: "Cut + round", d: ring(chamfer(0, 0, 7, 2), rr(1, 1, 5, 5, 1.6)) },
-  "double-squircle": { label: "Double squircle", d: squircle(0, 0, 7, 0.46) + squircle(0.55, 0.55, 5.9, 0.44) + squircle(1.05, 1.05, 4.9, 0.42) + squircle(1.5, 1.5, 4, 0.4) },
-  bars: { label: "Four bars", d: rr(1.3, 0, 4.4, 1, 0.5) + rr(1.3, 6, 4.4, 1, 0.5) + rr(0, 1.3, 1, 4.4, 0.5) + rr(6, 1.3, 1, 4.4, 0.5) + circle(0.5, 0.5, 0.5) + circle(6.5, 0.5, 0.5) + circle(0.5, 6.5, 0.5) + circle(6.5, 6.5, 0.5) },
-  "octagon-thin": { label: "Thin octagon", d: ring(poly(3.5, 3.5, 8, 3.79, Math.PI / 8), poly(3.5, 3.5, 8, 3.12, Math.PI / 8)) },
   pillow: { label: "Pillow", d: ring(rr(0, 0, 7, 7, 3.1), rr(1.25, 1.25, 4.5, 4.5, 1.5)) },
   tiles: { label: "Tile ring", d: (() => { let d = ""; for (let i = 0; i < 7; i++) for (let j = 0; j < 7; j++) if (i === 0 || j === 0 || i === 6 || j === 6) d += rr(j + 0.06, i + 0.06, 0.88, 0.88, 0.22); return d; })() },
 };
 
 /* ===================== CENTRO DEL OJO (3×3) ===================== */
-export const EYE_INNER: Record<string, { label: string; d: string }> = {
+export const EYE_INNER: Record<string, { label: string; d: string; fit?: number }> = {
   square: { label: "Square", d: rect(0, 0, 3, 3) },
   "square-sm": { label: "Small square", d: rect(0.3, 0.3, 2.4, 2.4) },
   "rounded-xs": { label: "Soft square", d: rr(0, 0, 3, 3, 0.4) },
@@ -247,32 +223,21 @@ export const EYE_INNER: Record<string, { label: string; d: string }> = {
   chamfer: { label: "Cut corners", d: chamfer(0, 0, 3, 0.8) },
   octagon: { label: "Octagon", d: poly(1.5, 1.5, 8, 1.62, Math.PI / 8) },
   hexagon: { label: "Hexagon", d: poly(1.5, 1.5, 6, 1.62, 0) },
-  plus: { label: "Plus", d: plusShape(0, 0, 3, 1.1) },
-  "plus-round": { label: "Soft plus", d: roundPlus(0, 0, 3, 1.2) },
-  cross: { label: "X", d: xShape(0.1, 0.1, 2.8, 0.85) },
-  sparkle: { label: "Sparkle", d: sparkle(1.5, 1.5, 1.7, 0.2) },
-  star: { label: "Star", d: star(1.5, 1.66, 1.68, 0.72, 5) },
+  plus: { label: "Plus", fit: 1.32, d: plusShape(0, 0, 3, 1.1) },
+  "plus-round": { label: "Soft plus", fit: 1.22, d: roundPlus(0, 0, 3, 1.2) },
+  sparkle: { label: "Sparkle", fit: 1.32, d: sparkle(1.5, 1.5, 1.7, 0.2) },
+  star: { label: "Star", fit: 1.32, d: star(1.5, 1.66, 1.68, 0.85, 5) },
   "star-8": { label: "Burst", d: star(1.5, 1.5, 1.65, 1.05, 8) },
   heart: { label: "Heart", d: heart(0, 0.1, 3) },
   flower: { label: "Flower", d: circle(1.5, 0.75, 0.72) + circle(2.25, 1.5, 0.72) + circle(1.5, 2.25, 0.72) + circle(0.75, 1.5, 0.72) + circle(1.5, 1.5, 0.7) },
-  clover: { label: "Clover", d: circle(0.82, 0.82, 0.8) + circle(2.18, 0.82, 0.8) + circle(2.18, 2.18, 0.8) + circle(0.82, 2.18, 0.8) },
-  dots9: { label: "Nine dots", d: dotsGrid(0, 0, 3, 3, 0.44) },
-  dots4: { label: "Four dots", d: dotsGrid(0, 0, 3, 2, 0.42) },
-  vbars: { label: "Vertical bars", d: rr(0.05, 0, 0.8, 3, 0.4) + rr(1.1, 0, 0.8, 3, 0.4) + rr(2.15, 0, 0.8, 3, 0.4) },
-  hbars: { label: "Horizontal bars", d: rr(0, 0.05, 3, 0.8, 0.4) + rr(0, 1.1, 3, 0.8, 0.4) + rr(0, 2.15, 3, 0.8, 0.4) },
   shield: { label: "Shield", d: shield(0.1, 0, 2.8, 3) },
-  "pill-v": { label: "Vertical pill", d: rr(0.6, 0, 1.8, 3, 0.9) },
+  "pill-v": { label: "Vertical pill", fit: 1.32, d: rr(0.6, 0, 1.8, 3, 0.9) },
   // Paso QR.1: 10 diseños nuevos (todos centrados en el cuadro 3×3, así se ven derechos en los tres ojos)
-  ring: { label: "Ring", d: circle(1.5, 1.5, 1.5) + circleR(1.5, 1.5, 0.7) },
-  target: { label: "Target", d: circle(1.5, 1.5, 1.5) + circleR(1.5, 1.5, 1.0) + circle(1.5, 1.5, 0.55) },
   "rounded-sm": { label: "Small rounded", d: rr(0.3, 0.3, 2.4, 2.4, 0.7) },
-  "diamond-sm": { label: "Small diamond", d: "M1.5 0.25L2.75 1.5L1.5 2.75L0.25 1.5Z" },
-  triangle: { label: "Triangle", d: "M1.5 0.2L2.95 2.7H0.05Z" },
+  "diamond-sm": { label: "Small diamond", fit: 1.12, d: "M1.5 0.25L2.75 1.5L1.5 2.75L0.25 1.5Z" },
+  triangle: { label: "Triangle", fit: 1.12, d: "M1.5 0.2L2.95 2.7H0.05Z" },
   pentagon: { label: "Pentagon", d: poly(1.5, 1.6, 5, 1.62) },
   "star-6": { label: "Star 6", d: star(1.5, 1.5, 1.68, 0.92, 6) },
-  "star-4": { label: "Star 4", d: star(1.5, 1.5, 1.7, 0.62, 4) },
-  leaves: { label: "Four leaves", d: rr4(0, 0, 1.4, 1.4, 0.7, 0, 0.7, 0) + rr4(1.6, 0, 1.4, 1.4, 0, 0.7, 0, 0.7) + rr4(0, 1.6, 1.4, 1.4, 0, 0.7, 0, 0.7) + rr4(1.6, 1.6, 1.4, 1.4, 0.7, 0, 0.7, 0) },
-  bolt: { label: "Bolt", d: "M1.85 0L0.45 1.75H1.35L1.05 3L2.55 1.15H1.6Z" },
 };
 
 /* ===================== MARCOS CON TEXTO ===================== */
@@ -437,7 +402,7 @@ export function buildQrSvg(o: QrOptions, out?: number) {
   const inLogo = (r: number, c: number) => Boolean(fit && fit.covered(r, c));
 
   const on = (r: number, c: number) => r >= 0 && c >= 0 && r < n && c < n && qr.modules.get(r, c) === 1 && !isEye(r, c) && !inLogo(r, c);
-  const shape = BODY[o.body] ?? BODY.square;
+  const shape = BODY[o.body] ?? BODY.rounded;
   let body = "";
   for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
     if (!on(r, c)) continue;
@@ -445,7 +410,7 @@ export function buildQrSvg(o: QrOptions, out?: number) {
     body += placePath(d, (c + m) * U, (r + m) * U, U);
   }
 
-  const ef = EYE_FRAME[o.eyeFrame] ?? EYE_FRAME.square, ei = EYE_INNER[o.eyeInner] ?? EYE_INNER.square;
+  const ef = EYE_FRAME[o.eyeFrame] ?? EYE_FRAME.rounded, ei = EYE_INNER[o.eyeInner] ?? EYE_INNER.rounded;
   // Paso QR.1: el marco gira según la esquina (se ve espejeado y bonito), pero el CENTRO queda derecho
   // en los tres ojos (antes la estrella salía chueca a la derecha y abajo) y se gira con el control.
   const each = o.eyeRotEach ?? [0, 0, 0];
@@ -453,7 +418,9 @@ export function buildQrSvg(o: QrOptions, out?: number) {
     const x = (c0 + m) * U, y = (r0 + m) * U;
     const t = `translate(${x} ${y}) rotate(${rot} ${3.5 * U} ${3.5 * U}) scale(${U})`;
     const ang = (o.eyeFollow ? rot : 0) + (o.eyeRot ?? 0) + (each[i] ?? 0);
-    const ti = `translate(${x} ${y}) scale(${U}) rotate(${f(ang)} 3.5 3.5) translate(2 2)`;
+    // Paso QR.3: cada centro se agranda lo necesario ("fit") para que la cámara reconozca el ojo
+    const k = (ei as { fit?: number }).fit ?? 1;
+    const ti = `translate(${x} ${y}) scale(${U}) rotate(${f(ang)} 3.5 3.5) translate(3.5 3.5) scale(${k}) translate(-1.5 -1.5)`;
     return `<path transform="${t}" d="${ef.d}" fill="${o.eyeFrameColor}" fill-rule="evenodd"/>`
       + `<path transform="${ti}" d="${ei.d}" fill="${o.eyeInnerColor}"/>`;
   };

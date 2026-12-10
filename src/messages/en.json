@@ -14427,6 +14427,18 @@
     "exportOne": "Export (.bpqr)",
     "importDone": "{n} QR code(s) imported with the same link, design and history.",
     "importFailed": "Not imported: {names} (that link already belongs to another company).",
-    "importBad": "That file isn't a BrightPro QR backup (.bpqr)."
+    "importBad": "That file isn't a BrightPro QR backup (.bpqr).",
+    "scan": {
+      "checking": "Testing that the code scans…",
+      "ok": "Scans well — tested with a real reader.",
+      "bad": "This design does NOT scan. Use a dark color for the eyes and modules, a simpler eye shape, or a smaller logo.",
+      "unknown": "Couldn't test the scan here. Test it with your phone before printing.",
+      "risky": "Scans, but at the limit: it may fail from far away or in poor light. Simpler eye shapes or a smaller logo make it safer."
+    },
+    "scanWarnTitle": "This design doesn't scan",
+    "scanWarnBody": "Phones can't read this code with the current design (usually a light color in the eyes, like yellow, or a very decorative eye shape). Fix it before printing.",
+    "scanFix": "Fix the design",
+    "scanAnyway": "Download anyway",
+    "lowContrast": "Too light for cameras: phones won't read the code. Use a dark color here (light colors like yellow work in the logo or the frame, not in the code)."
   }
 }
