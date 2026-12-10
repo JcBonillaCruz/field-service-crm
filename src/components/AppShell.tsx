@@ -83,8 +83,11 @@ const FINANCE_NAV: NavItem[] = [
   SETTINGS,
 ];
 
+// Paso QR.1: Mis códigos QR (todo queda guardado) · Crear · Estadísticas de escaneo
 const QR_NAV: NavItem[] = [
-  { label: "Create QR code", href: "/dashboard/tools/qr", icon: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2v2h-2zM14 18h2v2h-2zM18 18h2v2h-2zM6.5 6.5h1M16.5 6.5h1M6.5 16.5h1" },
+  { label: "My QR codes", href: "/dashboard/tools/qr", addHref: "/dashboard/tools/qr/new", addLabel: "QR code", exclude: ["/dashboard/tools/qr/new", "/dashboard/tools/qr/stats"], icon: "M4 6h16v13H4zM4 10h16M8 14h3M8 16.5h6" },
+  { label: "Scan stats", href: "/dashboard/tools/qr/stats", icon: "M4 4v16h16M8.5 16v-4M12.5 16V8M16.5 16v-6" },
+  { label: "Create QR code", href: "/dashboard/tools/qr/new", icon: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2v2h-2zM14 18h2v2h-2zM18 18h2v2h-2zM6.5 6.5h1M16.5 6.5h1M6.5 16.5h1" },
   SETTINGS,
 ];
 // Inventory: su propio menú. El técnico ve solo lo suyo (su van, escanear, su consumo).

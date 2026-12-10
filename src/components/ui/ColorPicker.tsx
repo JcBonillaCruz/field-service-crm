@@ -26,6 +26,19 @@ function hsvToRgb({ h, s, v }: HSV) {
   return { r: (r + m) * 255, g: (g + m) * 255, b: (b + m) * 255 };
 }
 
+// Paso QR.1: CMYK (lo que usan las imprentas). Conversión estándar sin perfil de color.
+export function rgbToCmyk(r: number, g: number, b: number) {
+  const R = r / 255, G = g / 255, B = b / 255, k = 1 - Math.max(R, G, B);
+  if (k >= 1) return { c: 0, m: 0, y: 0, k: 100 };
+  const p = (v: number) => Math.round(((1 - v - k) / (1 - k)) * 100);
+  return { c: p(R), m: p(G), y: p(B), k: Math.round(k * 100) };
+}
+export function cmykToRgb(c: number, m: number, y: number, k: number) {
+  const K = 1 - k / 100;
+  return { r: 255 * (1 - c / 100) * K, g: 255 * (1 - m / 100) * K, b: 255 * (1 - y / 100) * K };
+}
+export function hexToCmyk(hex: string) { const { r, g, b } = hexToRgb(hex.replace("#", "").length === 6 ? hex : "#000000"); return rgbToCmyk(r, g, b); }
+
 function useDrag(onMove: (x: number, y: number) => void) {
   const ref = useRef<HTMLDivElement>(null);
   const handle = (e: React.PointerEvent) => {
@@ -40,8 +53,13 @@ function useDrag(onMove: (x: number, y: number) => void) {
   };
 }
 
-export default function ColorPicker({ label, value, onChange }: { label: string; value: string; onChange: (hex: string) => void }) {
+export default function ColorPicker({ label, value, onChange, cmyk = false, swatches, swatchLabel = "Brand colors" }: {
+  label: string; value: string; onChange: (hex: string) => void;
+  cmyk?: boolean; // Paso QR.1: muestra el selector RGB · CMYK (para imprimir)
+  swatches?: string[]; swatchLabel?: string; // colores de la marca para escoger con un toque
+}) {
   const [open, setOpen] = useState(false);
+  const [mode, setMode] = useState<"rgb" | "cmyk">("rgb");
   const safe = isHex(value) ? (value.startsWith("#") ? value : `#${value}`) : "#000000";
   const [hsv, setHsv] = useState<HSV>(() => { const { r, g, b } = hexToRgb(safe); return rgbToHsv(r, g, b); });
   const [hexText, setHexText] = useState(safe);
@@ -106,6 +124,40 @@ export default function ColorPicker({ label, value, onChange }: { label: string;
                 style={{ left: `${(hsv.h / 360) * 100}%`, background: pure }} />
             </div>
           </div>
+          {swatches && swatches.length > 0 && (
+            <div className="mt-3">
+              <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">{swatchLabel}</span>
+              <div className="flex flex-wrap gap-1.5">{Array.from(new Set(swatches.map((x) => x.toLowerCase()))).map((c) => (
+                <button key={c} type="button" title={c} aria-label={c} onClick={() => emitHex(c)}
+                  className={`h-7 w-7 rounded-full border shadow-inner transition-transform hover:scale-110 active:scale-95 ${c === safe.toLowerCase() ? "border-[#0f766e] ring-2 ring-[#0f766e]/30" : "border-slate-200"}`} style={{ background: c }} />
+              ))}</div>
+            </div>
+          )}
+          {cmyk && (
+            <div className="mt-3 inline-flex rounded-lg bg-slate-100 p-0.5 text-[12px]">
+              {(["rgb", "cmyk"] as const).map((m) => (
+                <button key={m} type="button" onClick={() => setMode(m)} className={`rounded-md px-3 py-1 font-semibold uppercase transition-all ${mode === m ? "bg-white text-[#0b1f3a] shadow-sm" : "text-slate-500"}`}>{m}</button>
+              ))}
+            </div>
+          )}
+          {cmyk && mode === "cmyk" ? (() => {
+            const cm = rgbToCmyk(rgb.r, rgb.g, rgb.b);
+            return (
+              <div className="mt-2 grid grid-cols-4 gap-2">
+                {(["c", "m", "y", "k"] as const).map((k) => (
+                  <label key={k} className="block text-center">
+                    <span className="relative block">
+                      <input inputMode="numeric" value={cm[k]}
+                        onChange={(e) => { const n = clamp(Number(e.target.value.replace(/\D/g, "")) || 0, 0, 100); const c = { ...cm, [k]: n }; const x = cmykToRgb(c.c, c.m, c.y, c.k); emitHex(rgbToHex(x.r, x.g, x.b)); }}
+                        className="w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 pr-4 text-center text-[14px] tabular-nums focus:border-[#0f766e] focus:bg-white focus:outline-none" />
+                      <span className="pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 text-[11px] text-slate-400">%</span>
+                    </span>
+                    <span className="mt-1 block text-[11px] font-semibold text-slate-500">{k.toUpperCase()}</span>
+                  </label>
+                ))}
+              </div>
+            );
+          })() : (
           <div className="mt-3 grid grid-cols-3 gap-2">
             {(["r", "g", "b"] as const).map((k) => (
               <label key={k} className="block text-center">
@@ -116,6 +168,7 @@ export default function ColorPicker({ label, value, onChange }: { label: string;
               </label>
             ))}
           </div>
+          )}
           <button type="button" onClick={() => setOpen(false)} className="mt-2 w-full rounded-lg py-2 text-[13px] font-semibold text-[#0f766e] hover:bg-[#f0faf7]">Done</button>
         </div>
       )}

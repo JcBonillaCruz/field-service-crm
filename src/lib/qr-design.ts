@@ -12,6 +12,10 @@ import QRUtils from "qrcode/lib/core/utils";
 // ---------- Ayudantes de formas ----------
 const f = (v: number) => +v.toFixed(3);
 const circle = (cx: number, cy: number, r: number) => `M${f(cx - r)} ${f(cy)}A${f(r)} ${f(r)} 0 1 0 ${f(cx + r)} ${f(cy)}A${f(r)} ${f(r)} 0 1 0 ${f(cx - r)} ${f(cy)}Z`;
+// Círculo dibujado al revés (sirve para hacer huecos/anillos con relleno normal)
+const circleR = (cx: number, cy: number, r: number) => `M${f(cx - r)} ${f(cy)}A${f(r)} ${f(r)} 0 1 1 ${f(cx + r)} ${f(cy)}A${f(r)} ${f(r)} 0 1 1 ${f(cx - r)} ${f(cy)}Z`;
+// Rectángulo al revés (hueco)
+const rectR = (x: number, y: number, w: number, h: number) => `M${f(x)} ${f(y)}V${f(y + h)}H${f(x + w)}V${f(y)}Z`;
 const rect = (x: number, y: number, w: number, h: number) => `M${f(x)} ${f(y)}H${f(x + w)}V${f(y + h)}H${f(x)}Z`;
 // Rectángulo con radio distinto en cada esquina [arriba-izq, arriba-der, abajo-der, abajo-izq]
 function rr4(x: number, y: number, w: number, h: number, tl: number, tr: number, br: number, bl: number) {
@@ -133,6 +137,13 @@ export const BODY: Record<string, BodyShape> = {
   flower: { label: "Flower", d: circle(0.5, 0.27, 0.23) + circle(0.73, 0.5, 0.23) + circle(0.5, 0.73, 0.23) + circle(0.27, 0.5, 0.23) + circle(0.5, 0.5, 0.2) },
   dots4: { label: "Four dots", d: dotsGrid(0, 0, 1, 2, 0.38) },
   triangle: { label: "Triangle", d: "M.5 .06L.98 .92H.02Z" },
+  // Paso QR.1: 6 diseños nuevos
+  mosaic: { label: "Mosaic", d: rr(0.09, 0.09, 0.82, 0.82, 0.1) },
+  ring: { label: "Ring", d: circle(0.5, 0.5, 0.47) + circleR(0.5, 0.5, 0.2) },
+  "square-ring": { label: "Square ring", d: rr(0.04, 0.04, 0.92, 0.92, 0.18) + rectR(0.32, 0.32, 0.36, 0.36) },
+  "soft-star": { label: "Soft star", d: sparkle(0.5, 0.5, 0.58, 0.34) },
+  kite: { label: "Kite", d: "M.5 0L.86 .5L.5 1L.14 .5Z" },
+  pebble: { label: "Pebble", d: rr4(0.04, 0.04, 0.92, 0.92, 0.46, 0.14, 0.46, 0.14) },
 };
 
 // Patrón de muestra para dibujar la vista previa de cada cuerpo
@@ -203,6 +214,17 @@ export const EYE_FRAME: Record<string, { label: string; d: string }> = {
   brackets: { label: "Corners", d: brackets(0) },
   "brackets-round": { label: "Round corners", d: brackets(1.4) },
   hexagon: { label: "Hexagon", d: ring(poly(3.5, 3.5, 6, 3.75, 0), poly(3.5, 3.5, 6, 2.8, 0)) },
+  // Paso QR.1: 10 diseños nuevos
+  "squircle-bold": { label: "Bold squircle", d: ring(squircle(0, 0, 7, 0.46), squircle(1.3, 1.3, 4.4, 0.38)) },
+  "circle-bold": { label: "Bold circle", d: ring(circle(3.5, 3.5, 3.5), circle(3.5, 3.5, 2.2)) },
+  "leaf-thin": { label: "Thin leaf", d: ring(rr4(0, 0, 7, 7, 3, 0, 3, 0), rr4(0.65, 0.65, 5.7, 5.7, 2.5, 0, 2.5, 0)) },
+  "drop-thin": { label: "Thin drop", d: ring(rr4(0, 0, 7, 7, 3.2, 3.2, 0, 3.2), rr4(0.65, 0.65, 5.7, 5.7, 2.7, 2.7, 0, 2.7)) },
+  "chamfer-round": { label: "Cut + round", d: ring(chamfer(0, 0, 7, 2), rr(1, 1, 5, 5, 1.6)) },
+  "double-squircle": { label: "Double squircle", d: squircle(0, 0, 7, 0.46) + squircle(0.55, 0.55, 5.9, 0.44) + squircle(1.05, 1.05, 4.9, 0.42) + squircle(1.5, 1.5, 4, 0.4) },
+  bars: { label: "Four bars", d: rr(1.3, 0, 4.4, 1, 0.5) + rr(1.3, 6, 4.4, 1, 0.5) + rr(0, 1.3, 1, 4.4, 0.5) + rr(6, 1.3, 1, 4.4, 0.5) + circle(0.5, 0.5, 0.5) + circle(6.5, 0.5, 0.5) + circle(0.5, 6.5, 0.5) + circle(6.5, 6.5, 0.5) },
+  "octagon-thin": { label: "Thin octagon", d: ring(poly(3.5, 3.5, 8, 3.79, Math.PI / 8), poly(3.5, 3.5, 8, 3.12, Math.PI / 8)) },
+  pillow: { label: "Pillow", d: ring(rr(0, 0, 7, 7, 3.1), rr(1.25, 1.25, 4.5, 4.5, 1.5)) },
+  tiles: { label: "Tile ring", d: (() => { let d = ""; for (let i = 0; i < 7; i++) for (let j = 0; j < 7; j++) if (i === 0 || j === 0 || i === 6 || j === 6) d += rr(j + 0.06, i + 0.06, 0.88, 0.88, 0.22); return d; })() },
 };
 
 /* ===================== CENTRO DEL OJO (3×3) ===================== */
@@ -229,7 +251,7 @@ export const EYE_INNER: Record<string, { label: string; d: string }> = {
   "plus-round": { label: "Soft plus", d: roundPlus(0, 0, 3, 1.2) },
   cross: { label: "X", d: xShape(0.1, 0.1, 2.8, 0.85) },
   sparkle: { label: "Sparkle", d: sparkle(1.5, 1.5, 1.7, 0.2) },
-  star: { label: "Star", d: star(1.5, 1.62, 1.7, 0.75, 5) },
+  star: { label: "Star", d: star(1.5, 1.66, 1.68, 0.72, 5) },
   "star-8": { label: "Burst", d: star(1.5, 1.5, 1.65, 1.05, 8) },
   heart: { label: "Heart", d: heart(0, 0.1, 3) },
   flower: { label: "Flower", d: circle(1.5, 0.75, 0.72) + circle(2.25, 1.5, 0.72) + circle(1.5, 2.25, 0.72) + circle(0.75, 1.5, 0.72) + circle(1.5, 1.5, 0.7) },
@@ -240,6 +262,17 @@ export const EYE_INNER: Record<string, { label: string; d: string }> = {
   hbars: { label: "Horizontal bars", d: rr(0, 0.05, 3, 0.8, 0.4) + rr(0, 1.1, 3, 0.8, 0.4) + rr(0, 2.15, 3, 0.8, 0.4) },
   shield: { label: "Shield", d: shield(0.1, 0, 2.8, 3) },
   "pill-v": { label: "Vertical pill", d: rr(0.6, 0, 1.8, 3, 0.9) },
+  // Paso QR.1: 10 diseños nuevos (todos centrados en el cuadro 3×3, así se ven derechos en los tres ojos)
+  ring: { label: "Ring", d: circle(1.5, 1.5, 1.5) + circleR(1.5, 1.5, 0.7) },
+  target: { label: "Target", d: circle(1.5, 1.5, 1.5) + circleR(1.5, 1.5, 1.0) + circle(1.5, 1.5, 0.55) },
+  "rounded-sm": { label: "Small rounded", d: rr(0.3, 0.3, 2.4, 2.4, 0.7) },
+  "diamond-sm": { label: "Small diamond", d: "M1.5 0.25L2.75 1.5L1.5 2.75L0.25 1.5Z" },
+  triangle: { label: "Triangle", d: "M1.5 0.2L2.95 2.7H0.05Z" },
+  pentagon: { label: "Pentagon", d: poly(1.5, 1.6, 5, 1.62) },
+  "star-6": { label: "Star 6", d: star(1.5, 1.5, 1.68, 0.92, 6) },
+  "star-4": { label: "Star 4", d: star(1.5, 1.5, 1.7, 0.62, 4) },
+  leaves: { label: "Four leaves", d: rr4(0, 0, 1.4, 1.4, 0.7, 0, 0.7, 0) + rr4(1.6, 0, 1.4, 1.4, 0, 0.7, 0, 0.7) + rr4(0, 1.6, 1.4, 1.4, 0, 0.7, 0, 0.7) + rr4(1.6, 1.6, 1.4, 1.4, 0.7, 0, 0.7, 0) },
+  bolt: { label: "Bolt", d: "M1.85 0L0.45 1.75H1.35L1.05 3L2.55 1.15H1.6Z" },
 };
 
 /* ===================== MARCOS CON TEXTO ===================== */
@@ -273,6 +306,22 @@ export const FRAMES: Record<string, { label: string }> = {
   arrow: { label: "Arrows" },
   underline: { label: "Underlined" },
   minimal: { label: "Text only" },
+  // Paso QR.1: 15 marcos nuevos más creativos
+  "arrow-right": { label: "Big title + arrow" },
+  "arrow-left": { label: "Arrow on the left" },
+  "arrow-down": { label: "Title + down arrow" },
+  "cta-top": { label: "Button above" },
+  gift: { label: "Gift box" },
+  bag: { label: "Shopping bag" },
+  house: { label: "House" },
+  van: { label: "Service van" },
+  envelope: { label: "Envelope" },
+  tag: { label: "Price tag" },
+  chat: { label: "Chat bubble" },
+  seal: { label: "Star seal" },
+  "round-text": { label: "Round text" },
+  awning: { label: "Storefront" },
+  "id-card": { label: "ID badge" },
 };
 
 export type QrOptions = {
@@ -282,7 +331,17 @@ export type QrOptions = {
   gradient: "none" | "linear" | "radial"; fg2: string; gradientAngle: number;
   logo: string | null; logoSize: number; logoPad: number; logoRadius: number; logoBg: boolean;
   frame: string; frameText: string; frameColor: string; frameTextColor: string; radius: number;
+  // Paso QR.1 (opcionales para que los diseños viejos sigan funcionando)
+  eyeRot?: number; // giro del centro del ojo (los tres a la vez), en grados
+  eyeRotEach?: [number, number, number]; // ajuste fino de cada ojo: arriba-izq, arriba-der, abajo-izq
+  eyeFollow?: boolean; // el centro gira junto con el marco de cada esquina (como antes)
+  logoStyle?: "none" | "plate" | "border" | "shadow" | "glow"; // contenedor del logo
+  logoBorder?: string; // color del borde del contenedor
+  logoRound?: number; // esquinas redondeadas de la imagen del logo (0–1)
 };
+
+// Estilo del contenedor del logo (los diseños viejos solo tenían "placa blanca sí/no")
+export const logoStyleOf = (o: Pick<QrOptions, "logoStyle" | "logoBg">) => o.logoStyle ?? (o.logoBg ? "plate" : "none");
 
 const xml = (s: string) => s.replace(/[<>&"]/g, (m) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;" }[m]!));
 
@@ -363,7 +422,8 @@ export function logoWasReduced(o: QrOptions) {
 }
 
 // Arma el SVG completo (cuerpo, ojos, colores, logo y marco)
-export function buildQrSvg(o: QrOptions) {
+// "out": tamaño real en pixeles del lado más largo (descargas). Sin "out", el tamaño de diseño.
+export function buildQrSvg(o: QrOptions, out?: number) {
   // Con logo SIEMPRE nivel H (el más fuerte), para aguantar lo que el logo tapa
   const qr = QRCode.create(o.text || " ", { errorCorrectionLevel: o.logo ? "H" : o.ec });
   const n = qr.modules.size, m = o.margin, U = 10, S = (n + 2 * m) * U;
@@ -385,35 +445,54 @@ export function buildQrSvg(o: QrOptions) {
   }
 
   const ef = EYE_FRAME[o.eyeFrame] ?? EYE_FRAME.square, ei = EYE_INNER[o.eyeInner] ?? EYE_INNER.square;
-  const eye = (r0: number, c0: number, rot: number) => {
+  // Paso QR.1: el marco gira según la esquina (se ve espejeado y bonito), pero el CENTRO queda derecho
+  // en los tres ojos (antes la estrella salía chueca a la derecha y abajo) y se gira con el control.
+  const each = o.eyeRotEach ?? [0, 0, 0];
+  const eye = (r0: number, c0: number, rot: number, i: number) => {
     const x = (c0 + m) * U, y = (r0 + m) * U;
     const t = `translate(${x} ${y}) rotate(${rot} ${3.5 * U} ${3.5 * U}) scale(${U})`;
+    const ang = (o.eyeFollow ? rot : 0) + (o.eyeRot ?? 0) + (each[i] ?? 0);
+    const ti = `translate(${x} ${y}) scale(${U}) rotate(${f(ang)} 3.5 3.5) translate(2 2)`;
     return `<path transform="${t}" d="${ef.d}" fill="${o.eyeFrameColor}" fill-rule="evenodd"/>`
-      + `<path transform="${t} translate(2 2)" d="${ei.d}" fill="${o.eyeInnerColor}"/>`;
+      + `<path transform="${ti}" d="${ei.d}" fill="${o.eyeInnerColor}"/>`;
   };
-  const eyes = eye(0, 0, 0) + eye(0, n - 7, 90) + eye(n - 7, 0, -90);
+  const eyes = eye(0, 0, 0, 0) + eye(0, n - 7, 90, 1) + eye(n - 7, 0, -90, 2);
   const paint = o.gradient === "none" ? o.fg : "url(#qg)";
   const grad = o.gradient === "none" ? "" : o.gradient === "radial"
     ? `<radialGradient id="qg" gradientUnits="userSpaceOnUse" cx="${S / 2}" cy="${S / 2}" r="${S * 0.62}"><stop offset="0" stop-color="${o.fg}"/><stop offset="1" stop-color="${o.fg2}"/></radialGradient>`
     : `<linearGradient id="qg" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="${S}" y2="0" gradientTransform="rotate(${o.gradientAngle} ${S / 2} ${S / 2})"><stop offset="0" stop-color="${o.fg}"/><stop offset="1" stop-color="${o.fg2}"/></linearGradient>`;
 
-  let logo = "";
+  let logo = "", defs = grad;
   if (o.logo) {
-    const px = (bx + m) * U, ps = bs * U, prr = pr * U;
-    // Placa 100% blanca (#FFFFFF), con las esquinas de AFUERA redondeadas
-    if (o.logoBg) logo += `<rect x="${f(px)}" y="${f(px)}" width="${f(ps)}" height="${f(ps)}" rx="${f(prr)}" ry="${f(prr)}" fill="#FFFFFF"/>`;
+    const px = (bx + m) * U, ps = bs * U, prr = pr * U, style = logoStyleOf(o);
+    const plate = (extra = "") => `<rect x="${f(px)}" y="${f(px)}" width="${f(ps)}" height="${f(ps)}" rx="${f(prr)}" ry="${f(prr)}" fill="#FFFFFF" ${extra}/>`;
+    // Contenedor del logo POR FUERA del logo (esquinas redondeadas de afuera), como la caja blanca del "SCAN ME"
+    if (style === "plate") logo += plate();
+    if (style === "border") logo += plate(`stroke="${o.logoBorder || "#d5dde6"}" stroke-width="${f(U * 0.35)}"`);
+    if (style === "shadow") {
+      defs += `<filter id="qls" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="${f(U * 0.25)}" stdDeviation="${f(U * 0.55)}" flood-color="#0b1f3a" flood-opacity=".22"/></filter>`;
+      logo += plate(`filter="url(#qls)"`);
+    }
+    if (style === "glow") {
+      defs += `<filter id="qlg" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="${f(U * 0.7)}"/></filter>`;
+      logo += plate(`filter="url(#qlg)" opacity=".95"`) + plate();
+    }
     // El logo va completo (sin recortarlo); si la placa está muy redonda, se achica un poco para no tocar las curvas
-    const inset = pad < 1.5 ? lm * U * o.logoRadius * 0.16 : 0;
+    const inset = pad < 1.5 && style !== "none" ? lm * U * o.logoRadius * 0.16 : 0;
     const lx = (lo + m) * U + inset, ls = lm * U - inset * 2;
-    logo += `<image href="${o.logo}" x="${f(lx)}" y="${f(lx)}" width="${f(ls)}" height="${f(ls)}" preserveAspectRatio="xMidYMid meet"/>`;
+    const lr = Math.max(0, Math.min(1, o.logoRound ?? 0)) * ls / 2;
+    if (lr > 0) defs += `<clipPath id="qlc"><rect x="${f(lx)}" y="${f(lx)}" width="${f(ls)}" height="${f(ls)}" rx="${f(lr)}"/></clipPath>`;
+    logo += `<image href="${o.logo}" x="${f(lx)}" y="${f(lx)}" width="${f(ls)}" height="${f(ls)}" preserveAspectRatio="xMidYMid ${lr > 0 ? "slice" : "meet"}"${lr > 0 ? ` clip-path="url(#qlc)"` : ""}/>`;
   }
-  const code = `${grad ? `<defs>${grad}</defs>` : ""}<path d="${body}" fill="${paint}"/>${eyes}${logo}`;
+  const code = `${defs ? `<defs>${defs}</defs>` : ""}<path d="${body}" fill="${paint}"/>${eyes}${logo}`;
   const fr = frameSvg(o, S, U);
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${f(fr.W)} ${f(fr.H)}" width="${f(fr.W)}" height="${f(fr.H)}">${fr.back}<g transform="translate(${f(fr.x)} ${f(fr.y)})">${code}</g>${fr.front ?? ""}</svg>`;
+  const k = out ? out / Math.max(fr.W, fr.H) : 1;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${f(fr.W)} ${f(fr.H)}" width="${Math.round(fr.W * k)}" height="${Math.round(fr.H * k)}">${fr.defs ?? ""}${fr.back}<g transform="translate(${f(fr.x)} ${f(fr.y)})">${code}</g>${fr.front ?? ""}</svg>`;
 }
 
 /* ---------- Marcos ---------- */
-function frameSvg(o: QrOptions, S: number, U: number): { W: number; H: number; x: number; y: number; back: string; front?: string } {
+type FrameOut = { W: number; H: number; x: number; y: number; back: string; front?: string; defs?: string };
+function frameSvg(o: QrOptions, S: number, U: number): FrameOut {
   const fc = o.frameColor, tc = o.frameTextColor, raw = (o.frameText || "").toUpperCase(), txt = xml(raw);
   const bgFill = o.transparent ? "none" : o.bg;
   const solid = o.transparent ? "#ffffff" : o.bg; // donde el código va sobre color, siempre fondo sólido
@@ -577,6 +656,115 @@ function frameSvg(o: QrOptions, S: number, U: number): { W: number; H: number; x
   if (k === "minimal") {
     const th = U * 7, W = S, H = S + th;
     return { W, H, x: 0, y: 0, back: rrS(0, 0, W, H, (S * o.radius) / 2, bgFill) + T(W / 2, S + th / 2 - U * 1.2, fc, W - U * 3) };
+  }
+  // ======== Paso QR.1: marcos nuevos ========
+  const shadowDef = `<filter id="qfs" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="${f(U * 0.6)}" stdDeviation="${f(U * 1.1)}" flood-color="#0b1f3a" flood-opacity=".18"/></filter>`;
+  if (k === "arrow-right" || k === "arrow-left") {
+    const right = k === "arrow-right", side = U * 13, th = U * 12, W = B + side, H = th + B, bx = right ? 0 : side;
+    const mx = (x: number) => (right ? x : W - x);
+    const sx = mx(B - U * 0.5), sy = th * 0.5, c1x = mx(W - U * 0.8), c1y = sy + U * 1.5, c2x = mx(W - U * 0.8), c2y = th + B * 0.5, ex = mx(B + U * 1.6), ey = th + B * 0.6;
+    const a = Math.atan2(ey - c2y, ex - c2x), hl = U * 3.2;
+    const head = `M${f(ex - hl * Math.cos(a - 0.55))} ${f(ey - hl * Math.sin(a - 0.55))}L${f(ex)} ${f(ey)}L${f(ex - hl * Math.cos(a + 0.55))} ${f(ey - hl * Math.sin(a + 0.55))}`;
+    const curve = (dx: number, dy: number) => `M${f(sx + dx)} ${f(sy + dy)}C${f(c1x + dx)} ${f(c1y + dy)} ${f(c2x + dx)} ${f(c2y + dy)} ${f(ex + dx)} ${f(ey + dy)}`;
+    const arrow = `<g fill="none" stroke="${fc}" stroke-linecap="round" stroke-linejoin="round"><path d="${curve(0, 0)}" stroke-width="${f(U * 1.4)}"/><path d="${curve(U * 0.6, -U * 0.5)}" stroke-width="${f(U * 0.35)}" opacity=".7"/><path d="${curve(-U * 0.5, U * 0.6)}" stroke-width="${f(U * 0.3)}" opacity=".55"/><path d="${head}" stroke-width="${f(U * 1.4)}"/></g>`;
+    return { W, H, x: bx + P, y: th + P, defs: `<defs>${shadowDef}</defs>`,
+      back: rrS(0, 0, W, H, U * 2, bgFill) + T(bx + B / 2, th / 2, fc, B - U * 2, 6.5) + rrS(bx + U * 0.6, th + U * 0.6, B - U * 1.2, B - U * 1.2, U * 3, solid, `filter="url(#qfs)"`) + arrow };
+  }
+  if (k === "arrow-down") {
+    const th = U * 15, W = B, H = th + B;
+    const sx = W / 2 + U * 7, sy = th * 0.66, ex = W / 2 - U * 0.5, ey = th - U * 0.4;
+    const arrow = `<g fill="none" stroke="${fc}" stroke-linecap="round" stroke-linejoin="round" stroke-width="${f(U * 1.1)}"><path d="M${f(sx)} ${f(sy)}C${f(W / 2 + U * 1)} ${f(sy - U * 1)} ${f(ex)} ${f(sy + U * 0.5)} ${f(ex)} ${f(ey)}"/><path d="M${f(ex - U * 2)} ${f(ey - U * 2.4)}L${f(ex)} ${f(ey)}L${f(ex + U * 2.2)} ${f(ey - U * 2.2)}"/></g>`;
+    return { W, H, x: P, y: th + P, defs: `<defs>${shadowDef}</defs>`,
+      back: rrS(0, 0, W, H, U * 2, bgFill) + T(W / 2, th * 0.34, fc, W - U * 4, 5.5) + arrow + rrS(U * 0.6, th + U * 0.6, B - U * 1.2, B - U * 1.2, U * 3, solid, `filter="url(#qfs)"`) };
+  }
+  if (k === "cta-top") {
+    const ph = U * 8, gap = U * 5, W = B, H = ph + gap + B, sw = U * 0.8;
+    return { W, H, x: P, y: ph + gap + P,
+      back: rrS(U * 3, 0, W - U * 6, ph, ph / 2, fc) + T(W / 2, ph / 2, tc, W - U * 11)
+        + `<path d="M${f(W / 2 - U * 2)} ${f(ph + U * 1.2)}L${f(W / 2)} ${f(ph + U * 3.4)}L${f(W / 2 + U * 2)} ${f(ph + U * 1.2)}" fill="none" stroke="${fc}" stroke-width="${f(U * 0.9)}" stroke-linecap="round" stroke-linejoin="round"/>`
+        + rrS(sw / 2, ph + gap + sw / 2, W - sw, B - sw, U * 3, bgFill, `stroke="${fc}" stroke-width="${sw}"`) };
+  }
+  if (k === "gift") {
+    const bowH = U * 6.5, lidH = U * 8.5, side = U * 2.2, W = B + side * 2, bodyY = bowH + lidH, H = bodyY + B + side;
+    const kx = W / 2, ky = bowH - U * 0.3;
+    const bow = `<g fill="none" stroke="${fc}" stroke-width="${f(U * 1.1)}"><ellipse cx="${f(kx - U * 3.4)}" cy="${f(ky - U * 2)}" rx="${f(U * 3.4)}" ry="${f(U * 1.9)}" transform="rotate(-22 ${f(kx - U * 3.4)} ${f(ky - U * 2)})"/><ellipse cx="${f(kx + U * 3.4)}" cy="${f(ky - U * 2)}" rx="${f(U * 3.4)}" ry="${f(U * 1.9)}" transform="rotate(22 ${f(kx + U * 3.4)} ${f(ky - U * 2)})"/></g><circle cx="${f(kx)}" cy="${f(ky - U * 0.9)}" r="${f(U * 1.5)}" fill="${fc}"/>`;
+    return { W, H, x: side + P, y: bodyY + P,
+      back: bow + rrS(side * 0.5, bodyY - U * 0.5, W - side, B + side + U * 0.5, U * 2.4, fc) + rrS(side, bodyY, B, B, U * 2, solid)
+        + rrS(0, bowH, W, lidH, U * 1.6, fc) + `<rect x="${f(0)}" y="${f(bowH + lidH - U * 0.9)}" width="${f(W)}" height="${f(U * 0.9)}" fill="#000" opacity=".12"/>`
+        + T(W / 2, bowH + lidH / 2, tc, W - U * 6) };
+  }
+  if (k === "bag") {
+    const hH = U * 8, s = U * 2, tb = U * 8.5, W = B + s * 2, H = hH + s + B + tb;
+    const handle = (x1: number, x2: number) => `M${f(x1)} ${f(hH + U * 1.6)}C${f(x1)} ${f(U * 0.4)} ${f(x2)} ${f(U * 0.4)} ${f(x2)} ${f(hH + U * 1.6)}`;
+    return { W, H, x: s + P, y: hH + s + P,
+      back: `<path d="${handle(W * 0.3, W * 0.7)}" fill="none" stroke="${fc}" stroke-width="${f(U * 1.3)}" stroke-linecap="round"/>`
+        + rrS(0, hH, W, H - hH, U * 2.5, fc) + `<circle cx="${f(W * 0.3)}" cy="${f(hH + U * 1.6)}" r="${f(U * 0.7)}" fill="${solid}"/><circle cx="${f(W * 0.7)}" cy="${f(hH + U * 1.6)}" r="${f(U * 0.7)}" fill="${solid}"/>`
+        + rrS(s, hH + s + U * 1.4, B, B - U * 1.4, U * 2, solid) + rrS(s, hH + s, B, B, U * 2, solid) + T(W / 2, hH + s + B + tb / 2, tc, W - U * 4) };
+  }
+  if (k === "house") {
+    const roof = U * 13, s = U * 1.6, tb = U * 8, W = B + s * 2 + U * 2, y0 = roof + s * 0.4, H = y0 + B + tb;
+    return { W, H, x: U + s + P, y: y0 + P,
+      back: rrS(W * 0.7, U * 2.5, U * 3, U * 6, U * 0.5, fc) + `<path d="M${f(U * 0.5)} ${f(roof + U * 0.4)}L${f(W / 2)} ${f(U * 0.6)}L${f(W - U * 0.5)} ${f(roof + U * 0.4)}Z" fill="${fc}" stroke="${fc}" stroke-width="${f(U)}" stroke-linejoin="round"/>`
+        + `<circle cx="${f(W / 2)}" cy="${f(roof * 0.6)}" r="${f(U * 1.9)}" fill="${solid}"/>`
+        + rrS(U, roof, W - U * 2, H - roof, U * 1.5, fc) + rrS(U + s, y0, B, B, U * 2, solid) + T(W / 2, y0 + B + tb / 2, tc, W - U * 6) };
+  }
+  if (k === "van") {
+    const s = U * 2, cargoW = B + s * 2, bodyH = B + s * 2, cw = U * 17, W = cargoW + cw, wr = U * 4.5, tb = U * 8, H = bodyH + wr + tb, cx0 = cargoW - U;
+    const cab = `M${f(cx0)} ${f(bodyH * 0.14)}H${f(cx0 + cw * 0.48)}Q${f(cx0 + cw * 0.62)} ${f(bodyH * 0.14)} ${f(cx0 + cw * 0.72)} ${f(bodyH * 0.24)}L${f(W - U * 1.4)} ${f(bodyH * 0.5)}Q${f(W)} ${f(bodyH * 0.54)} ${f(W)} ${f(bodyH * 0.64)}V${f(bodyH - U * 1.5)}Q${f(W)} ${f(bodyH)} ${f(W - U * 1.5)} ${f(bodyH)}H${f(cx0)}Z`;
+    const win = `M${f(cx0 + U * 2.5)} ${f(bodyH * 0.22)}H${f(cx0 + cw * 0.6)}L${f(W - U * 3.2)} ${f(bodyH * 0.47)}H${f(cx0 + U * 2.5)}Z`;
+    const wheel = (x: number) => `<circle cx="${f(x)}" cy="${f(bodyH)}" r="${f(wr)}" fill="#1f2937"/><circle cx="${f(x)}" cy="${f(bodyH)}" r="${f(wr * 0.42)}" fill="#e5e7eb"/>`;
+    return { W, H, x: s + P, y: s + P,
+      back: `<path d="${cab}" fill="${fc}"/><path d="${win}" fill="${solid}" opacity=".9"/>` + rrS(W - U * 2.2, bodyH * 0.68, U * 1.6, U * 1.2, U * 0.4, "#fde68a")
+        + rrS(0, 0, cargoW, bodyH, U * 3, fc) + rrS(s, s, B, B, U * 2, solid) + wheel(cargoW * 0.24) + wheel(cargoW * 0.78) + wheel(cx0 + cw * 0.55)
+        + T(W / 2, bodyH + wr + tb / 2, fc, W - U * 4) };
+  }
+  if (k === "envelope") {
+    const s = U * 2, pocketH = U * 12, W = B + s * 2, py = B - U * 2, H = py + pocketH;
+    return { W, H, x: s + P, y: P,
+      back: `<path d="M0 ${f(B * 0.42 + U * 2)}L${f(W / 2)} ${f(B * 0.18)}L${f(W)} ${f(B * 0.42 + U * 2)}Z" fill="${fc}" stroke="${fc}" stroke-width="${f(U * 2)}" stroke-linejoin="round" opacity=".8"/>` + rrS(0, B * 0.42, W, H - B * 0.42, U * 2, fc, `opacity=".8"`) + rrS(s, 0, B, B, U * 2, solid, `stroke="${fc}" stroke-width="${f(U * 0.5)}"`),
+      front: rrS(0, py, W, pocketH, U * 2, fc) + `<path d="M${f(U * 0.8)} ${f(py + U * 0.6)}L${f(W / 2)} ${f(py + pocketH * 0.4)}L${f(W - U * 0.8)} ${f(py + U * 0.6)}" fill="none" stroke="${tc}" stroke-opacity=".45" stroke-width="${f(U * 0.5)}" stroke-linejoin="round"/>`
+        + T(W / 2, py + pocketH * 0.72, tc, W - U * 8, 2.8) };
+  }
+  if (k === "tag") {
+    const top = U * 9, s = U * 2, tb = U * 8, W = B + s * 2, H = top + B + tb;
+    const shape = `M0 ${f(top + U * 2)}Q0 ${f(top)} ${f(U * 1.6)} ${f(top - U * 1.2)}L${f(W / 2 - U * 3)} ${f(U * 1.4)}Q${f(W / 2)} 0 ${f(W / 2 + U * 3)} ${f(U * 1.4)}L${f(W - U * 1.6)} ${f(top - U * 1.2)}Q${f(W)} ${f(top)} ${f(W)} ${f(top + U * 2)}V${f(H - U * 3)}Q${f(W)} ${f(H)} ${f(W - U * 3)} ${f(H)}H${f(U * 3)}Q0 ${f(H)} 0 ${f(H - U * 3)}Z`;
+    return { W, H, x: s + P, y: top + P,
+      back: `<path d="${shape}" fill="${fc}"/><circle cx="${f(W / 2)}" cy="${f(U * 4.6)}" r="${f(U * 1.6)}" fill="${solid}"/>` + rrS(s, top, B, B, U * 2, solid) + T(W / 2, top + B + tb / 2, tc, W - U * 5) };
+  }
+  if (k === "chat") {
+    const s = U * 2, tb = U * 8, tail = U * 5, W = B + s * 2, bh = s + B + tb, H = bh + tail;
+    return { W, H, x: s + P, y: s + P,
+      back: rrS(0, 0, W, bh, U * 3.5, fc) + `<path d="M${f(U * 6)} ${f(bh - 1)}L${f(U * 3.5)} ${f(bh + tail)}L${f(U * 14)} ${f(bh - 1)}Z" fill="${fc}" stroke="${fc}" stroke-width="${f(U * 0.6)}" stroke-linejoin="round"/>`
+        + rrS(s, s, B, B, U * 2.2, solid) + T(W / 2, s + B + tb / 2, tc, W - U * 5) };
+  }
+  if (k === "seal") {
+    const c = S + U * 2, R = (c / 2) * Math.SQRT2 + U * 4.5, W = R * 2, H = R * 2, by = R - c / 2 - U * 2;
+    const ph = U * 7, pw = c * 0.85, py = by + c - U * 1;
+    return { W, H, x: R - S / 2, y: by + U,
+      back: `<path d="${star(R, R, R, R - U * 2.2, 26)}" fill="${fc}" stroke="${fc}" stroke-width="${f(U * 0.6)}" stroke-linejoin="round"/>` + rrS(R - c / 2, by, c, c, U * 3, solid),
+      front: rrS(R - pw / 2, py, pw, ph, ph / 2, solid, `stroke="${fc}" stroke-width="${f(U * 0.6)}"`) + T(R, py + ph / 2, fc, pw - U * 4) };
+  }
+  if (k === "round-text") {
+    const c = S + U * 2, inner = (c / 2) * Math.SQRT2 + U * 0.6, R = inner + U * 8, W = R * 2, H = R * 2, rt = inner + U * 4;
+    const fs = Math.max(U * 2, Math.min(U * 4.4, (Math.PI * rt * 0.9) / len / 0.8));
+    const arc = `M${f(R - rt)} ${f(R)}A${f(rt)} ${f(rt)} 0 0 1 ${f(R + rt)} ${f(R)}`;
+    return { W, H, x: R - S / 2, y: R - S / 2, defs: `<defs><path id="qrt" d="${arc}"/></defs>`,
+      back: `<circle cx="${f(R)}" cy="${f(R)}" r="${f(R)}" fill="${fc}"/><circle cx="${f(R)}" cy="${f(R)}" r="${f(inner)}" fill="${solid}"/>`
+        + `<circle cx="${f(R - rt)}" cy="${f(R + U * 1.2)}" r="${f(U * 0.9)}" fill="${tc}"/><circle cx="${f(R + rt)}" cy="${f(R + U * 1.2)}" r="${f(U * 0.9)}" fill="${tc}"/>`
+        + (raw ? `<text font-size="${f(fs)}" ${font} fill="${tc}" dominant-baseline="central"><textPath href="#qrt" startOffset="50%" text-anchor="middle">${txt}</textPath></text>` : "") };
+  }
+  if (k === "awning") {
+    const aw = U * 9, s = U * 1.8, tb = U * 8, W = B + s * 2 + U * 2, y0 = aw + U * 0.5, H = y0 + B + tb, n = 7, sw = W / n, a = aw * 0.7;
+    let stripes = "";
+    for (let i = 0; i < n; i++) { const x = i * sw; stripes += `<path d="M${f(x)} 0H${f(x + sw)}V${f(a)}A${f(sw / 2)} ${f(sw / 2)} 0 0 1 ${f(x)} ${f(a)}Z" fill="${i % 2 ? solid : fc}" ${i % 2 ? `stroke="${fc}" stroke-width="${f(U * 0.3)}"` : ""}/>`; }
+    return { W, H, x: U + s + P, y: y0 + P,
+      back: rrS(U, aw * 0.5, W - U * 2, H - aw * 0.5, U * 2, fc) + rrS(U + s, y0, B, B, U * 2, solid) + stripes + rrS(0, 0, W, U * 1.6, U * 0.8, fc) + T(W / 2, y0 + B + tb / 2, tc, W - U * 6) };
+  }
+  if (k === "id-card") {
+    const s = U * 2, tb = U * 9, top = U * 6, W = B + s * 2, y0 = top + U * 2.4, H = y0 + B + tb;
+    return { W, H, x: s + P, y: y0 + P,
+      back: rrS(W / 2 - U * 4.5, 0, U * 9, U * 6, U * 1.6, fc, `opacity=".7"`) + rrS(0, U * 3.2, W, H - U * 3.2, U * 3, fc)
+        + rrS(W / 2 - U * 4, U * 4.3, U * 8, U * 1.4, U * 0.7, solid) + rrS(s, y0, B, B, U * 2, solid) + T(W / 2, y0 + B + tb / 2, tc, W - U * 5) };
   }
   // Sin marco
   return { W: S, H: S, x: 0, y: 0, back: rrS(0, 0, S, S, (S * o.radius) / 2, bgFill) };
