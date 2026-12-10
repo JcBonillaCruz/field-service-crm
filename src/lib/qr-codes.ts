@@ -17,10 +17,13 @@ export type QrRecord = {
   id: string; company_id: string; code: string; name: string; kind: QrKind; dynamic: boolean;
   content: QrFields; target: string; design: QrDesign;
   scan_count: number; last_scan_at: string | null; created_at: string; updated_at: string; deleted_at: string | null;
+  downloads?: QrDownload[];
 };
+// Paso QR.5: cada descarga deja una versión (qué llevaba el código cuando se imprimió)
+export type QrDownload = { at: string; format: string; size: number; kind: QrKind; dynamic: boolean; summary: string; content: QrFields; name: string };
 // Paso QR.2: colores oficiales de la marca (como los manda el diseñador)
 export type BrandColor = { id: string; name: string; hex: string; cmyk: string | null };
-export const QR_SELECT = "id, company_id, code, name, kind, dynamic, content, target, design, scan_count, last_scan_at, created_at, updated_at, deleted_at";
+export const QR_SELECT = "id, company_id, code, name, kind, dynamic, content, target, design, scan_count, last_scan_at, created_at, updated_at, deleted_at, downloads";
 
 export const DEFAULT_DESIGN: QrDesign = {
   ec: "H", margin: 4, body: "rounded", eyeFrame: "rounded", eyeInner: "rounded", fg: "#1a2744", bg: "#ffffff", eyeFrameColor: "#e8713a", eyeInnerColor: "#1a2744",

@@ -14245,7 +14245,7 @@
     "emptyHint": "Create one and it is saved automatically.",
     "noDeleted": "No deleted codes",
     "dynamicTag": "Dynamic",
-    "staticTag": "Static",
+    "staticTag": "Direct",
     "deletedTag": "Deleted",
     "scansWord": "scans",
     "lastScan": "Last scan",
@@ -14383,7 +14383,7 @@
     "pdfColors": "Print colors · HEX · RGB · CMYK",
     "statsTitle": "Scan stats",
     "statsHint": "All your dynamic QR codes: when, where and with what phone they were scanned.",
-    "staticNoStats": "This is a static code, so its scans can't be counted. Make it dynamic in the editor to track new prints.",
+    "staticNoStats": "This is a Direct code: your information goes inside it, so scans can't be counted. Everything else (design, information and downloaded versions) is saved.",
     "lastDays": "Last {n} days",
     "allTime": "All time",
     "kScansPeriod": "Scans",
@@ -14450,6 +14450,12 @@
     "opensWa": "WhatsApp to {x}",
     "opensEmail": "Email to {x}",
     "opensCard": "Save contact: {x}",
-    "opensWifi": "Join Wi‑Fi: {x}"
+    "opensWifi": "Join Wi‑Fi: {x}",
+    "versions": "Downloaded versions",
+    "versionsHint": "Each time you download, what the code carried is saved here, so you know which version is printed and can go back to it.",
+    "noVersions": "No downloads yet.",
+    "latest": "Latest",
+    "useVersion": "Use this version",
+    "modeDirectShort": "Direct"
   }
 }

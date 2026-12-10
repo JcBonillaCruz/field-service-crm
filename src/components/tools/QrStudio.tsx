@@ -6,7 +6,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
 import ColorPicker, { hexToCmyk } from "@/components/ui/ColorPicker";
 import { BODY, EYE_FRAME, EYE_INNER, FRAMES, QrOptions, bodyPreviewPath, buildQrSvg, logoStyleOf, logoWasReduced } from "@/lib/qr-design";
-import { BrandColor, DEFAULT_DESIGN, QR_KINDS, QrDesign, QrFields, QrKind, QrRecord, canBeDynamic, newShortCode, qrPayload, qrSummary, shortUrl } from "@/lib/qr-codes";
+import { BrandColor, DEFAULT_DESIGN, QR_KINDS, QrDownload, QrDesign, QrFields, QrKind, QrRecord, canBeDynamic, newShortCode, qrPayload, qrSummary, shortUrl } from "@/lib/qr-codes";
 import { shapeLabel } from "@/lib/qr-labels";
 import { createClient } from "@/lib/supabase/client";
 import AddressLine from "@/components/AddressLine";
@@ -289,13 +289,23 @@ export default function QrStudio({ companyId, company, logoUrl, phone, website, 
     img.onerror = () => res(null);
     img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(s)}`;
   });
-  const before = async () => { await save(); }; // el código siempre queda guardado antes de imprimirlo
+  const before = async (format = "") => { // el código siempre queda guardado antes de imprimirlo
+    await save();
+    // Paso QR.5: se anota la versión descargada (qué llevaba, cuándo, formato y tamaño)
+    if (!idRef.current || !format) return;
+    try {
+      const { data } = await sb.from("qr_codes").select("downloads").eq("id", idRef.current).maybeSingle();
+      const prev = Array.isArray(data?.downloads) ? (data!.downloads as QrDownload[]) : [];
+      const v: QrDownload = { at: new Date().toISOString(), format, size, kind, dynamic: isDyn, summary: qrSummary(kind, f), content: f, name: name.trim() || autoName() };
+      await sb.from("qr_codes").update({ downloads: [v, ...prev].slice(0, 100) }).eq("id", idRef.current);
+    } catch { /* nada */ }
+  };
   const dl = {
-    svg: async () => { await before(); saveFile(new Blob([outSvg()], { type: "image/svg+xml" }), `${slug}-qr-${size}.svg`); },
-    png: async () => { await before(); const r = await raster("image/png"); if (r) saveFile(r.blob, `${slug}-qr-${size}.png`); },
-    jpg: async () => { await before(); const r = await raster("image/jpeg"); if (r) saveFile(r.blob, `${slug}-qr-${size}.jpg`); },
+    svg: async () => { await before("SVG"); saveFile(new Blob([outSvg()], { type: "image/svg+xml" }), `${slug}-qr-${size}.svg`); },
+    png: async () => { await before("PNG"); const r = await raster("image/png"); if (r) saveFile(r.blob, `${slug}-qr-${size}.png`); },
+    jpg: async () => { await before("JPG"); const r = await raster("image/jpeg"); if (r) saveFile(r.blob, `${slug}-qr-${size}.jpg`); },
     pdf: async () => {
-      await before();
+      await before("PDF");
       const r = await raster("image/png"); if (!r) return;
       const { PDFDocument, StandardFonts, rgb } = await import("pdf-lib");
       const pdf = await PDFDocument.create(); const png = await pdf.embedPng(new Uint8Array(await r.blob.arrayBuffer()));

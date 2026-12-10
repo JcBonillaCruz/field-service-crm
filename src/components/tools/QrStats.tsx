@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import { useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { exportQrCodes } from "@/lib/qr-backup";
 import { useLocale, useTranslations } from "next-intl";
-import { QrRecord, qrSummary } from "@/lib/qr-codes";
+import { QrDownload, QrRecord, qrSummary } from "@/lib/qr-codes";
 import { KIND_TONE, KindArt, QrBadgeArt } from "@/components/tools/QrArt";
 import QrThumb from "@/components/tools/QrThumb";
 import { ago } from "@/components/tools/QrList";
@@ -27,6 +28,35 @@ export default function QrStats({ codes, scans, single = false, companyLogo }: {
   const [period, setPeriod] = useState<Period>(30);
   const [origin] = useState(() => (typeof window !== "undefined" ? window.location.origin : ""));
   const rec = single ? codes[0] : null;
+  const router = useRouter();
+  const [restoring, setRestoring] = useState<string | null>(null);
+  // Paso QR.5: regresar a una versión descargada (vuelve a poner esa información y abre el editor)
+  async function restore(v: QrDownload) {
+    if (!rec) return; setRestoring(v.at);
+    await createClient().from("qr_codes").update({ kind: v.kind, dynamic: v.dynamic, content: v.content, name: v.name || rec.name }).eq("id", rec.id);
+    router.push(`/dashboard/tools/qr/${rec.id}/edit`);
+  }
+  const versions = (rec?.downloads ?? []) as QrDownload[];
+  const versionsBlock = rec ? (
+    <div className="mb-4 rounded-2xl border border-slate-200 bg-white p-4">
+      <h3 className="mb-1 text-[14px] font-semibold text-[#0b1f3a]">{t("versions")}</h3>
+      <p className="mb-3 text-[12.5px] text-slate-500">{t("versionsHint")}</p>
+      {versions.length === 0 ? <p className="py-3 text-center text-[13px] text-slate-400">{t("noVersions")}</p> : (
+        <div className="divide-y divide-slate-100">
+          {versions.map((v, i) => (
+            <div key={v.at} className="flex flex-wrap items-center gap-3 py-2.5">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg" style={{ background: KIND_TONE[v.kind]?.bg }}><KindArt kind={v.kind} className="h-5 w-5" /></span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[13.5px] font-semibold text-[#0b1f3a]">{t(`kind.${v.kind}`)} · {v.summary || "—"}{i === 0 && <span className="ml-2 rounded-[10px] border border-[#14a39a] px-1.5 text-[10.5px] font-semibold text-[#0f766e]">{t("latest")}</span>}</p>
+                <p className="text-[12px] text-slate-500">{new Date(v.at).toLocaleString("en-US", { month: "numeric", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }).replace(",", " ·")} · {v.format} · {v.size} px · {v.dynamic ? t("dynamicTag") : t("modeDirectShort")}</p>
+              </div>
+              {i > 0 && <button type="button" disabled={restoring === v.at} onClick={() => restore(v)} className="whitespace-nowrap rounded-lg border border-slate-200 px-3 py-1.5 text-[12.5px] font-semibold text-slate-700 hover:border-[#14a39a] hover:text-[#0f766e] disabled:opacity-60">{t("useVersion")}</button>}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  ) : null;
   const byId = useMemo(() => new Map(codes.map((c) => [c.id, c])), [codes]);
   const list = useMemo(() => (period ? scans.filter((s) => Date.now() - new Date(s.scanned_at).getTime() < period * 86400000) : scans), [scans, period]);
   const unique = new Set(list.map((s) => s.ip_hash).filter(Boolean)).size;
@@ -66,7 +96,7 @@ export default function QrStats({ codes, scans, single = false, companyLogo }: {
     list.forEach((s) => m.set(s.qr_id, (m.get(s.qr_id) ?? 0) + 1));
     return Array.from(m.entries()).sort((a, b) => b[1] - a[1]).slice(0, 8);
   }, [list]);
-  const fmt = (iso: string) => new Date(iso).toLocaleString(locale, { month: "numeric", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
+  const fmt = (iso: string) => new Date(iso).toLocaleString("en-US", { month: "numeric", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
 
   const card = "rounded-2xl border border-slate-200 bg-white p-4";
   const h3 = "mb-3 text-[14px] font-semibold text-[#0b1f3a]";
@@ -99,7 +129,8 @@ export default function QrStats({ codes, scans, single = false, companyLogo }: {
           <div><h1 className="text-[20px] font-semibold text-[#0b1f3a]">{t("statsTitle")}</h1><p className="text-[13px] text-slate-500">{t("statsHint")}</p></div>
         </div>
       )}
-      {rec && !rec.dynamic && <p className="mb-4 rounded-xl border border-slate-200 bg-white p-3 text-[13px] text-slate-500">{t("staticNoStats")}</p>}
+      {versionsBlock}
+      {rec && !rec.dynamic && scans.length === 0 ? <p className="mb-4 rounded-xl border border-slate-200 bg-white p-3 text-[13px] text-slate-500">{t("staticNoStats")}</p> : <>
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
         {([7, 30, 90, 0] as Period[]).map((p) => (
@@ -162,6 +193,7 @@ export default function QrStats({ codes, scans, single = false, companyLogo }: {
           </div>
         )}
       </div>
+      </>}
     </div>
   );
 }

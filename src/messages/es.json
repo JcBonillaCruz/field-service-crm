@@ -14240,7 +14240,7 @@
     "emptyHint": "Crea uno y se guarda solo.",
     "noDeleted": "No hay códigos borrados",
     "dynamicTag": "Dinámico",
-    "staticTag": "Fijo",
+    "staticTag": "Directo",
     "deletedTag": "Borrado",
     "scansWord": "escaneos",
     "lastScan": "Último escaneo",
@@ -14378,7 +14378,7 @@
     "pdfColors": "Colores para imprenta · HEX · RGB · CMYK",
     "statsTitle": "Estadísticas de escaneo",
     "statsHint": "Todos tus códigos QR dinámicos: cuándo, dónde y con qué teléfono los escanearon.",
-    "staticNoStats": "Este es un código fijo, por eso no se pueden contar sus escaneos. Hazlo dinámico en el editor para contar las nuevas impresiones.",
+    "staticNoStats": "Este es un código Directo: tu información va dentro del código, por eso no se pueden contar los escaneos. Todo lo demás (diseño, información y versiones descargadas) queda guardado.",
     "lastDays": "Últimos {n} días",
     "allTime": "Todo",
     "kScansPeriod": "Escaneos",
@@ -14445,6 +14445,12 @@
     "opensWa": "WhatsApp al {x}",
     "opensEmail": "Correo a {x}",
     "opensCard": "Guardar contacto: {x}",
-    "opensWifi": "Conectarse al Wi‑Fi: {x}"
+    "opensWifi": "Conectarse al Wi‑Fi: {x}",
+    "versions": "Versiones descargadas",
+    "versionsHint": "Cada vez que descargas, aquí queda guardado lo que llevaba el código, para saber qué versión está impresa y poder regresar a ella.",
+    "noVersions": "Todavía no hay descargas.",
+    "latest": "La más reciente",
+    "useVersion": "Usar esta versión",
+    "modeDirectShort": "Directo"
   }
 }
