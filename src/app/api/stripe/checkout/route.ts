@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { admin } from "@/lib/push";
 import { balanceOf, round2, type SalesDoc, type SalesLine } from "@/lib/sales";
-import { appFeeCents, originOf, stripe, stripeReady } from "@/lib/stripe";
+import { STRIPE_V2_VERSION, appFeeCents, originOf, publishableKey, stripe, stripeReady } from "@/lib/stripe";
 import { customerEmail } from "@/lib/jobs-notify";
 import { cardView } from "@/lib/card-price";
 import { docCardPct } from "@/lib/stripe-sync";
@@ -12,13 +12,15 @@ export const dynamic = "force-dynamic";
 // Paso 10.2 · "Pagar ahora" desde el enlace público de la factura (/share/[token]). No necesita cuenta.
 //   POST { token, amount?, lang?, method? } → crea el Checkout de Stripe EN LA CUENTA DE LA EMPRESA y devuelve la URL
 //   Paso 10b: con "precio con tarjeta" activo, method = "card" cobra el precio con tarjeta y "bank" el precio normal (ACH)
+//   Paso 10.10: con embedded = true devuelve { clientSecret, publishableKey, account } para el formulario propio
+//   dentro de la factura (colores de la compañía, sin marca de Stripe). Si algo falla, devuelve { url } como antes.
 // El monto nunca pasa del saldo; si la empresa no permite pago parcial, siempre es el saldo completo.
 // =====================================================================
 export async function POST(req: Request) {
   if (!stripeReady()) return NextResponse.json({ error: "Online payments aren't available." }, { status: 501 });
   const db = admin();
   if (!db) return NextResponse.json({ error: "Server key missing." }, { status: 500 });
-  const body = (await req.json().catch(() => ({}))) as { token?: unknown; amount?: unknown; lang?: unknown; method?: unknown };
+  const body = (await req.json().catch(() => ({}))) as { token?: unknown; amount?: unknown; lang?: unknown; method?: unknown; embedded?: unknown };
   const token = typeof body.token === "string" ? body.token.slice(0, 200) : "";
   if (!token) return NextResponse.json({ error: "Missing link." }, { status: 400 });
 
@@ -59,8 +61,8 @@ export async function POST(req: Request) {
   const label = `${lang === "es" ? "Factura" : "Invoice"} ${doc.number}`;
   const meta = { doc_id: doc.id, company_id: doc.company_id, invoice: doc.number, applied_cents: String(appliedCents) };
   try {
-    const params = {
-        mode: "payment", locale: lang, client_reference_id: doc.id, allowed_payment_method_types: methods, billing_address_collection: "required", // Paso 10.5m: nombre y dirección de quien paga (ayuda contra fraude y contracargos)
+    const base = {
+        mode: "payment", client_reference_id: doc.id, allowed_payment_method_types: methods, billing_address_collection: "required", // Paso 10.5m: nombre y dirección de quien paga (ayuda contra fraude y contracargos)
         customer_email: email || undefined,
         line_items: [{ quantity: 1, price_data: { currency: "usd", unit_amount: cents, product_data: { name: label, description: company?.name || undefined } } }],
         payment_intent_data: {
@@ -68,20 +70,61 @@ export async function POST(req: Request) {
           application_fee_amount: fee > 0 ? fee : undefined, metadata: meta,
         },
         metadata: meta,
-        success_url: `${origin}/share/${token}?paid={CHECKOUT_SESSION_ID}${lang === "es" ? "&lang=es" : ""}`,
-        cancel_url: `${origin}/share/${token}${lang === "es" ? "?lang=es" : ""}`,
     };
+    const back = `${origin}/share/${token}?paid={CHECKOUT_SESSION_ID}${lang === "es" ? "&lang=es" : ""}`;
     // Paso 10g: solo tarjeta (y Apple/Google Pay). Se apaga Link, que además ofrece "Banco" y Klarna.
-    let session: { id: string; url: string };
-    try {
-      session = await stripe<{ id: string; url: string }>("/v1/checkout/sessions", { method: "POST", account: acct.account_id, params: { ...params, wallet_options: { link: { display: "never" } } } });
-    } catch (e) {
-      if (!/wallet_options/i.test((e as Error).message)) throw e;
-      session = await stripe<{ id: string; url: string }>("/v1/checkout/sessions", { method: "POST", account: acct.account_id, params });
+    const create = async (params: Record<string, unknown>, version?: string) => {
+      try {
+        return await stripe<{ id: string; url?: string | null; client_secret?: string | null }>("/v1/checkout/sessions", { method: "POST", account: acct.account_id, version, params: { ...params, wallet_options: { link: { display: "never" } } } });
+      } catch (e) {
+        if (!/wallet_options/i.test((e as Error).message)) throw e;
+        return await stripe<{ id: string; url?: string | null; client_secret?: string | null }>("/v1/checkout/sessions", { method: "POST", account: acct.account_id, version, params });
+      }
+    };
+    const opened = () => db.from("sales_activity").insert({ company_id: doc.company_id, entity: "invoice", entity_id: doc.id, actor_name: "System", message: "Customer opened the online payment page" }).then(() => 0, () => 0);
+
+    // Paso 10.10: formulario propio dentro de la factura
+    const pk = body.embedded === true ? publishableKey() : null;
+    if (pk) {
+      try {
+        const host = new URL(origin).hostname;
+        const [session] = await Promise.all([
+          create({ ...base, ui_mode: "elements", return_url: back }, STRIPE_V2_VERSION),
+          ensureWalletDomain(acct.account_id, host), // Apple Pay / Google Pay necesitan el dominio registrado en la cuenta de la empresa
+        ]);
+        if (session.client_secret) {
+          await opened();
+          return NextResponse.json({ clientSecret: session.client_secret, publishableKey: pk, account: acct.account_id, email: Boolean(email), version: STRIPE_V2_VERSION });
+        }
+      } catch (e) {
+        console.error("[stripe/checkout] embedded form failed, using Stripe page:", (e as Error).message);
+      }
     }
-    await db.from("sales_activity").insert({ company_id: doc.company_id, entity: "invoice", entity_id: doc.id, actor_name: "System", message: "Customer opened the online payment page" }).then(() => 0, () => 0);
+
+    // Página de Stripe (como antes)
+    const session = await create({
+      ...base, locale: lang,
+      success_url: back,
+      cancel_url: `${origin}/share/${token}${lang === "es" ? "?lang=es" : ""}`,
+    });
+    await opened();
     return NextResponse.json({ url: session.url });
   } catch (e) {
     return NextResponse.json({ error: (e as Error).message || "Stripe error" }, { status: 502 });
+  }
+}
+
+// Paso 10.10: registra el dominio (app.brightproapp.com / beta.brightproapp.com) en la cuenta de la empresa
+// para que Apple Pay y Google Pay salgan en el formulario. Se hace una vez por dominio; si falla, la tarjeta sigue funcionando.
+const walletDone = new Set<string>();
+async function ensureWalletDomain(account: string, host: string) {
+  const k = `${account}|${host}`;
+  if (walletDone.has(k) || !host.endsWith("brightproapp.com")) return; // solo los dominios de BrightPro (no localhost ni vistas previas)
+  try {
+    const list = await stripe<{ data: { id: string; enabled?: boolean }[] }>("/v1/payment_method_domains", { account, params: { domain_name: host, limit: 1 } });
+    if (!list.data?.length) await stripe("/v1/payment_method_domains", { method: "POST", account, params: { domain_name: host } });
+    walletDone.add(k);
+  } catch (e) {
+    console.error("[stripe/checkout] wallet domain:", (e as Error).message);
   }
 }

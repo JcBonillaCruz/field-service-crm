@@ -34,7 +34,7 @@ export class StripeError extends Error {
   constructor(message: string, public status: number, public code?: string) { super(message); }
 }
 
-export async function stripe<T = Record<string, unknown>>(path: string, o: { method?: "GET" | "POST" | "DELETE"; params?: Params; account?: string; idempotency?: string } = {}): Promise<T> {
+export async function stripe<T = Record<string, unknown>>(path: string, o: { method?: "GET" | "POST" | "DELETE"; params?: Params; account?: string; idempotency?: string; version?: string } = {}): Promise<T> {
   const key = process.env.STRIPE_SECRET_KEY;
   if (!key) throw new StripeError("Stripe isn't set up yet.", 501, "not_configured");
   const method = o.method ?? "GET";
@@ -44,6 +44,7 @@ export async function stripe<T = Record<string, unknown>>(path: string, o: { met
   if (method !== "GET") headers["Content-Type"] = "application/x-www-form-urlencoded";
   if (o.account) headers["Stripe-Account"] = o.account;
   if (o.idempotency) headers["Idempotency-Key"] = o.idempotency;
+  if (o.version) headers["Stripe-Version"] = o.version; // Paso 10.10: el formulario propio necesita la versión nueva de la API
   const res = await fetch(url, { method, headers, body: method === "GET" ? undefined : body, cache: "no-store" });
   const json = (await res.json().catch(() => ({}))) as { error?: { message?: string; code?: string } } & T;
   if (!res.ok) throw new StripeError(json.error?.message || `Stripe error ${res.status}`, res.status, json.error?.code);
@@ -110,3 +111,14 @@ export function accountState(a: StripeAccountV2) {
   };
 }
 export const ACCOUNT_INCLUDE: [string, string][] = [["include", "configuration.merchant"], ["include", "requirements"]];
+
+// ---------------------------------------------------------------------
+// Paso 10.10 · Formulario de pago propio (sin salir de la factura).
+// STRIPE_PUBLISHABLE_KEY → llave pública (pk_test_… en beta, pk_live_… en producción). No es secreta.
+// Si falta o no corresponde a la llave secreta (live con live, test con test), se usa la página de Stripe como antes.
+// ---------------------------------------------------------------------
+export function publishableKey() {
+  const pk = (process.env.STRIPE_PUBLISHABLE_KEY ?? "").trim();
+  if (!pk.startsWith("pk_")) return null;
+  return pk.startsWith("pk_live_") === stripeLive() ? pk : null;
+}
