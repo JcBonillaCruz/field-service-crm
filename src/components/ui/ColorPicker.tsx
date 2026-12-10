@@ -53,10 +53,14 @@ function useDrag(onMove: (x: number, y: number) => void) {
   };
 }
 
-export default function ColorPicker({ label, value, onChange, cmyk = false, swatches, swatchLabel = "Brand colors" }: {
+type Cmyk = { c: string; m: string; y: string; k: string };
+const parseCmyk = (v: string | undefined | null) => { const n = (v ?? "").match(/\d+(\.\d+)?/g); return n && n.length >= 4 ? { c: n[0], m: n[1], y: n[2], k: n[3] } : null; };
+
+export default function ColorPicker({ label, value, onChange, cmyk = false, swatches, swatchLabel = "Brand colors", official, officialLabel = "Official" }: {
   label: string; value: string; onChange: (hex: string) => void;
   cmyk?: boolean; // Paso QR.1: muestra el selector RGB · CMYK (para imprimir)
   swatches?: string[]; swatchLabel?: string; // colores de la marca para escoger con un toque
+  official?: Record<string, string>; officialLabel?: string; // Paso QR.2: CMYK oficial de cada color de marca (hex → "100, 89, 36, 30")
 }) {
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<"rgb" | "cmyk">("rgb");
@@ -64,6 +68,26 @@ export default function ColorPicker({ label, value, onChange, cmyk = false, swat
   const [hsv, setHsv] = useState<HSV>(() => { const { r, g, b } = hexToRgb(safe); return rgbToHsv(r, g, b); });
   const [hexText, setHexText] = useState(safe);
   const own = useRef(safe);
+  // Paso QR.2: lo que se escribe en CMYK se queda tal cual mientras se escribe (antes se recalculaba
+  // en cada tecla y los números brincaban, por eso "ya no dejaba escribir")
+  const cmykOf = (hex: string): Cmyk => { const o = parseCmyk(official?.[hex.toLowerCase()]); if (o) return o; const x = hexToCmyk(hex); return { c: String(x.c), m: String(x.m), y: String(x.y), k: String(x.k) }; };
+  const [cm, setCm] = useState<Cmyk>(() => cmykOf(safe));
+  const fromCmyk = useRef<string | null>(null);
+  useEffect(() => {
+    if (fromCmyk.current && fromCmyk.current.toLowerCase() === safe.toLowerCase()) return;
+    fromCmyk.current = null; setCm(cmykOf(safe));
+  }, [safe, official]); // eslint-disable-line react-hooks/exhaustive-deps
+  const typeCmyk = (k: keyof Cmyk, raw: string) => {
+    const v = raw.replace(/[^\d]/g, "").slice(0, 3);
+    const next = { ...cm, [k]: v && Number(v) > 100 ? "100" : v };
+    setCm(next);
+    const n = (x: string) => clamp(Number(x) || 0, 0, 100);
+    // Si el CMYK escrito es el oficial de un color de marca, se usa SU color exacto (el HEX del diseñador)
+    const same = Object.entries(official ?? {}).find(([, v]) => { const o = parseCmyk(v); return o && (["c", "m", "y", "k"] as const).every((q) => Number(o[q]) === n(next[q])); });
+    const r = cmykToRgb(n(next.c), n(next.m), n(next.y), n(next.k)), hex = same ? same[0] : rgbToHex(r.r, r.g, r.b);
+    fromCmyk.current = hex; emitHex(hex);
+  };
+  const isOfficial = Boolean(official?.[safe.toLowerCase()]);
   // Si el color cambia desde afuera (por un tema), actualizar el selector
   useEffect(() => {
     if (safe.toLowerCase() === own.current.toLowerCase()) return;
@@ -124,6 +148,13 @@ export default function ColorPicker({ label, value, onChange, cmyk = false, swat
                 style={{ left: `${(hsv.h / 360) * 100}%`, background: pure }} />
             </div>
           </div>
+          {/* Paso QR.2: código del color (#) también aquí adentro, como en Affinity */}
+          <label className="mt-3 flex items-center gap-2">
+            <span className="text-[13px] font-semibold text-slate-500">#</span>
+            <input value={hexText.replace("#", "")} onFocus={(e) => e.target.select()}
+              onChange={(e) => { const v = e.target.value.replace(/[^0-9a-f]/gi, "").slice(0, 6); setHexText(`#${v}`); if (v.length === 6) emitHex(`#${v}`); }}
+              className="w-28 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 font-mono text-[14px] uppercase text-slate-800 focus:border-[#0f766e] focus:bg-white focus:outline-none" />
+          </label>
           {swatches && swatches.length > 0 && (
             <div className="mt-3">
               <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">{swatchLabel}</span>
@@ -140,15 +171,13 @@ export default function ColorPicker({ label, value, onChange, cmyk = false, swat
               ))}
             </div>
           )}
-          {cmyk && mode === "cmyk" ? (() => {
-            const cm = rgbToCmyk(rgb.r, rgb.g, rgb.b);
-            return (
-              <div className="mt-2 grid grid-cols-4 gap-2">
+          {cmyk && mode === "cmyk" ? (
+              <div className="mt-2">
+              <div className="grid grid-cols-4 gap-2">
                 {(["c", "m", "y", "k"] as const).map((k) => (
                   <label key={k} className="block text-center">
                     <span className="relative block">
-                      <input inputMode="numeric" value={cm[k]}
-                        onChange={(e) => { const n = clamp(Number(e.target.value.replace(/\D/g, "")) || 0, 0, 100); const c = { ...cm, [k]: n }; const x = cmykToRgb(c.c, c.m, c.y, c.k); emitHex(rgbToHex(x.r, x.g, x.b)); }}
+                      <input inputMode="numeric" value={cm[k]} onFocus={(e) => e.target.select()} onChange={(e) => typeCmyk(k, e.target.value)}
                         className="w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 pr-4 text-center text-[14px] tabular-nums focus:border-[#0f766e] focus:bg-white focus:outline-none" />
                       <span className="pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 text-[11px] text-slate-400">%</span>
                     </span>
@@ -156,8 +185,9 @@ export default function ColorPicker({ label, value, onChange, cmyk = false, swat
                   </label>
                 ))}
               </div>
-            );
-          })() : (
+              {isOfficial && <span className="mt-1 inline-block rounded-[10px] border border-[#14a39a] px-1.5 text-[10.5px] font-semibold text-[#0f766e]">{officialLabel}</span>}
+              </div>
+          ) : (
           <div className="mt-3 grid grid-cols-3 gap-2">
             {(["r", "g", "b"] as const).map((k) => (
               <label key={k} className="block text-center">

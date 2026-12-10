@@ -16,5 +16,5 @@ export default async function QrHome({ searchParams }: { searchParams?: { delete
     supabase.from("qr_scans").select("id", { count: "exact", head: true }).eq("company_id", current.id).neq("device", "bot").gte("scanned_at", since),
     supabase.from("sales_prefs").select("logo_url").eq("company_id", current.id).maybeSingle(),
   ]);
-  return <QrList codes={(data ?? []) as unknown as QrRecord[]} needsSql={Boolean(error)} scans30={count ?? 0} showDeleted={showDeleted} companyLogo={(lg?.logo_url as string | null) ?? null} />;
+  return <QrList codes={(data ?? []) as unknown as QrRecord[]} needsSql={Boolean(error)} scans30={count ?? 0} showDeleted={showDeleted} companyLogo={(lg?.logo_url as string | null) ?? null} companyId={current.id} company={current.name} />;
 }

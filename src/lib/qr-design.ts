@@ -335,7 +335,8 @@ export type QrOptions = {
   eyeRot?: number; // giro del centro del ojo (los tres a la vez), en grados
   eyeRotEach?: [number, number, number]; // ajuste fino de cada ojo: arriba-izq, arriba-der, abajo-izq
   eyeFollow?: boolean; // el centro gira junto con el marco de cada esquina (como antes)
-  logoStyle?: "none" | "plate" | "border" | "shadow" | "glow"; // contenedor del logo
+  logoStyle?: "none" | "card" | "plate" | "border" | "shadow" | "glow"; // contenedor del logo ("card" = tarjeta blanca con borde y sombra suaves)
+  logoFill?: "white" | "none"; // Paso QR.2: fondo blanco detrás del logo o transparente
   logoBorder?: string; // color del borde del contenedor
   logoRound?: number; // esquinas redondeadas de la imagen del logo (0–1)
 };
@@ -465,7 +466,16 @@ export function buildQrSvg(o: QrOptions, out?: number) {
   let logo = "", defs = grad;
   if (o.logo) {
     const px = (bx + m) * U, ps = bs * U, prr = pr * U, style = logoStyleOf(o);
-    const plate = (extra = "") => `<rect x="${f(px)}" y="${f(px)}" width="${f(ps)}" height="${f(ps)}" rx="${f(prr)}" ry="${f(prr)}" fill="#FFFFFF" ${extra}/>`;
+    const fill = o.logoFill === "none" ? "none" : "#FFFFFF";
+    const plate = (extra = "") => `<rect x="${f(px)}" y="${f(px)}" width="${f(ps)}" height="${f(ps)}" rx="${f(prr)}" ry="${f(prr)}" fill="${fill}" ${extra}/>`;
+    // Tarjeta (como las tarjetas de BrightPro): blanca, borde gris muy suave y sombra ligera
+    if (style === "card") {
+      if (fill !== "none") {
+        defs += `<filter id="qlk" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="${f(U * 0.18)}" stdDeviation="${f(U * 0.45)}" flood-color="#0b1f3a" flood-opacity=".09"/></filter>`;
+        logo += plate(`filter="url(#qlk)"`);
+      }
+      logo += plate(`stroke="${o.logoBorder || "#e3e8ee"}" stroke-width="${f(U * 0.22)}"`);
+    }
     // Contenedor del logo POR FUERA del logo (esquinas redondeadas de afuera), como la caja blanca del "SCAN ME"
     if (style === "plate") logo += plate();
     if (style === "border") logo += plate(`stroke="${o.logoBorder || "#d5dde6"}" stroke-width="${f(U * 0.35)}"`);
@@ -475,7 +485,7 @@ export function buildQrSvg(o: QrOptions, out?: number) {
     }
     if (style === "glow") {
       defs += `<filter id="qlg" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="${f(U * 0.7)}"/></filter>`;
-      logo += plate(`filter="url(#qlg)" opacity=".95"`) + plate();
+      logo += `<rect x="${f(px)}" y="${f(px)}" width="${f(ps)}" height="${f(ps)}" rx="${f(prr)}" fill="#FFFFFF" filter="url(#qlg)" opacity=".95"/>` + plate();
     }
     // El logo va completo (sin recortarlo); si la placa está muy redonda, se achica un poco para no tocar las curvas
     const inset = pad < 1.5 && style !== "none" ? lm * U * o.logoRadius * 0.16 : 0;

@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import { exportQrCodes, importQrFile } from "@/lib/qr-backup";
 import { useLocale, useTranslations } from "next-intl";
 import FloatModal from "@/components/ui/FloatModal";
 import { createClient } from "@/lib/supabase/client";
@@ -25,7 +26,7 @@ export function ago(iso: string | null, locale: string) {
   return new Date(iso).toLocaleDateString(locale, { month: "short", day: "numeric", year: "numeric" });
 }
 
-export default function QrList({ codes, needsSql, scans30, showDeleted, companyLogo }: { codes: QrRecord[]; needsSql: boolean; scans30: number; showDeleted: boolean; companyLogo: string | null }) {
+export default function QrList({ codes, needsSql, scans30, showDeleted, companyLogo, companyId, company }: { codes: QrRecord[]; needsSql: boolean; scans30: number; showDeleted: boolean; companyLogo: string | null; companyId: string; company: string }) {
   const t = useTranslations("qr");
   const locale = useLocale();
   const router = useRouter();
@@ -35,6 +36,19 @@ export default function QrList({ codes, needsSql, scans30, showDeleted, companyL
   const [del, setDel] = useState<QrRecord | null>(null);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState<string | null>(null);
+  // Paso QR.2: respaldo (.bpqr) — exportar e importar con el mismo enlace corto
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
+  const [working, setWorking] = useState(false);
+  async function doExport(list: QrRecord[]) { setWorking(true); try { await exportQrCodes(sb, list, company); } finally { setWorking(false); } }
+  async function doImport(f: File) {
+    setWorking(true); setNote(null);
+    try {
+      const r = await importQrFile(sb, companyId, f);
+      setNote({ ok: r.failed.length === 0, text: t("importDone", { n: r.ok }) + (r.failed.length ? ` ${t("importFailed", { names: r.failed.map((x) => x.name).join(", ") })}` : "") });
+      router.refresh();
+    } catch { setNote({ ok: false, text: t("importBad") }); } finally { setWorking(false); }
+  }
   const kinds = Array.from(new Set(codes.map((c) => c.kind)));
   const list = codes.filter((c) => (kind === "all" || c.kind === kind) && (!q.trim() || `${c.name} ${qrSummary(c.kind, c.content ?? {})} ${c.code}`.toLowerCase().includes(q.trim().toLowerCase())));
   const total = codes.reduce((a, c) => a + (c.scan_count || 0), 0);
@@ -66,10 +80,14 @@ export default function QrList({ codes, needsSql, scans30, showDeleted, companyL
         <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#cdeee6] bg-white"><QrBadgeArt className="h-6 w-6" /></span>
         <div className="min-w-0 flex-1"><h1 className="text-[20px] font-semibold text-[#0b1f3a]">{showDeleted ? t("deletedTitle") : t("myCodes")}</h1>
           <p className="text-[13px] text-slate-500">{showDeleted ? t("deletedHint") : t("listHint")}</p></div>
+        <input ref={fileRef} type="file" accept=".bpqr" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) doImport(f); }} />
+        <button type="button" disabled={working} onClick={() => fileRef.current?.click()} className="whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 py-2 text-[13px] font-semibold text-slate-700 hover:border-[#14a39a] disabled:opacity-60">{t("import")}</button>
+        {codes.length > 0 && <button type="button" disabled={working} onClick={() => doExport(list)} className="whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 py-2 text-[13px] font-semibold text-slate-700 hover:border-[#14a39a] disabled:opacity-60">{t("export")}</button>}
         <Link href="/dashboard/tools/qr/stats" className="whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 py-2 text-[13px] font-semibold text-slate-700 hover:border-[#14a39a]">{t("statsBtn")}</Link>
         <Link href="/dashboard/tools/qr/new" className="whitespace-nowrap rounded-lg bg-[#0f766e] px-3.5 py-2 text-[13px] font-semibold text-white shadow-sm transition-transform hover:-translate-y-0.5">+ {t("newCode")}</Link>
       </div>
 
+      {note && <p className={`mb-3 rounded-xl border px-3 py-2 text-[13px] ${note.ok ? "border-[#cdeee6] bg-[#f3fbf8] text-[#0b3f3b]" : "border-red-200 bg-red-50 text-red-700"}`}>{note.text}</p>}
       {!showDeleted && <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
         {kpi(t("kCodes"), codes.length)}
         {kpi(t("kScans"), total, "/dashboard/tools/qr/stats")}
@@ -117,6 +135,7 @@ export default function QrList({ codes, needsSql, scans30, showDeleted, companyL
                       <button type="button" onClick={() => restore(c)} className="rounded-lg border border-[#14a39a] px-2.5 py-1 text-[12px] font-semibold text-[#0f766e]">{t("restore")}</button>
                     ) : (<>
                       {c.dynamic && <IconBtn title={copied === c.id ? t("copied") : t("copyLink")} onClick={() => copy(c)} d="M9 9h10v11H9zM5 15V4h10" />}
+                      <IconBtn title={t("exportOne")} onClick={() => doExport([c])} d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14" />
                       <IconBtn title={t("duplicate")} onClick={() => duplicate(c)} d="M8 8h11v12H8zM5 16V4h11" />
                       <IconBtn title={t("edit")} href={`/dashboard/tools/qr/${c.id}/edit`} d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" />
                       <IconBtn title={t("delete")} onClick={() => setDel(c)} d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" danger />

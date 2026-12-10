@@ -3,6 +3,8 @@
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useMemo, useState } from "react";
+import { createClient } from "@/lib/supabase/client";
+import { exportQrCodes } from "@/lib/qr-backup";
 import { useLocale, useTranslations } from "next-intl";
 import { QrRecord, qrSummary } from "@/lib/qr-codes";
 import { KIND_TONE, KindArt, QrBadgeArt } from "@/components/tools/QrArt";
@@ -88,6 +90,7 @@ export default function QrStats({ codes, scans, single = false, companyLogo }: {
             <p className="truncate text-[13px] text-slate-500">{qrSummary(rec.kind, rec.content ?? {})}</p>
             {rec.dynamic && <p className="mt-1 truncate text-[12.5px] text-[#0f766e]">{`${origin}/q/${rec.code}`.replace(/^https?:\/\//, "")}</p>}
           </div>
+          <button type="button" onClick={() => exportQrCodes(createClient(), [rec], "qr")} className="whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 py-2 text-[13px] font-semibold text-slate-700 hover:border-[#14a39a]">{t("exportOne")}</button>
           <Link href={`/dashboard/tools/qr/${rec.id}/edit`} className="whitespace-nowrap rounded-lg bg-[#0f766e] px-4 py-2 text-[13px] font-semibold text-white shadow-sm transition-transform hover:-translate-y-0.5">{rec.dynamic ? t("editContent") : t("edit")}</Link>
         </div>
       ) : (

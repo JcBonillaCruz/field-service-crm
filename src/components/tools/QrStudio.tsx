@@ -6,11 +6,12 @@ import { useLocale, useTranslations } from "next-intl";
 import { Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
 import ColorPicker, { hexToCmyk } from "@/components/ui/ColorPicker";
 import { BODY, EYE_FRAME, EYE_INNER, FRAMES, QrOptions, bodyPreviewPath, buildQrSvg, logoStyleOf, logoWasReduced } from "@/lib/qr-design";
-import { DEFAULT_DESIGN, QR_KINDS, QrDesign, QrFields, QrKind, QrRecord, canBeDynamic, newShortCode, qrPayload, qrSummary, shortUrl } from "@/lib/qr-codes";
+import { BrandColor, DEFAULT_DESIGN, QR_KINDS, QrDesign, QrFields, QrKind, QrRecord, canBeDynamic, newShortCode, qrPayload, qrSummary, shortUrl } from "@/lib/qr-codes";
 import { shapeLabel } from "@/lib/qr-labels";
 import { createClient } from "@/lib/supabase/client";
 import AddressLine from "@/components/AddressLine";
 import { KIND_TONE, KindArt, QrSec, SecArt } from "@/components/tools/QrArt";
+import QrBrandColors from "@/components/tools/QrBrandColors";
 
 // =====================================================================
 // QR Studio (Paso QR.1): todo lo que se diseña queda GUARDADO solo (sin botón de guardar).
@@ -95,9 +96,9 @@ function Checks<T extends string>({ value, opts, on }: { value: T; opts: [T, str
   );
 }
 
-type Props = { companyId: string; company: string; logoUrl: string | null; phone: string; website: string; brand: string[]; record?: QrRecord | null; newCode?: string };
+type Props = { companyId: string; company: string; logoUrl: string | null; phone: string; website: string; brand: string[]; brandColors?: BrandColor[]; record?: QrRecord | null; newCode?: string };
 
-export default function QrStudio({ companyId, company, logoUrl, phone, website, brand, record, newCode }: Props) {
+export default function QrStudio({ companyId, company, logoUrl, phone, website, brand, brandColors = [], record, newCode }: Props) {
   const t = useTranslations("qr");
   const locale = useLocale();
   const sb = useMemo(() => createClient(), []);
@@ -116,6 +117,8 @@ export default function QrStudio({ companyId, company, logoUrl, phone, website, 
   const [o, setO] = useState<QrDesign>(() => {
     const d = { ...DEFAULT_DESIGN, ...(rec?.design ?? {}) } as QrDesign;
     if (!rec) d.frameText = t("scanMe");
+    // Paso QR.2: los que tenían el borde viejo pasan a la tarjeta nueva (blanca, borde y sombra suaves)
+    if (d.logoStyle === "border" && (!d.logoBorder || d.logoBorder === "#d5dde6")) { d.logoStyle = "card"; d.logoBorder = "#e3e8ee"; }
     return d;
   });
   const up = (p: Partial<QrDesign>) => setO((x) => ({ ...x, ...p }));
@@ -133,6 +136,23 @@ export default function QrStudio({ companyId, company, logoUrl, phone, website, 
   useEffect(() => { if (logoUrl) toDataUrl(logoUrl).then(setLogoData); }, [logoUrl]);
   useEffect(() => { if (rec?.design?.logoUrl) toDataUrl(rec.design.logoUrl).then(setUpload); }, [rec?.design?.logoUrl]);
   const logo = logoMode === "company" ? logoData : logoMode === "upload" ? upload : null;
+  const [bc, setBc] = useState<BrandColor[]>(brandColors);
+  // Paso QR.2: ¿el logo tiene partes transparentes? (para preguntar si le ponemos fondo blanco)
+  const [logoAlpha, setLogoAlpha] = useState(false);
+  useEffect(() => {
+    if (!logo) { setLogoAlpha(false); return; }
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const c = document.createElement("canvas"), w = 64, h = Math.max(1, Math.round((64 * img.naturalHeight) / Math.max(1, img.naturalWidth)));
+        c.width = w; c.height = h; const x = c.getContext("2d")!; x.drawImage(img, 0, 0, w, h);
+        const d = x.getImageData(0, 0, w, h).data; let a = false;
+        for (let i = 3; i < d.length; i += 4) if (d[i] < 240) { a = true; break; }
+        setLogoAlpha(a);
+      } catch { setLogoAlpha(false); }
+    };
+    img.src = logo;
+  }, [logo]);
 
   // Celular: al abrir una sección, se acomoda justo debajo de la vista del código
   const stickyRef = useRef<HTMLDivElement>(null);
@@ -252,9 +272,10 @@ export default function QrStudio({ companyId, company, logoUrl, phone, website, 
       for (const [l, hex] of rows) {
         const ok = /^#[0-9a-f]{6}$/i.test(hex);
         if (ok) { const n = parseInt(hex.slice(1), 16); pg.drawRectangle({ x: 54, y: y - 4, width: 22, height: 22, color: rgb(((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255), borderColor: rgb(0.8, 0.84, 0.88), borderWidth: 0.6 }); }
+        const oc = ok ? official[hex.toLowerCase()] : undefined;
         const c = ok ? hexToCmyk(hex) : null, n = ok ? parseInt(hex.slice(1), 16) : 0;
         pg.drawText(l, { x: 88, y: y + 8, size: 11, font: bold, color: rgb(0.04, 0.12, 0.23) });
-        pg.drawText(ok ? `${hex.toUpperCase()}   ·   RGB ${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}   ·   CMYK ${c!.c}, ${c!.m}, ${c!.y}, ${c!.k}` : hex, { x: 88, y: y - 4, size: 10, font, color: rgb(0.3, 0.35, 0.42) });
+        pg.drawText(ok ? `${hex.toUpperCase()}   ·   RGB ${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}   ·   CMYK ${oc ? `${oc} (${t("bcOfficial")})` : `${c!.c}, ${c!.m}, ${c!.y}, ${c!.k}`}` : hex, { x: 88, y: y - 4, size: 10, font, color: rgb(0.3, 0.35, 0.42) });
         y -= 40;
       }
       if (isDyn) { y -= 6; pg.drawText(`${t("shortLink")}: ${link}`, { x: 54, y, size: 10, font, color: rgb(0.3, 0.35, 0.42) }); }
@@ -263,10 +284,19 @@ export default function QrStudio({ companyId, company, logoUrl, phone, website, 
   };
   const sizeLabel = size >= 4000 ? "4K · 4000 px" : `${size} px`;
   const inches = (size / 300).toFixed(1);
-  const brandSwatches = useMemo(() => [...brand, "#1a2744", "#e8713a", "#0f766e", "#0b1f3a", "#111827", "#ffffff"], [brand]);
+  const brandSwatches = useMemo(() => [...bc.map((c) => c.hex), ...brand, "#1a2744", "#e8713a", "#0f766e", "#0b1f3a", "#111827", "#ffffff"], [brand, bc]);
+  const official = useMemo(() => Object.fromEntries(bc.filter((c) => c.cmyk).map((c) => [c.hex.toLowerCase(), c.cmyk as string])), [bc]);
+  // Aplicar la marca: el color más oscuro para el código y el marco; el más vivo para el centro de los ojos
+  const applyBrand = (cs: BrandColor[]) => {
+    const info = cs.map((c) => { const n = parseInt(c.hex.slice(1), 16), r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+      return { hex: c.hex, lum: 0.2126 * r + 0.7152 * g + 0.0722 * b, sat: mx ? (mx - mn) / mx : 0 }; });
+    const dark = [...info].sort((a, b) => a.lum - b.lum)[0];
+    const accent = info.filter((x) => x.hex !== dark.hex && x.lum < 245).sort((a, b) => b.sat * b.lum - a.sat * a.lum)[0] ?? dark;
+    up({ fg: dark.hex, eyeFrameColor: dark.hex, eyeInnerColor: accent.hex, frameColor: dark.hex, frameTextColor: "#ffffff" });
+  };
   // Función (no componente) para que el selector no se cierre solo al cambiar el color
   const colorField = (label: string, value: string, on: (v: string) => void) =>
-    <ColorPicker key={label} label={label} value={value} onChange={on} cmyk swatches={brandSwatches} swatchLabel={t("brandColors")} />;
+    <ColorPicker key={label} label={label} value={value} onChange={on} cmyk swatches={brandSwatches} swatchLabel={t("brandColors")} official={official} officialLabel={t("bcOfficial")} />;
   const copyLink = async () => { try { await navigator.clipboard.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { /* nada */ } };
 
   // ---------- Contenido de cada sección ----------
@@ -348,6 +378,7 @@ export default function QrStudio({ companyId, company, logoUrl, phone, website, 
             </button>
           ))}
         </div>
+        <QrBrandColors companyId={companyId} colors={bc} onChange={setBc} onApply={applyBrand} />
         {colorField(t("cModules"), o.fg, (v) => up({ fg: v }))}
         {colorField(t("cBackground"), o.bg, (v) => up({ bg: v }))}
         {colorField(t("cEyeFrame"), o.eyeFrameColor, (v) => up({ eyeFrameColor: v }))}
@@ -378,11 +409,23 @@ export default function QrStudio({ companyId, company, logoUrl, phone, website, 
         {logo && <>
           <Slider label={t("logoSize")} value={o.logoSize} min={0.12} max={0.32} step={0.01} fmt={(v) => `${Math.round(v * 100)}%`} on={(v) => up({ logoSize: v })} />
           {logoReduced && <p className="rounded-lg bg-[#fff7ef] px-3 py-2 text-[12.5px] text-[#9a3412]">{t("logoReduced")}</p>}
+          {logoAlpha && !o.logoFillAsked && (
+            <div className="rounded-xl border border-[#cdeee6] bg-[#f3fbf8] p-3">
+              <p className="text-[13px] text-[#0b3f3b]">{t("alphaQ")}</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <button type="button" onClick={() => up({ logoFill: "white", logoFillAsked: true, logoStyle: logoStyleOf(o) === "none" ? "card" : o.logoStyle, logoBg: true })} className="rounded-lg bg-[#0f766e] px-3 py-1.5 text-[13px] font-semibold text-white">{t("alphaYes")}</button>
+                <button type="button" onClick={() => up({ logoFill: "none", logoFillAsked: true })} className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-[13px] text-slate-700">{t("alphaNo")}</button>
+              </div>
+            </div>
+          )}
           <div><Lbl>{t("logoBox")}</Lbl>
             <Checks value={logoStyleOf(o)} on={(v) => up({ logoStyle: v, logoBg: v !== "none" })}
-              opts={[["none", t("box.none")], ["plate", t("box.plate")], ["border", t("box.border")], ["shadow", t("box.shadow")], ["glow", t("box.glow")]]} />
+              opts={[["card", t("box.card")], ["none", t("box.none")], ["plate", t("box.plate")], ["border", t("box.border")], ["shadow", t("box.shadow")], ["glow", t("box.glow")]]} />
           </div>
-          {logoStyleOf(o) === "border" && colorField(t("boxBorder"), o.logoBorder || "#d5dde6", (v) => up({ logoBorder: v }))}
+          {logoStyleOf(o) !== "none" && <div><Lbl>{t("logoFill")}</Lbl>
+            <Checks value={o.logoFill ?? "white"} on={(v) => up({ logoFill: v, logoFillAsked: true })} opts={[["white", t("fillWhite")], ["none", t("fillNone")]]} />
+          </div>}
+          {(logoStyleOf(o) === "border" || logoStyleOf(o) === "card") && colorField(t("boxBorder"), o.logoBorder || (logoStyleOf(o) === "card" ? "#e3e8ee" : "#d5dde6"), (v) => up({ logoBorder: v }))}
           {logoStyleOf(o) !== "none" && <>
             <Slider label={t("logoPad")} value={o.logoPad} min={0} max={4} step={0.5} fmt={(v) => `${v * 8}px`} on={(v) => up({ logoPad: v })} />
             <Slider label={t("logoRadius")} value={o.logoRadius} min={0} max={1} step={0.05} fmt={(v) => `${Math.round(v * 100)}%`} on={(v) => up({ logoRadius: v })} />

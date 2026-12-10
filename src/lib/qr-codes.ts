@@ -12,19 +12,21 @@ export const QR_KINDS: QrKind[] = ["url", "phone", "sms", "whatsapp", "review", 
 export const canBeDynamic = (k: QrKind) => k !== "wifi";
 
 export type QrFields = Record<string, string>;
-export type QrDesign = Omit<QrOptions, "text" | "logo"> & { logoMode?: "company" | "upload" | "none"; logoUrl?: string | null };
+export type QrDesign = Omit<QrOptions, "text" | "logo"> & { logoMode?: "company" | "upload" | "none"; logoUrl?: string | null; logoFillAsked?: boolean };
 export type QrRecord = {
   id: string; company_id: string; code: string; name: string; kind: QrKind; dynamic: boolean;
   content: QrFields; target: string; design: QrDesign;
   scan_count: number; last_scan_at: string | null; created_at: string; updated_at: string; deleted_at: string | null;
 };
+// Paso QR.2: colores oficiales de la marca (como los manda el diseñador)
+export type BrandColor = { id: string; name: string; hex: string; cmyk: string | null };
 export const QR_SELECT = "id, company_id, code, name, kind, dynamic, content, target, design, scan_count, last_scan_at, created_at, updated_at, deleted_at";
 
 export const DEFAULT_DESIGN: QrDesign = {
   ec: "H", margin: 4, body: "rounded", eyeFrame: "rounded", eyeInner: "rounded", fg: "#1a2744", bg: "#ffffff", eyeFrameColor: "#e8713a", eyeInnerColor: "#1a2744",
-  transparent: false, gradient: "none", fg2: "#0f766e", gradientAngle: 45, logoSize: 0.22, logoPad: 1, logoRadius: 0.3, logoBg: true,
+  transparent: false, gradient: "none", fg2: "#0f766e", gradientAngle: 45, logoSize: 0.22, logoPad: 1, logoRadius: 0.32, logoBg: true,
   frame: "bottom", frameText: "Scan me", frameColor: "#1a2744", frameTextColor: "#ffffff", radius: 0.06,
-  eyeRot: 0, eyeRotEach: [0, 0, 0], eyeFollow: false, logoStyle: "border", logoBorder: "#d5dde6", logoRound: 0,
+  eyeRot: 0, eyeRotEach: [0, 0, 0], eyeFollow: false, logoStyle: "card", logoBorder: "#e3e8ee", logoRound: 0, logoFill: "white",
 };
 
 const digits = (s: string) => (s || "").replace(/\D/g, "");

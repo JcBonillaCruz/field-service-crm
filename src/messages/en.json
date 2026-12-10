@@ -14357,7 +14357,8 @@
       "plate": "White",
       "border": "Subtle border",
       "shadow": "Soft shadow",
-      "glow": "Glow"
+      "glow": "Glow",
+      "card": "Card"
     },
     "boxBorder": "Border color",
     "logoPad": "Space inside the container",
@@ -14404,6 +14405,28 @@
     "where": "Place",
     "device": "Device",
     "unknownPlace": "Unknown place",
-    "showing200": "Showing the latest 200 of {n}."
+    "showing200": "Showing the latest 200 of {n}.",
+    "bcTitle": "Brand colors",
+    "bcApply": "Use my brand",
+    "bcEmpty": "Save the colors your designer sent (HEX, RGB and the official CMYK).",
+    "bcOfficial": "Official",
+    "bcName": "Name (e.g. Navy blue)",
+    "bcHelp": "Type the HEX (or RGB). Add the CMYK exactly as the designer sent it — the print sheet will use it.",
+    "bcError": "Couldn't save the color.",
+    "bcNeedHex": "Type a HEX (#1B2E5A) or RGB (27, 46, 90).",
+    "bcSave": "Save color",
+    "bcAdd": "Add brand color",
+    "alphaQ": "Your logo has a transparent background. Do you want a white background behind it so it stands out?",
+    "alphaYes": "Yes, white background",
+    "alphaNo": "Keep it transparent",
+    "logoFill": "Behind the logo",
+    "fillWhite": "White",
+    "fillNone": "Transparent",
+    "import": "Import",
+    "export": "Export backup",
+    "exportOne": "Export (.bpqr)",
+    "importDone": "{n} QR code(s) imported with the same link, design and history.",
+    "importFailed": "Not imported: {names} (that link already belongs to another company).",
+    "importBad": "That file isn't a BrightPro QR backup (.bpqr)."
   }
 }

@@ -9,6 +9,15 @@ import { QrFields, QrKind, intlPhone, qrPayload, vcard, withScheme } from "@/lib
 // =====================================================================
 export const dynamic = "force-dynamic";
 
+// Llaves PÚBLICAS (anon): solo pueden llamar qr_hit, igual que cualquier teléfono que escanea.
+const PROD: [string, string] = ["https://nfarihzamkvpgqvsmfiv.supabase.co", "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5mYXJpaHphbWt2cGdxdnNtZml2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTIxODI4MzksImV4cCI6MjEwNzc1ODgzOX0.W1q9rgymwFR1rOU3qY-k4Vig5mjBmevVbw8WfoXQv0g"];
+const BETA: [string, string] = ["https://klnzyjnnkioksslrbxnr.supabase.co", "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imtsbnp5am5ua2lva3NzbHJieG5yIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyNTQ5MDQsImV4cCI6MjExMTgzMDkwNH0.Z-85H_RGIr-yqFF-imxYMYpOF50vAL3B3yJh4hB0Ztw"];
+function DBS(): [string, string][] {
+  const own: [string, string] = [process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!];
+  const list = [PROD, BETA, own].filter((x) => x[0] && x[1]);
+  return list.filter((x, i) => list.findIndex((y) => y[0] === x[0]) === i);
+}
+
 const html = (title: string, body: string, status = 200) => new NextResponse(
   `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title>
 <style>body{margin:0;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;background:#f4f6f8;color:#0b1f3a;display:flex;min-height:100vh;align-items:center;justify-content:center}
@@ -39,13 +48,23 @@ export async function GET(req: NextRequest, { params }: { params: { code: string
   const bot = /bot|crawler|spider|preview|facebookexternalhit|whatsapp\/|slackbot|discord|telegram/i.test(ua);
   const ip = (h.get("x-forwarded-for") || "").split(",")[0].trim() || h.get("x-real-ip") || "";
   const { os, dev, br } = device(ua);
-  const db = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, { auth: { persistSession: false, autoRefreshToken: false } });
-  const { data } = await db.rpc("qr_hit", {
+  const args = {
     p_code: code,
     p_city: bot ? null : dec(h.get("x-vercel-ip-city")), p_region: dec(h.get("x-vercel-ip-country-region")), p_country: h.get("x-vercel-ip-country"),
     p_lat: num(h.get("x-vercel-ip-latitude")), p_lng: num(h.get("x-vercel-ip-longitude")),
     p_device: bot ? "bot" : dev, p_os: os, p_browser: br, p_ip_hash: ip ? await sha(`${ip}|${ua}|${code}`) : null,
-  });
+  };
+  // Paso QR.2: un sticker impreso NUNCA se pierde. Se busca primero en producción y luego en beta
+  // (y en la base propia de este servidor). Así un código hecho en beta sigue funcionando
+  // aunque después se pase a producción con "Importar".
+  let data: unknown = null;
+  for (const [url, key] of DBS()) {
+    try {
+      const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+      const res = await db.rpc("qr_hit", args);
+      if (!res.error && res.data) { data = res.data; break; }
+    } catch { /* siguiente base */ }
+  }
   const r = data as { kind: QrKind; content: QrFields; target: string; company: string | null } | null;
   if (!r) return html("QR code not found", `<h1>This QR code doesn't exist</h1><p>Este código QR no existe o ya no está disponible.</p>`, 404);
   const f = r.content || {}, co = e(r.company || "");
