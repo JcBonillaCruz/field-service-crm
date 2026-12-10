@@ -41,7 +41,7 @@ export default function IndustrySelect({ value, onChange, id }: { value: string;
       </div>
 
       {group && group.items.length > 1 && (
-        <div className="mb-2 mt-6 animate-[bp-fade_0.25s_ease-out] border-t border-slate-100 pt-5">
+        <div className="mb-2 mt-6 animate-[bp-fade_0.25s_ease-out] border-y border-slate-100 py-5">
           <p className="mb-3 text-[13.5px] font-semibold text-slate-700">{t("branchQ")}</p>
           <div role="radiogroup" aria-label={t("branchQ")} className="flex flex-wrap gap-x-7 gap-y-3">
             {group.items.map((it) => {
