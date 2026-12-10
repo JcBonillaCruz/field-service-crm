@@ -414,15 +414,21 @@ export function buildQrSvg(o: QrOptions, out?: number) {
   // Paso QR.1: el marco gira según la esquina (se ve espejeado y bonito), pero el CENTRO queda derecho
   // en los tres ojos (antes la estrella salía chueca a la derecha y abajo) y se gira con el control.
   const each = o.eyeRotEach ?? [0, 0, 0];
+  // Paso QR.6: cada transformación se calcula como UNA matriz (así el PDF vectorial la dibuja igual que el navegador)
+  type M = [number, number, number, number, number, number];
+  const mul = (a: M, b: M): M => [a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1], a[0] * b[2] + a[2] * b[3], a[1] * b[2] + a[3] * b[3], a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5]];
+  const T = (x: number, y: number): M => [1, 0, 0, 1, x, y];
+  const Sc = (k: number): M => [k, 0, 0, k, 0, 0];
+  const Rot = (deg: number, cx: number, cy: number): M => { const r = (deg * Math.PI) / 180, c = Math.cos(r), sn = Math.sin(r); return mul(mul(T(cx, cy), [c, sn, -sn, c, 0, 0]), T(-cx, -cy)); };
+  const mStr = (m: M) => `matrix(${m.map((v) => +v.toFixed(5)).join(" ")})`;
   const eye = (r0: number, c0: number, rot: number, i: number) => {
     const x = (c0 + m) * U, y = (r0 + m) * U;
-    const t = `translate(${x} ${y}) rotate(${rot} ${3.5 * U} ${3.5 * U}) scale(${U})`;
+    const mf = mul(mul(T(x, y), Rot(rot, 3.5 * U, 3.5 * U)), Sc(U));
     const ang = (o.eyeFollow ? rot : 0) + (o.eyeRot ?? 0) + (each[i] ?? 0);
-    // Paso QR.3: cada centro se agranda lo necesario ("fit") para que la cámara reconozca el ojo
-    const k = (ei as { fit?: number }).fit ?? 1;
-    const ti = `translate(${x} ${y}) scale(${U}) rotate(${f(ang)} 3.5 3.5) translate(3.5 3.5) scale(${k}) translate(-1.5 -1.5)`;
-    return `<path transform="${t}" d="${ef.d}" fill="${o.eyeFrameColor}" fill-rule="evenodd"/>`
-      + `<path transform="${ti}" d="${ei.d}" fill="${o.eyeInnerColor}"/>`;
+    const k = (ei as { fit?: number }).fit ?? 1; // cada centro se agranda lo necesario para que escanee
+    const mi = [T(x, y), Sc(U), Rot(ang, 3.5, 3.5), T(3.5, 3.5), Sc(k), T(-1.5, -1.5)].reduce((a, b) => mul(a, b));
+    return `<path transform="${mStr(mf)}" d="${ef.d}" fill="${o.eyeFrameColor}" fill-rule="evenodd"/>`
+      + `<path transform="${mStr(mi)}" d="${ei.d}" fill="${o.eyeInnerColor}"/>`;
   };
   const eyes = eye(0, 0, 0, 0) + eye(0, n - 7, 90, 1) + eye(n - 7, 0, -90, 2);
   const paint = o.gradient === "none" ? o.fg : "url(#qg)";

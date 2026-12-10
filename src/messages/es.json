@@ -14368,10 +14368,10 @@
     "quality": "Calidad de descarga",
     "download": "Descargar",
     "downloadX": "Descargar {x}",
-    "dlPng": "Web, teléfono e impresión (300 DPI)",
+    "dlPng": "Web, teléfono e impresión",
     "dlJpg": "Archivo más ligero, fondo blanco",
     "dlSvg": "Vector para camionetas y letreros",
-    "dlPdf": "Listo para imprimir + hoja de colores (CMYK)",
+    "dlPdf": "Vector, listo para imprimir + hoja de colores (CMYK)",
     "shortLink": "Enlace corto",
     "staticNote": "Dentro del código:",
     "seeStats": "Ver historial de escaneos →",
@@ -14451,6 +14451,7 @@
     "noVersions": "Todavía no hay descargas.",
     "latest": "La más reciente",
     "useVersion": "Usar esta versión",
-    "modeDirectShort": "Directo"
+    "modeDirectShort": "Directo",
+    "vectorNote": "vector (zoom sin pixelarse)"
   }
 }

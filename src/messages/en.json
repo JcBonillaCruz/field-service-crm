@@ -14373,10 +14373,10 @@
     "quality": "Download quality",
     "download": "Download",
     "downloadX": "Download {x}",
-    "dlPng": "Web, phone and print (300 DPI)",
+    "dlPng": "Web, phone and print",
     "dlJpg": "Smaller file, white background",
     "dlSvg": "Vector for vans & big signs",
-    "dlPdf": "Print-ready + color sheet (CMYK)",
+    "dlPdf": "Vector, print-ready + color sheet (CMYK)",
     "shortLink": "Short link",
     "staticNote": "Inside the code:",
     "seeStats": "See scan history →",
@@ -14456,6 +14456,7 @@
     "noVersions": "No downloads yet.",
     "latest": "Latest",
     "useVersion": "Use this version",
-    "modeDirectShort": "Direct"
+    "modeDirectShort": "Direct",
+    "vectorNote": "vector (zoom without pixels)"
   }
 }

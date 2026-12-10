@@ -284,7 +284,7 @@ export default function QrStudio({ companyId, company, logoUrl, phone, website, 
       const ctx = c.getContext("2d")!;
       if (type === "image/jpeg") { ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, c.width, c.height); }
       ctx.drawImage(img, 0, 0, c.width, c.height);
-      c.toBlob(async (b) => res(b ? { blob: await withDpi(b), w: c.width, h: c.height } : null), type, 0.95);
+      c.toBlob(async (b) => res(b ? { blob: await withDpi(b, 72), w: c.width, h: c.height } : null), type, 0.95); // 72 DPI: Affinity/Photoshop lo abren a su tamaño real en pixeles (4K = 4000 px)
     };
     img.onerror = () => res(null);
     img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(s)}`;
@@ -306,17 +306,22 @@ export default function QrStudio({ companyId, company, logoUrl, phone, website, 
     jpg: async () => { await before("JPG"); const r = await raster("image/jpeg"); if (r) saveFile(r.blob, `${slug}-qr-${size}.jpg`); },
     pdf: async () => {
       await before("PDF");
-      const r = await raster("image/png"); if (!r) return;
-      const { PDFDocument, StandardFonts, rgb } = await import("pdf-lib");
-      const pdf = await PDFDocument.create(); const png = await pdf.embedPng(new Uint8Array(await r.blob.arrayBuffer()));
-      // Tamaño real a 300 DPI (2000 px ≈ 6.7 pulgadas)
-      const w = (r.w / 300) * 72, h = (r.h / 300) * 72;
-      pdf.addPage([w, h]).drawImage(png, { x: 0, y: 0, width: w, height: h });
+      // Paso QR.6: el código va en VECTOR dentro del PDF (zoom infinito, nunca se pixela).
+      // La hoja mide lo mismo que la calidad escogida (4K = 4000 × 4000), igual que el PNG.
+      const s = outSvg();
+      const holder = document.createElement("div"); holder.style.cssText = "position:fixed;left:-99999px;top:0"; holder.innerHTML = s; document.body.appendChild(holder);
+      const el = holder.querySelector("svg") as SVGSVGElement;
+      const W = Number(el.getAttribute("width")), H = Number(el.getAttribute("height"));
+      const r = { w: W, h: H };
+      const [{ jsPDF }, { svg2pdf }, { PDFDocument, StandardFonts, rgb }] = await Promise.all([import("jspdf"), import("svg2pdf.js"), import("pdf-lib")]);
+      const doc = new jsPDF({ unit: "pt", format: [W, H], orientation: W > H ? "landscape" : "portrait", compress: true });
+      try { await svg2pdf(el, doc, { x: 0, y: 0, width: W, height: H }); } finally { holder.remove(); }
+      const pdf = await PDFDocument.load(doc.output("arraybuffer"));
       // Hoja 2: colores para la imprenta (HEX · RGB · CMYK)
       const font = await pdf.embedFont(StandardFonts.Helvetica), bold = await pdf.embedFont(StandardFonts.HelveticaBold);
       const pg = pdf.addPage([612, 792]); let y = 740;
       pg.drawText(t("pdfColors"), { x: 54, y, size: 16, font: bold, color: rgb(0.04, 0.12, 0.23) }); y -= 22;
-      pg.drawText(`${name.trim() || autoName()} · ${(r.w / 300).toFixed(2)} × ${(r.h / 300).toFixed(2)} in @ 300 DPI`, { x: 54, y, size: 10, font, color: rgb(0.35, 0.4, 0.47) }); y -= 30;
+      pg.drawText(`${name.trim() || autoName()} · ${r.w} × ${r.h} · ${t("vectorNote")}`, { x: 54, y, size: 10, font, color: rgb(0.35, 0.4, 0.47) }); y -= 30;
       const rows: [string, string][] = [[t("cModules"), o.fg], [t("cBackground"), o.transparent ? "transparent" : o.bg], [t("cEyeFrame"), o.eyeFrameColor], [t("cEyeCenter"), o.eyeInnerColor],
         ...(o.frame !== "none" ? [[t("cFrame"), o.frameColor], [t("cFrameText"), o.frameTextColor]] as [string, string][] : []), ...(o.gradient !== "none" ? [[t("gradientTo"), o.fg2]] as [string, string][] : [])];
       for (const [l, hex] of rows) {
@@ -335,8 +340,7 @@ export default function QrStudio({ companyId, company, logoUrl, phone, website, 
   // Si el diseño no escanea, se avisa antes de descargar (para no imprimir un sticker que no sirve)
   const guard = (fn: () => void) => () => { if (scan === "bad") setWarnDl(() => fn); else fn(); };
   const dlSafe = { svg: dl.svg, png: dl.png, jpg: dl.jpg, pdf: dl.pdf }; void guard;
-  const sizeLabel = size >= 4000 ? "4K · 4000 px" : `${size} px`;
-  const inches = (size / 300).toFixed(1);
+  const sizeLabel = size >= 4000 ? "4K · 4000 × 4000 px" : `${size} × ${size} px`;
   const brandSwatches = useMemo(() => [...bc.map((c) => c.hex), ...brand, "#1a2744", "#e8713a", "#0f766e", "#0b1f3a", "#111827", "#ffffff"], [brand, bc]);
   const official = useMemo(() => Object.fromEntries(bc.filter((c) => c.cmyk).map((c) => [c.hex.toLowerCase(), c.cmyk as string])), [bc]);
   // Aplicar la marca: el color más oscuro para el código y el marco; el más vivo para el centro de los ojos
@@ -580,7 +584,7 @@ export default function QrStudio({ companyId, company, logoUrl, phone, website, 
   const dlButtons = (
     <div className="space-y-3">
       <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
-        <div className="flex items-center justify-between"><span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">{t("quality")}</span><span className="text-[13px] font-semibold text-[#0f766e]">{sizeLabel} · {inches}″ @300 DPI</span></div>
+        <div className="flex items-center justify-between"><span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">{t("quality")}</span><span className="text-[13px] font-semibold text-[#0f766e]">{sizeLabel}</span></div>
         <input type="range" min={500} max={4000} step={100} value={size} onChange={(e) => setSize(Number(e.target.value))} className="w-full accent-[#0f766e]" />
         <label className="mt-1 flex items-center gap-2 text-[12.5px] text-slate-600"><input type="checkbox" checked={o.transparent} onChange={(e) => up({ transparent: e.target.checked })} className="h-4 w-4 accent-[#0f766e]" />{t("transparentShort")}</label>
       </div>
