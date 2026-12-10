@@ -15,7 +15,7 @@ import MonthReportCard from "@/components/home/MonthReportCard";
 import { loadMonthCard } from "@/lib/company-report-server";
 import { dayKeyIn, safeTz } from "@/lib/finance-period";
 import { headers } from "next/headers";
-import MarketingRoi, { cardWindow } from "@/components/finances/MarketingRoi";
+import MarketingRoi from "@/components/finances/MarketingRoi";
 import { loadMarketingRaw } from "@/lib/marketing-roi-server";
 
 export const dynamic = "force-dynamic";
@@ -125,6 +125,16 @@ async function MarketingSlot({ supabase, companyId, tz, today }: { supabase: Sup
 async function MonthSlot({ supabase, companyId, weekStartsOn, today }: { supabase: SupabaseClient; companyId: string; weekStartsOn: number; today: string }) {
   const month = await loadMonthCard(supabase, companyId, weekStartsOn, today).catch(() => null);
   return month ? <MonthReportCard data={month} compact /> : null;
+}
+
+// Lo mismo que cardWindow de MarketingRoi (ese archivo es del navegador: aquí, en el servidor, no se puede llamar)
+// Desde el inicio de los últimos 12 meses (o del año, lo que sea antes) hasta hoy.
+function cardWindow(today: string) {
+  const [y, m] = today.split("-").map(Number);
+  const iso = (yy: number, mm: number) => `${yy}-${String(mm).padStart(2, "0")}-01`;
+  const d = new Date(Date.UTC(y, m - 1 - 11, 1));
+  const twelve = iso(d.getUTCFullYear(), d.getUTCMonth() + 1);
+  return { from: [twelve, iso(y, 1)].sort()[0], to: today };
 }
 
 function CardSkeleton() {
