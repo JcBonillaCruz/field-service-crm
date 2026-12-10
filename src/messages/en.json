@@ -13570,7 +13570,7 @@
     "toPay": "Still to pay",
     "project": "Project",
     "quoteShort": "Quote {n}",
-    "invShort": "Inv. {n}",
+    "invShort": "Inventory",
     "dueShort": "due {d}",
     "trades": {
       "hvac": "HVAC",
@@ -14141,5 +14141,25 @@
     "fromInitial": "Already in the initial material",
     "fromInitialHint": "Comes out of the initial material, not counted twice",
     "dupExists": "This expense already exists ({vendor} · {amount} · {date}). It can’t be added again."
+  },
+  "smat": {
+    "title": "Material for this stage",
+    "sub": "Type it, scan the receipt or take it from inventory. It adds up in Cost vs. budget.",
+    "counts": "adds to spent",
+    "write": "Type material",
+    "delete": "Remove",
+    "cancel": "Cancel",
+    "empty": "No material in this stage yet.",
+    "err": "Couldn't save the material",
+    "takeBtn": "Take {n} from warehouse",
+    "takenOf": "Taken {n} of {m}",
+    "allTaken": "All taken from the warehouse",
+    "notTaken": "From inventory · not taken out yet",
+    "usedReason": "Project {code} · {stage}",
+    "hint": {
+      "initial": "Part of the estimated material cost · doesn't add to spent",
+      "new": "Goes to company Expenses and adds up in Cost vs. budget"
+    },
+    "initialDetail": "Initial material itemized (whole project): {a} of {b} · {c} left to itemize"
   }
 }

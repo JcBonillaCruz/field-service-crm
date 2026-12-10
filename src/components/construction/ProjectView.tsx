@@ -23,6 +23,8 @@ import { CO_STATE_TONE, coState } from "@/lib/change-orders";
 import type { CoDocRow } from "@/components/construction/ChangeOrderForm";
 import { OutlineTag } from "@/components/AppIcons";
 import ProjectCosts from "@/components/construction/ProjectCosts";
+import StageMaterials, { type InvItem } from "@/components/construction/StageMaterials";
+import type { StageMat } from "@/lib/stage-materials";
 import { effectiveCost, type CostExp, type Sub, type Vendor } from "@/lib/construction-costs";
 import SearchSelect from "@/components/ui/SearchSelect";
 // Paso C.8: fotos por etapa, diario de obra y punch list / quejas
@@ -91,12 +93,13 @@ export type ProjInvoice = { id: string; number: string; status: string; total: n
 type InfoDraft = { name: string; address_id: string; start_date: string; due_date: string; contract_amount: number; est_cost: number; reference: string; notes: string; shift: boolean };
 
 export type SiteData = { me: string; photos: SitePhoto[]; punch: PunchItem[]; logs: SiteLog[]; logCount: number };
-export default function ProjectView({ project, addresses, canCost, canDelete, estCost, invoices = [], actor = "", quote = null, changeOrders = [], costData = null, site = null, visits = null }: {
+export default function ProjectView({ project, addresses, canCost, canDelete, estCost, invoices = [], actor = "", quote = null, changeOrders = [], costData = null, site = null, visits = null, matData = null }: {
   project: Project; addresses: AddressOpt[]; canCost: boolean; canDelete: boolean; estCost: number | null; invoices?: ProjInvoice[]; actor?: string; changeOrders?: CoDocRow[];
   costData?: { budgets: Record<string, number>; subs: Sub[]; expenses: CostExp[]; spent: number; projected: number; vendors: Vendor[] } | null; // Paso C.7 (solo dueño/manager)
   quote?: { id: string; number: string } | null; // Paso C.4: cotización por etapas de donde salió el proyecto
   site?: SiteData | null; // Paso C.8 (null si falta el SQL de C.8)
   visits?: LinkedJob[] | null; // Paso C.10 (null si falta el SQL de C.10)
+  matData?: { mats: StageMat[]; items: InvItem[]; warehouses: { id: string; name: string }[] } | null; // Paso C.11b (solo dueño/manager)
 }) {
   const t = useTranslations("cproj");
   const tc = useTranslations("construction");
@@ -116,6 +119,8 @@ export default function ProjectView({ project, addresses, canCost, canDelete, es
   useEffect(() => { setJobs(visits ?? []); }, [visits]);
   const jobsBy = useMemo(() => { const m = new Map<string, LinkedJob[]>(); jobs.forEach((j) => { if (j.stage_id) m.set(j.stage_id, [...(m.get(j.stage_id) ?? []), j]); }); return m; }, [jobs]);
   const [stageDraft, setStageDraft] = useState<StageDraft | null>(null);
+  // Paso C.11b: material por etapa
+  const [mats, setMats] = useState<StageMat[]>(matData?.mats ?? []);
   const [payOpen, setPayOpen] = useState<string | null>(null);
   const [info, setInfo] = useState<InfoDraft | null>(null);
   // Paso C.8: fotos, punch list y diario
@@ -577,6 +582,11 @@ export default function ProjectView({ project, addresses, canCost, canDelete, es
                   </div>
                 );
               })()}
+              {/* Paso C.11b: material de esta etapa (solo dueño/manager) */}
+              {canCost && matData && (
+                <StageMaterials project={p} stageId={d.id} stageName={old.name} mats={mats} setMats={setMats} items={matData.items} warehouses={matData.warehouses}
+                  estCost={cost} actor={actor} onToast={setToast} />
+              )}
               {/* Paso C.10: visitas agendadas de esta etapa */}
               {visits && (
                 <div className="mt-4">
@@ -783,7 +793,7 @@ export default function ProjectView({ project, addresses, canCost, canDelete, es
 
       {/* Paso C.7: costo vs presupuesto por etapa + subcontratistas (solo dueño/manager) */}
       {canCost && costData && (
-        <ProjectCosts project={p} estCost={cost} budgets={costData.budgets} subs={costData.subs} expenses={costData.expenses} vendors={costData.vendors} actor={actor} onTotals={setReal} />
+        <ProjectCosts project={p} estCost={cost} budgets={costData.budgets} subs={costData.subs} expenses={costData.expenses} vendors={costData.vendors} actor={actor} onTotals={setReal} materials={mats} />
       )}
 
       {p.notes && (

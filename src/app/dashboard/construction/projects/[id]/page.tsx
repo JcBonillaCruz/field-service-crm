@@ -9,6 +9,7 @@ import type { AddressOpt } from "@/lib/construction-projects";
 import type { ProjInvoice } from "@/components/construction/ProjectView";
 import { LOG_COLS, PHOTO_COLS, PUNCH_COLS, normalizeLog, normalizePhoto, normalizePunch } from "@/lib/construction-site";
 import { loadLinkedJobs } from "@/lib/construction-jobs";
+import { SMAT_COLS, invCostByStage, normalizeStageMat } from "@/lib/stage-materials";
 import { COST_EXP_COLS, SUB_COLS, VENDOR_COLS, normalizeExp, normalizeSub, normalizeVendor, stageCosts } from "@/lib/construction-costs";
 
 export const dynamic = "force-dynamic";
@@ -23,7 +24,7 @@ export default async function ProjectPage({ params }: { params: { id: string } }
   if (!data) notFound();
   const p = normalizeProject(data as Record<string, unknown>);
   const canCost = ["owner", "manager"].includes(current.role);
-  const [cust, addrs, cost, invs, quote, cos, subs, exps, vens, photos, punch, logs, visits] = await Promise.all([
+  const [cust, addrs, cost, invs, quote, cos, subs, exps, vens, photos, punch, logs, visits, smats, itemsQ, whQ] = await Promise.all([
     p.customer_id ? supabase.from("customers").select("id, display_name").eq("id", p.customer_id).maybeSingle() : Promise.resolve({ data: null }),
     p.customer_id ? supabase.from("customer_addresses").select("id, label, street, unit, city, state, zip, is_primary").eq("customer_id", p.customer_id).order("is_primary", { ascending: false }).order("created_at") : Promise.resolve({ data: [] }),
     canCost ? supabase.from("construction_project_costs").select("*").eq("project_id", p.id).maybeSingle() : Promise.resolve({ data: null }),
@@ -45,7 +46,17 @@ export default async function ProjectPage({ params }: { params: { id: string } }
     supabase.from("construction_logs").select(LOG_COLS, { count: "exact" }).eq("project_id", p.id).order("log_date", { ascending: false }).limit(5),
     // Paso C.10: visitas (trabajos) ligadas a las etapas
     loadLinkedJobs(supabase, { project: p.id }),
+    // Paso C.11b: material por etapa + inventario y bodegas (solo dueño/manager)
+    canCost ? supabase.from("construction_stage_materials").select(SMAT_COLS).eq("project_id", p.id).order("position").order("created_at") : Promise.resolve({ data: null, error: null }),
+    canCost ? supabase.from("items").select("id, name, sku, unit, cost_price").eq("company_id", current.id).eq("track_inventory", true).eq("is_active", true).order("name").limit(3000) : Promise.resolve({ data: null, error: null }),
+    canCost ? supabase.from("inventory_locations").select("id, name, is_default").eq("company_id", current.id).eq("kind", "warehouse").eq("is_active", true).order("is_default", { ascending: false }).order("name") : Promise.resolve({ data: null, error: null }),
   ]);
+  // Si el SQL de C.11b no se ha corrido, la sección de material no sale
+  const matData = canCost && !smats.error && smats.data != null ? {
+    mats: (smats.data as Record<string, unknown>[]).map(normalizeStageMat),
+    items: ((itemsQ.data ?? []) as Record<string, unknown>[]).map((x) => ({ id: String(x.id), name: String(x.name ?? ""), sku: x.sku ? String(x.sku) : null, unit: x.unit ? String(x.unit) : null, cost_price: Number(x.cost_price) || 0 })),
+    warehouses: ((whQ.data ?? []) as { id: string; name: string }[]).map((w) => ({ id: w.id, name: w.name })),
+  } : null;
   // Si el SQL de C.8 no se ha corrido, las secciones no salen
   const site = photos.error || punch.error || logs.error ? null : {
     me: user.id,
@@ -62,7 +73,7 @@ export default async function ProjectPage({ params }: { params: { id: string } }
     const s = (subs.data ?? []).map((r) => normalizeSub(r as Record<string, unknown>));
     const e = (exps.data ?? []).map((r) => normalizeExp(r as Record<string, unknown>));
     const b = rawB && typeof rawB === "object" ? rawB : {};
-    const tot = stageCosts(p, estCost, b, e, s).total;
+    const tot = stageCosts(p, estCost, b, e, s, invCostByStage(matData?.mats ?? [])).total;
     return { budgets: b, subs: s, expenses: e, spent: tot.spent, projected: tot.projected, vendors: vens.error ? [] : (vens.data ?? []).map((r) => normalizeVendor(r as Record<string, unknown>)) };
   })() : null;
   return (
@@ -70,7 +81,7 @@ export default async function ProjectPage({ params }: { params: { id: string } }
       addresses={(addrs.data ?? []) as AddressOpt[]} canCost={canCost} canDelete={canCost}
       estCost={canCost ? estCost : null} costData={costData}
       invoices={(invs.error ? [] : invs.data ?? []) as ProjInvoice[]} actor={user.fullName || user.email}
-      quote={(quote.data as { id: string; number: string } | null) ?? null} site={site} visits={visits}
+      quote={(quote.data as { id: string; number: string } | null) ?? null} site={site} visits={visits} matData={matData}
       changeOrders={(cos.error ? [] : (cos.data ?? []) as { id: string; number: string; status: string; total: number; change_order: unknown; created_at: string }[])
         .map((x) => ({ id: x.id, number: x.number, status: x.status, total: Number(x.total) || 0, title: normalizeCo(x.change_order)?.title ?? "", created_at: x.created_at }))} />
   );

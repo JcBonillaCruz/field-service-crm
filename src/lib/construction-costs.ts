@@ -100,9 +100,10 @@ export function autoBudgets(stages: ProjectStage[], estCost: number) {
   return out;
 }
 
-export type StageCostRow = { stage: ProjectStage | null; idx: number; budget: number; auto: boolean; spent: number; subOwed: number; projected: number; diff: number; exps: CostExp[] };
+export type StageCostRow = { stage: ProjectStage | null; idx: number; budget: number; auto: boolean; spent: number; inv: number; subOwed: number; projected: number; diff: number; exps: CostExp[] };
 
-export function stageCosts(p: Project, estCost: number, budgets: Record<string, number>, exps: CostExp[], subs: Sub[]) {
+// C.11b: inv = material sacado del inventario por etapa (suma al gastado)
+export function stageCosts(p: Project, estCost: number, budgets: Record<string, number>, exps: CostExp[], subs: Sub[], inv: Map<string, number> = new Map()) {
   const auto = autoBudgets(p.stages, estCost);
   const ids = new Set(p.stages.map((s) => s.id));
   const paid = paidBySub(exps);
@@ -124,15 +125,18 @@ export function stageCosts(p: Project, estCost: number, budgets: Record<string, 
     const own = Object.prototype.hasOwnProperty.call(budgets, s.id);
     const budget = own ? Math.max(0, n(budgets[s.id])) : auto.get(s.id) ?? 0;
     const list = exps.filter((e) => e.stage_id === s.id);
-    const spent = r2(list.reduce((a, e) => a + e.amount, 0));
+    const invS = inv.get(s.id) ?? 0;
+    const spent = r2(list.reduce((a, e) => a + e.amount, 0) + invS);
     const subOwed = owed.get(s.id) ?? 0;
     const projected = r2(spent + subOwed);
-    return { stage: s, idx: i, budget, auto: !own, spent, subOwed, projected, diff: r2(budget - projected), exps: list };
+    return { stage: s, idx: i, budget, auto: !own, spent, inv: invS, subOwed, projected, diff: r2(budget - projected), exps: list };
   });
   const loose = exps.filter((e) => !e.stage_id || !ids.has(e.stage_id));
-  const looseSpent = r2(loose.reduce((a, e) => a + e.amount, 0));
+  let looseInv = 0;
+  inv.forEach((v, k) => { if (!ids.has(k)) looseInv = r2(looseInv + v); });
+  const looseSpent = r2(loose.reduce((a, e) => a + e.amount, 0) + looseInv);
   const looseOwed = owed.get("") ?? 0;
-  if (loose.length || looseOwed) rows.push({ stage: null, idx: -1, budget: 0, auto: false, spent: looseSpent, subOwed: looseOwed, projected: r2(looseSpent + looseOwed), diff: r2(-(looseSpent + looseOwed)), exps: loose });
+  if (loose.length || looseOwed || looseInv) rows.push({ stage: null, idx: -1, budget: 0, auto: false, spent: looseSpent, inv: looseInv, subOwed: looseOwed, projected: r2(looseSpent + looseOwed), diff: r2(-(looseSpent + looseOwed)), exps: loose });
   const tot = rows.reduce((a, r) => ({ budget: a.budget + r.budget, spent: a.spent + r.spent, subOwed: a.subOwed + r.subOwed }), { budget: 0, spent: 0, subOwed: 0 });
   const total = { budget: r2(tot.budget), spent: r2(tot.spent), subOwed: r2(tot.subOwed), projected: r2(tot.spent + tot.subOwed), diff: r2(tot.budget - tot.spent - tot.subOwed) };
   return { rows, total, paid };

@@ -13565,7 +13565,7 @@
     "toPay": "Por pagar",
     "project": "Proyecto",
     "quoteShort": "Cot. {n}",
-    "invShort": "Fact. {n}",
+    "invShort": "Inventario",
     "dueShort": "debe terminar {d}",
     "trades": {
       "hvac": "Aire acondicionado (HVAC)",
@@ -14136,5 +14136,25 @@
     "fromInitial": "Ya estaba en el material inicial",
     "fromInitialHint": "Se le resta al material inicial, no se cuenta doble",
     "dupExists": "Este gasto ya existe ({vendor} · {amount} · {date}). No se puede anotar otra vez."
+  },
+  "smat": {
+    "title": "Material de esta etapa",
+    "sub": "Escríbelo, escanea el recibo o sácalo del inventario. Suma en Costo vs. presupuesto.",
+    "counts": "suma al gastado",
+    "write": "Escribir material",
+    "delete": "Quitar",
+    "cancel": "Cancelar",
+    "empty": "Sin material en esta etapa.",
+    "err": "No se pudo guardar el material",
+    "takeBtn": "Sacar {n} de la bodega",
+    "takenOf": "Sacado {n} de {m}",
+    "allTaken": "Ya se sacó todo de la bodega",
+    "notTaken": "Del inventario · todavía no sale de la bodega",
+    "usedReason": "Proyecto {code} · {stage}",
+    "hint": {
+      "initial": "Va dentro del costo estimado de material · no suma al gastado",
+      "new": "Va a Gastos de la compañía y suma en Costo vs. presupuesto"
+    },
+    "initialDetail": "Material inicial detallado (todo el proyecto): {a} de {b} · falta detallar {c}"
   }
 }

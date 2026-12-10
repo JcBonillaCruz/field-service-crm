@@ -22,6 +22,7 @@ import { Toast } from "@/components/sales/SalesBits";
 import { PAYMENT_MODES } from "@/lib/sales";
 import { scanReceipt } from "@/lib/receipt-scan-client";
 import { ScanReceiptButton } from "@/components/construction/OrderExpenses";
+import { invCostByStage, type StageMat } from "@/lib/stage-materials";
 
 // =====================================================================
 // Paso C.7 · En el proyecto (solo dueño y manager):
@@ -60,9 +61,10 @@ type PayDraft = { id: string | null; date: string; amount: number; mode: string;
 
 const emptySub = (): SubDraft => ({ id: "", vendor_id: null, name: "", trade: "", stage_ids: [], quote_ref: "", invoice_ref: "", cost: 0, price: 0, status: "wait", start_date: null, due_date: null, done_at: null, phone: "", email: "", notes: "" });
 
-export default function ProjectCosts({ project, estCost, budgets: budgets0, subs: subs0, expenses: exps0, vendors: vendors0 = [], actor, onTotals }: {
+export default function ProjectCosts({ project, estCost, budgets: budgets0, subs: subs0, expenses: exps0, vendors: vendors0 = [], actor, onTotals, materials = [] }: {
   project: Project; estCost: number; budgets: Record<string, number>; subs: Sub[]; expenses: CostExp[]; vendors?: Vendor[]; actor: string;
   onTotals?: (t: { spent: number; projected: number }) => void;
+  materials?: StageMat[]; // Paso C.11b: material por etapa (lo sacado del inventario suma al gastado)
 }) {
   const t = useTranslations("ccost");
   const to = useTranslations("oexp");
@@ -92,7 +94,8 @@ export default function ProjectCosts({ project, estCost, budgets: budgets0, subs
   const [sub, setSub] = useState<SubDraft | null>(null);
   const [pay, setPay] = useState<PayDraft | null>(null);
 
-  const c = useMemo(() => stageCosts(p, estCost, budgets, exps, subs), [p, estCost, budgets, exps, subs]);
+  const invMap = useMemo(() => invCostByStage(materials), [materials]);
+  const c = useMemo(() => stageCosts(p, estCost, budgets, exps, subs, invMap), [p, estCost, budgets, exps, subs, invMap]);
   useEffect(() => { onTotals?.({ spent: c.total.spent, projected: c.total.projected }); }, [c.total.spent, c.total.projected]); // eslint-disable-line react-hooks/exhaustive-deps
   const stageName = (id: string | null) => { const i = p.stages.findIndex((s) => s.id === id); return i >= 0 ? `${i + 1} · ${p.stages[i].name}` : t("noStage"); };
   const stageOpts = [{ value: "", label: t("noStage") }, ...p.stages.map((s, i) => ({ value: s.id, label: `${i + 1} · ${s.name}` }))];
@@ -108,6 +111,13 @@ export default function ProjectCosts({ project, estCost, budgets: budgets0, subs
     if (!s.error) setSubs((s.data ?? []).map((r) => normalizeSub(r as Record<string, unknown>)));
     router.refresh();
   }
+
+  // Paso C.11b: el material de una etapa cambió un gasto → se vuelven a leer los gastos
+  useEffect(() => {
+    const on = () => { void reload(); };
+    window.addEventListener("bp:costsReload", on);
+    return () => window.removeEventListener("bp:costsReload", on);
+  }); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---------- presupuesto ----------
   function startBudget() {
@@ -348,12 +358,20 @@ export default function ProjectCosts({ project, estCost, budgets: budgets0, subs
                 </div>
                 {on && !editB && (
                   <div className="mb-2 ml-2 rounded-xl border border-[#e3e9ec] bg-white p-3">
-                    {r.exps.length === 0 ? <p className="text-[12.5px] text-[#5b6b80]">{t("noExps")}</p> : r.exps.map((e) => (
+                    {r.exps.length === 0 && !r.inv ? <p className="text-[12.5px] text-[#5b6b80]">{t("noExps")}</p> : r.exps.map((e) => (
                       <button key={e.id} type="button" onClick={() => editExp(e)} className="grid w-full grid-cols-[70px_minmax(0,1fr)_auto] items-center gap-3 border-b border-[#f1f4f6] py-2 text-left text-[12.5px] last:border-0 hover:bg-[#f3fbf8]">
                         <span className="text-[#5b6b80]">{shortDay(e.expense_date)}</span>
                         <span className="min-w-0 truncate text-[#0b1f3a]"><b>{e.vendor || fx.cat(e.category)}</b><span className="text-[#5b6b80]"> · {e.subcontract_id ? t("subPayment") : t(`ct.${e.cost_type}`)}{e.notes ? ` · ${e.notes}` : ""}</span></span>
                         <b className="tabular-nums text-[#be123c]">{money(e.amount)}</b>
                       </button>
+                    ))}
+                    {/* Paso C.11b: material sacado del inventario para esta etapa */}
+                    {materials.filter((m) => m.item_id && m.used_qty > 0 && (r.stage ? m.stage_id === r.stage.id : !p.stages.some((x) => x.id === m.stage_id))).map((m) => (
+                      <div key={m.id} className="grid w-full grid-cols-[70px_minmax(0,1fr)_auto] items-center gap-3 border-b border-[#f1f4f6] py-2 text-left text-[12.5px] last:border-0">
+                        <span className="text-[#5b6b80]">{t("invShort")}</span>
+                        <span className="min-w-0 truncate text-[#0b1f3a]"><b>{m.name}</b><span className="text-[#5b6b80]"> · {m.used_qty} × {money(m.unit_cost)}</span></span>
+                        <b className="tabular-nums text-[#be123c]">{money(m.used_qty * m.unit_cost)}</b>
+                      </div>
                     ))}
                     <button type="button" className="mt-2 text-[12.5px] font-bold text-[#0f766e] hover:underline" onClick={() => newExp(r.stage?.id ?? "")}>+ {t("addExpHere")}</button>
                   </div>
