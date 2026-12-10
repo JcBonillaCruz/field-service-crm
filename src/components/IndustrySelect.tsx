@@ -7,7 +7,7 @@ import { useIndustry } from "@/i18n/useIndustry";
 import { INDUSTRY_ART } from "@/components/IndustryArt";
 
 // Paso C.0c: tipo de negocio en dos pasos — primero el tipo (6 tarjetas), luego la rama (círculos con check).
-// 10 dic: tarjetas compactas (íconos chicos, nombre en una línea) y ramas con más aire y letra un poco más chica.
+// 10 dic: tarjetas cuadraditas (104×84) con ícono chico y nombre en una línea; "¿A qué se dedica?" separado con aire arriba y abajo.
 // Solo los negocios que BrightPro atiende. Se guarda la rama en inglés ("Roofing", "Residential cleaning"…).
 
 export default function IndustrySelect({ value, onChange, id }: { value: string; onChange: (v: string) => void; id?: string }) {
@@ -25,25 +25,25 @@ export default function IndustrySelect({ value, onChange, id }: { value: string;
   };
 
   return (
-    <div id={id} className="space-y-3">
-      <div role="radiogroup" aria-label={t("typeQ")} className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+    <div id={id}>
+      <div role="radiogroup" aria-label={t("typeQ")} className="grid grid-cols-3 gap-2 sm:grid-cols-[repeat(4,108px)]">
         {INDUSTRY_GROUPS.map((g) => {
           const on = type === g.key;
           const Art = INDUSTRY_ART[g.key];
           return (
             <button key={g.key} type="button" role="radio" aria-checked={on} onClick={() => pickType(g.key)}
-              className={`group flex min-w-0 flex-col items-center gap-1 rounded-xl border bg-white px-1.5 py-2 text-center text-[13px] font-semibold transition-[transform,border-color,background-color] duration-100 hover:-translate-y-0.5 sm:py-2.5 sm:text-[13.5px] ${on ? "border-[#0f766e] text-[#0b1f3a] ring-2 ring-[#14a39a]/20" : "border-slate-200 text-slate-700 hover:border-[#14a39a] hover:bg-[#e9f7f4]"}`}>
+              className={`group flex h-[84px] w-full min-w-0 flex-col items-center justify-center gap-1.5 rounded-xl border bg-white px-1 text-center text-[12px] font-semibold transition-[transform,border-color,background-color] duration-100 hover:-translate-y-0.5 ${on ? "border-[#0f766e] text-[#0b1f3a] ring-2 ring-[#14a39a]/20" : "border-slate-200 text-slate-700 hover:border-[#14a39a] hover:bg-[#e9f7f4]"}`}>
               <Art size={36} className="h-8 w-8 sm:h-9 sm:w-9" />
-              <span className="w-full min-w-0 truncate leading-tight sm:whitespace-nowrap" title={t(`g.${g.key}`)}>{t(`g.${g.key}`)}</span>
+              <span className="w-full truncate leading-tight" title={t(`g.${g.key}`)}>{t(`g.${g.key}`)}</span>
             </button>
           );
         })}
       </div>
 
       {group && group.items.length > 1 && (
-        <div className="animate-[bp-fade_0.25s_ease-out]">
-          <p className="mb-2 text-[13.5px] font-semibold text-slate-700">{t("branchQ")}</p>
-          <div role="radiogroup" aria-label={t("branchQ")} className="flex flex-wrap gap-x-7 gap-y-2.5">
+        <div className="mb-2 mt-6 animate-[bp-fade_0.25s_ease-out] border-t border-slate-100 pt-5">
+          <p className="mb-3 text-[13.5px] font-semibold text-slate-700">{t("branchQ")}</p>
+          <div role="radiogroup" aria-label={t("branchQ")} className="flex flex-wrap gap-x-7 gap-y-3">
             {group.items.map((it) => {
               const on = value === it;
               return (
@@ -60,7 +60,7 @@ export default function IndustrySelect({ value, onChange, id }: { value: string;
       )}
 
       {/* Empresas viejas con un tipo que ya no está en la lista: se ve cuál tienen hasta que escojan otro */}
-      {value && !found && !group && <p className="text-[12.5px] text-slate-500">{t("current", { name: tr(value) })}</p>}
+      {value && !found && !group && <p className="mt-3 text-[12.5px] text-slate-500">{t("current", { name: tr(value) })}</p>}
     </div>
   );
 }
