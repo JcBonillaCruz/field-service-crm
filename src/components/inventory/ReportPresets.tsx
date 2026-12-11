@@ -53,7 +53,7 @@ export default function ReportPresets({ presets, ...d }: Data & { presets: Repor
     <section className="mb-5 rounded-2xl border border-slate-200 bg-white">
       <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
         <div className="flex min-w-0 items-center gap-2.5"><CartArt size={34} /><div className="min-w-0"><h2 className="truncate text-[16px] font-semibold text-[#0b1f3a]">{t("myReports")}</h2><p className="truncate text-[12.5px] text-slate-500">{t("myReportsHint")}</p></div></div>
-        <Link prefetch={false} href="/dashboard/inventory/settings?s=reports&new=1" className="group/n inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#0f766e] px-3.5 text-[14px] font-semibold text-white hover:bg-[#0c5f59]">
+        <Link prefetch={false} href="/dashboard/inventory/settings?s=reports&new=1" className="group/n inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#0b1f3a] px-3.5 text-[14px] font-semibold text-white hover:bg-[#152b4d]">
           <svg viewBox="0 0 20 20" className="h-5 w-5 transition-transform duration-200 group-hover/n:rotate-90" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M10 4.5v11M4.5 10h11" /></svg>{t("newShort")}
         </Link>
       </div>
@@ -66,7 +66,7 @@ export default function ReportPresets({ presets, ...d }: Data & { presets: Repor
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#e9f7f4] text-[#0f766e] transition-transform group-hover:scale-105"><SheetIcon className="h-5 w-5" /></span>
                 <span className="min-w-0 flex-1"><span className="block truncate text-[14.5px] font-semibold text-[#0b1f3a]">{p.name}</span>
                   <span className="block truncate text-[12px] text-slate-500">{busy === p.id ? t("making") : `${tr("lastDays", { n: p.days })} · ${p.sections.length} ${t("parts")}`}</span></span>
-                <span className="shrink-0 rounded-lg bg-[#0f766e] px-2.5 py-1 text-[12.5px] font-semibold text-white">PDF</span>
+                <span className="shrink-0 rounded-lg bg-[#0b1f3a] px-2.5 py-1 text-[12.5px] font-semibold text-white">PDF</span>
               </button>
             </li>
           ))}

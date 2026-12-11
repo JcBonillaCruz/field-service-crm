@@ -97,7 +97,7 @@ export default function PhaseTemplates({ types, onSaved }: { types: TypeLite[]; 
                       <button type="button" onClick={() => setRows((l) => [...l, { name: "", weight: "1", key: key() }])} className="rounded-lg px-2.5 py-1.5 text-[13px] font-semibold text-[#0f766e] hover:bg-[#e9f7f4]">{t("add")}</button>
                       <div className="flex gap-2">
                         <button type="button" onClick={() => setOpen(null)} className="rounded-lg px-3.5 py-2 text-[13.5px] font-semibold text-slate-500 hover:bg-slate-100">{tc("cancel")}</button>
-                        <button type="button" onClick={save} disabled={saving} className="rounded-lg bg-[#0f766e] px-4 py-2 text-[13.5px] font-semibold text-white transition-colors hover:bg-[#0c5f59] disabled:opacity-60">{saving ? tc("saving") : t("save")}</button>
+                        <button type="button" onClick={save} disabled={saving} className="rounded-lg bg-[#0b1f3a] px-4 py-2 text-[13.5px] font-semibold text-white transition-colors hover:bg-[#152b4d] disabled:opacity-60">{saving ? tc("saving") : t("save")}</button>
                       </div>
                     </div>
                   </div>

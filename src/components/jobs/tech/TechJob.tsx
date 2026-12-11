@@ -253,7 +253,7 @@ export default function TechJob({ jobId, companyId, userId }: { jobId: string; c
           <p className="text-[14px] font-semibold text-[#be123c]">{t("leftFollowUp", { reason: t(`hold.${j.hold_reason && HOLD_REASONS.some((r) => r.value === j.hold_reason) ? j.hold_reason : "none"}`) })}</p>
           <p className="mt-0.5 text-[13px] text-[#be123c]/80">{t("holdBody")}</p>
           <button type="button" onClick={resumeHold} disabled={busy === "back"}
-            className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-[#0f766e] py-3 text-[15px] font-semibold text-white shadow-[0_8px_20px_rgba(15,118,110,0.25)] active:scale-[0.98] disabled:opacity-60">
+            className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-[#0b1f3a] py-3 text-[15px] font-semibold text-white shadow-[0_8px_20px_rgba(11,31,58,0.25)] active:scale-[0.98] disabled:opacity-60">
             {busy === "back" ? <span className="h-5 w-5 animate-spin rounded-full border-2 border-white border-t-transparent" /> : <Icon d="M8 5v14l11-7z" />}{t("imBack")}
           </button>
         </div>
@@ -308,7 +308,7 @@ export default function TechJob({ jobId, companyId, userId }: { jobId: string; c
           {canWork && <span className="flex shrink-0 items-center gap-1.5">
             <button type="button" onClick={() => setServiceOpen(true)} className="flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[13px] font-semibold text-[#0f766e] active:scale-95">
               <Icon d="M12 5v14M5 12h14" className="h-4 w-4" />{t("service")}</button>
-            <button type="button" onClick={() => setPartOpen(true)} className="flex items-center gap-1.5 rounded-lg bg-[#0f766e] px-2.5 py-1.5 text-[13px] font-semibold text-white active:scale-95">
+            <button type="button" onClick={() => setPartOpen(true)} className="flex items-center gap-1.5 rounded-lg bg-[#0b1f3a] px-2.5 py-1.5 text-[13px] font-semibold text-white active:scale-95">
               <Icon d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 8v8M11 8v8M14 8v8M17 8v8" className="h-4 w-4" />{t("usePart")}</button>
           </span>}
         </div>
@@ -511,14 +511,14 @@ function PartPicker({ companyId, visitId, onClose, onDone }: { companyId: string
             <button type="button" onClick={() => setQty(String(Number(qty) + 1))} className="h-12 w-12 rounded-full border border-slate-200 text-[22px] text-slate-600">+</button>
           </div>
           {err && <p className="mt-3 text-[13.5px] text-red-600">{err}</p>}
-          <button type="button" onClick={use} disabled={busy} className="mt-4 w-full rounded-xl bg-[#0f766e] py-3 text-[15px] font-semibold text-white disabled:opacity-60">{busy ? tc("saving") : t("useOnJob")}</button>
+          <button type="button" onClick={use} disabled={busy} className="mt-4 w-full rounded-xl bg-[#0b1f3a] py-3 text-[15px] font-semibold text-white disabled:opacity-60">{busy ? tc("saving") : t("useOnJob")}</button>
           <button type="button" onClick={() => setPick(null)} className="mt-2 w-full py-2 text-[14px] font-medium text-slate-500">{t("chooseAnother")}</button>
         </>
       ) : (
         <>
           <div className="flex gap-2">
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("searchVan")} className={inputClass} />
-            <button type="button" onClick={() => setScan(true)} className="flex shrink-0 items-center gap-1.5 rounded-lg bg-[#0f766e] px-3 text-[14px] font-semibold text-white">
+            <button type="button" onClick={() => setScan(true)} className="flex shrink-0 items-center gap-1.5 rounded-lg bg-[#0b1f3a] px-3 text-[14px] font-semibold text-white">
               <Icon d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 8v8M11 8v8M14 8v8M17 8v8" className="h-4 w-4" />{t("scan")}
             </button>
           </div>

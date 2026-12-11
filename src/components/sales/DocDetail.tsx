@@ -331,7 +331,7 @@ export default function DocDetail({ data, actor }: { data: DocData; actor: strin
       {data.related.length === 0 ? (
         <div className="py-10 text-center">
           <p className="text-[15px] text-slate-500">{t("noInvoices")}</p>
-          {canConvert && <button type="button" onClick={convert} disabled={busy} className="mt-4 rounded-lg bg-[#0f766e] px-5 py-2.5 text-[15px] font-semibold text-white hover:bg-[#0c5f59]">{t("toInvoice")}</button>}
+          {canConvert && <button type="button" onClick={convert} disabled={busy} className="mt-4 rounded-lg bg-[#0b1f3a] px-5 py-2.5 text-[15px] font-semibold text-white hover:bg-[#152b4d]">{t("toInvoice")}</button>}
         </div>
       ) : (
         <table className="w-full text-sm">
@@ -354,7 +354,7 @@ export default function DocDetail({ data, actor }: { data: DocData; actor: strin
       {data.payments.length === 0 ? (
         <div className="py-10 text-center">
           <p className="text-[15px] text-slate-500">{t("noPayments")}</p>
-          {canPay && <button type="button" onClick={() => setModal("payment")} className="mt-4 rounded-lg bg-[#0f766e] px-5 py-2.5 text-[15px] font-semibold text-white hover:bg-[#0c5f59]">{t("recordPayment")}</button>}
+          {canPay && <button type="button" onClick={() => setModal("payment")} className="mt-4 rounded-lg bg-[#0b1f3a] px-5 py-2.5 text-[15px] font-semibold text-white hover:bg-[#152b4d]">{t("recordPayment")}</button>}
         </div>
       ) : (
         <PaymentsTable payments={data.payments} onDelete={deletePayment} onRefund={(p) => { setRefund(p); setRefundAmt(String(Number(p.amount).toFixed(2))); setRefundErr(""); }} />
@@ -374,7 +374,7 @@ export default function DocDetail({ data, actor }: { data: DocData; actor: strin
       <span className="text-[13px] font-semibold uppercase tracking-wide text-[#0f766e]">{t("next")}</span>
       <span className="text-slate-600">{t("nextDraft", { kind: doc.kind })}</span>
       <span className="ml-auto flex gap-2">
-        <button type="button" onClick={() => setModal("email")} className="rounded-lg bg-[#0f766e] px-3 py-1.5 text-sm font-semibold text-white hover:bg-[#0c5f59]">{t("sendX", { kind: doc.kind })}</button>
+        <button type="button" onClick={() => setModal("email")} className="rounded-lg bg-[#0b1f3a] px-3 py-1.5 text-sm font-semibold text-white hover:bg-[#152b4d]">{t("sendX", { kind: doc.kind })}</button>
         <button type="button" onClick={() => setStatus("sent", `${noun} marked as sent`)} disabled={busy} className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50">{t("markSent")}</button>
       </span>
     </div>
@@ -382,13 +382,13 @@ export default function DocDetail({ data, actor }: { data: DocData; actor: strin
     <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-[#cde8e0] bg-[#f3fbf8] px-4 py-3 text-[14px]">
       <span className="text-[13px] font-semibold uppercase tracking-wide text-[#0f766e]">{t("next")}</span>
       <span className="text-slate-600">{doc.signed_name ? t("signedBy", { name: doc.signed_name }) : t("acceptedPlain")} {tco("appliedBar")}</span>
-      <Link prefetch={false} href={coProjHref} className="ml-auto rounded-lg bg-[#0f766e] px-3 py-1.5 text-sm font-semibold text-white hover:bg-[#0c5f59]">{tco("openProject")}</Link>
+      <Link prefetch={false} href={coProjHref} className="ml-auto rounded-lg bg-[#0b1f3a] px-3 py-1.5 text-sm font-semibold text-white hover:bg-[#152b4d]">{tco("openProject")}</Link>
     </div>
   ) : staged && doc.status === "accepted" ? (
     <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-[#cde8e0] bg-[#f3fbf8] px-4 py-3 text-[14px]">
       <span className="text-[13px] font-semibold uppercase tracking-wide text-[#0f766e]">{t("next")}</span>
       <span className="text-slate-600">{doc.signed_name ? t("signedBy", { name: doc.signed_name }) : t("acceptedPlain")} {proj ? tq("projectMade", { code: projCode(proj.number) }) : staged.auto_project ? "" : tq("noProject")}</span>
-      <button type="button" onClick={makeProject} disabled={busy} className="ml-auto rounded-lg bg-[#0f766e] px-3 py-1.5 text-sm font-semibold text-white hover:bg-[#0c5f59] disabled:opacity-60">{projLabel}</button>
+      <button type="button" onClick={makeProject} disabled={busy} className="ml-auto rounded-lg bg-[#0b1f3a] px-3 py-1.5 text-sm font-semibold text-white hover:bg-[#152b4d] disabled:opacity-60">{projLabel}</button>
     </div>
   ) : isQuote && doc.status === "accepted" ? (
     <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-[#cde8e0] bg-[#f3fbf8] px-4 py-3 text-[14px]">
@@ -396,14 +396,14 @@ export default function DocDetail({ data, actor }: { data: DocData; actor: strin
       <span className="text-slate-600">{doc.signed_name ? t("signedBy", { name: doc.signed_name }) : t("acceptedPlain")} {job ? t("jobExists", { n: job.number }) : t("scheduleOr")}</span>
       <span className="ml-auto flex flex-wrap gap-2">
         <button type="button" onClick={toJob} disabled={busy} className="rounded-lg border border-[#0f766e] bg-white px-3 py-1.5 text-sm font-semibold text-[#0f766e] hover:bg-[#f3fbf8] disabled:opacity-60">{jobLabel}</button>
-        <button type="button" onClick={convert} disabled={busy} className="rounded-lg bg-[#0f766e] px-3 py-1.5 text-sm font-semibold text-white hover:bg-[#0c5f59] disabled:opacity-60">{t("toInvoice")}</button>
+        <button type="button" onClick={convert} disabled={busy} className="rounded-lg bg-[#0b1f3a] px-3 py-1.5 text-sm font-semibold text-white hover:bg-[#152b4d] disabled:opacity-60">{t("toInvoice")}</button>
       </span>
     </div>
   ) : canPay && doc.status !== "draft" ? (
     <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-[#cde8e0] bg-[#f3fbf8] px-4 py-3 text-[14px]">
       <span className="text-[13px] font-semibold uppercase tracking-wide text-[#0f766e]">{t("next")}</span>
       <span className="text-slate-600">{doc.due_date ? t("nextPayDate", { amount: money(bal), date: fmtD(doc.due_date) }) : t("nextPay", { amount: money(bal) })}</span>
-      <button type="button" onClick={() => setModal("payment")} className="ml-auto rounded-lg bg-[#0f766e] px-3 py-1.5 text-sm font-semibold text-white hover:bg-[#0c5f59]">{t("recordPayment")}</button>
+      <button type="button" onClick={() => setModal("payment")} className="ml-auto rounded-lg bg-[#0b1f3a] px-3 py-1.5 text-sm font-semibold text-white hover:bg-[#152b4d]">{t("recordPayment")}</button>
     </div>
   ) : null;
 
@@ -420,7 +420,7 @@ export default function DocDetail({ data, actor }: { data: DocData; actor: strin
       {depInvoice ? (
         <Link prefetch={false} href={`/dashboard/invoices/${depInvoice.id}`} className={`${pill} border border-[#e8713a]/40 bg-white text-[#c2410c] hover:border-[#e8713a]`}>{t("openDeposit", { n: depInvoice.number })}</Link>
       ) : canDeposit ? (
-        <button type="button" onClick={makeDeposit} disabled={busy} className={`${pill} bg-[#0f766e] text-white hover:bg-[#0c5f59]`}>{t("makeDeposit")}</button>
+        <button type="button" onClick={makeDeposit} disabled={busy} className={`${pill} bg-[#0b1f3a] text-white hover:bg-[#152b4d]`}>{t("makeDeposit")}</button>
       ) : null}
     </div>
   ) : !isQuote && doc.is_deposit ? (
@@ -436,7 +436,7 @@ export default function DocDetail({ data, actor }: { data: DocData; actor: strin
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white text-[#0f766e]"><Ico d={I.money} className="h-[18px] w-[18px]" /></span>
           <span className="min-w-0 flex-1 text-slate-700"><b className="text-[#0b1f3a]">{t("depOpen", { amount: money(d.available), n: d.number })}</b>
             <span className="block text-[13px] text-slate-500">{d.reference ? t("depOpenFrom", { q: d.reference }) : t("depOpenHow")}</span></span>
-          <button type="button" onClick={() => takeDeposit(d)} disabled={busy} className={`${pill} bg-[#0f766e] text-white hover:bg-[#0c5f59]`}>{t("applyDeposit")}</button>
+          <button type="button" onClick={() => takeDeposit(d)} disabled={busy} className={`${pill} bg-[#0b1f3a] text-white hover:bg-[#152b4d]`}>{t("applyDeposit")}</button>
         </div>
       ))}
     </div>
@@ -546,7 +546,7 @@ export default function DocDetail({ data, actor }: { data: DocData; actor: strin
           <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-[#cde8e0] bg-white px-4 py-3 text-[14px]">
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] text-white" style={{ background: "linear-gradient(135deg,#2dd4bf,#0f766e)" }}><Ico d="M3 3v18h18M7 14h3v4H7zM12 10h3v8h-3zM17 6h3v12h-3z" className="h-[17px] w-[17px]" /></span>
             <span className="min-w-0 flex-1 text-slate-600"><b className="text-[#0b1f3a]">{tq("projectBar")}</b> · {tq("stagesCountShort", { s: staged.stages.length, p: staged.payments.length })} · {proj ? tq("projectMade", { code: projCode(proj.number) }) : staged.auto_project ? tq("projectWillMake") : tq("noProject")}</span>
-            {projReady && <button type="button" onClick={makeProject} disabled={busy} className="rounded-lg bg-[#0f766e] px-3 py-1.5 text-sm font-semibold text-white hover:bg-[#0c5f59] disabled:opacity-60">{projLabel}</button>}
+            {projReady && <button type="button" onClick={makeProject} disabled={busy} className="rounded-lg bg-[#0b1f3a] px-3 py-1.5 text-sm font-semibold text-white hover:bg-[#152b4d] disabled:opacity-60">{projLabel}</button>}
           </div>
         )}
         <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">

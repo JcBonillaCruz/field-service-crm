@@ -90,7 +90,7 @@ export default function SplashScreen() {
           <p className="mt-1 text-[14px] text-slate-500">{t("slowSub")}</p>
           <div className="mt-5 flex flex-col gap-2">
             <button type="button" onClick={retry}
-              className="w-full rounded-lg bg-[#0f766e] py-3 text-[15px] font-semibold text-white transition-colors hover:bg-[#0c5f59] active:scale-[0.99]">{t("retry")}</button>
+              className="w-full rounded-lg bg-[#0b1f3a] py-3 text-[15px] font-semibold text-white transition-colors hover:bg-[#152b4d] active:scale-[0.99]">{t("retry")}</button>
             <button type="button" onClick={back}
               className="w-full rounded-lg border border-slate-200 bg-white py-3 text-[15px] font-medium text-slate-700 transition-colors hover:border-[#14a39a] hover:text-[#0f766e]">{t("backToLogin")}</button>
             <a href="/?help=1" onClick={() => hideSplash()} className="py-2 text-[14px] font-medium text-[#0f766e] hover:underline">{t("help")}</a>

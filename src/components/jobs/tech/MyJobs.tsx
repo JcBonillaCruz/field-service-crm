@@ -196,12 +196,12 @@ export default function MyJobs({ companyId, userId, firstName = "", supplies = n
             </div>
             {pause ? (
               <button type="button" onClick={() => pauseAct("end")} disabled={busy}
-                className="flex shrink-0 items-center gap-1.5 rounded-lg bg-[#0f766e] px-3 py-2 text-[13px] font-semibold text-white transition-all duration-150 hover:-translate-y-px hover:bg-[#0c5f59] active:scale-95 disabled:opacity-60">
+                className="flex shrink-0 items-center gap-1.5 rounded-lg bg-[#0b1f3a] px-3 py-2 text-[13px] font-semibold text-white transition-all duration-150 hover:-translate-y-px hover:bg-[#152b4d] active:scale-95 disabled:opacity-60">
                 <span className="h-1.5 w-1.5 rounded-full bg-white" />{t("backToWork")}
               </button>
             ) : (
             <button type="button" onClick={clock} disabled={busy}
-              className={`flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-[13px] font-semibold transition-all duration-150 hover:-translate-y-px active:scale-95 disabled:opacity-60 ${shift ? "bg-[#fff1f2] text-[#be123c] ring-1 ring-[#fecdd3] hover:bg-[#ffe4e6]" : "bg-[#0f766e] text-white hover:bg-[#0c5f59]"}`}>
+              className={`flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-[13px] font-semibold transition-all duration-150 hover:-translate-y-px active:scale-95 disabled:opacity-60 ${shift ? "bg-[#fff1f2] text-[#be123c] ring-1 ring-[#fecdd3] hover:bg-[#ffe4e6]" : "bg-[#0b1f3a] text-white hover:bg-[#152b4d]"}`}>
               <span className={`h-1.5 w-1.5 rounded-full ${shift ? "animate-pulse bg-[#e11d48]" : "bg-white"}`} />
               {shift ? t("clockOut") : t("clockIn")}
             </button>
@@ -322,7 +322,7 @@ export default function MyJobs({ companyId, userId, firstName = "", supplies = n
                         <span className="block text-[13.5px] font-semibold text-[#0b1f3a]">{rt("todayRoute")}</span>
                         <span className="block truncate text-[12px] text-slate-500">{route ? rt("routeLine", { n: ofDay.length, m: fmtMiles(route.miles), t: fmtDrive(route.drive_min) }) : rt("stops", { n: ofDay.length })}</span>
                       </span>
-                      <a href={url} target="_blank" rel="noreferrer" className="shrink-0 whitespace-nowrap rounded-lg bg-[#0f766e] px-3 py-2 text-[12.5px] font-semibold text-white transition-transform active:scale-95">{rt("openGoogle")}</a>
+                      <a href={url} target="_blank" rel="noreferrer" className="shrink-0 whitespace-nowrap rounded-lg bg-[#0b1f3a] px-3 py-2 text-[12.5px] font-semibold text-white transition-transform active:scale-95">{rt("openGoogle")}</a>
                     </div>
                   );
                 })()}

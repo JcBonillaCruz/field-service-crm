@@ -10,13 +10,20 @@ import { Suspense } from "react";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale } from "next-intl/server";
 
-// Plus Jakarta Sans guardada dentro del proyecto (src/app/fonts). Antes se descargaba de Google Fonts en cada
-// deploy, y si Google fallaba o cambiaba algo, el build de Vercel se caía. Ahora no depende de internet.
-const jakarta = localFont({
-  src: "./fonts/PlusJakartaSans.woff2",
-  weight: "200 800",
-  style: "normal",
+// Paso M.0 · Letra Poppins en toda la app, guardada dentro del proyecto (src/app/fonts), igual que antes Plus Jakarta:
+// no se baja de Google en cada deploy, así el build de Vercel nunca depende de internet.
+// Jerarquía por peso: 300 lo secundario · 400 texto · 500 menús · 600/700 títulos y montos.
+const poppins = localFont({
+  src: [
+    { path: "./fonts/Poppins-300.woff2", weight: "300", style: "normal" },
+    { path: "./fonts/Poppins-400.woff2", weight: "400", style: "normal" },
+    { path: "./fonts/Poppins-500.woff2", weight: "500", style: "normal" },
+    { path: "./fonts/Poppins-600.woff2", weight: "600", style: "normal" },
+    { path: "./fonts/Poppins-700.woff2", weight: "700", style: "normal" },
+    { path: "./fonts/Poppins-800.woff2", weight: "800", style: "normal" },
+  ],
   display: "swap",
+  variable: "--font-poppins",
   fallback: ["system-ui", "-apple-system", "Segoe UI", "Arial", "sans-serif"],
 });
 
@@ -30,7 +37,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0f766e",
+  themeColor: "#0b1f3a" // Paso M.0: barra del teléfono en azul marino, igual que la barra de arriba,
   width: "device-width",
   initialScale: 1,
 };
@@ -41,7 +48,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const locale = await getLocale();
   return (
     <html lang={locale}>
-      <body className={`${jakarta.className} bg-white text-slate-900 antialiased`}>
+      <body className={`${poppins.className} ${poppins.variable} bg-white text-slate-900 antialiased`}>
         <NextIntlClientProvider>
           <Suspense fallback={null}><NavProgress /></Suspense>
           <SplashScreen />

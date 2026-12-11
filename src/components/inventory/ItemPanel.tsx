@@ -139,7 +139,7 @@ function PanelBody({ item, companyId, locations, categories, photos, stock, onEd
                     <input autoFocus value={minVal} inputMode="decimal" onChange={(e) => setMinVal(e.target.value.replace(/[^0-9.]/g, ""))}
                       onKeyDown={(e) => { if (e.key === "Enter") saveMin(l.id); if (e.key === "Escape") setEditMin(null); }}
                       className="h-7 w-16 rounded-md border border-slate-200 px-2 text-[13px] tabular-nums focus:border-[#0f766e] focus:outline-none" />
-                    <button type="button" onClick={() => saveMin(l.id)} className="rounded-md bg-[#0f766e] px-2 py-1 text-[12px] font-semibold text-white hover:bg-[#0c5f59]">Save</button>
+                    <button type="button" onClick={() => saveMin(l.id)} className="rounded-md bg-[#0b1f3a] px-2 py-1 text-[12px] font-semibold text-white hover:bg-[#152b4d]">Save</button>
                     <button type="button" onClick={() => setEditMin(null)} className="px-1 text-[12px] text-slate-500 hover:text-slate-700">Cancel</button>
                   </div>
                 ) : (
@@ -199,7 +199,7 @@ function PanelBody({ item, companyId, locations, categories, photos, stock, onEd
 
       <div className="mt-6 flex items-center gap-3 border-t border-slate-100 px-5 pt-4">
         <button type="button" onClick={() => onEdit(item)}
-          className="group flex items-center gap-2 rounded-lg bg-[#0f766e] px-4 py-2.5 text-[15px] font-semibold text-white transition-all hover:bg-[#0c5f59] active:scale-[0.98]">
+          className="group flex items-center gap-2 rounded-lg bg-[#0b1f3a] px-4 py-2.5 text-[15px] font-semibold text-white transition-all hover:bg-[#152b4d] active:scale-[0.98]">
           <svg viewBox="0 0 20 20" className="h-4 w-4 transition-transform duration-200 group-hover:-rotate-12 group-hover:scale-110" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round"><path d="M13.5 3.5l3 3L7 16H4v-3z" /></svg>
           Edit
         </button>

@@ -73,7 +73,7 @@ export default function ProductModal({ open, companyId, onClose, onCreated }: {
             {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
           </div>
           <div className="flex gap-3 border-t border-slate-200 px-6 py-4">
-            <button type="button" onClick={save} disabled={saving} className="rounded-lg bg-[#0f766e] px-5 py-2.5 text-[15px] font-semibold text-white hover:bg-[#0c5f59] disabled:opacity-60">{saving ? tc("saving") : tc("save")}</button>
+            <button type="button" onClick={save} disabled={saving} className="rounded-lg bg-[#0b1f3a] px-5 py-2.5 text-[15px] font-semibold text-white hover:bg-[#152b4d] disabled:opacity-60">{saving ? tc("saving") : tc("save")}</button>
             <button type="button" onClick={close} className="rounded-lg border border-slate-200 px-5 py-2.5 text-[15px] font-medium text-slate-700 hover:bg-slate-50">{tc("cancel")}</button>
           </div>
         </DialogPanel>

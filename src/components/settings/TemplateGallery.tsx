@@ -92,7 +92,7 @@ export default function TemplateGallery({ companyId, prefs, company, sample, sam
                       {on && <span className="absolute left-2 top-2 rounded-full bg-[#0f766e] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white">★ {tr("selected")}</span>}
                       <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[#0b1f3a]/55 opacity-0 transition-opacity group-hover:opacity-100 [@media(hover:none)]:hidden">
                         <button type="button" onClick={(e) => { e.stopPropagation(); setPreview(t); }} className="w-28 rounded-lg bg-white py-1.5 text-sm font-medium text-[#0b1f3a] hover:bg-slate-100">{tr("preview")}</button>
-                        {!on && <button type="button" onClick={(e) => { e.stopPropagation(); use(t); }} disabled={!!busy} className="w-28 rounded-lg bg-[#0f766e] py-1.5 text-sm font-semibold text-white hover:bg-[#0c5f59]">{busy === t.id ? tr("saving") : tr("useThis")}</button>}
+                        {!on && <button type="button" onClick={(e) => { e.stopPropagation(); use(t); }} disabled={!!busy} className="w-28 rounded-lg bg-[#0b1f3a] py-1.5 text-sm font-semibold text-white hover:bg-[#152b4d]">{busy === t.id ? tr("saving") : tr("useThis")}</button>}
                       </div>
                     </div>
                     <button type="button" onClick={() => setPreview(t)} className="mt-2 block text-left text-[14px] font-medium text-[#0b1f3a] hover:text-[#0f766e]">{t.name}</button>
@@ -109,7 +109,7 @@ export default function TemplateGallery({ companyId, prefs, company, sample, sam
           <div className="flex flex-wrap items-center justify-between gap-3 bg-white px-4 py-3 shadow sm:px-5">
             <p className="font-semibold text-[#0b1f3a]">{preview.name} <span className="text-sm font-normal text-slate-500">· {catName(preview.category)}</span></p>
             <div className="flex items-center gap-2">
-              {current !== preview.id ? <button type="button" onClick={() => use(preview)} disabled={!!busy} className="rounded-lg bg-[#0f766e] px-4 py-2 text-sm font-semibold text-white hover:bg-[#0c5f59]">{busy ? tr("saving") : tr("useTpl")}</button>
+              {current !== preview.id ? <button type="button" onClick={() => use(preview)} disabled={!!busy} className="rounded-lg bg-[#0b1f3a] px-4 py-2 text-sm font-semibold text-white hover:bg-[#152b4d]">{busy ? tr("saving") : tr("useTpl")}</button>
                 : <span className="rounded-lg bg-[#e9f7f4] px-3 py-2 text-sm font-medium text-[#0f766e]">{tr("current")}</span>}
               <XButton onClick={() => setPreview(null)} />
             </div>

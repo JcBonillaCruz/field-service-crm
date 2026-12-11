@@ -116,7 +116,7 @@ function PayDialog({ companyId, person, jobTypes, onClose, onSaved }: { companyI
         {err && <p role="alert" className="mt-3 text-[13px] text-[#be123c]">{err}</p>}
         <div className="mt-5 flex justify-end gap-2">
           <button type="button" onClick={onClose} disabled={busy} className="h-10 whitespace-nowrap rounded-lg border border-slate-200 px-4 text-[14px] font-semibold text-slate-600">{t("cancel")}</button>
-          <button type="button" onClick={save} disabled={busy} className="h-10 whitespace-nowrap rounded-lg bg-[#0f766e] px-4 text-[14px] font-semibold text-white disabled:opacity-60">{t("save")}</button>
+          <button type="button" onClick={save} disabled={busy} className="h-10 whitespace-nowrap rounded-lg bg-[#0b1f3a] px-4 text-[14px] font-semibold text-white disabled:opacity-60">{t("save")}</button>
         </div>
       </div>
     </div>

@@ -82,7 +82,7 @@ export default function InventorySettings({ companyId, categories, counts, needs
         </div>
         <form onSubmit={add} className="flex gap-2 border-b border-slate-100 px-5 py-4">
           <input value={name} onChange={(e) => { setName(e.target.value); setError(""); }} placeholder={t("newPh")} maxLength={60} className={inputClass} />
-          <button type="submit" disabled={busy || !name.trim()} className="shrink-0 rounded-lg bg-[#0f766e] px-4 text-[15px] font-semibold text-white transition-colors hover:bg-[#0c5f59] disabled:opacity-50">{tc("add")}</button>
+          <button type="submit" disabled={busy || !name.trim()} className="shrink-0 rounded-lg bg-[#0b1f3a] px-4 text-[15px] font-semibold text-white transition-colors hover:bg-[#152b4d] disabled:opacity-50">{tc("add")}</button>
         </form>
         {error && <p role="alert" className="px-5 pt-3 text-sm text-red-600">{error}</p>}
         {categories.length === 0 ? (
@@ -95,7 +95,7 @@ export default function InventorySettings({ companyId, categories, counts, needs
                   <>
                     <input autoFocus value={editName} onChange={(e) => setEditName(e.target.value)} maxLength={60}
                       onKeyDown={(e) => { if (e.key === "Enter") rename(c.id); if (e.key === "Escape") setEditing(null); }} className={`${inputClass} py-2`} />
-                    <button type="button" onClick={() => rename(c.id)} className="rounded-lg bg-[#0f766e] px-3 py-2 text-sm font-semibold text-white hover:bg-[#0c5f59]">{tc("save")}</button>
+                    <button type="button" onClick={() => rename(c.id)} className="rounded-lg bg-[#0b1f3a] px-3 py-2 text-sm font-semibold text-white hover:bg-[#152b4d]">{tc("save")}</button>
                     <button type="button" onClick={() => setEditing(null)} className="px-2 text-sm text-slate-500 hover:text-slate-700">{tc("cancel")}</button>
                   </>
                 ) : (
@@ -141,7 +141,7 @@ export default function InventorySettings({ companyId, categories, counts, needs
           </div>
           <div className="px-5 py-4">
             <KitEditor items={items} rows={kitRows} barcodes={barcodes} onChange={(r) => { setKitRows(r); setKitDirty(true); }} />
-            {kitDirty && <button type="button" onClick={saveKit} className="mt-4 rounded-lg bg-[#0f766e] px-4 py-2.5 text-[15px] font-semibold text-white transition-colors hover:bg-[#0c5f59]">{t("saveKit")}</button>}
+            {kitDirty && <button type="button" onClick={saveKit} className="mt-4 rounded-lg bg-[#0b1f3a] px-4 py-2.5 text-[15px] font-semibold text-white transition-colors hover:bg-[#152b4d]">{t("saveKit")}</button>}
           </div>
         </section>
       )}

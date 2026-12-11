@@ -69,7 +69,7 @@ export default async function ConnectInvitePage({ params, searchParams }: { para
   const go = `/api/stripe/invite/${encodeURIComponent(params.token)}`;
   const otherLang = `?lang=${lang === "es" ? "en" : "es"}${searchParams?.back ? "&back=1" : ""}`;
   const card = "rounded-2xl border border-slate-200 bg-white p-5 sm:p-6";
-  const btn = "inline-flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#0f766e] px-5 py-3 text-[15px] font-semibold text-white transition-all hover:-translate-y-px hover:bg-[#0c5f59] sm:w-auto";
+  const btn = "inline-flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#0b1f3a] px-5 py-3 text-[15px] font-semibold text-white transition-all hover:-translate-y-px hover:bg-[#152b4d] sm:w-auto";
   const ready = Boolean(acct?.charges_enabled);
   const started = Boolean(acct);
 

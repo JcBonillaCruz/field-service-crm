@@ -174,7 +174,7 @@ export default function CleaningCalculator({ companyId, onAdd }: { companyId: st
 
             {tab === "calc" && (
               <div className="flex justify-end border-t border-slate-100 bg-[#fafbfc] px-5 py-4">
-                <button type="button" onClick={add} disabled={calc.needsSqft} className="rounded-xl bg-[#0f766e] px-5 py-2.5 text-[14.5px] font-bold text-white hover:bg-[#0c5f59] disabled:opacity-50">{t("add")}</button>
+                <button type="button" onClick={add} disabled={calc.needsSqft} className="rounded-xl bg-[#0b1f3a] px-5 py-2.5 text-[14.5px] font-bold text-white hover:bg-[#152b4d] disabled:opacity-50">{t("add")}</button>
               </div>
             )}
           </div>

@@ -127,7 +127,7 @@ export default function RescheduleAlert({ companyId }: { companyId: string }) {
           </dl>
           <div className="mt-3 flex items-center gap-2">
             {r.requested_start && (
-              <button type="button" disabled={busy} onClick={accept} className="h-9 whitespace-nowrap rounded-lg bg-[#0f766e] px-3.5 text-[13.5px] font-semibold text-white transition-colors hover:bg-[#0c5f59] disabled:opacity-60">{busy ? "…" : t("accept")}</button>
+              <button type="button" disabled={busy} onClick={accept} className="h-9 whitespace-nowrap rounded-lg bg-[#0b1f3a] px-3.5 text-[13.5px] font-semibold text-white transition-colors hover:bg-[#152b4d] disabled:opacity-60">{busy ? "…" : t("accept")}</button>
             )}
             {r.jobs.customer_phone && <a href={`tel:${r.jobs.customer_phone}`} className="flex h-9 items-center whitespace-nowrap rounded-lg border border-slate-200 px-3 text-[13.5px] font-semibold text-[#0b1f3a] hover:bg-slate-50">{t("call")}</a>}
             <Link prefetch={false} href={`/dashboard/jobs/${r.jobs.id}`} className="flex h-9 items-center whitespace-nowrap rounded-lg px-2 text-[13.5px] font-semibold text-[#0f766e] hover:underline">{t("other")}</Link>

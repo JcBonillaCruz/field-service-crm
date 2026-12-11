@@ -18,7 +18,7 @@ const OTP_LENGTH = Number(process.env.NEXT_PUBLIC_OTP_LENGTH || 8);
 
 const inputClass =
   "w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-[16px] placeholder:text-slate-400 focus:bg-white focus:border-[#0f766e] focus:outline-none focus:ring-4 focus:ring-[#14a39a]/15";
-const primary = "w-full whitespace-nowrap rounded-lg bg-[#0f766e] py-3 text-[15px] font-semibold text-white transition-colors hover:bg-[#0c5f59] disabled:opacity-60";
+const primary = "w-full whitespace-nowrap rounded-lg bg-[#0b1f3a] py-3 text-[15px] font-semibold text-white transition-colors hover:bg-[#152b4d] disabled:opacity-60";
 
 // =====================================================================
 // Paso 6.23 · Inicio de sesión

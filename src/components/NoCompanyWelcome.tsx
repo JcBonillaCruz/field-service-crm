@@ -53,7 +53,7 @@ export default function NoCompanyWelcome({ firstName, invites }: { firstName: st
                   <p className="text-[18px] font-semibold text-[#0b1f3a]">{i.company_name}</p>
                   <p className="mt-0.5 text-[14px] text-slate-500">{i.invited_by_name ? t("invitedBy", { by: i.invited_by_name }) : t("wereInvited")} <span className={`rounded-full px-2 py-0.5 text-[12px] font-semibold ${role?.tone ?? ""}`}>{role?.label ?? i.role}</span></p>
                   <button type="button" onClick={() => join(i)} disabled={busy !== null}
-                    className="mt-4 w-full rounded-lg bg-[#0f766e] py-3 text-[15px] font-semibold text-white transition-colors hover:bg-[#0c5f59] disabled:opacity-60">
+                    className="mt-4 w-full rounded-lg bg-[#0b1f3a] py-3 text-[15px] font-semibold text-white transition-colors hover:bg-[#152b4d] disabled:opacity-60">
                     {busy === i.token ? t("joining") : t("join", { company: i.company_name })}
                   </button>
                 </div>

@@ -211,7 +211,7 @@ export default function PipelineBoard({ companyId, actor, initialLeads, initialQ
               {t("followSettings")}
             </button>
           )}
-          <Link prefetch={false} href="/dashboard/quotes/new" className="inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#0f766e] px-4 text-[14px] font-semibold text-white transition-colors hover:bg-[#0c5f59]">
+          <Link prefetch={false} href="/dashboard/quotes/new" className="inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#0b1f3a] px-4 text-[14px] font-semibold text-white transition-colors hover:bg-[#152b4d]">
             <span className="text-[17px] leading-none">+</span>{t("newQuote")}
           </Link>
         </div>
@@ -419,7 +419,7 @@ function LostDialog({ c, busy, onClose, onSave }: { c: Card; busy: boolean; onCl
       <div className="mt-3 flex justify-end gap-2 border-t border-slate-100 px-5 py-3">
         <button type="button" onClick={onClose} className="h-10 rounded-xl px-4 text-[14px] font-semibold text-slate-600 hover:bg-slate-100">{tc("cancel")}</button>
         <button type="button" disabled={!reason || busy || (reason === "other" && !note.trim())} onClick={() => onSave(reason, note)}
-          className="h-10 whitespace-nowrap rounded-xl bg-[#0f766e] px-4 text-[14px] font-semibold text-white transition-colors hover:bg-[#0c5f59] disabled:opacity-40">{busy ? tc("loading") : t("lostSave")}</button>
+          className="h-10 whitespace-nowrap rounded-xl bg-[#0b1f3a] px-4 text-[14px] font-semibold text-white transition-colors hover:bg-[#152b4d] disabled:opacity-40">{busy ? tc("loading") : t("lostSave")}</button>
       </div>
     </Floating>
   );

@@ -45,7 +45,7 @@ export default function SetPasswordPage() {
         </label>
         <label className="mt-3 flex items-center gap-2 text-[14px] text-slate-600"><input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} className="accent-[#0f766e]" /> {t("showPw")}</label>
         {error && <p role="alert" className="mt-4 text-sm text-red-600">{error}</p>}
-        <button type="submit" disabled={busy} className="mt-6 w-full rounded-lg bg-[#0f766e] py-3 text-[15px] font-semibold text-white transition-colors hover:bg-[#0c5f59] disabled:opacity-60">{busy ? t("saving") : t("saveContinue")}</button>
+        <button type="submit" disabled={busy} className="mt-6 w-full rounded-lg bg-[#0b1f3a] py-3 text-[15px] font-semibold text-white transition-colors hover:bg-[#152b4d] disabled:opacity-60">{busy ? t("saving") : t("saveContinue")}</button>
       </form>
     </AuthShell>
   );

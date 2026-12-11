@@ -86,7 +86,7 @@ export default function LeadsInbox({ companyId, initial, openId, canSetup }: { c
           <div className="mx-auto w-fit"><LeadArt size={56} /></div>
           <p className="mt-3 text-[15px] font-semibold text-[#0b1f3a]">{rows.length ? t("emptyTab") : t("empty")}</p>
           {!rows.length && <p className="mx-auto mt-1 max-w-md text-[13.5px] text-slate-500">{t("emptyText")}</p>}
-          {!rows.length && canSetup && <Link prefetch={false} href="/dashboard/jobs/settings?sec=booking" className="mt-4 inline-flex h-10 items-center rounded-xl bg-[#0f766e] px-4 text-[14px] font-semibold text-white hover:bg-[#0c5f59]">{t("createForm")}</Link>}
+          {!rows.length && canSetup && <Link prefetch={false} href="/dashboard/jobs/settings?sec=booking" className="mt-4 inline-flex h-10 items-center rounded-xl bg-[#0b1f3a] px-4 text-[14px] font-semibold text-white hover:bg-[#152b4d]">{t("createForm")}</Link>}
         </div>
       ) : (
         <div className="mt-4 overflow-hidden rounded-2xl border border-slate-200 bg-white">

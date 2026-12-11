@@ -30,7 +30,7 @@ export default function QuickCreate() {
   return (
     <Popover className="relative">
       <PopoverButton aria-label={t("title")}
-        className="group flex h-9 w-9 items-center justify-center rounded-lg bg-[#0f766e] text-white transition-transform hover:bg-[#0c5f58] focus:outline-none active:scale-95">
+        className="group flex h-9 w-9 items-center justify-center rounded-lg bg-[#0b1f3a] text-white transition-transform hover:bg-[#152b4d] focus:outline-none active:scale-95">
         <svg viewBox="0 0 24 24" className="h-5 w-5 transition-transform duration-300 group-data-[open]:rotate-90" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M12 5v14M5 12h14" strokeLinecap="round" /></svg>
       </PopoverButton>
       <PopoverPanel anchor="bottom end" transition

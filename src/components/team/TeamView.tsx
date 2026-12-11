@@ -104,7 +104,7 @@ export default function TeamView({ companyId, members, invites, vanOf, me, myRol
           <button type="button" onClick={exportCsv} className="hidden h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 text-[14px] font-medium text-slate-600 transition-colors hover:border-[#14a39a] hover:text-[#0f766e] sm:inline-flex">
             <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19h14" /></svg> {t("export")}
           </button>
-          <Link prefetch={false} href={`${base}/invite`} className="group/n inline-flex h-10 items-center gap-1.5 rounded-lg bg-[#0f766e] px-4 text-[15px] font-semibold text-white shadow-sm shadow-[#0f766e]/30 transition-colors hover:bg-[#0c5f59]">
+          <Link prefetch={false} href={`${base}/invite`} className="group/n inline-flex h-10 items-center gap-1.5 rounded-lg bg-[#0b1f3a] px-4 text-[15px] font-semibold text-white shadow-sm shadow-[#0b1f3a]/30 transition-colors hover:bg-[#152b4d]">
             <svg viewBox="0 0 20 20" className="h-5 w-5 transition-transform duration-200 group-hover/n:rotate-90" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M10 4.5v11M4.5 10h11" /></svg>{t("add")}
           </Link>
         </div>
@@ -217,7 +217,7 @@ export default function TeamView({ companyId, members, invites, vanOf, me, myRol
       )}
 
       <Link prefetch={false} href={`${base}/invite`} aria-label={t("invite")}
-        className="fixed bottom-6 right-5 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-[#0f766e] text-white shadow-lg shadow-[#0f766e]/30 active:scale-95 lg:hidden">
+        className="fixed bottom-6 right-5 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-[#0b1f3a] text-white shadow-lg shadow-[#0b1f3a]/30 active:scale-95 lg:hidden">
         <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M12 5v14M5 12h14" strokeLinecap="round" /></svg>
       </Link>
       <Toast text={toast} />
@@ -255,7 +255,7 @@ function Empty({ text }: { text: string }) {
     <div className="mt-4 flex flex-col items-center rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
       <MembersArt size={64} />
       <p className="mt-3 text-[15px] font-medium text-slate-600">{text}</p>
-      <Link prefetch={false} href={`${base}/invite`} className="mt-4 rounded-lg bg-[#0f766e] px-4 py-2.5 text-[15px] font-semibold text-white hover:bg-[#0c5f59]">{t("plusAdd")}</Link>
+      <Link prefetch={false} href={`${base}/invite`} className="mt-4 rounded-lg bg-[#0b1f3a] px-4 py-2.5 text-[15px] font-semibold text-white hover:bg-[#152b4d]">{t("plusAdd")}</Link>
     </div>
   );
 }

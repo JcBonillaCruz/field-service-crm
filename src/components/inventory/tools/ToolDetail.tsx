@@ -61,7 +61,7 @@ export default function ToolDetail({ companyId, userId, tool, events, locations,
       <PageHead back="/dashboard/inventory/tools" title={tool.name} subtitle={tool.is_active ? t("detailSub") : t("archivedSub", { reason: tool.archived_reason ?? "" })}>
         {tool.is_active ? (
           <>
-            <button type="button" onClick={() => setOpen("move")} className="inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#0f766e] px-3.5 text-[14px] font-semibold text-white shadow-sm shadow-[#0f766e]/30 transition-all hover:-translate-y-0.5 hover:bg-[#0c5f59]">
+            <button type="button" onClick={() => setOpen("move")} className="inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#0b1f3a] px-3.5 text-[14px] font-semibold text-white shadow-sm shadow-[#0b1f3a]/30 transition-all hover:-translate-y-0.5 hover:bg-[#152b4d]">
               <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 8h13l-3-3M20 16H7l3 3" /></svg>{t("handOver")}
             </button>
             <button type="button" onClick={() => setOpen("cond")} className={btn} aria-label={t("changeCond")}>
@@ -102,7 +102,7 @@ export default function ToolDetail({ companyId, userId, tool, events, locations,
               <div className="mt-3 rounded-lg bg-[#fff7ed] px-3 py-2.5">
                 <p className="text-[13.5px] font-semibold text-[#b45309]">{t("youMustConfirm")}</p>
                 <div className="mt-2 flex flex-wrap gap-2">
-                  <button type="button" onClick={confirmMine} className="h-9 whitespace-nowrap rounded-lg bg-[#0f766e] px-3.5 text-[13.5px] font-semibold text-white">{t("yesReceived")}</button>
+                  <button type="button" onClick={confirmMine} className="h-9 whitespace-nowrap rounded-lg bg-[#0b1f3a] px-3.5 text-[13.5px] font-semibold text-white">{t("yesReceived")}</button>
                   <button type="button" onClick={() => setOpen("dispute")} className="h-9 whitespace-nowrap rounded-lg border border-red-200 bg-white px-3.5 text-[13.5px] font-semibold text-red-600">{t("notAsSaid")}</button>
                 </div>
               </div>

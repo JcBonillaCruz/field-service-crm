@@ -47,7 +47,7 @@ export default function ItemPrefsModal({ open, companyId, onClose }: { open: boo
             <Check label={t("dup")} text={t("dupText")} checked={p.warnDuplicates} onChange={(v) => set("warnDuplicates", v)} />
           </div>
           <div className="flex items-center gap-3 border-t border-slate-200 px-6 py-4">
-            <button type="button" onClick={save} className="rounded-lg bg-[#0f766e] px-5 py-2.5 text-[15px] font-semibold text-white hover:bg-[#0c5f59]">{saved ? t("saved") : tc("save")}</button>
+            <button type="button" onClick={save} className="rounded-lg bg-[#0b1f3a] px-5 py-2.5 text-[15px] font-semibold text-white hover:bg-[#152b4d]">{saved ? t("saved") : tc("save")}</button>
             <button type="button" onClick={onClose} className="rounded-lg border border-slate-200 px-5 py-2.5 text-[15px] font-medium text-slate-700 hover:bg-slate-50">{tc("cancel")}</button>
           </div>
         </DialogPanel>

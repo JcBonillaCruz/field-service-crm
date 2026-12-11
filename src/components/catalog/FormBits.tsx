@@ -69,7 +69,7 @@ export function SaveBar({ saving, cancelHref, error, onDelete, deleteLabel, save
   const tc = useTranslations("common");
   return (
     <div className="sticky bottom-0 z-10 mt-10 flex flex-wrap items-center gap-3 border-t border-slate-200 bg-white px-5 py-3 sm:px-8">
-      <button type="submit" disabled={saving} className="rounded-lg bg-[#0f766e] px-5 py-2.5 text-[15px] font-semibold text-white transition-colors hover:bg-[#0c5f59] disabled:opacity-60">{saving ? tc("saving") : saveLabel ?? tc("save")}</button>
+      <button type="submit" disabled={saving} className="rounded-lg bg-[#0b1f3a] px-5 py-2.5 text-[15px] font-semibold text-white transition-colors hover:bg-[#152b4d] disabled:opacity-60">{saving ? tc("saving") : saveLabel ?? tc("save")}</button>
       <Link prefetch={false} href={cancelHref} className="rounded-lg border border-slate-200 bg-white px-5 py-2.5 text-[15px] font-medium text-slate-700 hover:bg-slate-50">{tc("cancel")}</Link>
       {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
       {onDelete && <button type="button" onClick={onDelete} className="ml-auto text-sm font-medium text-red-600 hover:underline">{deleteLabel ?? tc("delete")}</button>}

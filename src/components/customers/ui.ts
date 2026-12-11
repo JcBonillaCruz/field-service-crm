@@ -4,7 +4,7 @@ export const inputClass =
 export const labelClass = "mb-1.5 block text-sm font-medium text-slate-700";
 
 export const primaryButton =
-  "rounded-lg bg-[#0f766e] px-5 py-2.5 text-[15px] font-semibold text-white transition-colors hover:bg-[#0c5f59] disabled:opacity-60";
+  "rounded-lg bg-[#0b1f3a] px-5 py-2.5 text-[15px] font-semibold text-white transition-colors hover:bg-[#152b4d] disabled:opacity-60";
 
 export const secondaryButton =
   "rounded-lg border border-slate-200 bg-white px-5 py-2.5 text-[15px] font-medium text-slate-700 hover:bg-slate-50";

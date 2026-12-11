@@ -356,7 +356,7 @@ export default function JobSettingsForm({ companyId, settings, types: t0, tags: 
             ))}
             <div className="flex gap-2 pt-1">
               <input value={newType} onChange={(e) => setNewType(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addType(); } }} placeholder={T("newTypePh")} className={inputClass} />
-              <button type="button" onClick={addType} className="shrink-0 rounded-lg bg-[#0f766e] px-4 text-[14px] font-semibold text-white hover:bg-[#0c5f59]">{tc("add")}</button>
+              <button type="button" onClick={addType} className="shrink-0 rounded-lg bg-[#0b1f3a] px-4 text-[14px] font-semibold text-white hover:bg-[#152b4d]">{tc("add")}</button>
             </div>
           </div>
         </section>
@@ -384,7 +384,7 @@ export default function JobSettingsForm({ companyId, settings, types: t0, tags: 
           </div>
           <div className="mt-3 flex max-w-md gap-2">
             <input value={newTag} onChange={(e) => setNewTag(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addTag(); } }} maxLength={30} placeholder={T("newTag")} className={inputClass} />
-            <button type="button" onClick={addTag} className="shrink-0 rounded-lg bg-[#0f766e] px-4 text-[14px] font-semibold text-white hover:bg-[#0c5f59]">{tc("add")}</button>
+            <button type="button" onClick={addTag} className="shrink-0 rounded-lg bg-[#0b1f3a] px-4 text-[14px] font-semibold text-white hover:bg-[#152b4d]">{tc("add")}</button>
           </div>
         </section>
 
@@ -406,7 +406,7 @@ export default function JobSettingsForm({ companyId, settings, types: t0, tags: 
                 <input autoFocus value={tplDraft.name} onChange={(e) => setTplDraft({ ...tplDraft, name: e.target.value })} placeholder={T("tplName")} className={inputClass} />
                 <textarea value={tplDraft.items} onChange={(e) => setTplDraft({ ...tplDraft, items: e.target.value })} rows={5} placeholder={T("tplItems")} className={`${inputClass} mt-2 resize-y`} />
                 <div className="mt-2 flex gap-2">
-                  <button type="button" onClick={saveTemplate} className="rounded-lg bg-[#0f766e] px-4 py-2 text-[14px] font-semibold text-white hover:bg-[#0c5f59]">{T("saveTpl")}</button>
+                  <button type="button" onClick={saveTemplate} className="rounded-lg bg-[#0b1f3a] px-4 py-2 text-[14px] font-semibold text-white hover:bg-[#152b4d]">{T("saveTpl")}</button>
                   <button type="button" onClick={() => setTplDraft(null)} className="rounded-lg px-3 py-2 text-[14px] font-medium text-slate-500 hover:bg-white">{tc("cancel")}</button>
                 </div>
               </div>

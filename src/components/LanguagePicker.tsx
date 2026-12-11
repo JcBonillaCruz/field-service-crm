@@ -1,4 +1,5 @@
 "use client";
+import { useOnNavy } from "@/components/header-tone";
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -48,6 +49,7 @@ export function LanguageArt({ size = 40, spin = false }: { size?: number; spin?:
 export default function LanguagePicker({ compact = false }: { compact?: boolean }) {
   const locale = useLocale() as Locale;
   const router = useRouter();
+  const navy = useOnNavy(); // Paso M.0: dentro de la barra azul marino
   const [busy, start] = useTransition();
   const [picked, setPicked] = useState<Locale>(locale);
   const [spin, setSpin] = useState(false);
@@ -63,12 +65,12 @@ export default function LanguagePicker({ compact = false }: { compact?: boolean 
   if (compact) return (
     <Listbox value={picked} onChange={choose}>
       <ListboxButton aria-label="Language" title="Language"
-        className={`group flex h-10 items-center gap-1.5 rounded-xl pl-1 pr-2 text-[13.5px] font-semibold text-[#0b1f3a] transition-colors hover:bg-white/70 focus:outline-none data-[open]:bg-white ${busy ? "opacity-70" : ""}`}>
+        className={`group flex h-10 items-center gap-1.5 rounded-xl pl-1 pr-2 text-[13.5px] font-semibold transition-colors focus:outline-none ${navy ? "text-white hover:bg-white/10 data-[open]:bg-white/15" : "text-[#0b1f3a] hover:bg-white/70 data-[open]:bg-white"} ${busy ? "opacity-70" : ""}`}>
         <span className="transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-105"><LanguageArt size={30} spin={spin} /></span>
         <span>{NAME[picked]}</span>
         {busy
           ? <span className="h-3.5 w-3.5 shrink-0 animate-spin rounded-full border-2 border-[#0f766e] border-t-transparent" />
-          : <svg viewBox="0 0 20 20" className="h-4 w-4 shrink-0 text-slate-400 transition-transform duration-200 group-data-[open]:rotate-180" fill="currentColor" aria-hidden="true"><path d="M5.3 7.3a1 1 0 0 1 1.4 0L10 10.6l3.3-3.3a1 1 0 1 1 1.4 1.4l-4 4a1 1 0 0 1-1.4 0l-4-4a1 1 0 0 1 0-1.4z" /></svg>}
+          : <svg viewBox="0 0 20 20" className={`h-4 w-4 shrink-0 ${navy ? "text-white/60" : "text-slate-400"} transition-transform duration-200 group-data-[open]:rotate-180`} fill="currentColor" aria-hidden="true"><path d="M5.3 7.3a1 1 0 0 1 1.4 0L10 10.6l3.3-3.3a1 1 0 1 1 1.4 1.4l-4 4a1 1 0 0 1-1.4 0l-4-4a1 1 0 0 1 0-1.4z" /></svg>}
       </ListboxButton>
       <ListboxOptions anchor="bottom end" transition
         className="z-[100] mt-2 w-56 origin-top-right rounded-2xl border border-slate-200 bg-white p-1.5 shadow-[0_16px_40px_rgba(15,40,60,0.16)] transition duration-150 ease-out focus:outline-none data-[closed]:scale-95 data-[closed]:opacity-0">

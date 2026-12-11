@@ -208,7 +208,7 @@ export default function TeamTimesheets({ companyId, team, weekStartsOn, canDelet
           <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M10 4v12M4 10h12" /></svg>{t("addTime")}
         </button>
         <button type="button" onClick={() => setExportOpen(true)}
-          className="group inline-flex h-10 items-center gap-1.5 rounded-lg bg-[#0f766e] px-3.5 text-[14px] font-semibold text-white transition-colors hover:bg-[#0c5f59]">
+          className="group inline-flex h-10 items-center gap-1.5 rounded-lg bg-[#0b1f3a] px-3.5 text-[14px] font-semibold text-white transition-colors hover:bg-[#152b4d]">
           <svg viewBox="0 0 20 20" className="h-4 w-4 transition-transform duration-200 group-hover:translate-y-0.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10 3v9M6.5 8.5 10 12l3.5-3.5M4 15.5h12" /></svg>{t("export")}
         </button>
       </div>

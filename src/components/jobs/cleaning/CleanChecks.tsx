@@ -220,7 +220,7 @@ export function ArrivalCard({ jobId, companyId, visitId, data, reload, readOnly,
           <div className="mt-3 flex justify-end gap-2">
             <button type="button" onClick={cancelEdit} className="h-9 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3.5 text-[13.5px] font-semibold text-slate-600">{t("cancel")}</button>
             <button type="button" onClick={save} disabled={busy === "save" || busy === "photo"}
-              className="h-9 whitespace-nowrap rounded-lg bg-[#0f766e] px-4 text-[13.5px] font-semibold text-white transition-colors hover:bg-[#0d6560] disabled:opacity-60">{t("save")}</button>
+              className="h-9 whitespace-nowrap rounded-lg bg-[#0b1f3a] px-4 text-[13.5px] font-semibold text-white transition-colors hover:bg-[#152b4d] disabled:opacity-60">{t("save")}</button>
           </div>
         </div>
       )}
@@ -230,7 +230,7 @@ export function ArrivalCard({ jobId, companyId, visitId, data, reload, readOnly,
         <div className="mt-3 flex flex-wrap items-center gap-2">
           {!done && (
             <button type="button" onClick={() => setStatus("ok")} disabled={busy === "status"}
-              className="flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#0f766e] px-3.5 text-[13.5px] font-semibold text-white transition-colors hover:bg-[#0d6560] active:scale-95 disabled:opacity-60">
+              className="flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#0b1f3a] px-3.5 text-[13.5px] font-semibold text-white transition-colors hover:bg-[#152b4d] active:scale-95 disabled:opacity-60">
               <Icon d={CHECK} />{t("allGoodBtn")}</button>
           )}
           <button type="button" onClick={() => setEditing({ id: null, area: "other", note: "", photos: [] })}
@@ -388,7 +388,7 @@ export function FinalCard({ jobId, companyId, visitId, data, reload, missing, re
             <input value={note} onChange={(e) => setNote(e.target.value)} placeholder={t("finalNotePh")} className={inputClass} />
             <div className="mt-2 flex justify-end">
               <button type="button" onClick={() => approve(true)} disabled={busy === "final"}
-                className="flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#0f766e] px-4 text-[13.5px] font-semibold text-white transition-colors hover:bg-[#0d6560] active:scale-95 disabled:opacity-60">
+                className="flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#0b1f3a] px-4 text-[13.5px] font-semibold text-white transition-colors hover:bg-[#152b4d] active:scale-95 disabled:opacity-60">
                 <Icon d={CHECK} />{t("approve")}</button>
             </div>
           </div>
@@ -497,7 +497,7 @@ function SignSheet({ jobId, companyId, visitId, onClose, onSaved, onToast }: {
           <div className="flex gap-2">
             <button type="button" onClick={onClose} className="h-9 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3.5 text-[13.5px] font-semibold text-slate-600">{t("cancel")}</button>
             <button type="button" onClick={save} disabled={busy}
-              className="h-9 whitespace-nowrap rounded-lg bg-[#0f766e] px-4 text-[13.5px] font-semibold text-white transition-colors hover:bg-[#0d6560] disabled:opacity-60">{t("saveSign")}</button>
+              className="h-9 whitespace-nowrap rounded-lg bg-[#0b1f3a] px-4 text-[13.5px] font-semibold text-white transition-colors hover:bg-[#152b4d] disabled:opacity-60">{t("saveSign")}</button>
           </div>
         </div>
       </div>

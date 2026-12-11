@@ -120,7 +120,7 @@ export default function PlanPicker({ open, onClose, data }: { open: boolean; onC
             {data.mode === "change" && sel !== data.current && sel !== "founder" && <p className="text-[12.5px] text-[#5b6675]">{t("changeNote")}</p>}
             {err && <p className="text-[12.5px] font-semibold text-red-600">{err}</p>}
             <button type="button" disabled={busy || (data.mode === "change" && sel === data.current && users === data.extraUsers)} onClick={go}
-              className="mt-1 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#0f766e] text-[15px] font-extrabold text-white transition-colors hover:bg-[#0c5f59] disabled:opacity-50">
+              className="mt-1 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#0b1f3a] text-[15px] font-extrabold text-white transition-colors hover:bg-[#152b4d] disabled:opacity-50">
               {busy && <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />}
               {data.mode === "change" ? t("saveChange") : t("continuePay")}
             </button>
@@ -137,7 +137,7 @@ export function PlanPickerButton({ data, label, className }: { data: PickerData;
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className={className ?? "whitespace-nowrap rounded-xl bg-[#0f766e] px-4 py-2.5 text-[14px] font-bold text-white hover:bg-[#0c5f59]"}>{label}</button>
+      <button type="button" onClick={() => setOpen(true)} className={className ?? "whitespace-nowrap rounded-xl bg-[#0b1f3a] px-4 py-2.5 text-[14px] font-bold text-white hover:bg-[#152b4d]"}>{label}</button>
       {open && <PlanPicker open onClose={() => setOpen(false)} data={data} />}
     </>
   );

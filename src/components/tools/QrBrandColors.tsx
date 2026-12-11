@@ -80,7 +80,7 @@ export default function QrBrandColors({ companyId, colors, onChange, onApply }: 
           {err && <p className="text-[12px] text-red-600">{err}</p>}
           <div className="flex justify-end gap-2">
             <button type="button" onClick={() => { setAdding(false); setErr(""); }} className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-[13px] text-slate-600">{t("cancel")}</button>
-            <button type="button" onClick={add} className="rounded-lg bg-[#0f766e] px-3 py-1.5 text-[13px] font-semibold text-white">{t("bcSave")}</button>
+            <button type="button" onClick={add} className="rounded-lg bg-[#0b1f3a] px-3 py-1.5 text-[13px] font-semibold text-white">{t("bcSave")}</button>
           </div>
         </div>
       ) : (

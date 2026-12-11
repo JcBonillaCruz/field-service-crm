@@ -107,7 +107,7 @@ export default function InviteForm({ myRole, companyName, initialRole, members: 
             <a href={`sms:${phone.replace(/\D/g, "")}?&body=${encodeURIComponent(msg)}`} className={btn}>{t("text")}</a>
           </div>
           <div className="mt-8 flex justify-center gap-3">
-            <Link prefetch={false} href={base} className="rounded-lg bg-[#0f766e] px-5 py-2.5 text-[15px] font-semibold text-white hover:bg-[#0c5f59]">{t("done")}</Link>
+            <Link prefetch={false} href={base} className="rounded-lg bg-[#0b1f3a] px-5 py-2.5 text-[15px] font-semibold text-white hover:bg-[#152b4d]">{t("done")}</Link>
             <button type="button" onClick={() => { setCreds(null); setName(""); setEmail(""); setJob(""); setPhone(""); setPass(tempPassword()); }} className="rounded-lg border border-slate-200 px-5 py-2.5 text-[15px] font-medium text-slate-700 hover:bg-slate-50">{t("addAnother")}</button>
           </div>
         </div>
@@ -130,7 +130,7 @@ export default function InviteForm({ myRole, companyName, initialRole, members: 
           <div className="mt-6"><ShareInvite link={done.link} name={name} company={companyName} /></div>
           <p className="mt-4 text-center text-[13px] text-slate-500">{t.rich("theyOpen", { role: tx.role(role).label, b: (c) => <b>{c}</b> })}</p>
           <div className="mt-8 flex justify-center gap-3">
-            <Link prefetch={false} href={`${base}?tab=invites`} className="rounded-lg bg-[#0f766e] px-5 py-2.5 text-[15px] font-semibold text-white hover:bg-[#0c5f59]">{t("done")}</Link>
+            <Link prefetch={false} href={`${base}?tab=invites`} className="rounded-lg bg-[#0b1f3a] px-5 py-2.5 text-[15px] font-semibold text-white hover:bg-[#152b4d]">{t("done")}</Link>
             <button type="button" onClick={() => { setDone(null); setName(""); setEmail(""); setJob(""); setPhone(""); }} className="rounded-lg border border-slate-200 px-5 py-2.5 text-[15px] font-medium text-slate-700 hover:bg-slate-50">{t("inviteAnother")}</button>
           </div>
         </div>
@@ -155,7 +155,7 @@ export default function InviteForm({ myRole, companyName, initialRole, members: 
           {error && <p role="alert" className="mt-4 text-sm text-red-600">{error}</p>}
           <div className="mt-8 flex gap-3">
             <button type="button" onClick={() => setReview(false)} disabled={saving} className="rounded-lg border border-slate-200 px-5 py-3 text-[15px] font-medium text-slate-700 hover:bg-slate-50">{t("edit")}</button>
-            <button type="submit" disabled={saving} className="flex-1 rounded-lg bg-[#0f766e] py-3 text-[15px] font-semibold text-white transition-colors hover:bg-[#0c5f59] disabled:opacity-60">
+            <button type="submit" disabled={saving} className="flex-1 rounded-lg bg-[#0b1f3a] py-3 text-[15px] font-semibold text-white transition-colors hover:bg-[#152b4d] disabled:opacity-60">
               {saving ? t("working") : mode === "invite" ? t("sendInv") : t("createLogin")}
             </button>
           </div>

@@ -690,7 +690,7 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
         <div className="flex">
           <button type="button" onClick={() => submit("send")} disabled={!!saving} className={`${btnPrimary} rounded-r-none max-sm:px-3 max-sm:py-2 max-sm:text-[13px] max-sm:whitespace-nowrap`}>{saving === "send" ? tcm("saving") : t("saveSend")}</button>
           <Menu>
-            <MenuButton data-no-room aria-label={t("moreSave")} className="group flex items-center rounded-r-lg border-l border-white/25 bg-[#0f766e] px-2 text-white hover:bg-[#0c5f59] focus:outline-none">
+            <MenuButton data-no-room aria-label={t("moreSave")} className="group flex items-center rounded-r-lg border-l border-white/25 bg-[#0b1f3a] px-2 text-white hover:bg-[#152b4d] focus:outline-none">
               <svg viewBox="0 0 20 20" className="h-4 w-4 rotate-180 transition-transform group-data-[open]:rotate-0" fill="currentColor"><path d="M5.3 7.3a1 1 0 0 1 1.4 0L10 10.6l3.3-3.3a1 1 0 1 1 1.4 1.4l-4 4a1 1 0 0 1-1.4 0l-4-4a1 1 0 0 1 0-1.4z" /></svg>
             </MenuButton>
             <MenuItems anchor="top end" transition className="z-[80] mb-1 w-56 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl transition duration-150 data-[closed]:scale-95 data-[closed]:opacity-0 focus:outline-none">

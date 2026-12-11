@@ -28,7 +28,7 @@ function Card({ id, title, sub, children, danger }: { id?: string; title: string
   );
 }
 const lbl = "mb-1.5 block text-[13px] font-medium text-slate-700";
-const btn = "rounded-lg bg-[#0f766e] px-5 py-2.5 text-[14px] font-semibold text-white transition-transform hover:bg-[#0c5f59] active:scale-95 disabled:opacity-50";
+const btn = "rounded-lg bg-[#0b1f3a] px-5 py-2.5 text-[14px] font-semibold text-white transition-transform hover:bg-[#152b4d] active:scale-95 disabled:opacity-50";
 function Note({ m }: { m: { ok: boolean; text: string } | null }) {
   if (!m) return null;
   return <p className={`mt-3 rounded-lg px-3 py-2 text-[13px] ${m.ok ? "bg-[#ecfdf5] text-[#047857]" : "bg-[#fff1f2] text-[#be123c]"}`}>{m.text}</p>;

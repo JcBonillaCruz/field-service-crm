@@ -121,7 +121,7 @@ export default function QrStats({ codes, scans, single = false, companyLogo }: {
             {rec.dynamic && <p className="mt-1 truncate text-[12.5px] text-[#0f766e]">{`${origin}/q/${rec.code}`.replace(/^https?:\/\//, "")}</p>}
           </div>
           <button type="button" onClick={() => exportQrCodes(createClient(), [rec], "qr")} className="whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 py-2 text-[13px] font-semibold text-slate-700 hover:border-[#14a39a]">{t("exportOne")}</button>
-          <Link href={`/dashboard/tools/qr/${rec.id}/edit`} className="whitespace-nowrap rounded-lg bg-[#0f766e] px-4 py-2 text-[13px] font-semibold text-white shadow-sm transition-transform hover:-translate-y-0.5">{rec.dynamic ? t("editContent") : t("edit")}</Link>
+          <Link href={`/dashboard/tools/qr/${rec.id}/edit`} className="whitespace-nowrap rounded-lg bg-[#0b1f3a] px-4 py-2 text-[13px] font-semibold text-white shadow-sm transition-transform hover:-translate-y-0.5">{rec.dynamic ? t("editContent") : t("edit")}</Link>
         </div>
       ) : (
         <div className="mb-4 flex items-center gap-3">

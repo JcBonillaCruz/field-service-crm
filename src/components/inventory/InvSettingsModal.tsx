@@ -163,7 +163,7 @@ function Categories({ companyId, categories, counts, say, setError }: { companyI
     <Card title={t("cats")} hint={t("catsEx")} art={<ItemsArt size={40} />}>
       <form onSubmit={add} className="flex gap-2">
         <input value={name} onChange={(e) => setName(e.target.value)} placeholder={t("newPh")} maxLength={60} className={inputClass} />
-        <button type="submit" disabled={!name.trim()} className="shrink-0 whitespace-nowrap rounded-xl bg-[#0f766e] px-4 text-[15px] font-semibold text-white hover:bg-[#0c5f59] disabled:opacity-50">{tc("add")}</button>
+        <button type="submit" disabled={!name.trim()} className="shrink-0 whitespace-nowrap rounded-xl bg-[#0b1f3a] px-4 text-[15px] font-semibold text-white hover:bg-[#152b4d] disabled:opacity-50">{tc("add")}</button>
       </form>
       <ul className="mt-3 divide-y divide-slate-100">
         {categories.length === 0 && <li className="py-6 text-center text-sm text-slate-500">{t("none")}</li>}
@@ -172,7 +172,7 @@ function Categories({ companyId, categories, counts, say, setError }: { companyI
             {editing === c.id ? (
               <>
                 <input autoFocus value={editName} onChange={(e) => setEditName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") rename(c.id); if (e.key === "Escape") setEditing(null); }} className={`${inputClass} py-2`} />
-                <button type="button" onClick={() => rename(c.id)} className="whitespace-nowrap rounded-lg bg-[#0f766e] px-3 py-2 text-sm font-semibold text-white">{tc("save")}</button>
+                <button type="button" onClick={() => rename(c.id)} className="whitespace-nowrap rounded-lg bg-[#0b1f3a] px-3 py-2 text-sm font-semibold text-white">{tc("save")}</button>
               </>
             ) : (
               <>
@@ -249,7 +249,7 @@ function Minimums({ companyId, cfg, save, items, stock, locations, say, canEdit 
             <input inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value.replace(/[^0-9.]/g, ""))} placeholder="3" className={numCls} />
           </label>
           <button type="button" disabled={!Number(value) || !!busy || !locs.length} onClick={() => apply(kind, false)}
-            className="inline-flex h-11 items-center whitespace-nowrap rounded-xl bg-[#0f766e] px-4 text-[14px] font-semibold text-white transition-all hover:-translate-y-0.5 hover:bg-[#0c5f59] disabled:opacity-50">{t("applyMissing", { n: missing })}</button>
+            className="inline-flex h-11 items-center whitespace-nowrap rounded-xl bg-[#0b1f3a] px-4 text-[14px] font-semibold text-white transition-all hover:-translate-y-0.5 hover:bg-[#152b4d] disabled:opacity-50">{t("applyMissing", { n: missing })}</button>
           <button type="button" disabled={!Number(value) || !!busy || !locs.length} onClick={() => apply(kind, true)}
             className="inline-flex h-11 items-center whitespace-nowrap rounded-xl border border-slate-200 bg-white px-4 text-[14px] font-semibold text-slate-700 transition-all hover:-translate-y-0.5 hover:border-[#14a39a] hover:text-[#0f766e] disabled:opacity-50">{t("applyAll")}</button>
           {busy.startsWith(kind) && <span className="text-[13px] text-slate-500">{t("working", { n: busy.slice(kind.length) })}</span>}
@@ -274,7 +274,7 @@ function Vans({ cfg, save, items, barcodes }: { cfg: InvSettingsRow; save: Save;
       </Card>
       <Card title={ts("kit")} hint={ts("kitHint")} art={<CartArt size={40} />}>
         <KitEditor items={items} rows={kit} barcodes={barcodes} onChange={(r) => { setKit(r); setDirty(true); }} />
-        {dirty && <button type="button" onClick={async () => { await save({ van_kit: kit }, ts("kitSaved")); setDirty(false); }} className="mt-4 whitespace-nowrap rounded-xl bg-[#0f766e] px-4 py-2.5 text-[15px] font-semibold text-white hover:bg-[#0c5f59]">{ts("saveKit")}</button>}
+        {dirty && <button type="button" onClick={async () => { await save({ van_kit: kit }, ts("kitSaved")); setDirty(false); }} className="mt-4 whitespace-nowrap rounded-xl bg-[#0b1f3a] px-4 py-2.5 text-[15px] font-semibold text-white hover:bg-[#152b4d]">{ts("saveKit")}</button>}
       </Card>
     </>
   );
@@ -399,7 +399,7 @@ function PdfDesigner({ companyId, company, cfg, save, items, es }: { companyId: 
           <p className="mt-2 rounded-xl bg-slate-50 px-3 py-2.5 text-[12.5px] text-slate-600">{t("pagesRule")}</p>
         </Card>
         <button type="button" disabled={!dirty} onClick={async () => { await save({ pdf_design: d }); setDirty(false); }}
-          className="w-full whitespace-nowrap rounded-xl bg-[#0f766e] px-4 py-3 text-[15px] font-semibold text-white transition-all hover:bg-[#0c5f59] disabled:opacity-50">{dirty ? t("saveDesign") : t("designSaved")}</button>
+          className="w-full whitespace-nowrap rounded-xl bg-[#0b1f3a] px-4 py-3 text-[15px] font-semibold text-white transition-all hover:bg-[#152b4d] disabled:opacity-50">{dirty ? t("saveDesign") : t("designSaved")}</button>
       </div>
       <section className="flex min-h-[560px] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white xl:sticky xl:top-0 xl:max-h-[calc(90vh-140px)]">
         <div className="flex items-center gap-2 border-b border-slate-100 px-4 py-2.5">
@@ -480,7 +480,7 @@ function Reports({ companyId, company, cfg, save, items, stock, locations, membe
     <>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <p className="text-[13.5px] text-slate-500">{t("reportsIntro")}</p>
-        <button type="button" onClick={() => setEdit(blankPreset())} className="group/n inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#0f766e] px-4 text-[14.5px] font-semibold text-white shadow-sm hover:bg-[#0c5f59]">
+        <button type="button" onClick={() => setEdit(blankPreset())} className="group/n inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#0b1f3a] px-4 text-[14.5px] font-semibold text-white shadow-sm hover:bg-[#152b4d]">
           <svg viewBox="0 0 20 20" className="h-5 w-5 transition-transform duration-200 group-hover/n:rotate-90" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M10 4.5v11M4.5 10h11" /></svg>{t("newReport")}
         </button>
       </div>
@@ -496,7 +496,7 @@ function Reports({ companyId, company, cfg, save, items, stock, locations, membe
               <p className="mt-0.5 line-clamp-2 text-[12.5px] text-slate-500">{p.sections.map((s) => tr(`s.${s}`)).join(" · ")}</p>
               <p className="mt-1 text-[12px] text-slate-400">{tr("lastDays", { n: p.days })}</p>
               <div className="mt-3 flex flex-wrap gap-2">
-                <button type="button" onClick={() => run(p)} className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#0f766e] px-3 text-[13px] font-semibold text-white hover:bg-[#0c5f59]"><SheetIcon className="h-4 w-4" />PDF</button>
+                <button type="button" onClick={() => run(p)} className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#0b1f3a] px-3 text-[13px] font-semibold text-white hover:bg-[#152b4d]"><SheetIcon className="h-4 w-4" />PDF</button>
                 <button type="button" onClick={() => setEdit(p)} className="inline-flex h-9 items-center whitespace-nowrap rounded-lg border border-slate-200 px-3 text-[13px] font-semibold text-slate-700 hover:border-[#14a39a] hover:text-[#0f766e]">{t("edit")}</button>
                 <button type="button" onClick={() => remove(p)} className="inline-flex h-9 items-center whitespace-nowrap rounded-lg px-3 text-[13px] font-semibold text-red-600 hover:bg-red-50">{t("delete")}</button>
               </div>
@@ -557,7 +557,7 @@ export function PresetForm({ preset, locations, onCancel, onSave, onPreview }: {
         </div>
       </Card>
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" onClick={() => ok() && onSave({ ...p, name: p.name.trim() })} className="whitespace-nowrap rounded-xl bg-[#0f766e] px-5 py-2.5 text-[15px] font-semibold text-white hover:bg-[#0c5f59]">{t("saveReport")}</button>
+        <button type="button" onClick={() => ok() && onSave({ ...p, name: p.name.trim() })} className="whitespace-nowrap rounded-xl bg-[#0b1f3a] px-5 py-2.5 text-[15px] font-semibold text-white hover:bg-[#152b4d]">{t("saveReport")}</button>
         <button type="button" onClick={() => ok() && onPreview({ ...p, name: p.name.trim() })} className="inline-flex items-center gap-2 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-[15px] font-semibold text-[#0f766e] hover:border-[#14a39a]"><SheetIcon />{t("tryPdf")}</button>
         <button type="button" onClick={onCancel} className="whitespace-nowrap rounded-xl px-4 py-2.5 text-[15px] font-medium text-slate-600 hover:bg-slate-100">{tc("cancel")}</button>
         {err && <p role="alert" className="text-sm text-red-600">{err}</p>}

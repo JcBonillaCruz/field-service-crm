@@ -207,7 +207,7 @@ function SettingsMenu({ role, onNavigate }: { role: Role | null; onNavigate?: ()
         return (
           <li key={it.key}>
             <Link prefetch={false} href={it.href} {...warm(it.href)} onClick={onNavigate}
-              className={`flex items-center gap-2.5 rounded-lg ${onNavigate ? "py-2.5 text-[15px]" : "py-2 text-[13px]"} pl-[2.1rem] pr-2.5 transition-all duration-150 ${on ? "bg-[#dcf2ec] font-semibold text-[#0b5e57]" : "text-slate-700 hover:bg-[#eef7f4] hover:text-[#0b1f3a]"}`}>
+              className={`flex items-center gap-2.5 rounded-lg ${onNavigate ? "py-2.5 text-[15px]" : "py-2 text-[13px]"} pl-[2.1rem] pr-2.5 transition-all duration-150 ${on ? "bg-[#dcf2ec] font-semibold text-[#0b5e57]" : "font-medium text-slate-700 hover:bg-[#eef7f4] hover:text-[#0b1f3a]"}`}>
               <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={it.icon} /></svg>
               <span className="min-w-0 flex-1 truncate">{t(`i.${it.key}`)}</span>
             </Link>
@@ -401,7 +401,7 @@ function NavList({ role, onNavigate, forApp, embedded = false }: { role: Role | 
       <li key={`${item.label}-${item.href ?? item.roles?.join("")}`} className="group relative">
         {item.href ? (
           <Link prefetch={false} href={item.href} {...warm(item.href)} onClick={onNavigate}
-            className={`${base} ${active ? activeCls : "text-slate-700 hover:bg-[#eef7f4] hover:text-[#0b1f3a] active:bg-[#dcf2ec]"}`}>
+            className={`${base} ${active ? activeCls : "font-medium text-slate-700 hover:bg-[#eef7f4] hover:text-[#0b1f3a] active:bg-[#dcf2ec]"}`}>
             {content}
           </Link>
         ) : (

@@ -210,7 +210,7 @@ export default function DesignApproval({ v }: { v: DesignView }) {
             )}
             {!mode && (
               <div className="grid gap-2 sm:grid-cols-2">
-                <button type="button" onClick={() => { setMode("sign"); setErr(""); }} className="flex h-12 items-center justify-center gap-2 rounded-xl bg-[#0f766e] text-[15px] font-bold text-white transition-colors hover:bg-[#0c5f59]">
+                <button type="button" onClick={() => { setMode("sign"); setErr(""); }} className="flex h-12 items-center justify-center gap-2 rounded-xl bg-[#0b1f3a] text-[15px] font-bold text-white transition-colors hover:bg-[#152b4d]">
                   <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 21c3-1 5-4 7-4s1 3 3 3 3-2 5-2M14.5 4.5l5 5L9 20H4v-5z" /></svg>{L.approve}</button>
                 <button type="button" onClick={() => { setMode("changes"); setErr(""); }} className="flex h-12 items-center justify-center gap-2 rounded-xl border border-[#d5dee3] bg-white text-[15px] font-bold text-[#0b1f3a] transition-colors hover:border-[#14a39a] hover:bg-[#e9f7f4]">
                   <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z" /></svg>{L.changes}</button>
@@ -228,7 +228,7 @@ export default function DesignApproval({ v }: { v: DesignView }) {
                 </button>
                 <div className="mt-4 flex justify-end gap-2">
                   <button type="button" onClick={() => setMode("")} className="h-11 rounded-xl border border-[#d5dee3] px-4 text-[14px] font-bold text-[#0b1f3a]">{L.cancel}</button>
-                  <button type="button" disabled={busy} onClick={() => send("approve")} className="h-11 rounded-xl bg-[#0f766e] px-5 text-[14px] font-bold text-white disabled:opacity-60">{busy ? L.sending : L.send}</button>
+                  <button type="button" disabled={busy} onClick={() => send("approve")} className="h-11 rounded-xl bg-[#0b1f3a] px-5 text-[14px] font-bold text-white disabled:opacity-60">{busy ? L.sending : L.send}</button>
                 </div>
               </div>
             )}
@@ -238,7 +238,7 @@ export default function DesignApproval({ v }: { v: DesignView }) {
                   <textarea rows={4} value={note} placeholder={L.changesPh} onChange={(e) => setNote(e.target.value)} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-[15px] text-[#0b1f3a] outline-none focus:border-[#0f766e] focus:ring-4 focus:ring-[#14a39a]/15" /></label>
                 <div className="mt-3 flex justify-end gap-2">
                   <button type="button" onClick={() => setMode("")} className="h-11 rounded-xl border border-[#d5dee3] px-4 text-[14px] font-bold text-[#0b1f3a]">{L.cancel}</button>
-                  <button type="button" disabled={busy} onClick={() => send("changes")} className="h-11 rounded-xl bg-[#0f766e] px-5 text-[14px] font-bold text-white disabled:opacity-60">{busy ? L.sending : L.sendChanges}</button>
+                  <button type="button" disabled={busy} onClick={() => send("changes")} className="h-11 rounded-xl bg-[#0b1f3a] px-5 text-[14px] font-bold text-white disabled:opacity-60">{busy ? L.sending : L.sendChanges}</button>
                 </div>
               </div>
             )}

@@ -52,7 +52,7 @@ export function PriceModal({ open, title, subtitle, onClose, onSave, canSave = t
         <div className="flex items-center justify-end gap-2 border-t border-slate-100 bg-white px-4 py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))]">
           <button type="button" onClick={onClose} className="h-9 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3.5 text-[13.5px] font-semibold text-slate-600 hover:border-slate-300">{t("cancel")}</button>
           <button type="button" onClick={onSave} disabled={!canSave}
-            className="h-9 whitespace-nowrap rounded-lg bg-[#0f766e] px-4 text-[13.5px] font-semibold text-white shadow-sm transition-all hover:-translate-y-px hover:bg-[#0d6560] disabled:translate-y-0 disabled:opacity-50">{t("save")}</button>
+            className="h-9 whitespace-nowrap rounded-lg bg-[#0b1f3a] px-4 text-[13.5px] font-semibold text-white shadow-sm transition-all hover:-translate-y-px hover:bg-[#152b4d] disabled:translate-y-0 disabled:opacity-50">{t("save")}</button>
         </div>
       </div>
     </div>

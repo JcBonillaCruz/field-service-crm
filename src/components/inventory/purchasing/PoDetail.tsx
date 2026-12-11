@@ -107,7 +107,7 @@ export default function PoDetail({ companyId, company, po, lines, supplier, link
         )}
         {canReceive && (
           <button type="button" onClick={() => setReceiving(true)}
-            className="group/r inline-flex h-10 items-center gap-1.5 rounded-lg bg-[#0f766e] px-4 text-[14px] font-semibold text-white shadow-sm shadow-[#0f766e]/30 transition-all hover:-translate-y-0.5 hover:bg-[#0c5f59]">
+            className="group/r inline-flex h-10 items-center gap-1.5 rounded-lg bg-[#0b1f3a] px-4 text-[14px] font-semibold text-white shadow-sm shadow-[#0b1f3a]/30 transition-all hover:-translate-y-0.5 hover:bg-[#152b4d]">
             <svg viewBox="0 0 24 24" className="h-[18px] w-[18px] transition-transform duration-200 group-hover/r:translate-y-0.5" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M12 4v12M6 10l6 6 6-6M5 20h14" /></svg>{t("receive")}
           </button>
         )}

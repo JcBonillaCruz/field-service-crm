@@ -174,7 +174,7 @@ export default function InventoryWorkspace({ companyId, needsSql, items, stock, 
               <div className="flex items-center gap-2">
                 <QuickScan companyId={companyId} locations={locations} label={t("scanBarcode")} className="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 text-[#0f766e] transition-colors hover:border-[#14a39a] hover:bg-[#e9f7f4]"><Svg d={ICON.scan} /></QuickScan>
                 <Link prefetch={false} href={`${BASE}/new`} aria-label={t("newItem")} title={t("newItem")}
-                  className="group/n flex h-10 w-10 items-center justify-center rounded-lg bg-[#0f766e] text-white shadow-sm shadow-[#0f766e]/30 transition-colors hover:bg-[#0c5f59]">{plus}</Link>
+                  className="group/n flex h-10 w-10 items-center justify-center rounded-lg bg-[#0b1f3a] text-white shadow-sm shadow-[#0b1f3a]/30 transition-colors hover:bg-[#152b4d]">{plus}</Link>
               </div>
             </div>
             <div className="shrink-0 border-b border-slate-100 px-3 py-2.5">{searchBox}</div>
@@ -204,7 +204,7 @@ export default function InventoryWorkspace({ companyId, needsSql, items, stock, 
                   <Svg d={ICON.scan} /><span className="hidden sm:inline">{t("scan")}</span>
                 </QuickScan>
                 <Link prefetch={false} href={`${BASE}/new`}
-                  className="group/n hidden h-10 items-center gap-1.5 rounded-lg bg-[#0f766e] px-4 text-[15px] font-semibold text-white shadow-sm shadow-[#0f766e]/30 transition-colors hover:bg-[#0c5f59] sm:inline-flex">{plus}{t("new")}</Link>
+                  className="group/n hidden h-10 items-center gap-1.5 rounded-lg bg-[#0b1f3a] px-4 text-[15px] font-semibold text-white shadow-sm shadow-[#0b1f3a]/30 transition-colors hover:bg-[#152b4d] sm:inline-flex">{plus}{t("new")}</Link>
               </div>
             </div>
 
@@ -253,7 +253,7 @@ export default function InventoryWorkspace({ companyId, needsSql, items, stock, 
                     <QuickScan companyId={companyId} locations={locations} label={t("scan")} className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-[15px] font-medium text-[#0f766e] transition-colors hover:border-[#14a39a] hover:bg-[#e9f7f4]">
                       <Svg d={ICON.scan} /> {t("scanOne")}
                     </QuickScan>
-                    <Link prefetch={false} href={`${BASE}/new`} className="rounded-lg bg-[#0f766e] px-4 py-2.5 text-[15px] font-semibold text-white transition-colors hover:bg-[#0c5f59]">{t("plusNew")}</Link>
+                    <Link prefetch={false} href={`${BASE}/new`} className="rounded-lg bg-[#0b1f3a] px-4 py-2.5 text-[15px] font-semibold text-white transition-colors hover:bg-[#152b4d]">{t("plusNew")}</Link>
                   </>
                 )} />
             ) : shown.length === 0 ? (
@@ -349,7 +349,7 @@ export default function InventoryWorkspace({ companyId, needsSql, items, stock, 
       )}
       {!selectedId && (
         <Link prefetch={false} href={`${BASE}/new`} aria-label={t("newItem")}
-          className="fixed bottom-6 right-5 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-[#0f766e] text-white shadow-lg shadow-[#0f766e]/30 active:scale-95 lg:hidden">
+          className="fixed bottom-6 right-5 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-[#0b1f3a] text-white shadow-lg shadow-[#0b1f3a]/30 active:scale-95 lg:hidden">
           <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M12 5v14M5 12h14" strokeLinecap="round" /></svg>
         </Link>
       )}
@@ -359,7 +359,7 @@ export default function InventoryWorkspace({ companyId, needsSql, items, stock, 
         footer={(
           <div className="flex gap-3">
             <button type="button" onClick={() => { setCat("all"); setStatus("all"); setWhere("all"); }} className="flex-1 rounded-xl border border-slate-200 py-3 text-[15px] font-medium text-slate-700">{t("reset")}</button>
-            <button type="button" onClick={() => setFilterSheet(false)} className="flex-1 rounded-xl bg-[#0f766e] py-3 text-[15px] font-semibold text-white">{t("showN", { n: shown.length })}</button>
+            <button type="button" onClick={() => setFilterSheet(false)} className="flex-1 rounded-xl bg-[#0b1f3a] py-3 text-[15px] font-semibold text-white">{t("showN", { n: shown.length })}</button>
           </div>
         )}>
         <div className="space-y-5 px-4 py-4">

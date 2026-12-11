@@ -108,7 +108,7 @@ export default function InvReportAlerts({ items, stock, locations, members, kit,
           <p className="min-w-0 flex-1 basis-64 text-[13.5px] text-slate-500">{tab === "buy" ? t("buyHint") : tab === "soon" ? t("soonHint") : t("outHint")}</p>
           <div className="flex flex-wrap items-center gap-2">
             {tab === "buy" && buy.length > 0 && <span className="mr-1 text-[15px] text-slate-600">{t("estimated")} <b className="tabular-nums text-[#0b1f3a]">{usd(buyTotal)}</b></span>}
-            <button type="button" onClick={() => pdf()} disabled={empty || !!busy} className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#0f766e] px-3 text-[13px] font-semibold text-white transition-all hover:-translate-y-0.5 hover:bg-[#0c5f59] disabled:opacity-50"><SheetIcon className="h-4 w-4" />PDF</button>
+            <button type="button" onClick={() => pdf()} disabled={empty || !!busy} className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#0b1f3a] px-3 text-[13px] font-semibold text-white transition-all hover:-translate-y-0.5 hover:bg-[#152b4d] disabled:opacity-50"><SheetIcon className="h-4 w-4" />PDF</button>
           </div>
         </div>
 
@@ -183,7 +183,7 @@ export default function InvReportAlerts({ items, stock, locations, members, kit,
                           className={`whitespace-nowrap rounded-full px-2.5 py-1 text-[12px] font-semibold ring-1 ${s.out ? "bg-[#fff1f2] text-[#be123c] ring-[#fecdd3]" : "bg-[#fff7e6] text-[#b45309] ring-[#fcdca4]"}`}>{t("nLow", { n: low.length })}</button>
                       )}
                       <Link prefetch={false} href={`${INV}/transfers/new?to=${v.id}&restock=1`}
-                        className={`inline-flex h-9 items-center whitespace-nowrap rounded-lg px-3 text-[13px] font-semibold transition-all hover:-translate-y-0.5 ${low.length ? "bg-[#0f766e] text-white hover:bg-[#0c5f59]" : "border border-slate-200 text-slate-700 hover:border-[#14a39a] hover:text-[#0f766e]"}`}>{t("restock")}</Link>
+                        className={`inline-flex h-9 items-center whitespace-nowrap rounded-lg px-3 text-[13px] font-semibold transition-all hover:-translate-y-0.5 ${low.length ? "bg-[#0b1f3a] text-white hover:bg-[#152b4d]" : "border border-slate-200 text-slate-700 hover:border-[#14a39a] hover:text-[#0f766e]"}`}>{t("restock")}</Link>
                     </div>
                   </div>
                   {isOpen && (

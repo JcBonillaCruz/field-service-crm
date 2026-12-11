@@ -107,7 +107,7 @@ export default function AiConnector({ url, role, companyId, companyName, initial
         <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-[#f8fafb] py-1.5 pl-3 pr-1.5">
           <code className="min-w-0 flex-1 truncate text-[14px] text-[#0b1f3a]">{url}</code>
           <button type="button" onClick={copy}
-            className={`shrink-0 whitespace-nowrap rounded-lg px-3 py-1.5 text-[13px] font-semibold transition-colors ${copied ? "bg-[#dcf2ec] text-[#0b5e57]" : "bg-[#0f766e] text-white hover:bg-[#0c5f59]"}`}>
+            className={`shrink-0 whitespace-nowrap rounded-lg px-3 py-1.5 text-[13px] font-semibold transition-colors ${copied ? "bg-[#dcf2ec] text-[#0b5e57]" : "bg-[#0b1f3a] text-white hover:bg-[#152b4d]"}`}>
             {copied ? t("copied") : t("copy")}
           </button>
         </div>

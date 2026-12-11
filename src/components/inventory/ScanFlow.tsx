@@ -97,13 +97,13 @@ export default function ScanFlow({ companyId, locations, needsSql, initialCode }
               <>
                 <p className="mt-2 text-[14.5px] text-slate-500">{t("inFinances", { name: result.data.catalog_item.name })}</p>
                 <button type="button" disabled={busy} onClick={() => trackExisting((result.data as Missing).catalog_item!.id)}
-                  className="mt-4 w-full rounded-xl bg-[#0f766e] py-3 text-[15px] font-semibold text-white transition-colors hover:bg-[#0c5f59] disabled:opacity-60">{t("track")}</button>
+                  className="mt-4 w-full rounded-xl bg-[#0b1f3a] py-3 text-[15px] font-semibold text-white transition-colors hover:bg-[#152b4d] disabled:opacity-60">{t("track")}</button>
               </>
             ) : (
               <>
                 <p className="mt-2 text-[14.5px] text-slate-500">{t("notYet")}</p>
                 <Link prefetch={false} href={`/dashboard/inventory/new?sku=${encodeURIComponent(result.code)}`}
-                  className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-[#0f766e] py-3 text-[15px] font-semibold text-white transition-colors hover:bg-[#0c5f59]">
+                  className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-[#0b1f3a] py-3 text-[15px] font-semibold text-white transition-colors hover:bg-[#152b4d]">
                   <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M10 4.5v11M4.5 10h11" /></svg>
                   {t("create")}
                 </Link>

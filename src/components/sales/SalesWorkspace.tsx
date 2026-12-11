@@ -224,12 +224,12 @@ export default function SalesWorkspace({ module, rows, customViews, companyId, p
   const newButton = (
     <div className="flex shrink-0">
       <Link prefetch={false} href={`${base}/new`} aria-label={t("newX", { x: vx.one })}
-        className={`group/n flex h-10 items-center gap-1.5 bg-[#0f766e] text-[15px] font-semibold text-white shadow-sm shadow-[#0f766e]/30 transition-colors hover:bg-[#0c5f59] ${module === "quotes" && subsOn ? "rounded-l-lg" : "rounded-lg"} ${selectedId ? "w-10 justify-center" : "px-4"}`}>
+        className={`group/n flex h-10 items-center gap-1.5 bg-[#0b1f3a] text-[15px] font-semibold text-white shadow-sm shadow-[#0b1f3a]/30 transition-colors hover:bg-[#152b4d] ${module === "quotes" && subsOn ? "rounded-l-lg" : "rounded-lg"} ${selectedId ? "w-10 justify-center" : "px-4"}`}>
         {plus}{!selectedId && t("new")}
       </Link>
       {module === "quotes" && subsOn && (
         <Menu>
-          <MenuButton aria-label={ts("moreWays")} className="group flex h-10 w-9 items-center justify-center rounded-r-lg border-l border-white/25 bg-[#0f766e] text-white hover:bg-[#0c5f59] focus:outline-none">
+          <MenuButton aria-label={ts("moreWays")} className="group flex h-10 w-9 items-center justify-center rounded-r-lg border-l border-white/25 bg-[#0b1f3a] text-white hover:bg-[#152b4d] focus:outline-none">
             <svg viewBox="0 0 20 20" className="h-4 w-4 transition-transform group-data-[open]:rotate-180" fill="currentColor"><path d="M5.3 7.3a1 1 0 0 1 1.4 0L10 10.6l3.3-3.3a1 1 0 1 1 1.4 1.4l-4 4a1 1 0 0 1-1.4 0l-4-4a1 1 0 0 1 0-1.4z" /></svg>
           </MenuButton>
           <MenuItems anchor="bottom end" transition className="z-[80] mt-1 w-64 rounded-xl border border-slate-200 bg-white p-1.5 shadow-[0_12px_40px_rgba(15,40,60,0.16)] transition duration-150 data-[closed]:scale-95 data-[closed]:opacity-0 focus:outline-none">
@@ -372,7 +372,7 @@ export default function SalesWorkspace({ module, rows, customViews, companyId, p
 
       {!selectedId && (
         <button type="button" onClick={() => router.push(`${base}/new`)} aria-label={t("newX", { x: vx.one })}
-          className="fixed bottom-6 right-5 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-[#0f766e] text-white shadow-lg shadow-[#0f766e]/30 transition-transform active:scale-95 lg:hidden">
+          className="fixed bottom-6 right-5 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-[#0b1f3a] text-white shadow-lg shadow-[#0b1f3a]/30 transition-transform active:scale-95 lg:hidden">
           <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M12 5v14M5 12h14" strokeLinecap="round" /></svg>
         </button>
       )}
@@ -488,7 +488,7 @@ function Empty({ module, filtered, base }: { module: SalesModule; filtered: bool
         <>
           <p className="text-lg font-semibold text-[#0b1f3a]">{title}</p>
           <p className="mx-auto mt-1 max-w-md text-[15px] text-slate-500">{body}</p>
-          <Link prefetch={false} href={`${base}/new`} className="mt-5 inline-block rounded-lg bg-[#0f766e] px-5 py-2.5 text-[15px] font-semibold text-white hover:bg-[#0c5f59]">{cta}</Link>
+          <Link prefetch={false} href={`${base}/new`} className="mt-5 inline-block rounded-lg bg-[#0b1f3a] px-5 py-2.5 text-[15px] font-semibold text-white hover:bg-[#152b4d]">{cta}</Link>
         </>
       )}
     </div>

@@ -52,7 +52,7 @@ export function LeadSourceSelect({ id, companyId, sources, value, onChange, onCr
         onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(); } if (e.key === "Escape") setAdding(false); }}
         autoComplete="bp-off" className={`${inputClass} min-w-0 flex-1`} />
       <button type="button" onClick={add} disabled={busy}
-        className="rounded-lg bg-[#0f766e] px-4 py-2.5 text-[14px] font-semibold text-white transition-all hover:-translate-y-px hover:bg-[#0c5f59] disabled:opacity-60">{busy ? "…" : t("add")}</button>
+        className="rounded-lg bg-[#0b1f3a] px-4 py-2.5 text-[14px] font-semibold text-white transition-all hover:-translate-y-px hover:bg-[#152b4d] disabled:opacity-60">{busy ? "…" : t("add")}</button>
       <button type="button" onClick={() => { setAdding(false); setErr(""); }} className="rounded-lg px-3 py-2.5 text-[14px] font-medium text-slate-500 hover:bg-slate-100">{t("cancel")}</button>
       {err && <p className="w-full text-[13px] text-red-600">{err}</p>}
     </div>

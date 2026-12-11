@@ -119,7 +119,7 @@ export default function Confirmations({ companyId, rows, autoOn, days, initialSh
           </div>
         </div>
         <button type="button" onClick={remindAll} disabled={busy}
-          className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#0f766e] px-4 text-[14px] font-semibold text-white transition-colors hover:bg-[#0c5f59] disabled:opacity-60">
+          className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#0b1f3a] px-4 text-[14px] font-semibold text-white transition-colors hover:bg-[#152b4d] disabled:opacity-60">
           {busy ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
             : <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 6.5h16v11H4zM4 7l8 6 8-6" /></svg>}
           {t("sendNow")}
@@ -177,7 +177,7 @@ export default function Confirmations({ companyId, rows, autoOn, days, initialSh
                       {r.customer_phone && <a href={`tel:${r.customer_phone.replace(/[^\d+]/g, "")}`} className="flex h-9 items-center rounded-lg border border-slate-200 bg-white px-3 text-[13px] font-semibold text-slate-700 transition-colors hover:border-[#b6dcd5] hover:bg-[#e9f7f4] hover:text-[#0f766e]">{tc("call")}</a>}
                       {r.state === "asked" && r.requested_start && (
                         <button type="button" disabled={accepting === r.visit_id} onClick={async () => { setAccepting(r.visit_id); const x = await acceptNewDate(r.visit_id); setAccepting(""); if (x.ok) { flash(x.emailed ? tr("acceptedMail") : tr("accepted")); router.refresh(); } else flash(x.error === "past" ? tr("past") : x.error || tr("error"), true); }}
-                          className="flex h-9 items-center whitespace-nowrap rounded-lg bg-[#0f766e] px-3 text-[13px] font-semibold text-white transition-colors hover:bg-[#0c5f59] disabled:opacity-60">{accepting === r.visit_id ? "…" : tr("accept")}</button>
+                          className="flex h-9 items-center whitespace-nowrap rounded-lg bg-[#0b1f3a] px-3 text-[13px] font-semibold text-white transition-colors hover:bg-[#152b4d] disabled:opacity-60">{accepting === r.visit_id ? "…" : tr("accept")}</button>
                       )}
                       {r.state === "asked"
                         ? <Link prefetch={false} href={`/dashboard/jobs/${r.job_id}/edit`} className="flex h-9 items-center rounded-lg bg-[#be123c] px-3 text-[13px] font-semibold text-white transition-colors hover:bg-[#9f1239]">{tn("reschedule")}</Link>

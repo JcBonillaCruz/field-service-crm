@@ -103,7 +103,7 @@ export default function TaxRatesForm({ companyId, initial, surcharges, needsSql,
                   <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-slate-400">%</span>
                 </div>
                 <button type="submit" disabled={busy || !valid(name, rate)}
-                  className="shrink-0 rounded-lg bg-[#0f766e] px-4 text-[14px] font-semibold text-white transition-all hover:-translate-y-px hover:bg-[#0c5f59] disabled:opacity-50">{t("add")}</button>
+                  className="shrink-0 rounded-lg bg-[#0b1f3a] px-4 text-[14px] font-semibold text-white transition-all hover:-translate-y-px hover:bg-[#152b4d] disabled:opacity-50">{t("add")}</button>
               </form>
             ) : (
               <p className="rounded-xl bg-[#f6fbfa] px-3.5 py-2.5 text-[13.5px] text-slate-600">{t("viewOnly")}</p>
@@ -122,7 +122,7 @@ export default function TaxRatesForm({ companyId, initial, surcharges, needsSql,
                           <form onSubmit={saveEdit} className="grid grid-cols-[minmax(0,1fr)_5.5rem_auto] gap-1.5">
                             <input autoFocus value={edit.name} maxLength={60} onChange={(e) => setEdit({ ...edit, name: e.target.value })} onKeyDown={(e) => e.key === "Escape" && setEdit(null)} autoComplete="bp-off" className={`${inputClass} py-1.5`} />
                             <input value={edit.rate} inputMode="decimal" onChange={(e) => setEdit({ ...edit, rate: clean(e.target.value) })} autoComplete="bp-off" className={`${inputClass} py-1.5 text-right`} />
-                            <button type="submit" className="rounded-lg bg-[#0f766e] px-3 text-[13px] font-semibold text-white">{t("save")}</button>
+                            <button type="submit" className="rounded-lg bg-[#0b1f3a] px-3 text-[13px] font-semibold text-white">{t("save")}</button>
                           </form>
                         ) : (
                           <>
@@ -219,7 +219,7 @@ function SurchargesCard({ companyId, initial, canEdit, say }: { companyId: strin
           <button type="button" onClick={() => setKind((k) => (k === "flat" ? "percent" : "flat"))} title={t("surchType")}
             className="rounded-lg border border-slate-200 bg-slate-50 text-[15px] font-semibold text-slate-600 transition-colors hover:border-[#14a39a] hover:text-[#0f766e]">{kind === "flat" ? "$" : "%"}</button>
           <button type="submit" disabled={!name.trim() || value.trim() === ""}
-            className="shrink-0 rounded-lg bg-[#0f766e] px-4 text-[14px] font-semibold text-white transition-all hover:-translate-y-px hover:bg-[#0c5f59] disabled:opacity-50">{t("add")}</button>
+            className="shrink-0 rounded-lg bg-[#0b1f3a] px-4 text-[14px] font-semibold text-white transition-all hover:-translate-y-px hover:bg-[#152b4d] disabled:opacity-50">{t("add")}</button>
         </form>
       )}
       {list.length === 0 ? (

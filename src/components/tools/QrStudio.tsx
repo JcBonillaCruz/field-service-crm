@@ -538,7 +538,7 @@ export default function QrStudio({ companyId, company, logoUrl, phone, website, 
             <div className="rounded-xl border border-[#cdeee6] bg-[#f3fbf8] p-3">
               <p className="text-[13px] text-[#0b3f3b]">{t("alphaQ")}</p>
               <div className="mt-2 flex flex-wrap gap-2">
-                <button type="button" onClick={() => up({ logoFill: "white", logoFillAsked: true, logoStyle: logoStyleOf(o) === "none" ? "card" : o.logoStyle, logoBg: true })} className="rounded-lg bg-[#0f766e] px-3 py-1.5 text-[13px] font-semibold text-white">{t("alphaYes")}</button>
+                <button type="button" onClick={() => up({ logoFill: "white", logoFillAsked: true, logoStyle: logoStyleOf(o) === "none" ? "card" : o.logoStyle, logoBg: true })} className="rounded-lg bg-[#0b1f3a] px-3 py-1.5 text-[13px] font-semibold text-white">{t("alphaYes")}</button>
                 <button type="button" onClick={() => up({ logoFill: "none", logoFillAsked: true })} className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-[13px] text-slate-700">{t("alphaNo")}</button>
               </div>
             </div>
@@ -688,7 +688,7 @@ export default function QrStudio({ companyId, company, logoUrl, phone, website, 
           <h3 className="text-[17px] font-semibold text-[#0b1f3a]">{t("scanWarnTitle")}</h3>
           <p className="mt-2 text-[14px] text-slate-600">{t("scanWarnBody")}</p>
           <div className="mt-5 flex justify-end gap-2">
-            <button type="button" onClick={() => setWarnDl(null)} className="rounded-lg bg-[#0f766e] px-4 py-2 text-[14px] font-semibold text-white">{t("scanFix")}</button>
+            <button type="button" onClick={() => setWarnDl(null)} className="rounded-lg bg-[#0b1f3a] px-4 py-2 text-[14px] font-semibold text-white">{t("scanFix")}</button>
             <button type="button" onClick={() => { const f = warnDl; setWarnDl(null); f?.(); }} className="rounded-lg border border-slate-200 px-4 py-2 text-[14px] text-slate-600">{t("scanAnyway")}</button>
           </div>
         </div>

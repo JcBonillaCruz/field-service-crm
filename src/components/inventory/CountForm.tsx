@@ -76,7 +76,7 @@ export default function CountForm({ companyId, items, stock, locations, initialL
           </div>
           {result.missing > 0 && location?.kind === "van" && <p className="mt-4 text-[14px] text-slate-600">{t("vanNote")}</p>}
           <div className="mt-8 flex justify-center gap-3">
-            <Link prefetch={false} href="/dashboard/inventory/history?tab=counts" className="rounded-lg bg-[#0f766e] px-5 py-2.5 text-[15px] font-semibold text-white hover:bg-[#0c5f59]">{t("done")}</Link>
+            <Link prefetch={false} href="/dashboard/inventory/history?tab=counts" className="rounded-lg bg-[#0b1f3a] px-5 py-2.5 text-[15px] font-semibold text-white hover:bg-[#152b4d]">{t("done")}</Link>
             <Link prefetch={false} href="/dashboard/inventory/reports" className="rounded-lg border border-slate-200 px-5 py-2.5 text-[15px] font-medium text-slate-700 hover:bg-slate-50">{t("reports")}</Link>
           </div>
         </div>

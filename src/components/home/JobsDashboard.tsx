@@ -813,7 +813,7 @@ function PersonDrawer({ p, rows, now, onClose }: { p: Person; rows: { j: OpsJob;
             {D.T("theirCal")}
           </Link>
           <Link prefetch={false} href="/dashboard/jobs/assign"
-            className="flex h-11 items-center justify-center gap-2 rounded-lg bg-[#0f766e] text-[14.5px] font-semibold text-white shadow-sm transition-colors hover:bg-[#0c5f59]">
+            className="flex h-11 items-center justify-center gap-2 rounded-lg bg-[#0b1f3a] text-[14.5px] font-semibold text-white shadow-sm transition-colors hover:bg-[#152b4d]">
             <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M8 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2.5 15a5.5 5.5 0 0 1 11 0M14 12h7M18 9l3 3-3 3" /></svg>
             {D.T("assignJobs")}
           </Link>

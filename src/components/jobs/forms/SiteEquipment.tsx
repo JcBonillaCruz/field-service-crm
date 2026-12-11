@@ -334,7 +334,7 @@ export function EquipmentEditor({ draft: d, setDraft, companyId, jobId, customer
             )}
             <span className="flex-1" />
             <button type="button" onClick={() => setDraft(null)} disabled={busy} className="h-10 rounded-xl border border-slate-200 px-3.5 text-[13.5px] font-semibold text-slate-700 transition-colors hover:bg-slate-50">{tc("cancel")}</button>
-            <button type="button" onClick={save} disabled={busy} className="h-10 rounded-xl bg-[#0f766e] px-5 text-[14px] font-semibold text-white transition-all duration-150 hover:bg-[#0c5f59] active:scale-[0.98] disabled:opacity-60">{busy ? tc("saving") : tc("save")}</button>
+            <button type="button" onClick={save} disabled={busy} className="h-10 rounded-xl bg-[#0b1f3a] px-5 text-[14px] font-semibold text-white transition-all duration-150 hover:bg-[#152b4d] active:scale-[0.98] disabled:opacity-60">{busy ? tc("saving") : tc("save")}</button>
           </div>
         </div>
       </div>

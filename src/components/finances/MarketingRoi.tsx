@@ -185,7 +185,7 @@ export default function MarketingRoi({ raw, today, variant = "card", from, to, r
 
       <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 px-4 py-3 lg:px-5">
         <p className="mr-auto min-w-0 text-[12px] leading-relaxed text-slate-400">{t("footer")}</p>
-        <Link prefetch={false} href="/dashboard/expenses?new=marketing" className="inline-flex h-9 items-center whitespace-nowrap rounded-lg bg-[#0f766e] px-3 text-[13px] font-semibold text-white transition-all hover:-translate-y-px hover:bg-[#0b5f59]">{t("addSpend")}</Link>
+        <Link prefetch={false} href="/dashboard/expenses?new=marketing" className="inline-flex h-9 items-center whitespace-nowrap rounded-lg bg-[#0b1f3a] px-3 text-[13px] font-semibold text-white transition-all hover:-translate-y-px hover:bg-[#152b4d]">{t("addSpend")}</Link>
         <Link prefetch={false} href="/dashboard/settings/lead-sources" className="inline-flex h-9 items-center whitespace-nowrap rounded-lg border border-slate-200 px-3 text-[13px] font-semibold text-slate-700 hover:bg-slate-50">{t("sources")}</Link>
       </div>
     </section>

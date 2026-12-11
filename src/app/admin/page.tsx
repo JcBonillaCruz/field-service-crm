@@ -82,7 +82,7 @@ export default async function AdminHome() {
       <PageTitle title={t("overview.title")} sub={`${today} · ${t("overview.sub", { n: rows.length })} · ${t("x.onTrialN", { n: trials.length })}`}
         action={<>
           <RegisterPayment companies={rows.map((c) => ({ id: c.id, name: c.name }))} prices={settings.prices} />
-          <Link href="/admin/messages" prefetch={false} className="inline-flex items-center gap-2 whitespace-nowrap rounded-[10px] bg-[#0f766e] px-4 py-2.5 text-[13px] font-bold text-white transition-transform hover:-translate-y-px hover:bg-[#0c5f59]"><AdminIcon name="send" size={15} />{t("x.sendMessage")}</Link>
+          <Link href="/admin/messages" prefetch={false} className="inline-flex items-center gap-2 whitespace-nowrap rounded-[10px] bg-[#0b1f3a] px-4 py-2.5 text-[13px] font-bold text-white transition-transform hover:-translate-y-px hover:bg-[#152b4d]"><AdminIcon name="send" size={15} />{t("x.sendMessage")}</Link>
         </>} />
 
       <div className="grid grid-cols-2 gap-3.5 md:grid-cols-3 xl:grid-cols-6">

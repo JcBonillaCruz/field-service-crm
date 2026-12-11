@@ -45,7 +45,7 @@ export default function TemplatesView({ base, list, needsSql, typeNames }: { bas
           <p className="mt-0.5 max-w-2xl text-[13.5px] text-slate-500 lg:text-sm">{t("subtitle")}</p>
         </div>
         <Link prefetch={false} href={`${base}/new`}
-          className="group/n hidden h-10 items-center gap-1.5 rounded-lg bg-[#0f766e] px-4 text-[15px] font-semibold text-white shadow-sm shadow-[#0f766e]/30 transition-colors hover:bg-[#0c5f59] sm:inline-flex">
+          className="group/n hidden h-10 items-center gap-1.5 rounded-lg bg-[#0b1f3a] px-4 text-[15px] font-semibold text-white shadow-sm shadow-[#0b1f3a]/30 transition-colors hover:bg-[#152b4d] sm:inline-flex">
           <svg viewBox="0 0 20 20" className="h-5 w-5 transition-transform duration-200 group-hover/n:rotate-90" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M10 4.5v11M4.5 10h11" /></svg>{t("new")}
         </Link>
       </div>
@@ -73,7 +73,7 @@ export default function TemplatesView({ base, list, needsSql, typeNames }: { bas
           <TemplateArt size={64} />
           <h2 className="mt-4 text-lg font-semibold text-[#0b1f3a]">{t("emptyTitle")}</h2>
           <p className="mt-1.5 max-w-md text-[14.5px] text-slate-500">{t("emptyText")}</p>
-          <Link prefetch={false} href={`${base}/new`} className="mt-6 rounded-lg bg-[#0f766e] px-4 py-2.5 text-[15px] font-semibold text-white transition-colors hover:bg-[#0c5f59]">{t("create")}</Link>
+          <Link prefetch={false} href={`${base}/new`} className="mt-6 rounded-lg bg-[#0b1f3a] px-4 py-2.5 text-[15px] font-semibold text-white transition-colors hover:bg-[#152b4d]">{t("create")}</Link>
         </div>
       ) : (
         <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -118,7 +118,7 @@ export default function TemplatesView({ base, list, needsSql, typeNames }: { bas
       )}
 
       <Link prefetch={false} href={`${base}/new`} aria-label={t("new")}
-        className="fixed bottom-6 right-5 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-[#0f766e] text-white shadow-lg shadow-[#0f766e]/30 active:scale-95 sm:hidden">
+        className="fixed bottom-6 right-5 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-[#0b1f3a] text-white shadow-lg shadow-[#0b1f3a]/30 active:scale-95 sm:hidden">
         <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M12 5v14M5 12h14" strokeLinecap="round" /></svg>
       </Link>
       <Toast text={toast} />

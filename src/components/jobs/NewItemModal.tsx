@@ -99,7 +99,7 @@ export default function NewItemModal({
             <button type="button" onClick={onClose}
               className="hidden h-10 rounded-xl border border-slate-200 bg-white px-4 text-[14px] font-semibold text-slate-700 transition-all duration-150 hover:-translate-y-px hover:border-slate-300 hover:bg-slate-50 sm:inline-flex sm:items-center">{tc("cancel")}</button>
             <button type="submit" form={`new-${tab}`} disabled={cur.saving}
-              className="hidden h-10 items-center gap-1.5 rounded-xl bg-[#0f766e] px-4 sm:inline-flex text-[14px] font-semibold text-white shadow-sm shadow-[#0f766e]/25 transition-all duration-150 hover:-translate-y-px hover:bg-[#0c5f59] hover:shadow-md disabled:translate-y-0 disabled:opacity-60 sm:px-5">
+              className="hidden h-10 items-center gap-1.5 rounded-xl bg-[#0b1f3a] px-4 sm:inline-flex text-[14px] font-semibold text-white shadow-sm shadow-[#0b1f3a]/25 transition-all duration-150 hover:-translate-y-px hover:bg-[#152b4d] hover:shadow-md disabled:translate-y-0 disabled:opacity-60 sm:px-5">
               {cur.saving ? tc("saving") : saveLabel}
             </button>
             <button type="button" onClick={onClose} aria-label={tc("close")}
@@ -147,7 +147,7 @@ export default function NewItemModal({
         {/* Celular: Cancel abajo, al alcance del dedo */}
         <div className="flex shrink-0 gap-2 border-t border-slate-200 bg-white px-4 py-2.5 sm:hidden">
           <button type="button" onClick={onClose} className="h-11 flex-1 rounded-xl border border-slate-200 text-[14.5px] font-semibold text-slate-700">{tc("cancel")}</button>
-          <button type="submit" form={`new-${tab}`} disabled={cur.saving} className="h-11 flex-[2] rounded-xl bg-[#0f766e] text-[14.5px] font-semibold text-white disabled:opacity-60">
+          <button type="submit" form={`new-${tab}`} disabled={cur.saving} className="h-11 flex-[2] rounded-xl bg-[#0b1f3a] text-[14.5px] font-semibold text-white disabled:opacity-60">
             {cur.saving ? tc("saving") : saveLabel}
           </button>
         </div>

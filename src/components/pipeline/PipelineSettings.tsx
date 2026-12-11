@@ -60,7 +60,7 @@ export default function PipelineSettings({ companyId, settings, onClose, onSaved
             <div className="text-[15.5px] font-semibold text-[#0b1f3a]">{t("setTitle")}</div>
             <div className="text-[12.5px] text-slate-500">{t("setIntro")}</div>
           </div>
-          {dirty && <button type="button" onClick={save} disabled={saving || !days.length} className="h-9 whitespace-nowrap rounded-xl bg-[#0f766e] px-4 text-[13.5px] font-semibold text-white hover:bg-[#0c5f59] disabled:opacity-50">{saving ? tc("loading") : tc("save")}</button>}
+          {dirty && <button type="button" onClick={save} disabled={saving || !days.length} className="h-9 whitespace-nowrap rounded-xl bg-[#0b1f3a] px-4 text-[13.5px] font-semibold text-white hover:bg-[#152b4d] disabled:opacity-50">{saving ? tc("loading") : tc("save")}</button>}
           <button type="button" onClick={onClose} aria-label={tc("close")} className="group flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-500">
             <svg viewBox="0 0 20 20" className="h-4 w-4 transition-transform duration-200 group-hover:rotate-90" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M5 5l10 10M15 5 5 15" /></svg>
           </button>

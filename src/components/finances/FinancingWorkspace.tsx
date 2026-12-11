@@ -136,7 +136,7 @@ export default function FinancingWorkspace({ companyId, today, list, needsSql, e
           {f.notes && <p className="mt-3 text-[12.5px] text-slate-500">{f.notes}</p>}
 
           <div className="mt-7 flex flex-wrap items-center gap-2">
-            {f.owed > 0.004 && <button type="button" onClick={() => setPay(f)} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#0f766e] px-3.5 text-[13px] font-semibold text-white transition-all duration-150 hover:-translate-y-px hover:bg-[#0b5f59] hover:shadow-md">{tt("recordAmt", { amt: money(nextAmount(f)) })}</button>}
+            {f.owed > 0.004 && <button type="button" onClick={() => setPay(f)} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#0b1f3a] px-3.5 text-[13px] font-semibold text-white transition-all duration-150 hover:-translate-y-px hover:bg-[#152b4d] hover:shadow-md">{tt("recordAmt", { amt: money(nextAmount(f)) })}</button>}
             <button type="button" aria-expanded={open} onClick={() => setOpenIds((o) => (open ? o.filter((x) => x !== f.id) : [...o, f.id]))} className="inline-flex h-9 items-center rounded-lg px-2.5 text-[13px] font-semibold text-[#0f766e] hover:bg-[#e9f7f4]">
               {open ? tt("hidePayments") : tt("payments", { n: f.payments.length })}
             </button>

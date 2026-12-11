@@ -149,7 +149,7 @@ export default function PlansWorkspace({ plans, needsSql }: { plans: Plan[]; nee
         </div>
       )}
       {!needsSql && (
-        <Link prefetch={false} href="/dashboard/jobs/plans/new" aria-label={t("newAria")} className="fixed bottom-5 right-4 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-[#0f766e] text-white shadow-lg shadow-[#0f766e]/40 active:scale-95 lg:hidden">
+        <Link prefetch={false} href="/dashboard/jobs/plans/new" aria-label={t("newAria")} className="fixed bottom-5 right-4 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-[#0b1f3a] text-white shadow-lg shadow-[#0b1f3a]/40 active:scale-95 lg:hidden">
           <svg viewBox="0 0 20 20" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M10 4v12M4 10h12" /></svg>
         </Link>
       )}

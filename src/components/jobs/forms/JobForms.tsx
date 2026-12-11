@@ -125,7 +125,7 @@ export default function JobForms({ jobId, companyId, addressId, formKind, visitI
                     </span>
                     <span className="block truncate text-[12.5px] text-slate-500">{status}</span>
                   </span>
-                  {!form && <span className="shrink-0 rounded-lg bg-[#0f766e] px-3 py-1.5 text-[12.5px] font-semibold text-white transition-colors group-hover:bg-[#0c5f59]">{t("start")}</span>}
+                  {!form && <span className="shrink-0 rounded-lg bg-[#0b1f3a] px-3 py-1.5 text-[12.5px] font-semibold text-white transition-colors group-hover:bg-[#152b4d]">{t("start")}</span>}
                 </button>
                 {form && (
                   <button type="button" onClick={() => setOpen((o) => ({ ...o, [key]: !shown }))} aria-label={shown ? t("hideDetails") : t("showDetails")} aria-expanded={shown}
@@ -342,11 +342,11 @@ export function FormEditor({ ed, setEd, jobId, visitId, ranges, equip, readOnly,
             {readOnly ? (
               <button type="button" onClick={() => setEd(null)} className="h-10 rounded-xl border border-slate-200 px-4 text-[13.5px] font-semibold text-slate-700 transition-colors hover:bg-slate-50">{tc("close")}</button>
             ) : ed.submitted ? (
-              <button type="button" onClick={() => save(true)} disabled={Boolean(busy)} className="h-10 rounded-xl bg-[#0f766e] px-5 text-[14px] font-semibold text-white transition-all duration-150 hover:bg-[#0c5f59] active:scale-[0.98] disabled:opacity-60">{busy ? tc("saving") : tc("saveChanges")}</button>
+              <button type="button" onClick={() => save(true)} disabled={Boolean(busy)} className="h-10 rounded-xl bg-[#0b1f3a] px-5 text-[14px] font-semibold text-white transition-all duration-150 hover:bg-[#152b4d] active:scale-[0.98] disabled:opacity-60">{busy ? tc("saving") : tc("saveChanges")}</button>
             ) : (
               <>
                 <button type="button" onClick={() => save(false)} disabled={Boolean(busy) || empty} className="h-10 rounded-xl border border-slate-200 px-3.5 text-[13.5px] font-semibold text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-50">{busy === "draft" ? tc("saving") : t("saveDraft")}</button>
-                <button type="button" onClick={() => save(true)} disabled={Boolean(busy)} className="h-10 rounded-xl bg-[#0f766e] px-5 text-[14px] font-semibold text-white transition-all duration-150 hover:bg-[#0c5f59] active:scale-[0.98] disabled:opacity-60">{busy === "submit" ? t("sending") : t("submit")}</button>
+                <button type="button" onClick={() => save(true)} disabled={Boolean(busy)} className="h-10 rounded-xl bg-[#0b1f3a] px-5 text-[14px] font-semibold text-white transition-all duration-150 hover:bg-[#152b4d] active:scale-[0.98] disabled:opacity-60">{busy === "submit" ? t("sending") : t("submit")}</button>
               </>
             )}
           </div>

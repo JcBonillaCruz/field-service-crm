@@ -117,7 +117,7 @@ export default function SubscriptionDetail({ data, prefs, actor }: {
           <p className="mt-2 text-[22px] font-semibold tabular-nums text-[#0b1f3a]">{money(sub.total)}</p>
           <p className="text-sm text-slate-500">{FREQ_LABEL(sub.bill_every, sub.bill_unit)}</p>
           <p className="mt-1 text-[15px] text-slate-700">{sub.customer_name}</p>
-          <button type="button" onClick={createInvoice} disabled={busy || !active} className="mt-4 w-full rounded-xl bg-[#0f766e] py-3 text-[15px] font-semibold text-white disabled:opacity-50">{t("createNow")}</button>
+          <button type="button" onClick={createInvoice} disabled={busy || !active} className="mt-4 w-full rounded-xl bg-[#0b1f3a] py-3 text-[15px] font-semibold text-white disabled:opacity-50">{t("createNow")}</button>
         </div>
 
         <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
@@ -141,7 +141,7 @@ export default function SubscriptionDetail({ data, prefs, actor }: {
               {active && sub.next_billing_date && sub.next_billing_date <= new Date().toISOString().slice(0, 10) && (
                 <div className="flex flex-wrap items-center gap-3 rounded-xl border border-[#fde2c7] bg-[#fff7ef] px-4 py-3 text-[14px]">
                   <span className="text-[#9a3412]">{t("dueToday", { date: fmtD(sub.next_billing_date) })}</span>
-                  <button type="button" onClick={createInvoice} disabled={busy} className="ml-auto rounded-lg bg-[#0f766e] px-3 py-1.5 text-sm font-semibold text-white hover:bg-[#0c5f59]">{t("createInvoice")}</button>
+                  <button type="button" onClick={createInvoice} disabled={busy} className="ml-auto rounded-lg bg-[#0b1f3a] px-3 py-1.5 text-sm font-semibold text-white hover:bg-[#152b4d]">{t("createInvoice")}</button>
                 </div>
               )}
               <div className="grid gap-5 lg:grid-cols-2">
@@ -174,7 +174,7 @@ export default function SubscriptionDetail({ data, prefs, actor }: {
             <div className="p-5 sm:p-7">
               {invoices.length === 0 ? (
                 <div className="py-10 text-center"><p className="text-[15px] text-slate-500">{t("noInvoices")}</p>
-                  {active && <button type="button" onClick={createInvoice} disabled={busy} className="mt-4 rounded-lg bg-[#0f766e] px-5 py-2.5 text-[15px] font-semibold text-white hover:bg-[#0c5f59]">{t("createFirst")}</button>}</div>
+                  {active && <button type="button" onClick={createInvoice} disabled={busy} className="mt-4 rounded-lg bg-[#0b1f3a] px-5 py-2.5 text-[15px] font-semibold text-white hover:bg-[#152b4d]">{t("createFirst")}</button>}</div>
               ) : (
                 <table className="w-full text-sm">
                   <thead><tr className="border-b border-slate-200 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500"><th className="py-2.5">{t("date")}</th><th>{t("invoiceNo")}</th><th>{t("status")}</th><th className="text-right">{t("amount")}</th><th className="text-right">{t("balance")}</th></tr></thead>

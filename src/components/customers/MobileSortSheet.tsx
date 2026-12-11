@@ -38,7 +38,7 @@ export default function MobileSortSheet({
         <div className="flex items-center justify-between gap-3">
           <div className="text-sm text-slate-500">{t("sortSelected")} <span className="font-semibold text-[#0b1f3a]">{current}</span> ({selDir === "asc" ? t("asc") : t("desc")})</div>
           <button type="button" onClick={() => onApply(sel, selDir)}
-            className="rounded-lg bg-[#0f766e] px-6 py-2.5 text-[15px] font-semibold text-white hover:bg-[#0c5f58]">{t("sort")}</button>
+            className="rounded-lg bg-[#0b1f3a] px-6 py-2.5 text-[15px] font-semibold text-white hover:bg-[#152b4d]">{t("sort")}</button>
         </div>
       }>
       <ul className="space-y-0.5">

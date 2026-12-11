@@ -237,7 +237,7 @@ export default function JobDetail({ companyId, data, docs, photoUrls, isOwner, s
             {!cancelled && !j.invoice_id && j.customer_id && (j.status === "completed" || data.lines.length > 0) && (
               <button type="button" disabled={busy === "invoice"} onClick={createInvoice} className="inline-flex h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-[14px] font-medium text-slate-700 transition-colors hover:border-[#14a39a] hover:text-[#0f766e] disabled:opacity-60"><Icon d="M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h4" />{T("createInvoice")}</button>
             )}
-            <Link prefetch={false} href={`/dashboard/jobs/${j.id}/edit`} className="group inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#0f766e] px-3 text-[13.5px] font-semibold text-white lg:h-10 lg:gap-2 lg:px-4 lg:text-[14px] shadow-sm shadow-[#0f766e]/30 transition-colors hover:bg-[#0c5f59]">
+            <Link prefetch={false} href={`/dashboard/jobs/${j.id}/edit`} className="group inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#0b1f3a] px-3 text-[13.5px] font-semibold text-white lg:h-10 lg:gap-2 lg:px-4 lg:text-[14px] shadow-sm shadow-[#0b1f3a]/30 transition-colors hover:bg-[#152b4d]">
               <span className="transition-transform duration-200 group-hover:-rotate-12 group-hover:scale-110"><Icon d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" /></span>{T("edit")}
             </Link>
           </div>

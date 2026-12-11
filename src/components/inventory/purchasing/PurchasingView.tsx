@@ -208,7 +208,7 @@ function ToBuy({ items, stock, locations, kit, links, suppliers, buying, orders,
                 <p className="text-[12.5px] text-slate-500">{t("pickedOf", { n: picked.length, total: g.length })} · {ix.money(total)}</p>
               </div>
               <button type="button" disabled={!picked.length} onClick={() => onCreate(sup || null, picked.map((r) => ({ item: r.item.id, qty: r.buyQty })))}
-                className="group/c inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#0f766e] px-3.5 text-[14px] font-semibold text-white transition-all hover:-translate-y-0.5 hover:bg-[#0c5f59] disabled:opacity-50">
+                className="group/c inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#0b1f3a] px-3.5 text-[14px] font-semibold text-white transition-all hover:-translate-y-0.5 hover:bg-[#152b4d] disabled:opacity-50">
                 <svg viewBox="0 0 20 20" className="h-4 w-4 transition-transform duration-200 group-hover/c:rotate-90" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M10 4.5v11M4.5 10h11" /></svg>{t("createOrder")}
               </button>
             </div>

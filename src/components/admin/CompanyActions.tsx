@@ -9,7 +9,7 @@ import AdminIcon from "@/components/admin/AdminIcon";
 type Paid = (typeof PAID_PLANS)[number];
 const input = "h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-[14.5px] outline-none focus:border-[#14a39a]";
 const ghost = "flex items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-[14px] font-semibold text-[#0b1f3a] transition-all hover:-translate-y-px hover:border-[#14a39a] hover:text-[#0f766e] disabled:opacity-50";
-const primary = "flex items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#0f766e] px-4 py-2.5 text-[14px] font-semibold text-white transition-colors hover:bg-[#0c5f59] disabled:opacity-50";
+const primary = "flex items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#0b1f3a] px-4 py-2.5 text-[14px] font-semibold text-white transition-colors hover:bg-[#152b4d] disabled:opacity-50";
 
 function useSend(id: string) {
   const router = useRouter();

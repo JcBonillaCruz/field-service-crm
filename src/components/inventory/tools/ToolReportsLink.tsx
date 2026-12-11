@@ -15,7 +15,7 @@ export default function ToolReportsLink() {
         <span className="block truncate text-[15px] font-semibold text-[#0b1f3a]">{t("rep.linkTitle")}</span>
         <span className="block truncate text-[12.5px] text-slate-500">{t("rep.linkSub")}</span>
       </span>
-      <span className="shrink-0 rounded-lg bg-[#0f766e] px-2.5 py-1 text-[12.5px] font-semibold text-white">PDF</span>
+      <span className="shrink-0 rounded-lg bg-[#0b1f3a] px-2.5 py-1 text-[12.5px] font-semibold text-white">PDF</span>
     </Link>
   );
 }

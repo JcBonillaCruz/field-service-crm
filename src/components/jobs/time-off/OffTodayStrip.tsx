@@ -99,7 +99,7 @@ export default function OffTodayStrip({ companyId, team, className = "", compact
         <div className="flex shrink-0 items-center justify-between gap-3 sm:justify-end">
         <Link prefetch={false} href="/dashboard/jobs/time-off" className="whitespace-nowrap text-[13.5px] font-medium text-[#0f766e] hover:underline">{t("seeAll")}</Link>
         <Link prefetch={false} href="/dashboard/jobs/time-off/new"
-          className="group/n inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#0f766e] px-3 text-[13.5px] font-semibold text-white transition-all hover:-translate-y-0.5 hover:bg-[#0c5f59]">
+          className="group/n inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#0b1f3a] px-3 text-[13.5px] font-semibold text-white transition-all hover:-translate-y-0.5 hover:bg-[#152b4d]">
           <svg viewBox="0 0 20 20" className="h-4 w-4 transition-transform duration-200 group-hover/n:rotate-90" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M10 4.5v11M4.5 10h11" /></svg>{t("add")}
         </Link>
         </div>

@@ -1,9 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { Poppins } from "next/font/google";
 
-const poppins = Poppins({ subsets: ["latin"], weight: ["700"], display: "swap", fallback: ["system-ui", "Segoe UI", "Arial", "sans-serif"] });
 
 // =====================================================================
 // Paso 6.24 · Código del correo en cuadritos (uno por número). 6.26b: cuadritos redondeados grises, estilo suave.
@@ -49,7 +47,7 @@ export default function OtpBoxes({ length, value, onChange, onComplete, autoFocu
             } else if (e.key === "ArrowLeft" && i > 0) refs.current[i - 1]?.focus();
             else if (e.key === "ArrowRight" && i < length - 1) refs.current[i + 1]?.focus();
           }}
-          className={`${poppins.className} aspect-square w-full min-w-0 rounded-[18px] border px-0 text-center text-[24px] font-bold text-[#0b1f3a] caret-[#0f766e] shadow-[inset_0_1px_2px_rgba(15,40,60,0.06)] transition-all duration-150 focus:border-[#0f766e] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#14a39a]/15 sm:text-[28px] ${d ? "border-[#b9e6dc] bg-white" : "border-[#d9dde2] bg-[#eceef1]"}`} />
+          className={`aspect-square w-full min-w-0 rounded-[18px] border px-0 text-center text-[24px] font-bold text-[#0b1f3a] caret-[#0f766e] shadow-[inset_0_1px_2px_rgba(15,40,60,0.06)] transition-all duration-150 focus:border-[#0f766e] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#14a39a]/15 sm:text-[28px] ${d ? "border-[#b9e6dc] bg-white" : "border-[#d9dde2] bg-[#eceef1]"}`} />
       ))}
     </div>
   );

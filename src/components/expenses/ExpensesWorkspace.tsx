@@ -200,7 +200,7 @@ function PeriodPicker({ range, onPick }: { range: { key: RangeKey; from: string;
                   <label className="block"><span className="mb-1 block text-[12px] text-slate-500">{t("to")}</span><input type="date" value={to} onChange={(e) => setTo(e.target.value)} className={`${inputClass} w-full px-2`} /></label>
                 </div>
                 <button type="button" disabled={!from || !to} onClick={() => { onPick("custom", from, to); close(); }}
-                  className="mt-2 w-full rounded-lg bg-[#0f766e] py-2.5 text-[14px] font-semibold text-white hover:bg-[#0c5f59] disabled:opacity-50">{t("applyRange")}</button>
+                  className="mt-2 w-full rounded-lg bg-[#0b1f3a] py-2.5 text-[14px] font-semibold text-white hover:bg-[#152b4d] disabled:opacity-50">{t("applyRange")}</button>
               </div>
             </div>
           </>
@@ -408,7 +408,7 @@ export default function ExpensesWorkspace({ kind = "expense", companyId, actor, 
                 <div className="px-6 py-16 text-center">
                   <p className="text-lg font-semibold text-[#0b1f3a]">{q ? t("noMatch", k) : t("noneFor", { ...k, range: rangeLabel.toLowerCase() })}</p>
                   <p className="mx-auto mt-1 max-w-sm text-[15px] text-slate-500">{L.empty}</p>
-                  <button type="button" onClick={() => setEdit("new")} className="mt-5 rounded-lg bg-[#0f766e] px-5 py-2.5 text-[15px] font-semibold text-white hover:bg-[#0c5f59]">{L.newLabel}</button>
+                  <button type="button" onClick={() => setEdit("new")} className="mt-5 rounded-lg bg-[#0b1f3a] px-5 py-2.5 text-[15px] font-semibold text-white hover:bg-[#152b4d]">{L.newLabel}</button>
                 </div>
               ) : (
                 <div>

@@ -103,7 +103,7 @@ export default function RestockRequest({ companyId, vanId, userName, stock, auto
                 className="h-11 w-full rounded-xl border border-slate-200 px-3.5 text-[15px] focus:border-[#0f766e] focus:outline-none focus:ring-4 focus:ring-[#14a39a]/15" />
               {err && <p role="alert" className="mt-2 text-sm text-red-600">{err}</p>}
               <button type="button" disabled={busy || !picked.length} onClick={send}
-                className="mt-3 h-12 w-full whitespace-nowrap rounded-xl bg-[#0f766e] text-[16px] font-semibold text-white transition-colors hover:bg-[#0c5f59] disabled:opacity-50">{busy ? t("sending") : t("send", { n: picked.length })}</button>
+                className="mt-3 h-12 w-full whitespace-nowrap rounded-xl bg-[#0b1f3a] text-[16px] font-semibold text-white transition-colors hover:bg-[#152b4d] disabled:opacity-50">{busy ? t("sending") : t("send", { n: picked.length })}</button>
             </div>
           </div>
         </div>

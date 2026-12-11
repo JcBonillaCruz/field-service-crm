@@ -119,7 +119,7 @@ function HelpRequest({ t, sentAt }: { t: ReturnType<typeof useTranslations>; sen
         {done ? (
           <div className="px-5 pb-5 pt-3">
             <p className="text-[14px] leading-relaxed text-slate-600">{t("hDoneText")}</p>
-            <div className="mt-4 flex justify-end"><button type="button" onClick={() => setOpen(false)} className="h-10 rounded-lg bg-[#0f766e] px-5 text-[14px] font-semibold text-white">{t("hOk")}</button></div>
+            <div className="mt-4 flex justify-end"><button type="button" onClick={() => setOpen(false)} className="h-10 rounded-lg bg-[#0b1f3a] px-5 text-[14px] font-semibold text-white">{t("hOk")}</button></div>
           </div>
         ) : (
           <div className="space-y-3 overflow-y-auto px-5 pb-5 pt-3">
@@ -143,7 +143,7 @@ function HelpRequest({ t, sentAt }: { t: ReturnType<typeof useTranslations>; sen
             {err && <p role="alert" className="text-[13px] text-red-600">{err}</p>}
             <div className="flex justify-end gap-2 pt-1">
               <button type="button" onClick={() => setOpen(false)} className="h-10 rounded-lg border border-slate-200 px-4 text-[14px] font-semibold text-slate-600">{t("hCancel")}</button>
-              <button type="button" onClick={send} disabled={busy} className="h-10 rounded-lg bg-[#0f766e] px-5 text-[14px] font-semibold text-white disabled:opacity-60">{busy ? t("hSending") : t("hSend")}</button>
+              <button type="button" onClick={send} disabled={busy} className="h-10 rounded-lg bg-[#0b1f3a] px-5 text-[14px] font-semibold text-white disabled:opacity-60">{busy ? t("hSending") : t("hSend")}</button>
             </div>
           </div>
         )}
@@ -234,7 +234,7 @@ export default function OnlinePayments({ role, account, feePct, test, month, bac
           <div className="mt-4 rounded-xl border border-slate-200 bg-[#f8fafc] p-4">
             <p className="text-[13.5px] text-slate-700">{acct.details_submitted ? t("reviewing", { n: acct.due_count }) : t("unfinished")}</p>
             <div className="mt-3 flex flex-wrap gap-2">
-              {owner && !acct.details_submitted && <button type="button" onClick={connect} disabled={busy === "connect"} className={`${btn} bg-[#0f766e] text-white hover:bg-[#0b5e57]`}>{busy === "connect" ? t("opening") : t("continue")}</button>}
+              {owner && !acct.details_submitted && <button type="button" onClick={connect} disabled={busy === "connect"} className={`${btn} bg-[#0b1f3a] text-white hover:bg-[#152b4d]`}>{busy === "connect" ? t("opening") : t("continue")}</button>}
               <button type="button" onClick={refresh} disabled={busy === "refresh"} className={`${btn} border border-slate-200 bg-white text-[#0f766e] hover:border-[#0f766e]`}>{busy === "refresh" ? t("checking") : t("check")}</button>
             </div>
             {back && <p className="mt-2 text-[12.5px] text-slate-500">{t("backNote")}</p>}

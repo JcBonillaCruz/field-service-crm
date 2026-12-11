@@ -69,7 +69,7 @@ export default function LabPanel({ demos, openBase = "" }: { demos: Demo[]; open
           <p className="mt-0.5 text-[12.5px] text-slate-500">{t("demoHint")}</p>
         </div>
         <button type="button" onClick={() => setCreating(true)}
-          className="flex items-center gap-2 whitespace-nowrap rounded-xl bg-[#0f766e] px-4 py-2.5 text-[14px] font-semibold text-white transition-transform hover:-translate-y-px hover:bg-[#0c5f59]"><AdminIcon name="plus" size={16} />{t("newDemoBtn")}</button>
+          className="flex items-center gap-2 whitespace-nowrap rounded-xl bg-[#0b1f3a] px-4 py-2.5 text-[14px] font-semibold text-white transition-transform hover:-translate-y-px hover:bg-[#152b4d]"><AdminIcon name="plus" size={16} />{t("newDemoBtn")}</button>
         {err && <p className="w-full text-[13.5px] font-medium text-red-600">{err}</p>}
       </section>
 
@@ -113,7 +113,7 @@ export default function LabPanel({ demos, openBase = "" }: { demos: Demo[]; open
               })}
             </div>
             <div className="mt-3 flex gap-2">
-              <button type="button" onClick={() => open(d.id)} className="flex flex-1 items-center justify-center gap-2 rounded-[10px] bg-[#0f766e] px-3 py-2 text-[13px] font-bold text-white transition-transform hover:-translate-y-px hover:bg-[#0c5f59]"><AdminIcon name="open" size={16} />{t("openDemo")}</button>
+              <button type="button" onClick={() => open(d.id)} className="flex flex-1 items-center justify-center gap-2 rounded-[10px] bg-[#0b1f3a] px-3 py-2 text-[13px] font-bold text-white transition-transform hover:-translate-y-px hover:bg-[#152b4d]"><AdminIcon name="open" size={16} />{t("openDemo")}</button>
               {del === d.id ? (
                 <span className="flex items-center gap-1.5">
                   <button type="button" disabled={busy} onClick={() => { setDel(null); call({ action: "delete", id: d.id }); }} className="whitespace-nowrap rounded-[10px] bg-red-600 px-3 py-2.5 text-[13px] font-bold text-white hover:bg-red-700">{t("deleteDemo")}</button>

@@ -443,7 +443,7 @@ export default function AssignBoard({ companyId, techs, weekStartsOn }: { compan
             <p className="text-[17px] font-semibold text-[#0b1f3a]">{T("seriesTitle")}</p>
             <p className="mt-1 text-[14px] text-slate-600">{T.rich("seriesBody", { who: series.who, b: (c) => <b>{c}</b> })}</p>
             <div className="mt-4 grid gap-2">
-              <button type="button" disabled={seriesBusy} onClick={applySeries} className="rounded-xl bg-[#0f766e] px-4 py-3 text-left text-white hover:bg-[#0b5f59] disabled:opacity-60">
+              <button type="button" disabled={seriesBusy} onClick={applySeries} className="rounded-xl bg-[#0b1f3a] px-4 py-3 text-left text-white hover:bg-[#152b4d] disabled:opacity-60">
                 <span className="block text-[14.5px] font-semibold">{seriesBusy ? tc("saving") : T("seriesAll")}</span>
                 <span className="block text-[12.5px] text-white/75">{T("seriesAllHint")}</span>
               </button>

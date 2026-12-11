@@ -236,7 +236,7 @@ export default function InventoryItemForm({ companyId, item, scannedSku, locatio
                 <div className="flex items-center gap-2">
                   <p className="flex h-[46px] min-w-0 flex-1 items-center rounded-lg bg-slate-50 px-4 text-[15px] font-semibold tabular-nums text-[#0b1f3a] ring-1 ring-slate-200">{qtyFmt(total)} {unit}</p>
                   <button type="button" onClick={() => setAdjOpen(true)}
-                    className="group/a inline-flex h-[46px] shrink-0 items-center gap-2 whitespace-nowrap rounded-lg bg-[#0f766e] px-4 text-[14.5px] font-semibold text-white shadow-sm shadow-[#0f766e]/25 transition-all duration-150 hover:bg-[#0c5f59] active:scale-[0.97]">
+                    className="group/a inline-flex h-[46px] shrink-0 items-center gap-2 whitespace-nowrap rounded-lg bg-[#0b1f3a] px-4 text-[14.5px] font-semibold text-white shadow-sm shadow-[#0b1f3a]/25 transition-all duration-150 hover:bg-[#152b4d] active:scale-[0.97]">
                     <svg viewBox="0 0 24 24" className="h-[18px] w-[18px] transition-transform duration-200 group-hover/a:rotate-12" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round"><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1M15 5v4M9 10v4M17 15v4" /></svg>
                     {t("adjust")}
                   </button>

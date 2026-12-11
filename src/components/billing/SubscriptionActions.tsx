@@ -29,7 +29,7 @@ export function PlanButtons({ picker, hasAuto, cancelAtEnd, primaryLabel }: { pi
   return (
     <div>
       <div className="flex flex-wrap gap-2.5">
-        <button type="button" onClick={() => setOpen(true)} className="whitespace-nowrap rounded-xl bg-[#0f766e] px-4 py-2.5 text-[14px] font-bold text-white hover:bg-[#0c5f59]">{primaryLabel}</button>
+        <button type="button" onClick={() => setOpen(true)} className="whitespace-nowrap rounded-xl bg-[#0b1f3a] px-4 py-2.5 text-[14px] font-bold text-white hover:bg-[#152b4d]">{primaryLabel}</button>
         {hasAuto && (
           <div className="relative">
             <button type="button" onClick={() => setMenu(!menu)} aria-expanded={menu} className="whitespace-nowrap rounded-xl border border-[#dfe4e8] bg-white px-4 py-2.5 text-[14px] font-bold text-[#0b1f3a] hover:border-[#c9d3da]">{t("manage")} ▾</button>
@@ -77,7 +77,7 @@ export function DetailsButton({ name, address }: { name: string; address: string
           <label className="block text-[13px] font-bold">{t("address")}<input className={fld} value={a} maxLength={240} onChange={(e) => setA(e.target.value)} /></label>
           <p className="text-[12.5px] text-[#5b6675]">{t("detailsHint")}</p>
           {err && <p className="text-[13px] font-semibold text-red-600">{err}</p>}
-          <button type="button" disabled={busy} onClick={save} className="h-11 w-full rounded-xl bg-[#0f766e] text-[14.5px] font-bold text-white disabled:opacity-50">{t("save")}</button>
+          <button type="button" disabled={busy} onClick={save} className="h-11 w-full rounded-xl bg-[#0b1f3a] text-[14.5px] font-bold text-white disabled:opacity-50">{t("save")}</button>
         </div>
       </FloatModal>
     </>

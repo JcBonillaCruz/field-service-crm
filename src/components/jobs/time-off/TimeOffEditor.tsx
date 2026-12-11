@@ -28,7 +28,7 @@ export default function TimeOffEditor({ companyId, team, offs, editOff, ready, t
           onState={setSt} onSaved={(msg) => { router.push(`${back}?saved=${encodeURIComponent(msg)}`); router.refresh(); }} />
       </div>
       <div className="sticky bottom-0 z-10 mt-10 flex flex-wrap items-center gap-3 border-t border-slate-200 bg-white px-5 py-3 sm:px-8">
-        <button type="submit" form="new-off" disabled={st.saving} className="rounded-lg bg-[#0f766e] px-5 py-2.5 text-[15px] font-semibold text-white transition-colors hover:bg-[#0c5f59] disabled:opacity-60">
+        <button type="submit" form="new-off" disabled={st.saving} className="rounded-lg bg-[#0b1f3a] px-5 py-2.5 text-[15px] font-semibold text-white transition-colors hover:bg-[#152b4d] disabled:opacity-60">
           {st.saving ? tc("saving") : editOff ? tc("save") : t("assign")}
         </button>
         <Link prefetch={false} href={back} className="rounded-lg border border-slate-200 bg-white px-5 py-2.5 text-[15px] font-medium text-slate-700 hover:bg-slate-50">{tc("cancel")}</Link>

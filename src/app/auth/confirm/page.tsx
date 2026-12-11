@@ -52,7 +52,7 @@ export default function ConfirmPage() {
         </div>
       ) : (
         <button type="button" onClick={go} disabled={busy || !p}
-          className="mt-7 w-full rounded-lg bg-[#0f766e] py-3 text-[15px] font-semibold text-white transition-colors hover:bg-[#0c5f59] disabled:opacity-60">
+          className="mt-7 w-full rounded-lg bg-[#0b1f3a] py-3 text-[15px] font-semibold text-white transition-colors hover:bg-[#152b4d] disabled:opacity-60">
           {busy ? t("checking") : t("continue")}
         </button>
       )}

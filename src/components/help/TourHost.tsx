@@ -107,7 +107,7 @@ export default function TourHost({ autoStart = false }: { autoStart?: boolean })
         <div className="mt-4 flex items-center gap-2">
           <button type="button" onClick={() => go(null)} className="mr-auto text-[13px] font-semibold text-slate-500 hover:text-slate-800">{last ? "" : t("skip")}</button>
           {step > 0 && <button type="button" onClick={() => go(step - 1)} className="rounded-lg px-3 py-2 text-[13.5px] font-semibold text-slate-600 hover:bg-slate-100">{t("back")}</button>}
-          <button type="button" onClick={() => go(step + 1)} className="rounded-lg bg-[#0f766e] px-4 py-2 text-[13.5px] font-semibold text-white hover:bg-[#0b5f59]">{last ? t("finish") : t("next")}</button>
+          <button type="button" onClick={() => go(step + 1)} className="rounded-lg bg-[#0b1f3a] px-4 py-2 text-[13.5px] font-semibold text-white hover:bg-[#152b4d]">{last ? t("finish") : t("next")}</button>
         </div>
       </div>
     </div>

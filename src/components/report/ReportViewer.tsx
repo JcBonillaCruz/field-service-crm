@@ -60,7 +60,7 @@ export default function ReportViewer({ token, lang, company, logo, number, custo
               <Icon d="M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h4" />{L.invoice}</a>}
             <button type="button" onClick={print} className={`${btn} hidden border border-slate-200 bg-white text-slate-700 hover:border-[#0f766e] hover:text-[#0f766e] sm:inline-flex`}>
               <Icon d="M7 8V4h10v4M7 17H5.5A1.5 1.5 0 0 1 4 15.5v-5A1.5 1.5 0 0 1 5.5 9h13a1.5 1.5 0 0 1 1.5 1.5v5a1.5 1.5 0 0 1-1.5 1.5H17M7 14h10v6H7z" />{L.print}</button>
-            <a href={`${pdfUrl}?dl=1`} className={`${btn} bg-[#0f766e] text-white shadow-[0_6px_16px_rgba(15,118,110,0.25)] hover:bg-[#0d6560]`}>
+            <a href={`${pdfUrl}?dl=1`} className={`${btn} bg-[#0b1f3a] text-white shadow-[0_6px_16px_rgba(11,31,58,0.25)] hover:bg-[#152b4d]`}>
               <Icon d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19h14" />{L.download}</a>
           </div>
         </div>

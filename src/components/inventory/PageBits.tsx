@@ -31,13 +31,13 @@ export function NewButton({ href, label: labelIn }: { href: string; label?: stri
   const t = useTranslations("invBits");
   const label = labelIn ?? t("new");
   return (
-    <Link prefetch={false} href={href} className="group/n inline-flex h-10 items-center gap-1.5 rounded-lg bg-[#0f766e] px-4 text-[15px] font-semibold text-white shadow-sm shadow-[#0f766e]/30 transition-colors hover:bg-[#0c5f59]">{plus}{label}</Link>
+    <Link prefetch={false} href={href} className="group/n inline-flex h-10 items-center gap-1.5 rounded-lg bg-[#0b1f3a] px-4 text-[15px] font-semibold text-white shadow-sm shadow-[#0b1f3a]/30 transition-colors hover:bg-[#152b4d]">{plus}{label}</Link>
   );
 }
 export function Fab({ href, label }: { href: string; label: string }) {
   return (
     <Link prefetch={false} href={href} aria-label={label}
-      className="fixed bottom-6 right-5 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-[#0f766e] text-white shadow-lg shadow-[#0f766e]/30 active:scale-95 lg:hidden">
+      className="fixed bottom-6 right-5 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-[#0b1f3a] text-white shadow-lg shadow-[#0b1f3a]/30 active:scale-95 lg:hidden">
       <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M12 5v14M5 12h14" strokeLinecap="round" /></svg>
     </Link>
   );

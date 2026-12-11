@@ -202,7 +202,7 @@ export default function JobChat({ jobId, title, companyId, placement = "float", 
             {/* Computadora: burbuja flotante */}
             {!open && (
               <button type="button" onClick={() => setOpen(true)} aria-label={label}
-                className="group fixed bottom-6 right-8 z-40 hidden h-12 items-center gap-2 rounded-full bg-[#0f766e] pl-4 pr-5 text-[14.5px] font-semibold text-white shadow-[0_10px_28px_rgba(15,118,110,0.38)] transition-all duration-200 ease-out hover:-translate-y-0.5 hover:bg-[#0c5f59] hover:shadow-[0_14px_32px_rgba(15,118,110,0.45)] active:scale-95 lg:flex">
+                className="group fixed bottom-6 right-8 z-40 hidden h-12 items-center gap-2 rounded-full bg-[#0b1f3a] pl-4 pr-5 text-[14.5px] font-semibold text-white shadow-[0_10px_28px_rgba(11,31,58,0.38)] transition-all duration-200 ease-out hover:-translate-y-0.5 hover:bg-[#152b4d] hover:shadow-[0_14px_32px_rgba(11,31,58,0.45)] active:scale-95 lg:flex">
                 {icon("h-5 w-5 transition-transform duration-200 group-hover:-rotate-6 group-hover:scale-110")}Chat
               </button>
             )}
@@ -299,7 +299,7 @@ export default function JobChat({ jobId, title, companyId, placement = "float", 
                   onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && window.innerWidth >= 1024) { e.preventDefault(); send(); } }}
                   className="max-h-[120px] min-h-[44px] flex-1 resize-none rounded-2xl border border-slate-200 bg-[#f8fafb] px-4 py-2.5 text-[15px] text-slate-800 placeholder:text-slate-400 focus:border-[#0f766e] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#14a39a]/15" />
                 <button type="button" onClick={send} disabled={!text.trim() || sending || !ready} aria-label={t("sendMessage")}
-                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#0f766e] text-white shadow-sm transition-all duration-150 hover:-translate-y-0.5 hover:bg-[#0c5f59] hover:shadow-md active:scale-95 disabled:translate-y-0 disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none">
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#0b1f3a] text-white shadow-sm transition-all duration-150 hover:-translate-y-0.5 hover:bg-[#152b4d] hover:shadow-md active:scale-95 disabled:translate-y-0 disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none">
                   <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4.5 12 20 4.5 15.5 20l-3.2-6.3z" /><path d="m12.3 13.7 4-4.5" /></svg>
                 </button>
               </div>

@@ -65,7 +65,7 @@ function WebcamShot({ open, onClose, onShot }: { open: boolean; onClose: () => v
         <span className="flex gap-2">
           <button type="button" className={btn} onClick={onClose}>{count ? t("done") : t("close")}</button>
           {!err && <button type="button" disabled={!ready} onClick={shoot}
-            className="inline-flex items-center gap-1.5 rounded-[10px] border border-[#0f766e] bg-[#0f766e] px-3.5 py-2 text-[13px] font-bold text-white transition-colors hover:bg-[#e9f7f4] hover:text-[#0f766e] disabled:opacity-50"><Icon d={CAM} />{t("camShoot")}</button>}
+            className="inline-flex items-center gap-1.5 rounded-[10px] border border-[#0b1f3a] bg-[#0b1f3a] px-3.5 py-2 text-[13px] font-bold text-white transition-colors hover:bg-[#e9f7f4] hover:text-[#0f766e] disabled:opacity-50"><Icon d={CAM} />{t("camShoot")}</button>}
         </span>
       </div>
     </FloatModal>

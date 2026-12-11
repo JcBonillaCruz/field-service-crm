@@ -34,7 +34,7 @@ export default async function PlanLock({ access, settings, companyName, isOwner,
           {isOwner && card && picker && access.state !== "suspended" ? (
             <>
               <div className="mt-7 flex flex-wrap items-center gap-3">
-                <PlanPickerButton data={picker} label={auto ? t("updateCardPlan") : t("chooseAndPay")} className="whitespace-nowrap rounded-xl bg-[#0f766e] px-5 py-3 text-[15px] font-bold text-white hover:bg-[#0c5f59]" />
+                <PlanPickerButton data={picker} label={auto ? t("updateCardPlan") : t("chooseAndPay")} className="whitespace-nowrap rounded-xl bg-[#0b1f3a] px-5 py-3 text-[15px] font-bold text-white hover:bg-[#152b4d]" />
                 {auto && <a href="/dashboard/billing/methods" className="whitespace-nowrap rounded-xl border border-slate-200 px-5 py-3 text-[15px] font-bold text-[#0b1f3a]">{t("changeCard")}</a>}
               </div>
               <div className="mt-6 rounded-xl border border-slate-200 bg-slate-50/60 p-4 sm:flex sm:items-center sm:justify-between sm:gap-6">

@@ -91,7 +91,7 @@ export default function AdminSidebar({ email, companies, envInfo, settings, admi
         <Link href="/dashboard" prefetch={false} className={`${item} text-[#334155] hover:bg-white`}><AdminIcon name="open" size={18} />{t("openApp")}</Link>
         <AdminSignOut label={t("signOut")} />
         <div className="flex items-center gap-2.5 px-3 pb-1 pt-2">
-          <span className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full bg-[#0f766e] text-[12px] font-bold text-white">{email.charAt(0).toUpperCase()}</span>
+          <span className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full bg-[#0b1f3a] text-[12px] font-bold text-white">{email.charAt(0).toUpperCase()}</span>
           <span className="min-w-0 text-[12px] leading-tight"><b className="block font-bold">{t("x.platformAdmin")}</b><span className="block truncate text-[#5b6675]" title={email}>{email}</span></span>
         </div>
       </div>

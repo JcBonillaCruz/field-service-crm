@@ -185,7 +185,7 @@ export default function VisitRespond(p: {
                 <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} maxLength={500} placeholder={t.notePh}
                   className="w-full resize-none rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-[16px] text-slate-800 focus:border-[#0f766e] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#14a39a]/15" />
               </label>
-              <button type="button" disabled={!!busy || !slot} onClick={() => send("reschedule")} className={`${btn} mt-3 bg-[#0f766e] text-white hover:bg-[#0c5f59]`}>{busy === "reschedule" ? "…" : t.sendDate}</button>
+              <button type="button" disabled={!!busy || !slot} onClick={() => send("reschedule")} className={`${btn} mt-3 bg-[#0b1f3a] text-white hover:bg-[#152b4d]`}>{busy === "reschedule" ? "…" : t.sendDate}</button>
               <button type="button" onClick={() => { setNoteOnly(true); setError(""); }} className="mt-2 w-full py-2 text-[14px] font-semibold text-[#0f766e] hover:underline">{t.noFit}</button>
               <button type="button" disabled={!!busy} onClick={() => setChanging(false)} className="w-full py-1.5 text-[14px] font-semibold text-slate-500 hover:text-[#0b1f3a]">{t.back}</button>
             </div>
@@ -194,14 +194,14 @@ export default function VisitRespond(p: {
             <div className="mt-5">
               <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={3} maxLength={500} placeholder={t.ph} aria-label={t.ask}
                 className="w-full resize-none rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-[16px] text-slate-800 focus:border-[#0f766e] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#14a39a]/15" />
-              <button type="button" disabled={!!busy} onClick={() => send("reschedule")} className={`${btn} mt-3 bg-[#0f766e] text-white hover:bg-[#0c5f59]`}>{busy === "reschedule" ? "…" : t.send}</button>
+              <button type="button" disabled={!!busy} onClick={() => send("reschedule")} className={`${btn} mt-3 bg-[#0b1f3a] text-white hover:bg-[#152b4d]`}>{busy === "reschedule" ? "…" : t.send}</button>
               {days.length > 0 && <button type="button" onClick={() => setNoteOnly(false)} className="mt-2 w-full py-2 text-[14px] font-semibold text-[#0f766e] hover:underline">{t.seeCal}</button>}
               <button type="button" disabled={!!busy} onClick={() => setChanging(false)} className="mt-1 w-full py-2 text-[14.5px] font-semibold text-slate-500 hover:text-[#0b1f3a]">{t.back}</button>
             </div>
           )}
           {state === "open" && !changing && !reply && (
             <div className="mt-5 space-y-2.5">
-              <button type="button" disabled={!!busy} onClick={() => send("confirm")} className={`${btn} bg-[#0f766e] text-white hover:bg-[#0c5f59]`}>{busy === "confirm" ? "…" : t.confirm}</button>
+              <button type="button" disabled={!!busy} onClick={() => send("confirm")} className={`${btn} bg-[#0b1f3a] text-white hover:bg-[#152b4d]`}>{busy === "confirm" ? "…" : t.confirm}</button>
               <button type="button" disabled={!!busy} onClick={() => setChanging(true)} className={`${btn} border border-[#b6dcd5] bg-white text-[#0f766e] hover:bg-[#e9f7f4]`}>{t.change}</button>
             </div>
           )}

@@ -164,7 +164,7 @@ export default function ReportSendPanel({ report, jobId, customer, company, numb
             <input value={subject} onChange={(e) => setSubject(e.target.value)} aria-label={t("subject")} className={`${input} mt-2 font-medium`} />
             <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={6} aria-label={t("message")} className={`${input} mt-2 resize-y leading-relaxed`} />
             <p className="mt-1 text-[11.5px] text-slate-400">{t("linkTag")}</p>
-            <button type="button" onClick={sendEmail} disabled={Boolean(busy)} className="mt-3 inline-flex h-10 w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#0f766e] px-4 text-[14px] font-semibold text-white transition-colors hover:bg-[#0d6560] disabled:opacity-60">
+            <button type="button" onClick={sendEmail} disabled={Boolean(busy)} className="mt-3 inline-flex h-10 w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#0b1f3a] px-4 text-[14px] font-semibold text-white transition-colors hover:bg-[#152b4d] disabled:opacity-60">
               {busy === "email" ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" /> : <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M4 6h16v12H4zM4 7l8 6 8-6" /></svg>}
               {t("sendEmail")}</button>
           </section>

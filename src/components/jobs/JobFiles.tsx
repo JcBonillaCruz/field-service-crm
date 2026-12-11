@@ -339,7 +339,7 @@ export default function JobFiles({ jobId, variant = "office", readOnly = false, 
         <div className="mt-2 flex gap-2">
           <input value={draft[key] ?? ""} onChange={(e) => setDraft((x) => ({ ...x, [key]: e.target.value }))} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addComment(type, id); } }}
             maxLength={1000} placeholder={tf("addComment")} aria-label={tf("addComment")} className="min-w-0 flex-1 rounded-lg border border-slate-200 px-3 py-2 text-[14px] text-[#0b1f3a] outline-none focus:border-[#14a39a]" />
-          <button type="button" onClick={() => addComment(type, id)} disabled={!(draft[key] ?? "").trim()} className="shrink-0 rounded-lg bg-[#0f766e] px-3 text-[13px] font-semibold text-white transition-colors hover:bg-[#0c5f59] disabled:bg-slate-200 disabled:text-slate-400">{tc("send")}</button>
+          <button type="button" onClick={() => addComment(type, id)} disabled={!(draft[key] ?? "").trim()} className="shrink-0 rounded-lg bg-[#0b1f3a] px-3 text-[13px] font-semibold text-white transition-colors hover:bg-[#152b4d] disabled:bg-slate-200 disabled:text-slate-400">{tc("send")}</button>
         </div>
       </div>
     );
@@ -440,7 +440,7 @@ export default function JobFiles({ jobId, variant = "office", readOnly = false, 
             <div className="w-full sm:w-64"><Pick label={tf("phase")} value={rep.phase} options={phaseOpts} onChange={(v) => setRep({ ...rep, phase: v })} /></div>
             <div className="flex gap-2">
               <button type="button" onClick={() => setRep(null)} className="rounded-lg px-3.5 py-2 text-[13.5px] font-semibold text-slate-500 hover:bg-slate-100">{tc("cancel")}</button>
-              <button type="button" onClick={saveReport} disabled={saving} className="rounded-lg bg-[#0f766e] px-4 py-2 text-[13.5px] font-semibold text-white transition-colors hover:bg-[#0c5f59] disabled:opacity-60">{saving ? tc("saving") : tf("saveReport")}</button>
+              <button type="button" onClick={saveReport} disabled={saving} className="rounded-lg bg-[#0b1f3a] px-4 py-2 text-[13.5px] font-semibold text-white transition-colors hover:bg-[#152b4d] disabled:opacity-60">{saving ? tc("saving") : tf("saveReport")}</button>
             </div>
           </div>
         </div>
@@ -542,7 +542,7 @@ export default function JobFiles({ jobId, variant = "office", readOnly = false, 
             {view.file_type === "pdf" ? (
               <a href={urls[view.path]} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="flex flex-col items-center gap-3 rounded-2xl bg-white px-8 py-10 text-[#0b1f3a] transition-transform duration-150 hover:-translate-y-0.5">
                 <I d={DOC} className="h-14 w-14 text-[#e8713a]" /><span className="max-w-[16rem] break-all text-center text-[14px] font-semibold">{view.file_name ?? "PDF"}</span>
-                <span className="rounded-lg bg-[#0f766e] px-4 py-2 text-[13.5px] font-semibold text-white">{tf("openPdf")}</span></a>
+                <span className="rounded-lg bg-[#0b1f3a] px-4 py-2 text-[13.5px] font-semibold text-white">{tf("openPdf")}</span></a>
             ) : urls[view.path] ? <img src={urls[showOrig ? view.path : shown(view)]} alt={view.caption ?? tf("short.other")} onClick={(e) => e.stopPropagation()} className="max-h-full max-w-full rounded-xl object-contain" /> : null}
           </div>
           <div onClick={(e) => e.stopPropagation()} className="max-h-[48vh] shrink-0 overflow-y-auto rounded-t-2xl bg-white p-4 pb-[max(1rem,env(safe-area-inset-bottom))] lg:max-h-none lg:w-[22rem] lg:rounded-none">
@@ -570,7 +570,7 @@ export default function JobFiles({ jobId, variant = "office", readOnly = false, 
                   <p className="text-[12px] text-slate-500">{view.marked_path ? tf("markedBy", { who: view.marked_by_name ?? tf("member"), when: view.marked_at ? when(view.marked_at) : "" }) : tf("markHint")}</p>
                   {view.marked_path && <button type="button" onClick={() => unmark(view)} className="mt-0.5 text-[12px] font-semibold text-slate-400 transition-colors hover:text-[#be123c]">{tf("removeMarks")}</button>}
                 </div>
-                <button type="button" onClick={() => openMark(view)} className="shrink-0 whitespace-nowrap rounded-lg bg-[#0f766e] px-3 py-1.5 text-[13px] font-semibold text-white transition-all duration-150 hover:bg-[#0c5f59] active:scale-95">
+                <button type="button" onClick={() => openMark(view)} className="shrink-0 whitespace-nowrap rounded-lg bg-[#0b1f3a] px-3 py-1.5 text-[13px] font-semibold text-white transition-all duration-150 hover:bg-[#152b4d] active:scale-95">
                   {view.marked_path ? tf("changeMarksShort") : tf("mark")}</button>
               </div>
             )}
@@ -596,7 +596,7 @@ export default function JobFiles({ jobId, variant = "office", readOnly = false, 
                   className="w-full resize-none rounded-lg border border-slate-200 px-3 py-2 text-[14px] text-[#0b1f3a] outline-none focus:border-[#14a39a]" />
                 <div className="mt-2 flex justify-end gap-2">
                   <button type="button" onClick={() => setNote(null)} className="rounded-lg px-3 py-1.5 text-[13px] font-semibold text-slate-500 hover:bg-slate-100">{tc("cancel")}</button>
-                  <button type="button" onClick={saveNote} className="rounded-lg bg-[#0f766e] px-3 py-1.5 text-[13px] font-semibold text-white transition-colors hover:bg-[#0c5f59]">{tf("saveNote")}</button>
+                  <button type="button" onClick={saveNote} className="rounded-lg bg-[#0b1f3a] px-3 py-1.5 text-[13px] font-semibold text-white transition-colors hover:bg-[#152b4d]">{tf("saveNote")}</button>
                 </div>
               </div>
             )}

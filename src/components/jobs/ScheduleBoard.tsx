@@ -578,7 +578,7 @@ export default function ScheduleBoard({ companyId, settings, types, team, canSee
         <div className="flex shrink-0 items-center gap-3">
         <ViewSwitch value={view} onChange={setView} />
         <button type="button" onClick={openNew}
-          className="group/n inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl bg-[#0f766e] px-4 text-[15px] font-semibold text-white shadow-sm shadow-[#0f766e]/25 transition-all duration-150 hover:-translate-y-px hover:bg-[#0c5f59] hover:shadow-md">
+          className="group/n inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl bg-[#0b1f3a] px-4 text-[15px] font-semibold text-white shadow-sm shadow-[#0b1f3a]/25 transition-all duration-150 hover:-translate-y-px hover:bg-[#152b4d] hover:shadow-md">
           <svg viewBox="0 0 20 20" className="h-4 w-4 transition-transform duration-200 group-hover/n:rotate-90" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M10 4.5v11M4.5 10h11" /></svg>
           {T("newJob")}
         </button>
@@ -621,7 +621,7 @@ export default function ScheduleBoard({ companyId, settings, types, team, canSee
             {trayCount > 0 && <span className={`rounded-full px-1.5 text-[11px] text-white ${holdCount ? "bg-[#e11d48]" : "bg-[#0f766e]"}`}>{trayCount}</span>}
           </button>
           <button type="button" onClick={openNew} aria-label={T("newJob")}
-            className="group/n hidden h-11 min-w-[2.75rem] sm:inline-flex lg:hidden items-center justify-center gap-1.5 rounded-xl bg-[#0f766e] px-2.5 text-[14px] sm:h-9 sm:min-w-0 sm:rounded-lg font-semibold text-white shadow-sm shadow-[#0f766e]/30 transition-colors hover:bg-[#0c5f59] sm:px-3.5">
+            className="group/n hidden h-11 min-w-[2.75rem] sm:inline-flex lg:hidden items-center justify-center gap-1.5 rounded-xl bg-[#0b1f3a] px-2.5 text-[14px] sm:h-9 sm:min-w-0 sm:rounded-lg font-semibold text-white shadow-sm shadow-[#0b1f3a]/30 transition-colors hover:bg-[#152b4d] sm:px-3.5">
             <svg viewBox="0 0 20 20" className="h-6 w-6 transition-transform duration-200 group-hover/n:rotate-90 sm:h-4 sm:w-4" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M10 4.5v11M4.5 10h11" /></svg>
             <span className="hidden sm:inline">{T("newJob")}</span>
           </button>
@@ -702,7 +702,7 @@ export default function ScheduleBoard({ companyId, settings, types, team, canSee
             <div className="mt-5 flex flex-wrap justify-end gap-2">
               <button type="button" onClick={() => setAsk(null)} className="rounded-lg px-4 py-2 text-[14px] font-semibold text-slate-600 hover:bg-slate-100">{T("dontNotify")}</button>
               <button type="button" autoFocus onClick={() => { const v = ask.v; setAsk(null); notifyCustomerNow(v); }}
-                className="rounded-lg bg-[#0f766e] px-4 py-2 text-[14px] font-semibold text-white hover:bg-[#0c5f59]">{T("notifyCustomer")}</button>
+                className="rounded-lg bg-[#0b1f3a] px-4 py-2 text-[14px] font-semibold text-white hover:bg-[#152b4d]">{T("notifyCustomer")}</button>
             </div>
           </div>
         </div>
