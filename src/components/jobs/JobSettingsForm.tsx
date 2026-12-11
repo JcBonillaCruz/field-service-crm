@@ -36,7 +36,7 @@ function Switch({ on, onChange, label, text }: { on: boolean; onChange: (v: bool
   );
 }
 
-function Swatch({ value, onChange }: { value: string; onChange: (c: string) => void }) {
+function Swatch({ value, onChange, small }: { value: string; onChange: (c: string) => void; small?: boolean }) {
   // El color propio se guarda cuando dejas de moverlo (no en cada movimiento)
   const T = useTranslations("jobSettings");
   const t = useRef<ReturnType<typeof setTimeout>>();
@@ -45,7 +45,7 @@ function Swatch({ value, onChange }: { value: string; onChange: (c: string) => v
   const custom = (c: string) => { setLive(c); clearTimeout(t.current); t.current = setTimeout(() => onChange(c), 450); };
   return (
     <Popover className="relative">
-      <PopoverButton aria-label={T("changeColor")} className="h-7 w-7 rounded-full ring-2 ring-white transition-transform hover:scale-110 focus:outline-none" style={{ background: live, boxShadow: `0 0 0 1px ${live}55` }} />
+      <PopoverButton aria-label={T("changeColor")} className={`${small ? "h-3.5 w-3.5 ring-1" : "h-7 w-7 ring-2"} shrink-0 rounded-full ring-white transition-transform hover:scale-110 focus:outline-none`} style={{ background: live, boxShadow: `0 0 0 1px ${live}55` }} />
       <PopoverPanel anchor="bottom start" transition className="z-[100] mt-1 w-64 rounded-xl border border-slate-200 bg-white p-3 shadow-[0_12px_40px_rgba(15,40,60,0.18)] transition data-[closed]:scale-95 data-[closed]:opacity-0">
         {({ close }) => (
           <>
@@ -195,8 +195,8 @@ export default function JobSettingsForm({ companyId, settings, types: t0, tags: 
               <svg viewBox="0 0 20 20" className="h-5 w-5 transition-transform duration-300 group-hover/x:rotate-90" fill="currentColor"><path d="M5.3 5.3a1 1 0 0 1 1.4 0L10 8.6l3.3-3.3a1 1 0 1 1 1.4 1.4L11.4 10l3.3 3.3a1 1 0 0 1-1.4 1.4L10 11.4l-3.3 3.3a1 1 0 0 1-1.4-1.4L8.6 10 5.3 6.7a1 1 0 0 1 0-1.4z" /></svg>
             </button>
           </div>
-          <div ref={scrollBox} className="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-7 sm:py-6">
-          <div className="grid max-w-[920px] gap-5">
+          <div ref={scrollBox} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-4 py-5 sm:px-7 sm:py-6">
+          <div className="grid min-w-0 max-w-[920px] grid-cols-1 gap-5 [&>*]:min-w-0">
             {sec === "booking" && <BookingSettings companyId={companyId} module={mod} settings={s} patch={patch} canEdit />}
             {sec === "prices" && (<>
         {/* Paso 7.1c: precios de limpieza (solo sale en empresas de limpieza) */}
@@ -371,13 +371,13 @@ export default function JobSettingsForm({ companyId, settings, types: t0, tags: 
             {sec === "tags" && (<>
         <section className={`${card} p-5`}>
           <h2 className="text-[16px] font-semibold text-[#0b1f3a]">{T("tags")}</h2>
-          <div className="mt-3 flex flex-wrap gap-2">
+          <div className="mt-3 flex flex-wrap gap-1.5">
             {tags.map((t) => (
-              <span key={t.id} className="group flex items-center gap-1.5 rounded-full py-1 pl-1.5 pr-1 text-[13px] font-semibold" style={{ background: `${t.color}18`, color: t.color }}>
-                <Swatch value={t.color} onChange={async (c) => { setTags((l) => l.map((x) => (x.id === t.id ? { ...x, color: c } : x))); await sb.from("job_tags").update({ color: c }).eq("id", t.id); }} />
+              <span key={t.id} className="group flex items-center gap-1.5 rounded-full py-[3px] pl-2 pr-0.5 text-[12.5px] font-semibold leading-none" style={{ background: `${t.color}18`, color: t.color }}>
+                <Swatch small value={t.color} onChange={async (c) => { setTags((l) => l.map((x) => (x.id === t.id ? { ...x, color: c } : x))); await sb.from("job_tags").update({ color: c }).eq("id", t.id); }} />
                 {t.name}
-                <button type="button" onClick={() => delTag(t)} aria-label={T("deleteX", { name: t.name })} className="flex h-5 w-5 items-center justify-center rounded-full opacity-50 transition-all hover:rotate-90 hover:bg-white hover:opacity-100">
-                  <svg viewBox="0 0 20 20" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M5 5l10 10M15 5 5 15" /></svg>
+                <button type="button" onClick={() => delTag(t)} aria-label={T("deleteX", { name: t.name })} className="flex h-[18px] w-[18px] items-center justify-center rounded-full opacity-50 transition-all hover:rotate-90 hover:bg-white hover:opacity-100">
+                  <svg viewBox="0 0 20 20" className="h-2.5 w-2.5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M5 5l10 10M15 5 5 15" /></svg>
                 </button>
               </span>
             ))}

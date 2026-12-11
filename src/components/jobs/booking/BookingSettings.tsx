@@ -399,7 +399,7 @@ export default function BookingSettings({ companyId, module, settings, patch, ca
 
   // ============ Lista ============
   return (
-    <div className="grid gap-5">
+    <div className="grid min-w-0 grid-cols-1 gap-5">
       <section className={`${card} p-5`}>
         <div className="flex items-start gap-3">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#e9f7f4]">
@@ -411,7 +411,7 @@ export default function BookingSettings({ companyId, module, settings, patch, ca
             <div className="mt-3 flex flex-wrap items-center gap-2">
               {slugEdit === null ? (
                 <>
-                  <code className="truncate rounded-lg bg-slate-50 px-3 py-1.5 text-[13px] text-slate-700">{origin.replace(/^https?:\/\//, "")}/book/<b>{slug}</b></code>
+                  <code className="min-w-0 max-w-full truncate rounded-lg bg-slate-50 px-3 py-1.5 text-[13px] text-slate-700">{origin.replace(/^https?:\/\//, "")}/book/<b>{slug}</b></code>
                   {canEdit && <button type="button" onClick={() => setSlugEdit(slug)} className={ghost}>{tc("edit")}</button>}
                 </>
               ) : (
@@ -446,13 +446,17 @@ export default function BookingSettings({ companyId, module, settings, patch, ca
         <div className="mt-4 space-y-2">
           {forms.length === 0 && !picking && <p className="rounded-xl bg-slate-50 px-4 py-6 text-center text-[14px] text-slate-500">{T("empty")}</p>}
           {forms.map((f) => (
-            <div key={f.id} className={`flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white px-3 py-3 transition-shadow hover:shadow-sm ${f.is_active ? "" : "opacity-70"}`}>
-              <FormArt kind={f.kind} />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-[14.5px] font-semibold text-[#0b1f3a]">{f.name}</span>
-                <span className="block text-[12.5px] text-slate-500">{f.is_active ? T("liveTag") : T("pausedTag")} · {T("received", { n: f.submissions })}</span>
-              </span>
-              <div className="flex items-center gap-1">
+            <div key={f.id} className={`flex flex-col gap-2 rounded-xl border border-slate-200 bg-white px-3 py-3 transition-shadow hover:shadow-sm sm:flex-row sm:items-center sm:gap-3 ${f.is_active ? "" : "opacity-70"}`}>
+              {/* Arriba: ícono + nombre del formulario (título) y debajo, en letra chica, el estado */}
+              <div className="flex min-w-0 flex-1 items-center gap-3">
+                <FormArt kind={f.kind} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[14.5px] font-semibold text-[#0b1f3a]">{f.name}</span>
+                  <span className="block truncate text-[12px] text-slate-500">{f.is_active ? T("liveTag") : T("pausedTag")} · {T("received", { n: f.submissions })}</span>
+                </span>
+              </div>
+              {/* Abajo (en móvil): Compartir, Editar, encendido y borrar */}
+              <div className="flex shrink-0 items-center justify-end gap-1 border-t border-slate-100 pt-2 sm:border-t-0 sm:pt-0">
                 <button type="button" onClick={() => setShare(f)} className={ghost}>{T("share")}</button>
                 {canEdit && <button type="button" onClick={() => { setDraft({ ...f }); setDirty(false); setOpen("share"); setSvcOpen(null); setLabelOpen(null); }} className={ghost}>{tc("edit")}</button>}
                 {canEdit && <Toggle on={f.is_active} onChange={() => toggleActive(f)} label={T("active")} />}

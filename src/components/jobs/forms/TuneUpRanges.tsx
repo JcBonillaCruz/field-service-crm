@@ -50,7 +50,7 @@ export default function TuneUpRanges({ value, onSave }: { value: unknown; onSave
         </div>
         <button type="button" onClick={reset} disabled={busy} className="rounded-lg px-2.5 py-1.5 text-[12.5px] font-semibold text-slate-500 transition-colors hover:bg-slate-100 disabled:opacity-50">{t("standard")}</button>
       </div>
-      <div className="mt-4 grid gap-x-8 lg:grid-cols-2">
+      <div className="mt-4 grid grid-cols-1 gap-x-8 lg:grid-cols-2">
         {RANGE_DEFS.map((d) => (
           <div key={d.key} className="flex items-center gap-2 border-b border-slate-100 py-2">
             <span className="min-w-0 flex-1"><span className="block text-[14px] font-medium text-[#0b1f3a]">{L(d)}</span>{d.help && <span className="block text-[12px] leading-tight text-slate-400">{H(d)}</span>}</span>
