@@ -19,6 +19,17 @@ export default function NotificationsBell() {
   const { items: visible, unread, markRead, push, pushMsg, enablePush, disablePush } = ctx;
   const markAll = () => markRead(visible.map((n) => n.key));
   const pushLabel = push === "on" ? t("turnOff") : push === "blocked" ? t("pushBlocked") : t("turnOn");
+  // Campanita: tachada gris = alertas apagadas · verde = activas
+  const pushIcon = (
+    <button type="button" onClick={push === "on" ? disablePush : push === "off" ? enablePush : undefined}
+                    aria-label={pushLabel} title={pushLabel}
+                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full transition-all hover:scale-110 ${push === "on" ? "bg-[#e9f7f4] text-[#0f766e]" : "bg-slate-100 text-slate-400"} ${push === "blocked" ? "cursor-default" : ""}`}>
+                    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0" fill={push === "on" ? "currentColor" : "none"} fillOpacity={push === "on" ? 0.18 : 0} />
+                      {push !== "on" && <path d="M3 3l18 18" />}
+                    </svg>
+                  </button>
+  );
   return (
     <Popover className="relative">
       <PopoverButton aria-label={unread ? t("ariaNew", { count: unread }) : t("title")}
@@ -35,27 +46,15 @@ export default function NotificationsBell() {
               <div className="flex items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-1.5">
                   <p className="whitespace-nowrap text-[15px] font-semibold text-[#0b1f3a]">{t("title")}{unread > 0 && <span className="ml-1.5 rounded-full bg-[#ffe4e6] px-1.5 py-0.5 text-[11.5px] font-bold tabular-nums text-[#be123c]">{unread}</span>}</p>
-                  {push !== "unsupported" && <span className="hidden sm:inline-flex"><button type="button" onClick={push === "on" ? disablePush : push === "off" ? enablePush : undefined}
-                    aria-label={pushLabel} title={pushLabel}
-                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full transition-all hover:scale-110 ${push === "on" ? "bg-[#e9f7f4] text-[#0f766e]" : "bg-slate-100 text-slate-400"} ${push === "blocked" ? "cursor-default" : ""}`}>
-                    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0" fill={push === "on" ? "currentColor" : "none"} fillOpacity={push === "on" ? 0.18 : 0} />
-                      {push !== "on" && <path d="M3 3l18 18" />}
-                    </svg>
-                  </button></span>}
+                  {push !== "unsupported" && <span className="hidden sm:inline-flex">{pushIcon}</span>}
                 </div>
                 {unread > 0 && <button type="button" onClick={markAll} className="hidden whitespace-nowrap text-[13px] font-medium text-[#0f766e] hover:underline sm:block">{t("markAll")}</button>}
               </div>
-              {/* Línea 2 (solo celular): "Marcar todo como leído" abajo, y a la derecha un interruptor chico para las alertas (sin campana) */}
+              {/* Línea 2 (solo celular): "Marcar todo como leído" abajo y, a la derecha, la campanita para activar/desactivar las alertas */}
               {(unread > 0 || push === "on" || push === "off") && (
                 <div className="mt-1.5 flex items-center justify-between gap-2 sm:hidden">
                   {unread > 0 ? <button type="button" onClick={markAll} className="whitespace-nowrap text-[12.5px] font-medium text-[#0f766e] hover:underline">{t("markAll")}</button> : <span />}
-                  {(push === "on" || push === "off") && (
-                    <button type="button" role="switch" aria-checked={push === "on"} onClick={push === "on" ? disablePush : enablePush} aria-label={pushLabel} title={pushLabel}
-                      className={`relative h-[18px] w-8 shrink-0 rounded-full transition-colors ${push === "on" ? "bg-[#0f766e]" : "bg-slate-300"}`}>
-                      <span className={`absolute top-[2px] h-[14px] w-[14px] rounded-full bg-white shadow transition-all ${push === "on" ? "left-[16px]" : "left-[2px]"}`} />
-                    </button>
-                  )}
+                  {(push === "on" || push === "off") && pushIcon}
                 </div>
               )}
             </div>
