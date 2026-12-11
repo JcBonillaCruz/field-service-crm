@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 // El archivo viaja directo del teléfono a Supabase (no pasa por Vercel), así no hay límite de tamaño nuevo.
 // =====================================================================
 const BUCKET = "job-photos";
-const EXT = new Set(["webp", "jpg", "pdf"]);
+const EXT = new Set(["webp", "jpg", "pdf", "mp4", "webm"]); // Paso M.1: video corto (máx. 30 s) de los formularios de plomería
 const cleanPath = (p: unknown, prefix: string): p is string => typeof p === "string" && p.startsWith(prefix) && !p.includes("..") && p.length < 300;
 
 export async function POST(request: NextRequest) {

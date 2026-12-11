@@ -12,6 +12,9 @@ import PaymentsReport from "@/components/reports/PaymentsReport";
 import { REPORT_PERIODS, finRange, pickPeriod } from "@/lib/finance-period";
 import { canSeeCompanyMoney, financeContext } from "@/lib/payroll-server";
 import { loadOverview, loadReceived } from "@/lib/payments-report-server";
+import { NEW_TRADES, moduleOf } from "@/lib/admin-data";
+import { loadTradeReport } from "@/lib/trade-report-server";
+import TradeReport from "@/components/reports/TradeReport";
 
 export const dynamic = "force-dynamic";
 
@@ -38,11 +41,15 @@ export default async function JobReportsPage({ searchParams }: { searchParams?: 
       companyName={current.name} preparedBy={data.team.find((m) => m.user_id === user.id)?.full_name ?? user.email ?? ""} /></>;
   }
   const ctx = await financeContext();
-  const [ov, minis] = await Promise.all([
+  // Paso M.1: en los oficios nuevos (Plomería…) arriba va el Reporte de trabajos: Cobrado · Gastos · Ganancia (dueño y gerente)
+  const mod = moduleOf(current.industry ?? null);
+  const trade = canPay && NEW_TRADES.has(mod);
+  const [ov, minis, tr] = await Promise.all([
     canMoney ? loadOverview(supabase, current.id, ctx.today, ctx.weekStartsOn).catch(() => null) : Promise.resolve(null),
     loadMinis(supabase, current.id, ctx.weekStartsOn, user.id, canPay).catch(() => null),
+    trade ? loadJobBasics(supabase, current.id).then((b) => loadTradeReport(supabase, current.id, b.team, mod)).catch(() => null) : Promise.resolve(null),
   ]);
-  return <><TimeTabs tab="overview" canPay={canPay} canMoney={canMoney} /><ReportsOverview ov={ov} minis={minis} canMoney={canMoney} canPay={canPay} /></>;
+  return <><TimeTabs tab="overview" canPay={canPay} canMoney={canMoney} />{tr && <TradeReport data={tr} />}<ReportsOverview ov={ov} minis={minis} canMoney={canMoney} canPay={canPay} /></>;
 }
 
 // Paso 10i: los mini reportes de las tarjetas del Resumen (este mes), con la misma cuenta que cada reporte

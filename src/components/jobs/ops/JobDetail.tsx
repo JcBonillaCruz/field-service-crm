@@ -1,4 +1,6 @@
 "use client";
+import { NEW_TRADES } from "@/lib/admin-data";
+import { useCompanyModule } from "@/components/module-ctx";
 
 import CrewAttendance from "@/components/jobs/crews/CrewAttendance";
 import JobLinkChip from "@/components/construction/JobLinkChip";
@@ -24,6 +26,7 @@ import JobPhases from "@/components/jobs/JobPhases";
 import JobFiles from "@/components/jobs/JobFiles";
 import JobForms from "@/components/jobs/forms/JobForms";
 import SiteEquipment from "@/components/jobs/forms/SiteEquipment";
+import JobNumberGear from "@/components/jobs/ops/JobNumberGear";
 import JobCoupon from "@/components/jobs/JobCoupon";
 import JobInvoice, { AddServiceSheet, InvoiceNudge } from "@/components/jobs/JobInvoice";
 import CustomerNotices, { RescheduleBanner, useCustomerNotices } from "@/components/jobs/CustomerNotices";
@@ -40,7 +43,7 @@ type Line = { id: string; name: string; description: string | null; quantity: nu
 type Check = { id: string; label: string; is_required: boolean; done: boolean; done_by_name: string | null; done_at: string | null };
 type Part = { movement_id: string; name: string; sku: string | null; qty: number; at: string; by: string | null };
 type Ev = { id: string; kind: string; message: string; detail: string | null; actor_name: string | null; created_at: string };
-type Form = { id: string; kind: "work" | "tune_up"; data: Record<string, unknown>; alerts: string[]; submitted_by_name: string | null; submitted_at: string | null; created_at: string };
+type Form = { id: string; kind: "work" | "tune_up" | "plumbing" | "drain_camera" | "water_heater"; data: Record<string, unknown>; alerts: string[]; submitted_by_name: string | null; submitted_at: string | null; created_at: string };
 type Photo = { id: string; path: string; kind: string; caption: string | null; uploaded_by_name: string | null; created_at: string };
 type Equip = { id: string; kind: string; brand: string | null; model: string | null; serial: string | null; location_note: string | null; warranty: string; is_active: boolean };
 export type JobDetailDoc = { id: string; kind: string; number: string; status: string; total: number; amount_paid: number };
@@ -74,6 +77,7 @@ export default function JobDetail({ companyId, data, docs, photoUrls, isOwner, s
   companyId: string; data: JobDetailData; docs: JobDetailDoc[]; photoUrls: Record<string, string>; isOwner: boolean; seeProfit?: boolean; settings: JobSettings;
   plan?: { id: string; name: string } | null; // Paso 5.11: el plan de mantenimiento que creó este trabajo
 }) {
+  const mod = useCompanyModule(); // Paso M.0: oficio de la compañía
   const T = useTranslations("jobDetail");
   const jt = useJobsTx();
   const groupTone = useGroupTones();
@@ -204,10 +208,12 @@ export default function JobDetail({ companyId, data, docs, photoUrls, isOwner, s
           </Link>
           <span className="lg:hidden">{group === "done" && !cancelled ? <StatusArt s="completed" size={34} /> : <ProgressRing pct={cancelled ? 0 : pct} size={34} stroke={4} color={cancelled ? "#94a3b8" : groupTone[group]} />}</span>
           <span className="hidden lg:block">{group === "done" && !cancelled ? <StatusArt s="completed" size={58} /> : <ProgressRing pct={cancelled ? 0 : pct} size={58} stroke={5} color={cancelled ? "#94a3b8" : groupTone[group]} />}</span>
-          <span className="min-w-0 flex-1 truncate whitespace-nowrap text-[13px] font-semibold text-slate-400 lg:hidden">{T("jobNum", { n: j.number })}</span>
+          <span className="flex min-w-0 flex-1 items-center gap-1 lg:hidden"><span className="truncate whitespace-nowrap text-[13px] font-semibold text-slate-400">{T("jobNum", { n: j.number })}</span><JobNumberGear companyId={companyId} jobId={j.id} number={j.number} prefix={settings.job_prefix} next={settings.job_next} /></span>
           <div className="order-last min-w-0 basis-full lg:order-none lg:basis-auto lg:flex-1">
             <p className="flex flex-wrap items-center gap-2 text-[13px] font-semibold text-slate-400">
               <span className="hidden lg:inline">{T("jobNum", { n: j.number })}</span>
+              {/* Paso M.1: número de trabajo editable con el engranaje */}
+              <span className="hidden lg:inline-flex"><JobNumberGear companyId={companyId} jobId={j.id} number={j.number} prefix={settings.job_prefix} next={settings.job_next} /></span>
               <JobLinkChip jobId={j.id} />
               {plan && <Link prefetch={false} href={`/dashboard/jobs/plans/${plan.id}`} title={T("planTitle", { name: plan.name })} className="transition-transform hover:-translate-y-px"><PlanTag label={T("planLabel")} /></Link>}
               {data.type && <span className="rounded-full px-2 py-0.5 text-[11.5px]" style={{ background: `${data.type.color}18`, color: data.type.color }}>{data.type.name}</span>}
@@ -415,7 +421,7 @@ export default function JobDetail({ companyId, data, docs, photoUrls, isOwner, s
           {/* Formularios del campo y equipos del Job Site (Paso 5.5) */}
           <JobForms jobId={j.id} companyId={companyId} addressId={j.address_id ?? null} formKind={data.type?.form_kind ?? null} visitId={cv?.id ?? null}
             readOnly={cancelled} jobLabel={`${j.customer_name || T("job")} · ${j.number}`} onToast={flash} />
-          <SiteEquipment companyId={companyId} jobId={j.id} addressId={j.address_id ?? null} readOnly={cancelled} onToast={flash} />
+          {!NEW_TRADES.has(mod) && <SiteEquipment companyId={companyId} jobId={j.id} addressId={j.address_id ?? null} readOnly={cancelled} onToast={flash} />}
 
           {/* Historial */}
           <section className={`${card} p-5`}>

@@ -10,6 +10,7 @@ import { HORIZON_DAYS, Plan } from "@/lib/maintenance";
 import { Kpi, card, tealBtn } from "@/components/finances/FinBits";
 import SelectMenu from "@/components/ui/SelectMenu";
 import PlanArt from "@/components/jobs/plans/PlanArt";
+import ComingSoon, { ComingVisit } from "@/components/jobs/plans/ComingSoon";
 
 import { useTranslations } from "next-intl";
 import { useJobsTx } from "@/i18n/useJobsTx";
@@ -19,7 +20,7 @@ const COLS = "lg:grid-cols-[minmax(0,2.3fr)_minmax(0,1.1fr)_minmax(0,1.3fr)_minm
 const iconBtn = "flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition-colors";
 
 // Jobs → Maintenance plans (Paso 5.11): planes que crean sus visitas solos
-export default function PlansWorkspace({ plans, needsSql }: { plans: Plan[]; needsSql: boolean }) {
+export default function PlansWorkspace({ plans, needsSql, coming = null }: { plans: Plan[]; needsSql: boolean; coming?: { visits: ComingVisit[]; reminderDays: number | null } | null }) {
   const t = usePlansT();
   const tc = useTranslations("common");
   const { usd } = useJobsTx();
@@ -95,6 +96,8 @@ export default function PlansWorkspace({ plans, needsSql }: { plans: Plan[]; nee
         </div>
       ) : (
         <div className={`transition-opacity duration-200 ${pending ? "opacity-60" : ""}`}>
+          {/* Paso M.1: las visitas que ya vienen (próximos 14 días) con el aviso al cliente */}
+          {coming && <ComingSoon visits={coming.visits} reminderDays={coming.reminderDays} />}
           <div className="mt-4 grid grid-cols-2 gap-3 xl:grid-cols-3">
             <Kpi art="done" title={t("kActive")} value={String(active.length)} hint={plans.length - active.length ? t("kPausedEnded", { n: plans.length - active.length }) : t("kBooking")} />
             <Kpi art="ontime" title={t("kBooked")} value={String(upcoming)} hint={t("kOnSchedule", { n: HORIZON_DAYS })} />

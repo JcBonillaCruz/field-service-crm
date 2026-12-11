@@ -2,7 +2,7 @@ import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
 import { requireAdminPage, showsTestCompanies } from "@/lib/admin-guard";
 import { platformSettings } from "@/lib/platform";
-import { AdminCompany, accessOfRow, ago, idleDays, live, lastSeen, moduleOf } from "@/lib/admin-data";
+import { ALL_MODULES, AdminCompany, accessOfRow, ago, idleDays, live, lastSeen, moduleOf } from "@/lib/admin-data";
 import { PAID_PLANS, lastDay, perMonth, usd0 } from "@/lib/billing";
 import { Card, PageTitle, Stat } from "@/components/admin/ui";
 import RegisterPayment from "@/components/admin/RegisterPayment";
@@ -60,7 +60,7 @@ export default async function AdminHome() {
   const arcs = parts.filter((p) => p.n > 0).map((p) => { const len = (p.n / total) * 100; const a = { ...p, len, off }; off = (off - len + 100) % 100; return a; });
 
   // Industria
-  const inds = (["hvac", "cleaning", "restoration", "construction", "general"] as const).map((k, i) => ({ k, n: rows.filter((c) => moduleOf(c.industry) === k).length, c: ["#0f766e", "#14a39a", "#3b82c4", "#e8713a", "#cbd2da"][i] }));
+  const inds = ALL_MODULES.map((k, i) => ({ k, n: rows.filter((c) => moduleOf(c.industry) === k).length, c: ["#0f766e", "#2563eb", "#f59e0b", "#14a39a", "#e8713a", "#3b82c4", "#65a30d", "#0891b2", "#cbd2da"][i] }));
 
   // Actividad en vivo: pagos, empresas nuevas y uso de la app
   type Ev = { at: string; who: string; what: string; tone: string };

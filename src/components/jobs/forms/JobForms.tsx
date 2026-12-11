@@ -4,13 +4,16 @@ import { lockScroll } from "@/lib/use-scroll-lock";
 import { useTranslations } from "next-intl";
 import { useEquipText, useFormTitle, useFormTx } from "@/i18n/useFormTx";
 import { useFmt, useJobError } from "@/i18n/useFmt";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { cloneElement, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import SelectMenu from "@/components/ui/SelectMenu";
 import {
-  Field, FormData, FormKind, JobFormRow, Ranges, cleanForm, displayValue, localizeSections, mergeRanges, rangeText, reviewForm, visibleSections,
+  Field, FormData, FormKind, JobFormRow, Ranges, cleanForm, displayValue, heaterMade, isTradeForm, localizeSections, mergeRanges, num, rangeText, readFindings, reviewForm, visibleSections,
 } from "@/lib/job-forms";
-import { TuneUpArt, WorkFormArt } from "@/components/jobs/forms/FormArt";
+import { FormKindArt } from "@/components/jobs/forms/FormArt";
+import { AlertBeacon, AlertNav, DrainField, DrainLine, MadeField, MediaField, MediaView } from "@/components/jobs/forms/TradeFields";
+import { heaterMadeFromSerial } from "@/lib/heater-serial";
+import { scanNameplate } from "@/lib/nameplate-scan-client";
 
 // =====================================================================
 // Formularios del trabajo (Paso 5.5) — la misma pieza para el teléfono/iPad del técnico y la ficha de oficina.
@@ -20,7 +23,7 @@ import { TuneUpArt, WorkFormArt } from "@/components/jobs/forms/FormArt";
 // =====================================================================
 type Equip = { id: string; kind: string; brand: string | null; model: string | null; serial: string | null; is_active: boolean };
 export type Editing = { id: string | null; kind: FormKind; data: FormData; equipmentId: string; submitted: boolean; dirty: boolean };
-export type FormsState = { tuneUpSubmitted: boolean; workSubmitted: boolean };
+export type FormsState = { tuneUpSubmitted: boolean; workSubmitted: boolean; submitted?: string[] }; // Paso M.1: qué formularios ya se enviaron
 
 const X = "M5 5l10 10M15 5 5 15";
 
@@ -71,26 +74,31 @@ export default function JobForms({ jobId, companyId, addressId, formKind, visitI
     return () => { clearTimeout(t); sb.removeChannel(ch); };
   }, [jobId, load]);
   useEffect(() => {
-    if (forms) stateCb.current?.({ tuneUpSubmitted: forms.some((f) => f.kind === "tune_up" && f.submitted_at), workSubmitted: forms.some((f) => f.kind === "work" && f.submitted_at) });
+    if (forms) stateCb.current?.({ tuneUpSubmitted: forms.some((f) => f.kind === "tune_up" && f.submitted_at), workSubmitted: forms.some((f) => f.kind === "work" && f.submitted_at), submitted: forms.filter((f) => f.submitted_at).map((f) => f.kind) });
   }, [forms]);
 
   if (off || !forms) return null;
 
   const tuneUps = forms.filter((f) => f.kind === "tune_up"), works = forms.filter((f) => f.kind === "work");
   const wantsTuneUp = formKind === "tune_up";
+  // Paso M.1: un tipo de trabajo de plomería abre SU formulario (en lugar del Work form). HVAC queda igual.
+  const trade = isTradeForm(formKind) ? (formKind as FormKind) : null;
+  const trades = forms.filter((f) => isTradeForm(f.kind));
   // Filas: los formularios que existen + los que faltan por empezar (si todavía se puede escribir)
   const rows: { key: string; kind: FormKind; form: JobFormRow | null }[] = [
     ...tuneUps.map((f) => ({ key: f.id, kind: "tune_up" as FormKind, form: f })),
     ...(wantsTuneUp && !tuneUps.length && !readOnly ? [{ key: "new-tune", kind: "tune_up" as FormKind, form: null }] : []),
+    ...trades.map((f) => ({ key: f.id, kind: f.kind, form: f })),
+    ...(trade && !trades.some((f) => f.kind === trade) && !readOnly ? [{ key: "new-trade", kind: trade, form: null }] : []),
     ...works.map((f) => ({ key: f.id, kind: "work" as FormKind, form: f })),
-    ...(!works.length && !readOnly ? [{ key: "new-work", kind: "work" as FormKind, form: null }] : []),
+    ...(!works.length && !readOnly && !trade ? [{ key: "new-work", kind: "work" as FormKind, form: null }] : []),
   ];
   if (!rows.length) return null;
 
   const start = (kind: FormKind, f: JobFormRow | null) => {
     if (kind === "tune_up") loadEquip();
     const only = equip.filter((e) => e.is_active);
-    setEd({ id: f?.id ?? null, kind, data: { ...(f?.data ?? (kind === "tune_up" ? { mode: "cooling" } : {})) }, equipmentId: f?.equipment_id ?? (kind === "tune_up" && !f && only.length === 1 ? only[0].id : ""), submitted: Boolean(f?.submitted_at), dirty: false });
+    setEd({ id: f?.id ?? null, kind, data: { ...(f?.data ?? (kind === "tune_up" ? { mode: "cooling" } : kind === "drain_camera" ? { in_report: true } : {})) }, equipmentId: f?.equipment_id ?? (kind === "tune_up" && !f && only.length === 1 ? only[0].id : ""), submitted: Boolean(f?.submitted_at), dirty: false });
   };
   const eqName = (id: string | null) => { const e = equip.find((x) => x.id === id); return e ? eq.equipmentName(e) : ""; };
 
@@ -108,13 +116,13 @@ export default function JobForms({ jobId, companyId, addressId, formKind, visitI
       <div className="mt-2 space-y-2">
         {rows.map(({ key, kind, form }) => {
           const n = form?.alerts.length ?? 0, shown = open[key] ?? !tech;
-          const status = !form ? (kind === "tune_up" ? t("notStartedTune") : t("notStartedWork"))
+          const status = !form ? (kind === "tune_up" ? t("notStartedTune") : isTradeForm(kind) ? t("notStartedTrade") : t("notStartedWork"))
             : form.submitted_at ? t("submittedBy", { name: form.submitted_by_name ?? t("member"), when: when(form.submitted_at) }) : t("draftSaved", { when: when(form.updated_at ?? form.created_at) });
           return (
             <div key={key} className="rounded-xl border border-slate-100">
               <div className="flex items-center gap-1 pr-2">
                 <button type="button" onClick={() => start(kind, form)} className="group flex min-w-0 flex-1 items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors duration-150 hover:bg-slate-50">
-                  {kind === "tune_up" ? <TuneUpArt size={38} className="shrink-0" /> : <WorkFormArt size={38} className="shrink-0" />}
+                  <FormKindArt kind={kind} size={38} className="shrink-0" />
                   <span className="min-w-0 flex-1">
                     <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                       <span className="text-[14.5px] font-semibold text-[#0b1f3a]">{formTitle(kind)}</span>
@@ -134,14 +142,14 @@ export default function JobForms({ jobId, companyId, addressId, formKind, visitI
                   </button>
                 )}
               </div>
-              {form && shown && <Readings form={form} ranges={ranges} />}
+              {form && shown && <Readings form={form} ranges={ranges} jobId={jobId} />}
             </div>
           );
         })}
       </div>
 
       {ed && (
-        <FormEditor ed={ed} setEd={setEd} jobId={jobId} visitId={visitId} ranges={ranges} equip={equip} readOnly={readOnly} jobLabel={jobLabel}
+        <FormEditor ed={ed} setEd={setEd} jobId={jobId} companyId={companyId} visitId={visitId} ranges={ranges} equip={equip} readOnly={readOnly} jobLabel={jobLabel}
           onSaved={(m) => { onToast?.(m); load(); }} />
       )}
     </section>
@@ -149,19 +157,24 @@ export default function JobForms({ jobId, companyId, addressId, formKind, visitI
 }
 
 // ---------- Lecturas a la vista (ficha de oficina, o al abrir la flecha en el teléfono) ----------
-export function Readings({ form, ranges }: { form: JobFormRow; ranges: Ranges }) {
+export function Readings({ form, ranges, jobId }: { form: JobFormRow; ranges: Ranges; jobId?: string }) {
   const t = useTranslations("forms");
   const tc = useTranslations("common");
   const tx = useFormTx();
   const rv = useMemo(() => reviewForm(form.kind, form.data, ranges, tx), [form, ranges, tx]);
-  const sections = localizeSections(form.kind, visibleSections(form.kind, form.data), tx).map((s) => ({ ...s, fields: s.fields.filter((f) => displayValue(f, form.data[f.key]) !== "") })).filter((s) => s.fields.length);
+  const tf = useTranslations("tradeForms");
+  const special = (f: Field) => f.type === "media" || f.type === "drain" || f.type === "made";
+  const sections = localizeSections(form.kind, visibleSections(form.kind, form.data), tx)
+    .map((s) => ({ ...s, fields: s.fields.filter((f) => (special(f) ? (f.type === "made" ? Boolean(heaterMade(form.data)) : Boolean(form.data[f.key])) : displayValue(f, form.data[f.key]) !== "")) }))
+    .filter((s) => s.fields.length);
   const alerts = form.alerts.length ? form.alerts : rv.alerts;
   if (!sections.length) return <p className="border-t border-slate-100 px-3.5 py-3 text-[13px] text-slate-400">{t("nothingYet")}</p>;
   return (
     <div className="border-t border-slate-100 px-3.5 pb-3 pt-2.5">
       {alerts.length > 0 && <div className="mb-2 flex flex-wrap gap-1.5">{alerts.map((a) => <span key={a} className="rounded-full bg-[#fff1f2] px-2 py-0.5 text-[12px] font-semibold text-[#be123c]">{a}</span>)}</div>}
       {sections.map((s) => {
-        const long = s.fields.filter((f) => f.type === "textarea"), short = s.fields.filter((f) => f.type !== "textarea");
+        const long = s.fields.filter((f) => f.type === "textarea"), short = s.fields.filter((f) => f.type !== "textarea" && !special(f));
+        const made = s.fields.some((f) => f.type === "made") ? heaterMade(form.data) : null;
         return (
           <div key={s.id} className="mt-2 first:mt-0">
             {s.title && <p className="mb-1 flex items-center gap-2 text-[11.5px] font-semibold uppercase tracking-wide text-slate-400"><span className="h-1.5 w-1.5 rounded-full bg-[#e8713a]" />{s.title}</p>}
@@ -180,6 +193,15 @@ export function Readings({ form, ranges }: { form: JobFormRow; ranges: Ranges })
                 )}
               </dl>
             )}
+            {/* Paso M.1: año del calentador, línea de la cámara, fotos y video */}
+            {made && (
+              <div className="flex items-baseline justify-between gap-3 border-b border-slate-50 py-1 text-[13px]">
+                <span className="text-slate-500">{tf("madeYear")}</span>
+                <span className={`font-semibold ${rv.bad.heater_year ? "text-[#be123c]" : "text-[#0b1f3a]"}`}>{made.month ? `${made.month}/` : ""}{made.year}{rv.bad.heater_year ? ` · ${rv.bad.heater_year}` : ""}</span>
+              </div>
+            )}
+            {s.fields.some((f) => f.type === "drain") && <div className="mt-1"><DrainLine length={num(form.data.line_length)} findings={readFindings(form.data.findings)} /></div>}
+            {jobId && s.fields.some((f) => f.type === "media") && <MediaView value={form.data.media} jobId={jobId} />}
             {long.map((f) => (
               <div key={f.key} className="mt-1.5"><p className="text-[12px] text-slate-500">{f.label}</p><p className="whitespace-pre-wrap break-words text-[13.5px] text-[#0b1f3a]">{String(form.data[f.key])}</p></div>
             ))}
@@ -191,8 +213,8 @@ export function Readings({ form, ranges }: { form: JobFormRow; ranges: Ranges })
 }
 
 // ---------- Llenar el formulario ----------
-export function FormEditor({ ed, setEd, jobId, visitId, ranges, equip, readOnly, jobLabel, onSaved }: {
-  ed: Editing; setEd: (e: Editing | null) => void; jobId: string; visitId: string | null; ranges: Ranges; equip: Equip[]; readOnly: boolean; jobLabel: string; onSaved: (msg: string) => void;
+export function FormEditor({ ed, setEd, jobId, companyId = "", visitId, ranges, equip, readOnly, jobLabel, onSaved }: {
+  ed: Editing; setEd: (e: Editing | null) => void; jobId: string; companyId?: string; visitId: string | null; ranges: Ranges; equip: Equip[]; readOnly: boolean; jobLabel: string; onSaved: (msg: string) => void;
 }) {
   const t = useTranslations("forms");
   const tc = useTranslations("common");
@@ -205,7 +227,50 @@ export function FormEditor({ ed, setEd, jobId, visitId, ranges, equip, readOnly,
   const [showMissing, setShowMissing] = useState(false);
   const rv = useMemo(() => reviewForm(ed.kind, ed.data, ranges, tx), [ed.kind, ed.data, ranges, tx]);
   const sections = localizeSections(ed.kind, visibleSections(ed.kind, ed.data), tx);
-  const set = (key: string, v: string | boolean) => { setErr(""); setEd({ ...ed, data: { ...ed.data, [key]: v }, dirty: true }); };
+  const set = (key: string, v: string | boolean) => {
+    setErr("");
+    const data: FormData = { ...ed.data, [key]: v };
+    // Paso M.1: el año del calentador sale solo de la marca + serie (si el formato es conocido)
+    if (key === "heater_brand" || key === "heater_serial") {
+      const made = heaterMadeFromSerial(String(data.heater_brand ?? ""), String(data.heater_serial ?? ""));
+      if (made) { data.heater_year = String(made.year); data.heater_month = made.month ? String(made.month) : ""; }
+    }
+    setEd({ ...ed, data, dirty: true });
+  };
+  const setMany = (p: FormData) => { setErr(""); setEd({ ...ed, data: { ...ed.data, ...p }, dirty: true }); };
+  // ---------- Paso M.1 · Alertas con círculo rojo: la lista en orden de los campos, y llevar a cada uno ----------
+  const trade = isTradeForm(ed.kind);
+  const alertItems = trade ? sections.flatMap((s) => s.fields.filter((f) => rv.bad[f.key]).map((f) => ({ key: f.key, label: f.label }))) : [];
+  const [alertAt, setAlertAt] = useState(0);
+  const beaconUsed = useRef(false); // 1er toque: la alerta 1; los siguientes: la que sigue
+  const body = useRef<HTMLDivElement>(null);
+  const goAlert = (i: number) => {
+    if (!alertItems.length) return;
+    const n = ((i % alertItems.length) + alertItems.length) % alertItems.length;
+    setAlertAt(n);
+    const el = body.current?.querySelector<HTMLElement>(`[data-fkey="${alertItems[n].key}"]`);
+    if (!el) return;
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    el.classList.remove("bp-field-hl"); void el.offsetWidth; el.classList.add("bp-field-hl");
+  };
+  // Escanear la etiqueta del calentador: marca, modelo y serie (y el año sale de la serie)
+  const scanRef = useRef<HTMLInputElement>(null);
+  const [scanning, setScanning] = useState(false);
+  const tf = useTranslations("tradeForms");
+  async function scanHeater(file: File | undefined) {
+    if (!file) return;
+    setScanning(true); setErr("");
+    const r = await scanNameplate(file);
+    setScanning(false);
+    if (!r.ok) { setErr(tf("scanFailed")); return; }
+    const brands = (sections.flatMap((x) => x.fields).find((f) => f.key === "heater_brand")?.options ?? []).map((o) => o.value);
+    const brand = brands.find((b) => b.toLowerCase() === String(r.scan.brand ?? "").toLowerCase()) ?? (typeof ed.data.heater_brand === "string" ? ed.data.heater_brand : "");
+    const next: FormData = { heater_brand: brand, heater_model: r.scan.model ?? ed.data.heater_model ?? "", heater_serial: r.scan.serial ?? ed.data.heater_serial ?? "" };
+    const made = heaterMadeFromSerial(String(next.heater_brand ?? ""), String(next.heater_serial ?? ""));
+    if (made) { next.heater_year = String(made.year); next.heater_month = made.month ? String(made.month) : ""; }
+    else if (r.scan.mfgYear) { next.heater_year = String(r.scan.mfgYear); next.heater_month = ""; }
+    setMany(next);
+  }
   const empty = Object.keys(cleanForm(ed.kind, ed.data)).filter((k) => k !== "mode").length === 0;
 
   // Sin desplazar la página de atrás mientras el formulario está abierto
@@ -237,6 +302,19 @@ export function FormEditor({ ed, setEd, jobId, visitId, ranges, equip, readOnly,
 
   const field = (f: Field) => {
     const v = ed.data[f.key], bad = rv.bad[f.key], miss = isMissing(f);
+    // Paso M.1: piezas de plomería
+    if (f.type === "made") {
+      const made = heaterMade(ed.data);
+      const auto = heaterMadeFromSerial(String(ed.data.heater_brand ?? ""), String(ed.data.heater_serial ?? ""));
+      return (
+        <div key={f.key} className="col-span-full">
+          <MadeField made={made} fromSerial={Boolean(auto && made && auto.year === made.year)} year={String(ed.data.heater_year ?? "")} month={String(ed.data.heater_month ?? "")}
+            onChange={(y, m) => setMany({ heater_year: y, heater_month: m })} maxAge={ranges.heater_age?.max} bad={bad} readOnly={readOnly} />
+        </div>
+      );
+    }
+    if (f.type === "drain") return <div key={f.key} className="col-span-full"><DrainField value={v} length={num(ed.data.line_length)} onChange={(x) => set(f.key, x)} readOnly={readOnly} /></div>;
+    if (f.type === "media") return <div key={f.key} className="col-span-full"><MediaField value={v} onChange={(x) => set(f.key, x)} jobId={jobId} companyId={companyId} readOnly={readOnly} camera={ed.kind === "drain_camera"} /></div>;
     if (f.type === "number") {
       const r = f.range ? rangeText(ranges[f.range], f.unit, tx.words) : "";
       return (
@@ -293,16 +371,17 @@ export function FormEditor({ ed, setEd, jobId, visitId, ranges, equip, readOnly,
           <button type="button" onClick={close} disabled={Boolean(busy)} aria-label={tc("close")} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-slate-500 transition-all duration-200 hover:rotate-90 hover:bg-red-50 hover:text-red-600">
             <svg viewBox="0 0 20 20" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d={X} /></svg>
           </button>
-          {ed.kind === "tune_up" ? <TuneUpArt size={34} className="shrink-0" /> : <WorkFormArt size={34} className="shrink-0" />}
+          <FormKindArt kind={ed.kind} size={34} className="shrink-0" />
           <div className="min-w-0 flex-1">
             <p className="truncate text-[16px] font-semibold leading-tight text-[#0b1f3a]">{formTitle(ed.kind)}</p>
             {jobLabel && <p className="truncate text-[12.5px] text-slate-500">{jobLabel}</p>}
           </div>
-          {rv.alerts.length > 0 && <span className="shrink-0 rounded-full bg-[#fff1f2] px-2.5 py-1 text-[12px] font-semibold text-[#be123c]">{t("toReview", { count: rv.alerts.length })}</span>}
+          {trade ? <AlertBeacon count={alertItems.length} onClick={() => { goAlert(beaconUsed.current ? alertAt + 1 : alertAt); beaconUsed.current = true; }} label={tf("seeAlerts", { count: alertItems.length })} />
+            : rv.alerts.length > 0 && <span className="shrink-0 rounded-full bg-[#fff1f2] px-2.5 py-1 text-[12px] font-semibold text-[#be123c]">{t("toReview", { count: rv.alerts.length })}</span>}
         </div>
 
         {/* Campos */}
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-6 pt-3">
+        <div ref={body} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-6 pt-3">
           {ed.kind === "tune_up" && active.length > 0 && (
             <div className="mb-4 sm:max-w-sm">
               <span className="mb-1 block text-[12px] font-medium text-slate-500">{t("equipment")}</span>
@@ -315,9 +394,18 @@ export function FormEditor({ ed, setEd, jobId, visitId, ranges, equip, readOnly,
           )}
           {sections.map((s) => (
             <section key={s.id} className="mb-5 last:mb-0">
-              {s.title && <h3 className="mb-2 flex items-center gap-2 text-[12.5px] font-semibold uppercase tracking-wide text-slate-500"><span className="h-1.5 w-1.5 rounded-full bg-[#e8713a]" />{s.title}</h3>}
+              {s.title && (
+                <h3 className="mb-2 flex items-center gap-2 text-[12.5px] font-semibold uppercase tracking-wide text-slate-500"><span className="h-1.5 w-1.5 rounded-full bg-[#e8713a]" />{s.title}
+                  {/* Paso M.1: leer la etiqueta del calentador con la cámara */}
+                  {s.id === "heater" && !readOnly && (
+                    <button type="button" onClick={() => scanRef.current?.click()} disabled={scanning} className="ml-auto rounded-lg px-2 py-1 text-[12px] font-semibold normal-case tracking-normal text-[#0f766e] hover:bg-[#e9f7f4] disabled:opacity-60">
+                      {scanning ? tf("reading") : tf("scanLabel")}
+                    </button>
+                  )}
+                </h3>
+              )}
               <div className="grid grid-cols-2 items-start gap-x-3 gap-y-3 sm:grid-cols-3">
-                {s.fields.map(field)}
+                {s.fields.map((f) => { const el = field(f); return cloneElement(el, { "data-fkey": f.key } as Record<string, string>); })}
                 {s.id === "air" && rv.delta && (
                   <p className={`col-span-full flex items-center justify-between rounded-lg px-3 py-2 text-[13.5px] font-semibold ${rv.delta.bad ? "bg-[#fff1f2] text-[#be123c]" : "bg-[#e9f7f4] text-[#0f766e]"}`}>
                     <span>{rv.delta.label}{rv.delta.bad ? ` · ${rv.delta.bad}` : ` · ${t("inRange")}`}</span><span className="text-[16px]">{rv.delta.value} °F</span>
@@ -326,7 +414,8 @@ export function FormEditor({ ed, setEd, jobId, visitId, ranges, equip, readOnly,
               </div>
             </section>
           ))}
-          {rv.alerts.length > 0 && (
+          <input ref={scanRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { scanHeater(e.target.files?.[0]); e.target.value = ""; }} />
+          {rv.alerts.length > 0 && !trade && (
             <div className="mt-5 rounded-xl border border-[#fecdd3] bg-[#fff1f2] px-3.5 py-3">
               <p className="text-[13px] font-semibold text-[#9f1239]">{t("officeWillSee")}</p>
               <ul className="mt-1 space-y-0.5 text-[13px] text-[#be123c]">{rv.alerts.map((a) => <li key={a}>• {a}</li>)}</ul>
@@ -337,6 +426,7 @@ export function FormEditor({ ed, setEd, jobId, visitId, ranges, equip, readOnly,
         {/* Acciones (pequeñas, del ancho de su texto) */}
         <div className="border-t border-slate-200 bg-white px-3 pb-[max(0.625rem,env(safe-area-inset-bottom))] pt-2.5">
           {err && <p role="alert" className="mb-2 rounded-lg bg-[#fff1f2] px-3 py-2 text-[13px] font-medium text-[#be123c]">{err}</p>}
+          {trade && <AlertNav items={alertItems} at={alertAt} onGo={goAlert} />}
           <div className="flex items-center gap-2">
             <span className="min-w-0 flex-1 truncate text-[12px] text-slate-400">{readOnly ? t("jobClosed") : ed.submitted ? t("alreadySubmitted") : rv.missing.length ? t("requiredLeft", { count: rv.missing.length }) : t("ready")}</span>
             {readOnly ? (

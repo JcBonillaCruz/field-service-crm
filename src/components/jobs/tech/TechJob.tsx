@@ -1,4 +1,7 @@
 "use client";
+import { NEW_TRADES } from "@/lib/admin-data";
+import { useCompanyModule } from "@/components/module-ctx";
+import { isTradeForm } from "@/lib/job-forms";
 
 import CrewAttendance from "@/components/jobs/crews/CrewAttendance";
 import { ArrivalCard, FinalCard, RoomChecklist, useCleanReview } from "@/components/jobs/cleaning/CleanChecks";
@@ -48,6 +51,7 @@ async function gps(): Promise<GeolocationPosition | null> {
 
 // Técnico: el trabajo completo con los botones On my way · Start · Pause · Can't finish · Finish
 export default function TechJob({ jobId, companyId, userId }: { jobId: string; companyId: string; userId: string }) {
+  const mod = useCompanyModule(); // Paso M.0: oficio de la compañía
   const t = useTranslations("techJob");
   const ts = useTranslations("status");
   const tc = useTranslations("common");
@@ -90,6 +94,8 @@ export default function TechJob({ jobId, companyId, userId }: { jobId: string; c
 
   // Tune-Up sin enviar: se avisa al terminar (no bloquea)
   const tuneUpPending = d?.type?.form_kind === "tune_up" && formsState !== null && !formsState.tuneUpSubmitted;
+  // Paso M.1: el formulario de plomería (o cámara / calentador) sin enviar también se avisa al terminar
+  const tradeFormPending = isTradeForm(d?.type?.form_kind) && formsState !== null && !(formsState.submitted ?? []).includes(d?.type?.form_kind ?? "");
 
   // Un solo trabajo activo a la vez: si ya va en camino o está trabajando en OTRO trabajo, primero lo termina o lo pausa.
   // (Los trabajos en pausa o esperando una pieza no bloquean: para eso se pausan.)
@@ -113,7 +119,7 @@ export default function TechJob({ jobId, companyId, userId }: { jobId: string; c
   async function act(action: "on_my_way" | "start" | "resume" | "pause" | "hold" | "finish", etaMin?: number) {
     if (!visit) return;
     if ((action === "on_my_way" || action === "start" || action === "resume") && (await busyElsewhere())) { setEtaOpen(false); return; }
-    if (action === "finish" && !(await askConfirm({ title: t("finishQ"), message: missing ? t("finishMissing", { count: missing }) : tuneUpPending ? t("finishTuneUp") : t("finishOffice"), confirmLabel: t("finishJob"), tone: "green" }))) return;
+    if (action === "finish" && !(await askConfirm({ title: t("finishQ"), message: missing ? t("finishMissing", { count: missing }) : tuneUpPending ? t("finishTuneUp") : tradeFormPending ? t("finishTradeForm") : t("finishOffice"), confirmLabel: t("finishJob"), tone: "green" }))) return;
     setBusy(action); setError("");
     const pos = action === "pause" ? null : await gps();
     const { error: e } = await createClient().rpc("tech_action", {
@@ -296,7 +302,8 @@ export default function TechJob({ jobId, companyId, userId }: { jobId: string; c
       {/* Formularios del técnico y equipos del Job Site (Paso 5.5) */}
       <JobForms jobId={jobId} companyId={j.company_id} addressId={j.address_id ?? null} formKind={d.type?.form_kind ?? null} visitId={visit?.id ?? null}
         variant="tech" readOnly={st === "cancelled"} jobLabel={jobLabel} onToast={(m) => flash(m)} onState={setFormsState} />
-      <SiteEquipment companyId={j.company_id} jobId={jobId} addressId={j.address_id ?? null} variant="tech" readOnly={st === "cancelled"} onToast={(m) => flash(m)} />
+      {/* Paso M.0: los equipos de HVAC (tonelaje, SEER, refrigerante) no salen en los oficios nuevos */}
+      {!NEW_TRADES.has(mod) && <SiteEquipment companyId={j.company_id} jobId={jobId} addressId={j.address_id ?? null} variant="tech" readOnly={st === "cancelled"} onToast={(m) => flash(m)} />}
 
       {/* Fotos (comprimidas en el teléfono), reportes y PDF, por fase (Paso 5.4) */}
       <JobFiles jobId={jobId} variant="tech" readOnly={st === "cancelled"} />

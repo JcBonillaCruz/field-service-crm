@@ -1,6 +1,6 @@
 import { createClient } from "@/lib/supabase/client";
 import { addressLine, SiteAddress } from "@/lib/jobs";
-import { FormData, FormKind, FormTx, displayValue, formTitle, localizeSections, visibleSections } from "@/lib/job-forms";
+import { DRAIN_PROBLEMS, FormData, FormKind, FormTx, displayValue, formTitle, localizeSections, readFindings, visibleSections } from "@/lib/job-forms";
 import { DocLang, docLangOf, reportTx } from "@/lib/doc-lang";
 import { signJobFiles } from "@/lib/job-storage";
 import { pdfFileName } from "@/lib/report-pdf";
@@ -227,9 +227,13 @@ export async function buildServiceReportDoc(src: ReportSource, opts: SROptions, 
   if (show.forms) {
     for (const f of d.forms ?? []) {
       const fd = (f.data ?? {}) as FormData;
+      // Paso M.1: la cámara de drenaje sale en el reporte solo si el técnico lo dejó marcado
+      if (f.kind === "drain_camera" && !fd.in_report) continue;
       const rows: { cells: string[]; section?: boolean }[] = [];
       for (const s of localizeSections(f.kind, visibleSections(f.kind, fd), ftx.tx)) {
-        const filled = s.fields.filter((y) => !y.when || y.when(fd)).map((y) => [y.label, displayValue(y, fd[y.key], R.yes)] as const).filter(([, v]) => v);
+        const filled = s.fields.filter((y) => (!y.when || y.when(fd)) && y.key !== "in_report").map((y) => [y.label, displayValue(y, fd[y.key], R.yes)] as const).filter(([, v]) => v);
+        // Problemas de la línea: "38 ft · Raíces"
+        if (s.fields.some((y) => y.type === "drain")) for (const x of readFindings(fd.findings)) filled.push([`${x.ft} ft`, `${DRAIN_PROBLEMS.find((o) => o.value === x.problem)?.label ?? x.problem}${x.note ? ` · ${x.note}` : ""}`]);
         if (!filled.length) continue;
         rows.push({ cells: [s.title], section: true });
         filled.forEach(([l, v]) => rows.push({ cells: [l, v] }));

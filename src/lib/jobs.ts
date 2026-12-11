@@ -56,7 +56,7 @@ export type JobSettings = {
   report_defaults?: { template?: string; brand?: string | null; show?: Record<string, boolean>; message?: string } | null; report_with_invoice?: boolean;
   lead_realert_hours?: number; // Paso 9: re-aviso de leads sin atender (0 = no)
 };
-export type JobType = { id: string; name: string; color: string; default_duration_min: number; form_kind: "work" | "tune_up"; position: number; is_active: boolean };
+export type JobType = { id: string; name: string; color: string; default_duration_min: number; form_kind: "work" | "tune_up" | "plumbing" | "drain_camera" | "water_heater"; position: number; is_active: boolean }; // Paso M.1: formularios de plomería
 export type JobTag = { id: string; name: string; color: string };
 export type TeamMember = {
   user_id: string; full_name: string; initials: string; avatar_url: string | null; role: Role; color: string; has_van: boolean;

@@ -506,7 +506,8 @@
     "noMatch": "No parts match.",
     "vanEmpty": "No parts in stock. The office restocks your van or the warehouse.",
     "noSku": "No SKU",
-    "inPlace": "{qty} in {place}"
+    "inPlace": "{qty} in {place}",
+    "finishTradeForm": "The job form isn't submitted yet. You can still finish and send it after."
   },
   "myJobs": {
     "title": "My jobs",
@@ -1006,7 +1007,10 @@
     "heading": "Forms",
     "title": {
       "tune_up": "Tune-Up",
-      "work": "Work form"
+      "work": "Work form",
+      "plumbing": "Plumbing form",
+      "drain_camera": "Drain camera",
+      "water_heater": "Water heater"
     },
     "anotherSystem": "Another system",
     "notStartedTune": "Not started · readings for this visit",
@@ -1045,7 +1049,10 @@
     "above": "Above the {tag} ({value})",
     "capOff": "{off} from rated · max {tol}",
     "deltaT": "Delta T",
-    "tempRise": "Temperature rise"
+    "tempRise": "Temperature rise",
+    "notStartedTrade": "Not started · open it to fill it in",
+    "oldHeater": "Older than {max} years ({age})",
+    "finding": "{ft} ft · {problem}"
   },
   "equipment": {
     "title": "Equipment at this address",
@@ -7910,7 +7917,8 @@
       "construction": "Construction",
       "restoration": "Restoration",
       "landscaping": "Landscaping",
-      "marketing": "Marketing & SEO"
+      "marketing": "Marketing & SEO",
+      "pool": "Pool"
     },
     "typeQ": "What kind of business is it?",
     "branchQ": "What do you do?",
@@ -7993,11 +8001,15 @@
       "Veterinary": "Veterinary",
       "Waterdamagerestoration": "Water damage restoration",
       "Webdesign": "Web design",
-      "Windowcleaning": "Window cleaning"
+      "Windowcleaning": "Window cleaning",
+      "Poolcleaningmaintenance": "Pool cleaning & maintenance",
+      "Poolrepair": "Pool repair",
+      "Poolconstruction": "Pool construction"
     },
     "ph": "Search or choose a type of business",
     "all": "Show all types",
-    "none": "No match. Choose <b>Other</b> and continue."
+    "none": "No match. Choose <b>Other</b> and continue.",
+    "poolBuildNote": "Pool construction uses the Construction module (stages and payments by stage)."
   },
   "company": {
     "eTypePdf": "Use a PNG or JPG logo so it also shows in the PDF.",
@@ -9830,7 +9842,11 @@
       "cleaning": "Cleaning",
       "restoration": "Restoration",
       "construction": "Construction",
-      "general": "General"
+      "general": "General",
+      "plumbing": "Plumbing",
+      "electrical": "Electrical",
+      "pool": "Pool",
+      "landscaping": "Landscaping"
     },
     "modHint": {
       "hvac": "Jobs, maintenance plans, equipment, van stock",
@@ -14460,5 +14476,154 @@
     "useVersion": "Use this version",
     "modeDirectShort": "Direct",
     "vectorNote": "vector (zoom without pixels)"
+  },
+  "tradeForms": {
+    "locale": "en-US",
+    "alertOf": "{n} of {total}",
+    "nextAlert": "Next alert",
+    "seeAlerts": "{count, plural, one {# alert · see it} other {# alerts · see them}}",
+    "madeFromSerial": "Made (from the serial)",
+    "madeYear": "Year made",
+    "unknownYear": "Unknown — type the year",
+    "years": "{n, plural, one {# year} other {# years}}",
+    "change": "Change",
+    "done": "Done",
+    "oldAfter": "Shows in red after {n} years",
+    "yearPh": "Year",
+    "month": "Month",
+    "house": "House",
+    "street": "Street",
+    "distance": "Feet",
+    "problem": {
+      "roots": "Roots",
+      "belly": "Belly (water sits)",
+      "crack": "Crack",
+      "offset": "Offset joint",
+      "grease": "Grease",
+      "collapse": "Collapsed pipe",
+      "debris": "Debris / blockage",
+      "other": "Other"
+    },
+    "pickProblem": "Pick…",
+    "findingNote": "Note (optional)",
+    "addProblem": "+ Add problem",
+    "remove": "Remove",
+    "lightPhotos": "Photos are saved light (about 100 KB each).",
+    "before": "Before",
+    "after": "After",
+    "cameraShots": "Camera screenshots",
+    "photo": "Photo",
+    "uploadFailed": "Could not upload {why}",
+    "video": "Short video · max {s} s",
+    "record": "Record {s} s",
+    "fromGallery": "From gallery",
+    "uploading": "Uploading…",
+    "linkPh": "Or paste a link (YouTube, Google Drive…)",
+    "badLink": "That link doesn't look right. It must start with https://",
+    "openLink": "Open video link",
+    "videoHint": "Recorded in light quality (~4 MB). Long camera videos go on YouTube or Drive and only the link goes here.",
+    "videoTooLong": "That video is longer than {s} seconds or too heavy. Upload it to YouTube or Google Drive and paste the link.",
+    "noCamera": "The camera is not available on this device.",
+    "cancel": "Cancel",
+    "stop": "Stop",
+    "start": "Record",
+    "scanLabel": "Scan label",
+    "reading": "Reading…",
+    "scanFailed": "Could not read the label. Type the brand, model and serial.",
+    "formsOf": {
+      "plumbing": "Plumbing forms",
+      "electrical": "Electrical forms",
+      "pool": "Pool forms",
+      "landscaping": "Landscaping forms"
+    },
+    "formsReady": "They come ready. In Job types pick which form each type opens.",
+    "form": {
+      "plumbing": {
+        "name": "Plumbing form",
+        "what": "Pressure · pipe · water heater · valve · leaks · photos"
+      },
+      "drain_camera": {
+        "name": "Drain camera",
+        "what": "Video · photos · problem and distance in feet"
+      },
+      "water_heater": {
+        "name": "Water heater",
+        "what": "Brand · model · serial · year · install"
+      }
+    },
+    "typesText": "Each type opens the form you pick for the technician.",
+    "redTitle": "What shows in red",
+    "redIntro": "A reading outside these numbers shows in red for the technician and the office gets the alert.",
+    "range": {
+      "water_psi": "Water pressure",
+      "heater_age": "Old water heater"
+    },
+    "unit": {
+      "water_psi": "PSI",
+      "heater_age": "years"
+    },
+    "low": "Low",
+    "high": "High",
+    "moreThan": "more than",
+    "lowHigh": "{label}: the low number must be less than the high one.",
+    "saveRed": "Save",
+    "redToday": "The office sees these alerts in the bell and on the job.",
+    "problemLabel": "Problem"
+  },
+  "comingSoon": {
+    "locale": "en-US",
+    "title": "Coming up",
+    "sub": "next 14 days · {n, plural, one {# visit} other {# visits}}",
+    "today": "Today",
+    "tomorrow": "Tomorrow",
+    "inDays": "In {n} days",
+    "confirmed": "Customer confirmed",
+    "told": "Customer notified",
+    "noAuto": "No automatic reminder",
+    "willTell": "Reminder on {day}"
+  },
+  "tradeReport": {
+    "locale": "en-US",
+    "title": "Jobs report",
+    "sub": "{month} · compared with {prev}",
+    "collected": "Collected",
+    "expenses": "Expenses",
+    "profit": "Profit",
+    "vsPrev": "{pct} vs. {prev}",
+    "jobsDone": "{n, plural, one {# job finished} other {# jobs finished}}",
+    "expensesHint": "Materials, labor and job costs",
+    "margin": "{n}% margin",
+    "last6": "Last 6 months",
+    "fromWhere": "Where it came from",
+    "none": "No finished jobs yet this month.",
+    "service": "How the service is going",
+    "onTime": "On time",
+    "firstVisit": "1st visit",
+    "jobsAvg": "{n, plural, one {# job} other {# jobs}} · {avg} average",
+    "callbacks": "{n, plural, one {# callback} other {# callbacks}}",
+    "byType": "By job type",
+    "jobs": "jobs",
+    "others": "Others",
+    "toSell": "Sales to make",
+    "noSales": "Nothing to quote yet. The plumbing forms fill this in.",
+    "byPerson": "By technician",
+    "personLine": "{n} jobs · {pct}% on time",
+    "opp": {
+      "old_heater": "Water heaters past their age",
+      "galvanized": "Repipe (galvanized)",
+      "pressure": "Pressure regulator",
+      "roots": "Roots in the line"
+    }
+  },
+  "jobNumber": {
+    "open": "Job numbering",
+    "title": "Job numbering",
+    "prefix": "Prefix",
+    "next": "Next number",
+    "preview": "The next job will be <b>{n}</b>. Numbers never repeat.",
+    "onlyThis": "Change only this job",
+    "bad": "Use letters, numbers or a dash, and a number from 1 up.",
+    "taken": "Another job already has that number.",
+    "noAccess": "Only the owner, a manager or the office can change numbers."
   }
 }

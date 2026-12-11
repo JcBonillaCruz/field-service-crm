@@ -1,17 +1,30 @@
+import { HEATER_BRANDS, Made, heaterAge, heaterMadeFromSerial } from "@/lib/heater-serial";
 // =====================================================================
 // Formularios del técnico (Paso 5.5): Work form y Tune-Up de HVAC.
 //  · Los campos viven aquí (una sola definición para el teléfono, el iPad y la ficha de oficina).
 //  · Las lecturas fuera de rango se calculan aquí mismo: salen en rojo y se guardan en "alerts".
 //  · Los rangos son valores de partida; cada compañía los ajusta en Job settings (job_settings.tuneup_ranges).
 // =====================================================================
-export type FormKind = "work" | "tune_up";
+export type FormKind = "work" | "tune_up" | "plumbing" | "drain_camera" | "water_heater";
+// Paso M.0 · Formularios de cada oficio. HVAC (y "general") usan Work + Tune-Up; Plomería los suyos.
+// Electricidad, Pool y Jardinería por ahora el formulario de trabajo (los suyos llegan en M.2–M.4).
+export const MODULE_FORMS: Record<string, FormKind[]> = {
+  hvac: ["work", "tune_up"], general: ["work", "tune_up"],
+  plumbing: ["plumbing", "drain_camera", "water_heater", "work"],
+};
+// Construcción, Restauración y otros: igual que antes (Work + Tune-Up). Oficios nuevos sin formulario propio todavía: Work.
+export const formsOfModule = (mod: string): FormKind[] => MODULE_FORMS[mod] ?? (["electrical", "pool", "landscaping", "cleaning"].includes(mod) ? ["work"] : ["work", "tune_up"]);
+// Formularios nuevos (de oficio): alertas con círculo rojo que parpadea, fotos y video dentro del formulario
+export const TRADE_FORMS: FormKind[] = ["plumbing", "drain_camera", "water_heater"];
+export const isTradeForm = (k: string | null | undefined) => TRADE_FORMS.includes(k as FormKind);
 export type FormData = Record<string, string | boolean | null | undefined>;
 export type Range = { min?: number | null; max?: number | null };
 export type Ranges = Record<string, Range>;
 
 export type Choice = { value: string; label: string; bad?: boolean };
 export type Field = {
-  key: string; label: string; type: "number" | "choice" | "text" | "textarea" | "check";
+  // Paso M.1: "media" = fotos antes/después + video corto o link · "drain" = problemas en la línea con sus pies · "made" = año del calentador
+  key: string; label: string; type: "number" | "choice" | "text" | "textarea" | "check" | "media" | "drain" | "made";
   unit?: string; placeholder?: string; options?: Choice[]; required?: boolean; wide?: boolean;
   range?: string;                       // llave del rango que la revisa
   when?: (d: FormData) => boolean;      // campo condicional
@@ -39,7 +52,16 @@ export const RANGE_DEFS: { key: string; label: string; unit: string; help?: stri
   { key: "flame_sensor", label: "Flame sensor", unit: "µA" },
   { key: "co_ppm", label: "Carbon monoxide", unit: "ppm" },
 ];
+// Paso M.1 · Lo que sale en rojo en Plomería (se ajusta en Configuración de Trabajos)
+export const TRADE_RANGE_DEFS: Record<string, { key: string; label: string; unit: string; help?: string }[]> = {
+  plumbing: [
+    { key: "water_psi", label: "Water pressure", unit: "PSI" },
+    { key: "heater_age", label: "Old water heater", unit: "years", help: "Only the max is used" },
+  ],
+};
 export const DEFAULT_RANGES: Ranges = {
+  water_psi: { min: 40, max: 80 },
+  heater_age: { max: 10 },
   delta_t: { min: 16, max: 22 },
   temp_rise: { min: 30, max: 70 },
   line_voltage: { min: 197, max: 253 },
@@ -59,7 +81,7 @@ const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFin
 export function mergeRanges(custom: unknown): Ranges {
   const out: Ranges = {};
   const c = (custom && typeof custom === "object" ? custom : {}) as Record<string, Range | undefined>;
-  for (const d of RANGE_DEFS) {
+  for (const d of [...RANGE_DEFS, ...Object.values(TRADE_RANGE_DEFS).flat()]) {
     const base = DEFAULT_RANGES[d.key] ?? {}, mine = c[d.key];
     out[d.key] = mine && typeof mine === "object"
       ? { min: isNum(mine.min) ? mine.min : mine.min === null ? null : base.min, max: isNum(mine.max) ? mine.max : mine.max === null ? null : base.max }
@@ -93,6 +115,9 @@ export type FormTx = {
   capOff: (off: string, tol: string) => string;
   deltaT: string;
   tempRise: string;
+  // Paso M.1
+  oldHeater?: (age: number, max: number) => string;
+  finding?: (ft: number, problem: string) => string;
 };
 // Copia de las secciones con los textos traducidos (los "when" y llaves no cambian)
 export function localizeSections<T extends Section>(kind: FormKind, list: T[], tx?: FormTx): T[] {
@@ -198,8 +223,93 @@ export const WORK: Section[] = [
   },
 ];
 
-export const sectionsOf = (kind: FormKind) => (kind === "tune_up" ? TUNE_UP : WORK);
-export const formTitle = (kind: FormKind) => (kind === "tune_up" ? "Tune-Up" : "Work form");
+// ---------- Paso M.1 · Plomería ----------
+const HEATER_FIELDS: Field[] = [
+  { key: "heater_brand", label: "Brand", type: "choice", options: HEATER_BRANDS.map((b) => ({ value: b.value, label: b.label })) },
+  { key: "heater_gallons", label: "Gallons", type: "number", unit: "gal" },
+  { key: "heater_model", label: "Model", type: "text" },
+  { key: "heater_serial", label: "Serial", type: "text" },
+  { key: "heater_year", label: "Made (from the serial)", type: "made", wide: true },
+  { key: "heater_fuel", label: "Type", type: "choice", options: [{ value: "gas", label: "Gas" }, { value: "electric", label: "Electric" }, { value: "tankless", label: "Tankless" }] },
+];
+const MEDIA: Field = { key: "media", label: "Photos", type: "media", wide: true };
+export const PLUMBING: Section[] = [
+  { id: "pressure", title: "Water pressure", fields: [{ key: "water_psi", label: "Water pressure", type: "number", unit: "PSI", range: "water_psi", required: true }] },
+  {
+    id: "pipe", title: "Pipe", fields: [
+      { key: "pipe_type", label: "Pipe type", type: "choice", required: true, options: [{ value: "copper", label: "Copper" }, { value: "pex", label: "PEX" }, { value: "pvc", label: "PVC" }, { value: "cpvc", label: "CPVC" }, { value: "galvanized", label: "Galvanized" }, { value: "cast_iron", label: "Cast iron" }] },
+    ],
+  },
+  { id: "heater", title: "Water heater", fields: HEATER_FIELDS },
+  {
+    id: "valve", title: "Main valve & leaks", fields: [
+      { key: "main_valve", label: "Main shut-off valve", type: "choice", options: [{ value: "ok", label: "Closes well" }, { value: "bad", label: "Doesn't close", bad: true }] },
+      { key: "leaks", label: "Leaks found?", type: "choice", required: true, options: [{ value: "no", label: "No" }, { value: "yes", label: "Yes", bad: true }] },
+      { key: "leak_where", label: "Where?", type: "text", placeholder: "Bathroom sink, under the kitchen…", when: (d) => d.leaks === "yes", wide: true },
+    ],
+  },
+  { id: "media", title: "Photos", fields: [MEDIA] },
+  { id: "notes", title: "", fields: [{ key: "notes", label: "Notes for the office", type: "textarea", placeholder: "What you did and what you recommend", wide: true }] },
+];
+export const WATER_HEATER: Section[] = [
+  { id: "heater", title: "Water heater", fields: [...HEATER_FIELDS, { key: "heater_location", label: "Location", type: "text", placeholder: "Garage, attic, closet…" }] },
+  {
+    id: "safety", title: "Install & safety", fields: [
+      { key: "heater_work", label: "Work done", type: "choice", required: true, options: [{ value: "install", label: "New install" }, { value: "replace", label: "Replacement" }, { value: "repair", label: "Repair" }, { value: "flush", label: "Flush / maintenance" }] },
+      { key: "tp_valve", label: "T&P relief valve", type: "choice", options: [{ value: "ok", label: "Works" }, { value: "bad", label: "Bad / missing", bad: true }] },
+      { key: "expansion_tank", label: "Expansion tank", type: "choice", options: [{ value: "ok", label: "Installed" }, { value: "missing", label: "Missing", bad: true }] },
+      { key: "venting", label: "Venting", type: "choice", options: [{ value: "ok", label: "OK" }, { value: "na", label: "Not needed (electric)" }, { value: "bad", label: "Needs work", bad: true }] },
+      { key: "drain_pan", label: "Drain pan", type: "choice", options: [{ value: "ok", label: "OK" }, { value: "none", label: "None" }, { value: "bad", label: "Rusted / leaking", bad: true }] },
+    ],
+  },
+  { id: "media", title: "Photos", fields: [MEDIA] },
+  { id: "notes", title: "", fields: [{ key: "notes", label: "Notes for the office", type: "textarea", placeholder: "What you did and what you recommend", wide: true }] },
+];
+export const DRAIN_PROBLEMS: Choice[] = [
+  { value: "roots", label: "Roots" }, { value: "belly", label: "Belly (water sits)" }, { value: "crack", label: "Crack" },
+  { value: "offset", label: "Offset joint" }, { value: "grease", label: "Grease" }, { value: "collapse", label: "Collapsed pipe" },
+  { value: "debris", label: "Debris / blockage" }, { value: "other", label: "Other" },
+];
+export const DRAIN_CAMERA: Section[] = [
+  {
+    id: "line", title: "Line", fields: [
+      { key: "line", label: "Line", type: "choice", required: true, options: [{ value: "main", label: "Main line" }, { value: "kitchen", label: "Kitchen" }, { value: "bath", label: "Bathroom" }, { value: "laundry", label: "Laundry" }, { value: "other", label: "Other" }] },
+      { key: "line_length", label: "Feet checked", type: "number", unit: "ft", required: true },
+    ],
+  },
+  { id: "findings", title: "Problems and where (feet)", fields: [{ key: "findings", label: "Problems", type: "drain", wide: true }] },
+  { id: "media", title: "Camera photos & video", fields: [MEDIA] },
+  {
+    id: "notes", title: "", fields: [
+      { key: "in_report", label: "Show in the customer report (line, photos and distances)", type: "check", wide: true },
+      { key: "notes", label: "Notes for the office", type: "textarea", placeholder: "What you found and what you recommend", wide: true },
+    ],
+  },
+];
+
+export const sectionsOf = (kind: FormKind) =>
+  kind === "tune_up" ? TUNE_UP : kind === "plumbing" ? PLUMBING : kind === "water_heater" ? WATER_HEATER : kind === "drain_camera" ? DRAIN_CAMERA : WORK;
+export const formTitle = (kind: FormKind) =>
+  ({ tune_up: "Tune-Up", plumbing: "Plumbing form", drain_camera: "Drain camera", water_heater: "Water heater", work: "Work form" } as Record<FormKind, string>)[kind] ?? "Work form";
+
+// ---------- Paso M.1 · Fotos/video y hallazgos guardados dentro del formulario (como texto JSON) ----------
+export type FormPhoto = { p: string; t: "before" | "after" | "camera"; ft?: number | null };
+export type FormMedia = { photos: FormPhoto[]; video: string | null; link: string | null };
+export type DrainFinding = { ft: number; problem: string; note?: string };
+export const readMedia = (v: unknown): FormMedia => {
+  try { const o = typeof v === "string" && v ? JSON.parse(v) : null; return { photos: Array.isArray(o?.photos) ? o.photos : [], video: o?.video ?? null, link: o?.link ?? null }; }
+  catch { return { photos: [], video: null, link: null }; }
+};
+export const readFindings = (v: unknown): DrainFinding[] => {
+  try { const o = typeof v === "string" && v ? JSON.parse(v) : []; return Array.isArray(o) ? o.filter((x) => x && Number.isFinite(Number(x.ft)) && x.problem) : []; }
+  catch { return []; }
+};
+// Año del calentador: lo escrito a mano o lo calculado de la serie
+export const heaterMade = (d: FormData): Made | null => {
+  const y = num(d.heater_year), m = num(d.heater_month);
+  if (y && y >= 1950) return { year: y, month: m && m >= 1 && m <= 12 ? m : null };
+  return heaterMadeFromSerial(typeof d.heater_brand === "string" ? d.heater_brand : null, typeof d.heater_serial === "string" ? d.heater_serial : null);
+};
 export const visibleSections = (kind: FormKind, d: FormData) =>
   sectionsOf(kind).filter((s) => !s.when || s.when(d)).map((s) => ({ ...s, fields: s.fields.filter((f) => !f.when || f.when(d)) })).filter((s) => s.fields.length);
 
@@ -237,6 +347,18 @@ export function reviewForm(kind: FormKind, raw: FormData, ranges: Ranges, tx?: F
     if (f.type === "number" && f.range) {
       const n = num(v), r = ranges[f.range];
       if (n !== null && outOf(n, r)) flag(f.key, oor(r, f.unit), `${f.label} ${fmt(n)} ${f.unit ?? ""} (${rangeText(r)})`.replace(/\s+/g, " "));
+    }
+  }
+  // Paso M.1 · Plomería: calentador viejo y problemas de la cámara de drenaje
+  if (kind === "plumbing" || kind === "water_heater") {
+    const max = ranges.heater_age?.max, age = heaterAge(heaterMade(d));
+    if (age !== null && isNum(max) && age > max) flag("heater_year", tx?.oldHeater ? tx.oldHeater(age, max) : `Older than ${max} years`, `Water heater ${age} years old (more than ${max})`);
+  }
+  if (kind === "drain_camera") {
+    for (const f of readFindings(d.findings)) {
+      const lab = DRAIN_PROBLEMS.find((o) => o.value === f.problem)?.label ?? f.problem;
+      bad.findings = tx?.finding ? tx.finding(f.ft, lab) : `${f.ft} ft · ${lab}`;
+      alerts.push(`${f.ft} ft · ${lab}${f.note ? ` (${f.note})` : ""}`);
     }
   }
   if (kind !== "tune_up") return { bad, alerts, delta: null, missing };
@@ -278,6 +400,7 @@ export function cleanForm(kind: FormKind, d: FormData): FormData {
   const out: FormData = {};
   for (const s of visibleSections(kind, d)) for (const f of s.fields) {
     const v = d[f.key];
+    if (f.type === "made" && d.heater_month) out.heater_month = d.heater_month; // el mes va con el año
     if (v === undefined || v === null || v === "" || v === false) continue;
     out[f.key] = typeof v === "string" ? v.trim() : v;
   }
@@ -287,6 +410,7 @@ export function cleanForm(kind: FormKind, d: FormData): FormData {
 // Valor listo para mostrar en la ficha de oficina
 export function displayValue(f: Field, v: unknown, yes = "Yes"): string {
   if (v === undefined || v === null || v === "") return "";
+  if (f.type === "media" || f.type === "drain") return ""; // se ven aparte (fotos, línea de la cámara)
   if (f.type === "check") return v ? yes : "";
   if (f.type === "choice") return f.options?.find((o) => o.value === v)?.label ?? String(v);
   if (f.type === "number") return `${v}${f.unit ? ` ${f.unit}` : ""}`;

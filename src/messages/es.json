@@ -506,7 +506,8 @@
     "noMatch": "Ninguna pieza coincide.",
     "vanEmpty": "No hay piezas en existencia. La oficina surte tu camioneta o la bodega.",
     "noSku": "Sin SKU",
-    "inPlace": "{qty} en {place}"
+    "inPlace": "{qty} en {place}",
+    "finishTradeForm": "El formulario del trabajo aún no se envía. Puedes terminar y enviarlo después."
   },
   "myJobs": {
     "title": "Mis trabajos",
@@ -821,7 +822,15 @@
       "refrigerant": "Refrigerante",
       "drain": "Serpentines y drenaje",
       "heat": "Seguridad de calefacción",
-      "summary": "Resumen"
+      "summary": "Resumen",
+      "pressure": "Presión de agua",
+      "pipe": "Tubería",
+      "heater": "Calentador de agua",
+      "valve": "Válvula principal y fugas",
+      "media": "Fotos",
+      "safety": "Instalación y seguridad",
+      "line": "Línea",
+      "findings": "Problemas y a cuántos pies"
     },
     "f": {
       "tune_up": {
@@ -879,6 +888,45 @@
         "followup": "Visita de seguimiento",
         "recommendations": "Recomendaciones para el cliente",
         "customer_informed": "Lo revisé con el cliente"
+      },
+      "plumbing": {
+        "heater_brand": "Marca",
+        "heater_gallons": "Galones",
+        "heater_model": "Modelo",
+        "heater_serial": "Serie",
+        "heater_year": "Fabricado (de la serie)",
+        "heater_fuel": "Tipo",
+        "water_psi": "Presión de agua",
+        "pipe_type": "Tipo de tubería",
+        "main_valve": "Válvula principal",
+        "leaks": "¿Fugas encontradas?",
+        "leak_where": "¿Dónde?",
+        "media": "Fotos",
+        "notes": "Notas para la oficina"
+      },
+      "water_heater": {
+        "heater_brand": "Marca",
+        "heater_gallons": "Galones",
+        "heater_model": "Modelo",
+        "heater_serial": "Serie",
+        "heater_year": "Fabricado (de la serie)",
+        "heater_fuel": "Tipo",
+        "heater_location": "Ubicación",
+        "heater_work": "Trabajo hecho",
+        "tp_valve": "Válvula de alivio (T&P)",
+        "expansion_tank": "Tanque de expansión",
+        "venting": "Ventilación",
+        "drain_pan": "Charola",
+        "media": "Fotos",
+        "notes": "Notas para la oficina"
+      },
+      "drain_camera": {
+        "line": "Línea",
+        "line_length": "Pies revisados",
+        "findings": "Problemas",
+        "media": "Fotos",
+        "in_report": "Mostrar en el reporte del cliente (línea, fotos y distancias)",
+        "notes": "Notas para la oficina"
       }
     },
     "o": {
@@ -985,6 +1033,75 @@
           "no": "No hace falta",
           "yes": "Hace falta"
         }
+      },
+      "plumbing": {
+        "pipe_type": {
+          "copper": "Cobre",
+          "pex": "PEX",
+          "pvc": "PVC",
+          "cpvc": "CPVC",
+          "galvanized": "Galvanizado",
+          "cast_iron": "Hierro fundido"
+        },
+        "main_valve": {
+          "ok": "Cierra bien",
+          "bad": "No cierra"
+        },
+        "leaks": {
+          "no": "No",
+          "yes": "Sí"
+        },
+        "heater_fuel": {
+          "gas": "Gas",
+          "electric": "Eléctrico",
+          "tankless": "Tankless (sin tanque)"
+        },
+        "heater_brand": {
+          "Other": "Otra"
+        }
+      },
+      "water_heater": {
+        "heater_fuel": {
+          "gas": "Gas",
+          "electric": "Eléctrico",
+          "tankless": "Tankless (sin tanque)"
+        },
+        "heater_brand": {
+          "Other": "Otra"
+        },
+        "heater_work": {
+          "install": "Instalación nueva",
+          "replace": "Reemplazo",
+          "repair": "Reparación",
+          "flush": "Lavado / mantenimiento"
+        },
+        "tp_valve": {
+          "ok": "Funciona",
+          "bad": "Mala / no tiene"
+        },
+        "expansion_tank": {
+          "ok": "Instalado",
+          "missing": "No tiene"
+        },
+        "venting": {
+          "ok": "Bien",
+          "na": "No necesita (eléctrico)",
+          "bad": "Necesita arreglo"
+        },
+        "drain_pan": {
+          "ok": "Bien",
+          "none": "No tiene",
+          "bad": "Oxidada / gotea"
+        }
+      },
+      "drain_camera": {
+        "line": {
+          "main": "Línea principal",
+          "kitchen": "Cocina",
+          "bath": "Baño",
+          "laundry": "Lavandería",
+          "other": "Otra"
+        }
       }
     },
     "ph": {
@@ -996,12 +1113,26 @@
         "cause": "Por qué pasó (si lo sabes)",
         "done": "Lo que reparaste, cambiaste o ajustaste",
         "recommendations": "Reparaciones, piezas o mantenimiento que recomiendas"
+      },
+      "plumbing": {
+        "leak_where": "Lavabo del baño, debajo de la cocina…",
+        "notes": "Lo que hiciste y lo que recomiendas"
+      },
+      "water_heater": {
+        "heater_location": "Garaje, ático, clóset…",
+        "notes": "Lo que hiciste y lo que recomiendas"
+      },
+      "drain_camera": {
+        "notes": "Lo que encontraste y lo que recomiendas"
       }
     },
     "heading": "Formularios",
     "title": {
       "tune_up": "Tune-Up",
-      "work": "Formulario de trabajo"
+      "work": "Formulario de trabajo",
+      "plumbing": "Formulario de plomería",
+      "drain_camera": "Cámara de drenaje",
+      "water_heater": "Calentador de agua"
     },
     "anotherSystem": "Otro sistema",
     "notStartedTune": "Sin empezar · lecturas de esta visita",
@@ -1040,7 +1171,10 @@
     "above": "Arriba del {tag} ({value})",
     "capOff": "{off} del nominal · máx. {tol}",
     "deltaT": "Delta T",
-    "tempRise": "Aumento de temperatura"
+    "tempRise": "Aumento de temperatura",
+    "notStartedTrade": "Sin empezar · ábrelo para llenarlo",
+    "oldHeater": "Tiene más de {max} años ({age})",
+    "finding": "{ft} ft · {problem}"
   },
   "equipment": {
     "title": "Equipos en esta dirección",
@@ -7905,7 +8039,8 @@
       "construction": "Construcción",
       "restoration": "Restauración",
       "landscaping": "Jardinería",
-      "marketing": "Marketing y SEO"
+      "marketing": "Marketing y SEO",
+      "pool": "Pool"
     },
     "typeQ": "¿Qué tipo de negocio es?",
     "branchQ": "¿A qué se dedica?",
@@ -7988,11 +8123,15 @@
       "Veterinary": "Veterinaria",
       "Waterdamagerestoration": "Restauración por daños de agua",
       "Webdesign": "Diseño web",
-      "Windowcleaning": "Limpieza de ventanas"
+      "Windowcleaning": "Limpieza de ventanas",
+      "Poolcleaningmaintenance": "Limpieza y mantenimiento de albercas",
+      "Poolrepair": "Reparación de albercas",
+      "Poolconstruction": "Construcción de albercas"
     },
     "ph": "Busca o elige un tipo de negocio",
     "all": "Ver todos los tipos",
-    "none": "Sin coincidencias. Elige <b>Otro</b> y continúa."
+    "none": "Sin coincidencias. Elige <b>Otro</b> y continúa.",
+    "poolBuildNote": "Construcción de albercas usa el módulo Construcción (etapas y pagos por etapa)."
   },
   "company": {
     "eTypePdf": "Usa un logo PNG o JPG para que también salga en el PDF.",
@@ -9825,7 +9964,11 @@
       "cleaning": "Limpieza",
       "restoration": "Restauración",
       "construction": "Construcción",
-      "general": "General"
+      "general": "General",
+      "plumbing": "Plomería",
+      "electrical": "Electricidad",
+      "pool": "Pool",
+      "landscaping": "Jardinería"
     },
     "modHint": {
       "hvac": "Trabajos, planes de mantenimiento, equipos, inventario de van",
@@ -14455,5 +14598,154 @@
     "useVersion": "Usar esta versión",
     "modeDirectShort": "Directo",
     "vectorNote": "vector (zoom sin pixelarse)"
+  },
+  "tradeForms": {
+    "locale": "es-MX",
+    "alertOf": "{n} de {total}",
+    "nextAlert": "Siguiente alerta",
+    "seeAlerts": "{count, plural, one {# alerta · verla} other {# alertas · verlas}}",
+    "madeFromSerial": "Fabricado (calculado de la serie)",
+    "madeYear": "Año de fabricación",
+    "unknownYear": "No se sabe — escribe el año",
+    "years": "{n, plural, one {# año} other {# años}}",
+    "change": "Cambiar",
+    "done": "Listo",
+    "oldAfter": "Sale en rojo después de {n} años",
+    "yearPh": "Año",
+    "month": "Mes",
+    "house": "Casa",
+    "street": "Calle",
+    "distance": "Pies",
+    "problem": {
+      "roots": "Raíces",
+      "belly": "Tubo bajado (se junta agua)",
+      "crack": "Grieta",
+      "offset": "Unión desalineada",
+      "grease": "Grasa",
+      "collapse": "Tubo colapsado",
+      "debris": "Basura / tapón",
+      "other": "Otro"
+    },
+    "pickProblem": "Escoger…",
+    "findingNote": "Nota (opcional)",
+    "addProblem": "+ Agregar problema",
+    "remove": "Quitar",
+    "lightPhotos": "Las fotos se guardan ligeras (unos 100 KB cada una).",
+    "before": "Antes",
+    "after": "Después",
+    "cameraShots": "Capturas de la cámara",
+    "photo": "Foto",
+    "uploadFailed": "No se pudo subir {why}",
+    "video": "Video corto · máx. {s} s",
+    "record": "Grabar {s} s",
+    "fromGallery": "De la galería",
+    "uploading": "Subiendo…",
+    "linkPh": "O pega un link (YouTube, Google Drive…)",
+    "badLink": "Ese link no se ve bien. Debe empezar con https://",
+    "openLink": "Abrir el link del video",
+    "videoHint": "El video se graba en calidad ligera (~4 MB). Los videos largos de la cámara se dejan en YouTube o Drive y aquí solo va el link.",
+    "videoTooLong": "Ese video dura más de {s} segundos o pesa mucho. Súbelo a YouTube o Google Drive y pega el link.",
+    "noCamera": "La cámara no está disponible en este aparato.",
+    "cancel": "Cancelar",
+    "stop": "Parar",
+    "start": "Grabar",
+    "scanLabel": "Escanear etiqueta",
+    "reading": "Leyendo…",
+    "scanFailed": "No se pudo leer la etiqueta. Escribe la marca, el modelo y la serie.",
+    "formsOf": {
+      "plumbing": "Formularios de plomería",
+      "electrical": "Formularios de electricidad",
+      "pool": "Formularios de pool",
+      "landscaping": "Formularios de jardinería"
+    },
+    "formsReady": "Vienen listos. En Tipos de trabajo escoge qué formulario abre cada tipo.",
+    "form": {
+      "plumbing": {
+        "name": "Formulario de plomería",
+        "what": "Presión · tubería · calentador · válvula · fugas · fotos"
+      },
+      "drain_camera": {
+        "name": "Cámara de drenaje",
+        "what": "Video · fotos · problema y distancia en pies"
+      },
+      "water_heater": {
+        "name": "Calentador de agua",
+        "what": "Marca · modelo · serie · año · instalación"
+      }
+    },
+    "typesText": "Cada tipo abre el formulario que escojas para el técnico.",
+    "redTitle": "Lo que sale en rojo",
+    "redIntro": "Una lectura fuera de estos números sale en rojo para el técnico y la oficina recibe el aviso.",
+    "range": {
+      "water_psi": "Presión de agua",
+      "heater_age": "Calentador viejo"
+    },
+    "unit": {
+      "water_psi": "PSI",
+      "heater_age": "años"
+    },
+    "low": "Mín.",
+    "high": "Máx.",
+    "moreThan": "más de",
+    "lowHigh": "{label}: el número mínimo debe ser menor que el máximo.",
+    "saveRed": "Guardar",
+    "redToday": "La oficina ve estas alertas en la campana y en el trabajo.",
+    "problemLabel": "Problema"
+  },
+  "comingSoon": {
+    "locale": "es-MX",
+    "title": "Ya vienen",
+    "sub": "próximos 14 días · {n, plural, one {# visita} other {# visitas}}",
+    "today": "Hoy",
+    "tomorrow": "Mañana",
+    "inDays": "En {n} días",
+    "confirmed": "Cliente confirmó",
+    "told": "Cliente avisado",
+    "noAuto": "Sin aviso automático",
+    "willTell": "Se avisa el {day}"
+  },
+  "tradeReport": {
+    "locale": "es-MX",
+    "title": "Reporte de trabajos",
+    "sub": "{month} · comparado con {prev}",
+    "collected": "Cobrado",
+    "expenses": "Gastos",
+    "profit": "Ganancia",
+    "vsPrev": "{pct} vs. {prev}",
+    "jobsDone": "{n, plural, one {# trabajo terminado} other {# trabajos terminados}}",
+    "expensesHint": "Material, horas y gastos del trabajo",
+    "margin": "{n}% de margen",
+    "last6": "Últimos 6 meses",
+    "fromWhere": "De dónde vino",
+    "none": "Todavía no hay trabajos terminados este mes.",
+    "service": "Cómo va el servicio",
+    "onTime": "A tiempo",
+    "firstVisit": "1.ª visita",
+    "jobsAvg": "{n, plural, one {# trabajo} other {# trabajos}} · {avg} promedio",
+    "callbacks": "{n, plural, one {# regreso} other {# regresos}}",
+    "byType": "Por tipo de trabajo",
+    "jobs": "trabajos",
+    "others": "Otros",
+    "toSell": "Ventas por hacer",
+    "noSales": "Nada por cotizar todavía. Los formularios de plomería llenan esto.",
+    "byPerson": "Por técnico",
+    "personLine": "{n} trab. · {pct}% a tiempo",
+    "opp": {
+      "old_heater": "Calentadores viejos",
+      "galvanized": "Repipe (galvanizado)",
+      "pressure": "Regulador de presión",
+      "roots": "Raíces en la línea"
+    }
+  },
+  "jobNumber": {
+    "open": "Numeración de trabajos",
+    "title": "Numeración de trabajos",
+    "prefix": "Prefijo",
+    "next": "Siguiente número",
+    "preview": "El próximo trabajo será <b>{n}</b>. Los números nunca se repiten.",
+    "onlyThis": "Cambiar solo este trabajo",
+    "bad": "Usa letras, números o guion, y un número de 1 en adelante.",
+    "taken": "Otro trabajo ya tiene ese número.",
+    "noAccess": "Solo el dueño, un gerente o la oficina pueden cambiar números."
   }
 }

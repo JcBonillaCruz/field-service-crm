@@ -48,3 +48,69 @@ export function EquipmentArt({ size = 40, className = "" }: P) {
     </svg>
   );
 }
+
+// ---------- Paso M.1 · Formularios de plomería ----------
+export function PlumbingArt({ size = 40, className = "" }: P) {
+  return (
+    <svg viewBox="0 0 48 48" width={size} height={size} className={className} aria-hidden="true">
+      <circle cx="24" cy="24" r="22" fill="#e6f3fb" />
+      <g className={`origin-center ${move}`}>
+        {/* tubo en codo */}
+        <path d="M11 17h14a6 6 0 0 1 6 6v14" stroke="#2f6db0" strokeWidth="6" fill="none" strokeLinejoin="round" />
+        <path d="M11 17h14a6 6 0 0 1 6 6v14" stroke="#7fb3e6" strokeWidth="2.2" fill="none" strokeLinejoin="round" />
+        <rect x="8.5" y="12.5" width="4" height="9" rx="1.2" fill="#0b1f3a" />
+        <rect x="26.5" y="34.5" width="9" height="4" rx="1.2" fill="#0b1f3a" />
+        {/* manómetro */}
+        <circle cx="35" cy="13.5" r="6.5" fill="#fff" stroke="#e8713a" strokeWidth="1.6" />
+        <path d="M35 13.5l3-2.6" stroke="#e11d48" strokeWidth="1.7" strokeLinecap="round" />
+        <circle cx="35" cy="13.5" r="1.3" fill="#0b1f3a" />
+        <path d="M31 21.5c-1.2 1.6-1.8 2.8-1.8 3.8a1.8 1.8 0 0 0 3.6 0c0-1-.6-2.2-1.8-3.8z" fill="#38bdf8" />
+      </g>
+    </svg>
+  );
+}
+
+export function DrainCameraArt({ size = 40, className = "" }: P) {
+  return (
+    <svg viewBox="0 0 48 48" width={size} height={size} className={className} aria-hidden="true">
+      <circle cx="24" cy="24" r="22" fill="#e3f6f8" />
+      <g className={`origin-center ${move}`}>
+        <rect x="6" y="21" width="36" height="10" rx="5" fill="#cfd9e3" />
+        <rect x="6" y="23" width="36" height="6" rx="3" fill="#93a8bd" />
+        {/* cámara dentro del tubo */}
+        <path d="M6 26h13" stroke="#e8713a" strokeWidth="1.8" strokeLinecap="round" />
+        <rect x="18" y="22.5" width="8" height="7" rx="2" fill="#0b1f3a" />
+        <circle cx="26.5" cy="26" r="2.2" fill="#38bdf8" />
+        <path d="M29 23.5l7-3.5v12l-7-3.5" fill="#fde68a" opacity=".85" />
+        {/* problema */}
+        <circle cx="37.5" cy="15" r="4.5" fill="#e11d48" />
+        <path d="M37.5 12.8v2.6M37.5 17.2v.1" stroke="#fff" strokeWidth="1.6" strokeLinecap="round" />
+      </g>
+    </svg>
+  );
+}
+
+export function WaterHeaterArt({ size = 40, className = "" }: P) {
+  return (
+    <svg viewBox="0 0 48 48" width={size} height={size} className={className} aria-hidden="true">
+      <circle cx="24" cy="24" r="22" fill="#fff3e3" />
+      <g className={`origin-center ${move}`}>
+        <path d="M19 9.5v4M29 9.5v4" stroke="#8a97a6" strokeWidth="2.4" strokeLinecap="round" />
+        <rect x="14" y="12.5" width="20" height="25" rx="7" fill="#fff" stroke="#c25a26" strokeWidth="1.6" />
+        <rect x="18" y="18" width="12" height="7" rx="1.6" fill="#fde7d6" />
+        <path d="M20.5 21.5h7" stroke="#e8713a" strokeWidth="1.6" strokeLinecap="round" />
+        <path d="M24 33.5c-1.6-1.3-2.4-2.6-2.4-3.8a2.4 2.4 0 0 1 4.8 0c0 1.2-.8 2.5-2.4 3.8z" fill="#f97316" />
+        <rect x="16" y="37" width="16" height="2.5" rx="1.2" fill="#c9d3dd" />
+      </g>
+    </svg>
+  );
+}
+
+// Ícono de cada formulario (uno solo para el teléfono, el iPad y la oficina)
+export function FormKindArt({ kind, size = 38, className = "" }: { kind: string; size?: number; className?: string }) {
+  if (kind === "tune_up") return <TuneUpArt size={size} className={className} />;
+  if (kind === "plumbing") return <PlumbingArt size={size} className={className} />;
+  if (kind === "drain_camera") return <DrainCameraArt size={size} className={className} />;
+  if (kind === "water_heater") return <WaterHeaterArt size={size} className={className} />;
+  return <WorkFormArt size={size} className={className} />;
+}

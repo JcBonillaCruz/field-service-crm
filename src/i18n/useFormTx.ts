@@ -22,6 +22,9 @@ export function useFormTx(): FormTx {
       capOff: (off, tol) => t("capOff", { off, tol }),
       deltaT: t("deltaT"),
       tempRise: t("tempRise"),
+      // Paso M.1: plomería
+      oldHeater: (age, max) => t("oldHeater", { age, max }),
+      finding: (ft, problem) => t("finding", { ft, problem }),
     };
   }, [t]);
 }

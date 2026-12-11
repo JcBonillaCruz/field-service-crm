@@ -14,6 +14,11 @@ const MODULES = [
   { key: "cleaning", industry: "Residential cleaning", status: "building" },
   { key: "restoration", industry: "Water damage restoration", status: "planned" },
   { key: "construction", industry: "Remodeling", status: "building" },
+  // Paso M.0: módulos nuevos (en construcción en beta)
+  { key: "plumbing", industry: "Plumbing", status: "building" },
+  { key: "electrical", industry: "Electrical", status: "planned" },
+  { key: "pool", industry: "Pool cleaning & maintenance", status: "planned" },
+  { key: "landscaping", industry: "Landscaping", status: "planned" },
   { key: "general", industry: "Other", status: "ready" },
 ] as const;
 

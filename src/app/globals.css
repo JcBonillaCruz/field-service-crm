@@ -111,3 +111,8 @@ html, body { overflow-x: clip; } /* clip (no hidden): no rompe los encabezados p
 .bp-scroll::-webkit-scrollbar-track { margin: 18px 0; }
 .bp-scroll::-webkit-scrollbar-thumb { border-width: 4px; }
 @supports not selector(::-webkit-scrollbar) { * { scrollbar-width: thin; scrollbar-color: #cbd5dc transparent; } }
+
+/* Paso M.1 · Alertas de los formularios: círculo rojo que parpadea */
+@keyframes bp-alert-ping { 0% { transform: scale(1); opacity: .55; } 80%, 100% { transform: scale(2.1); opacity: 0; } }
+@keyframes bp-field-hl { 0%, 100% { box-shadow: 0 0 0 0 rgba(225,29,72,0); } 40% { box-shadow: 0 0 0 6px rgba(225,29,72,.22); } }
+.bp-field-hl { animation: bp-field-hl 1.2s ease-in-out 2; border-radius: 12px; }

@@ -11,7 +11,7 @@ import { createPortal } from "react-dom";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { MODULE_COOKIE } from "@/i18n/module-words";
+import { MODULE_COOKIE, WORD_MODULES } from "@/i18n/module-words";
 import { useTranslations } from "next-intl";
 import AppHeader from "@/components/AppHeader";
 import type { Access } from "@/lib/billing";
@@ -545,7 +545,7 @@ export default function AppShell({
     const now = document.cookie.match(new RegExp(`(?:^|; )${MODULE_COOKIE}=([^;]*)`))?.[1] ?? "";
     if (now === mod) return;
     document.cookie = `${MODULE_COOKIE}=${mod}; path=/; max-age=31536000; samesite=lax`;
-    if (now || mod === "cleaning") router.refresh(); // la primera vez en HVAC/General no hace falta repintar
+    if (now || WORD_MODULES.has(mod)) router.refresh(); // la primera vez en HVAC/General no hace falta repintar
   }, [mod]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Presencia: cada minuto avisa que la app está abierta y si la persona la está usando (para Team: verde / naranja / rojo)

@@ -7,6 +7,9 @@ import { createClient } from "@/lib/supabase/client";
 import { inputClass } from "@/components/customers/ui";
 import PhaseTemplates from "@/components/jobs/PhaseTemplates";
 import TuneUpRanges from "@/components/jobs/forms/TuneUpRanges";
+import { TradeFormsCard, TradeRanges } from "@/components/jobs/forms/TradeForms";
+import { formsOfModule } from "@/lib/job-forms";
+import { usesTuneUp } from "@/lib/admin-data";
 import { useCompanyModule } from "@/components/AppShell";
 import CustomerNoticeSettings from "@/components/jobs/CustomerNoticeSettings";
 import SelectMenu from "@/components/ui/SelectMenu";
@@ -70,9 +73,13 @@ export default function JobSettingsForm({ companyId, settings, types: t0, tags: 
   const T = useTranslations("jobSettings");
   const mod = useCompanyModule();
   const cleaning = mod === "cleaning"; // Paso 7.2: Limpieza no usa el Tune-Up de HVAC
+  // Paso M.0: cada oficio escoge entre SUS formularios; el Tune-Up y sus rangos solo en HVAC
+  const tune = usesTuneUp(mod);
+  const formOpts = formsOfModule(mod).map((k) => ({ value: k, label: k === "work" ? T("workForm") : k === "tune_up" ? T("tuneForm") : FT(`form.${k}.name`) }));
   // Duraciones: las de la lista + la que tenga guardada el tipo (ej. 2h 30m)
   const durOpts = (v: number) => (DURS.some((d) => d.value === String(v)) ? DURS : [...DURS, { value: String(v), label: durationLabel(v) }].sort((a, b) => Number(a.value) - Number(b.value)));
   const tc = useTranslations("common");
+  const FT = useTranslations("tradeForms");
   const tr = useTranslations("roles");
   const jt = useJobsTx();
   const jobError = useJobError();
@@ -338,7 +345,7 @@ export default function JobSettingsForm({ companyId, settings, types: t0, tags: 
             {sec === "types" && (<>
         <section className={`${card} p-5`}>
           <h2 className="text-[16px] font-semibold text-[#0b1f3a]">{T("types")}</h2>
-          <p className="text-[13px] text-slate-500">{cleaning ? T("typesTextClean") : T("typesText")}</p>
+          <p className="text-[13px] text-slate-500">{cleaning ? T("typesTextClean") : tune ? T("typesText") : FT("typesText")}</p>
           <div className="mt-4 space-y-2">
             {types.map((t) => (
               // Paso 7.2: nombre con su color arriba; abajo duración y (solo HVAC/General) el formulario
@@ -350,7 +357,7 @@ export default function JobSettingsForm({ companyId, settings, types: t0, tags: 
                 </div>
                 <div className="mt-2 flex flex-wrap gap-2 pl-1">
                   <div className="w-32"><SelectMenu value={String(t.default_duration_min)} ariaLabel={T("length")} options={durOpts(t.default_duration_min)} onChange={(v) => saveType(t.id, { default_duration_min: Number(v) })} /></div>
-                  {!cleaning && <div className="w-40"><SelectMenu value={t.form_kind} ariaLabel={T("form")} options={[{ value: "work", label: T("workForm") }, { value: "tune_up", label: T("tuneForm") }]} onChange={(v) => saveType(t.id, { form_kind: v as JobType["form_kind"] })} /></div>}
+                  {!cleaning && formOpts.length > 1 && <div className="w-48"><SelectMenu value={t.form_kind} ariaLabel={T("form")} options={formOpts} onChange={(v) => saveType(t.id, { form_kind: v as JobType["form_kind"] })} /></div>}
                 </div>
               </div>
             ))}
@@ -365,7 +372,10 @@ export default function JobSettingsForm({ companyId, settings, types: t0, tags: 
         <PhaseTemplates types={types} onSaved={(m, err) => say(m, err)} />
 
         {/* Paso 5.5: rangos del Tune-Up (lo que sale en rojo) */}
-        {!cleaning && <TuneUpRanges value={s.tuneup_ranges} onSave={(r) => patch({ tuneup_ranges: r })} />}
+        {tune && <TuneUpRanges value={s.tuneup_ranges} onSave={(r) => patch({ tuneup_ranges: r })} />}
+        {/* Paso M.0 / M.1: formularios del oficio y lo que sale en rojo (Plomería) */}
+        {!tune && !cleaning && <TradeFormsCard mod={mod} />}
+        {!tune && !cleaning && <TradeRanges mod={mod} value={s.tuneup_ranges} onSave={(r) => patch({ tuneup_ranges: r })} />}
 
             </>)}
             {sec === "tags" && (<>
