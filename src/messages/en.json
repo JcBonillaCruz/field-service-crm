@@ -3386,6 +3386,8 @@
     "afterHours": "After hours"
   },
   "homeTabs": {
+    "loadError": "This section couldn't load.",
+    "retry": "Reload",
     "dashboard": "Dashboard",
     "finances": "Finances",
     "help": "Help",

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Component, useEffect, useState } from "react";
 import Link from "next/link";
 import CompanyBadge from "@/components/CompanyBadge";
 import { HeaderPattern } from "@/components/dashboard/DesktopDashboard";
@@ -17,6 +17,21 @@ import { useTranslations } from "next-intl";
 type Tab = "dashboard" | "finances" | "help";
 // Íconos a color, iguales a los de All apps (Finances usa el mismo de la app)
 const Art = ({ t, size }: { t: Tab; size: number }) => (t === "dashboard" ? <DashboardArt size={size} /> : t === "finances" ? <FinanceArt size={size} /> : <HelpArt size={size} />);
+// Si algo dentro de una pestaña falla, solo esa pestaña muestra un aviso (la app no se congela ni se cae)
+class TabBoundary extends Component<{ children: React.ReactNode; msg: string; retry: string }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch(e: unknown) { console.error("[HomeTabs]", e); }
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <div className="mx-4 my-6 rounded-2xl border border-slate-200 bg-white px-5 py-6 text-center lg:mx-8">
+        <p className="text-[14px] text-slate-600">{this.props.msg}</p>
+        <button type="button" onClick={() => window.location.reload()} className="mt-3 rounded-lg bg-[#0f766e] px-4 py-2 text-[13.5px] font-semibold text-white hover:bg-[#0c5f59]">{this.props.retry}</button>
+      </div>
+    );
+  }
+}
 function greeting(h: number) { return h < 12 ? "morning" : h < 18 ? "afternoon" : "evening"; }
 
 export default function HomeTabs({ firstName, companyId, companyName, companyIndex, canFinance, canAddCustomer, dashboard, financesDesktop, financesMobile, financesExtra = null }: {
@@ -107,6 +122,7 @@ export default function HomeTabs({ firstName, companyId, companyName, companyInd
       </div>
 
       <div {...swipe} key={tab} className="animate-[bp-fade_0.25s_ease-out]">
+        <TabBoundary msg={t("loadError")} retry={t("retry")}>
         {tab === "dashboard" && dashboard}
         {tab === "finances" && canFinance && (
           <>
@@ -116,6 +132,7 @@ export default function HomeTabs({ firstName, companyId, companyName, companyInd
           </>
         )}
         {tab === "help" && <HelpCenter />}
+        </TabBoundary>
       </div>
     </div>
   );
