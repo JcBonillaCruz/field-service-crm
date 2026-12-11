@@ -8146,6 +8146,22 @@
       "dispatch": {
         "title": "Dispatch your work team in one tap",
         "text": "Assign jobs on the calendar and follow each technician from on the way to job done."
+      },
+      "company": {
+        "title": "Run your whole company from one place",
+        "text": "Jobs, customers, invoices, inventory and money in one app, on your phone and your computer."
+      },
+      "pay": {
+        "title": "Get paid faster",
+        "text": "Your customer pays the invoice by card from their phone, and you see the payment right away."
+      },
+      "reports": {
+        "title": "Reports ready for your accountant",
+        "text": "Income, expenses and profit by month in a PDF you send to your accountant in one tap."
+      },
+      "team": {
+        "title": "Hours and pay for your team, no paperwork",
+        "text": "Clock in and out from the phone, time on each job and the weekly pay already calculated."
       }
     },
     "resetTitle": "Create a new password",

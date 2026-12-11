@@ -37,7 +37,9 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0f766e",
+  // 11 dic: en el celular las barras del teléfono (arriba la hora, abajo los botones) van en el azul marino de los botones.
+  // En la computadora queda igual que antes.
+  themeColor: [{ media: "(max-width: 1023px)", color: "#0b1f3a" }, { media: "(min-width: 1024px)", color: "#0f766e" }],
   width: "device-width",
   initialScale: 1,
 };

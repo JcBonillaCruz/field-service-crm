@@ -6,7 +6,7 @@ export function GET() {
   const icon = beta ? "/icon" : "/icon-app-navy";
   return NextResponse.json({
     id: "/dashboard", name: "BrightPro", short_name: "BrightPro", description: "CRM for field service companies",
-    start_url: "/app", scope: "/", display: "standalone", background_color: beta ? "#ffffff" : "#0b1f3a", theme_color: "#0f766e",
+    start_url: "/app", scope: "/", display: "standalone", background_color: beta ? "#ffffff" : "#0b1f3a", theme_color: "#0b1f3a", // 11 dic: barras del teléfono en azul marino (app instalada en el celular)
     orientation: "portrait-primary",
     icons: [
       { src: `${icon}-192.png`, sizes: "192x192", type: "image/png", purpose: "any" },

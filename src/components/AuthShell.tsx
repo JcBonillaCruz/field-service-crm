@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { Locale, setLocaleCookie } from "@/i18n/config";
+import { CompanyArt, PayArt, ReportsArt, TeamHoursArt } from "@/components/auth/BenefitArts";
 
 const TEAL = "#0f766e";
 const TEAL_LIGHT = "#14a39a";
@@ -30,9 +31,10 @@ function InvoiceArt() {
   );
 }
 
+// 11 dic: la camioneta con una alerta de inventario bonita (campanita que se mueve, "Quedan 3" y el nivel bajando)
 function VanArt({ left }: { left: string }) {
   return (
-    <svg viewBox="0 0 260 170" className="w-full h-full" aria-hidden="true">
+    <svg viewBox="0 0 260 170" className="w-full h-full overflow-visible" aria-hidden="true">
       <ellipse cx="130" cy="150" rx="100" ry="10" fill="#eef2f6" />
       <path d="M50 60 h110 a8 8 0 0 1 8 8 v66 h-118 a8 8 0 0 1 -8 -8 v-58 a8 8 0 0 1 8 -8z" fill="#fff" stroke="#dbe4ea" />
       <path d="M168 78 h26 l22 26 v30 h-48z" fill={TEAL} />
@@ -45,8 +47,20 @@ function VanArt({ left }: { left: string }) {
       <circle cx="82" cy="136" r="5" fill="#fff" />
       <circle cx="190" cy="136" r="13" fill={INK} />
       <circle cx="190" cy="136" r="5" fill="#fff" />
-      <rect x="160" y="30" width="62" height="28" rx="14" fill={INK} />
-      <text x="191" y="49" textAnchor="middle" fontSize="12" fontWeight="600" fill="#fff">{left}</text>
+      {/* Alerta de inventario: tarjeta blanca flotando con campanita, "Quedan 3" y barrita casi vacía */}
+      <g className="bp-auth-float">
+        <rect x="140" y="6" width="110" height="50" rx="12" fill="#fff" stroke="#fde1cf" />
+        <circle cx="163" cy="31" r="14" fill="#fff1e7" />
+        <g className="bp-auth-bell">
+          <path d="M156 35.5c1.6-1.2 2-3 2-5.2v-2.3a5 5 0 0 1 10 0v2.3c0 2.2.4 4 2 5.2z" fill="#f97316" />
+          <circle cx="163" cy="38" r="1.9" fill="#ea580c" />
+          <rect x="161.9" y="20.8" width="2.2" height="2.6" rx="1.1" fill="#ea580c" />
+        </g>
+        <circle cx="172" cy="21" r="4.2" fill="#e11d48" stroke="#fff" strokeWidth="1.4" />
+        <text x="182" y="27" fontSize="12.5" fontWeight="700" fill={INK}>{left}</text>
+        <rect x="182" y="35" width="56" height="6" rx="3" fill="#f1f5f9" />
+        <rect x="182" y="35" width="14" height="6" rx="3" fill="#e11d48" className="bp-auth-level" />
+      </g>
     </svg>
   );
 }
@@ -66,7 +80,12 @@ function DispatchArt() {
   );
 }
 
-const SLIDE_KEYS = ["quotes", "van", "dispatch"] as const;
+// 11 dic: 7 beneficios (antes 3), cada uno con su ilustración
+const SLIDE_KEYS = ["company", "quotes", "van", "dispatch", "pay", "reports", "team"] as const;
+const ART: Record<(typeof SLIDE_KEYS)[number], (left: string) => JSX.Element> = {
+  company: () => <CompanyArt />, quotes: () => <InvoiceArt />, van: (l) => <VanArt left={l} />, dispatch: () => <DispatchArt />,
+  pay: () => <PayArt />, reports: () => <ReportsArt />, team: () => <TeamHoursArt />,
+};
 
 // Paso 6.2d: inglés / español antes de entrar (se guarda en la cookie de este aparato; al entrar manda la misma)
 function LangSwitch() {
@@ -96,7 +115,7 @@ export default function AuthShell({ children, corner }: { children: React.ReactN
   const [slide, setSlide] = useState(0);
   const SLIDES = SLIDE_KEYS.map((k) => ({
     key: k,
-    art: k === "quotes" ? <InvoiceArt /> : k === "van" ? <VanArt left={t("artLeft")} /> : <DispatchArt />,
+    art: ART[k](t("artLeft")),
     title: t(`slide.${k}.title`), text: t(`slide.${k}.text`),
   }));
 
@@ -152,6 +171,13 @@ export default function AuthShell({ children, corner }: { children: React.ReactN
           from { opacity: 0; transform: translateY(6px); }
           to { opacity: 1; transform: none; }
         }
+        @keyframes bpAuthBell { 0%, 55%, 100% { transform: rotate(0); } 62% { transform: rotate(14deg); } 70% { transform: rotate(-12deg); } 78% { transform: rotate(8deg); } 86% { transform: rotate(-5deg); } }
+        @keyframes bpAuthFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+        @keyframes bpAuthLevel { from { width: 46px; } to { width: 14px; } }
+        .bp-auth-bell { transform-box: fill-box; transform-origin: 50% 0%; animation: bpAuthBell 2.4s ease-in-out infinite; }
+        .bp-auth-float { animation: bpAuthFloat 3s ease-in-out infinite; }
+        .bp-auth-level { animation: bpAuthLevel 1.6s ease-out both; }
+        @media (prefers-reduced-motion: reduce) { .bp-auth-bell, .bp-auth-float, .bp-auth-level { animation: none; } }
       `}</style>
     </main>
   );

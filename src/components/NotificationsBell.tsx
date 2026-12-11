@@ -35,7 +35,7 @@ export default function NotificationsBell() {
   return (
     <Popover className="relative">
       <PopoverButton aria-label={unread ? t("ariaNew", { count: unread }) : t("title")}
-        className={`relative flex h-[30px] w-[30px] items-center justify-center rounded-full transition-colors sm:h-8 sm:w-8 focus:outline-none ${unread ? "bg-[#0f766e] text-white shadow-[0_4px_12px_rgba(15,118,110,0.35)] hover:bg-[#0c5f59]" : navy ? "text-white/80 hover:bg-white/10 hover:text-white data-[open]:bg-white/15 data-[open]:text-white" : "text-slate-500 hover:bg-slate-100 data-[open]:bg-[#e9f7f4] data-[open]:text-[#0f766e]"}`}>
+        className={`relative flex h-[30px] w-[30px] items-center justify-center rounded-full transition-colors sm:h-8 sm:w-8 focus:outline-none ${unread ? "bg-[#0b1f3a] text-white shadow-[0_4px_12px_rgba(11,31,58,0.3)] hover:bg-[#152b4d]" : navy ? "text-white/80 hover:bg-white/10 hover:text-white data-[open]:bg-white/15 data-[open]:text-white" : "text-slate-500 hover:bg-slate-100 data-[open]:bg-[#e9f7f4] data-[open]:text-[#0f766e]"}`}>
         <svg viewBox="0 0 24 24" className={`h-[19px] w-[19px] sm:h-[21px] sm:w-[21px] ${unread ? "origin-top animate-[bp-ring_1.2s_ease-in-out_2]" : ""}`} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0" /></svg>
         {unread > 0 && <span className={`absolute -right-1.5 -top-1 flex h-4 min-w-[16px] sm:h-[18px] sm:min-w-[18px] items-center justify-center rounded-full bg-[#e11d48] px-1 text-[10.5px] font-bold tabular-nums leading-none text-white ring-2 ${navy ? "ring-[#0b1f3a]" : "ring-white"}`}>{unread > 999 ? "999+" : unread}</span>}
       </PopoverButton>
