@@ -55,7 +55,10 @@ export default async function DashboardPage({ searchParams }: { searchParams?: {
   // ya no detienen la pantalla: el inicio sale primero y estas dos tarjetas llegan solas en cuanto están listas.
   const tz = safeTz(basics.settings.timezone, ipTz);
   const today = dayKeyIn(tz)(new Date());
-  const marketing = canFinance ? (
+  // OJO (11 dic): la tarjeta de marketing sale en dos pestañas (Dashboard y Finanzas). Cada pestaña necesita su PROPIA
+  // copia: pasar la misma tarjeta en streaming a dos lugares rompía la app al tocar Finanzas/Ayuda en el celular.
+  // La consulta se hace una sola vez igual (React cache en marketingData).
+  const makeMarketing = () => canFinance ? (
     <Suspense fallback={<CardSkeleton />}>
       <MarketingSlot supabase={supabase} companyId={current.id} tz={tz} today={today} />
     </Suspense>
@@ -93,7 +96,7 @@ export default async function DashboardPage({ searchParams }: { searchParams?: {
           actor={user.fullName || user.email}
           revenue={canFinance && dash ? buildRevenue(dash.data, weekStartsOn) : null}
           monthReport={monthReport}
-          marketing={marketing}
+          marketing={makeMarketing()}
           alerts={alerts}
         />
       }
@@ -101,7 +104,7 @@ export default async function DashboardPage({ searchParams }: { searchParams?: {
         <DesktopDashboard firstName={firstName || "there"} companyId={current.id} companyName={current.name} companyIndex={companyIndex}
           demo={searchParams?.demo === "1"} real={dash?.data ?? null} stats={dash?.mobile ?? null} embedded />
       ) : null}
-      financesExtra={marketing}
+      financesExtra={makeMarketing()}
       financesMobile={canFinance ? (
         <Dashboard firstName={firstName ?? "there"} companyName={current.name} industry={current.industry ?? "Business"} role={current.role}
           counts={counts} daysLeft={daysLeft} stats={dash?.mobile ?? null} embedded />

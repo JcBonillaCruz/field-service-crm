@@ -3381,6 +3381,8 @@
     "afterHours": "Fuera de horario"
   },
   "homeTabs": {
+    "loadError": "No se pudo cargar esta sección.",
+    "retry": "Volver a cargar",
     "dashboard": "Panel",
     "finances": "Finanzas",
     "help": "Ayuda",
