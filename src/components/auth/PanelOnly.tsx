@@ -14,7 +14,7 @@ export default function PanelOnly() {
   const [done, setDone] = useState(false);
   useEffect(() => { createClient().auth.signOut({ scope: "local" }).catch(() => null).finally(() => setDone(true)); }, []);
   return (
-    <div className="flex min-h-[100dvh] items-center justify-center bg-[#f6f7f9] p-5">
+    <div data-bp-ready className="flex min-h-[100dvh] items-center justify-center bg-[#f6f7f9] p-5">
       <div className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/logo-brightpro.png" alt="BrightPro" width={160} height={44} className="mx-auto h-8 w-auto" />
