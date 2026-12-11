@@ -16,7 +16,7 @@ export default function NotificationsBell() {
   const t = useTranslations("notices");
   const ctx = useNotifications();
   if (!ctx) return null;
-  const { items: visible, unread, markRead, push, pushMsg, enablePush, disablePush, testPush } = ctx;
+  const { items: visible, unread, markRead, push, pushMsg, enablePush, disablePush } = ctx;
   const markAll = () => markRead(visible.map((n) => n.key));
   return (
     <Popover className="relative">
@@ -34,13 +34,12 @@ export default function NotificationsBell() {
               {unread > 0 && <button type="button" onClick={markAll} className="whitespace-nowrap text-[12.5px] font-medium text-[#0f766e] hover:underline sm:text-[13px]">{t("markAll")}</button>}
             </div>
             {push !== "unsupported" && (
-              /* Aviso de alertas con sonido: arriba, en letra chica y a todo lo ancho; los botones van en la misma línea al final */
-              <div className={`shrink-0 border-b border-slate-100 px-4 py-1.5 sm:px-5 ${push === "on" ? "bg-[#f3fbf8]" : "bg-[#fff7ef]"}`}>
-                <p className="text-[11px] leading-snug text-slate-500">
-                  <span className="mr-1 text-[11px]">{push === "on" ? "🔔" : "🔕"}</span>
-                  {push === "on" ? t("pushOn") : push === "blocked" ? t("pushBlocked") : t("pushOff")}
-                  {push === "off" && <button type="button" onClick={enablePush} className="ml-1.5 whitespace-nowrap font-semibold text-[#0f766e] hover:underline">{t("turnOn")}</button>}
-                  {push === "on" && <span className="ml-1.5 whitespace-nowrap"><button type="button" onClick={testPush} className="font-semibold text-[#0f766e] hover:underline">{t("sendTest")}</button><span className="mx-1 text-slate-300">·</span><button type="button" onClick={disablePush} className="text-slate-500 hover:underline">{t("turnOff")}</button></span>}
+              /* Solo un link chico: Activar notificaciones / Desactivar notificaciones (si el navegador las bloquea, se avisa) */
+              <div className="shrink-0 border-b border-slate-100 px-4 py-1.5 sm:px-5">
+                <p className="text-[11.5px] leading-snug">
+                  {push === "blocked" ? <span className="text-slate-500">{t("pushBlocked")}</span>
+                    : push === "on" ? <button type="button" onClick={disablePush} className="font-medium text-slate-500 hover:underline">🔔 {t("turnOff")}</button>
+                    : <button type="button" onClick={enablePush} className="font-semibold text-[#0f766e] hover:underline">🔕 {t("turnOn")}</button>}
                   {pushMsg && <span className="block text-red-600">{pushMsg}</span>}
                 </p>
               </div>
