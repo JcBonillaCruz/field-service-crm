@@ -21,28 +21,36 @@ export default function NotificationsBell() {
   return (
     <Popover className="relative">
       <PopoverButton aria-label={unread ? t("ariaNew", { count: unread }) : t("title")}
-        className="relative flex h-10 w-10 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 focus:outline-none data-[open]:bg-[#e9f7f4] data-[open]:text-[#0f766e]">
+        className={`relative flex h-10 w-10 items-center justify-center rounded-full transition-colors focus:outline-none ${unread ? "bg-[#0f766e] text-white shadow-[0_4px_12px_rgba(15,118,110,0.35)] hover:bg-[#0c5f59]" : "text-slate-500 hover:bg-slate-100 data-[open]:bg-[#e9f7f4] data-[open]:text-[#0f766e]"}`}>
         <svg viewBox="0 0 24 24" className={`h-5 w-5 ${unread ? "origin-top animate-[bp-ring_1.2s_ease-in-out_2]" : ""}`} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0" /></svg>
-        {unread > 0 && <span className="absolute -right-0.5 top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#e11d48] px-1 text-[10.5px] font-bold tabular-nums leading-none text-white ring-2 ring-white">{unread > 999 ? "999+" : unread}</span>}
+        {unread > 0 && <span className="absolute -right-1 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#e11d48] px-1 text-[10.5px] font-bold tabular-nums leading-none text-white ring-2 ring-white">{unread > 999 ? "999+" : unread}</span>}
       </PopoverButton>
       <PopoverPanel anchor="bottom end" transition
         className="z-50 mt-2 flex max-h-[min(34rem,calc(100dvh-6rem))] w-[min(18.5rem,calc(100vw-2.5rem))] origin-top-right sm:w-[22rem] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_16px_50px_rgba(15,40,60,0.18)] transition duration-200 ease-out data-[closed]:scale-95 data-[closed]:opacity-0">
         {({ close }) => (
           <>
             <div className="flex shrink-0 items-center justify-between border-b border-slate-100 px-4 py-2.5 sm:px-5 sm:py-3">
-              <p className="text-[15px] font-semibold text-[#0b1f3a]">{t("title")}{unread > 0 && <span className="ml-1.5 rounded-full bg-[#ffe4e6] px-1.5 py-0.5 text-[11.5px] font-bold tabular-nums text-[#be123c]">{unread}</span>}</p>
-              {unread > 0 && <button type="button" onClick={markAll} className="whitespace-nowrap text-[12.5px] font-medium text-[#0f766e] hover:underline sm:text-[13px]">{t("markAll")}</button>}
-            </div>
-            {push !== "unsupported" && (
-              /* Solo un link chico: Activar notificaciones / Desactivar notificaciones (si el navegador las bloquea, se avisa) */
-              <div className="shrink-0 border-b border-slate-100 px-4 py-1.5 sm:px-5">
-                <p className="text-[11.5px] leading-snug">
-                  {push === "blocked" ? <span className="text-slate-500">{t("pushBlocked")}</span>
-                    : push === "on" ? <button type="button" onClick={disablePush} className="font-medium text-slate-500 hover:underline">🔔 {t("turnOff")}</button>
-                    : <button type="button" onClick={enablePush} className="font-semibold text-[#0f766e] hover:underline">🔕 {t("turnOn")}</button>}
-                  {pushMsg && <span className="block text-red-600">{pushMsg}</span>}
-                </p>
+              <div className="flex min-w-0 items-center gap-1.5">
+                <p className="whitespace-nowrap text-[15px] font-semibold text-[#0b1f3a]">{t("title")}{unread > 0 && <span className="ml-1.5 rounded-full bg-[#ffe4e6] px-1.5 py-0.5 text-[11.5px] font-bold tabular-nums text-[#be123c]">{unread}</span>}</p>
+                {/* Solo un ícono: campana tachada gris = apagadas · campana verde = activas */}
+                {push !== "unsupported" && (
+                  <button type="button" onClick={push === "on" ? disablePush : push === "off" ? enablePush : undefined}
+                    aria-label={push === "on" ? t("turnOff") : push === "blocked" ? t("pushBlocked") : t("turnOn")} title={push === "on" ? t("turnOff") : push === "blocked" ? t("pushBlocked") : t("turnOn")}
+                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full transition-all hover:scale-110 ${push === "on" ? "bg-[#e9f7f4] text-[#0f766e]" : "bg-slate-100 text-slate-400"} ${push === "blocked" ? "cursor-default" : ""}`}>
+                    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0" fill={push === "on" ? "currentColor" : "none"} fillOpacity={push === "on" ? 0.18 : 0} />
+                      {push !== "on" && <path d="M3 3l18 18" />}
+                    </svg>
+                  </button>
+                )}
               </div>
+              {unread > 0 && <button type="button" onClick={markAll} className="ml-2 whitespace-nowrap text-[12.5px] font-medium text-[#0f766e] hover:underline sm:text-[13px]">{t("markAll")}</button>}
+            </div>
+            {(push === "blocked" || pushMsg) && (
+              <p className="shrink-0 border-b border-slate-100 px-4 py-1.5 text-[11.5px] leading-snug text-slate-500 sm:px-5">
+                {push === "blocked" && t("pushBlocked")}
+                {pushMsg && <span className="block text-red-600">{pushMsg}</span>}
+              </p>
             )}
             {visible.length === 0 ? (
               <div className="px-5 py-8 text-center">
