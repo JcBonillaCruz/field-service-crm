@@ -34,14 +34,15 @@ export default function NotificationsBell() {
               {unread > 0 && <button type="button" onClick={markAll} className="whitespace-nowrap text-[12.5px] font-medium text-[#0f766e] hover:underline sm:text-[13px]">{t("markAll")}</button>}
             </div>
             {push !== "unsupported" && (
-              <div className={`flex shrink-0 items-center gap-2.5 border-b border-slate-100 px-4 py-2 ${push === "on" ? "bg-[#f3fbf8]" : "bg-[#fff7ef]"}`}>
-                <span className="text-[15px]">{push === "on" ? "🔔" : "🔕"}</span>
-                <p className="min-w-0 flex-1 text-[12px] leading-snug text-slate-600">
+              /* Aviso de alertas con sonido: arriba, en letra chica y a todo lo ancho; los botones van en la misma línea al final */
+              <div className={`shrink-0 border-b border-slate-100 px-4 py-1.5 sm:px-5 ${push === "on" ? "bg-[#f3fbf8]" : "bg-[#fff7ef]"}`}>
+                <p className="text-[11px] leading-snug text-slate-500">
+                  <span className="mr-1 text-[11px]">{push === "on" ? "🔔" : "🔕"}</span>
                   {push === "on" ? t("pushOn") : push === "blocked" ? t("pushBlocked") : t("pushOff")}
+                  {push === "off" && <button type="button" onClick={enablePush} className="ml-1.5 whitespace-nowrap font-semibold text-[#0f766e] hover:underline">{t("turnOn")}</button>}
+                  {push === "on" && <span className="ml-1.5 whitespace-nowrap"><button type="button" onClick={testPush} className="font-semibold text-[#0f766e] hover:underline">{t("sendTest")}</button><span className="mx-1 text-slate-300">·</span><button type="button" onClick={disablePush} className="text-slate-500 hover:underline">{t("turnOff")}</button></span>}
                   {pushMsg && <span className="block text-red-600">{pushMsg}</span>}
                 </p>
-                {push === "off" && <button type="button" onClick={enablePush} className="shrink-0 rounded-lg bg-[#0f766e] px-3 py-1.5 text-[12px] font-semibold text-white hover:bg-[#0c5f59]">{t("turnOn")}</button>}
-                {push === "on" && <span className="flex shrink-0 items-center gap-2"><button type="button" onClick={testPush} className="text-[12px] font-semibold text-[#0f766e] hover:underline">{t("sendTest")}</button><button type="button" onClick={disablePush} className="text-[12px] text-slate-500 hover:underline">{t("turnOff")}</button></span>}
               </div>
             )}
             {visible.length === 0 ? (
