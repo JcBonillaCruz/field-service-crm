@@ -4,7 +4,7 @@ import { createServerClient, type CookieOptions } from "@supabase/ssr";
 type CookieToSet = { name: string; value: string; options: CookieOptions };
 
 import { KEY_HEADER, USER_HEADER, internalKey } from "@/lib/auth-headers";
-import { ADMIN_AUTH_COOKIE } from "@/lib/supabase/admin-cookie";
+import { ADMIN_AUTH_COOKIE, ADMIN_IDLE_MS, ADMIN_SEEN_COOKIE } from "@/lib/supabase/admin-cookie";
 
 // Clave interna (solo servidor) para pasarle al servidor el usuario ya verificado aquí,
 // así la página NO vuelve a llamar a /auth/v1/user. Si no existe, el servidor verifica por su cuenta.
@@ -60,14 +60,26 @@ export async function middleware(request: NextRequest) {
   );
 
   // Paso 10.5c: el panel /admin tiene su propia sesión (cookie aparte), así no cierra la cuenta de trabajo.
-  // Si no hay sesión del panel, se usa la normal (como antes); si no hay ninguna, va a su inicio de sesión.
+  // Paso S.1 (seguridad): el panel entra SOLO con su propia sesión — nunca con la sesión normal de la app.
+  // Y si nadie lo usa en 30 minutos, la sesión del panel se cierra sola y pide entrar otra vez (contraseña + código).
   const inAdmin = path === "/admin" || path.startsWith("/admin/");
-  let user = inAdmin ? (await sbFor(true).auth.getUser()).data.user : null;
-  const adminSession = Boolean(user);
+  if (inAdmin) {
+    const panel = sbFor(true);
+    const adminUser = (await panel.auth.getUser()).data.user;
+    const seen = Number(request.cookies.get(ADMIN_SEEN_COOKIE)?.value || 0);
+    const idle = Boolean(adminUser) && seen > 0 && Date.now() - seen > ADMIN_IDLE_MS;
+    if (!adminUser || idle) {
+      if (idle) await panel.auth.signOut({ scope: "local" }).catch(() => undefined);
+      const out = NextResponse.redirect(new URL(idle ? "/admin-login?expired=1" : "/admin-login", request.url));
+      // Se borran todas las piezas de la cookie del panel (puede venir partida en .0, .1…) y la de "último uso"
+      request.cookies.getAll().forEach((c) => { if (c.name.startsWith(ADMIN_AUTH_COOKIE) || c.name === ADMIN_SEEN_COOKIE) out.cookies.set(c.name, "", { path: "/", maxAge: 0 }); });
+      return out;
+    }
+    response.cookies.set(ADMIN_SEEN_COOKIE, String(Date.now()), { path: "/", sameSite: "lax", secure: true, maxAge: 60 * 60 * 24 });
+    return response;
+  }
   // Una sola verificación por petición (renueva el token si hace falta)
-  if (!user) user = (await sbFor(false).auth.getUser()).data.user;
-
-  if (!user && inAdmin) return NextResponse.redirect(new URL("/admin-login", request.url));
+  const user = (await sbFor(false).auth.getUser()).data.user;
   if (!user && (path.startsWith("/dashboard") || path.startsWith("/print"))) {
     return NextResponse.redirect(new URL("/", request.url));
   }
@@ -82,7 +94,7 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(new URL(next && next.startsWith("/") && !next.startsWith("//") ? next : "/dashboard", request.url));
   }
 
-  if (user && INTERNAL && !adminSession) {
+  if (user && INTERNAL) {
     headers.set(USER_HEADER, encodeURIComponent(JSON.stringify({ id: user.id, email: user.email ?? "" })));
     headers.set(KEY_HEADER, INTERNAL);
     const next = NextResponse.next({ request: { headers } });

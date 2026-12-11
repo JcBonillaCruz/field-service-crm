@@ -95,6 +95,7 @@ export default function SignInPage() {
       if (j.error === "confirm") return fail(t("eConfirm"));
       if (j.error === "rate") return fail(tl("eRate"));
       if (j.error === "wrong") return fail(t("eWrong"));
+      if (j.error === "panelOnly") return fail(t("ePanelOnly")); // Paso S.1
       return fail(th("eNetwork"));
     } catch { clearTimeout(id); return fail(th("eNetwork")); }
   }

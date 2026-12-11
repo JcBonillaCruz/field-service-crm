@@ -29,6 +29,12 @@ export async function POST(req: Request) {
   // Paso 10.5c: inicio de sesión del panel /admin (sesión aparte). Solo superusuarios; siempre con código del correo.
   const isAdmin = await isPlatformAdmin(data.user.email);
   if (panel && !isAdmin) { await plain.auth.signOut({ scope: "local" }).catch(() => undefined); return NextResponse.json({ error: "notAdmin" }, { status: 403 }); }
+  // Paso S.1 (seguridad): la cuenta del panel (superusuario sin empresas) entra SOLO por /admin, nunca por la app normal.
+  // Así la app normal no puede quedar abierta con la cuenta del panel.
+  if (!panel && isAdmin) {
+    const { count } = await plain.from("company_members").select("company_id", { count: "exact", head: true }).eq("user_id", data.user.id).eq("is_active", true);
+    if (!count) { await plain.auth.signOut({ scope: "local" }).catch(() => undefined); return NextResponse.json({ error: "panelOnly" }, { status: 403 }); }
+  }
 
   const id = deviceId();
   // Paso 6.25: la cuenta del superusuario SIEMPRE pide el código del correo, aunque el aparato sea conocido

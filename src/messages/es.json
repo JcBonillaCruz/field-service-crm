@@ -8272,7 +8272,8 @@
     },
     "resetTitle": "Crea una contraseña nueva",
     "resetSub": "Elige una contraseña nueva para tu cuenta de BrightPro.",
-    "eSamePw": "Elige una contraseña distinta a la anterior."
+    "eSamePw": "Elige una contraseña distinta a la anterior.",
+    "ePanelOnly": "Esta cuenta es solo para el panel de BrightPro. Usa brightproapp.com/admin."
   },
   "printBar": {
     "print": "Imprimir / Guardar como PDF",
@@ -12753,7 +12754,8 @@
     "go": "Continuar",
     "note": "Esta sesión es aparte: tu cuenta de trabajo sigue abierta en las otras pestañas.",
     "eNotAdmin": "Esta cuenta no tiene acceso al panel.",
-    "eNetwork": "No se pudo conectar. Inténtalo otra vez."
+    "eNetwork": "No se pudo conectar. Inténtalo otra vez.",
+    "expired": "El panel se cerró solo después de 30 minutos sin usarlo. Entra otra vez."
   },
   "adminStripe": {
     "st": {
@@ -14747,5 +14749,11 @@
     "bad": "Usa letras, números o guion, y un número de 1 en adelante.",
     "taken": "Otro trabajo ya tiene ese número.",
     "noAccess": "Solo el dueño, un gerente o la oficina pueden cambiar números."
+  },
+  "panelOnly": {
+    "title": "Esta es la cuenta del panel",
+    "text": "No abre la app normal. Cerramos su sesión en este aparato.",
+    "panel": "Ir al panel de admin",
+    "other": "Entrar con otra cuenta"
   }
 }

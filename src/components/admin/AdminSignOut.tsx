@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import AdminIcon from "@/components/admin/AdminIcon";
+import { ADMIN_SEEN_COOKIE } from "@/lib/supabase/admin-cookie";
 
 export default function AdminSignOut({ label, compact = false }: { label: string; compact?: boolean }) {
   const [busy, setBusy] = useState(false);
@@ -10,6 +11,7 @@ export default function AdminSignOut({ label, compact = false }: { label: string
     setBusy(true);
     // Paso 10.5c: cierra solo la sesión del panel (y en este navegador); la cuenta de trabajo sigue abierta
     await createClient({ admin: true }).auth.signOut({ scope: "local" }).catch(() => null);
+    document.cookie = `${ADMIN_SEEN_COOKIE}=; path=/; max-age=0`; // Paso S.1
     window.location.assign("/admin-login");
   }
   return compact ? (

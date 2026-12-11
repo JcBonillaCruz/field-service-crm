@@ -8150,7 +8150,8 @@
     },
     "resetTitle": "Create a new password",
     "resetSub": "Choose a new password for your BrightPro account.",
-    "eSamePw": "Choose a password different from your old one."
+    "eSamePw": "Choose a password different from your old one.",
+    "ePanelOnly": "This account is only for the BrightPro admin panel. Use brightproapp.com/admin."
   },
   "printBar": {
     "print": "Print / Save as PDF",
@@ -12631,7 +12632,8 @@
     "go": "Continue",
     "note": "This session is separate: your work account stays signed in on your other tabs.",
     "eNotAdmin": "This account can't open the panel.",
-    "eNetwork": "Couldn't connect. Try again."
+    "eNetwork": "Couldn't connect. Try again.",
+    "expired": "The panel closed by itself after 30 minutes without use. Sign in again."
   },
   "adminStripe": {
     "st": {
@@ -14625,5 +14627,11 @@
     "bad": "Use letters, numbers or a dash, and a number from 1 up.",
     "taken": "Another job already has that number.",
     "noAccess": "Only the owner, a manager or the office can change numbers."
+  },
+  "panelOnly": {
+    "title": "This is the admin panel account",
+    "text": "It doesn't open the regular app. We signed it out on this device.",
+    "panel": "Go to the admin panel",
+    "other": "Sign in with another account"
   }
 }
