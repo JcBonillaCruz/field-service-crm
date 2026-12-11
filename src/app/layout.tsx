@@ -37,7 +37,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0b1f3a", // Paso M.0: barra del teléfono en azul marino, igual que la barra de arriba
+  themeColor: "#0f766e",
   width: "device-width",
   initialScale: 1,
 };
