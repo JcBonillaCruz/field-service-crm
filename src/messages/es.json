@@ -242,9 +242,9 @@
     "pushOn": "Las alertas con sonido están activadas en este aparato.",
     "pushBlocked": "Las alertas están bloqueadas. Permite las notificaciones de este sitio en la configuración del navegador.",
     "pushOff": "Recibe una alerta con sonido en este celular o computadora, aunque BrightPro esté cerrado.",
-    "turnOn": "Activar",
+    "turnOn": "Activar notificaciones",
     "sendTest": "Enviar prueba",
-    "turnOff": "Desactivar",
+    "turnOff": "Desactivar notificaciones",
     "caughtUp": "Estás al día.",
     "emptyHint": "Aquí aparecen las facturas por vencer, las vencidas, el inventario bajo y lo que hicieron tus clientes en los últimos 30 días (abrir, aceptar, firmar)."
   },

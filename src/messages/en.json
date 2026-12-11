@@ -242,9 +242,9 @@
     "pushOn": "Sound alerts are on for this device.",
     "pushBlocked": "Alerts are blocked. Allow notifications for this site in your browser settings.",
     "pushOff": "Get a sound alert on this phone or computer, even when BrightPro is closed.",
-    "turnOn": "Turn on",
+    "turnOn": "Turn on notifications",
     "sendTest": "Send test",
-    "turnOff": "Turn off",
+    "turnOff": "Turn off notifications",
     "caughtUp": "You're all caught up.",
     "emptyHint": "Invoices about to be due, overdue invoices, low stock and what your customers did in the last 30 days (open, accept, sign) show up here."
   },
