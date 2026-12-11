@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import EyeToggle from "@/components/auth/EyeToggle";
 import OtpBoxes from "@/components/auth/OtpBoxes";
 import { hideSplash, showSplash } from "@/lib/splash";
+import { ADMIN_SEEN_COOKIE } from "@/lib/supabase/admin-cookie";
 
 const OTP_LENGTH = Number(process.env.NEXT_PUBLIC_OTP_LENGTH || 8);
 const inputClass =
@@ -31,6 +32,8 @@ export default function AdminLoginPage() {
   const [info, setInfo] = useState("");
   const [loading, setLoading] = useState(false);
   const [wait, setWait] = useState(0);
+  // Paso S.1: si el panel se cerró solo por no usarlo, se avisa
+  useEffect(() => { if (new URLSearchParams(window.location.search).get("expired")) setInfo(ta("expired")); }, [ta]);
 
   useEffect(() => {
     if (wait <= 0) return;
@@ -65,6 +68,7 @@ export default function AdminLoginPage() {
     const { error: err } = await createClient({ admin: true }).auth.verifyOtp({ email: email.trim().toLowerCase(), token, type: "email" });
     if (err) { setLoading(false); setCode(""); hideSplash(); return setError(/expired/i.test(err.message) ? tl("eCodeExpired") : tl("eCodeWrong")); }
     showSplash();
+    document.cookie = `${ADMIN_SEEN_COOKIE}=${Date.now()}; path=/; max-age=86400; samesite=lax; secure`; // Paso S.1: empieza el reloj de inactividad
     window.location.assign("/admin");
   }
 
@@ -103,6 +107,7 @@ export default function AdminLoginPage() {
               onChange={(e) => { setPassword(e.target.value); setError(""); }} className={`${inputClass} pr-12`} />
             <EyeToggle shown={show} onToggle={() => setShow(!show)} label={show ? t("hide") : t("show")} />
           </div>
+          {info && !error && <div role="status" className="rounded-lg bg-[#fff7ed] px-3 py-2.5 text-sm text-[#9a3412]">{info}</div>}
           {error && <div role="alert" className="rounded-lg bg-red-50 px-3 py-2.5 text-sm text-red-700">{error}</div>}
           <button type="submit" disabled={loading} className={primary}>{loading ? t("signingIn") : ta("go")}</button>
           <p className="text-[13px] leading-snug text-slate-500">{ta("note")}</p>

@@ -28,6 +28,7 @@ import { stripeReady } from "@/lib/stripe";
 import Maintenance from "@/components/billing/Maintenance";
 import PlanBanner from "@/components/billing/PlanBanner";
 import NoticeBar, { type Notice } from "@/components/billing/NoticeBar";
+import PanelOnly from "@/components/auth/PanelOnly";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const { supabase, user, companies, current, language } = await getSession();
@@ -57,8 +58,10 @@ export default async function DashboardLayout({ children }: { children: React.Re
   ]);
   const stored: StoredPalette = colors && !colors.error ? ((colors.data as { status_colors?: StoredPalette } | null)?.status_colors ?? null) : null;
   const billOf = (id: string) => ((bills ?? []) as Billing[]).find((b) => b.company_id === id) ?? null;
-  // El superusuario sin empresa propia va directo a su panel (no al asistente de "crea tu empresa")
-  if (isAdmin && companies.length === 0) redirect("/admin");
+  // Paso S.1 (seguridad): la cuenta del panel (sin empresa propia) NO entra a la app normal ni pasa al panel desde aquí.
+  // Antes saltaba a /admin con la sesión normal y el panel quedaba abierto aunque se cerrara su sesión.
+  // Ahora se cierra esa sesión normal en este aparato y se ofrece entrar al panel por su propio inicio de sesión.
+  if (isAdmin && companies.length === 0) return <PanelOnly />;
   if (settings.maintenance && !isAdmin) return <Maintenance message={settings.maintenance_msg} />;
   const access = current ? accessOf(billOf(current.id)) : null;
   const auto = access?.state !== "courtesy" ? autoRaw : null;

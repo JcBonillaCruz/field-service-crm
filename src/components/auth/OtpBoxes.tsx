@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { Poppins } from "next/font/google";
+import localFont from "next/font/local";
 
-const poppins = Poppins({ subsets: ["latin"], weight: ["700"], display: "swap", fallback: ["system-ui", "Segoe UI", "Arial", "sans-serif"] });
+// Poppins guardada en el proyecto (antes se bajaba de Google en cada deploy y podía tumbar el build)
+const poppins = localFont({ src: "../../app/fonts/Poppins-700.woff2", weight: "700", display: "swap", fallback: ["system-ui", "Segoe UI", "Arial", "sans-serif"] });
 
 // =====================================================================
 // Paso 6.24 · Código del correo en cuadritos (uno por número). 6.26b: cuadritos redondeados grises, estilo suave.
