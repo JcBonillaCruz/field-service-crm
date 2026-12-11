@@ -8129,6 +8129,22 @@
       "dispatch": {
         "title": "Despache a su equipo con un toque",
         "text": "Asigne trabajos en el calendario y siga a cada técnico desde que va en camino hasta que termina."
+      },
+      "company": {
+        "title": "Administre toda su compañía en un solo lugar",
+        "text": "Trabajos, clientes, facturas, inventario y dinero en una sola app, en su teléfono y en su computadora."
+      },
+      "pay": {
+        "title": "Cobre más rápido",
+        "text": "Su cliente paga la factura con tarjeta desde su teléfono y usted ve el pago al instante."
+      },
+      "reports": {
+        "title": "Reportes listos para su contador",
+        "text": "Ingresos, gastos y ganancia por mes en un PDF que le manda a su contador con un toque."
+      },
+      "team": {
+        "title": "Horas y pagos de su equipo sin papeles",
+        "text": "Entrada y salida desde el teléfono, el tiempo en cada trabajo y el pago de la semana ya calculado."
       }
     },
     "resetTitle": "Crea una contraseña nueva",
