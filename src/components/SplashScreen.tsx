@@ -51,6 +51,12 @@ export default function SplashScreen() {
     if (phase !== "on") return;
     // Si la sesión no estaba abierta y terminó en el login, se quita enseguida
     if (fromLaunch.current && (path === "/" || path === "/signup")) { fromLaunch.current = false; setPhase("off"); hideSplash(); return; }
+    // Paso S.1: fuera del panel normal (panel de admin, aviso de cuenta del panel…) no hay "listo" que esperar:
+    // se quita al pasar el tiempo mínimo. Antes se quedaba cargando y salía "Volver a intentar".
+    if (!path.startsWith("/dashboard") && path !== "/app" && path !== "/admin-login") {
+      const tm = setTimeout(() => { setPhase("off"); hideSplash(); }, Math.max(0, MIN_MS - (performance.now() - shownAt.current)));
+      return () => clearTimeout(tm);
+    }
     if (!path.startsWith("/dashboard")) return;
     const ready = () => Boolean(document.querySelector("[data-bp-ready]")) && !document.querySelector("[data-bp-loading]");
     let done = false;
