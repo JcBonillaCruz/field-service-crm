@@ -522,12 +522,12 @@ function frameSvg(o: QrOptions, S: number, U: number): FrameOut {
   // Paso QR.7c: "texas" = la línea del marco llega a un círculo con la estrella de Texas adentro (arriba y abajo).
   // Probado con lector real: con el código a la misma distancia que "Marco con una estrella" se lee igual de lejos.
   if (k === "texas" || k === "texas-solo") {
-    // QR.7f (Juan): círculo con estrella de Texas 35% más chico; "texas-solo" = la misma estrella sin círculo,
+    // QR.7g (Juan): círculo con estrella de Texas un poco más grande que en QR.7f (radio 3.0U); "texas-solo" = la misma estrella sin círculo,
     // un poco más chica que la del círculo de antes. La línea del marco se corta alrededor de la figura.
     // Aro del círculo: 70% del grosor de la línea. La estrella toca el aro por dentro (va debajo del aro).
     const solo = k === "texas-solo", sw = U * 1.15, r = U * 3.4, mm = m0(o) * U, gap = mm + sw / 2, Bt = S - mm * 2 + gap * 2;
-    const rw = sw * 0.7, Ro = solo ? U * 2.7 : U * 2.6, Rs = solo ? Ro : Ro - rw; // radio exterior y radio de la estrella
-    const t = Ro + U * 0.3, cut = solo ? Rs * 0.78 + U * 0.55 : Ro - sw * 0.35;
+    const rw = sw * 0.7, Ro = solo ? U * 2.7 : U * 3.0, Rs = solo ? Ro : Ro - rw; // radio exterior y radio de la estrella
+    const t = Ro + U * 0.3, cut = solo ? Rs * 0.951 + U * 1.1 : Ro - sw * 0.35; // estrella sola: espacio blanco a los lados (la línea no la toca)
     const W = Bt + t * 2, H = Bt + t * 2, x0 = t, y0 = t, x1 = W - t, y1 = H - t, cx = W / 2;
     const line = `fill="none" stroke="${fc}" stroke-width="${f(sw)}" stroke-linecap="round" stroke-linejoin="round"`;
     const outline = `<path d="M${f(cx + cut)} ${f(y0)}H${f(x1 - r)}Q${f(x1)} ${f(y0)} ${f(x1)} ${f(y0 + r)}V${f(y1 - r)}Q${f(x1)} ${f(y1)} ${f(x1 - r)} ${f(y1)}H${f(cx + cut)}M${f(cx - cut)} ${f(y1)}H${f(x0 + r)}Q${f(x0)} ${f(y1)} ${f(x0)} ${f(y1 - r)}V${f(y0 + r)}Q${f(x0)} ${f(y0)} ${f(x0 + r)} ${f(y0)}H${f(cx - cut)}" ${line}/>`;
