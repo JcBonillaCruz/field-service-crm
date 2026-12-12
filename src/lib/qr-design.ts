@@ -278,6 +278,7 @@ export type QrOptions = {
   logoBorder?: string; // color del borde del contenedor
   logoRound?: number; // esquinas redondeadas de la imagen del logo (0–1)
   starColor?: string; // Paso QR.7: color de las estrellas del marco (aquí sí van los colores claros de la marca)
+  ringColor?: string; // Paso QR.7h: color solo del círculo del "Marco estrella de Texas" (vacío = color del marco)
 };
 // Marcos que no llevan texto
 export const FRAMES_NO_TEXT = new Set(["none", "stars", "star1", "line", "texas", "texas-solo"]);
@@ -536,7 +537,7 @@ function frameSvg(o: QrOptions, S: number, U: number): FrameOut {
       ? `<path d="${star(cx, y + Rs * 0.1, Rs, Rs * 0.4, 5)}" fill="${sc}"/>`
       : `<circle cx="${f(cx)}" cy="${f(y)}" r="${f(Ro)}" fill="${solid}"/>`
         + `<path d="${star(cx, y, Rs + U * 0.06, (Rs + U * 0.06) * 0.4, 5)}" fill="${sc}"/>`
-        + `<circle cx="${f(cx)}" cy="${f(y)}" r="${f(Ro - rw / 2)}" fill="none" stroke="${fc}" stroke-width="${f(rw)}"/>`;
+        + `<circle cx="${f(cx)}" cy="${f(y)}" r="${f(Ro - rw / 2)}" fill="none" stroke="${o.ringColor || fc}" stroke-width="${f(rw)}"/>`;
     const off = t + gap - mm;
     return { W, H, x: off, y: off, back: rrS(x0, y0, x1 - x0, y1 - y0, r, bgFill) + outline + `<g id="Estrellas">${badge(y0)}${badge(y1)}</g>` };
   }

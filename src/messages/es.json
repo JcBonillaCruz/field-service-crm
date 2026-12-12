@@ -14616,7 +14616,8 @@
     "useVersion": "Usar esta versión",
     "modeDirectShort": "Directo",
     "vectorNote": "vector (zoom sin pixelarse)",
-    "cStars": "Estrellas"
+    "cStars": "Estrellas",
+    "cRing": "Círculo"
   },
   "tradeForms": {
     "locale": "es-MX",

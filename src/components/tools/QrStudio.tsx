@@ -226,7 +226,7 @@ export default function QrStudio({ companyId, company, logoUrl, phone, website, 
       try { out[k] = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(buildQrSvg({ ...o, ec: "L", margin: 2, body: "square", logo: null, text: "BP", frame: k }))}`; } catch { /* nada */ }
     }
     return out;
-  }, [o.frameColor, o.frameTextColor, o.frameText, o.bg, o.fg, o.eyeFrameColor, o.eyeInnerColor, o.transparent, o.starColor]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [o.frameColor, o.frameTextColor, o.frameText, o.bg, o.fg, o.eyeFrameColor, o.eyeInnerColor, o.transparent, o.starColor, o.ringColor]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     try { if ("scrollRestoration" in history) history.scrollRestoration = "manual"; } catch { /* nada */ }
     window.scrollTo(0, 0);
@@ -579,6 +579,7 @@ export default function QrStudio({ companyId, company, logoUrl, phone, website, 
         </div>
         {FRAMES_WITH_STARS.has(o.frame) && colorField(t("cStars"), o.starColor || "#f5c52b", (v) => up({ starColor: v }))}
         {FRAMES_NO_TEXT.has(o.frame) && o.frame !== "none" && colorField(t("cFrame"), o.frameColor, (v) => up({ frameColor: v }))}
+        {o.frame === "texas" && colorField(t("cRing"), o.ringColor || o.frameColor, (v) => up({ ringColor: v }))}
         {!FRAMES_NO_TEXT.has(o.frame) && <>
           <label className="block"><Lbl>{t("frameText")}</Lbl><input value={o.frameText} onChange={(e) => up({ frameText: e.target.value.slice(0, 22) })} className={field} /></label>
           <div className="flex flex-wrap gap-1.5">{t("frameTexts").split("|").map((x) => (

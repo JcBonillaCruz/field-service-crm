@@ -14494,7 +14494,8 @@
     "useVersion": "Use this version",
     "modeDirectShort": "Direct",
     "vectorNote": "vector (zoom without pixels)",
-    "cStars": "Stars"
+    "cStars": "Stars",
+    "cRing": "Circle"
   },
   "tradeForms": {
     "locale": "en-US",
