@@ -204,6 +204,7 @@ export const EYE_INNER: Record<string, { label: string; d: string; fit?: number 
   shield: { label: "Shield", d: shield(0.1, 0, 2.8, 3) },
   // Paso QR.1: 10 diseños nuevos (todos centrados en el cuadro 3×3, así se ven derechos en los tres ojos)
   pentagon: { label: "Pentagon", d: poly(1.5, 1.6, 5, 1.62) },
+  // Paso QR.7c: la estrella de Texas en los ojos se probó y NO se lee en ningún tamaño → no se agrega.
 };
 
 /* ===================== MARCOS CON TEXTO ===================== */
@@ -212,6 +213,7 @@ export const FRAMES: Record<string, { label: string }> = {
   // Paso QR.7: marcos sin texto (el marco va FUERA de la zona blanca, nunca pegado al código)
   stars: { label: "Stars frame" },
   star1: { label: "One star frame" },
+  texas: { label: "Texas star frame" },
   line: { label: "Plain frame" },
   bottom: { label: "Banner below" },
   top: { label: "Banner above" },
@@ -277,8 +279,8 @@ export type QrOptions = {
   starColor?: string; // Paso QR.7: color de las estrellas del marco (aquí sí van los colores claros de la marca)
 };
 // Marcos que no llevan texto
-export const FRAMES_NO_TEXT = new Set(["none", "stars", "star1", "line"]);
-export const FRAMES_WITH_STARS = new Set(["stars", "star1"]);
+export const FRAMES_NO_TEXT = new Set(["none", "stars", "star1", "line", "texas"]);
+export const FRAMES_WITH_STARS = new Set(["stars", "star1", "texas"]);
 
 // Estilo del contenedor del logo (los diseños viejos solo tenían "placa blanca sí/no")
 export const logoStyleOf = (o: Pick<QrOptions, "logoStyle" | "logoBg">) => o.logoStyle ?? (o.logoBg ? "plate" : "none");
@@ -495,6 +497,7 @@ export function buildQrSvg(o: QrOptions, out?: number) {
 }
 
 /* ---------- Marcos ---------- */
+const m0 = (o: QrOptions) => Math.max(MIN_MARGIN, Math.round(o.margin || 0));
 type FrameOut = { W: number; H: number; x: number; y: number; back: string; front?: string; defs?: string };
 function frameSvg(o: QrOptions, S: number, U: number): FrameOut {
   const fc = o.frameColor, tc = o.frameTextColor, raw = (o.frameText || "").toUpperCase(), txt = xml(raw);
@@ -515,6 +518,20 @@ function frameSvg(o: QrOptions, S: number, U: number): FrameOut {
 
   // Paso QR.7: "Marco con estrellas" y "Solo marco" — línea sólida redondeada, sin texto, fuera de la zona blanca.
   // Las estrellas (colores claros de la marca, ej. amarillo) van sobre el marco, arriba y abajo, nunca en el código.
+  // Paso QR.7c: "texas" = la línea del marco llega a un círculo con la estrella de Texas adentro (arriba y abajo).
+  // Probado con lector real: con el código a la misma distancia que "Marco con una estrella" se lee igual de lejos.
+  if (k === "texas") {
+    const sw = U * 1.15, Rb = U * 2.6, rw = Rb * 0.2, t = Rb + U * 0.4, mm = m0(o) * U, gap = mm + sw / 2, Bt = S - mm * 2 + gap * 2;
+    const W = Bt + t * 2, H = Bt + t * 2, r = U * 3.4, x0 = t, y0 = t, x1 = W - t, y1 = H - t, cx = W / 2;
+    const line = `fill="none" stroke="${fc}" stroke-width="${f(sw)}" stroke-linecap="round" stroke-linejoin="round"`;
+    const outline = `<path d="M${f(cx + Rb - rw / 2)} ${f(y0)}H${f(x1 - r)}Q${f(x1)} ${f(y0)} ${f(x1)} ${f(y0 + r)}V${f(y1 - r)}Q${f(x1)} ${f(y1)} ${f(x1 - r)} ${f(y1)}H${f(cx + Rb - rw / 2)}M${f(cx - Rb + rw / 2)} ${f(y1)}H${f(x0 + r)}Q${f(x0)} ${f(y1)} ${f(x0)} ${f(y1 - r)}V${f(y0 + r)}Q${f(x0)} ${f(y0)} ${f(x0 + r)} ${f(y0)}H${f(cx - Rb + rw / 2)}" ${line}/>`;
+    const sc = o.starColor || "#f5c52b", ri = Rb - rw;
+    const badge = (y: number) => `<circle cx="${f(cx)}" cy="${f(y)}" r="${f(Rb)}" fill="${fc}"/><circle cx="${f(cx)}" cy="${f(y)}" r="${f(ri)}" fill="${solid}"/>`
+      + `<path d="${star(cx, y + ri * 0.1, ri * 1.04, ri * 0.42, 5)}" fill="${sc}"/>`;
+    const off = t + gap - mm;
+    return { W, H, x: off, y: off, back: rrS(x0, y0, x1 - x0, y1 - y0, r, bgFill) + outline + `<g id="Estrellas">${badge(y0)}${badge(y1)}</g>` };
+  }
+
   // Paso QR.7b: "star1" = una sola estrella arriba y abajo, con el marco JUSTO afuera de la zona blanca
   // (la distancia código–marco es el "Margen", mínimo 4 cuadritos, lo que pide el estándar).
   if (k === "stars" || k === "star1" || k === "line") {
