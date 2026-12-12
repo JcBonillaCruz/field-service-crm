@@ -521,13 +521,17 @@ function frameSvg(o: QrOptions, S: number, U: number): FrameOut {
   // Paso QR.7c: "texas" = la línea del marco llega a un círculo con la estrella de Texas adentro (arriba y abajo).
   // Probado con lector real: con el código a la misma distancia que "Marco con una estrella" se lee igual de lejos.
   if (k === "texas") {
-    const sw = U * 1.15, Rb = U * 2.6, rw = Rb * 0.2, t = Rb + U * 0.4, mm = m0(o) * U, gap = mm + sw / 2, Bt = S - mm * 2 + gap * 2;
-    const W = Bt + t * 2, H = Bt + t * 2, r = U * 3.4, x0 = t, y0 = t, x1 = W - t, y1 = H - t, cx = W / 2;
+    // QR.7d (Juan): el aro del círculo tiene el MISMO grosor que la línea del marco, el círculo es del tamaño de las
+    // esquinas redondas del marco, y la estrella queda centrada adentro con sus 5 puntas tocando justo el aro
+    // (la estrella va DEBAJO del aro, así ninguna punta se asoma por fuera).
+    const sw = U * 1.15, r = U * 3.4, Rb = r, t = Rb + sw / 2 + U * 0.2, mm = m0(o) * U, gap = mm + sw / 2, Bt = S - mm * 2 + gap * 2;
+    const W = Bt + t * 2, H = Bt + t * 2, x0 = t, y0 = t, x1 = W - t, y1 = H - t, cx = W / 2;
     const line = `fill="none" stroke="${fc}" stroke-width="${f(sw)}" stroke-linecap="round" stroke-linejoin="round"`;
-    const outline = `<path d="M${f(cx + Rb - rw / 2)} ${f(y0)}H${f(x1 - r)}Q${f(x1)} ${f(y0)} ${f(x1)} ${f(y0 + r)}V${f(y1 - r)}Q${f(x1)} ${f(y1)} ${f(x1 - r)} ${f(y1)}H${f(cx + Rb - rw / 2)}M${f(cx - Rb + rw / 2)} ${f(y1)}H${f(x0 + r)}Q${f(x0)} ${f(y1)} ${f(x0)} ${f(y1 - r)}V${f(y0 + r)}Q${f(x0)} ${f(y0)} ${f(x0 + r)} ${f(y0)}H${f(cx - Rb + rw / 2)}" ${line}/>`;
-    const sc = o.starColor || "#f5c52b", ri = Rb - rw;
-    const badge = (y: number) => `<circle cx="${f(cx)}" cy="${f(y)}" r="${f(Rb)}" fill="${fc}"/><circle cx="${f(cx)}" cy="${f(y)}" r="${f(ri)}" fill="${solid}"/>`
-      + `<path d="${star(cx, y + ri * 0.1, ri * 1.04, ri * 0.42, 5)}" fill="${sc}"/>`;
+    const outline = `<path d="M${f(cx + Rb)} ${f(y0)}H${f(x1 - r)}Q${f(x1)} ${f(y0)} ${f(x1)} ${f(y0 + r)}V${f(y1 - r)}Q${f(x1)} ${f(y1)} ${f(x1 - r)} ${f(y1)}H${f(cx + Rb)}M${f(cx - Rb)} ${f(y1)}H${f(x0 + r)}Q${f(x0)} ${f(y1)} ${f(x0)} ${f(y1 - r)}V${f(y0 + r)}Q${f(x0)} ${f(y0)} ${f(x0 + r)} ${f(y0)}H${f(cx - Rb)}" ${line}/>`;
+    const sc = o.starColor || "#f5c52b", ri = Rb - sw / 2;
+    const badge = (y: number) => `<circle cx="${f(cx)}" cy="${f(y)}" r="${f(Rb)}" fill="${solid}"/>`
+      + `<path d="${star(cx, y, ri + U * 0.08, (ri + U * 0.08) * 0.4, 5)}" fill="${sc}"/>`
+      + `<circle cx="${f(cx)}" cy="${f(y)}" r="${f(Rb)}" fill="none" stroke="${fc}" stroke-width="${f(sw)}"/>`;
     const off = t + gap - mm;
     return { W, H, x: off, y: off, back: rrS(x0, y0, x1 - x0, y1 - y0, r, bgFill) + outline + `<g id="Estrellas">${badge(y0)}${badge(y1)}</g>` };
   }
