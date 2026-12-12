@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
 import ColorPicker, { hexToCmyk } from "@/components/ui/ColorPicker";
-import { BODY, EYE_FRAME, EYE_INNER, FRAMES, FRAMES_NO_TEXT, MIN_MARGIN, QrOptions, bodyPreviewPath, buildQrSvg, logoStyleOf, logoWasReduced } from "@/lib/qr-design";
+import { BODY, EYE_FRAME, EYE_INNER, FRAMES, FRAMES_NO_TEXT, FRAMES_WITH_STARS, MIN_MARGIN, QrOptions, bodyPreviewPath, buildQrSvg, logoStyleOf, logoWasReduced } from "@/lib/qr-design";
 import { BrandColor, DEFAULT_DESIGN, QR_KINDS, QrDownload, QrDesign, QrFields, QrKind, QrRecord, canBeDynamic, newShortCode, qrPayload, qrSummary, shortUrl } from "@/lib/qr-codes";
 import { shapeLabel } from "@/lib/qr-labels";
 import { createClient } from "@/lib/supabase/client";
@@ -577,7 +577,7 @@ export default function QrStudio({ companyId, company, logoUrl, phone, website, 
             );
           })}
         </div>
-        {o.frame === "stars" && colorField(t("cStars"), o.starColor || "#f5c52b", (v) => up({ starColor: v }))}
+        {FRAMES_WITH_STARS.has(o.frame) && colorField(t("cStars"), o.starColor || "#f5c52b", (v) => up({ starColor: v }))}
         {FRAMES_NO_TEXT.has(o.frame) && o.frame !== "none" && colorField(t("cFrame"), o.frameColor, (v) => up({ frameColor: v }))}
         {!FRAMES_NO_TEXT.has(o.frame) && <>
           <label className="block"><Lbl>{t("frameText")}</Lbl><input value={o.frameText} onChange={(e) => up({ frameText: e.target.value.slice(0, 22) })} className={field} /></label>

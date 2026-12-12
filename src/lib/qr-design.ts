@@ -211,6 +211,7 @@ export const FRAMES: Record<string, { label: string }> = {
   none: { label: "No frame" },
   // Paso QR.7: marcos sin texto (el marco va FUERA de la zona blanca, nunca pegado al código)
   stars: { label: "Stars frame" },
+  star1: { label: "One star frame" },
   line: { label: "Plain frame" },
   bottom: { label: "Banner below" },
   top: { label: "Banner above" },
@@ -276,7 +277,8 @@ export type QrOptions = {
   starColor?: string; // Paso QR.7: color de las estrellas del marco (aquí sí van los colores claros de la marca)
 };
 // Marcos que no llevan texto
-export const FRAMES_NO_TEXT = new Set(["none", "stars", "line"]);
+export const FRAMES_NO_TEXT = new Set(["none", "stars", "star1", "line"]);
+export const FRAMES_WITH_STARS = new Set(["stars", "star1"]);
 
 // Estilo del contenedor del logo (los diseños viejos solo tenían "placa blanca sí/no")
 export const logoStyleOf = (o: Pick<QrOptions, "logoStyle" | "logoBg">) => o.logoStyle ?? (o.logoBg ? "plate" : "none");
@@ -513,21 +515,25 @@ function frameSvg(o: QrOptions, S: number, U: number): FrameOut {
 
   // Paso QR.7: "Marco con estrellas" y "Solo marco" — línea sólida redondeada, sin texto, fuera de la zona blanca.
   // Las estrellas (colores claros de la marca, ej. amarillo) van sobre el marco, arriba y abajo, nunca en el código.
-  if (k === "stars" || k === "line") {
-    const sw = U * 1.15, t = k === "stars" ? U * 1.9 : sw / 2, W = B + t * 2, H = B + t * 2, r = U * 3.4;
-    const x0 = t, y0 = t, x1 = W - t, y1 = H - t, cx = W / 2, g = k === "stars" ? U * 5.4 : 0;
+  // Paso QR.7b: "star1" = una sola estrella arriba y abajo, con el marco JUSTO afuera de la zona blanca
+  // (la distancia código–marco es el "Margen", mínimo 4 cuadritos, lo que pide el estándar).
+  if (k === "stars" || k === "star1" || k === "line") {
+    // "stars" y "line" se quedan EXACTAMENTE como estaban (probados en la van); solo "star1" va pegado a la zona blanca
+    const withStars = k !== "line", tight = k === "star1", sw = U * 1.15, t = withStars ? U * 1.9 : sw / 2, Bt = tight ? S + sw : B, W = Bt + t * 2, H = Bt + t * 2, r = U * 3.4;
+    const x0 = t, y0 = t, x1 = W - t, y1 = H - t, cx = W / 2, g = k === "stars" ? U * 5.4 : k === "star1" ? U * 2.7 : 0;
     const line = `stroke="${fc}" stroke-width="${f(sw)}" stroke-linecap="round" stroke-linejoin="round"`, stroke = `fill="none" ${line}`;
     const card = rrS(x0, y0, x1 - x0, y1 - y0, r, bgFill);
     const outline = g
       ? `<path d="M${f(cx + g)} ${f(y0)}H${f(x1 - r)}Q${f(x1)} ${f(y0)} ${f(x1)} ${f(y0 + r)}V${f(y1 - r)}Q${f(x1)} ${f(y1)} ${f(x1 - r)} ${f(y1)}H${f(cx + g)}M${f(cx - g)} ${f(y1)}H${f(x0 + r)}Q${f(x0)} ${f(y1)} ${f(x0)} ${f(y1 - r)}V${f(y0 + r)}Q${f(x0)} ${f(y0)} ${f(x0 + r)} ${f(y0)}H${f(cx - g)}" ${stroke}/>`
       : rrS(x0, y0, x1 - x0, y1 - y0, r, "none", line);
     let stars = "";
-    if (k === "stars") {
+    if (withStars) {
       const sc = o.starColor || "#f5c52b";
       const one = (x: number, y: number, R: number) => `<path d="${star(x, y + R * 0.08, R, R * 0.5, 5)}" fill="${sc}" stroke="${sc}" stroke-width="${f(R * 0.14)}" stroke-linejoin="round"/>`;
-      for (const y of [y0, y1]) stars += one(cx - U * 3.3, y, U * 1.25) + one(cx, y, U * 1.8) + one(cx + U * 3.3, y, U * 1.25);
+      for (const y of [y0, y1]) stars += k === "star1" ? one(cx, y, U * 1.8) : one(cx - U * 3.3, y, U * 1.25) + one(cx, y, U * 1.8) + one(cx + U * 3.3, y, U * 1.25);
     }
-    return { W, H, x: t + P, y: t + P, back: card + outline + (stars ? `<g id="Estrellas">${stars}</g>` : "") };
+    const off = tight ? t + sw / 2 : t + P;
+    return { W, H, x: off, y: off, back: card + outline + (stars ? `<g id="Estrellas">${stars}</g>` : "") };
   }
 
   if (k === "bottom" || k === "top") {
