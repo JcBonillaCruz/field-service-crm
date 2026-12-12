@@ -214,6 +214,7 @@ export const FRAMES: Record<string, { label: string }> = {
   stars: { label: "Stars frame" },
   star1: { label: "One star frame" },
   texas: { label: "Texas star frame" },
+  "texas-solo": { label: "Lone star frame" },
   line: { label: "Plain frame" },
   bottom: { label: "Banner below" },
   top: { label: "Banner above" },
@@ -279,8 +280,8 @@ export type QrOptions = {
   starColor?: string; // Paso QR.7: color de las estrellas del marco (aquí sí van los colores claros de la marca)
 };
 // Marcos que no llevan texto
-export const FRAMES_NO_TEXT = new Set(["none", "stars", "star1", "line", "texas"]);
-export const FRAMES_WITH_STARS = new Set(["stars", "star1", "texas"]);
+export const FRAMES_NO_TEXT = new Set(["none", "stars", "star1", "line", "texas", "texas-solo"]);
+export const FRAMES_WITH_STARS = new Set(["stars", "star1", "texas", "texas-solo"]);
 
 // Estilo del contenedor del logo (los diseños viejos solo tenían "placa blanca sí/no")
 export const logoStyleOf = (o: Pick<QrOptions, "logoStyle" | "logoBg">) => o.logoStyle ?? (o.logoBg ? "plate" : "none");
@@ -520,20 +521,22 @@ function frameSvg(o: QrOptions, S: number, U: number): FrameOut {
   // Las estrellas (colores claros de la marca, ej. amarillo) van sobre el marco, arriba y abajo, nunca en el código.
   // Paso QR.7c: "texas" = la línea del marco llega a un círculo con la estrella de Texas adentro (arriba y abajo).
   // Probado con lector real: con el código a la misma distancia que "Marco con una estrella" se lee igual de lejos.
-  if (k === "texas") {
-    // QR.7d (Juan): el aro del círculo tiene el MISMO grosor que la línea del marco, el círculo es del tamaño de las
-    // esquinas redondas del marco, y la estrella queda centrada adentro con sus 5 puntas tocando justo el aro
-    // (la estrella va DEBAJO del aro, así ninguna punta se asoma por fuera).
-    const sw = U * 1.15, r = U * 3.4, Rb = r, t = Rb + sw / 2 + U * 0.2, mm = m0(o) * U, gap = mm + sw / 2, Bt = S - mm * 2 + gap * 2;
+  if (k === "texas" || k === "texas-solo") {
+    // QR.7f (Juan): círculo con estrella de Texas 35% más chico; "texas-solo" = la misma estrella sin círculo,
+    // un poco más chica que la del círculo de antes. La línea del marco se corta alrededor de la figura.
+    // Aro del círculo: 70% del grosor de la línea. La estrella toca el aro por dentro (va debajo del aro).
+    const solo = k === "texas-solo", sw = U * 1.15, r = U * 3.4, mm = m0(o) * U, gap = mm + sw / 2, Bt = S - mm * 2 + gap * 2;
+    const rw = sw * 0.7, Ro = solo ? U * 2.7 : U * 2.6, Rs = solo ? Ro : Ro - rw; // radio exterior y radio de la estrella
+    const t = Ro + U * 0.3, cut = solo ? Rs * 0.78 + U * 0.55 : Ro - sw * 0.35;
     const W = Bt + t * 2, H = Bt + t * 2, x0 = t, y0 = t, x1 = W - t, y1 = H - t, cx = W / 2;
     const line = `fill="none" stroke="${fc}" stroke-width="${f(sw)}" stroke-linecap="round" stroke-linejoin="round"`;
-    const outline = `<path d="M${f(cx + Rb + sw * 0.15)} ${f(y0)}H${f(x1 - r)}Q${f(x1)} ${f(y0)} ${f(x1)} ${f(y0 + r)}V${f(y1 - r)}Q${f(x1)} ${f(y1)} ${f(x1 - r)} ${f(y1)}H${f(cx + Rb + sw * 0.15)}M${f(cx - Rb - sw * 0.15)} ${f(y1)}H${f(x0 + r)}Q${f(x0)} ${f(y1)} ${f(x0)} ${f(y1 - r)}V${f(y0 + r)}Q${f(x0)} ${f(y0)} ${f(x0 + r)} ${f(y0)}H${f(cx - Rb - sw * 0.15)}" ${line}/>`;
-    // QR.7e (Juan): aro un poco más delgado que la línea del marco (donde la línea se junta con el aro se veía muy grueso).
-    // El círculo mide lo mismo por fuera; la estrella crece hasta tocar el aro por dentro.
-    const sc = o.starColor || "#f5c52b", rw = sw * 0.7, Ro = Rb + sw / 2, Rc = Ro - rw / 2, ri = Ro - rw;
-    const badge = (y: number) => `<circle cx="${f(cx)}" cy="${f(y)}" r="${f(Ro)}" fill="${solid}"/>`
-      + `<path d="${star(cx, y, ri + U * 0.08, (ri + U * 0.08) * 0.4, 5)}" fill="${sc}"/>`
-      + `<circle cx="${f(cx)}" cy="${f(y)}" r="${f(Rc)}" fill="none" stroke="${fc}" stroke-width="${f(rw)}"/>`;
+    const outline = `<path d="M${f(cx + cut)} ${f(y0)}H${f(x1 - r)}Q${f(x1)} ${f(y0)} ${f(x1)} ${f(y0 + r)}V${f(y1 - r)}Q${f(x1)} ${f(y1)} ${f(x1 - r)} ${f(y1)}H${f(cx + cut)}M${f(cx - cut)} ${f(y1)}H${f(x0 + r)}Q${f(x0)} ${f(y1)} ${f(x0)} ${f(y1 - r)}V${f(y0 + r)}Q${f(x0)} ${f(y0)} ${f(x0 + r)} ${f(y0)}H${f(cx - cut)}" ${line}/>`;
+    const sc = o.starColor || "#f5c52b";
+    const badge = (y: number) => solo
+      ? `<path d="${star(cx, y + Rs * 0.1, Rs, Rs * 0.4, 5)}" fill="${sc}"/>`
+      : `<circle cx="${f(cx)}" cy="${f(y)}" r="${f(Ro)}" fill="${solid}"/>`
+        + `<path d="${star(cx, y, Rs + U * 0.06, (Rs + U * 0.06) * 0.4, 5)}" fill="${sc}"/>`
+        + `<circle cx="${f(cx)}" cy="${f(y)}" r="${f(Ro - rw / 2)}" fill="none" stroke="${fc}" stroke-width="${f(rw)}"/>`;
     const off = t + gap - mm;
     return { W, H, x: off, y: off, back: rrS(x0, y0, x1 - x0, y1 - y0, r, bgFill) + outline + `<g id="Estrellas">${badge(y0)}${badge(y1)}</g>` };
   }

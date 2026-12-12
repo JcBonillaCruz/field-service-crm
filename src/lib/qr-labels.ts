@@ -16,7 +16,7 @@ const ES: Record<string, string> = {
   Pillow: "Almohada", "Tile ring": "Anillo de mosaicos", "Small circle": "Círculo chico", Burst: "Explosión", Clover: "Trébol", "Nine dots": "Nueve puntos",
   "Vertical bars": "Barras verticales", "Horizontal bars": "Barras horizontales", Target: "Diana", "Small rounded": "Redondeado chico", Pentagon: "Pentágono",
   "Star 6": "Estrella 6", "Star 4": "Estrella 4", "Four leaves": "Cuatro hojas", Bolt: "Rayo",
-  "No frame": "Sin marco", "Stars frame": "Marco con estrellas", "One star frame": "Marco con una estrella", "Texas star frame": "Marco estrella de Texas", "Plain frame": "Solo marco", "Banner below": "Banda abajo", "Banner above": "Banda arriba", "Bold frame": "Marco grueso", "Outline + text": "Contorno + texto",
+  "No frame": "Sin marco", "Stars frame": "Marco con estrellas", "One star frame": "Marco con una estrella", "Texas star frame": "Marco estrella de Texas", "Lone star frame": "Marco estrella sola", "Plain frame": "Solo marco", "Banner below": "Banda abajo", "Banner above": "Banda arriba", "Bold frame": "Marco grueso", "Outline + text": "Contorno + texto",
   "Pill label": "Etiqueta", Button: "Botón", "Bubble above": "Burbuja arriba", "Bubble below": "Burbuja abajo", "Tab below": "Pestaña abajo", "Tab above": "Pestaña arriba",
   Ribbon: "Listón", Sticker: "Calcomanía", "Round badge": "Insignia redonda", "Map pin": "Pin de mapa", Phone: "Teléfono", Browser: "Navegador", Clipboard: "Portapapeles",
   Polaroid: "Polaroid", Stamp: "Estampilla", "Corner accents": "Esquinas de color", "Scan corners": "Esquinas de escaneo", "Dashed ticket": "Boleto",
