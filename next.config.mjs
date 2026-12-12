@@ -15,6 +15,10 @@ const nextConfig = {
   experimental: { staleTimes: { dynamic: 30, static: 60 } }, // static = pantallas precargadas al pasar el mouse
   // Paso 7.5b: pdf.js (vista previa del reporte) trae un require opcional de "canvas" que solo existe en Node
   webpack: (config) => { config.resolve.alias = { ...(config.resolve.alias ?? {}), canvas: false }; return config; },
+  // Paso QR.7: el enlace corto del QR va en mayúsculas (código más simple = se lee de más lejos): /Q/CODIGO → /q/CODIGO
+  async rewrites() {
+    return [{ source: "/Q/:code", destination: "/q/:code" }];
+  },
   async headers() {
     return [
       {

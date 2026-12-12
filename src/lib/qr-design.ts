@@ -86,6 +86,22 @@ function placePath(d: string, ox: number, oy: number, k: number) {
   return out;
 }
 
+/* =====================================================================
+   Paso QR.7 · ESCANEO SEGURO A DISTANCIA
+   Cada forma se probó con lectores reales (zxing, el de Android) simulando una cámara
+   lejos, borrosa, con poca luz y con compresión. Solo quedan las formas que se leen desde
+   la misma distancia que el cuadro clásico. Las que fallaban (estrellas y rombos en el ojo,
+   pastillas, líneas, puntos chicos…) se quitaron; los diseños viejos que las usaban se
+   dibujan con la forma segura más parecida (ALIAS).
+   ===================================================================== */
+const ALIAS: Record<"body" | "frame" | "inner", Record<string, string>> = {
+  body: { smooth: "smooth-soft", hlines: "smooth-soft", "hlines-thin": "smooth-soft", vlines: "smooth-soft", "vlines-thin": "smooth-soft", hpill: "smooth-soft", vpill: "smooth-soft",
+    dot: "circle", "dot-sm": "circle", flower: "circle", mosaic: "rounded-sm", "square-sm": "rounded-sm", diamond: "rounded", "diamond-round": "rounded", "diamond-sm": "rounded", kite: "rounded" },
+  frame: { circle: "rounded-lg", pillow: "rounded-lg", "thick-round": "rounded", "squircle-bold": "squircle", chamfer: "rounded-xs", "one-cut": "one-corner", hexagon: "rounded-xs", octagon: "rounded-xs", drop: "leaf-l", "drop-in": "leaf-r" },
+  inner: { "circle-sm": "circle", "rounded-sm": "rounded", "square-sm": "square", "pill-v": "rounded", "diamond-round": "rounded-lg", "diamond-sm": "rounded-lg", diamond: "rounded-lg" },
+};
+const pick = <T,>(map: Record<string, T>, kind: keyof typeof ALIAS, key: string, def: string): T => map[key] ?? map[ALIAS[kind][key] ?? def] ?? map[def];
+
 /* ===================== CUERPO (cada módulo en un cuadrito 0–1) ===================== */
 export type Nb = { t: boolean; r: boolean; b: boolean; l: boolean };
 export type BodyShape = { label: string; d?: string; fn?: (n: Nb) => string };
@@ -100,46 +116,22 @@ const hline = (h: number) => (n: Nb) => { const y = (1 - h) / 2, r = h / 2; retu
 
 export const BODY: Record<string, BodyShape> = {
   square: { label: "Square", d: rect(0, 0, 1.02, 1.02) },
-  smooth: { label: "Liquid", fn: joined(0.5) },
   "smooth-soft": { label: "Soft liquid", fn: joined(0.3) },
   classy: { label: "Classy", fn: joined(0.5, "classy") },
   "classy-2": { label: "Classy 2", fn: joined(0.5, "classy2") },
-  vlines: { label: "Vertical lines", fn: vline(0.76) },
-  "vlines-thin": { label: "Thin vertical", fn: vline(0.52) },
-  hlines: { label: "Horizontal lines", fn: hline(0.76) },
-  "hlines-thin": { label: "Thin horizontal", fn: hline(0.52) },
   rounded: { label: "Rounded", d: rr(0.05, 0.05, 0.9, 0.9, 0.3) },
   "rounded-sm": { label: "Slightly rounded", d: rr(0.04, 0.04, 0.92, 0.92, 0.16) },
   squircle: { label: "Squircle", d: squircle(0.06, 0.06, 0.88) },
-  "square-sm": { label: "Small square", d: rect(0.14, 0.14, 0.72, 0.72) },
   circle: { label: "Circle", d: circle(0.5, 0.5, 0.5) },
-  dot: { label: "Dot", d: circle(0.5, 0.5, 0.4) },
-  "dot-sm": { label: "Small dot", d: circle(0.5, 0.5, 0.3) },
-  diamond: { label: "Diamond", d: "M.5 0L1 .5L.5 1L0 .5Z" },
-  "diamond-round": { label: "Soft diamond", d: roundDiamond(0.5, 0.5, 0.52) },
-  "diamond-sm": { label: "Small diamond", d: "M.5 .12L.88 .5L.5 .88L.12 .5Z" },
   hexagon: { label: "Hexagon", d: poly(0.5, 0.5, 6, 0.54, 0) },
   "hexagon-v": { label: "Hexagon 2", d: poly(0.5, 0.5, 6, 0.54) },
   octagon: { label: "Octagon", d: poly(0.5, 0.5, 8, 0.54, Math.PI / 8) },
   chamfer: { label: "Cut corners", d: chamfer(0.03, 0.03, 0.94, 0.26) },
-  plus: { label: "Plus", d: plusShape(0, 0, 1, 0.38) },
-  "plus-round": { label: "Soft plus", d: roundPlus(0, 0, 1, 0.42) },
-  cross: { label: "X", d: xShape(0.04, 0.04, 0.92, 0.3) },
-  sparkle: { label: "Sparkle", d: sparkle(0.5, 0.5, 0.56) },
-  star: { label: "Star", d: star(0.5, 0.54, 0.56, 0.24, 5) },
-  heart: { label: "Heart", d: heart(0.02, 0.06, 0.96) },
   leaf: { label: "Leaf", d: rr4(0, 0, 1, 1, 0.5, 0, 0.5, 0) },
   "leaf-2": { label: "Leaf 2", d: rr4(0, 0, 1, 1, 0, 0.5, 0, 0.5) },
   drop: { label: "Drop", d: rr4(0.04, 0.04, 0.92, 0.92, 0.46, 0.46, 0, 0.46) },
-  vpill: { label: "Vertical pill", d: rr(0.22, 0.02, 0.56, 0.96, 0.28) },
-  hpill: { label: "Horizontal pill", d: rr(0.02, 0.22, 0.96, 0.56, 0.28) },
   shield: { label: "Shield", d: shield(0.06, 0.04, 0.88, 0.92) },
-  flower: { label: "Flower", d: circle(0.5, 0.27, 0.23) + circle(0.73, 0.5, 0.23) + circle(0.5, 0.73, 0.23) + circle(0.27, 0.5, 0.23) + circle(0.5, 0.5, 0.2) },
-  triangle: { label: "Triangle", d: "M.5 .06L.98 .92H.02Z" },
   // Paso QR.1: 6 diseños nuevos
-  mosaic: { label: "Mosaic", d: rr(0.09, 0.09, 0.82, 0.82, 0.1) },
-  "soft-star": { label: "Soft star", d: sparkle(0.5, 0.5, 0.58, 0.34) },
-  kite: { label: "Kite", d: "M.5 0L.86 .5L.5 1L.14 .5Z" },
   pebble: { label: "Pebble", d: rr4(0.04, 0.04, 0.92, 0.92, 0.46, 0.14, 0.46, 0.14) },
 };
 
@@ -183,38 +175,24 @@ export const EYE_FRAME: Record<string, { label: string; d: string }> = {
   rounded: { label: "Rounded", d: ring(rr(0, 0, 7, 7, 2), rr(1, 1, 5, 5, 1.3)) },
   "rounded-lg": { label: "Extra round", d: ring(rr(0, 0, 7, 7, 2.9), rr(1, 1, 5, 5, 2)) },
   squircle: { label: "Squircle", d: ring(squircle(0, 0, 7, 0.46), squircle(1, 1, 5, 0.4)) },
-  circle: { label: "Circle", d: ring(circle(3.5, 3.5, 3.5), circle(3.5, 3.5, 2.5)) },
   thick: { label: "Bold square", d: ring(rect(0, 0, 7, 7), rect(1.3, 1.3, 4.4, 4.4)) },
-  "thick-round": { label: "Bold round", d: ring(rr(0, 0, 7, 7, 2.2), rr(1.3, 1.3, 4.4, 4.4, 1.1)) },
   "leaf-l": { label: "Leaf", d: ring(rr4(0, 0, 7, 7, 3, 0, 3, 0), rr4(1, 1, 5, 5, 2.1, 0, 2.1, 0)) },
   "leaf-r": { label: "Leaf 2", d: ring(rr4(0, 0, 7, 7, 0, 3, 0, 3), rr4(1, 1, 5, 5, 0, 2.1, 0, 2.1)) },
-  drop: { label: "Drop", d: ring(rr4(0, 0, 7, 7, 3.2, 3.2, 0, 3.2), rr4(1, 1, 5, 5, 2.3, 2.3, 0, 2.3)) },
-  "drop-in": { label: "Drop 2", d: ring(rr4(0, 0, 7, 7, 3.2, 3.2, 3.2, 0), rr4(1, 1, 5, 5, 2.3, 2.3, 2.3, 0)) },
   "one-corner": { label: "One round corner", d: ring(rr4(0, 0, 7, 7, 3, 0, 0, 0), rr4(1, 1, 5, 5, 2.1, 0, 0, 0)) },
-  chamfer: { label: "Cut corners", d: ring(chamfer(0, 0, 7, 2), chamfer(1, 1, 5, 1.4)) },
-  "one-cut": { label: "One cut corner", d: ring("M2 0H7V7H0V2Z", "M2.4 1H6V6H1V2.4Z") },
-  octagon: { label: "Octagon", d: ring(poly(3.5, 3.5, 8, 3.79, Math.PI / 8), poly(3.5, 3.5, 8, 2.75, Math.PI / 8)) },
   shield: { label: "Shield", d: ring(shield(0, 0, 7, 7), shield(1, 1, 5, 5)) },
   "sq-round-in": { label: "Square + round", d: ring(rect(0, 0, 7, 7), rr(1, 1, 5, 5, 1.8)) },
-  hexagon: { label: "Hexagon", d: ring(poly(3.5, 3.5, 6, 3.75, 0), poly(3.5, 3.5, 6, 2.8, 0)) },
   // Paso QR.1: 10 diseños nuevos
-  "squircle-bold": { label: "Bold squircle", d: ring(squircle(0, 0, 7, 0.46), squircle(1.3, 1.3, 4.4, 0.38)) },
-  pillow: { label: "Pillow", d: ring(rr(0, 0, 7, 7, 3.1), rr(1.25, 1.25, 4.5, 4.5, 1.5)) },
   tiles: { label: "Tile ring", d: (() => { let d = ""; for (let i = 0; i < 7; i++) for (let j = 0; j < 7; j++) if (i === 0 || j === 0 || i === 6 || j === 6) d += rr(j + 0.06, i + 0.06, 0.88, 0.88, 0.22); return d; })() },
 };
 
 /* ===================== CENTRO DEL OJO (3×3) ===================== */
 export const EYE_INNER: Record<string, { label: string; d: string; fit?: number }> = {
   square: { label: "Square", d: rect(0, 0, 3, 3) },
-  "square-sm": { label: "Small square", d: rect(0.3, 0.3, 2.4, 2.4) },
   "rounded-xs": { label: "Soft square", d: rr(0, 0, 3, 3, 0.4) },
   rounded: { label: "Rounded", d: rr(0, 0, 3, 3, 0.85) },
   "rounded-lg": { label: "Extra round", d: rr(0, 0, 3, 3, 1.2) },
   squircle: { label: "Squircle", d: squircle(0, 0, 3, 0.46) },
   circle: { label: "Circle", d: circle(1.5, 1.5, 1.5) },
-  "circle-sm": { label: "Small circle", d: circle(1.5, 1.5, 1.15) },
-  diamond: { label: "Diamond", d: "M1.5 0L3 1.5L1.5 3L0 1.5Z" },
-  "diamond-round": { label: "Soft diamond", d: roundDiamond(1.5, 1.5, 1.6) },
   "leaf-l": { label: "Leaf", d: rr4(0, 0, 3, 3, 1.4, 0, 1.4, 0) },
   "leaf-r": { label: "Leaf 2", d: rr4(0, 0, 3, 3, 0, 1.4, 0, 1.4) },
   drop: { label: "Drop", d: rr4(0, 0, 3, 3, 1.45, 1.45, 0, 1.45) },
@@ -223,26 +201,17 @@ export const EYE_INNER: Record<string, { label: string; d: string; fit?: number 
   chamfer: { label: "Cut corners", d: chamfer(0, 0, 3, 0.8) },
   octagon: { label: "Octagon", d: poly(1.5, 1.5, 8, 1.62, Math.PI / 8) },
   hexagon: { label: "Hexagon", d: poly(1.5, 1.5, 6, 1.62, 0) },
-  plus: { label: "Plus", fit: 1.32, d: plusShape(0, 0, 3, 1.1) },
-  "plus-round": { label: "Soft plus", fit: 1.22, d: roundPlus(0, 0, 3, 1.2) },
-  sparkle: { label: "Sparkle", fit: 1.32, d: sparkle(1.5, 1.5, 1.7, 0.2) },
-  star: { label: "Star", fit: 1.32, d: star(1.5, 1.66, 1.68, 0.85, 5) },
-  "star-8": { label: "Burst", d: star(1.5, 1.5, 1.65, 1.05, 8) },
-  heart: { label: "Heart", d: heart(0, 0.1, 3) },
-  flower: { label: "Flower", d: circle(1.5, 0.75, 0.72) + circle(2.25, 1.5, 0.72) + circle(1.5, 2.25, 0.72) + circle(0.75, 1.5, 0.72) + circle(1.5, 1.5, 0.7) },
   shield: { label: "Shield", d: shield(0.1, 0, 2.8, 3) },
-  "pill-v": { label: "Vertical pill", fit: 1.32, d: rr(0.6, 0, 1.8, 3, 0.9) },
   // Paso QR.1: 10 diseños nuevos (todos centrados en el cuadro 3×3, así se ven derechos en los tres ojos)
-  "rounded-sm": { label: "Small rounded", d: rr(0.3, 0.3, 2.4, 2.4, 0.7) },
-  "diamond-sm": { label: "Small diamond", fit: 1.12, d: "M1.5 0.25L2.75 1.5L1.5 2.75L0.25 1.5Z" },
-  triangle: { label: "Triangle", fit: 1.12, d: "M1.5 0.2L2.95 2.7H0.05Z" },
   pentagon: { label: "Pentagon", d: poly(1.5, 1.6, 5, 1.62) },
-  "star-6": { label: "Star 6", d: star(1.5, 1.5, 1.68, 0.92, 6) },
 };
 
 /* ===================== MARCOS CON TEXTO ===================== */
 export const FRAMES: Record<string, { label: string }> = {
   none: { label: "No frame" },
+  // Paso QR.7: marcos sin texto (el marco va FUERA de la zona blanca, nunca pegado al código)
+  stars: { label: "Stars frame" },
+  line: { label: "Plain frame" },
   bottom: { label: "Banner below" },
   top: { label: "Banner above" },
   thick: { label: "Bold frame" },
@@ -304,7 +273,10 @@ export type QrOptions = {
   logoFill?: "white" | "none"; // Paso QR.2: fondo blanco detrás del logo o transparente
   logoBorder?: string; // color del borde del contenedor
   logoRound?: number; // esquinas redondeadas de la imagen del logo (0–1)
+  starColor?: string; // Paso QR.7: color de las estrellas del marco (aquí sí van los colores claros de la marca)
 };
+// Marcos que no llevan texto
+export const FRAMES_NO_TEXT = new Set(["none", "stars", "line"]);
 
 // Estilo del contenedor del logo (los diseños viejos solo tenían "placa blanca sí/no")
 export const logoStyleOf = (o: Pick<QrOptions, "logoStyle" | "logoBg">) => o.logoStyle ?? (o.logoBg ? "plate" : "none");
@@ -378,11 +350,55 @@ export function fitLogo(qr: QrLike, size: number, pad: number, radius: number) {
   const lo = (n - lm) / 2;
   return { lm, pad: p, lo, bx: lo - p, bs: lm + 2 * p, pr: 0, covered: () => false, reduced: true };
 }
+// =====================================================================
+// Paso QR.7 · Motor de escaneo seguro (se aplica SIEMPRE, sin avisos al usuario)
+// =====================================================================
+// Zona blanca mínima alrededor del código: 4 cuadritos (lo que pide el estándar)
+export const MIN_MARGIN = 4;
+// Nivel de corrección automático: menos cuadritos = cuadritos más grandes = se lee de más lejos.
+//   Sin logo: M (15%, aguanta polvo y rayones). Con logo: Q (25%) y el logo se ajusta solo para que quepa.
+//   (Antes con logo era H: el código salía más denso y se leía de más cerca.)
+export const autoEc = (o: Pick<QrOptions, "logo">): "M" | "Q" => (o.logo ? "Q" : "M");
+// Enlaces web más cortos para el código: "https://misitio.com" → "HTTPS://MISITIO.COM".
+// La parte "https://dominio" no distingue mayúsculas, y en mayúsculas el código usa el modo
+// alfanumérico (más compacto) → menos cuadritos. La ruta (después del dominio) no se toca,
+// salvo el enlace corto de BrightPro (/q/código), que también acepta mayúsculas (/Q/CÓDIGO).
+export function compactText(text: string) {
+  const m = /^(https?):\/\/([a-z0-9.-]+(?::\d+)?)(\/.*)?$/i.exec(text.trim());
+  if (!m) return text;
+  let path = m[3] ?? "";
+  if (path === "/") path = "";
+  if (/^\/q\/[a-z0-9]+$/i.test(path)) path = path.toUpperCase();
+  return `${m[1].toUpperCase()}://${m[2].toUpperCase()}${path}`;
+}
+// Contraste (como lo mide la cámara al pasar la foto a blanco y negro)
+const rgbOf = (hex: string) => { const h = (hex || "#000000").replace("#", ""); const n = parseInt((h.length === 3 ? h.split("").map((c) => c + c).join("") : h).padEnd(6, "0").slice(0, 6), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+const lumOf = (rgb: number[]) => { const c = rgb.map((v) => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+export const contrastOf = (a: string, b: string) => { const x = lumOf(rgbOf(a)), y = lumOf(rgbOf(b)); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+const toHex = (rgb: number[]) => "#" + rgb.map((v) => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, "0")).join("");
+// Oscurece un color (mismo tono) solo lo necesario para que la cámara lo vea oscuro
+function darkEnough(hex: string, bg: string, min: number) {
+  if (contrastOf(hex, bg) >= min) return hex;
+  const rgb = rgbOf(hex);
+  for (let k = 0.95; k > 0; k -= 0.05) { const c = toHex(rgb.map((v) => v * k)); if (contrastOf(c, bg) >= min) return c; }
+  return "#000000";
+}
+export const MIN_CONTRAST = 3.2;
+// Colores que de verdad se dibujan en el código. Los colores claros (como el amarillo) van en el
+// logo o en las estrellas del marco; en los ojos se usa el color oscuro del código.
+export function scanColors(o: Pick<QrOptions, "fg" | "fg2" | "bg" | "transparent" | "eyeFrameColor" | "eyeInnerColor">) {
+  const base = o.transparent ? "#ffffff" : contrastOf(o.bg, "#000000") >= contrastOf(o.bg, "#ffffff") ? o.bg : "#ffffff"; // fondo siempre claro
+  const fg = darkEnough(o.fg, base, MIN_CONTRAST), fg2 = darkEnough(o.fg2, base, MIN_CONTRAST);
+  const eyeFrame = contrastOf(o.eyeFrameColor, base) >= MIN_CONTRAST ? o.eyeFrameColor : fg;
+  const eyeInner = contrastOf(o.eyeInnerColor, base) >= MIN_CONTRAST ? o.eyeInnerColor : eyeFrame;
+  return { bg: base, fg, fg2, eyeFrame, eyeInner };
+}
+
 // Para la pantalla: avisar si el logo se achicó para que el código funcione
 export function logoWasReduced(o: QrOptions) {
   if (!o.logo) return false;
   try {
-    const qr = QRCode.create(o.text || " ", { errorCorrectionLevel: "H" }) as unknown as QrLike;
+    const qr = QRCode.create(compactText(o.text || " "), { errorCorrectionLevel: autoEc(o) }) as unknown as QrLike;
     return fitLogo(qr, o.logoSize, o.logoPad, o.logoRadius).reduced;
   } catch { return false; }
 }
@@ -390,9 +406,11 @@ export function logoWasReduced(o: QrOptions) {
 // Arma el SVG completo (cuerpo, ojos, colores, logo y marco)
 // "out": tamaño real en pixeles del lado más largo (descargas). Sin "out", el tamaño de diseño.
 export function buildQrSvg(o: QrOptions, out?: number) {
-  // Con logo SIEMPRE nivel H (el más fuerte), para aguantar lo que el logo tapa
-  const qr = QRCode.create(o.text || " ", { errorCorrectionLevel: o.logo ? "H" : o.ec });
-  const n = qr.modules.size, m = o.margin, U = 10, S = (n + 2 * m) * U;
+  // Paso QR.7: nivel automático, enlace compacto, zona blanca mínima y colores que la cámara sí ve
+  const qr = QRCode.create(compactText(o.text || " "), { errorCorrectionLevel: autoEc(o) });
+  const n = qr.modules.size, m = Math.max(MIN_MARGIN, Math.round(o.margin || 0)), U = 10, S = (n + 2 * m) * U;
+  const sc = scanColors(o);
+  o = { ...o, fg: sc.fg, fg2: sc.fg2, eyeFrameColor: sc.eyeFrame, eyeInnerColor: sc.eyeInner, bg: o.transparent ? o.bg : sc.bg };
   const isEye = (r: number, c: number) => (r < 7 && c < 7) || (r < 7 && c >= n - 7) || (r >= n - 7 && c < 7);
 
   // ----- Logo: caja del logo + placa blanca (redondeada por fuera), ajustada para que SIEMPRE escanee -----
@@ -402,7 +420,7 @@ export function buildQrSvg(o: QrOptions, out?: number) {
   const inLogo = (r: number, c: number) => Boolean(fit && fit.covered(r, c));
 
   const on = (r: number, c: number) => r >= 0 && c >= 0 && r < n && c < n && qr.modules.get(r, c) === 1 && !isEye(r, c) && !inLogo(r, c);
-  const shape = BODY[o.body] ?? BODY.rounded;
+  const shape = pick(BODY, "body", o.body, "rounded");
   let body = "";
   for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
     if (!on(r, c)) continue;
@@ -410,7 +428,7 @@ export function buildQrSvg(o: QrOptions, out?: number) {
     body += placePath(d, (c + m) * U, (r + m) * U, U);
   }
 
-  const ef = EYE_FRAME[o.eyeFrame] ?? EYE_FRAME.rounded, ei = EYE_INNER[o.eyeInner] ?? EYE_INNER.rounded;
+  const ef = pick(EYE_FRAME, "frame", o.eyeFrame, "rounded"), ei = pick(EYE_INNER, "inner", o.eyeInner, "rounded");
   // Paso QR.1: el marco gira según la esquina (se ve espejeado y bonito), pero el CENTRO queda derecho
   // en los tres ojos (antes la estrella salía chueca a la derecha y abajo) y se gira con el control.
   const each = o.eyeRotEach ?? [0, 0, 0];
@@ -465,12 +483,13 @@ export function buildQrSvg(o: QrOptions, out?: number) {
     const lx = (lo + m) * U + inset, ls = lm * U - inset * 2;
     const lr = Math.max(0, Math.min(1, o.logoRound ?? 0)) * ls / 2;
     if (lr > 0) defs += `<clipPath id="qlc"><rect x="${f(lx)}" y="${f(lx)}" width="${f(ls)}" height="${f(ls)}" rx="${f(lr)}"/></clipPath>`;
-    logo += `<image href="${o.logo}" x="${f(lx)}" y="${f(lx)}" width="${f(ls)}" height="${f(ls)}" preserveAspectRatio="xMidYMid ${lr > 0 ? "slice" : "meet"}"${lr > 0 ? ` clip-path="url(#qlc)"` : ""}/>`;
+    logo += `<image href="${o.logo}" xlink:href="${o.logo}" x="${f(lx)}" y="${f(lx)}" width="${f(ls)}" height="${f(ls)}" preserveAspectRatio="xMidYMid ${lr > 0 ? "slice" : "meet"}"${lr > 0 ? ` clip-path="url(#qlc)"` : ""}/>`;
   }
-  const code = `${defs ? `<defs>${defs}</defs>` : ""}<path d="${body}" fill="${paint}"/>${eyes}${logo}`;
+  // Paso QR.7: capas con nombre (Illustrator las muestra así) para que nadie borre el código sin querer
+  const code = `${defs ? `<defs>${defs}</defs>` : ""}<g id="QR-codigo-NO-EDITAR"><path d="${body}" fill="${paint}"/>${eyes}</g>${logo ? `<g id="Logo">${logo}</g>` : ""}`;
   const fr = frameSvg(o, S, U);
   const k = out ? out / Math.max(fr.W, fr.H) : 1;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${f(fr.W)} ${f(fr.H)}" width="${Math.round(fr.W * k)}" height="${Math.round(fr.H * k)}">${fr.defs ?? ""}${fr.back}<g transform="translate(${f(fr.x)} ${f(fr.y)})">${code}</g>${fr.front ?? ""}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.1" viewBox="0 0 ${f(fr.W)} ${f(fr.H)}" width="${Math.round(fr.W * k)}" height="${Math.round(fr.H * k)}">${fr.defs ?? ""}<g id="Fondo-y-marco">${fr.back}</g><g transform="translate(${f(fr.x)} ${f(fr.y)})">${code}</g>${fr.front ? `<g id="Marco-frente">${fr.front}</g>` : ""}</svg>`;
 }
 
 /* ---------- Marcos ---------- */
@@ -491,6 +510,25 @@ function frameSvg(o: QrOptions, S: number, U: number): FrameOut {
   const rrS = (x: number, y: number, w: number, h: number, r: number, fill: string, extra = "") => `<rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" rx="${f(r)}" fill="${fill}" ${extra}/>`;
   const B = S + P * 2; // caja del código con su aire
   const k = o.frame;
+
+  // Paso QR.7: "Marco con estrellas" y "Solo marco" — línea sólida redondeada, sin texto, fuera de la zona blanca.
+  // Las estrellas (colores claros de la marca, ej. amarillo) van sobre el marco, arriba y abajo, nunca en el código.
+  if (k === "stars" || k === "line") {
+    const sw = U * 1.15, t = k === "stars" ? U * 1.9 : sw / 2, W = B + t * 2, H = B + t * 2, r = U * 3.4;
+    const x0 = t, y0 = t, x1 = W - t, y1 = H - t, cx = W / 2, g = k === "stars" ? U * 5.4 : 0;
+    const line = `stroke="${fc}" stroke-width="${f(sw)}" stroke-linecap="round" stroke-linejoin="round"`, stroke = `fill="none" ${line}`;
+    const card = rrS(x0, y0, x1 - x0, y1 - y0, r, bgFill);
+    const outline = g
+      ? `<path d="M${f(cx + g)} ${f(y0)}H${f(x1 - r)}Q${f(x1)} ${f(y0)} ${f(x1)} ${f(y0 + r)}V${f(y1 - r)}Q${f(x1)} ${f(y1)} ${f(x1 - r)} ${f(y1)}H${f(cx + g)}M${f(cx - g)} ${f(y1)}H${f(x0 + r)}Q${f(x0)} ${f(y1)} ${f(x0)} ${f(y1 - r)}V${f(y0 + r)}Q${f(x0)} ${f(y0)} ${f(x0 + r)} ${f(y0)}H${f(cx - g)}" ${stroke}/>`
+      : rrS(x0, y0, x1 - x0, y1 - y0, r, "none", line);
+    let stars = "";
+    if (k === "stars") {
+      const sc = o.starColor || "#f5c52b";
+      const one = (x: number, y: number, R: number) => `<path d="${star(x, y + R * 0.08, R, R * 0.5, 5)}" fill="${sc}" stroke="${sc}" stroke-width="${f(R * 0.14)}" stroke-linejoin="round"/>`;
+      for (const y of [y0, y1]) stars += one(cx - U * 3.3, y, U * 1.25) + one(cx, y, U * 1.8) + one(cx + U * 3.3, y, U * 1.25);
+    }
+    return { W, H, x: t + P, y: t + P, back: card + outline + (stars ? `<g id="Estrellas">${stars}</g>` : "") };
+  }
 
   if (k === "bottom" || k === "top") {
     const bh = U * 8, W = B, H = B + bh, sw = U * 1.2, e = sw / 2;

@@ -14493,7 +14493,8 @@
     "latest": "Latest",
     "useVersion": "Use this version",
     "modeDirectShort": "Direct",
-    "vectorNote": "vector (zoom without pixels)"
+    "vectorNote": "vector (zoom without pixels)",
+    "cStars": "Stars"
   },
   "tradeForms": {
     "locale": "en-US",
