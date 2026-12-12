@@ -527,11 +527,13 @@ function frameSvg(o: QrOptions, S: number, U: number): FrameOut {
     const sw = U * 1.15, r = U * 3.4, Rb = r, t = Rb + sw / 2 + U * 0.2, mm = m0(o) * U, gap = mm + sw / 2, Bt = S - mm * 2 + gap * 2;
     const W = Bt + t * 2, H = Bt + t * 2, x0 = t, y0 = t, x1 = W - t, y1 = H - t, cx = W / 2;
     const line = `fill="none" stroke="${fc}" stroke-width="${f(sw)}" stroke-linecap="round" stroke-linejoin="round"`;
-    const outline = `<path d="M${f(cx + Rb)} ${f(y0)}H${f(x1 - r)}Q${f(x1)} ${f(y0)} ${f(x1)} ${f(y0 + r)}V${f(y1 - r)}Q${f(x1)} ${f(y1)} ${f(x1 - r)} ${f(y1)}H${f(cx + Rb)}M${f(cx - Rb)} ${f(y1)}H${f(x0 + r)}Q${f(x0)} ${f(y1)} ${f(x0)} ${f(y1 - r)}V${f(y0 + r)}Q${f(x0)} ${f(y0)} ${f(x0 + r)} ${f(y0)}H${f(cx - Rb)}" ${line}/>`;
-    const sc = o.starColor || "#f5c52b", ri = Rb - sw / 2;
-    const badge = (y: number) => `<circle cx="${f(cx)}" cy="${f(y)}" r="${f(Rb)}" fill="${solid}"/>`
+    const outline = `<path d="M${f(cx + Rb + sw * 0.15)} ${f(y0)}H${f(x1 - r)}Q${f(x1)} ${f(y0)} ${f(x1)} ${f(y0 + r)}V${f(y1 - r)}Q${f(x1)} ${f(y1)} ${f(x1 - r)} ${f(y1)}H${f(cx + Rb + sw * 0.15)}M${f(cx - Rb - sw * 0.15)} ${f(y1)}H${f(x0 + r)}Q${f(x0)} ${f(y1)} ${f(x0)} ${f(y1 - r)}V${f(y0 + r)}Q${f(x0)} ${f(y0)} ${f(x0 + r)} ${f(y0)}H${f(cx - Rb - sw * 0.15)}" ${line}/>`;
+    // QR.7e (Juan): aro un poco más delgado que la línea del marco (donde la línea se junta con el aro se veía muy grueso).
+    // El círculo mide lo mismo por fuera; la estrella crece hasta tocar el aro por dentro.
+    const sc = o.starColor || "#f5c52b", rw = sw * 0.7, Ro = Rb + sw / 2, Rc = Ro - rw / 2, ri = Ro - rw;
+    const badge = (y: number) => `<circle cx="${f(cx)}" cy="${f(y)}" r="${f(Ro)}" fill="${solid}"/>`
       + `<path d="${star(cx, y, ri + U * 0.08, (ri + U * 0.08) * 0.4, 5)}" fill="${sc}"/>`
-      + `<circle cx="${f(cx)}" cy="${f(y)}" r="${f(Rb)}" fill="none" stroke="${fc}" stroke-width="${f(sw)}"/>`;
+      + `<circle cx="${f(cx)}" cy="${f(y)}" r="${f(Rc)}" fill="none" stroke="${fc}" stroke-width="${f(rw)}"/>`;
     const off = t + gap - mm;
     return { W, H, x: off, y: off, back: rrS(x0, y0, x1 - x0, y1 - y0, r, bgFill) + outline + `<g id="Estrellas">${badge(y0)}${badge(y1)}</g>` };
   }
