@@ -7,14 +7,10 @@ import { Locale, setLocaleCookie } from "@/i18n/config";
 import localFont from "next/font/local";
 import { CompanyArt, PayArt, ReportsArt, TeamHoursArt } from "@/components/auth/BenefitArts";
 
-// 25 dic: Poppins en todas las pantallas de acceso (beta y producción), guardada en el proyecto. Títulos en 700, textos en 500.
+// 25 dic: Poppins 700 SOLO en lo importante (título, "para entrar a BrightPro" y botón de entrar), con var(--font-auth).
+// Todo lo demás usa la letra normal de la app.
 const poppins = localFont({
-  src: [
-    { path: "../app/fonts/Poppins-500.woff2", weight: "500", style: "normal" },
-    { path: "../app/fonts/Poppins-600.woff2", weight: "600", style: "normal" },
-    { path: "../app/fonts/Poppins-700.woff2", weight: "700", style: "normal" },
-  ],
-  display: "swap",
+  src: "../app/fonts/Poppins-700.woff2", weight: "700", style: "normal", display: "swap", variable: "--font-auth",
   fallback: ["system-ui", "-apple-system", "Segoe UI", "Arial", "sans-serif"],
 });
 
@@ -112,7 +108,7 @@ function LangSwitch() {
       </svg>
       {(["en", "es"] as const).map((l) => (
         <button key={l} type="button" role="radio" aria-checked={locale === l} onClick={() => pick(l)}
-          className={`rounded-full px-3 py-1 transition-colors ${locale === l ? "bg-[#d3efe9] font-bold text-[#0b5f58]" : "font-semibold text-slate-600 hover:text-[#0b1f3a]"}`}>
+          className={`rounded-full px-3 py-1 font-medium transition-colors ${locale === l ? "bg-[#d3efe9] text-[#0b5f58]" : "text-slate-600 hover:text-[#0b1f3a]"}`}>
           {l === "en" ? "English" : "Español"}
         </button>
       ))}
@@ -139,7 +135,7 @@ export default function AuthShell({ children, corner }: { children: React.ReactN
   const current = SLIDES[slide];
 
   return (
-    <main className={`${poppins.className} relative flex min-h-screen flex-col overflow-hidden bg-[#dde1e7] font-medium`}>
+    <main className={`${poppins.variable} relative flex min-h-screen flex-col overflow-hidden bg-[#dde1e7]`}>
       {/* 25 dic: fondo solo en grises (sin verde), con más diferencia entre tonos para que se note en monitores claros */}
       <svg className="absolute inset-0 h-full w-full" preserveAspectRatio="none" viewBox="0 0 1440 900" aria-hidden="true">
         <polygon points="0,0 520,0 180,900 0,900" fill="#eceff2" />
@@ -150,12 +146,12 @@ export default function AuthShell({ children, corner }: { children: React.ReactN
       <div className="relative z-10 flex justify-end px-4 pt-4 sm:px-6"><LangSwitch /></div>
       <div className="relative z-10 flex flex-1 flex-col items-center justify-center px-4 pb-10 pt-4">
         <div className="w-full max-w-[920px] overflow-hidden rounded-[18px] border-[1.5px] border-[#8796a8] bg-white shadow-[0_0_0_9px_rgba(255,255,255,0.6),0_4px_10px_rgba(11,31,58,0.1),0_30px_64px_rgba(11,31,58,0.24)] grid md:grid-cols-[1.1fr_1fr]">
-          <section className="p-8 sm:p-12 [&_h1]:font-bold">{children}</section>
+          <section className="p-8 sm:p-12 [&_h1]:font-bold [&_h1]:[font-family:var(--font-auth)]">{children}</section>
 
           <section className="relative hidden md:flex flex-col items-center justify-center border-l border-[#c3ccd6] px-10 py-12 text-center">
             <div key={slide} className="flex flex-col items-center animate-[fadeIn_0.5s_ease]">
               <div className="h-[170px] w-[260px]">{current.art}</div>
-              <h2 className="mt-6 text-lg font-bold text-[#0b1f3a] [text-wrap:balance]">{current.title}</h2>
+              <h2 className="mt-6 text-lg font-semibold text-[#0b1f3a] [text-wrap:balance]">{current.title}</h2>
               <p className="mt-2 max-w-[300px] text-[15px] leading-relaxed text-[#3f4f63]">{current.text}</p>
             </div>
             <div className="mt-8 flex gap-2">
@@ -169,13 +165,13 @@ export default function AuthShell({ children, corner }: { children: React.ReactN
                 />
               ))}
             </div>
-            {corner && <div className="absolute bottom-4 right-5 flex items-center gap-4 text-[12.5px] font-semibold text-slate-500">{corner}</div>}
+            {corner && <div className="absolute bottom-4 right-5 flex items-center gap-4 text-[12.5px] text-slate-500">{corner}</div>}
           </section>
         </div>
-        {corner && <div className="mt-7 flex items-center justify-center gap-4 text-[12.5px] font-semibold text-slate-600 md:hidden">{corner}</div>}
+        {corner && <div className="mt-7 flex items-center justify-center gap-4 text-[12.5px] text-slate-600 md:hidden">{corner}</div>}
       </div>
 
-      <footer className="relative z-10 pb-6 text-center text-xs font-semibold text-slate-600">
+      <footer className="relative z-10 pb-6 text-center text-xs text-slate-600">
         {t("rights")}
       </footer>
 
