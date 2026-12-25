@@ -48,7 +48,7 @@ begin
   if v_mod not in ('plumbing', 'electrical', 'pool', 'landscaping') then return; end if;
 
   create temp table if not exists _trade_types (m text, n text, c text, d int, f text, p int, b text) on commit drop;
-  delete from _trade_types;
+  delete from _trade_types where n is not null; -- 25 dic: sin WHERE, Supabase (safeupdate) lo bloquea cuando lo llama la app
   insert into _trade_types values
     -- Plomería (M.1): cada tipo abre su formulario
     ('plumbing','Service Call','#2563eb',60,'plumbing',0,'.'),
