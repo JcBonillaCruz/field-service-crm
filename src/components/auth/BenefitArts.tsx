@@ -7,8 +7,8 @@ const INK = "#0b1f3a";
 export function CompanyArt() {
   return (
     <svg viewBox="0 0 260 170" className="w-full h-full" aria-hidden="true">
-      <ellipse cx="130" cy="152" rx="100" ry="10" fill="#eef2f6" />
-      <rect x="30" y="22" width="200" height="122" rx="12" fill="#fff" stroke="#dbe4ea" />
+      <ellipse cx="130" cy="152" rx="100" ry="10" fill="#d3dce5" />
+      <rect x="30" y="22" width="200" height="122" rx="12" fill="#fff" stroke="#a9b7c6" />
       <rect x="30" y="22" width="44" height="122" rx="12" fill="#f4f6f8" />
       {[0, 1, 2, 3].map((i) => <rect key={i} x="42" y={38 + i * 18} width="20" height="8" rx="4" fill={i === 1 ? TEAL : "#d9e1e8"} />)}
       {[0, 1, 2].map((i) => (
@@ -29,7 +29,7 @@ export function CompanyArt() {
 export function PayArt() {
   return (
     <svg viewBox="0 0 260 170" className="w-full h-full" aria-hidden="true">
-      <ellipse cx="130" cy="152" rx="100" ry="10" fill="#eef2f6" />
+      <ellipse cx="130" cy="152" rx="100" ry="10" fill="#d3dce5" />
       <rect x="92" y="14" width="76" height="132" rx="14" fill={INK} />
       <rect x="98" y="24" width="64" height="112" rx="8" fill="#fff" />
       <rect x="106" y="34" width="30" height="6" rx="3" fill={INK} />
@@ -41,7 +41,7 @@ export function PayArt() {
       <rect x="106" y="116" width="48" height="12" rx="6" fill={TEAL} />
       <circle cx="184" cy="40" r="20" fill={TEAL_LIGHT} />
       <path d="M175 40l6 6 12-12" stroke="#fff" strokeWidth="4.5" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-      <rect x="40" y="96" width="44" height="28" rx="6" fill="#fff" stroke="#dbe4ea" />
+      <rect x="40" y="96" width="44" height="28" rx="6" fill="#fff" stroke="#a9b7c6" />
       <text x="62" y="114" textAnchor="middle" fontSize="11" fontWeight="700" fill="#16a34a">+$600</text>
     </svg>
   );
@@ -50,8 +50,8 @@ export function PayArt() {
 export function ReportsArt() {
   return (
     <svg viewBox="0 0 260 170" className="w-full h-full" aria-hidden="true">
-      <ellipse cx="130" cy="152" rx="100" ry="10" fill="#eef2f6" />
-      <rect x="56" y="22" width="112" height="122" rx="10" fill="#fff" stroke="#dbe4ea" />
+      <ellipse cx="130" cy="152" rx="100" ry="10" fill="#d3dce5" />
+      <rect x="56" y="22" width="112" height="122" rx="10" fill="#fff" stroke="#a9b7c6" />
       <rect x="72" y="38" width="50" height="8" rx="4" fill={INK} />
       <rect x="72" y="54" width="34" height="5" rx="2.5" fill="#cbd5e1" />
       <rect x="76" y="104" width="12" height="24" rx="3" fill={MINT} />
@@ -73,8 +73,8 @@ export function TeamHoursArt() {
   const tones = [[MINT, TEAL, TEAL_LIGHT, 70, 50, "8h"], ["#ffe2cc", "#c2410c", "#ff9a5c", 52, 40, "7.5h"], ["#dbe7ff", "#2563eb", "#60a5fa", 62, 30, "6h"]] as const;
   return (
     <svg viewBox="0 0 260 170" className="w-full h-full" aria-hidden="true">
-      <ellipse cx="130" cy="152" rx="100" ry="10" fill="#eef2f6" />
-      <rect x="34" y="34" width="150" height="104" rx="12" fill="#fff" stroke="#dbe4ea" />
+      <ellipse cx="130" cy="152" rx="100" ry="10" fill="#d3dce5" />
+      <rect x="34" y="34" width="150" height="104" rx="12" fill="#fff" stroke="#a9b7c6" />
       {tones.map(([bg, ink, bar, w, fill, h], i) => (
         <g key={i} transform={`translate(0 ${i * 30})`}>
           <circle cx="58" cy="56" r="10" fill={bg} />

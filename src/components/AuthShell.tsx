@@ -4,7 +4,19 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { Locale, setLocaleCookie } from "@/i18n/config";
+import localFont from "next/font/local";
 import { CompanyArt, PayArt, ReportsArt, TeamHoursArt } from "@/components/auth/BenefitArts";
+
+// 25 dic: Poppins en todas las pantallas de acceso (beta y producción), guardada en el proyecto. Títulos en 700, textos en 500.
+const poppins = localFont({
+  src: [
+    { path: "../app/fonts/Poppins-500.woff2", weight: "500", style: "normal" },
+    { path: "../app/fonts/Poppins-600.woff2", weight: "600", style: "normal" },
+    { path: "../app/fonts/Poppins-700.woff2", weight: "700", style: "normal" },
+  ],
+  display: "swap",
+  fallback: ["system-ui", "-apple-system", "Segoe UI", "Arial", "sans-serif"],
+});
 
 const TEAL = "#0f766e";
 const TEAL_LIGHT = "#14a39a";
@@ -14,8 +26,8 @@ const INK = "#0b1f3a";
 function InvoiceArt() {
   return (
     <svg viewBox="0 0 260 170" className="w-full h-full" aria-hidden="true">
-      <ellipse cx="130" cy="150" rx="100" ry="10" fill="#eef2f6" />
-      <rect x="70" y="18" width="120" height="128" rx="10" fill="#fff" stroke="#dbe4ea" />
+      <ellipse cx="130" cy="150" rx="100" ry="10" fill="#d3dce5" />
+      <rect x="70" y="18" width="120" height="128" rx="10" fill="#fff" stroke="#a9b7c6" />
       <rect x="86" y="34" width="44" height="8" rx="4" fill={INK} />
       <rect x="86" y="50" width="70" height="5" rx="2.5" fill="#cbd5e1" />
       <rect x="86" y="72" width="88" height="5" rx="2.5" fill="#e2e8f0" />
@@ -35,8 +47,8 @@ function InvoiceArt() {
 function VanArt({ left }: { left: string }) {
   return (
     <svg viewBox="0 0 260 170" className="w-full h-full overflow-visible" aria-hidden="true">
-      <ellipse cx="130" cy="150" rx="100" ry="10" fill="#eef2f6" />
-      <path d="M50 60 h110 a8 8 0 0 1 8 8 v66 h-118 a8 8 0 0 1 -8 -8 v-58 a8 8 0 0 1 8 -8z" fill="#fff" stroke="#dbe4ea" />
+      <ellipse cx="130" cy="150" rx="100" ry="10" fill="#d3dce5" />
+      <path d="M50 60 h110 a8 8 0 0 1 8 8 v66 h-118 a8 8 0 0 1 -8 -8 v-58 a8 8 0 0 1 8 -8z" fill="#fff" stroke="#a9b7c6" />
       <path d="M168 78 h26 l22 26 v30 h-48z" fill={TEAL} />
       <path d="M176 86 h16 l14 17 h-30z" fill="#bfe9e1" />
       <rect x="62" y="74" width="28" height="22" rx="4" fill={MINT} />
@@ -68,9 +80,9 @@ function VanArt({ left }: { left: string }) {
 function DispatchArt() {
   return (
     <svg viewBox="0 0 260 170" className="w-full h-full" aria-hidden="true">
-      <ellipse cx="130" cy="152" rx="100" ry="10" fill="#eef2f6" />
-      <rect x="40" y="20" width="180" height="124" rx="12" fill="#fff" stroke="#dbe4ea" />
-      <path d="M40 70 H220 M40 108 H220 M100 20 V144 M162 20 V144" stroke="#eef2f6" strokeWidth="6" />
+      <ellipse cx="130" cy="152" rx="100" ry="10" fill="#d3dce5" />
+      <rect x="40" y="20" width="180" height="124" rx="12" fill="#fff" stroke="#a9b7c6" />
+      <path d="M40 70 H220 M40 108 H220 M100 20 V144 M162 20 V144" stroke="#d9e1e9" strokeWidth="6" />
       <path d="M70 124 C 100 124, 100 84, 130 84 S 170 50, 192 46" stroke={TEAL_LIGHT} strokeWidth="4" fill="none" strokeDasharray="2 8" strokeLinecap="round" />
       <circle cx="70" cy="124" r="8" fill={INK} />
       <circle cx="70" cy="124" r="3" fill="#fff" />
@@ -94,13 +106,13 @@ function LangSwitch() {
   const router = useRouter();
   const pick = (l: Locale) => { if (l === locale) return; setLocaleCookie(l); router.refresh(); };
   return (
-    <div className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white/90 p-0.5 text-[13px] shadow-sm backdrop-blur" role="radiogroup" aria-label={t("language")}>
+    <div className="inline-flex items-center gap-1 rounded-full border border-[#aebccb] bg-white p-0.5 text-[13px] shadow-sm backdrop-blur" role="radiogroup" aria-label={t("language")}>
       <svg viewBox="0 0 24 24" className="ml-2 h-4 w-4 text-[#0f766e]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
         <circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z" />
       </svg>
       {(["en", "es"] as const).map((l) => (
         <button key={l} type="button" role="radio" aria-checked={locale === l} onClick={() => pick(l)}
-          className={`rounded-full px-3 py-1 font-medium transition-colors ${locale === l ? "bg-[#e9f7f4] text-[#0f766e]" : "text-slate-500 hover:text-[#0b1f3a]"}`}>
+          className={`rounded-full px-3 py-1 transition-colors ${locale === l ? "bg-[#d3efe9] font-bold text-[#0b5f58]" : "font-semibold text-slate-600 hover:text-[#0b1f3a]"}`}>
           {l === "en" ? "English" : "Español"}
         </button>
       ))}
@@ -127,23 +139,24 @@ export default function AuthShell({ children, corner }: { children: React.ReactN
   const current = SLIDES[slide];
 
   return (
-    <main className="relative min-h-screen overflow-hidden bg-[#f4f6f8] flex flex-col">
+    <main className={`${poppins.className} relative flex min-h-screen flex-col overflow-hidden bg-[#dde1e7] font-medium`}>
+      {/* 25 dic: fondo solo en grises (sin verde), con más diferencia entre tonos para que se note en monitores claros */}
       <svg className="absolute inset-0 h-full w-full" preserveAspectRatio="none" viewBox="0 0 1440 900" aria-hidden="true">
-        <polygon points="0,0 520,0 180,900 0,900" fill="#ffffff" opacity="0.7" />
-        <polygon points="760,0 1440,0 1440,380 1100,900 900,900" fill="#ffffff" opacity="0.55" />
-        <polygon points="300,900 820,420 1440,900" fill="#eef7f5" opacity="0.8" />
+        <polygon points="0,0 520,0 180,900 0,900" fill="#eceff2" />
+        <polygon points="760,0 1440,0 1440,380 1100,900 900,900" fill="#e6e9ee" />
+        <polygon points="300,900 820,420 1440,900" fill="#cfd5dd" />
       </svg>
 
       <div className="relative z-10 flex justify-end px-4 pt-4 sm:px-6"><LangSwitch /></div>
       <div className="relative z-10 flex flex-1 flex-col items-center justify-center px-4 pb-10 pt-4">
-        <div className="w-full max-w-[920px] overflow-hidden rounded-2xl bg-white shadow-[0_12px_40px_rgba(15,40,60,0.08)] grid md:grid-cols-[1.1fr_1fr]">
-          <section className="p-8 sm:p-12">{children}</section>
+        <div className="w-full max-w-[920px] overflow-hidden rounded-[18px] border-[1.5px] border-[#8796a8] bg-white shadow-[0_0_0_9px_rgba(255,255,255,0.6),0_4px_10px_rgba(11,31,58,0.1),0_30px_64px_rgba(11,31,58,0.24)] grid md:grid-cols-[1.1fr_1fr]">
+          <section className="p-8 sm:p-12 [&_h1]:font-bold">{children}</section>
 
-          <section className="relative hidden md:flex flex-col items-center justify-center border-l border-slate-100 px-10 py-12 text-center">
+          <section className="relative hidden md:flex flex-col items-center justify-center border-l border-[#c3ccd6] px-10 py-12 text-center">
             <div key={slide} className="flex flex-col items-center animate-[fadeIn_0.5s_ease]">
               <div className="h-[170px] w-[260px]">{current.art}</div>
-              <h2 className="mt-6 text-lg font-semibold text-[#0b1f3a]">{current.title}</h2>
-              <p className="mt-2 max-w-[300px] text-[15px] leading-relaxed text-slate-500">{current.text}</p>
+              <h2 className="mt-6 text-lg font-bold text-[#0b1f3a] [text-wrap:balance]">{current.title}</h2>
+              <p className="mt-2 max-w-[300px] text-[15px] leading-relaxed text-[#3f4f63]">{current.text}</p>
             </div>
             <div className="mt-8 flex gap-2">
               {SLIDES.map((s, i) => (
@@ -152,17 +165,17 @@ export default function AuthShell({ children, corner }: { children: React.ReactN
                   type="button"
                   aria-label={t("slideN", { n: i + 1 })}
                   onClick={() => setSlide(i)}
-                  className={`h-1.5 rounded-full transition-all ${i === slide ? "w-6 bg-[#0f766e]" : "w-1.5 bg-slate-300"}`}
+                  className={`h-1.5 rounded-full transition-all ${i === slide ? "w-6 bg-[#0f766e]" : "w-1.5 bg-[#94a5b7]"}`}
                 />
               ))}
             </div>
-            {corner && <div className="absolute bottom-4 right-5 flex items-center gap-4 text-[12.5px] text-slate-400">{corner}</div>}
+            {corner && <div className="absolute bottom-4 right-5 flex items-center gap-4 text-[12.5px] font-semibold text-slate-500">{corner}</div>}
           </section>
         </div>
-        {corner && <div className="mt-4 flex items-center justify-center gap-4 text-[12.5px] text-slate-400 md:hidden">{corner}</div>}
+        {corner && <div className="mt-7 flex items-center justify-center gap-4 text-[12.5px] font-semibold text-slate-600 md:hidden">{corner}</div>}
       </div>
 
-      <footer className="relative z-10 pb-6 text-center text-xs text-slate-400">
+      <footer className="relative z-10 pb-6 text-center text-xs font-semibold text-slate-600">
         {t("rights")}
       </footer>
 

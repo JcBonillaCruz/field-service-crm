@@ -12,7 +12,7 @@ import { createClient } from "@/lib/supabase/client";
 //     (y queda guardado en la tabla support_requests aunque el correo falle)
 // =====================================================================
 const input = "w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-[16px] placeholder:text-slate-400 focus:border-[#0f766e] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#14a39a]/15";
-const primary = "w-full whitespace-nowrap rounded-lg bg-[#0f766e] py-3 text-[15px] font-semibold text-white transition-colors hover:bg-[#0c5f59] disabled:opacity-60";
+const primary = "w-full whitespace-nowrap rounded-lg bg-[#0b1f3a] py-3 text-[15px] font-semibold text-white transition-colors hover:bg-[#152b4d] disabled:opacity-60";
 
 export function ForgotPassword({ open, onClose, email: initial }: { open: boolean; onClose: () => void; email: string }) {
   const t = useTranslations("loginHelp");

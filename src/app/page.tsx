@@ -17,8 +17,8 @@ import OtpBoxes from "@/components/auth/OtpBoxes";
 const OTP_LENGTH = Number(process.env.NEXT_PUBLIC_OTP_LENGTH || 8);
 
 const inputClass =
-  "w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-[16px] placeholder:text-slate-400 focus:bg-white focus:border-[#0f766e] focus:outline-none focus:ring-4 focus:ring-[#14a39a]/15";
-const primary = "w-full whitespace-nowrap rounded-lg bg-[#0f766e] py-3 text-[15px] font-semibold text-white transition-colors hover:bg-[#0c5f59] disabled:opacity-60";
+  "w-full rounded-lg border-[1.5px] border-[#a9b7c6] bg-[#f1f4f8] px-4 py-3 text-[16px] placeholder:text-[#526175] focus:bg-white focus:border-[#0f766e] focus:outline-none focus:ring-4 focus:ring-[#14a39a]/15";
+const primary = "w-full whitespace-nowrap rounded-lg bg-[#0b1f3a] py-3 text-[15.5px] font-bold text-white transition-colors hover:bg-[#152b4d] disabled:opacity-60";
 
 // =====================================================================
 // Paso 6.23 · Inicio de sesión
@@ -142,7 +142,7 @@ export default function SignInPage() {
   const corner = (
     <>
       <button type="button" onClick={() => { setHelpTopic(undefined); setHelp(true); }}
-        className="group flex items-center gap-1.5 font-medium text-slate-500 transition-colors hover:text-[#0f766e]">
+        className="group flex items-center gap-1.5 text-[#3f4f63] transition-colors hover:text-[#0f766e]">
         <svg viewBox="0 0 24 24" className="h-4 w-4 transition-transform group-hover:scale-110" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01" /></svg>
         {th("getHelp")}
       </button>
@@ -192,8 +192,8 @@ export default function SignInPage() {
         </form>
       ) : (
         <>
-          <h1 className="mt-7 text-[1.75rem] font-semibold text-[#0b1f3a] tracking-tight">{t("signIn")}</h1>
-          <p className="mt-1 text-slate-500">{t("signInSub")}</p>
+          <h1 className="mt-7 text-[1.875rem] font-bold text-[#0b1f3a] tracking-tight">{t("signIn")}</h1>
+          <p className="mt-1 font-bold text-[#3f4f63]">{t("signInSub")}</p>
 
           {googleEnabled && (
             <>
@@ -215,21 +215,21 @@ export default function SignInPage() {
               <EyeToggle shown={showPassword} onToggle={() => setShowPassword(!showPassword)} label={showPassword ? t("hide") : t("show")} />
             </div>
             <div className="flex justify-end">
-              <button type="button" onClick={() => setForgot(true)} className="text-sm font-medium text-[#0f766e] hover:underline">{t("forgot")}</button>
+              <button type="button" onClick={() => setForgot(true)} className="text-sm font-bold text-[#0f766e] hover:underline">{t("forgot")}</button>
             </div>
             {errorBox}
             <button type="submit" disabled={loading} className={primary}>{loading ? t("signingIn") : t("signIn")}</button>
           </form>
 
           <button type="button" onClick={() => { setStep("codeRequest"); setError(""); }}
-            className="group mt-2.5 flex w-full items-center justify-center gap-2 rounded-lg py-2 text-[14px] font-medium text-[#0f766e] transition-colors hover:bg-[#e9f7f4]">
+            className="group mt-2.5 flex w-full items-center justify-center gap-2 rounded-lg py-2 text-[14px] font-bold text-[#0f766e] transition-colors hover:bg-[#e9f7f4]">
             <svg viewBox="0 0 24 24" className="h-[18px] w-[18px] transition-transform group-hover:-translate-y-0.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 6h16v12H4zM4 7l8 6 8-6" /></svg>
             {tl("noPwLink")}
           </button>
 
-          <p className="mt-4 text-sm text-slate-600">
+          <p className="mt-4 text-sm text-[#3f4f63]">
             {t("noAccount")}{" "}
-            <Link prefetch={false} href={`/signup${qs}`} className="font-semibold text-[#0f766e] hover:underline">{t("signUpNow")}</Link>
+            <Link prefetch={false} href={`/signup${qs}`} className="font-bold text-[#0f766e] hover:underline">{t("signUpNow")}</Link>
           </p>
         </>
       )}
