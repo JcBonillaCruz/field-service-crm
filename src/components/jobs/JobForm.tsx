@@ -22,8 +22,8 @@ import { useTranslations } from "next-intl";
 import { useJobsTx } from "@/i18n/useJobsTx";
 import { useJobError } from "@/i18n/useFmt";
 import { OFF_COLOR, TimeOff, lastDay, overlaps } from "@/lib/time-off";
-import { TemplateButton, TemplatePickerModal, useTemplates } from "@/components/templates/TemplatePicker";
-import { WorkTemplate, tplTotal } from "@/lib/templates";
+import JobFormCard, { NewTypeModal, useFormChoices } from "@/components/jobs/forms/JobFormCard";
+import { formCols, typeFormValue } from "@/lib/form-builder";
 import JobCleaningPrice, { CalcState, PriceResult, serviceForType, useCleaningPrices } from "@/components/jobs/JobCleaningPrice";
 import { PriceModal, PriceSummary } from "@/components/jobs/PriceModal";
 import { useCompanyModule } from "@/components/module-ctx";
@@ -32,7 +32,7 @@ type Addr = { id: string; label: string | null; street: string | null; unit: str
 type CheckRow = { id?: string; label: string; required: boolean; done?: boolean };
 export type JobFormInitial = {
   id: string; number: string; status: string; customer_id: string | null; customer_name: string; address_id: string | null; site_address: SiteAddress;
-  job_type_id: string | null; title: string | null; description: string | null; office_notes: string | null; tech_notes: string | null;
+  job_type_id: string | null; form_kind?: string | null; form_def_id?: string | null; title: string | null; description: string | null; office_notes: string | null; tech_notes: string | null;
   priority: Priority; estimated_total: number; tag_ids: string[]; checklist: CheckRow[];
   visit: { id: string; visit_no: number; status: string; starts_at: string | null; ends_at: string | null; arrival_window_min: number; tech_ids: string[]; lead_id: string | null } | null;
   cancelled_at: string | null; cancel_reason: string | null;
@@ -47,7 +47,7 @@ export type JobFormModal = {
   onState?: (s: { saving: boolean; error: string }) => void; onCustomer?: (id: string | null) => void; offs?: TimeOff[];
 };
 
-export default function JobForm({ companyId, settings, types, tags, team, templates, customers: initialCustomers, initial, defaults, modal }: {
+export default function JobForm({ companyId, settings, types: types0, tags, team, templates, customers: initialCustomers, initial, defaults, modal }: {
   companyId: string; settings: JobSettings; types: JobType[]; tags: JobTag[]; team: TeamMember[]; templates: ChecklistTemplate[]; customers: PayerOption[];
   initial?: JobFormInitial; defaults?: { start?: string; end?: string; tech?: string; unscheduled?: boolean; customer?: string; lead?: string; title?: string; description?: string; site?: string; link?: JobLink | null }; modal?: JobFormModal;
 }) {
@@ -56,6 +56,7 @@ export default function JobForm({ companyId, settings, types, tags, team, templa
   const jt = useJobsTx();
   const tl = useTranslations("leads");
   const tcj = useTranslations("cjobs");
+  const tf = useTranslations("customForms");
   const jobError = useJobError();
   const { arrival: arrivalLabel, businessHours: businessHoursLabel } = jt;
   const PRIORITIES = jt.priorities;
@@ -69,6 +70,12 @@ export default function JobForm({ companyId, settings, types, tags, team, templa
   const [addressId, setAddressId] = useState(initial?.address_id ?? defaults?.site ?? "");
   const [newSite, setNewSite] = useState<{ street: string; unit: string; city: string; state: string; zip: string } | null>(null);
   const [typeId, setTypeId] = useState(initial?.job_type_id ?? "");
+  // Paso M.1b: tipos creados aquí mismo, y el formulario que llena el técnico (null = el del tipo de trabajo)
+  const [madeTypes, setMadeTypes] = useState<JobType[]>([]);
+  const types = useMemo(() => [...types0, ...madeTypes.filter((x) => !types0.some((y) => y.id === x.id))], [types0, madeTypes]);
+  const [typeNew, setTypeNew] = useState(false);
+  const [formPick, setFormPick] = useState<string | null>(initial?.form_kind ? typeFormValue({ form_kind: initial.form_kind as JobType["form_kind"], form_def_id: initial.form_def_id }) : null);
+  const forms = useFormChoices(companyId, types);
   const [title, setTitle] = useState(initial?.title ?? defaults?.title ?? "");
   const [description, setDescription] = useState(initial?.description ?? defaults?.description ?? "");
   // Paso 9.3: trabajo creado desde un lead (reserva en línea) → al guardar el lead queda "Convertido"
@@ -197,6 +204,8 @@ export default function JobForm({ companyId, settings, types, tags, team, templa
     if (!editing) typeChecklist(id);
   }
   function pickType(id: string) {
+    if (id === "__new") { setTypeNew(true); return; }
+    if (id !== typeId) setFormPick(null); // el formulario se escoge solo según el tipo
     applyType(id);
     // Paso 10.5e: también al editar (ej. trabajo que viene de una cotización) se abre la calculadora al cambiar el tipo
     if (id !== typeId) {
@@ -228,23 +237,6 @@ export default function JobForm({ companyId, settings, types, tags, team, templa
   function addTemplate(id: string) {
     const tp = templates.find((x) => x.id === id); if (!tp) return;
     setChecklist((l) => [...l, ...tp.items.filter((i) => i.label?.trim() && !l.some((x) => x.label === i.label)).map((i) => ({ label: i.label, required: i.required !== false }))]);
-  }
-
-  // Paso 6.10: plantilla de trabajo (tipo, título, detalles, duración, prioridad, checklist y estimado)
-  const tpls = useTemplates("job");
-  const [tplOpen, setTplOpen] = useState(false);
-  const [tplMsg, setTplMsg] = useState("");
-  function applyJobTemplate(tp: WorkTemplate) {
-    if (tp.job_type_id && types.some((x) => x.id === tp.job_type_id)) pickType(tp.job_type_id);
-    if (tp.duration_min && !editing) setEndMin(Math.min(24 * 60 - 15, startMin + tp.duration_min));
-    if (tp.title) setTitle(tp.title);
-    if (tp.job_details) setDescription((d) => (d.trim() ? `${d.trim()}\n${tp.job_details}` : tp.job_details ?? ""));
-    if (tp.priority) setPriority(tp.priority);
-    if (tp.checklist.length) setChecklist((l) => [...l, ...tp.checklist.filter((i) => i.label?.trim() && !l.some((x) => x.label === i.label)).map((i) => ({ label: i.label, required: i.required !== false }))]);
-    const total = tplTotal(tp);
-    if (total > 0) setEstimate(String(total));
-    setTplMsg(t("tplApplied", { name: tp.name }));
-    setTimeout(() => setTplMsg(""), 2600);
   }
 
   async function saveSite(): Promise<string | null> {
@@ -288,6 +280,8 @@ export default function JobForm({ companyId, settings, types, tags, team, templa
           ? { construction_project_id: link.project_id, construction_stage_id: link.stage_id }
           : { cabinet_order_id: link.order_id, cabinet_visit: link.visit }).eq("id", data).then(() => null, () => null);
       }
+      // Paso M.1b: formulario escogido solo para este trabajo
+      if (formPick) await sb.from("jobs").update(formCols(formPick)).eq("id", data).then(() => null, () => null);
       // Paso 7.3c: el código promocional cuenta 1 en cuanto se pone en el trabajo
       if (calcPrice?.coupon) await sb.rpc("coupon_apply", { p_company: companyId, p_code: calcPrice.coupon.code, p_kind: "job", p_ref: data, p_amount: calcPrice.coupon.off }).then(() => null, () => null);
       if (crewId) await sb.rpc("visit_set_crew", { p_job: data, p_visit: null, p_crew: crewId }).then(() => null, () => null);
@@ -314,7 +308,7 @@ export default function JobForm({ companyId, settings, types, tags, team, templa
     }
     const { error: upErr } = await sb.from("jobs").update({
       ...snap, job_type_id: typeId || null, title: title.trim() || null, description: description.trim() || null, priority,
-      office_notes: officeNotes.trim() || null, tech_notes: techNotes.trim() || null, estimated_total: Number(estimate) || 0, updated_at: new Date().toISOString(),
+      office_notes: officeNotes.trim() || null, tech_notes: techNotes.trim() || null, estimated_total: Number(estimate) || 0, ...(formPick ? formCols(formPick) : { form_kind: null, form_def_id: null }), updated_at: new Date().toISOString(),
     }).eq("id", job.id);
     if (upErr) { setSaving(false); return setError(jobError(upErr)); }
     // Paso 10.5e: precio de la calculadora → renglones del trabajo (cambia los de oficina/cotización) y estimado
@@ -460,16 +454,20 @@ export default function JobForm({ companyId, settings, types, tags, team, templa
             </FormRow>
           )}
 
-          <FormRow label={t("template")} hint={t("templateHint")} width="max-w-[560px]">
-            <div className="flex flex-wrap items-center gap-3">
-              <TemplateButton onClick={() => setTplOpen(true)} count={tpls.list?.length || undefined} />
-              {tplMsg && <span role="status" className="text-[13px] font-medium text-[#0f766e] animate-[bp-fade_0.2s_ease-out]">{tplMsg}</span>}
-            </div>
-          </FormRow>
-          <FormRow label={t("type")} width="max-w-[340px]">
+          <FormRow label={t("type")} width="max-w-[420px]">
             <SelectMenu value={typeId} ariaLabel={t("type")} placeholder={t("chooseType")}
-              options={[{ value: "", label: t("noType") }, ...activeTypes.map((x) => ({ value: x.id, label: `${x.name}${x.form_kind === "tune_up" ? t("tuneForm") : ""}` }))]} onChange={pickType} />
+              options={[{ value: "", label: t("noType") }, ...activeTypes.map((x) => ({ value: x.id, label: x.name, note: forms.nameOf(typeFormValue(x)) })), { value: "__new", label: `+ ${tf("newType")}`, divider: true }]} onChange={pickType} />
           </FormRow>
+          <FormRow label={tf("form")} hint={tf("formHint")} alignTop width="max-w-[640px]">
+            <JobFormCard companyId={companyId} forms={forms} value={formPick ?? typeFormValue(types.find((x) => x.id === typeId))} onPick={setFormPick} />
+          </FormRow>
+          {typeNew && (
+            <NewTypeModal companyId={companyId} forms={forms} count={types.length} duration={settings.default_duration_min} onClose={() => setTypeNew(false)}
+              onCreated={(ty) => {
+                setTypeNew(false); setMadeTypes((l) => [...l, ty]); setTypeId(ty.id); setFormPick(null);
+                if (!editing) setEndMin(Math.min(24 * 60 - 15, startMin + ty.default_duration_min));
+              }} />
+          )}
           {typeId && hasCalc(typeId) && cleanPrices && (
             <>
               <PriceSummary total={calcPrice?.total ?? null} lines={calcPrice?.lines ?? []} onEdit={openPrice} emptyText={calcState && !calcState.on ? t("priceManual") : editing ? t("priceKeep", { amt: `$${(Number(estimate) || 0).toFixed(2)}` }) : undefined} />
@@ -684,7 +682,6 @@ export default function JobForm({ companyId, settings, types, tags, team, templa
         <SaveBar saving={saving} cancelHref={closeHref} error={error} saveLabel={editing ? tc("save") : t("createJob")}
           onDelete={editing && !initial?.cancelled_at && initial?.status !== "completed" ? () => setCancelAsk(true) : undefined} deleteLabel={t("cancelJob")} />
       )}
-      <TemplatePickerModal open={tplOpen} onClose={() => setTplOpen(false)} use="job" list={tpls.list} needsSql={tpls.needsSql} onPick={applyJobTemplate} manageHref="/dashboard/jobs/templates" />
     </form>
   );
 }

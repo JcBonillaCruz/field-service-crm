@@ -16,7 +16,7 @@ export default function SelectMenu({
 }: {
   id?: string;
   value: string;
-  options: { value: string; label: string; divider?: boolean }[];
+  options: { value: string; label: string; divider?: boolean; note?: string }[]; // note: texto chico a la derecha (Paso M.1b)
   onChange: (v: string) => void;
   ariaLabel?: string;
   placeholder?: string;
@@ -44,7 +44,8 @@ export default function SelectMenu({
         {options.map((o) => (
           <ListboxOption key={o.value} value={o.value}
             className={`${optionClass} ${size ? "!text-[13px]" : ""} ${o.divider ? "mt-1 border-t border-slate-100 pt-2.5 text-[#0f766e]" : ""}`}>
-            <span className="truncate">{o.label}</span>
+            <span className={`truncate ${o.note ? "min-w-0 flex-1" : ""}`}>{o.label}</span>
+            {o.note && <span className="ml-3 max-w-[50%] shrink-0 truncate text-[12px] text-slate-500">{o.note}</span>}
             <Check />
           </ListboxOption>
         ))}

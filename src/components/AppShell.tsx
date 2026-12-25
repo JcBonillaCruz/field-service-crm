@@ -13,6 +13,8 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { MODULE_COOKIE, WORD_MODULES } from "@/i18n/module-words";
 import { useTranslations } from "next-intl";
+import { ThemeProvider, ThemeRow, useThemeState } from "@/components/theme";
+import { Theme, darkSide } from "@/lib/theme";
 import AppHeader from "@/components/AppHeader";
 import type { Access } from "@/lib/billing";
 import type { PayInfo } from "@/components/billing/HeaderPlan";
@@ -132,6 +134,8 @@ const JOBS_NAV: NavItem[] = [
   // Paso 5.11: planes de mantenimiento (visitas que se repiten y se crean solas)
   { label: "Maintenance plans", href: "/dashboard/jobs/plans", addHref: "/dashboard/jobs/plans/new", addLabel: "Plan", roles: MANAGE, icon: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M9 15a3 3 0 0 1 5.2-2M15 15a3 3 0 0 1-5.2 2M14.5 11.5V13H13M9.5 18.5V17H11" },
   // My Jobs: el técnico y cualquiera que reciba trabajos (el dueño también puede ser colaborador)
+  // Paso M.1b: los formularios que llena el equipo en cada trabajo
+  { label: "Job forms", href: "/dashboard/jobs/forms", roles: MANAGE, icon: "M6 4h12v16H6zM9 9h6M9 13h6M9 17h3" },
   { label: "My Jobs", href: "/dashboard/jobs/mine", icon: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M8 14h3M8 17h6" },
   { label: "My Timesheet", href: "/dashboard/jobs/my-timesheet", roles: ["technician"], icon: "M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 9v4l2.5 1.5M9.5 2.5h5" },
   { label: "Team", href: "/dashboard/jobs/team", addHref: "/dashboard/jobs/team/invite", addLabel: "Member", roles: ["owner", "manager"], also: ["/dashboard/jobs/time-off"], icon: "M9.5 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3 20a6.5 6.5 0 0 1 13 0M19 8v6M16 11h6" },
@@ -207,7 +211,7 @@ function SettingsMenu({ role, onNavigate }: { role: Role | null; onNavigate?: ()
         return (
           <li key={it.key}>
             <Link prefetch={false} href={it.href} {...warm(it.href)} onClick={onNavigate}
-              className={`flex items-center gap-2.5 rounded-lg ${onNavigate ? "py-2.5 text-[15px]" : "py-2 text-[13px]"} pl-[2.1rem] pr-2.5 transition-all duration-150 ${on ? "bg-[#dcf2ec] font-semibold text-[#0b5e57]" : "font-medium text-slate-700 hover:bg-[#eef7f4] hover:text-[#0b1f3a]"}`}>
+              className={`flex items-center gap-2.5 rounded-lg ${onNavigate ? "py-2.5 text-[15px]" : "py-2 text-[13px]"} pl-[2.1rem] pr-2.5 transition-all duration-150 ${on ? "bg-[var(--nav-on-bg)] font-semibold text-[var(--nav-on)]" : "font-medium text-[var(--nav-item)] hover:bg-[var(--nav-hover)] hover:text-[var(--nav-on)]"}`}>
               <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={it.icon} /></svg>
               <span className="min-w-0 flex-1 truncate">{t(`i.${it.key}`)}</span>
             </Link>
@@ -254,7 +258,7 @@ function DesktopNav({ role, onNavigate }: { role: Role | null; onNavigate?: () =
   return (
     <>
       <nav className="flex-1 overflow-y-auto overscroll-contain px-2.5 py-3" data-tour="apps">
-        <p className="px-2.5 pb-1 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-slate-400">{t("apps")}</p>
+        <p className="px-2.5 pb-1 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[var(--nav-muted)]">{t("apps")}</p>
         <ul className="space-y-0.5">
           {apps.map((id) => {
             const open = expanded === id;
@@ -262,15 +266,15 @@ function DesktopNav({ role, onNavigate }: { role: Role | null; onNavigate?: () =
             return (
               <li key={id}>
                 <div className={`group/app relative flex items-center rounded-lg transition-colors duration-150 ${
-                  here ? "bg-[#e6f5f0]" : "hover:bg-[#eef7f4]"}`}>
+                  here ? "bg-[var(--nav-app)]" : "hover:bg-[var(--nav-hover)]"}`}>
                   <Link prefetch={false} href={appHome(id, role)} {...warm(appHome(id, role))} onClick={() => { setExpanded(id); onNavigate?.(); }}
-                    className={`flex min-w-0 flex-1 items-center gap-2.5 ${rowTxt} pl-2 pr-1 ${here ? "font-semibold text-[#0b5e57]" : "text-slate-700 group-hover/app:text-[#0b1f3a]"}`}>
+                    className={`flex min-w-0 flex-1 items-center gap-2.5 ${rowTxt} pl-2 pr-1 ${here ? "font-semibold text-[var(--nav-on)]" : "text-[var(--nav-item)] group-hover/app:text-[var(--nav-on)]"}`}>
                     <span className="-my-0.5 flex shrink-0 transition-transform duration-200 group-hover/app:-rotate-3 group-hover/app:scale-110">{appArt(id, artSize)}</span>
                     <span className="min-w-0 flex-1 truncate">{ta(`${id}.label`)}</span>
                   </Link>
                   <button type="button" onClick={() => setExpanded(open ? null : id)} aria-expanded={open} aria-label={ta(`${id}.label`)}
-                    className={`mr-1 flex ${mobile ? "h-10 w-10" : "h-7 w-7"} shrink-0 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-white hover:text-[#0f766e]`}>
-                    <svg viewBox="0 0 20 20" className={`h-3.5 w-3.5 transition-transform duration-200 ${open ? "text-[#0f766e]" : "-rotate-90"}`} fill="currentColor" aria-hidden="true">
+                    className={`mr-1 flex ${mobile ? "h-10 w-10" : "h-7 w-7"} shrink-0 items-center justify-center rounded-md text-[var(--nav-muted)] transition-colors hover:bg-[var(--nav-on-bg)] hover:text-[var(--nav-on)]`}>
+                    <svg viewBox="0 0 20 20" className={`h-3.5 w-3.5 transition-transform duration-200 ${open ? "text-[var(--nav-on)]" : "-rotate-90"}`} fill="currentColor" aria-hidden="true">
                       <path d="M5.3 7.3a1 1 0 0 1 1.4 0L10 10.6l3.3-3.3a1 1 0 1 1 1.4 1.4l-4 4a1 1 0 0 1-1.4 0l-4-4a1 1 0 0 1 0-1.4z" />
                     </svg>
                   </button>
@@ -289,16 +293,16 @@ function DesktopNav({ role, onNavigate }: { role: Role | null; onNavigate?: () =
             const open = isSettings && expanded === "settings";
             return (
               <li key={x.key}>
-                <div className={`group/app relative flex items-center rounded-lg transition-colors duration-150 ${on ? "bg-[#e6f5f0]" : "hover:bg-[#eef7f4]"}`}>
+                <div className={`group/app relative flex items-center rounded-lg transition-colors duration-150 ${on ? "bg-[var(--nav-app)]" : "hover:bg-[var(--nav-hover)]"}`}>
                   <Link prefetch={false} href={x.href} {...warm(x.href)} onClick={() => { setExpanded(isSettings ? "settings" : null); onNavigate?.(); }}
-                    className={`flex min-w-0 flex-1 items-center gap-2.5 ${rowTxt} pl-2 pr-2 ${on ? "font-semibold text-[#0b5e57]" : "text-slate-700 group-hover/app:text-[#0b1f3a]"}`}>
+                    className={`flex min-w-0 flex-1 items-center gap-2.5 ${rowTxt} pl-2 pr-2 ${on ? "font-semibold text-[var(--nav-on)]" : "text-[var(--nav-item)] group-hover/app:text-[var(--nav-on)]"}`}>
                     <span className="-my-0.5 flex shrink-0 transition-transform duration-200 group-hover/app:-rotate-3 group-hover/app:scale-110">{x.art}</span>
                     <span className="min-w-0 flex-1 truncate">{x.label}</span>
                   </Link>
                   {isSettings && (
                     <button type="button" onClick={() => setExpanded(open ? null : "settings")} aria-expanded={open} aria-label={x.label}
-                      className={`mr-1 flex ${mobile ? "h-10 w-10" : "h-7 w-7"} shrink-0 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-white hover:text-[#0f766e]`}>
-                      <svg viewBox="0 0 20 20" className={`h-3.5 w-3.5 transition-transform duration-200 ${open ? "text-[#0f766e]" : "-rotate-90"}`} fill="currentColor" aria-hidden="true">
+                      className={`mr-1 flex ${mobile ? "h-10 w-10" : "h-7 w-7"} shrink-0 items-center justify-center rounded-md text-[var(--nav-muted)] transition-colors hover:bg-[var(--nav-on-bg)] hover:text-[var(--nav-on)]`}>
+                      <svg viewBox="0 0 20 20" className={`h-3.5 w-3.5 transition-transform duration-200 ${open ? "text-[var(--nav-on)]" : "-rotate-90"}`} fill="currentColor" aria-hidden="true">
                         <path d="M5.3 7.3a1 1 0 0 1 1.4 0L10 10.6l3.3-3.3a1 1 0 1 1 1.4 1.4l-4 4a1 1 0 0 1-1.4 0l-4-4a1 1 0 0 1 0-1.4z" />
                       </svg>
                     </button>
@@ -313,10 +317,12 @@ function DesktopNav({ role, onNavigate }: { role: Role | null; onNavigate?: () =
             );
           })}
         </ul>
+        {/* Paso M.1b: tema de la pantalla */}
+        {mobile && <ThemeRow className="mt-3 border-t border-[var(--side-line)] pt-4" />}
         {/* Celular: opción discreta para instalar la app (solo si Chrome lo permite y aún no está instalada) */}
         {mobile && installApp.can && (
           <button type="button" onClick={installApp.install}
-            className="group mt-3 flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-left text-[15px] text-[#0f766e] transition-colors hover:bg-[#d7f1eb]">
+            className="group mt-3 flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-left text-[15px] text-[var(--nav-item)] transition-colors hover:bg-[var(--nav-hover)]">
             <svg viewBox="0 0 24 24" className="h-5 w-5 transition-transform duration-300 group-hover:translate-y-0.5" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3v11M7.5 9.5 12 14l4.5-4.5M5 17v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2" /></svg>
             {t("installApp")}
           </button>
@@ -367,7 +373,7 @@ function NavList({ role, onNavigate, forApp, embedded = false }: { role: Role | 
   const caret = (isOpen?: boolean) => (
     <span className="flex w-3.5 shrink-0 justify-center">
       {isOpen !== undefined && (
-        <svg viewBox="0 0 20 20" className={`h-3.5 w-3.5 transition-transform duration-200 ${isOpen ? "text-[#0f766e]" : "-rotate-90 text-slate-400"}`} fill="currentColor" aria-hidden="true">
+        <svg viewBox="0 0 20 20" className={`h-3.5 w-3.5 transition-transform duration-200 ${isOpen ? "text-[var(--nav-on)]" : "-rotate-90 text-[var(--nav-muted)]"}`} fill="currentColor" aria-hidden="true">
           <path d="M5.3 7.3a1 1 0 0 1 1.4 0L10 10.6l3.3-3.3a1 1 0 1 1 1.4 1.4l-4 4a1 1 0 0 1-1.4 0l-4-4a1 1 0 0 1 0-1.4z" />
         </svg>
       )}
@@ -377,7 +383,7 @@ function NavList({ role, onNavigate, forApp, embedded = false }: { role: Role | 
   const mobile = Boolean(onNavigate); // el menú de hamburguesa (celular)
   const size = mobile ? "text-[15px] py-2.5" : "text-[13px] py-2";
   // Paso 6.3: seleccionado = franja verde menta muy suave + texto/ícono verde oscuro (sin degradado)
-  const activeCls = "bg-[#dcf2ec] font-semibold text-[#0b5e57]";
+  const activeCls = "bg-[var(--nav-on-bg)] font-semibold text-[var(--nav-on)]";
 
   const icon = (d: string) => (
     <svg viewBox="0 0 24 24" className={`${mobile ? "h-5 w-5" : "h-[18px] w-[18px]"} shrink-0 group-hover:animate-[bp-nav-pop_0.5s_ease-out_forwards]`} fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -401,7 +407,7 @@ function NavList({ role, onNavigate, forApp, embedded = false }: { role: Role | 
       <li key={`${item.label}-${item.href ?? item.roles?.join("")}`} className="group relative">
         {item.href ? (
           <Link prefetch={false} href={item.href} {...warm(item.href)} onClick={onNavigate}
-            className={`${base} ${active ? activeCls : "font-medium text-slate-700 hover:bg-[#eef7f4] hover:text-[#0b1f3a] active:bg-[#dcf2ec]"}`}>
+            className={`${base} ${active ? activeCls : "font-medium text-[var(--nav-item)] hover:bg-[var(--nav-hover)] hover:text-[var(--nav-on)] active:bg-[var(--nav-on-bg)]"}`}>
             {content}
           </Link>
         ) : (
@@ -411,8 +417,8 @@ function NavList({ role, onNavigate, forApp, embedded = false }: { role: Role | 
           <Link prefetch={false} href={item.addHref} onClick={onNavigate} aria-label={addText} title={addText}
             className={`absolute right-1.5 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-md transition-all duration-150 focus:opacity-100 ${
               active
-                ? "bg-white/80 text-[#0f766e] hover:scale-110 hover:bg-[#0f766e] hover:text-white hover:shadow-md"
-                : "bg-slate-200/80 text-slate-500 hover:scale-110 hover:bg-[#0f766e] hover:text-white hover:shadow-md hover:shadow-[#0f766e]/30 lg:opacity-0 lg:group-hover:opacity-100"
+                ? "bg-white/90 text-[#0b1f3a] hover:scale-110 hover:shadow-md"
+                : "bg-white/90 text-[#0b1f3a] hover:scale-110 hover:shadow-md lg:opacity-0 lg:group-hover:opacity-100"
             }`}>
             <svg viewBox="0 0 20 20" className="h-3.5 w-3.5 transition-transform duration-200 hover:rotate-90" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M10 4.5v11M4.5 10h11" /></svg>
           </Link>
@@ -433,7 +439,7 @@ function NavList({ role, onNavigate, forApp, embedded = false }: { role: Role | 
           return (
             <li key={item.label}>
               <button type="button" aria-expanded={isOpen} onClick={() => setOpen((o) => ({ ...o, [item.label]: !isOpen }))}
-                className={`group flex w-full items-center gap-2.5 rounded-lg px-2.5 text-left ${size} transition-colors hover:bg-[#eef7f4] ${inside ? "font-semibold text-[#0b5e57]" : "text-slate-700 hover:text-[#0b1f3a]"}`}>
+                className={`group flex w-full items-center gap-2.5 rounded-lg px-2.5 text-left ${size} transition-colors hover:bg-[var(--nav-hover)] ${inside ? "font-semibold text-[var(--nav-on)]" : "text-[var(--nav-item)] hover:text-[var(--nav-on)]"}`}>
                 {caret(isOpen)}
                 {icon(item.icon)}
                 <span className="min-w-0 flex-1 truncate">{tn(navName(item.label))}</span>
@@ -495,7 +501,7 @@ function NavList({ role, onNavigate, forApp, embedded = false }: { role: Role | 
       {/* Celular: opción discreta para instalar la app (solo si Chrome lo permite y aún no está instalada) */}
       {mobile && installApp.can && (
         <button type="button" onClick={installApp.install}
-          className="group mt-3 flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-left text-[15px] text-[#0f766e] transition-colors hover:bg-[#d7f1eb]">
+          className="group mt-3 flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-left text-[15px] text-[var(--nav-item)] transition-colors hover:bg-[var(--nav-hover)]">
           <svg viewBox="0 0 24 24" className="h-5 w-5 transition-transform duration-300 group-hover:translate-y-0.5" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3v11M7.5 9.5 12 14l4.5-4.5M5 17v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2" /></svg>
           {t("installApp")}
         </button>
@@ -512,7 +518,11 @@ export default function AppShell({
   access = null,
   pay = null,
   isAdmin = false,
+  theme = "claro",
+  themeSaved = true,
 }: {
+  theme?: Theme;
+  themeSaved?: boolean;
   user: CurrentUser;
   companies: CompanySummary[];
   currentId: string | null;
@@ -522,6 +532,7 @@ export default function AppShell({
   isAdmin?: boolean;
 }) {
   const t = useTranslations("shell");
+  const themeCtx = useThemeState(theme, themeSaved); // Paso M.1b: el tema que escogió la persona
   const [menuOpen, setMenuOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const pathname = usePathname();
@@ -577,12 +588,13 @@ export default function AppShell({
     <SubsCtx.Provider value={subsOn(companies.find((c) => c.id === currentId)?.industry ?? null)}>
     <CabinetCtx.Provider value={isCabinetShop(companies.find((c) => c.id === currentId)?.industry ?? null)}>
     <NotificationsProvider companyId={currentId} userId={user.id} enabled={Boolean(role)} tech={Boolean(role && !canManageSales(role))}>
-    <div data-bp-ready className="min-h-screen bg-[#f4f6f8] lg:pl-64">
+    <ThemeProvider value={themeCtx}>
+    <div data-bp-ready data-theme={themeCtx.theme} className="bp-root min-h-screen lg:pl-64">
       {/* Menú fijo en computadora */}
-      <aside className="fixed inset-y-0 left-0 z-20 hidden w-64 flex-col border-r border-[#dfe7ee] bg-[#f4f7fa] lg:flex">
-        <div className="flex h-16 items-center border-b border-[#cde8e0] bg-[#e7f5f1] px-6">
+      <aside className="fixed inset-y-0 left-0 z-20 hidden w-64 flex-col border-r border-[var(--side-line)] bg-[var(--side)] lg:flex">
+        <div className="flex h-16 items-center border-b border-[var(--side-line)] bg-[var(--side-top)] px-6">
           <Link prefetch={false} href={homeHref} aria-label="BrightPro home" className="transition-opacity hover:opacity-80">
-            <Image src="/logo-brightpro.png" alt="BrightPro" width={140} height={38} className="h-8 w-auto" priority />
+            <Image src={darkSide(themeCtx.theme) ? "/logo-brightpro-white.png" : "/logo-brightpro.png"} alt="BrightPro" width={140} height={38} className="h-8 w-auto" priority />
           </Link>
         </div>
         <DesktopNav role={role} />
@@ -593,23 +605,23 @@ export default function AppShell({
         // Paso 10.8d: alto de pantalla "grande" (100lvh) para que no quede hueco abajo cuando la barra de Chrome se esconde al hacer scroll rápido
         <div className="fixed inset-0 z-40 overscroll-none lg:hidden" style={{ height: "100lvh" }}>
           <button type="button" aria-label={t("closeMenu")} onClick={() => setMenuOpen(false)} className="absolute inset-0 bg-slate-900/30" />
-          <aside className="absolute inset-y-0 left-0 flex w-[74%] max-w-[290px] flex-col bg-[#f4f7fa] shadow-2xl">
-            <div className="flex h-16 items-center justify-between border-b border-[#cde8e0] bg-[#e7f5f1] px-5">
+          <aside className="absolute inset-y-0 left-0 flex w-[74%] max-w-[290px] flex-col bg-[var(--side)] shadow-2xl">
+            <div className="flex h-16 items-center justify-between border-b border-[var(--side-line)] bg-[var(--side-top)] px-5">
               <Link prefetch={false} href={homeHref} onClick={() => setMenuOpen(false)} aria-label="BrightPro home">
-                <Image src="/logo-brightpro.png" alt="BrightPro" width={130} height={36} className="h-7 w-auto" />
+                <Image src={darkSide(themeCtx.theme) ? "/logo-brightpro-white.png" : "/logo-brightpro.png"} alt="BrightPro" width={130} height={36} className="h-7 w-auto" />
               </Link>
-              <button type="button" onClick={() => setMenuOpen(false)} aria-label={t("closeMenu")} className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700">
+              <button type="button" onClick={() => setMenuOpen(false)} aria-label={t("closeMenu")} className="rounded-lg p-2 text-[var(--nav-item)] hover:bg-[var(--nav-hover)]">
                 <svg viewBox="0 0 20 20" className="h-5 w-5" fill="currentColor" aria-hidden="true">
                   <path d="M5.3 5.3a1 1 0 0 1 1.4 0L10 8.6l3.3-3.3a1 1 0 1 1 1.4 1.4L11.4 10l3.3 3.3a1 1 0 0 1-1.4 1.4L10 11.4l-3.3 3.3a1 1 0 0 1-1.4-1.4L8.6 10 5.3 6.7a1 1 0 0 1 0-1.4z" />
                 </svg>
               </button>
             </div>
             <button type="button" onClick={() => { setMenuOpen(false); setProfileOpen(true); }}
-              className="flex w-full items-center gap-3 border-b border-slate-100 px-5 py-4 text-left hover:bg-slate-50">
+              className="flex w-full items-center gap-3 border-b border-[var(--side-line)] px-5 py-4 text-left hover:bg-[var(--nav-hover)]">
               <Avatar name={user.fullName || user.email} url={user.avatarUrl} seed={user.id} size={44} />
               <div className="min-w-0 flex-1">
-                <p className="truncate font-semibold text-[#0b1f3a]">{user.fullName || t("yourName")}</p>
-                <p className="truncate text-sm text-slate-500">{user.email}</p>
+                <p className="truncate font-semibold text-[var(--nav-on)]">{user.fullName || t("yourName")}</p>
+                <p className="truncate text-sm text-[var(--nav-muted)]">{user.email}</p>
               </div>
               <svg viewBox="0 0 20 20" className="h-5 w-5 shrink-0 text-slate-300" fill="currentColor"><path d="M7.5 5 12.5 10l-5 5" /></svg>
             </button>
@@ -622,6 +634,7 @@ export default function AppShell({
       <ProfilePanel user={user} companies={companies} currentId={currentId} open={profileOpen} onClose={() => setProfileOpen(false)} />
       <main>{children}</main>
     </div>
+    </ThemeProvider>
     </NotificationsProvider>
     </CabinetCtx.Provider>
     </SubsCtx.Provider>

@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
+import { THEME_COOKIE, isTheme } from "@/lib/theme";
 import AppShell from "@/components/AppShell";
 import { getSession } from "@/lib/session";
 import { cached } from "@/lib/data-cache";
@@ -39,7 +40,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const card = stripeReady();
   const mayTour = Boolean(current && (current.role === "owner" || current.role === "manager") && Date.now() - new Date(current.createdAt).getTime() < 14 * 864e5);
   const nowIso = new Date().toISOString();
-  const [colors, { data: bills }, settings, isAdmin, autoRaw, ns, ds, prof] = await Promise.all([
+  const themeCookie = cookies().get(THEME_COOKIE)?.value;
+  const [colors, { data: bills }, settings, isAdmin, autoRaw, ns, ds, prof, themeRow] = await Promise.all([
     // Paso 6.4: colores por estado de la compañía. Si la columna aún no existe (falta el SQL), se usan los de fábrica.
     current ? supabase.from("job_settings").select("status_colors").eq("company_id", current.id).maybeSingle() : Promise.resolve({ data: null, error: null }),
     // Paso 6.25: acceso de cada empresa (prueba / plan / bloqueo a medianoche) y modo mantenimiento
@@ -55,7 +57,11 @@ export default async function DashboardLayout({ children }: { children: React.Re
     current ? supabase.from("platform_notice_dismissals").select("notice_id, created_at").eq("user_id", user.id) : Promise.resolve({ data: [] }),
     // Paso 10k: el tour sale solo una vez por persona (se guarda en su perfil)
     mayTour ? supabase.from("profiles").select("tour_done_at").eq("id", user.id).maybeSingle() : Promise.resolve({ data: null, error: null }),
+    // Paso M.1b: aparato sin cookie de tema → el que la persona guardó en su perfil
+    themeCookie ? Promise.resolve({ data: null }) : supabase.from("profiles").select("theme").eq("id", user.id).maybeSingle(),
   ]);
+  const savedTheme = themeCookie ?? (themeRow.data as { theme?: string } | null)?.theme;
+  const theme = isTheme(savedTheme) ? savedTheme : "claro";
   const stored: StoredPalette = colors && !colors.error ? ((colors.data as { status_colors?: StoredPalette } | null)?.status_colors ?? null) : null;
   const billOf = (id: string) => ((bills ?? []) as Billing[]).find((b) => b.company_id === id) ?? null;
   // Paso S.1 (seguridad): la cuenta del panel (sin empresa propia) NO entra a la app normal ni pasa al panel desde aquí.
@@ -88,7 +94,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const tourAuto = mayTour && !prof.error && !(prof.data as { tour_done_at?: string | null } | null)?.tour_done_at;
 
   return (
-    <AppShell user={user} companies={companies} currentId={current?.id ?? null} access={access} pay={pay} isAdmin={isAdmin}>
+    <AppShell user={user} companies={companies} currentId={current?.id ?? null} access={access} pay={pay} isAdmin={isAdmin} theme={theme} themeSaved={Boolean(themeCookie)}>
       <NoticeBar notices={notices} />
       {access && current && <PlanBanner access={access} canPay={canPay} phone={settings.pay_phone} company={current.name} auto={auto} />}
       {canPay && <Suspense fallback={null}><BillingToast /></Suspense>}

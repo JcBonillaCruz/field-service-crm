@@ -2,38 +2,14 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { FormKind, Range, Ranges, TRADE_RANGE_DEFS, formsOfModule, mergeRanges } from "@/lib/job-forms";
-import { FormKindArt } from "@/components/jobs/forms/FormArt";
+import { Range, Ranges, TRADE_RANGE_DEFS, mergeRanges } from "@/lib/job-forms";
 
 // =====================================================================
 // Paso M.0 / M.1 · Configuración de Trabajos de cada oficio:
-//  · Los formularios que trae el oficio (vienen listos; cada tipo de trabajo escoge cuál abre).
+//  · Los formularios se ven y se cambian en Trabajos → Formularios (Paso M.1b).
 //  · "Lo que sale en rojo": presión de agua y años del calentador (Plomería). Se guarda junto a los
 //    rangos de la compañía sin borrar nada más.
 // =====================================================================
-export function TradeFormsCard({ mod }: { mod: string }) {
-  const t = useTranslations("tradeForms");
-  const forms = formsOfModule(mod).filter((k) => k !== "work");
-  if (!forms.length) return null;
-  return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-5">
-      <h2 className="text-[16px] font-semibold text-[#0b1f3a]">{t(`formsOf.${mod}`)}</h2>
-      <p className="text-[13px] text-slate-500">{t("formsReady")}</p>
-      <ul className="mt-3 divide-y divide-slate-100">
-        {forms.map((k: FormKind) => (
-          <li key={k} className="flex items-center gap-3 py-2.5">
-            <FormKindArt kind={k} size={36} className="shrink-0" />
-            <span className="min-w-0 flex-1">
-              <span className="block text-[14.5px] font-semibold text-[#0b1f3a]">{t(`form.${k}.name`)}</span>
-              <span className="block text-[12.5px] text-slate-500">{t(`form.${k}.what`)}</span>
-            </span>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
 type Row = { min: string; max: string };
 export function TradeRanges({ mod, value, onSave }: { mod: string; value: unknown; onSave: (r: Ranges) => Promise<void> }) {
   const t = useTranslations("tradeForms");

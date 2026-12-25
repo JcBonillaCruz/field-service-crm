@@ -15,6 +15,8 @@ import { CompanySummary, CurrentUser, setCurrentCompany } from "@/lib/types";
 import type { Access } from "@/lib/billing";
 import HeaderPlan, { PayInfo } from "@/components/billing/HeaderPlan";
 import { OnNavyCtx } from "@/components/header-tone";
+import { ThemeButton, useTheme } from "@/components/theme";
+import { darkTop } from "@/lib/theme";
 
 
 export default function AppHeader({
@@ -30,6 +32,7 @@ export default function AppHeader({
   onOpenProfile?: () => void;
 }) {
   const t = useTranslations("shell");
+  const navy = darkTop(useTheme().theme);
   const router = useRouter();
   const pathname = usePathname();
   const [creating, setCreating] = useState(false);
@@ -50,11 +53,11 @@ export default function AppHeader({
 
   return (
     <>
-      {/* 11 dic: Juan prefirió la barra de arriba en su color de siempre (verde menta suave). Solo los botones van en azul marino. */}
-      <OnNavyCtx.Provider value={false}>
-      <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-[#cde8e0] bg-[#e7f5f1] px-3 sm:px-6">
+      {/* Paso M.1b: los colores de la barra salen del tema (Claro = verde menta; Marino y Noche = azul marino con letras claras) */}
+      <OnNavyCtx.Provider value={navy}>
+      <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-[var(--top-line)] bg-[var(--top)] px-3 sm:px-6">
         {/* Hamburguesa (celular) */}
-        <button type="button" onClick={onMenu} aria-label={t("openMenu")} className="shrink-0 rounded-lg p-2 text-slate-600 hover:bg-white/70 lg:hidden">
+        <button type="button" onClick={onMenu} aria-label={t("openMenu")} className={`shrink-0 rounded-lg p-2 lg:hidden ${navy ? "text-white hover:bg-white/10" : "text-slate-600 hover:bg-white/70"}`}>
           <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
         </button>
 
@@ -71,16 +74,17 @@ export default function AppHeader({
 
           <div className="ml-auto flex items-center gap-1">
             {isAdmin && (
-              <Link prefetch={false} href="/admin" className="mr-1 whitespace-nowrap rounded-lg border border-[#0b1f3a]/15 bg-white px-3 py-1.5 text-sm font-semibold text-[#0b1f3a] hover:border-[#0b1f3a]/40">{t("adminPanel")}</Link>
+              <Link prefetch={false} href="/admin" className={`mr-1 whitespace-nowrap rounded-lg border px-3 py-1.5 text-sm font-semibold ${navy ? "border-white/20 bg-white/10 text-white hover:bg-white/20" : "border-[#0b1f3a]/15 bg-white text-[#0b1f3a] hover:border-[#0b1f3a]/40"}`}>{t("adminPanel")}</Link>
             )}
             {access && pay && current && <HeaderPlan access={access} pay={pay} canPay={current.role === "owner" || current.role === "manager"} company={current.name} />}
 
             <CompanySwitcher companies={companies} currentId={currentId} userId={user.id} onSwitch={switchTo} onNewCompany={() => setCreating(true)} />
             {/* Paso 6.3d: en lugar del "+", el idioma siempre a la vista */}
             <LanguagePicker compact />
+            <ThemeButton />
             <NotificationsBell />
 
-            <Link prefetch={false} href="/dashboard/settings" aria-label={t("settings")} title={t("allSettings")} className="group flex h-10 w-10 items-center justify-center rounded-lg text-slate-500 hover:bg-white/70 hover:text-[#0f766e]">
+            <Link prefetch={false} href="/dashboard/settings" aria-label={t("settings")} title={t("allSettings")} className={`group flex h-10 w-10 items-center justify-center rounded-lg ${navy ? "text-white/80 hover:bg-white/10 hover:text-white" : "text-slate-500 hover:bg-white/70 hover:text-[#0f766e]"}`}>
               <span className="transition-transform duration-500 group-hover:rotate-90"><svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.8 1.2V21a2 2 0 1 1-4 0a1.7 1.7 0 0 0-2.8-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0-1.2-2.8H3a2 2 0 1 1 0-4a1.7 1.7 0 0 0 1.2-2.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 2.8-1.2V3a2 2 0 1 1 4 0a1.7 1.7 0 0 0 2.8 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-1.2 2.8H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg></span>
             </Link>
 

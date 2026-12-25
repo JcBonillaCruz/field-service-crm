@@ -1,6 +1,6 @@
 import { createClient } from "@/lib/supabase/client";
 import { addressLine, SiteAddress } from "@/lib/jobs";
-import { DRAIN_PROBLEMS, FormData, FormKind, FormTx, displayValue, formTitle, localizeSections, readFindings, visibleSections } from "@/lib/job-forms";
+import { DRAIN_PROBLEMS, FormData, FormDef, FormKind, readSignature, FormTx, displayValue, formTitle, localizeSections, readFindings, visibleSections } from "@/lib/job-forms";
 import { DocLang, docLangOf, reportTx } from "@/lib/doc-lang";
 import { signJobFiles } from "@/lib/job-storage";
 import { pdfFileName } from "@/lib/report-pdf";
@@ -37,7 +37,7 @@ type Raw = {
   lines: { name: string; description: string | null; quantity: number; unit: string | null; kind: string }[];
   parts: { name: string; qty: number }[];
   checklist: { id: string; label: string; is_required: boolean; done: boolean; done_by_name: string | null; done_at: string | null }[];
-  forms: { kind: FormKind; data: Record<string, unknown>; submitted_by_name: string | null; submitted_at: string | null }[];
+  forms: { kind: FormKind; def?: FormDef | null; data: Record<string, unknown>; submitted_by_name: string | null; submitted_at: string | null }[];
   photos: { id: string; path: string; kind: string; caption: string | null; created_at: string; uploaded_by_name?: string | null; file_type?: string | null; marked_path?: string | null }[];
   equipment: { kind: string; brand: string | null; model: string | null; serial: string | null; location_note: string | null; is_active: boolean }[];
   events: { id: string; kind: string; message: string; detail: string | null; actor_name: string | null; created_at: string }[];
@@ -230,15 +230,22 @@ export async function buildServiceReportDoc(src: ReportSource, opts: SROptions, 
       // Paso M.1: la cámara de drenaje sale en el reporte solo si el técnico lo dejó marcado
       if (f.kind === "drain_camera" && !fd.in_report) continue;
       const rows: { cells: string[]; section?: boolean }[] = [];
-      for (const s of localizeSections(f.kind, visibleSections(f.kind, fd), ftx.tx)) {
-        const filled = s.fields.filter((y) => (!y.when || y.when(fd)) && y.key !== "in_report").map((y) => [y.label, displayValue(y, fd[y.key], R.yes)] as const).filter(([, v]) => v);
+      for (const s of localizeSections(f.kind, visibleSections(f.kind, fd, f.def), ftx.tx)) {
+        const filled = s.fields.filter((y) => y.key !== "in_report").map((y) => [y.label, displayValue(y, fd[y.key], R.yes)] as const).filter(([, v]) => v);
         // Problemas de la línea: "38 ft · Raíces"
         if (s.fields.some((y) => y.type === "drain")) for (const x of readFindings(fd.findings)) filled.push([`${x.ft} ft`, `${DRAIN_PROBLEMS.find((o) => o.value === x.problem)?.label ?? x.problem}${x.note ? ` · ${x.note}` : ""}`]);
         if (!filled.length) continue;
         rows.push({ cells: [s.title], section: true });
         filled.forEach(([l, v]) => rows.push({ cells: [l, v] }));
       }
-      if (rows.length) sections.push({ kind: "table", title: f.kind === "tune_up" ? R.tuneUp : R.work(ftx.title(f.kind)), hideHeader: true, columns: [{ label: "", width: 1.3 }, { label: "", width: 2 }], rows });
+      if (rows.length) sections.push({ kind: "table", title: f.kind === "tune_up" ? R.tuneUp : f.def ? f.def.name : R.work(ftx.title(f.kind)), hideHeader: true, columns: [{ label: "", width: 1.3 }, { label: "", width: 2 }], rows });
+    }
+  }
+  // Paso M.1b: firmas tomadas dentro de un formulario
+  if (show.forms) for (const f of d.forms ?? []) {
+    for (const s of visibleSections(f.kind, (f.data ?? {}) as FormData, f.def)) for (const y of s.fields) {
+      const sg = y.type === "signature" ? readSignature((f.data ?? {})[y.key]) : null;
+      if (sg) sections.push({ kind: "signature", title: x.signature, image: await jpgOf(src, sg.p, 600), name: sg.n ?? "", byLine: x.signedOn(stamp(f.submitted_at, lang)) });
     }
   }
   if (show.items) {

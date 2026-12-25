@@ -1,7 +1,6 @@
 "use client";
 import { NEW_TRADES } from "@/lib/admin-data";
 import { useCompanyModule } from "@/components/module-ctx";
-import { isTradeForm } from "@/lib/job-forms";
 
 import CrewAttendance from "@/components/jobs/crews/CrewAttendance";
 import { ArrivalCard, FinalCard, RoomChecklist, useCleanReview } from "@/components/jobs/cleaning/CleanChecks";
@@ -93,9 +92,9 @@ export default function TechJob({ jobId, companyId, userId }: { jobId: string; c
   const clean = useCleanReview(jobId, visit?.id);
 
   // Tune-Up sin enviar: se avisa al terminar (no bloquea)
-  const tuneUpPending = d?.type?.form_kind === "tune_up" && formsState !== null && !formsState.tuneUpSubmitted;
+  const tuneUpPending = formsState?.pending === "tune";
   // Paso M.1: el formulario de plomería (o cámara / calentador) sin enviar también se avisa al terminar
-  const tradeFormPending = isTradeForm(d?.type?.form_kind) && formsState !== null && !(formsState.submitted ?? []).includes(d?.type?.form_kind ?? "");
+  const tradeFormPending = formsState?.pending === "trade";
 
   // Un solo trabajo activo a la vez: si ya va en camino o está trabajando en OTRO trabajo, primero lo termina o lo pausa.
   // (Los trabajos en pausa o esperando una pieza no bloquean: para eso se pausan.)

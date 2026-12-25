@@ -166,8 +166,9 @@ export function DrainField({ value, length, onChange, readOnly }: { value: unkno
 
 // ---------- Fotos y video ----------
 type Shot = "before" | "after" | "camera";
-export function MediaField({ value, onChange, jobId, companyId, readOnly, camera = false }: {
+export function MediaField({ value, onChange, jobId, companyId, readOnly, camera = false, shots, photos = true, video = true }: {
   value: unknown; onChange: (v: string) => void; jobId: string; companyId: string; readOnly: boolean; camera?: boolean;
+  shots?: ("before" | "after")[]; photos?: boolean; video?: boolean; // Paso M.1b: solo antes, solo después, solo fotos o solo video
 }) {
   const t = useTranslations("tradeForms");
   const m = useMemo(() => readMedia(value), [value]);
@@ -234,7 +235,9 @@ export function MediaField({ value, onChange, jobId, companyId, readOnly, camera
     setErr(""); save({ ...m, link: v || null });
   }
 
-  const groups: { k: Shot; label: string }[] = camera ? [{ k: "camera", label: t("cameraShots") }] : [{ k: "before", label: t("before") }, { k: "after", label: t("after") }];
+  const asked: Shot[] = !photos ? [] : camera ? ["camera"] : shots?.length ? shots : ["before", "after"];
+  // Fotos de otro momento que ya estaban guardadas también se ven (nada se esconde)
+  const groups = (["camera", "before", "after"] as Shot[]).filter((k) => asked.includes(k) || m.photos.some((p) => p.t === k)).map((k) => ({ k, label: k === "camera" ? t("cameraShots") : t(k) }));
   const thumb = (p: FormPhoto) => (
     <span key={p.p} className="group/ph relative block h-[72px] w-[72px] shrink-0 overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
       {urls[p.p] ? <img src={urls[p.p]} alt="" className="h-full w-full object-cover" /> : <span className="block h-full w-full animate-pulse bg-slate-200" />}
@@ -247,7 +250,7 @@ export function MediaField({ value, onChange, jobId, companyId, readOnly, camera
   );
   return (
     <div className="space-y-3">
-      <p className="text-[11.5px] text-slate-400">{t("lightPhotos")}</p>
+      {photos && <p className="text-[11.5px] text-slate-500">{t("lightPhotos")}</p>}
       {groups.map((g) => {
         const list = m.photos.filter((p) => p.t === g.k);
         return (
@@ -269,7 +272,7 @@ export function MediaField({ value, onChange, jobId, companyId, readOnly, camera
       <input ref={pick} type="file" accept="image/*" multiple hidden onChange={(e) => { addPhotos(e.target.files); e.target.value = ""; }} />
 
       {/* Video corto (máx. 30 s) o link */}
-      <div>
+      {(video || m.video || m.link) && <div>
         <p className="mb-1.5 text-[12px] font-semibold text-slate-600">{t("video", { s: VIDEO_MAX_S })}</p>
         {m.video && (
           <div className="mb-2 flex items-center gap-2">
@@ -293,7 +296,7 @@ export function MediaField({ value, onChange, jobId, companyId, readOnly, camera
           </div>
         )}
         <p className="mt-1 text-[11px] leading-snug text-slate-400">{t("videoHint", { s: VIDEO_MAX_S })}</p>
-      </div>
+      </div>}
       {err && <p role="alert" className="rounded-lg bg-[#fff1f2] px-3 py-2 text-[12.5px] font-medium text-[#be123c]">{err}</p>}
       {rec && <VideoRecorder onClose={() => setRec(false)} onDone={(b, mime) => { setRec(false); storeVideo(b, mime); }} />}
     </div>

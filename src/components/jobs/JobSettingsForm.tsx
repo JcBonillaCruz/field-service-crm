@@ -7,8 +7,10 @@ import { createClient } from "@/lib/supabase/client";
 import { inputClass } from "@/components/customers/ui";
 import PhaseTemplates from "@/components/jobs/PhaseTemplates";
 import TuneUpRanges from "@/components/jobs/forms/TuneUpRanges";
-import { TradeFormsCard, TradeRanges } from "@/components/jobs/forms/TradeForms";
-import { formsOfModule } from "@/lib/job-forms";
+import { TradeRanges } from "@/components/jobs/forms/TradeForms";
+import Link from "next/link";
+import { formCols, typeFormValue } from "@/lib/form-builder";
+import { useFormChoices } from "@/components/jobs/forms/JobFormCard";
 import { usesTuneUp } from "@/lib/admin-data";
 import { useCompanyModule } from "@/components/AppShell";
 import CustomerNoticeSettings from "@/components/jobs/CustomerNoticeSettings";
@@ -75,11 +77,11 @@ export default function JobSettingsForm({ companyId, settings, types: t0, tags: 
   const cleaning = mod === "cleaning"; // Paso 7.2: Limpieza no usa el Tune-Up de HVAC
   // Paso M.0: cada oficio escoge entre SUS formularios; el Tune-Up y sus rangos solo en HVAC
   const tune = usesTuneUp(mod);
-  const formOpts = formsOfModule(mod).map((k) => ({ value: k, label: k === "work" ? T("workForm") : k === "tune_up" ? T("tuneForm") : FT(`form.${k}.name`) }));
   // Duraciones: las de la lista + la que tenga guardada el tipo (ej. 2h 30m)
   const durOpts = (v: number) => (DURS.some((d) => d.value === String(v)) ? DURS : [...DURS, { value: String(v), label: durationLabel(v) }].sort((a, b) => Number(a.value) - Number(b.value)));
   const tc = useTranslations("common");
   const FT = useTranslations("tradeForms");
+  const CF = useTranslations("customForms");
   const tr = useTranslations("roles");
   const jt = useJobsTx();
   const jobError = useJobError();
@@ -89,6 +91,7 @@ export default function JobSettingsForm({ companyId, settings, types: t0, tags: 
   const router = useRouter();
   const [s, setS] = useState(settings);
   const [types, setTypes] = useState(t0);
+  const forms = useFormChoices(companyId, types); // Paso M.1b: los de BrightPro y los de la compañía
   const [tags, setTags] = useState(g0);
   const [team, setTeam] = useState(m0);
   const [templates, setTemplates] = useState(c0);
@@ -134,8 +137,8 @@ export default function JobSettingsForm({ companyId, settings, types: t0, tags: 
   }
   async function addType() {
     const name = newType.trim(); if (!name) return;
-    const { data, error } = await sb.from("job_types").insert({ company_id: companyId, name, color: TECH_COLORS[types.length % TECH_COLORS.length], position: types.length, default_duration_min: s.default_duration_min })
-      .select("id, name, color, default_duration_min, form_kind, position, is_active").single();
+    const { data, error } = await sb.from("job_types").insert({ company_id: companyId, name, color: "#64748b", position: types.length, default_duration_min: s.default_duration_min })
+      .select("id, name, color, default_duration_min, form_kind, form_def_id, position, is_active").single();
     if (error || !data) return say(jobError(error), true);
     setTypes((l) => [...l, data as JobType]); setNewType(""); say(T("typeAdded"));
   }
@@ -348,16 +351,15 @@ export default function JobSettingsForm({ companyId, settings, types: t0, tags: 
           <p className="text-[13px] text-slate-500">{cleaning ? T("typesTextClean") : tune ? T("typesText") : FT("typesText")}</p>
           <div className="mt-4 space-y-2">
             {types.map((t) => (
-              // Paso 7.2: nombre con su color arriba; abajo duración y (solo HVAC/General) el formulario
+              // Paso 7.2: nombre arriba (Paso M.1b: sin color); abajo duración y (solo HVAC/General) el formulario
               <div key={t.id} className={`rounded-xl border border-slate-100 px-3 py-2.5 ${t.is_active ? "" : "opacity-60"}`}>
                 <div className="flex items-center gap-2">
-                  <Swatch value={t.color} onChange={(c) => saveType(t.id, { color: c })} />
                   <input defaultValue={t.name} onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== t.name) saveType(t.id, { name: v }); }} className="min-w-0 flex-1 rounded-lg px-2 py-1.5 text-[14.5px] font-medium text-[#0b1f3a] hover:bg-slate-50 focus:bg-slate-50 focus:outline-none" />
                   <button type="button" onClick={() => saveType(t.id, { is_active: !t.is_active })} className="shrink-0 rounded-lg px-2.5 py-1.5 text-[12.5px] font-semibold text-slate-500 hover:bg-slate-100">{t.is_active ? T("hide") : T("show")}</button>
                 </div>
                 <div className="mt-2 flex flex-wrap gap-2 pl-1">
                   <div className="w-32"><SelectMenu value={String(t.default_duration_min)} ariaLabel={T("length")} options={durOpts(t.default_duration_min)} onChange={(v) => saveType(t.id, { default_duration_min: Number(v) })} /></div>
-                  {!cleaning && formOpts.length > 1 && <div className="w-48"><SelectMenu value={t.form_kind} ariaLabel={T("form")} options={formOpts} onChange={(v) => saveType(t.id, { form_kind: v as JobType["form_kind"] })} /></div>}
+                  {forms.choices.length > 1 && <div className="w-56"><SelectMenu value={typeFormValue(t)} ariaLabel={T("form")} options={forms.choices.map((c) => ({ value: c.value, label: c.name }))} onChange={(v) => saveType(t.id, formCols(v))} /></div>}
                 </div>
               </div>
             ))}
@@ -374,7 +376,10 @@ export default function JobSettingsForm({ companyId, settings, types: t0, tags: 
         {/* Paso 5.5: rangos del Tune-Up (lo que sale en rojo) */}
         {tune && <TuneUpRanges value={s.tuneup_ranges} onSave={(r) => patch({ tuneup_ranges: r })} />}
         {/* Paso M.0 / M.1: formularios del oficio y lo que sale en rojo (Plomería) */}
-        {!tune && !cleaning && <TradeFormsCard mod={mod} />}
+        <Link href="/dashboard/jobs/forms" className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-5 transition-colors hover:border-[#0b1f3a]">
+          <span className="min-w-0 flex-1"><span className="block text-[16px] font-semibold text-[#0b1f3a]">{CF("manage")}</span><span className="block text-[13px] text-slate-600">{CF("manageText")}</span></span>
+          <svg viewBox="0 0 20 20" className="h-5 w-5 shrink-0 text-slate-500" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m8 5 5 5-5 5" /></svg>
+        </Link>
         {!tune && !cleaning && <TradeRanges mod={mod} value={s.tuneup_ranges} onSave={(r) => patch({ tuneup_ranges: r })} />}
 
             </>)}

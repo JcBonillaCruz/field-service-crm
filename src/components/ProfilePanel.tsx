@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import LanguagePicker from "@/components/LanguagePicker";
+import { ThemeRow } from "@/components/theme";
 import { usePathname, useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { releasePushDevice } from "@/lib/push-client";
@@ -85,7 +86,7 @@ export default function ProfilePanel({
 
         <div className="flex-1 overflow-y-auto px-6 py-5">
           {/* Paso 6.1: idioma de la persona (inglés / español) */}
-          <div className="mb-6"><LanguagePicker /></div>
+          <div className="mb-6 space-y-2.5"><LanguagePicker /><ThemeRow card /></div>
           <p className="text-sm font-semibold text-slate-700">{t("myCompanies")}</p>
           <div className="-mx-3 mt-2">
             <OrganizationList companies={companies} currentId={currentId} userId={user.id} compact onOpen={(id) => { switchTo(id); onClose(); }} />

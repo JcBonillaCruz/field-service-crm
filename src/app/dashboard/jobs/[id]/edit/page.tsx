@@ -29,7 +29,7 @@ export default async function EditJobPage({ params }: { params: { id: string } }
   const open = vs.find((v) => ["on_my_way", "in_progress", "paused"].includes(v.status)) ?? vs.find((v) => ["unscheduled", "scheduled"].includes(v.status)) ?? null;
   const initial: JobFormInitial = {
     id: j.id, number: j.number, status: j.status, customer_id: j.customer_id, customer_name: j.customer_name, address_id: j.address_id, site_address: j.site_address,
-    job_type_id: j.job_type_id, title: j.title, description: j.description, office_notes: j.office_notes, tech_notes: j.tech_notes,
+    job_type_id: j.job_type_id, form_kind: j.form_kind ?? null, form_def_id: j.form_def_id ?? null, title: j.title, description: j.description, office_notes: j.office_notes, tech_notes: j.tech_notes,
     priority: j.priority, estimated_total: Number(j.estimated_total), tag_ids: (tags.data ?? []).map((t) => t.tag_id as string),
     checklist: (checklist.data ?? []).map((c) => ({ id: c.id as string, label: c.label as string, required: Boolean(c.is_required), done: Boolean(c.done) })),
     visit: open ? {

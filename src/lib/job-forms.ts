@@ -5,7 +5,7 @@ import { HEATER_BRANDS, Made, heaterAge, heaterMadeFromSerial } from "@/lib/heat
 //  · Las lecturas fuera de rango se calculan aquí mismo: salen en rojo y se guardan en "alerts".
 //  · Los rangos son valores de partida; cada compañía los ajusta en Job settings (job_settings.tuneup_ranges).
 // =====================================================================
-export type FormKind = "work" | "tune_up" | "plumbing" | "drain_camera" | "water_heater";
+export type FormKind = "work" | "tune_up" | "plumbing" | "drain_camera" | "water_heater" | "custom"; // custom = formulario hecho por la compañía (Paso M.1b)
 // Paso M.0 · Formularios de cada oficio. HVAC (y "general") usan Work + Tune-Up; Plomería los suyos.
 // Electricidad, Pool y Jardinería por ahora el formulario de trabajo (los suyos llegan en M.2–M.4).
 export const MODULE_FORMS: Record<string, FormKind[]> = {
@@ -15,25 +15,42 @@ export const MODULE_FORMS: Record<string, FormKind[]> = {
 // Construcción, Restauración y otros: igual que antes (Work + Tune-Up). Oficios nuevos sin formulario propio todavía: Work.
 export const formsOfModule = (mod: string): FormKind[] => MODULE_FORMS[mod] ?? (["electrical", "pool", "landscaping", "cleaning"].includes(mod) ? ["work"] : ["work", "tune_up"]);
 // Formularios nuevos (de oficio): alertas con círculo rojo que parpadea, fotos y video dentro del formulario
-export const TRADE_FORMS: FormKind[] = ["plumbing", "drain_camera", "water_heater"];
+export const TRADE_FORMS: FormKind[] = ["plumbing", "drain_camera", "water_heater", "custom"];
 export const isTradeForm = (k: string | null | undefined) => TRADE_FORMS.includes(k as FormKind);
 export type FormData = Record<string, string | boolean | null | undefined>;
 export type Range = { min?: number | null; max?: number | null };
 export type Ranges = Record<string, Range>;
 
 export type Choice = { value: string; label: string; bad?: boolean };
+// Paso M.1b · Condición guardable ("sale solo si…"): el campo k tiene uno de "in" / no tiene ninguno de "not"
+export type Cond = { k: string; in?: string[]; not?: string[] };
+export type Shot = "before" | "after";
 export type Field = {
   // Paso M.1: "media" = fotos antes/después + video corto o link · "drain" = problemas en la línea con sus pies · "made" = año del calentador
-  key: string; label: string; type: "number" | "choice" | "text" | "textarea" | "check" | "media" | "drain" | "made";
+  key: string; label: string; type: FieldType;
   unit?: string; placeholder?: string; options?: Choice[]; required?: boolean; wide?: boolean;
   range?: string;                       // llave del rango que la revisa
-  when?: (d: FormData) => boolean;      // campo condicional
+  showIf?: Cond[];                      // campo condicional (se cumplen todas)
+  // Paso M.1b · formularios personalizables
+  min?: number | null; max?: number | null; // número: fuera de esto sale en rojo (manda sobre "range") · plate/made: años máximos
+  shots?: Shot[]; video?: boolean;      // fotos: antes / después · con o sin video
+  fx?: FormKind;                        // texto de fábrica (se traduce solo) aunque viva en el formulario de una compañía
+  own?: boolean;                        // texto escrito por la compañía: se muestra tal cual
 };
-export type Section = { id: string; title: string; note?: string; when?: (d: FormData) => boolean; fields: Field[] };
+// tasks = lista de tareas con palomita · photos/video/signature/plate = piezas nuevas de M.1b
+export type FieldType = "number" | "choice" | "text" | "textarea" | "check" | "media" | "drain" | "made" | "tasks" | "photos" | "video" | "signature" | "plate";
+export type Section = { id: string; title: string; note?: string; showIf?: Cond[]; fields: Field[]; fx?: FormKind; own?: boolean };
+// Formulario de la compañía: base = el de BrightPro que se cambió (null = hecho por ella)
+export type FormDef = { id: string; base: FormKind | null; name: string; icon: string; steps: Section[] };
+export const passes = (c: Cond[] | undefined, d: FormData) => !c || c.every((x) => {
+  const v = typeof d[x.k] === "string" ? (d[x.k] as string) : "";
+  return (!x.in || x.in.includes(v)) && (!x.not || !x.not.includes(v));
+});
 
 export type JobFormRow = {
   id: string; kind: FormKind; data: FormData; alerts: string[]; equipment_id: string | null;
   submitted_by_name: string | null; submitted_at: string | null; created_at: string; updated_at: string | null;
+  form_def_id?: string | null; def?: FormDef | null; // copia del formulario con el que se empezó (Paso M.1b)
 };
 
 // ---------- Rangos (valores de partida, se pueden cambiar por compañía) ----------
@@ -119,28 +136,32 @@ export type FormTx = {
   oldHeater?: (age: number, max: number) => string;
   finding?: (ft: number, problem: string) => string;
 };
-// Copia de las secciones con los textos traducidos (los "when" y llaves no cambian)
+// Copia de las secciones con los textos traducidos (condiciones y llaves no cambian).
+// Paso M.1b: lo que escribió la compañía (own) se queda como está; lo de fábrica se traduce con su formulario de origen (fx).
+export function localizeField(kind: FormKind, f: Field, tx: FormTx): Field {
+  if (f.own) return f;
+  const k = f.fx ?? kind;
+  return { ...f, label: tx.label(k, f), placeholder: tx.placeholder(k, f), options: f.options?.map((o) => ({ ...o, label: tx.option(k, f, o) })) };
+}
 export function localizeSections<T extends Section>(kind: FormKind, list: T[], tx?: FormTx): T[] {
   if (!tx) return list;
-  return list.map((s) => ({
-    ...s, title: s.title ? tx.section(kind, s) : s.title,
-    fields: s.fields.map((f) => ({ ...f, label: tx.label(kind, f), placeholder: tx.placeholder(kind, f), options: f.options?.map((o) => ({ ...o, label: tx.option(kind, f, o) })) })),
-  }));
+  return list.map((s) => ({ ...s, title: s.title && !s.own ? tx.section(s.fx ?? kind, s) : s.title, fields: s.fields.map((f) => localizeField(kind, f, tx)) }));
 }
 
 // ---------- Campos ----------
-const cooling = (d: FormData) => d.mode !== "heating";
-const heating = (d: FormData) => d.mode === "heating";
-const gas = (d: FormData) => d.mode === "heating" && d.heat_type === "gas";
+const cooling: Cond[] = [{ k: "mode", not: ["heating"] }];
+const heating: Cond[] = [{ k: "mode", in: ["heating"] }];
+const gas: Cond[] = [{ k: "mode", in: ["heating"] }, { k: "heat_type", in: ["gas"] }];
+const compressor: Cond[] = [{ k: "heat_type", not: ["gas", "electric"] }];
 
 export const TUNE_UP: Section[] = [
   {
     id: "system", title: "System", fields: [
       { key: "mode", label: "Tune-Up for", type: "choice", required: true, options: [{ value: "cooling", label: "Cooling" }, { value: "heating", label: "Heating" }] },
-      { key: "refrigerant", label: "Refrigerant", type: "choice", when: cooling, options: [{ value: "R-410A", label: "R-410A" }, { value: "R-22", label: "R-22" }, { value: "R-32", label: "R-32" }, { value: "R-454B", label: "R-454B" }, { value: "other", label: "Other" }] },
-      { key: "metering", label: "Metering device", type: "choice", when: cooling, options: [{ value: "txv", label: "TXV" }, { value: "fixed", label: "Fixed orifice / piston" }] },
-      { key: "heat_type", label: "Heat source", type: "choice", when: heating, required: true, options: [{ value: "gas", label: "Gas furnace" }, { value: "heat_pump", label: "Heat pump" }, { value: "electric", label: "Electric heat" }] },
-      { key: "gas_type", label: "Gas", type: "choice", when: gas, options: [{ value: "natural", label: "Natural gas" }, { value: "lp", label: "Propane (LP)" }] },
+      { key: "refrigerant", label: "Refrigerant", type: "choice", showIf: cooling, options: [{ value: "R-410A", label: "R-410A" }, { value: "R-22", label: "R-22" }, { value: "R-32", label: "R-32" }, { value: "R-454B", label: "R-454B" }, { value: "other", label: "Other" }] },
+      { key: "metering", label: "Metering device", type: "choice", showIf: cooling, options: [{ value: "txv", label: "TXV" }, { value: "fixed", label: "Fixed orifice / piston" }] },
+      { key: "heat_type", label: "Heat source", type: "choice", showIf: heating, required: true, options: [{ value: "gas", label: "Gas furnace" }, { value: "heat_pump", label: "Heat pump" }, { value: "electric", label: "Electric heat" }] },
+      { key: "gas_type", label: "Gas", type: "choice", showIf: gas, options: [{ value: "natural", label: "Natural gas" }, { value: "lp", label: "Propane (LP)" }] },
     ],
   },
   {
@@ -157,22 +178,22 @@ export const TUNE_UP: Section[] = [
     id: "electrical", title: "Electrical", fields: [
       { key: "line_voltage", label: "Line voltage", type: "number", unit: "V", range: "line_voltage" },
       { key: "control_voltage", label: "Control voltage", type: "number", unit: "V", range: "control_voltage" },
-      { key: "comp_amps", label: "Compressor amps", type: "number", unit: "A", when: (d) => d.heat_type !== "gas" && d.heat_type !== "electric" },
-      { key: "comp_rla", label: "Compressor RLA (label)", type: "number", unit: "A", when: (d) => d.heat_type !== "gas" && d.heat_type !== "electric" },
-      { key: "fan_amps", label: "Condenser fan amps", type: "number", unit: "A", when: (d) => d.heat_type !== "gas" && d.heat_type !== "electric" },
-      { key: "fan_fla", label: "Condenser fan FLA (label)", type: "number", unit: "A", when: (d) => d.heat_type !== "gas" && d.heat_type !== "electric" },
+      { key: "comp_amps", label: "Compressor amps", type: "number", unit: "A", showIf: compressor },
+      { key: "comp_rla", label: "Compressor RLA (label)", type: "number", unit: "A", showIf: compressor },
+      { key: "fan_amps", label: "Condenser fan amps", type: "number", unit: "A", showIf: compressor },
+      { key: "fan_fla", label: "Condenser fan FLA (label)", type: "number", unit: "A", showIf: compressor },
       { key: "blower_amps", label: "Blower amps", type: "number", unit: "A" },
       { key: "blower_fla", label: "Blower FLA (label)", type: "number", unit: "A" },
-      { key: "cap_comp_rated", label: "Compressor capacitor · rated", type: "number", unit: "µF", when: (d) => d.heat_type !== "gas" && d.heat_type !== "electric" },
-      { key: "cap_comp_actual", label: "Compressor capacitor · reading", type: "number", unit: "µF", when: (d) => d.heat_type !== "gas" && d.heat_type !== "electric" },
+      { key: "cap_comp_rated", label: "Compressor capacitor · rated", type: "number", unit: "µF", showIf: compressor },
+      { key: "cap_comp_actual", label: "Compressor capacitor · reading", type: "number", unit: "µF", showIf: compressor },
       { key: "cap_fan_rated", label: "Fan capacitor · rated", type: "number", unit: "µF" },
       { key: "cap_fan_actual", label: "Fan capacitor · reading", type: "number", unit: "µF" },
-      { key: "contactor", label: "Contactor", type: "choice", when: (d) => d.heat_type !== "gas" && d.heat_type !== "electric", options: [{ value: "good", label: "Good" }, { value: "worn", label: "Pitted / worn", bad: true }] },
+      { key: "contactor", label: "Contactor", type: "choice", showIf: compressor, options: [{ value: "good", label: "Good" }, { value: "worn", label: "Pitted / worn", bad: true }] },
       { key: "wiring", label: "Wiring & connections", type: "choice", options: [{ value: "good", label: "Tight and clean" }, { value: "tightened", label: "Tightened today" }, { value: "bad", label: "Burnt or loose", bad: true }] },
     ],
   },
   {
-    id: "refrigerant", title: "Refrigerant", when: (d) => d.heat_type !== "gas" && d.heat_type !== "electric", fields: [
+    id: "refrigerant", title: "Refrigerant", showIf: compressor, fields: [
       { key: "suction_pressure", label: "Suction pressure", type: "number", unit: "psi", range: "suction_pressure" },
       { key: "liquid_pressure", label: "Liquid pressure", type: "number", unit: "psi", range: "liquid_pressure" },
       { key: "superheat", label: "Superheat", type: "number", unit: "°F", range: "superheat" },
@@ -180,7 +201,7 @@ export const TUNE_UP: Section[] = [
     ],
   },
   {
-    id: "drain", title: "Coils & drain", when: cooling, fields: [
+    id: "drain", title: "Coils & drain", showIf: cooling, fields: [
       { key: "evap_coil", label: "Evaporator coil", type: "choice", options: [{ value: "clean", label: "Clean" }, { value: "cleaned", label: "Cleaned today" }, { value: "dirty", label: "Dirty", bad: true }] },
       { key: "cond_coil", label: "Condenser coil", type: "choice", options: [{ value: "clean", label: "Clean" }, { value: "cleaned", label: "Cleaned today" }, { value: "dirty", label: "Dirty", bad: true }] },
       { key: "drain", label: "Drain line", type: "choice", required: true, options: [{ value: "clear", label: "Clear" }, { value: "cleared", label: "Cleared today" }, { value: "clogged", label: "Clogged", bad: true }] },
@@ -189,15 +210,15 @@ export const TUNE_UP: Section[] = [
     ],
   },
   {
-    id: "heat", title: "Heating safety", when: heating, fields: [
-      { key: "gas_pressure", label: "Gas pressure", type: "number", unit: "in. w.c.", when: gas },
-      { key: "flame_sensor", label: "Flame sensor", type: "number", unit: "µA", when: gas, range: "flame_sensor" },
-      { key: "co_ppm", label: "Carbon monoxide", type: "number", unit: "ppm", when: gas, range: "co_ppm" },
-      { key: "igniter", label: "Igniter", type: "choice", when: gas, options: [{ value: "good", label: "Good" }, { value: "weak", label: "Weak / cracked", bad: true }] },
-      { key: "heat_exchanger", label: "Heat exchanger", type: "choice", when: gas, options: [{ value: "good", label: "No cracks seen" }, { value: "bad", label: "Cracks or heavy rust", bad: true }] },
-      { key: "burners", label: "Burners", type: "choice", when: gas, options: [{ value: "clean", label: "Clean" }, { value: "cleaned", label: "Cleaned today" }, { value: "dirty", label: "Dirty / rusted", bad: true }] },
-      { key: "heat_strips", label: "Heat strips", type: "choice", when: (d) => d.mode === "heating" && d.heat_type !== "gas", options: [{ value: "ok", label: "Working" }, { value: "none", label: "None installed" }, { value: "bad", label: "Not heating", bad: true }] },
-      { key: "defrost", label: "Defrost cycle", type: "choice", when: (d) => d.mode === "heating" && d.heat_type === "heat_pump", options: [{ value: "ok", label: "Working" }, { value: "bad", label: "Not working", bad: true }] },
+    id: "heat", title: "Heating safety", showIf: heating, fields: [
+      { key: "gas_pressure", label: "Gas pressure", type: "number", unit: "in. w.c.", showIf: gas },
+      { key: "flame_sensor", label: "Flame sensor", type: "number", unit: "µA", showIf: gas, range: "flame_sensor" },
+      { key: "co_ppm", label: "Carbon monoxide", type: "number", unit: "ppm", showIf: gas, range: "co_ppm" },
+      { key: "igniter", label: "Igniter", type: "choice", showIf: gas, options: [{ value: "good", label: "Good" }, { value: "weak", label: "Weak / cracked", bad: true }] },
+      { key: "heat_exchanger", label: "Heat exchanger", type: "choice", showIf: gas, options: [{ value: "good", label: "No cracks seen" }, { value: "bad", label: "Cracks or heavy rust", bad: true }] },
+      { key: "burners", label: "Burners", type: "choice", showIf: gas, options: [{ value: "clean", label: "Clean" }, { value: "cleaned", label: "Cleaned today" }, { value: "dirty", label: "Dirty / rusted", bad: true }] },
+      { key: "heat_strips", label: "Heat strips", type: "choice", showIf: [{ k: "mode", in: ["heating"] }, { k: "heat_type", not: ["gas"] }], options: [{ value: "ok", label: "Working" }, { value: "none", label: "None installed" }, { value: "bad", label: "Not heating", bad: true }] },
+      { key: "defrost", label: "Defrost cycle", type: "choice", showIf: [{ k: "mode", in: ["heating"] }, { k: "heat_type", in: ["heat_pump"] }], options: [{ value: "ok", label: "Working" }, { value: "bad", label: "Not working", bad: true }] },
     ],
   },
   {
@@ -245,13 +266,19 @@ export const PLUMBING: Section[] = [
     id: "valve", title: "Main valve & leaks", fields: [
       { key: "main_valve", label: "Main shut-off valve", type: "choice", options: [{ value: "ok", label: "Closes well" }, { value: "bad", label: "Doesn't close", bad: true }] },
       { key: "leaks", label: "Leaks found?", type: "choice", required: true, options: [{ value: "no", label: "No" }, { value: "yes", label: "Yes", bad: true }] },
-      { key: "leak_where", label: "Where?", type: "text", placeholder: "Bathroom sink, under the kitchen…", when: (d) => d.leaks === "yes", wide: true },
+      { key: "leak_where", label: "Where?", type: "text", placeholder: "Bathroom sink, under the kitchen…", showIf: [{ k: "leaks", in: ["yes"] }], wide: true },
     ],
   },
   { id: "media", title: "Photos", fields: [MEDIA] },
   { id: "notes", title: "", fields: [{ key: "notes", label: "Notes for the office", type: "textarea", placeholder: "What you did and what you recommend", wide: true }] },
 ];
 export const WATER_HEATER: Section[] = [
+  {
+    id: "arrive", title: "On arrival", fields: [
+      { key: "arrive_tasks", label: "Before you start", type: "tasks", required: true, wide: true, options: [{ value: "water", label: "Shut off the water" }, { value: "energy", label: "Turn off the gas or the breaker" }, { value: "floor", label: "Protect the floor" }] },
+      { key: "photos_before", label: "Photos of how it was", type: "photos", shots: ["before"], required: true, wide: true },
+    ],
+  },
   { id: "heater", title: "Water heater", fields: [...HEATER_FIELDS, { key: "heater_location", label: "Location", type: "text", placeholder: "Garage, attic, closet…" }] },
   {
     id: "safety", title: "Install & safety", fields: [
@@ -262,8 +289,7 @@ export const WATER_HEATER: Section[] = [
       { key: "drain_pan", label: "Drain pan", type: "choice", options: [{ value: "ok", label: "OK" }, { value: "none", label: "None" }, { value: "bad", label: "Rusted / leaking", bad: true }] },
     ],
   },
-  { id: "media", title: "Photos", fields: [MEDIA] },
-  { id: "notes", title: "", fields: [{ key: "notes", label: "Notes for the office", type: "textarea", placeholder: "What you did and what you recommend", wide: true }] },
+  { id: "finish", title: "Finish", fields: [{ key: "media", label: "Photos of how it looks now", type: "media", shots: ["after"], video: true, required: true, wide: true }, { key: "notes", label: "Notes for the office", type: "textarea", placeholder: "What you did and what you recommend", wide: true }] },
 ];
 export const DRAIN_PROBLEMS: Choice[] = [
   { value: "roots", label: "Roots" }, { value: "belly", label: "Belly (water sits)" }, { value: "crack", label: "Crack" },
@@ -287,10 +313,10 @@ export const DRAIN_CAMERA: Section[] = [
   },
 ];
 
-export const sectionsOf = (kind: FormKind) =>
-  kind === "tune_up" ? TUNE_UP : kind === "plumbing" ? PLUMBING : kind === "water_heater" ? WATER_HEATER : kind === "drain_camera" ? DRAIN_CAMERA : WORK;
+export const sectionsOf = (kind: FormKind, def?: FormDef | null): Section[] =>
+  def ? def.steps : kind === "tune_up" ? TUNE_UP : kind === "plumbing" ? PLUMBING : kind === "water_heater" ? WATER_HEATER : kind === "drain_camera" ? DRAIN_CAMERA : WORK;
 export const formTitle = (kind: FormKind) =>
-  ({ tune_up: "Tune-Up", plumbing: "Plumbing form", drain_camera: "Drain camera", water_heater: "Water heater", work: "Work form" } as Record<FormKind, string>)[kind] ?? "Work form";
+  ({ tune_up: "Tune-Up", plumbing: "Plumbing form", drain_camera: "Drain camera", water_heater: "Water heater", work: "Work form", custom: "Form" } as Record<FormKind, string>)[kind] ?? "Work form";
 
 // ---------- Paso M.1 · Fotos/video y hallazgos guardados dentro del formulario (como texto JSON) ----------
 export type FormPhoto = { p: string; t: "before" | "after" | "camera"; ft?: number | null };
@@ -310,8 +336,37 @@ export const heaterMade = (d: FormData): Made | null => {
   if (y && y >= 1950) return { year: y, month: m && m >= 1 && m <= 12 ? m : null };
   return heaterMadeFromSerial(typeof d.heater_brand === "string" ? d.heater_brand : null, typeof d.heater_serial === "string" ? d.heater_serial : null);
 };
-export const visibleSections = (kind: FormKind, d: FormData) =>
-  sectionsOf(kind).filter((s) => !s.when || s.when(d)).map((s) => ({ ...s, fields: s.fields.filter((f) => !f.when || f.when(d)) })).filter((s) => s.fields.length);
+export const visibleSections = (kind: FormKind, d: FormData, def?: FormDef | null) =>
+  sectionsOf(kind, def).filter((s) => passes(s.showIf, d)).map((s) => ({ ...s, fields: s.fields.filter((f) => passes(f.showIf, d)) })).filter((s) => s.fields.length);
+// Pasos para llenarlo: una sección sin título (ej. las notas) va junto con la anterior
+export function stepsOf<T extends Section>(list: T[]): T[][] {
+  const out: T[][] = [];
+  for (const s of list) { if (!s.title && out.length) out[out.length - 1].push(s); else out.push([s]); }
+  return out;
+}
+
+// ---------- Paso M.1b · Valores de las piezas nuevas (se guardan como texto JSON) ----------
+export const readTasks = (v: unknown): string[] => { try { const o = typeof v === "string" && v ? JSON.parse(v) : []; return Array.isArray(o) ? o.map(String) : []; } catch { return []; } };
+export type Plate = { brand?: string; model?: string; serial?: string; year?: string; month?: string };
+export const readPlate = (v: unknown): Plate => { try { const o = typeof v === "string" && v ? JSON.parse(v) : {}; return o && typeof o === "object" ? o as Plate : {}; } catch { return {}; } };
+export const plateMade = (p: Plate): Made | null => {
+  const y = num(p.year), m = num(p.month);
+  if (y && y >= 1950) return { year: y, month: m && m >= 1 && m <= 12 ? m : null };
+  return heaterMadeFromSerial(p.brand ?? null, p.serial ?? null);
+};
+export type Signature = { p: string; n?: string };
+export const readSignature = (v: unknown): Signature | null => { try { const o = typeof v === "string" && v ? JSON.parse(v) : null; return o?.p ? o as Signature : null; } catch { return null; } };
+// ¿Ya está contestado? (lista: todas las tareas · fotos: al menos una de cada momento)
+export function answered(f: Field, v: unknown): boolean {
+  if (v === undefined || v === null || v === "" || v === false) return false;
+  if (f.type === "tasks") { const done = readTasks(v); return (f.options ?? []).every((o) => done.includes(o.value)); }
+  if (f.type === "photos" || f.type === "media") { const m = readMedia(v); return (f.shots?.length ? f.shots : [null]).every((k) => m.photos.some((p) => !k || p.t === k)); }
+  if (f.type === "video") { const m = readMedia(v); return Boolean(m.video || m.link); }
+  if (f.type === "signature") return Boolean(readSignature(v));
+  if (f.type === "plate") { const p = readPlate(v); return Boolean(p.brand || p.serial || p.model); }
+  return true;
+}
+export const limitsOf = (f: Field, ranges: Ranges): Range | undefined => (isNum(f.min) || isNum(f.max) ? { min: f.min, max: f.max } : f.range ? ranges[f.range] : undefined);
 
 export const num = (v: unknown): number | null => {
   if (v === null || v === undefined || v === "" || typeof v === "boolean") return null;
@@ -330,39 +385,45 @@ export type Review = {
 
 // Revisa el formulario: campos en rojo, alertas para la oficina y lo que falta para enviarlo
 // tx (Paso 6.1): traduce los avisos en rojo y la lista de lo que falta; las alertas para la oficina quedan en inglés
-export function reviewForm(kind: FormKind, raw: FormData, ranges: Ranges, tx?: FormTx): Review {
-  const d = cleanForm(kind, raw); // lo escondido (otro modo) no cuenta
+export function reviewForm(kind: FormKind, raw: FormData, ranges: Ranges, tx?: FormTx, def?: FormDef | null): Review {
+  const d = cleanForm(kind, raw, def); // lo escondido (otro modo) no cuenta
   const bad: Record<string, string> = {}, alerts: string[] = [], missing: string[] = [];
-  const sections = visibleSections(kind, d);
+  const sections = visibleSections(kind, d, def);
+  const has = (type: FieldType) => sections.some((s) => s.fields.some((f) => f.type === type));
   const flag = (key: string, why: string, alert: string) => { bad[key] = why; alerts.push(alert); };
   const oor = (r: Range | undefined, unit?: string) => (tx ? tx.outOfRange(rangeText(r, unit, tx.words)) : `Out of range · ${rangeText(r, unit)}`);
 
   for (const s of sections) for (const f of s.fields) {
     const v = d[f.key];
-    if (f.required && (v === undefined || v === null || v === "")) missing.push(tx ? tx.label(kind, f) : f.label);
+    if (f.required && !answered(f, v)) missing.push(tx ? localizeField(kind, f, tx).label : f.label);
     if (f.type === "choice") {
       const o = f.options?.find((x) => x.value === v);
       if (o?.bad) flag(f.key, tx ? tx.attention : "Needs attention", `${f.label}: ${o.label}`);
     }
-    if (f.type === "number" && f.range) {
-      const n = num(v), r = ranges[f.range];
+    const lim = f.type === "number" ? limitsOf(f, ranges) : undefined;
+    if (f.type === "number" && lim) {
+      const n = num(v), r = lim;
       if (n !== null && outOf(n, r)) flag(f.key, oor(r, f.unit), `${f.label} ${fmt(n)} ${f.unit ?? ""} (${rangeText(r)})`.replace(/\s+/g, " "));
     }
   }
+  // Paso M.1b · Marca y serie: equipo de más de X años
+  for (const s of sections) for (const f of s.fields) if (f.type === "plate" && isNum(f.max)) {
+    const age = heaterAge(plateMade(readPlate(d[f.key])));
+    if (age !== null && age > f.max) flag(f.key, tx?.oldHeater ? tx.oldHeater(age, f.max) : `Older than ${f.max} years`, `${f.label}: ${age} years old (more than ${f.max})`);
+  }
   // Paso M.1 · Plomería: calentador viejo y problemas de la cámara de drenaje
-  if (kind === "plumbing" || kind === "water_heater") {
-    const max = ranges.heater_age?.max, age = heaterAge(heaterMade(d));
+  if (has("made")) {
+    const own = sections.flatMap((s) => s.fields).find((f) => f.type === "made")?.max;
+    const max = isNum(own) ? own : ranges.heater_age?.max, age = heaterAge(heaterMade(d));
     if (age !== null && isNum(max) && age > max) flag("heater_year", tx?.oldHeater ? tx.oldHeater(age, max) : `Older than ${max} years`, `Water heater ${age} years old (more than ${max})`);
   }
-  if (kind === "drain_camera") {
+  if (has("drain")) {
     for (const f of readFindings(d.findings)) {
       const lab = DRAIN_PROBLEMS.find((o) => o.value === f.problem)?.label ?? f.problem;
       bad.findings = tx?.finding ? tx.finding(f.ft, lab) : `${f.ft} ft · ${lab}`;
       alerts.push(`${f.ft} ft · ${lab}${f.note ? ` (${f.note})` : ""}`);
     }
   }
-  if (kind !== "tune_up") return { bad, alerts, delta: null, missing };
-
   // Delta T (enfriando) o Temperature rise (calentando)
   let delta: Review["delta"] = null;
   const ret = num(d.return_temp), sup = num(d.supply_temp);
@@ -396,9 +457,9 @@ export function reviewForm(kind: FormKind, raw: FormData, ranges: Ranges, tx?: F
 }
 
 // Solo lo que se ve en pantalla se guarda (si cambia de Cooling a Heating no quedan lecturas viejas escondidas)
-export function cleanForm(kind: FormKind, d: FormData): FormData {
+export function cleanForm(kind: FormKind, d: FormData, def?: FormDef | null): FormData {
   const out: FormData = {};
-  for (const s of visibleSections(kind, d)) for (const f of s.fields) {
+  for (const s of visibleSections(kind, d, def)) for (const f of s.fields) {
     const v = d[f.key];
     if (f.type === "made" && d.heater_month) out.heater_month = d.heater_month; // el mes va con el año
     if (v === undefined || v === null || v === "" || v === false) continue;
@@ -410,7 +471,9 @@ export function cleanForm(kind: FormKind, d: FormData): FormData {
 // Valor listo para mostrar en la ficha de oficina
 export function displayValue(f: Field, v: unknown, yes = "Yes"): string {
   if (v === undefined || v === null || v === "") return "";
-  if (f.type === "media" || f.type === "drain") return ""; // se ven aparte (fotos, línea de la cámara)
+  if (f.type === "media" || f.type === "photos" || f.type === "video" || f.type === "signature" || f.type === "drain") return ""; // se ven aparte (fotos, firma, línea de la cámara)
+  if (f.type === "tasks") { const done = readTasks(v), all = f.options ?? []; const ok = all.filter((o) => done.includes(o.value)); return ok.length ? `${ok.length}/${all.length} · ${ok.map((o) => o.label).join(", ")}` : ""; }
+  if (f.type === "plate") { const p = readPlate(v), m = plateMade(p); return [p.brand, p.model, p.serial ? `S/N ${p.serial}` : "", m ? String(m.year) : ""].filter(Boolean).join(" · "); }
   if (f.type === "check") return v ? yes : "";
   if (f.type === "choice") return f.options?.find((o) => o.value === v)?.label ?? String(v);
   if (f.type === "number") return `${v}${f.unit ? ` ${f.unit}` : ""}`;
