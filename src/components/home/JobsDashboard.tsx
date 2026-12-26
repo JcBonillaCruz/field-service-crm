@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ConfirmationsCard, ConfirmationsKpi, ConfirmationsStrip } from "@/components/jobs/Confirmations";
+import { ConfirmationsCard, ConfirmationsKpi } from "@/components/jobs/Confirmations";
 import MoneyStrip from "@/components/reports/MoneyStrip";
 import OffTodayStrip from "@/components/jobs/time-off/OffTodayStrip";
 import NewLeadsStrip from "@/components/jobs/leads/NewLeadsStrip";
@@ -389,7 +389,7 @@ export default function JobsDashboard({ companyId, team, weekStartsOn, canSeePri
         {/* 10 dic · Hasta arriba: cuatro tarjetas angostas: el mes, cobros, cotizaciones e inventario (todo se puede tocar) */}
         <div className={`grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 lg:gap-4 ${canSeePrice ? "xl:grid-cols-4" : "xl:grid-cols-2"}`}>
           {canSeePrice && monthReport}
-          {canSeePrice && !sample && <MoneyStrip compact />}
+          {canSeePrice && !sample && <MoneyStrip companyId={companyId} compact />}
           {canQuotes && <QuotesMini items={quotes} />}
           <InventoryMini items={stock} />
         </div>
@@ -401,7 +401,7 @@ export default function JobsDashboard({ companyId, team, weekStartsOn, canSeePri
         <div data-tour="home-top" className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-2 lg:mt-5 lg:gap-4 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_minmax(0,1fr)]">
           <TodayCard items={today} loading={loading} className="md:col-span-2 xl:col-span-1" />
           {!sample && <NewLeadsStrip companyId={companyId} compact />}
-          <ConfirmationsCard />
+          <ConfirmationsCard companyId={companyId} />
         </div>
 
         {/* ======= 2. Trabajos (lo principal) + Equipo ======= */}
@@ -1260,13 +1260,13 @@ function JobsHub({ companyId, header, error, loading, membersLoading, now, withG
           <Kpi label={D.T("k.delayed")} value={kpiGroups.delayed} art={<GroupArt g="delayed" size={32} />} loading={loading} href={ops("delayed")} hint={kpiGroups.delayed ? D.T("needAttention") : D.T("nothingLate2")} tone={kpiGroups.delayed ? "red" : undefined} action={D.T("seeLate")} />
           <Kpi label={D.T("k.completed")} value={kpiGroups.done} art={<GroupArt g="done" size={32} />} loading={loading} href={ops("done")} hint={D.T("finishedToday")} tone={kpiGroups.done ? "green" : undefined} action={D.T("seeFinished")} />
           {/* Paso 10h: confirmaciones de clientes como tarjeta (solo escritorio) */}
-          <ConfirmationsKpi />
+          <ConfirmationsKpi companyId={companyId} />
         </div>
 
         {/* Paso 10i · Fila de 3 tarjetas pequeñas: leads, confirmaciones y quién está fuera */}
         <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-2 lg:mt-5 lg:gap-4 xl:grid-cols-3">
           <NewLeadsStrip companyId={companyId} compact />
-          <ConfirmationsCard />
+          <ConfirmationsCard companyId={companyId} />
           <OffTodayStrip companyId={companyId} team={team} compact className="md:col-span-2 xl:col-span-1" />
         </div>
 
@@ -1339,7 +1339,7 @@ function JobsHub({ companyId, header, error, loading, membersLoading, now, withG
             )}
           </section>
 
-          {canSeePrice && <MoneyStrip compact />}
+          {canSeePrice && <MoneyStrip companyId={companyId} compact />}
         </div>
 
         {/* Paso 10i · Trabajos de hoy (tabla) + Próximos */}

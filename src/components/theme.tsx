@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
+import { createClient } from "@/lib/supabase/client";
 import { THEMES, Theme, setThemeCookie } from "@/lib/theme";
 
 // Paso M.1b · Tema de la pantalla: cada persona escoge el suyo.
@@ -15,7 +16,9 @@ export function useThemeState(initial: Theme, hasCookie: boolean): Ctx {
   useEffect(() => { if (!hasCookie) setThemeCookie(initial); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const pick = (t: Theme) => {
     setTheme(t); setThemeCookie(t); // al instante, aunque falle la red
-    fetch("/api/theme", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ theme: t }) }).catch(() => undefined);
+    // y en su perfil (cada quien solo puede cambiar el suyo), directo a la base
+    const sb = createClient();
+    sb.auth.getSession().then(({ data }) => { const id = data.session?.user.id; if (id) return sb.from("profiles").update({ theme: t }).eq("id", id); }).catch(() => undefined);
   };
   return { theme, pick };
 }
