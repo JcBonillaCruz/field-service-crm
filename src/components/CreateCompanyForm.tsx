@@ -1,5 +1,6 @@
 "use client";
 
+import { licenseExample, moduleOf } from "@/lib/admin-data";
 import { bustCache } from "@/lib/cache-client";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -214,7 +215,7 @@ export default function CreateCompanyForm({ onDone, onCancel, demo, onDemoCreate
               <label className="block"><Label opt>{t("area")}</Label>
                 <input value={f.service_area} placeholder={t("areaPh")} onChange={(e) => set("service_area", e.target.value)} className={inputClass} /></label>
               <label className="block"><Label opt>{t("license")}</Label>
-                <input value={f.license_no} placeholder={t("licensePh")} onChange={(e) => set("license_no", e.target.value)} className={inputClass} /></label>
+                <input value={f.license_no} placeholder={t("licensePh", { lic: licenseExample(moduleOf(f.industry)) })} onChange={(e) => set("license_no", e.target.value)} className={inputClass} /></label>
               <label className="block sm:col-span-2"><Label opt>{t("tax")}</Label>
                 <input value={f.tax_id} placeholder="12-3456789" onChange={(e) => set("tax_id", e.target.value)} className={inputClass} /></label>
             </div>

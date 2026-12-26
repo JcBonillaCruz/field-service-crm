@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { createClient } from "@/lib/supabase/client";
 import { PermitRow, TONES, Tone, loadPermits, permitHref, sortPermits, toneOf } from "@/lib/permits";
 import { PermitArt, PermitPill, usePermitText } from "@/components/permits/PermitBits";
 import { PermitNext } from "@/components/permits/PermitFlow";
+import { onLive } from "@/lib/live";
 
 // Lista viva de permisos (la usan la página, los tableros y la Agenda)
 export function usePermitList(companyId: string, on = true) {
@@ -15,11 +15,9 @@ export function usePermitList(companyId: string, on = true) {
   useEffect(() => {
     if (!on) return;
     load();
-    const sb = createClient();
     let t: ReturnType<typeof setTimeout>;
-    const ch = sb.channel(`permits-all-${companyId}-${Math.random().toString(36).slice(2, 8)}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "city_permits", filter: `company_id=eq.${companyId}` }, () => { clearTimeout(t); t = setTimeout(load, 500); }).subscribe();
-    return () => { clearTimeout(t); sb.removeChannel(ch); };
+    const off = onLive(["city_permits"], () => { clearTimeout(t); t = setTimeout(load, 500); });
+    return () => { clearTimeout(t); off(); };
   }, [companyId, load, on]);
   return { list, failed, load };
 }

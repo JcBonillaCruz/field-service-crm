@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
 import { askConfirm } from "@/lib/confirm";
 import SelectMenu from "@/components/ui/SelectMenu";
 import CustomerNotices, { useCustomerNotices } from "@/components/jobs/CustomerNotices";
@@ -12,6 +11,7 @@ import { CONF_META, CONF_ORDER, ConfRow, ConfState, countStates } from "@/lib/co
 
 import { useTranslations } from "next-intl";
 import { useJobsTx } from "@/i18n/useJobsTx";
+import { onLive } from "@/lib/live";
 // =====================================================================
 // Paso 5.8b · Confirmations (menú de Jobs): las próximas visitas y qué respondió cada cliente.
 // La oficina ve de un vistazo a quién llamar o volver a recordar, sin entrar trabajo por trabajo.
@@ -73,12 +73,9 @@ export default function Confirmations({ companyId, rows, autoOn, days, initialSh
 
   // En vivo: cuando un cliente confirma o pide otro horario, la lista cambia sola
   useEffect(() => {
-    const sb = createClient();
     let tm: ReturnType<typeof setTimeout>;
-    const ch = sb.channel(`confirmations-${companyId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "job_visits", filter: `company_id=eq.${companyId}` }, () => { clearTimeout(tm); tm = setTimeout(() => router.refresh(), 700); })
-      .subscribe();
-    return () => { clearTimeout(tm); sb.removeChannel(ch); };
+    const off = onLive(["job_visits"], () => { clearTimeout(tm); tm = setTimeout(() => router.refresh(), 700); });
+    return () => { clearTimeout(tm); off(); };
   }, [companyId, router]);
 
   const inPeriod = useMemo(() => { const until = Date.now() + Number(period) * 86400000; return rows.filter((r) => new Date(r.starts_at).getTime() < until); }, [rows, period]);
@@ -212,7 +209,7 @@ export function ConfirmationsStrip({ className = "" }: { className?: string }) {
     let live = true;
     const load = () => fetch("/api/jobs/confirmations", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((r) => { if (live && r && !r.needsSql) setD(r); }).catch(() => null);
     load();
-    const iv = setInterval(load, 120000);
+    const iv = setInterval(() => { if (document.visibilityState === "visible") load(); }, 180000);
     return () => { live = false; clearInterval(iv); };
   }, []);
   if (!d || !d.total) return null;
@@ -246,7 +243,7 @@ export function ConfirmationsKpi() {
     let live = true;
     const load = () => fetch("/api/jobs/confirmations", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((r) => { if (live && r && !r.needsSql) setD(r); }).catch(() => null);
     load();
-    const iv = setInterval(load, 120000);
+    const iv = setInterval(() => { if (document.visibilityState === "visible") load(); }, 180000);
     return () => { live = false; clearInterval(iv); };
   }, []);
   const c = d?.counts;
@@ -278,7 +275,7 @@ export function ConfirmationsCard({ className = "" }: { className?: string }) {
     let live = true;
     const load = () => fetch("/api/jobs/confirmations", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((r) => { if (live && r && !r.needsSql) setD(r); }).catch(() => null);
     load();
-    const iv = setInterval(load, 120000);
+    const iv = setInterval(() => { if (document.visibilityState === "visible") load(); }, 180000);
     return () => { live = false; clearInterval(iv); };
   }, []);
   const total = d?.total ?? 0;

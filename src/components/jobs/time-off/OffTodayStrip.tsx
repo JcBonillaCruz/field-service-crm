@@ -8,6 +8,7 @@ import { intlTag } from "@/i18n/config";
 import { TechDot } from "@/components/jobs/EventBar";
 import { TeamMember, addDays, dayStart } from "@/lib/jobs";
 import { OFF_COLOR, OFF_SELECT, TimeOff, lastDay, offHours } from "@/lib/time-off";
+import { onLive } from "@/lib/live";
 
 // =====================================================================
 // Paso 6.13b · En los dashboards (Inicio y Jobs): quién está fuera hoy (día libre, permiso, vacaciones…)
@@ -27,9 +28,7 @@ export default function OffTodayStrip({ companyId, team, className = "", compact
   }, [companyId]);
   useEffect(() => {
     load();
-    const ch = createClient().channel(`off-dash-${companyId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "team_time_off", filter: `company_id=eq.${companyId}` }, load).subscribe();
-    return () => { createClient().removeChannel(ch); };
+    return onLive(["team_time_off"], () => load());
   }, [companyId, load]);
   if (rows === null) return compact ? <div className={`h-40 animate-pulse rounded-2xl bg-white ${className}`} /> : null;
 

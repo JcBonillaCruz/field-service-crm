@@ -10,6 +10,7 @@ import { notifyAssigned } from "@/lib/jobs-assign-notify";
 import { useTranslations } from "next-intl";
 import { useJobsTx } from "@/i18n/useJobsTx";
 import { useJobError } from "@/i18n/useFmt";
+import { onLive } from "@/lib/live";
 export type AssignTech = {
   user_id: string; full_name: string; initials: string; color: string; avatar_url: string | null; email: string | null; phone: string | null; job_title: string | null;
   role?: string; worker_type?: "employee" | "subcontractor";
@@ -138,14 +139,10 @@ export default function AssignBoard({ companyId, techs, weekStartsOn }: { compan
     setTimeout(() => document.querySelector(`[data-visit="${id}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 80);
   }, [rows, loading]);
   useEffect(() => {
-    const sb = createClient();
     let t: ReturnType<typeof setTimeout>;
     const again = () => { clearTimeout(t); t = setTimeout(load, 500); };
-    const ch = sb.channel(`assign-${companyId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "job_visit_techs", filter: `company_id=eq.${companyId}` }, again)
-      .on("postgres_changes", { event: "*", schema: "public", table: "job_visits", filter: `company_id=eq.${companyId}` }, again)
-      .subscribe();
-    return () => { clearTimeout(t); sb.removeChannel(ch); };
+    const off = onLive(["job_visit_techs", "job_visits"], again);
+    return () => { clearTimeout(t); off(); };
   }, [companyId, load]);
 
   // Colaboradores múltiples (Paso 5.3):

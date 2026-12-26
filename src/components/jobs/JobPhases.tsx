@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { askConfirm } from "@/lib/confirm";
 import { JobPhase, PHASE_META, PhaseStatus, phasePct, phaseShare } from "@/lib/phases";
+import { onLive } from "@/lib/live";
 
 // =====================================================================
 // Fases del trabajo (Paso 5.4) — la misma pieza para el teléfono del colaborador y la ficha de oficina.
@@ -43,14 +44,11 @@ export default function JobPhases({ jobId, canEdit = false, readOnly = false, va
   }, [jobId]);
   useEffect(() => { load(); }, [load]);
   useEffect(() => {
-    const sb = createClient();
     let t: ReturnType<typeof setTimeout>;
-    const ch = sb.channel(`job-phases-${jobId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "job_phases", filter: `job_id=eq.${jobId}` }, () => { clearTimeout(t); t = setTimeout(load, 400); })
-      .subscribe();
+    const off = onLive(["job_phases"], () => { clearTimeout(t); t = setTimeout(load, 400); }, { job: jobId });
     const onVis = () => { if (document.visibilityState === "visible") load(); };
     document.addEventListener("visibilitychange", onVis);
-    return () => { clearTimeout(t); sb.removeChannel(ch); document.removeEventListener("visibilitychange", onVis); };
+    return () => { clearTimeout(t); off(); document.removeEventListener("visibilitychange", onVis); };
   }, [jobId, load]);
 
   const pct = useMemo(() => (list && list.length ? phasePct(list) : null), [list]);

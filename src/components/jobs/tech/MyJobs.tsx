@@ -7,6 +7,7 @@ import { useFmt, useJobError } from "@/i18n/useFmt";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
+import { onLive } from "@/lib/live";
 import { locCheck } from "@/lib/live-map";
 import { SharingBadge } from "@/components/jobs/tech/LocationPinger";
 import {
@@ -79,18 +80,14 @@ export default function MyJobs({ companyId, userId, firstName = "", supplies = n
   useEffect(() => { setLoading(true); load(); }, [load]);
   // Se actualiza solo cuando la oficina asigna o mueve un trabajo
   useEffect(() => {
-    const sb = createClient();
     let t: ReturnType<typeof setTimeout>;
     const again = () => { clearTimeout(t); t = setTimeout(load, 500); };
-    const ch = sb.channel(`my-jobs-${userId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "job_visit_techs", filter: `user_id=eq.${userId}` }, again)
-      .on("postgres_changes", { event: "*", schema: "public", table: "job_visits", filter: `company_id=eq.${companyId}` }, again)
-      .subscribe();
-    const iv = setInterval(() => { if (document.visibilityState === "visible") load(); }, 60000);
+    const off = onLive(["job_visit_techs", "job_visits"], again);
+    const iv = setInterval(() => { if (document.visibilityState === "visible") load(); }, 180000);
     const tick = setInterval(() => setNow(Date.now()), 30000); // el reloj y "starts in…" avanzan solos
     const onShow = () => { if (document.visibilityState === "visible") load(); };
     document.addEventListener("visibilitychange", onShow);
-    return () => { clearTimeout(t); clearInterval(iv); clearInterval(tick); sb.removeChannel(ch); document.removeEventListener("visibilitychange", onShow); };
+    return () => { clearTimeout(t); clearInterval(iv); clearInterval(tick); off(); document.removeEventListener("visibilitychange", onShow); };
   }, [companyId, userId, load]);
 
   const shift = times.find((r) => r.kind === "shift" && !r.ended_at) ?? null;

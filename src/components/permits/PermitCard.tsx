@@ -9,6 +9,7 @@ import { useCompanyModule } from "@/components/module-ctx";
 import { PERMIT_COLS, Permit, PermitKind, TONES, hasPermits, isOpen, signPermitFile, sortPermits, toneOf } from "@/lib/permits";
 import { PermitArt, PermitPill, usePermitText } from "@/components/permits/PermitBits";
 import { PermitDialog, PermitNext, ghostBtn } from "@/components/permits/PermitFlow";
+import { onLive } from "@/lib/live";
 
 // =====================================================================
 // Paso M.0b · Permisos dentro de un trabajo (oficina y técnico) o de un proyecto de construcción.
@@ -40,9 +41,7 @@ export default function PermitCard({ companyId, jobId = null, projectId = null, 
   useEffect(() => { load(); }, [load]);
   useEffect(() => { onOpen?.((list ?? []).filter(isOpen)); }, [list]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    const sb = createClient(), id = jobId ?? projectId;
-    const ch = sb.channel(`permits-${id}`).on("postgres_changes", { event: "*", schema: "public", table: "city_permits", filter: `${jobId ? "job_id" : "project_id"}=eq.${id}` }, () => load()).subscribe();
-    return () => { sb.removeChannel(ch); };
+    return onLive(["city_permits"], () => { load(); }, { job: jobId, project: projectId });
   }, [jobId, projectId, load]);
   // Desde la lista o Para hoy se llega con #permits
   const ready = list !== null;

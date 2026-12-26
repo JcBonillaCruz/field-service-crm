@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import { LEAD_SELECT, Lead } from "@/lib/booking";
 import { playBeep } from "@/lib/beep";
 import { useAgo } from "@/components/jobs/leads/LeadKit";
+import { onLive } from "@/lib/live";
 
 // =====================================================================
 // Paso 9.3b · Aviso de lead nuevo: una burbuja abajo a la derecha que parpadea (como cuando llega un chat).
@@ -60,15 +61,14 @@ export default function LeadAlert({ companyId }: { companyId: string }) {
 
   useEffect(() => {
     load();
-    const sb = createClient();
     let tm: ReturnType<typeof setTimeout>;
     const again = () => { clearTimeout(tm); tm = setTimeout(load, 400); };
-    const ch = sb.channel(`leads-${companyId}`).on("postgres_changes", { event: "*", schema: "public", table: "leads", filter: `company_id=eq.${companyId}` }, again).subscribe();
+    const off = onLive(["leads"], again);
     // también revisa si ya pasaron las 2 horas (solo con la pestaña a la vista; los leads nuevos llegan al instante por tiempo real)
-    const iv = setInterval(() => { if (document.visibilityState === "visible") load(); }, 120000);
+    const iv = setInterval(() => { if (document.visibilityState === "visible") load(); }, 180000);
     const onShow = () => { if (document.visibilityState === "visible") again(); };
     document.addEventListener("visibilitychange", onShow);
-    return () => { clearTimeout(tm); clearInterval(iv); sb.removeChannel(ch); document.removeEventListener("visibilitychange", onShow); };
+    return () => { clearTimeout(tm); clearInterval(iv); off(); document.removeEventListener("visibilitychange", onShow); };
   }, [companyId, load]);
 
   if (!list.length || snoozed || path.startsWith("/dashboard/jobs/leads") || path.startsWith("/dashboard/jobs/new") || path.startsWith("/dashboard/quotes/new")) return null;

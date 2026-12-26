@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
+import { connectLive, onLive } from "@/lib/live";
 
 // =====================================================================
 // Paso 10.5i · Todo conectado en tiempo real.
@@ -20,7 +20,7 @@ export default function LiveSync({ companyId }: { companyId: string }) {
   // Velocidad (25 dic): UNA sola conexión para toda la visita. Antes se cerraba y se abría en cada cambio de pantalla,
   // y eso cargaba la base de datos justo cuando la persona estaba navegando.
   useEffect(() => {
-    const sb = createClient();
+    const disconnect = connectLive(companyId);
     let tm: ReturnType<typeof setTimeout> | undefined;
     let pending = false;
     const refresh = () => {
@@ -29,12 +29,10 @@ export default function LiveSync({ companyId }: { companyId: string }) {
       clearTimeout(tm);
       tm = setTimeout(() => { if (!editing.current) router.refresh(); }, 900); // varios cambios juntos (pago → factura → cotización → trabajo) = una sola recarga
     };
-    let ch = sb.channel(`live-${companyId}`);
-    TABLES.forEach((table) => { ch = ch.on("postgres_changes", { event: "*", schema: "public", table, filter: `company_id=eq.${companyId}` }, refresh); });
-    ch.subscribe();
+    const off = onLive(TABLES, refresh);
     const onShow = () => { if (document.visibilityState === "visible" && pending) { pending = false; refresh(); } };
     document.addEventListener("visibilitychange", onShow);
-    return () => { clearTimeout(tm); sb.removeChannel(ch); document.removeEventListener("visibilitychange", onShow); };
+    return () => { clearTimeout(tm); off(); disconnect(); document.removeEventListener("visibilitychange", onShow); };
   }, [companyId, router]);
   return null;
 }

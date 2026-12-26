@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { onLive } from "@/lib/live";
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import type { Overview } from "@/lib/payments-report-server";
@@ -20,10 +21,12 @@ export default function MoneyStrip({ className = "", compact = false }: { classN
     let live = true;
     const load = () => fetch("/api/reports/money", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((r) => { if (live && r && !r.error) setOv(r as Overview); }).catch(() => null);
     load();
-    const iv = setInterval(load, 60000);
+    const iv = setInterval(() => { if (document.visibilityState === "visible") load(); }, 180000);
     const onShow = () => { if (document.visibilityState === "visible") load(); };
     document.addEventListener("visibilitychange", onShow);
-    return () => { live = false; clearInterval(iv); document.removeEventListener("visibilitychange", onShow); };
+    let tm: ReturnType<typeof setTimeout> | undefined;
+    const off = onLive(["sales_payments"], () => { clearTimeout(tm); tm = setTimeout(load, 1200); });
+    return () => { off(); clearTimeout(tm); live = false; clearInterval(iv); document.removeEventListener("visibilitychange", onShow); };
   }, []);
   const recent = ov ? ov.recent.slice(0, 4) : [];
   if (!ov) return compact ? <div className={`h-48 animate-pulse rounded-2xl bg-white ${className}`} /> : null;

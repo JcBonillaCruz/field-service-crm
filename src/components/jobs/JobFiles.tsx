@@ -12,6 +12,7 @@ import { Check, Chevron, optionClass, panelClass } from "@/components/ui/SearchS
 import { CameraArt, GalleryArt, MarkupArt, PdfArt, ReportArt } from "@/components/jobs/FileArt";
 import PhotoMarkup from "@/components/jobs/PhotoMarkup";
 import type { Mark } from "@/lib/photo-marks";
+import { onLive } from "@/lib/live";
 
 // Selector que SIEMPRE muestra el texto completo (en el teléfono los nombres de fase no se cortan)
 function Pick({ label, value, options, onChange }: { label: string; value: string; options: { value: string; label: string }[]; onChange: (v: string) => void }) {
@@ -128,17 +129,10 @@ export default function JobFiles({ jobId, variant = "office", readOnly = false, 
   }, [jobId]);
   useEffect(() => { load(); }, [load]);
   useEffect(() => {
-    const sb = createClient();
     let t: ReturnType<typeof setTimeout>;
     const again = () => { clearTimeout(t); t = setTimeout(load, 500); };
-    const f = `job_id=eq.${jobId}`;
-    const ch = sb.channel(`job-files-${jobId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "job_photos", filter: f }, again)
-      .on("postgres_changes", { event: "*", schema: "public", table: "job_reports", filter: f }, again)
-      .on("postgres_changes", { event: "*", schema: "public", table: "job_file_comments", filter: f }, again)
-      .on("postgres_changes", { event: "*", schema: "public", table: "job_phases", filter: f }, again)
-      .subscribe();
-    return () => { clearTimeout(t); sb.removeChannel(ch); };
+    const off = onLive(["job_photos", "job_reports", "job_file_comments", "job_phases"], again, { job: jobId });
+    return () => { clearTimeout(t); off(); };
   }, [jobId, load]);
 
   useEffect(() => {

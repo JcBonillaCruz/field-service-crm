@@ -30,6 +30,7 @@ import { Member } from "@/lib/team";
 import { useTeamTx } from "@/i18n/useTeamTx";
 import type { HomeAlert, RevenueData, RevenueRange } from "@/lib/home-dashboard";
 import QuotesSection, { QuotesMini } from "@/components/home/QuotesSection";
+import { onLive } from "@/lib/live";
 
 // =====================================================================
 // Dashboard de trabajos y alertas (Paso 5.3f) — la primera pantalla al entrar.
@@ -194,19 +195,13 @@ export default function JobsDashboard({ companyId, team, weekStartsOn, canSeePri
   useEffect(() => { load(); loadPresence(); }, [load, loadPresence]);
   useEffect(() => {
     if (sample) return;
-    const sb = createClient();
     let t: ReturnType<typeof setTimeout>;
     const again = () => { clearTimeout(t); t = setTimeout(load, 700); };
-    const ch = sb.channel(`home-${companyId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "jobs", filter: `company_id=eq.${companyId}` }, again)
-      .on("postgres_changes", { event: "*", schema: "public", table: "job_visits", filter: `company_id=eq.${companyId}` }, again)
-      .on("postgres_changes", { event: "*", schema: "public", table: "job_visit_techs", filter: `company_id=eq.${companyId}` }, again)
-      .on("postgres_changes", { event: "*", schema: "public", table: "job_phases", filter: `company_id=eq.${companyId}` }, again)
-      .subscribe();
+    const off = onLive(["jobs", "job_visits", "job_visit_techs", "job_phases"], again);
     const tick = setInterval(() => { setNow(Date.now()); loadPresence(); }, 60000); // "Retrasado" y la conexión se actualizan solos
     const onVis = () => { if (document.visibilityState === "visible") { setNow(Date.now()); load(); loadPresence(); } };
     document.addEventListener("visibilitychange", onVis);
-    return () => { clearTimeout(t); clearInterval(tick); sb.removeChannel(ch); document.removeEventListener("visibilitychange", onVis); };
+    return () => { clearTimeout(t); clearInterval(tick); off(); document.removeEventListener("visibilitychange", onVis); };
   }, [companyId, load, loadPresence, sample]);
 
   const withGroup = useMemo(() => jobs.map((j) => ({ j, g: groupAt(j, now) })), [jobs, now]);

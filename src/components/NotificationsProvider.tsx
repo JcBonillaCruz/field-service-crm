@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import { Financed, financingNotices } from "@/lib/financing";
 import { today } from "@/lib/sales";
 import { Digest, JobAlertRow, JobNoticeRow, Notice, StockAlertRow, buildNotices, jobNotices, myJobNotices, stockNotices } from "@/lib/notifications";
+import { onLive } from "@/lib/live";
 
 // =====================================================================
 // UN solo vigilante de avisos para toda la app (antes había dos campanitas
@@ -14,7 +15,7 @@ import { Digest, JobAlertRow, JobNoticeRow, Notice, StockAlertRow, buildNotices,
 // Ahora: 1 llamada (función get_company_notifications_digest) cada 90 s,
 // se pausa cuando la pestaña no está a la vista y nunca corre dos a la vez.
 // =====================================================================
-const EVERY = 90_000;      // cada 90 segundos
+const EVERY = 300_000;     // respaldo cada 5 min; lo normal llega al momento
 const MIN_GAP = 30_000;    // al volver a la pestaña, solo si pasaron 30 s
 const SEEN = "bp-notices-seen";
 const VAPID = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? "";
@@ -104,12 +105,13 @@ export default function NotificationsProvider({ companyId, userId, enabled, tech
   // Avisos de trabajos al instante (técnico en camino, empezó, terminó…): sin esperar los 90 s
   useEffect(() => {
     if (!enabled || !companyId) return;
-    const sb = createClient();
-    const ch = sb.channel(`notices-${userId}`)
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "job_notices", filter: `user_id=eq.${userId}` }, () => load(true))
-      .subscribe();
-    return () => { sb.removeChannel(ch); };
-  }, [enabled, companyId, userId, load]);
+    const off = onLive(["job_notices"], () => load(true), { user: userId, op: "INSERT" });
+    // Facturas, pagos, inventario y trabajos con alerta: también al momento (antes se preguntaba cada 90 s aunque no hubiera nada nuevo)
+    let tm: ReturnType<typeof setTimeout> | undefined;
+    const soon = () => { if (document.visibilityState !== "visible") return; clearTimeout(tm); tm = setTimeout(() => load(true), 2500); };
+    const off2 = tech ? null : onLive(["sales_docs", "sales_activity", "job_alerts", "inventory_alerts"], soon);
+    return () => { clearTimeout(tm); off(); off2?.(); };
+  }, [enabled, companyId, userId, load, tech]);
 
   // Cambio de compañía: empezar de cero
   useEffect(() => { version.current = null; known.current = null; setItems([]); }, [companyId]);

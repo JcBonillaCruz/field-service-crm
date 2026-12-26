@@ -33,6 +33,7 @@ import { OFF_SELECT, TimeOff } from "@/lib/time-off";
 import { useTranslations } from "next-intl";
 import { useJobsTx } from "@/i18n/useJobsTx";
 import { useJobError } from "@/i18n/useFmt";
+import { onLive } from "@/lib/live";
 // Paso 5.9: el mapa solo se descarga cuando alguien abre la vista Map (no pesa en el calendario)
 const LiveMap = dynamic(() => import("@/components/jobs/map/LiveMap"), { ssr: false, loading: () => <MapLoading /> });
 // Paso 11.3: la ventana de rutas también se descarga solo al abrirla
@@ -185,19 +186,12 @@ export default function ScheduleBoard({ companyId, settings, types, team, canSee
 
   // Tiempo real: si alguien mueve una barra o el técnico cambia el estado, se actualiza solo
   useEffect(() => {
-    const sb = createClient();
     let t: ReturnType<typeof setTimeout>;
     const again = () => { clearTimeout(t); t = setTimeout(() => load(), 450); };
-    const ch = sb.channel(`schedule-${companyId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "job_visits", filter: `company_id=eq.${companyId}` }, again)
-      .on("postgres_changes", { event: "*", schema: "public", table: "jobs", filter: `company_id=eq.${companyId}` }, again)
-      .on("postgres_changes", { event: "*", schema: "public", table: "job_visit_techs", filter: `company_id=eq.${companyId}` }, again)
-      .on("postgres_changes", { event: "*", schema: "public", table: "team_time_off", filter: `company_id=eq.${companyId}` }, again)
-      .on("postgres_changes", { event: "*", schema: "public", table: "leads", filter: `company_id=eq.${companyId}` }, again)
-      .subscribe();
+    const off = onLive(["job_visits", "jobs", "job_visit_techs", "team_time_off", "leads"], again);
     const onShow = () => { if (document.visibilityState === "visible") again(); };
     document.addEventListener("visibilitychange", onShow);
-    return () => { clearTimeout(t); sb.removeChannel(ch); document.removeEventListener("visibilitychange", onShow); };
+    return () => { clearTimeout(t); off(); document.removeEventListener("visibilitychange", onShow); };
   }, [companyId, load]);
 
   // ---------- Filtros ----------

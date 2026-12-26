@@ -37,6 +37,7 @@ import JobProfit from "@/components/jobs/JobProfit";
 import { useTranslations } from "next-intl";
 import { useJobsTx } from "@/i18n/useJobsTx";
 import { useJobError } from "@/i18n/useFmt";
+import { onLive } from "@/lib/live";
 type Visit = {
   id: string; visit_no: number; status: VisitStatus; starts_at: string | null; ends_at: string | null; arrival_window_min: number; techs: TechChip[];
   on_my_way_at: string | null; started_at: string | null; finished_at: string | null;
@@ -102,16 +103,11 @@ export default function JobDetail({ companyId, data, docs, photoUrls, isOwner, s
 
   // En vivo: si el colaborador cambia el estado o la oficina lo mueve, la ficha se actualiza sola
   useEffect(() => {
-    const sb = createClient();
     let t: ReturnType<typeof setTimeout>;
     const again = () => { clearTimeout(t); t = setTimeout(() => router.refresh(), 700); };
-    const ch = sb.channel(`job-${j.id}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "jobs", filter: `id=eq.${j.id}` }, again)
-      .on("postgres_changes", { event: "*", schema: "public", table: "job_visits", filter: `job_id=eq.${j.id}` }, again)
-      .on("postgres_changes", { event: "*", schema: "public", table: "job_visit_techs", filter: `company_id=eq.${companyId}` }, again)
-      .subscribe();
+    const off = onLive(["jobs", "job_visits", "job_visit_techs"], again, { job: j.id });
     const tick = setInterval(() => setNow(Date.now()), 30000);
-    return () => { clearTimeout(t); clearInterval(tick); sb.removeChannel(ch); };
+    return () => { clearTimeout(t); clearInterval(tick); off(); };
   }, [j.id, companyId, router]);
 
   const cv = useMemo(() => currentVisit(data.visits), [data.visits]);

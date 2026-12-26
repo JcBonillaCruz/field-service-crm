@@ -14,6 +14,7 @@ import TimeEntryDialog, { TimeAsk } from "@/components/jobs/time/TimeEntryDialog
 
 import { useTranslations } from "next-intl";
 import { useJobsTx, useTimeError } from "@/i18n/useJobsTx";
+import { onLive } from "@/lib/live";
 type Show = "all" | "hours" | "live" | "review";
 type Row = { m: TeamMember; days: DaySum[]; total: Totals; live: TimeEntry | null; doing: TimeEntry | null; stale: TimeEntry[] };
 
@@ -74,15 +75,13 @@ export default function TeamTimesheets({ companyId, team, weekStartsOn, canDelet
   useEffect(() => { setLoading(true); load(); }, [load]);
   // En vivo: cuando alguien marca entrada/salida o empieza un trabajo (y de todos modos cada minuto)
   useEffect(() => {
-    const sb = createClient();
     let tm: ReturnType<typeof setTimeout>;
     const again = () => { clearTimeout(tm); tm = setTimeout(load, 600); };
-    const ch = sb.channel(`timesheets-${companyId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "tech_time_entries", filter: `company_id=eq.${companyId}` }, again).subscribe();
+    const off = onLive(["tech_time_entries"], again);
     const iv = setInterval(() => { if (document.visibilityState === "visible") load(); }, 60000);
     const onShow = () => { if (document.visibilityState === "visible") load(); };
     document.addEventListener("visibilitychange", onShow);
-    return () => { clearTimeout(tm); clearInterval(iv); sb.removeChannel(ch); document.removeEventListener("visibilitychange", onShow); };
+    return () => { clearTimeout(tm); clearInterval(iv); off(); document.removeEventListener("visibilitychange", onShow); };
   }, [companyId, load]);
 
   // Una fila por persona: quien recibe trabajos + cualquiera que tenga horas en el periodo

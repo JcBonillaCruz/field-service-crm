@@ -56,3 +56,8 @@ export function subsOn(industry: string | null) {
 }
 export const MODULE_ICON: Record<string, string> = { hvac: "wind", cleaning: "sparkles", restoration: "droplets", construction: "building", plumbing: "wrench", electrical: "zap", pool: "waves", landscaping: "leaf", general: "wrench" };
 export const ALL_MODULES = ["hvac", "plumbing", "electrical", "cleaning", "construction", "restoration", "landscaping", "pool", "general"] as const;
+
+// Ejemplo de licencia según el oficio (como se escriben en Texas): aire TACLA… (TDLR), electricidad TECL… (TDLR), plomería M-… (TSBPE)
+export function licenseExample(module: string) {
+  return module === "electrical" ? "TECL 00000" : module === "plumbing" ? "M-00000" : module === "hvac" ? "TACLA00000C" : "00000";
+}

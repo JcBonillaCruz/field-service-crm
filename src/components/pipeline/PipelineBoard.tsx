@@ -16,6 +16,7 @@ import SelectMenu from "@/components/ui/SelectMenu";
 import { useSwipe } from "@/components/ui/useSwipe";
 import PipelineSettings from "@/components/pipeline/PipelineSettings";
 import { PipelineArt } from "@/components/pipeline/PipelineArt";
+import { onLive } from "@/lib/live";
 
 // =====================================================================
 // Paso 11.6 · Tablero de ventas: Lead nuevo → Contactado → Cotización enviada → Seguimiento → Ganado / Perdido
@@ -72,13 +73,10 @@ export default function PipelineBoard({ companyId, actor, initialLeads, initialQ
   useEffect(() => {
     let tm: ReturnType<typeof setTimeout>;
     const later = () => { clearTimeout(tm); tm = setTimeout(reload, 500); };
-    const ch = sb.channel(`pipeline-${companyId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "leads", filter: `company_id=eq.${companyId}` }, later)
-      .on("postgres_changes", { event: "*", schema: "public", table: "sales_docs", filter: `company_id=eq.${companyId}` }, later)
-      .subscribe();
+    const off = onLive(["leads", "sales_docs"], later);
     const onFocus = () => later();
     window.addEventListener("focus", onFocus);
-    return () => { clearTimeout(tm); sb.removeChannel(ch); window.removeEventListener("focus", onFocus); };
+    return () => { clearTimeout(tm); off(); window.removeEventListener("focus", onFocus); };
   }, [sb, companyId, reload]);
 
   // ---------- Tarjetas, filtro y totales ----------

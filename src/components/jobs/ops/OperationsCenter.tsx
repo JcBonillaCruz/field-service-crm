@@ -23,6 +23,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { intlTag } from "@/i18n/config";
 import { useOpsTx } from "@/i18n/useOpsTx";
 import { useJobError } from "@/i18n/useFmt";
+import { onLive } from "@/lib/live";
 type View = "board" | "connections";
 type When = "today" | "week" | "last_week" | "month" | "last_month" | "quarter" | "all";
 const WHEN: { v: When; label: string; hint: string }[] = [
@@ -177,20 +178,14 @@ export default function OperationsCenter({ companyId, team, weekStartsOn, canDel
   useEffect(() => { load(); }, [load]);
   // En vivo: cuando alguien asigna, mueve o el colaborador cambia de estado
   useEffect(() => {
-    const sb = createClient();
     let t: ReturnType<typeof setTimeout>;
     const again = () => { clearTimeout(t); t = setTimeout(load, 600); };
-    const ch = sb.channel(`ops-${companyId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "jobs", filter: `company_id=eq.${companyId}` }, again)
-      .on("postgres_changes", { event: "*", schema: "public", table: "job_visits", filter: `company_id=eq.${companyId}` }, again)
-      .on("postgres_changes", { event: "*", schema: "public", table: "job_visit_techs", filter: `company_id=eq.${companyId}` }, again)
-      .on("postgres_changes", { event: "*", schema: "public", table: "job_phases", filter: `company_id=eq.${companyId}` }, again)
-      .subscribe();
+    const off = onLive(["jobs", "job_visits", "job_visit_techs", "job_phases"], again);
     // El reloj: "Retrasado" aparece solo sin recargar
     const tick = setInterval(() => setNow(Date.now()), 30000);
     const onVis = () => { if (document.visibilityState === "visible") { setNow(Date.now()); load(); } };
     document.addEventListener("visibilitychange", onVis);
-    return () => { clearTimeout(t); clearInterval(tick); sb.removeChannel(ch); document.removeEventListener("visibilitychange", onVis); };
+    return () => { clearTimeout(t); clearInterval(tick); off(); document.removeEventListener("visibilitychange", onVis); };
   }, [companyId, load]);
 
   const groupOf = useCallback((j: OpsJob) => groupAt(j, now), [now]);

@@ -1,5 +1,6 @@
 "use client";
 
+import { licenseExample, moduleOf } from "@/lib/admin-data";
 import { bustCache } from "@/lib/cache-client";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -109,7 +110,7 @@ export default function CompanyEditModal({ companyId, open, onClose }: { company
           <div className="sm:col-span-2"><L opt>{t("website")}</L><input value={f.website} onChange={(e) => set("website", e.target.value)} placeholder="www.company.com" className={input} /></div>
           <div className="sm:col-span-2"><L opt>{t("address")}</L><AddressLine value={f.address} onChange={(v) => set("address", v)} placeholder={t("addrPh")} className={input} /></div>
           <div><L opt>{t("area")}</L><input value={f.service_area} onChange={(e) => set("service_area", e.target.value)} placeholder={t("areaPh")} className={input} /></div>
-          <div><L opt>{t("license")}</L><input value={f.license_no} onChange={(e) => set("license_no", e.target.value)} placeholder={t("licensePh")} className={input} /></div>
+          <div><L opt>{t("license")}</L><input value={f.license_no} onChange={(e) => set("license_no", e.target.value)} placeholder={t("licensePh", { lic: licenseExample(moduleOf(f.industry)) })} className={input} /></div>
           <div><L opt>{t("tax")}</L><input value={f.tax_id} onChange={(e) => set("tax_id", e.target.value)} placeholder="12-3456789" className={input} /></div>
         </div>
       </div>

@@ -9,6 +9,7 @@ import { TECH_COLORS } from "@/lib/jobs";
 import { compressPhoto, fileId, uploadReason } from "@/lib/photo-compress";
 import { removeJobFiles, signJobFiles, uploadJobFile } from "@/lib/job-storage";
 import { CameraArt } from "@/components/jobs/FileArt";
+import { onLive } from "@/lib/live";
 
 // =====================================================================
 // Chat del trabajo (Paso 5.3k). Un chat por trabajo: oficina, manager, dueño y los
@@ -97,15 +98,12 @@ export default function JobChat({ jobId, title, companyId, placement = "float", 
 
   // Tiempo real: el mensaje aparece al instante
   useEffect(() => {
-    const sb = createClient();
     let t: ReturnType<typeof setTimeout>;
     const again = () => { clearTimeout(t); t = setTimeout(load, 250); };
-    const ch = sb.channel(`job-chat-${jobId}`)
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "job_messages", filter: `job_id=eq.${jobId}` }, again)
-      .subscribe();
+    const off = onLive(["job_messages"], again, { job: jobId, op: "INSERT" });
     const onShow = () => { if (document.visibilityState === "visible") again(); };
     document.addEventListener("visibilitychange", onShow);
-    return () => { clearTimeout(t); sb.removeChannel(ch); document.removeEventListener("visibilitychange", onShow); };
+    return () => { clearTimeout(t); off(); document.removeEventListener("visibilitychange", onShow); };
   }, [jobId, load]);
 
   const unread = useMemo(() => (open || !me ? 0 : msgs.filter((m) => m.user_id !== me && (!lastRead || m.created_at > lastRead)).length), [msgs, me, lastRead, open]);

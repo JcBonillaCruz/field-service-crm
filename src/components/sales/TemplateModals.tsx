@@ -1,5 +1,7 @@
 "use client";
 
+import { useCompanyModule } from "@/components/module-ctx";
+import { licenseExample } from "@/lib/admin-data";
 import { bustCache } from "@/lib/cache-client";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -43,6 +45,7 @@ export function EditTemplateModal({ open, onClose, companyId, pdf, whiteLabel, p
   preview?: { doc: SalesDoc; lines: SalesLine[]; prefs: SalesPrefs; companyName: string; lang?: DocLang };
 }) {
   const t = useTranslations("tplModal");
+  const mod = useCompanyModule();
   const tc = useTranslations("common");
   const locale = useLocale();
   const router = useRouter();
@@ -130,7 +133,7 @@ export function EditTemplateModal({ open, onClose, companyId, pdf, whiteLabel, p
           <label className="flex cursor-pointer items-center gap-2.5 text-[15px] text-slate-700"><input type="checkbox" checked={p.show_org_address} onChange={(e) => set({ show_org_address: e.target.checked })} className="h-4 w-4 accent-[#0f766e]" />{t("showOrg")}</label>
           <div>
             <p className="mb-1.5 text-sm font-medium text-slate-700">{t("footer")}</p>
-            <input value={p.footer_text} onChange={(e) => set({ footer_text: e.target.value.slice(0, 140) })} placeholder={t("footerPh")} className={inputClass} />
+            <input value={p.footer_text} onChange={(e) => set({ footer_text: e.target.value.slice(0, 140) })} placeholder={t("footerPh", { lic: licenseExample(mod) })} className={inputClass} />
           </div>
           <label className={`flex items-start gap-2.5 text-[15px] ${whiteLabel ? "cursor-pointer text-slate-700" : "text-slate-400"}`}>
             <input type="checkbox" disabled={!whiteLabel} checked={whiteLabel ? p.show_powered : true} onChange={(e) => set({ show_powered: e.target.checked })} className="mt-1 h-4 w-4 accent-[#0f766e]" />

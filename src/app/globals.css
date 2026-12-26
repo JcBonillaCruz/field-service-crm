@@ -133,7 +133,7 @@ html, body { overflow-x: clip; } /* clip (no hidden): no rompe los encabezados p
 [data-theme] { --tab-line: #d3dce5; }
 .bp-ftab { position: relative; display: flex; flex-shrink: 0; align-items: center; gap: 9px; height: 48px; padding: 0 14px; border: 1px solid transparent; border-bottom: 0; border-radius: 15px 15px 0 0; font-size: 14px; font-weight: 500; color: #475569; transition: color .15s, background-color .15s; }
 @media (max-width: 1599px) { .bp-ftab { gap: 7px; padding: 0 9px; font-size: 13.5px; } }
-.bp-ftab:hover { color: #0b1f3a; background: #f3f6f9; }
+.bp-ftab:hover { color: #0b1f3a; } /* sin fondo: solo se mueve el ícono (25 dic) */
 .bp-ftab:focus-visible { outline: 2px solid #0f766e; outline-offset: -3px; }
 .bp-ftab-on, .bp-ftab-on:hover { z-index: 10; background: var(--page); border-color: var(--tab-line); font-weight: 700; color: #0b1f3a; }
 .bp-ftab-on::before, .bp-ftab-on::after { content: ""; position: absolute; bottom: 0; width: 14px; height: 14px; }

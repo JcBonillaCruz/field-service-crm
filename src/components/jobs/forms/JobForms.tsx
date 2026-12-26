@@ -15,6 +15,7 @@ import { AlertBeacon, AlertNav, DrainField, DrainLine, MadeField, MediaField, Me
 import { PlateField, SignatureField, SignatureView, TasksField } from "@/components/jobs/forms/CustomFields";
 import { heaterMadeFromSerial } from "@/lib/heater-serial";
 import { scanNameplate } from "@/lib/nameplate-scan-client";
+import { onLive } from "@/lib/live";
 
 // =====================================================================
 // Formularios del trabajo (Paso 5.5) — la misma pieza para el teléfono/iPad del técnico y la ficha de oficina.
@@ -79,12 +80,9 @@ export default function JobForms({ jobId, companyId, addressId, formKind, visitI
   }, [companyId]);
   // En vivo: la oficina ve el formulario en cuanto el técnico lo envía (si el SQL del paso 5.5 está corrido)
   useEffect(() => {
-    const sb = createClient();
     let t: ReturnType<typeof setTimeout>;
-    const ch = sb.channel(`job-forms-${jobId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "job_forms", filter: `job_id=eq.${jobId}` }, () => { clearTimeout(t); t = setTimeout(load, 500); })
-      .subscribe();
-    return () => { clearTimeout(t); sb.removeChannel(ch); };
+    const off = onLive(["job_forms"], () => { clearTimeout(t); t = setTimeout(load, 500); }, { job: jobId });
+    return () => { clearTimeout(t); off(); };
   }, [jobId, load]);
   useEffect(() => {
     if (!forms || !mine) return;
