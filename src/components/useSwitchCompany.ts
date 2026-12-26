@@ -1,8 +1,7 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useCallback, useRef } from "react";
-import { openScreen } from "@/app/actions/open-screen";
+import { usePathname, useRouter } from "next/navigation";
+import { useCallback, useEffect, useRef } from "react";
 import { MODULE_COOKIE } from "@/i18n/module-words";
 import { moduleOf } from "@/lib/admin-data";
 import { canManageInventory } from "@/lib/inventory";
@@ -30,19 +29,35 @@ export function landingFor(pathname: string, c: Pick<CompanySummary, "role" | "i
   return section;
 }
 
-export function useSwitchCompany(companies: CompanySummary[]) {
+export function useSwitchCompany(companies: CompanySummary[], currentId: string | null) {
   const router = useRouter();
-  const last = useRef(0);
+  const pathname = usePathname();
+  const goal = useRef<string | null>(null);
+  const safety = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // La dirección ya es la de la pantalla final: un solo refresco trae menú, barra y contenido de la compañía nueva.
+  // (Tiene que ser aquí, cuando el cambio de dirección ya quedó; si se piden juntos, Next deja puesta la pantalla vieja.)
+  useEffect(() => {
+    if (!goal.current || goal.current !== pathname) return;
+    goal.current = null;
+    router.refresh();
+  }, [pathname, router]);
+  const clear = () => { if (safety.current) clearTimeout(safety.current); safety.current = null; };
+  useEffect(() => { clear(); return clear; }, [currentId]); // llegó la compañía nueva (o ya no está esta barra)
   return useCallback((id: string, to?: string) => {
     const c = companies.find((x) => x.id === id);
     if (!c) return;
-    const turn = ++last.current;
     setCurrentCompany(id);
     document.cookie = `${MODULE_COOKIE}=${moduleOf(c.industry)}; path=/; max-age=31536000; samesite=lax`;
-    window.dispatchEvent(new Event(NAV_START)); // la barra de carga arranca al tocar
-    const here = window.location.pathname, target = to ?? landingFor(here, c);
-    if (target === here) { router.refresh(); return; }
-    // Sin conexión o si algo falla: se abre la pantalla de la forma normal
-    openScreen(target).catch(() => { if (turn === last.current) window.location.assign(target); });
-  }, [companies, router]);
+    const target = to ?? landingFor(window.location.pathname, c);
+    const same = target === window.location.pathname;
+    if (id !== currentId) {
+      window.dispatchEvent(new Event(NAV_START)); // la barra de carga arranca al tocar
+      // Si en 10 segundos no llegó (se cortó la conexión), se abre de la forma normal
+      clear();
+      safety.current = setTimeout(() => window.location.assign(target), 10000);
+    }
+    if (same) { router.refresh(); return; }
+    goal.current = target;
+    window.history.pushState(null, "", target);
+  }, [companies, currentId, router]);
 }

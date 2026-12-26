@@ -42,7 +42,7 @@ export default function AppHeader({
 
   const current = companies.find((c) => c.id === currentId) ?? null;
 
-  const switchTo = useSwitchCompany(companies);
+  const switchTo = useSwitchCompany(companies, currentId);
 
   return (
     <>

@@ -15,6 +15,7 @@ export default function NavProgress() {
   const [w, setW] = useState(0);
   const [on, setOn] = useState(false);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const company = useRef(false); // cambiando de compañía
   const safety = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   function stop(done: boolean) {
@@ -46,15 +47,16 @@ export default function NavProgress() {
       start();
     };
     // Cambio de compañía: arranca al tocar y termina cuando el menú ya es el de la compañía nueva (NAV_DONE en AppShell)
-    const onDone = () => stop(true);
+    const onStart = () => { company.current = true; start(); };
+    const onDone = () => { company.current = false; stop(true); };
     document.addEventListener("click", onClick, true);
-    window.addEventListener(NAV_START, start);
+    window.addEventListener(NAV_START, onStart);
     window.addEventListener(NAV_DONE, onDone);
-    return () => { document.removeEventListener("click", onClick, true); window.removeEventListener(NAV_START, start); window.removeEventListener(NAV_DONE, onDone); };
+    return () => { document.removeEventListener("click", onClick, true); window.removeEventListener(NAV_START, onStart); window.removeEventListener(NAV_DONE, onDone); };
   }, []);
 
   // La pantalla nueva ya llegó
-  useEffect(() => { if (on) stop(true); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [pathname, search]);
+  useEffect(() => { if (on && !company.current) stop(true); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [pathname, search]);
   useEffect(() => () => stop(false), []);
 
   if (!on) return null;

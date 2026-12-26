@@ -39,7 +39,7 @@ export default function AccountSettings({ user, companies, currentId }: { user: 
   const t = useTranslations("account");
   const tc = useTranslations("common");
   const router = useRouter();
-  const switchTo = useSwitchCompany(companies);
+  const switchTo = useSwitchCompany(companies, currentId);
   const fileRef = useRef<HTMLInputElement>(null);
   const camRef = useRef<HTMLInputElement>(null);
   const [photoBusy, setPhotoBusy] = useState(false);

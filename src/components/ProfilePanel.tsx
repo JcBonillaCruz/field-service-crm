@@ -30,7 +30,7 @@ export default function ProfilePanel({
   const [uploadError, setUploadError] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const switchTo = useSwitchCompany(companies);
+  const switchTo = useSwitchCompany(companies, currentId);
 
   async function signOut() {
     await releasePushDevice();
