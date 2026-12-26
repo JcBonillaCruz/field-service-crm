@@ -34,10 +34,10 @@ class TabBoundary extends Component<{ children: React.ReactNode; msg: string; re
 }
 function greeting(h: number) { return h < 12 ? "morning" : h < 18 ? "afternoon" : "evening"; }
 
-export default function HomeTabs({ firstName, companyId, companyName, companyIndex, canFinance, canAddCustomer, dashboard, financesDesktop, financesMobile, financesExtra = null }: {
+export default function HomeTabs({ firstName, companyId, companyName, companyIndex, canFinance, canAddCustomer, dashboard, finances, financesExtra = null }: {
   firstName: string; companyId: string; companyName: string; companyIndex: number;
   canFinance: boolean; canAddCustomer: boolean;
-  dashboard: React.ReactNode; financesDesktop: React.ReactNode; financesMobile: React.ReactNode;
+  dashboard: React.ReactNode; finances: React.ReactNode;
   financesExtra?: React.ReactNode; // Paso 6.16-M: retorno de marketing debajo de las finanzas
 }) {
   const tabs: Tab[] = canFinance ? ["dashboard", "finances", "help"] : ["dashboard", "help"];
@@ -126,8 +126,7 @@ export default function HomeTabs({ firstName, companyId, companyName, companyInd
         {tab === "dashboard" && dashboard}
         {tab === "finances" && canFinance && (
           <>
-            <div className="hidden bg-white lg:block">{financesDesktop}</div>
-            <div className="lg:hidden">{financesMobile}</div>
+            {finances}
             {financesExtra && <div className="bg-[#f4f6f8] px-3 pb-24 pt-1 lg:bg-white lg:px-8 lg:pb-10 lg:pt-2">{financesExtra}</div>}
           </>
         )}

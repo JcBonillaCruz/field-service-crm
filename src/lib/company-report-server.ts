@@ -112,10 +112,15 @@ export type MonthCard = {
 };
 export async function loadMonthCard(supabase: SupabaseClient, companyId: string, weekStartsOn: number, today: string): Promise<MonthCard> {
   const range = finRange("month", today, weekStartsOn, today);
+  const { src, purchases } = await loadReportSource(supabase, companyId, finRange("month", range.prev, weekStartsOn, today).from, range.to, today);
+  return monthCard(src, purchases, weekStartsOn, today);
+}
+// La cuenta sola (V.9): la usa también Inicio, que ya trae los datos en su única llamada
+export function monthCard(src: RepSource, purchases: Financed[], weekStartsOn: number, today: string): MonthCard {
+  const range = finRange("month", today, weekStartsOn, today);
   const prev = finRange("month", range.prev, weekStartsOn, today);
   const sameDay = addDaysIso(prev.from, Number(today.slice(8, 10)) - 1);
   const prevTo = sameDay < prev.to ? sameDay : prev.to;       // 31 de marzo → 28 de febrero
-  const { src, purchases } = await loadReportSource(supabase, companyId, prev.from, range.to, today);
   const r = buildCompanyReport(src, range.from, range.to);
   const p = buildCompanyReport(src, prev.from, prevTo);
   // "Nov 1 – 18" (sin el año ni el mes repetido)

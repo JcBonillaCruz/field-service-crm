@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { DashboardData, EMPTY_DATA } from "@/lib/dashboard-data";
-import { SalesDoc, Subscription, balanceOf, daysBetween, today } from "@/lib/sales";
+import { SalesDoc, Subscription, balanceOf, daysBetween, toISO, today } from "@/lib/sales";
 
 export type MobileStats = {
   total: number; current: number; overdue: number; aging: number[]; agingCount: number[];
@@ -14,23 +14,37 @@ export type MobileStats = {
   owe?: { total: number; monthly: number; count: number; nextDue: string | null } | null;
 };
 
-const ymd = (d: Date) => d.toISOString().slice(0, 10);
+// Supabase entrega máximo 1000 filas por consulta: se pide por páginas (antes se cortaba en 1000 sin avisar)
+type Pg = { range: (a: number, b: number) => PromiseLike<{ data: unknown[] | null; error: unknown }> };
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function all(q: () => Pg, must = false): Promise<{ data: any[] }> {
+  const data: unknown[] = [];
+  for (let i = 0; i < 30; i++) {
+    const r = await q().range(i * 1000, i * 1000 + 999);
+    if (r.error) { if (must) throw r.error; break; } // sin facturas o pagos es mejor avisar que enseñar ceros
+    data.push(...(r.data ?? []));
+    if ((r.data ?? []).length < 1000) break;
+  }
+  return { data };
+}
+const ymd = toISO; // día local (ahora corre en el navegador)
 const monthly = (s: Pick<Subscription, "total" | "bill_every" | "bill_unit">) =>
   (Number(s.total) || 0) / Math.max(1, s.bill_every) * (s.bill_unit === "week" ? 52 / 12 : s.bill_unit === "year" ? 1 / 12 : 1);
 
+// V.9 (26 dic): lo pide el navegador, directo a la base, y solo al abrir la pestaña Finanzas.
 // Llena el dashboard con lo que de verdad pasa en Quotes / Invoices / Payments / Subscriptions
 export async function loadDashboard(supabase: SupabaseClient, companyId: string): Promise<{ data: DashboardData; mobile: MobileStats }> {
   // Velocidad (10 dic): las compras a pagos (Financing) salen en la misma tanda que lo demás (antes, en una segunda tanda al final)
   const finP = supabase.rpc("financing_list", { p_company: companyId }).then((r) => (r.error || !Array.isArray(r.data) ? null : (r.data as { owed: number; monthly_payment: number; next_due: string | null }[])), () => null);
   const [{ data: inv }, { data: pays }, { data: subs }, { data: exps }, { data: qts }, { data: other }] = await Promise.all([
     // Solo las columnas que usan las métricas (antes select=* traía las ~55 columnas, firmas incluidas)
-    supabase.from("sales_docs").select("id, number, customer_name, doc_date, due_date, status, total, amount_paid, written_off").eq("company_id", companyId).eq("kind", "invoice").not("status", "in", "(draft,void)").limit(10000),
-    supabase.from("sales_payments").select("kind, amount, paid_on, invoice_id, mode").eq("company_id", companyId).order("paid_on", { ascending: false }).limit(20000),
-    supabase.from("subscriptions").select("total, bill_every, bill_unit, start_date, cancelled_at, status, created_at").eq("company_id", companyId).limit(5000),
-    supabase.from("expenses").select("expense_date, amount, category, vendor").eq("company_id", companyId).order("expense_date", { ascending: false }).limit(20000), // sin el SQL 3.36 viene vacío
-    supabase.from("sales_docs").select("status, total, expiry_date").eq("company_id", companyId).eq("kind", "quote").limit(10000),
+    all(() => supabase.from("sales_docs").select("id, number, customer_name, doc_date, due_date, status, total, amount_paid, written_off").eq("company_id", companyId).eq("kind", "invoice").not("status", "in", "(draft,void)").order("id"), true),
+    all(() => supabase.from("sales_payments").select("kind, amount, paid_on, invoice_id, mode").eq("company_id", companyId).order("paid_on", { ascending: false }).order("id"), true),
+    all(() => supabase.from("subscriptions").select("total, bill_every, bill_unit, start_date, cancelled_at, status, created_at").eq("company_id", companyId).order("id")),
+    all(() => supabase.from("expenses").select("expense_date, amount, category, vendor").eq("company_id", companyId).order("expense_date", { ascending: false }).order("id")), // sin el SQL 3.36 viene vacío
+    all(() => supabase.from("sales_docs").select("status, total, expiry_date").eq("company_id", companyId).eq("kind", "quote").order("id")),
     // Entradas de dinero manuales (Money In): cuentan como dinero recibido. Sin el SQL nuevo viene vacío.
-    supabase.from("other_income").select("income_date, amount, category, payer").eq("company_id", companyId).order("income_date", { ascending: false }).limit(20000),
+    all(() => supabase.from("other_income").select("income_date, amount, category, payer").eq("company_id", companyId).order("income_date", { ascending: false }).order("id")),
   ]);
   const invoices = (inv ?? []) as SalesDoc[];
   const manual = (other ?? []).map((o) => ({ kind: "payment", amount: Number(o.amount), paid_on: o.income_date as string, invoice_id: null, mode: null, manual: (o.payer as string | null) || (o.category as string) || "Money In" }));
