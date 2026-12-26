@@ -79,7 +79,7 @@ export function NumField({ id, label, unit, value, onChange, placeholder, classN
       <label htmlFor={id} className={pLab}>{label}</label>
       <span className="flex h-11 items-center rounded-lg border border-slate-300 bg-white px-3 focus-within:border-[#0f766e] focus-within:ring-4 focus-within:ring-[#14a39a]/15">
         <input id={id} inputMode="decimal" autoComplete="off" value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value.replace(/[^\d.,]/g, ""))}
-          className="h-full w-full min-w-0 flex-1 border-0 bg-transparent p-0 text-[16px] font-semibold text-[#0b1f3a] outline-none placeholder:font-normal placeholder:text-slate-500" />
+          className="h-full w-full min-w-0 flex-1 border-0 bg-transparent p-0 text-[16px] font-semibold text-[#0b1f3a] outline-none focus-visible:outline-none placeholder:font-normal placeholder:text-slate-500" />
         {unit && <span className="shrink-0 pl-2 text-[13px] text-slate-600">{unit}</span>}
       </span>
     </div>
