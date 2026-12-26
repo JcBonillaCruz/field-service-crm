@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import { SuppliesArt } from "@/components/inventory/supplies/SupplyBits";
 import { ToolsArt } from "@/components/inventory/tools/ToolBits";
 import { useFmt, useJobError } from "@/i18n/useFmt";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { onLive } from "@/lib/live";
@@ -25,6 +25,10 @@ export type MyVisit = {
   site_address: SiteAddress; type_name: string | null; type_color: string | null; form_kind: string | null; estimated_total: number | null; techs: TechChip[];
 };
 type TimeRow = { id: string; kind: string; started_at: string; ended_at: string | null; is_paid?: boolean | null };
+type RouteDay = { miles: number; drive_min: number; start_point: { lat: number; lng: number } | null; end_point: { lat: number; lng: number } | null };
+// Velocidad 4 (25 dic): lo que ya trae la pantalla desde el servidor
+export type MyJobsInitial = { visits: MyVisit[]; times: TimeRow[]; day: string; route: RouteDay | null };
+const useBeforePaint = typeof window === "undefined" ? useEffect : useLayoutEffect; // en el servidor no existe useLayoutEffect
 type Tab = "today" | "new" | "paused" | "done";
 
 const PILL: Record<string, string> = {
@@ -37,7 +41,7 @@ const span = (min: number) => { const m = Math.max(0, Math.round(min)); return m
 
 // Inicio del técnico o colaborador: saludo, reloj del día, resumen, el próximo trabajo, la semana y su lista.
 // La lógica es la de siempre (misma consulta tech_my_visits, mismo Clock in / out); aquí solo cambia cómo se ve.
-export default function MyJobs({ companyId, userId, firstName = "", supplies = null, tools = null }: { companyId: string; userId: string; firstName?: string; supplies?: number | null; tools?: number | null }) {
+export default function MyJobs({ companyId, userId, firstName = "", supplies = null, tools = null, initial = null }: { companyId: string; userId: string; firstName?: string; supplies?: number | null; tools?: number | null; initial?: MyJobsInitial | null }) {
   const rt = useTranslations("routes");
   const [day, setDay] = useState(() => dayStart(new Date()));
   const t = useTranslations("myJobs");
@@ -52,7 +56,7 @@ export default function MyJobs({ companyId, userId, firstName = "", supplies = n
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState<Tab>("today");
   // Paso 11.3: la ruta que la oficina optimizó para el día que se está viendo
-  const [route, setRoute] = useState<{ miles: number; drive_min: number; start_point: { lat: number; lng: number } | null; end_point: { lat: number; lng: number } | null } | null>(null);
+  const [route, setRoute] = useState<RouteDay | null>(null);
   const [now, setNow] = useState(() => Date.now());
 
   const load = useCallback(async () => {
@@ -77,7 +81,16 @@ export default function MyJobs({ companyId, userId, firstName = "", supplies = n
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [companyId, userId, month]);
 
-  useEffect(() => { setLoading(true); load(); }, [load]);
+  // Con los datos que ya venían, la pantalla se ve completa desde el primer momento; enseguida se confirma con la base
+  // (la pantalla pudo quedar guardada unos segundos y el reloj cambiar en otro lado).
+  const first = useRef(Boolean(initial));
+  useBeforePaint(() => {
+    if (!initial || !first.current) return;
+    setVisits(initial.visits); setTimes(initial.times); setNow(Date.now()); setLoading(false);
+    if (initial.route && initial.day === isoDay(new Date())) setRoute({ ...initial.route, miles: Number(initial.route.miles) });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => { if (!first.current) setLoading(true); first.current = false; load(); }, [load]);
   // Se actualiza solo cuando la oficina asigna o mueve un trabajo
   useEffect(() => {
     let t: ReturnType<typeof setTimeout>;
@@ -112,11 +125,12 @@ export default function MyJobs({ companyId, userId, firstName = "", supplies = n
   }
   const routeDay = isoDay(day);
   useEffect(() => {
+    if (loading) return; // la ruta se pide una sola vez, cuando ya están los trabajos
     let off = false;
     createClient().from("job_routes").select("miles, drive_min, start_point, end_point").eq("company_id", companyId).eq("user_id", userId).eq("day", routeDay).maybeSingle()
       .then(({ data, error }) => { if (!off) setRoute(error || !data ? null : { ...(data as NonNullable<typeof route>), miles: Number((data as { miles: number }).miles) }); });
     return () => { off = true; };
-  }, [companyId, userId, routeDay, visits]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [companyId, userId, routeDay, visits, loading]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function goDay(d: Date) { setDay(d); const m = startOfMonth(d); if (m.getTime() !== month.getTime()) setMonth(m); }
   const goMonth = (dir: -1 | 1) => setMonth(new Date(month.getFullYear(), month.getMonth() + dir, 1));

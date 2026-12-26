@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { getSession } from "@/lib/session";
+import { getJobSettings, getSession } from "@/lib/session";
 import { canManageJobs } from "@/lib/jobs";
 import Confirmations from "@/components/jobs/Confirmations";
 import { OpsTabs } from "@/components/ui/MergedTabs";
@@ -16,7 +16,7 @@ export default async function ConfirmationsPage({ searchParams }: { searchParams
   if (!canManageJobs(current.role)) redirect("/dashboard/jobs/mine");
   const [rows, { data: s }] = await Promise.all([
     loadConfirmations(supabase, current.id, 14),
-    supabase.from("job_settings").select("*").eq("company_id", current.id).maybeSingle(),
+    getJobSettings(current.id),
   ]);
   const t = await getTranslations("conf");
   if (!rows) return (

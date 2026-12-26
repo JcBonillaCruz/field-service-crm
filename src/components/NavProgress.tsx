@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
+import { NAV_DONE, NAV_START } from "@/lib/types";
 
 // =====================================================================
 // Paso 10.7 · Respuesta al instante al tocar: una barra delgada arriba arranca en el mismo
@@ -44,8 +45,12 @@ export default function NavProgress() {
       if (url.pathname.startsWith("/api/")) return;
       start();
     };
+    // Cambio de compañía: arranca al tocar y termina cuando el menú ya es el de la compañía nueva (NAV_DONE en AppShell)
+    const onDone = () => stop(true);
     document.addEventListener("click", onClick, true);
-    return () => document.removeEventListener("click", onClick, true);
+    window.addEventListener(NAV_START, start);
+    window.addEventListener(NAV_DONE, onDone);
+    return () => { document.removeEventListener("click", onClick, true); window.removeEventListener(NAV_START, start); window.removeEventListener(NAV_DONE, onDone); };
   }, []);
 
   // La pantalla nueva ya llegó

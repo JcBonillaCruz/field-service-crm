@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/session";
 import { canManageJobs } from "@/lib/jobs";
-import { loadJobBasics } from "@/lib/jobs-server";
+import { jobBasics } from "@/lib/jobs-basics";
 import JobsNeedSql from "@/components/jobs/JobsNeedSql";
 import TeamTimesheets from "@/components/jobs/time/TeamTimesheets";
 import TimeTabs from "@/components/jobs/time/TimeTabs";
@@ -31,7 +31,7 @@ export default async function TimesheetsPage({ searchParams }: { searchParams?: 
       </>
     );
   }
-  const data = await loadJobBasics(supabase, current.id);
+  const data = await jobBasics(current.id);
   if (data.needsSql) return <JobsNeedSql />;
   return (
     <>

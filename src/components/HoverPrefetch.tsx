@@ -15,7 +15,9 @@ const DWELL = 60;          // ms que el mouse debe quedarse encima
 const AGAIN = 30_000;      // no volver a pedir la misma pantalla antes de esto
 const MAX_PER_MIN = 30;    // tope de precargas por minuto (por si alguien barre la lista con el mouse)
 
-export default function HoverPrefetch() {
+// · Al cambiar de compañía se empieza de cero: lo precargado de la otra ya no sirve (antes no se volvía a pedir por 30 s
+//   y por eso la primera pantalla después del cambio abría sin precarga).
+export default function HoverPrefetch({ companyId }: { companyId: string }) {
   const router = useRouter();
   useEffect(() => {
     const done = new Map<string, number>();
@@ -81,6 +83,6 @@ export default function HoverPrefetch() {
       document.removeEventListener("pointerout", onOut);
       document.removeEventListener("touchstart", onTouch);
     };
-  }, [router]);
+  }, [router, companyId]);
   return null;
 }

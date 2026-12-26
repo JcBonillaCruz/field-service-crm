@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/session";
 import { canManageJobs, receivesJobs } from "@/lib/jobs";
-import { loadJobBasics } from "@/lib/jobs-server";
+import { jobBasics } from "@/lib/jobs-basics";
 import NoAccess from "@/components/customers/NoAccess";
 import JobsNeedSql from "@/components/jobs/JobsNeedSql";
 import AssignBoard, { AssignTech } from "@/components/jobs/AssignBoard";
@@ -12,7 +12,7 @@ export default async function AssignJobsPage() {
   const { supabase, current } = await getSession();
   if (!current) redirect("/dashboard");
   if (!canManageJobs(current.role)) return <NoAccess />;
-  const [data, members] = await Promise.all([loadJobBasics(supabase, current.id), supabase.rpc("team_members", { p_company: current.id })]);
+  const [data, members] = await Promise.all([jobBasics(current.id), supabase.rpc("team_members", { p_company: current.id })]);
   if (data.needsSql) return <JobsNeedSql />;
   type M = { user_id: string; email: string | null; phone: string | null; job_title: string | null; is_active: boolean; role: string };
   const extra = new Map(((members.data ?? []) as M[]).map((m) => [m.user_id, m]));

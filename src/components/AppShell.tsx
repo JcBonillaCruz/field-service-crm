@@ -28,7 +28,7 @@ import { DashboardArt } from "@/components/home/DashArt";
 import { canManageSales } from "@/lib/sales";
 import { groupsFor, itemAt } from "@/components/settings/SettingsHub";
 import { LAST_APP_KEY } from "@/components/settings/SettingsWindow";
-import { CompanySummary, CurrentUser, Role } from "@/lib/types";
+import { CompanySummary, CurrentUser, NAV_DONE, Role } from "@/lib/types";
 
 type NavItem = {
   label: string;
@@ -565,6 +565,8 @@ export default function AppShell({
     if (now || WORD_MODULES.has(mod)) router.refresh(); // la primera vez en HVAC/General no hace falta repintar
   }, [mod]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  useEffect(() => { window.dispatchEvent(new Event(NAV_DONE)); }, [currentId]);
+
   // Presencia: cada minuto avisa que la app está abierta y si la persona la está usando (para Team: verde / naranja / rojo)
   useEffect(() => {
     if (!currentId) return;
@@ -639,7 +641,8 @@ export default function AppShell({
 
       <AppHeader user={user} companies={companies} currentId={currentId} access={access} pay={pay} isAdmin={isAdmin} onMenu={() => setMenuOpen(true)} onOpenProfile={() => setProfileOpen(true)} />
       <ProfilePanel user={user} companies={companies} currentId={currentId} open={profileOpen} onClose={() => setProfileOpen(false)} />
-      <main>{children}</main>
+      {/* Velocidad 4: al cambiar de compañía el contenido empieza de cero (nunca quedan números de la compañía anterior) */}
+      <main key={currentId ?? "none"}>{children}</main>
     </div>
     </ThemeProvider>
     </NotificationsProvider>

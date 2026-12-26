@@ -201,13 +201,26 @@ function RowNotices({ jobId, onToast, onDone }: { jobId: string; onToast: (m: st
   return <CustomerNotices jobId={jobId} state={n.state} reload={() => { n.reload(); onDone(); }} cancelled={false} onToast={onToast} startOpen="reminder" />;
 }
 
+// Velocidad 4: el panel tiene dos tarjetas con estos números (celular y computadora). Si piden a la vez, va una sola petición.
+type ConfSummary = { needsSql: boolean; total: number; counts: Record<ConfState, number> };
+let confNow: { company: string; p: Promise<ConfSummary | null> } | null = null;
+function fetchConf(): Promise<ConfSummary | null> {
+  const company = document.cookie.match(/(?:^|; )bp_company=([^;]*)/)?.[1] ?? "";
+  if (confNow?.company === company) return confNow.p;
+  const mine = { company, p: fetch("/api/jobs/confirmations", { cache: "no-store" }).then((r) => (r.ok ? (r.json() as Promise<ConfSummary>) : null)) };
+  confNow = mine;
+  const clear = () => { if (confNow === mine) confNow = null; };
+  mine.p.then(clear, clear);
+  return mine.p;
+}
+
 // Franja para los Dashboards: cuántos confirmaron, cuántos no responden y cuántos pidieron otro horario (próximos 7 días)
 export function ConfirmationsStrip({ className = "" }: { className?: string }) {
   const { t, short } = useConfTx();
   const [d, setD] = useState<{ total: number; counts: Record<ConfState, number> } | null>(null);
   useEffect(() => {
     let live = true;
-    const load = () => fetch("/api/jobs/confirmations", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((r) => { if (live && r && !r.needsSql) setD(r); }).catch(() => null);
+    const load = () => fetchConf().then((r) => { if (live && r && !r.needsSql) setD(r); }).catch(() => null);
     load();
     const iv = setInterval(() => { if (document.visibilityState === "visible") load(); }, 180000);
     return () => { live = false; clearInterval(iv); };
@@ -241,7 +254,7 @@ export function ConfirmationsKpi() {
   const [d, setD] = useState<{ total: number; counts: Record<ConfState, number> } | null>(null);
   useEffect(() => {
     let live = true;
-    const load = () => fetch("/api/jobs/confirmations", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((r) => { if (live && r && !r.needsSql) setD(r); }).catch(() => null);
+    const load = () => fetchConf().then((r) => { if (live && r && !r.needsSql) setD(r); }).catch(() => null);
     load();
     const iv = setInterval(() => { if (document.visibilityState === "visible") load(); }, 180000);
     return () => { live = false; clearInterval(iv); };
@@ -273,7 +286,7 @@ export function ConfirmationsCard({ className = "" }: { className?: string }) {
   const [d, setD] = useState<{ total: number; counts: Record<ConfState, number> } | null>(null);
   useEffect(() => {
     let live = true;
-    const load = () => fetch("/api/jobs/confirmations", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((r) => { if (live && r && !r.needsSql) setD(r); }).catch(() => null);
+    const load = () => fetchConf().then((r) => { if (live && r && !r.needsSql) setD(r); }).catch(() => null);
     load();
     const iv = setInterval(() => { if (document.visibilityState === "visible") load(); }, 180000);
     return () => { live = false; clearInterval(iv); };

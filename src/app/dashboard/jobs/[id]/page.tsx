@@ -3,7 +3,7 @@ import { getSession } from "@/lib/session";
 import { canManageJobs } from "@/lib/jobs";
 import NoAccess from "@/components/customers/NoAccess";
 import JobDetail, { JobDetailData, JobDetailDoc } from "@/components/jobs/ops/JobDetail";
-import { loadJobBasics } from "@/lib/jobs-server";
+import { jobBasics } from "@/lib/jobs-basics";
 import { admin } from "@/lib/push";
 
 export const dynamic = "force-dynamic";
@@ -25,7 +25,7 @@ export default async function JobDetailPage({ params, searchParams }: { params: 
     docIds.length ? supabase.from("sales_docs").select("id, kind, number, status, total, amount_paid").in("id", docIds) : Promise.resolve({ data: [] }),
     // Paso 5.8d: los enlaces de las fotos los firma el servidor (la persona ya pasó el permiso de tech_job arriba)
     d.photos.length ? (admin() ?? supabase).storage.from("job-photos").createSignedUrls(d.photos.map((p) => p.path), 3600) : Promise.resolve({ data: [] }),
-    loadJobBasics(supabase, current.id),
+    jobBasics(current.id),
     // Paso 5.11: ¿salió de un plan de mantenimiento? (sin el SQL nuevo la consulta falla y no pasa nada)
     supabase.from("jobs").select("plan_id, maintenance_plans ( id, name )").eq("id", params.id).maybeSingle().then((r) => r, () => ({ data: null })),
   ]);

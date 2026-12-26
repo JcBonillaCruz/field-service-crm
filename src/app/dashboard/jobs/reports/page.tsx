@@ -1,19 +1,19 @@
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/session";
 import { canManageJobs } from "@/lib/jobs";
-import { loadJobBasics } from "@/lib/jobs-server";
+import { jobBasics } from "@/lib/jobs-basics";
 import JobsNeedSql from "@/components/jobs/JobsNeedSql";
 import JobReports from "@/components/jobs/reports/JobReports";
 import TimeTabs from "@/components/jobs/time/TimeTabs";
 import ReportsOverview, { type Minis } from "@/components/reports/ReportsOverview";
-import { buildParts, buildPnl, buildTeam, reportRange, type RawReport } from "@/lib/job-reports";
+import { buildParts, buildPnl, buildTeam, type RawReport } from "@/lib/job-reports";
 import { withTypePay } from "@/lib/type-pay";
 import PaymentsReport from "@/components/reports/PaymentsReport";
 import { REPORT_PERIODS, finRange, pickPeriod, tzMidnight } from "@/lib/finance-period";
 import { canSeeCompanyMoney, financeContext } from "@/lib/payroll-server";
 import { loadOverview, loadReceived } from "@/lib/payments-report-server";
 import { NEW_TRADES, moduleOf } from "@/lib/admin-data";
-import { loadTradeReport } from "@/lib/trade-report-server";
+import { lastMonths, loadMonthReports, loadTradeReport } from "@/lib/trade-report-server";
 import TradeReport from "@/components/reports/TradeReport";
 
 export const dynamic = "force-dynamic";
@@ -36,7 +36,7 @@ export default async function JobReportsPage({ searchParams }: { searchParams?: 
   }
   if (tab === "team" || tab === "parts" || (tab === "pnl" && canPay)) {
     // Velocidad (25 dic): los datos de este mes ya vienen con la pantalla (y con la precarga al pasar el mouse). Antes abría vacía y los pedía después.
-    const [data, initial] = await Promise.all([loadJobBasics(supabase, current.id), loadMonthRaw(supabase, current.id).catch(() => null)]);
+    const [data, initial] = await Promise.all([jobBasics(current.id), loadMonthRaw(supabase, current.id).catch(() => null)]);
     if (data.needsSql) return <JobsNeedSql />;
     return <><TimeTabs tab={tab} canPay={canPay} canMoney={canMoney} /><JobReports key={tab} hideTabs companyId={current.id} team={data.team} weekStartsOn={data.settings.week_starts_on} initialTab={tab} initial={initial}
       companyName={current.name} preparedBy={data.team.find((m) => m.user_id === user.id)?.full_name ?? user.email ?? ""} /></>;
@@ -45,10 +45,13 @@ export default async function JobReportsPage({ searchParams }: { searchParams?: 
   // Paso M.1: en los oficios nuevos (Plomería…) arriba va el Reporte de trabajos: Cobrado · Gastos · Ganancia (dueño y gerente)
   const mod = moduleOf(current.industry ?? null);
   const trade = canPay && NEW_TRADES.has(mod);
+  // Velocidad 4 (25 dic): los 6 meses (o solo el actual) se piden una vez y los usan el reporte del oficio y las tarjetas
+  const months = lastMonths(trade ? 6 : 1);
+  const monthsP = loadMonthReports(supabase, current.id, months);
   const [ov, minis, tr] = await Promise.all([
     canMoney ? loadOverview(supabase, current.id, ctx.today, ctx.weekStartsOn).catch(() => null) : Promise.resolve(null),
-    loadMinis(supabase, current.id, ctx.weekStartsOn, user.id, canPay).catch(() => null),
-    trade ? loadJobBasics(supabase, current.id).then((b) => loadTradeReport(supabase, current.id, b.team, mod)).catch(() => null) : Promise.resolve(null),
+    monthsP.then((raws) => loadMinis(raws[raws.length - 1], current.id, user.id, canPay)).catch(() => null),
+    trade ? Promise.all([jobBasics(current.id), monthsP]).then(([b, raws]) => loadTradeReport(supabase, current.id, b.team, mod, months, raws)).catch(() => null) : Promise.resolve(null),
   ]);
   return <><TimeTabs tab="overview" canPay={canPay} canMoney={canMoney} />{tr && <TradeReport data={tr} />}<ReportsOverview ov={ov} minis={minis} canMoney={canMoney} canPay={canPay} /></>;
 }
@@ -65,14 +68,9 @@ async function loadMonthRaw(sb: Awaited<ReturnType<typeof getSession>>["supabase
 }
 
 // Paso 10i: los mini reportes de las tarjetas del Resumen (este mes), con la misma cuenta que cada reporte
-async function loadMinis(sb: Awaited<ReturnType<typeof getSession>>["supabase"], companyId: string, weekStartsOn: number, userId: string, canPay: boolean): Promise<Minis | null> {
-  const { from, to } = reportRange("month", weekStartsOn);
-  const [{ data, error }, basics] = await Promise.all([
-    sb.rpc("job_reports", { p_company: companyId, p_from: from.toISOString(), p_to: to.toISOString() }),
-    loadJobBasics(sb, companyId),
-  ]);
-  if (error || !data) return null;
-  const raw = await withTypePay(sb, companyId, data as RawReport).catch(() => data as RawReport);
+async function loadMinis(raw: RawReport | null, companyId: string, userId: string, canPay: boolean): Promise<Minis | null> {
+  if (!raw) return null;
+  const basics = await jobBasics(companyId);
   const team = buildTeam(raw, basics.team);
   const parts = buildParts(raw, basics.team).totals;
   const pnl = canPay && raw.labor ? buildPnl(raw, basics.team).totals : null;

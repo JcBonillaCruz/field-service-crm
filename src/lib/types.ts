@@ -38,6 +38,8 @@ export const INDUSTRY_GROUPS: { key: string; group: string; items: string[] }[] 
 ];
 
 export const COMPANY_COOKIE = "bp_company";
+// Aviso para que la barra de carga de arriba arranque cuando el cambio no viene de un enlace (cambiar de compañía)
+export const NAV_START = "bp-nav-start", NAV_DONE = "bp-nav-done";
 
 export function initials(text: string) {
   const parts = text.trim().split(/\s+/).filter(Boolean);

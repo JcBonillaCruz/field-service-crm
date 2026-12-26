@@ -12,7 +12,8 @@ import OrganizationList, { NewOrgButton } from "@/components/OrganizationList";
 import CreateCompanyForm from "@/components/CreateCompanyForm";
 import { Modal } from "@/components/sales/SalesBits";
 import { inputClass } from "@/components/customers/ui";
-import { CompanySummary, CurrentUser, formatPhone, setCurrentCompany } from "@/lib/types";
+import { CompanySummary, CurrentUser, formatPhone } from "@/lib/types";
+import { useSwitchCompany } from "@/components/useSwitchCompany";
 
 // =====================================================================
 // Mi cuenta (como un software profesional): foto, datos personales,
@@ -38,6 +39,7 @@ export default function AccountSettings({ user, companies, currentId }: { user: 
   const t = useTranslations("account");
   const tc = useTranslations("common");
   const router = useRouter();
+  const switchTo = useSwitchCompany(companies);
   const fileRef = useRef<HTMLInputElement>(null);
   const camRef = useRef<HTMLInputElement>(null);
   const [photoBusy, setPhotoBusy] = useState(false);
@@ -188,7 +190,7 @@ export default function AccountSettings({ user, companies, currentId }: { user: 
 
         <Card title={t("orgs")} sub={t("orgsSub")}>
           <OrganizationList companies={companies} currentId={currentId} userId={user.id} compact
-            onOpen={(id) => { setCurrentCompany(id); router.push("/dashboard"); router.refresh(); }} />
+            onOpen={(id) => switchTo(id, "/dashboard")} />
           <div className="mt-2 border-t border-slate-100 pt-2"><NewOrgButton onClick={() => setCreating(true)} /></div>
         </Card>
 

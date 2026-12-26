@@ -3,7 +3,6 @@
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { usePathname, useRouter } from "next/navigation";
 import Avatar from "@/components/Avatar";
 import CompanySwitcher from "@/components/CompanySwitcher";
 import TopSearch from "@/components/TopSearch";
@@ -11,7 +10,8 @@ import LanguagePicker from "@/components/LanguagePicker";
 import NotificationsBell from "@/components/NotificationsBell";
 import RecentMenu from "@/components/RecentMenu";
 import CreateCompanyForm from "@/components/CreateCompanyForm";
-import { CompanySummary, CurrentUser, setCurrentCompany } from "@/lib/types";
+import { CompanySummary, CurrentUser } from "@/lib/types";
+import { useSwitchCompany } from "@/components/useSwitchCompany";
 import type { Access } from "@/lib/billing";
 import HeaderPlan, { PayInfo } from "@/components/billing/HeaderPlan";
 import { OnNavyCtx } from "@/components/header-tone";
@@ -33,8 +33,6 @@ export default function AppHeader({
 }) {
   const t = useTranslations("shell");
   const navy = isDark(useTheme().theme);
-  const router = useRouter();
-  const pathname = usePathname();
   const [creating, setCreating] = useState(false);
   useEffect(() => {
     if (!creating) return;
@@ -44,12 +42,7 @@ export default function AppHeader({
 
   const current = companies.find((c) => c.id === currentId) ?? null;
 
-  function switchTo(id: string) {
-    setCurrentCompany(id);
-    const section = pathname.match(/^\/dashboard\/[^/]+/)?.[0];
-    if (section && pathname !== section) router.push(section);
-    router.refresh();
-  }
+  const switchTo = useSwitchCompany(companies);
 
   return (
     <>

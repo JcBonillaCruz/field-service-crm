@@ -4,14 +4,15 @@ import { useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import LanguagePicker from "@/components/LanguagePicker";
 import { ThemeRow } from "@/components/theme";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { releasePushDevice } from "@/lib/push-client";
 import Avatar from "@/components/Avatar";
 import Link from "next/link";
 import OrganizationList from "@/components/OrganizationList";
 import { uploadAvatar } from "@/lib/avatar";
-import { CompanySummary, CurrentUser, setCurrentCompany } from "@/lib/types";
+import { CompanySummary, CurrentUser } from "@/lib/types";
+import { useSwitchCompany } from "@/components/useSwitchCompany";
 
 export default function ProfilePanel({
   user, companies, currentId, open, onClose,
@@ -25,17 +26,11 @@ export default function ProfilePanel({
   const t = useTranslations("profile");
   const tc = useTranslations("common");
   const router = useRouter();
-  const pathname = usePathname();
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
 
-  function switchTo(id: string) {
-    setCurrentCompany(id);
-    const section = pathname.match(/^\/dashboard\/[^/]+/)?.[0];
-    if (section && pathname !== section) router.push(section);
-    router.refresh();
-  }
+  const switchTo = useSwitchCompany(companies);
 
   async function signOut() {
     await releasePushDevice();

@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { cookies, headers } from "next/headers";
 import { THEME_COOKIE, readTheme } from "@/lib/theme";
 import AppShell from "@/components/AppShell";
-import { getSession } from "@/lib/session";
+import { getJobSettings, getSession } from "@/lib/session";
 import { cached } from "@/lib/data-cache";
 import LocationPinger from "@/components/jobs/tech/LocationPinger";
 import LanguageSync from "@/components/LanguageSync";
@@ -43,7 +43,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const themeCookie = cookies().get(THEME_COOKIE)?.value;
   const [colors, { data: bills }, settings, isAdmin, autoRaw, ns, ds, prof, themeRow] = await Promise.all([
     // Paso 6.4: colores por estado de la compañía. Si la columna aún no existe (falta el SQL), se usan los de fábrica.
-    current ? supabase.from("job_settings").select("status_colors").eq("company_id", current.id).maybeSingle() : Promise.resolve({ data: null, error: null }),
+    current ? getJobSettings(current.id) : Promise.resolve({ data: null, error: null }),
     // Paso 6.25: acceso de cada empresa (prueba / plan / bloqueo a medianoche) y modo mantenimiento
     ids.length ? supabase.from("company_billing").select("company_id, plan, access_until, suspended, suspended_reason, founder, notes").in("company_id", ids) : Promise.resolve({ data: [] as Billing[] }),
     // Ajustes de la plataforma y "¿es superusuario?": casi nunca cambian → caché corta del servidor
@@ -112,7 +112,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       {current && canManageSales(current.role) && <PaymentAlert companyId={current.id} />}
       {current && <LiveSync companyId={current.id} />}
       {/* Velocidad (10 dic): las pantallas se piden al pasar el mouse / al tocar, antes del clic */}
-      {current && <HoverPrefetch />}
+      {current && <HoverPrefetch companyId={current.id} />}
       {current && canManageJobs(current.role) && <NewJobHost companyId={current.id} canQuote={canManageSales(current.role)} />}
       {/* Paso 10j: tour guiado en vivo (desde Ayuda; solo una vez y sola para empresas nuevas de dueño o gerente) */}
       {current && <TourHost autoStart={tourAuto} />}

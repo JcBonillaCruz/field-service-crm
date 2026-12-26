@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { TeamMember } from "@/lib/jobs";
 import { buildPnl, buildTeam, type RawReport } from "@/lib/job-reports";
-import { withTypePay } from "@/lib/type-pay";
+import { applyTypePay, loadTypePay } from "@/lib/type-pay";
 import { heaterMade, mergeRanges, num, readFindings, type FormData } from "@/lib/job-forms";
 import { heaterAge } from "@/lib/heater-serial";
 
@@ -26,19 +26,30 @@ export type TradeReportData = {
 
 const monthStart = (y: number, m: number) => new Date(y, m, 1);
 
-async function monthRaw(sb: SupabaseClient, companyId: string, from: Date, to: Date): Promise<RawReport | null> {
-  const { data, error } = await sb.rpc("job_reports", { p_company: companyId, p_from: from.toISOString(), p_to: to.toISOString() });
-  if (error || !data) return null;
-  return withTypePay(sb, companyId, data as RawReport).catch(() => data as RawReport);
+type Range = { from: Date; to: Date };
+// Los últimos "count" meses, del más viejo al actual
+export function lastMonths(count: number, now = new Date()): Range[] {
+  return Array.from({ length: count }, (_, i) => ({ from: monthStart(now.getFullYear(), now.getMonth() - count + 1 + i), to: monthStart(now.getFullYear(), now.getMonth() - count + 2 + i) }));
 }
 
-export async function loadTradeReport(sb: SupabaseClient, companyId: string, team: TeamMember[], mod: string): Promise<TradeReportData | null> {
-  const now = new Date();
-  const ranges = Array.from({ length: 6 }, (_, i) => {
-    const from = monthStart(now.getFullYear(), now.getMonth() - 5 + i), to = monthStart(now.getFullYear(), now.getMonth() - 4 + i);
-    return { from, to };
-  });
-  const raws = await Promise.all(ranges.map((r) => monthRaw(sb, companyId, r.from, r.to)));
+// Velocidad 4 (25 dic): varios meses en UNA sola llamada (job_reports_many) y las tarifas por tipo de trabajo una sola vez.
+// Si la base todavía no tiene el SQL V.7, los pide uno por uno como antes.
+export async function loadMonthReports(sb: SupabaseClient, companyId: string, ranges: Range[]): Promise<(RawReport | null)[]> {
+  const from = ranges.map((r) => r.from.toISOString()), to = ranges.map((r) => r.to.toISOString());
+  let raws: (RawReport | null)[];
+  const many = ranges.length > 1 ? await sb.rpc("job_reports_many", { p_company: companyId, p_from: from, p_to: to }) : null;
+  if (many && !many.error && Array.isArray(many.data)) raws = many.data as (RawReport | null)[];
+  else raws = await Promise.all(ranges.map(async (_, i) => {
+    const { data, error } = await sb.rpc("job_reports", { p_company: companyId, p_from: from[i], p_to: to[i] });
+    return error || !data ? null : (data as RawReport);
+  }));
+  const ids = raws.flatMap((r) => (r?.labor ?? []).filter((l) => l.pay_type === "per_job" || l.pay_type === "percent").map((l) => l.job_id));
+  if (!ids.length) return raws;
+  const tp = await loadTypePay(sb, companyId, ids).catch(() => null);
+  return raws.map((r) => (r ? applyTypePay(r, tp) : r));
+}
+
+export async function loadTradeReport(sb: SupabaseClient, companyId: string, team: TeamMember[], mod: string, ranges: Range[], raws: (RawReport | null)[]): Promise<TradeReportData | null> {
   const cur = raws[5];
   if (!cur) return null;
   const pnls = raws.map((r) => (r && r.labor ? buildPnl(r, team) : null));

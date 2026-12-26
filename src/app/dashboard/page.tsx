@@ -8,7 +8,7 @@ import DesktopDashboard from "@/components/dashboard/DesktopDashboard"; // finan
 import HomeTabs from "@/components/home/HomeTabs";
 import JobsDashboard from "@/components/home/JobsDashboard";
 import { loadDashboard } from "@/lib/dashboard-server";
-import { loadJobBasics } from "@/lib/jobs-server";
+import { jobBasics } from "@/lib/jobs-basics";
 import { buildRevenue, loadHomeAlerts } from "@/lib/home-dashboard";
 import { canManageSales } from "@/lib/sales";
 import MonthReportCard from "@/components/home/MonthReportCard";
@@ -43,7 +43,7 @@ export default async function DashboardPage({ searchParams }: { searchParams?: {
   const canQuotes = canManageSales(current.role); // Paso 6.7: dueño, manager y oficina ven las cotizaciones en el Home
 
   // Los trabajos y, a la vez, el día de inicio de semana y la zona horaria de la compañía (para saber qué mes es "este mes")
-  const basicsP = loadJobBasics(supabase, current.id);
+  const basicsP = jobBasics(current.id);
   const ipTz = headers().get("x-vercel-ip-timezone");
   const [basics, alerts, dash, typeRows] = await Promise.all([
     basicsP,

@@ -1,7 +1,8 @@
 import { notFound, redirect } from "next/navigation";
 import { getSession } from "@/lib/session";
 import { canManageJobs } from "@/lib/jobs";
-import { loadCustomerOptions, loadJobBasics } from "@/lib/jobs-server";
+import { loadCustomerOptions } from "@/lib/jobs-server";
+import { jobBasics } from "@/lib/jobs-basics";
 import NoAccess from "@/components/customers/NoAccess";
 import JobForm, { JobFormInitial } from "@/components/jobs/JobForm";
 import JobsNeedSql from "@/components/jobs/JobsNeedSql";
@@ -13,7 +14,7 @@ export default async function EditJobPage({ params }: { params: { id: string } }
   if (!current) redirect("/dashboard");
   if (!canManageJobs(current.role)) return <NoAccess />;
   const [data, customers, job, tags, checklist, visits] = await Promise.all([
-    loadJobBasics(supabase, current.id),
+    jobBasics(current.id),
     loadCustomerOptions(supabase, current.id),
     supabase.from("jobs").select("*").eq("id", params.id).eq("company_id", current.id).maybeSingle(),
     supabase.from("job_tag_links").select("tag_id").eq("job_id", params.id),
