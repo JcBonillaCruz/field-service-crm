@@ -28,6 +28,6 @@ export async function loadPoolPage(supabase: Sb, companyId: string, id?: string)
 export async function loadFormulas(supabase: Sb, companyId: string) {
   const { data, error } = await supabase.rpc("pool_formulas_page", { p_company: companyId });
   if (error) throw new Error(error.message);
-  const d = data as { settings: Partial<PoolSettings> | null; formulas: PoolFormula[] };
-  return { settings: poolSettings(d.settings), formulas: d.formulas };
+  const d = data as { settings: Partial<PoolSettings> | null; formulas: PoolFormula[]; products?: { key: string; item_id: string; per_unit: number }[]; items?: { id: string; name: string; unit: string | null }[] };
+  return { settings: poolSettings(d.settings), formulas: d.formulas, products: d.products ?? [], items: d.items ?? [] };
 }

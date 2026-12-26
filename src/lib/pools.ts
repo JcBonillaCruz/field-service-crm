@@ -1,4 +1,4 @@
-import { FormulaKey, POOL_RANGES, PoolFormula, PoolRanges, Range } from "@/lib/pool-chem";
+import { FormulaKey, FormulaUnit, POOL_RANGES, PoolFormula, PoolRanges, Range, ReadingKey } from "@/lib/pool-chem";
 import type { Equipment } from "@/lib/job-forms";
 
 // =====================================================================
@@ -17,11 +17,12 @@ export type Dims = { len?: number; width?: number; shallow?: number; deep?: numb
 export type Pool = {
   id: string; company_id: string; customer_id: string; address_id: string | null; name: string | null; gallons: number; shape: Shape | null; dims: Dims | null;
   water: Water; surface: string | null; chem_billing: Billing | null; gate_code: string | null; gate_note: string | null; dog: string | null; note: string | null;
-  photos: Partial<Record<PhotoSlot, string>>; customer: string; site: { street: string; unit: string | null; city: string; state: string | null; zip: string | null } | null; equipment: Equipment[];
+  photos: Partial<Record<PhotoSlot, string>>; visits?: PoolVisitRow[]; tasks_last?: Record<string, string>; customer: string; site: { street: string; unit: string | null; city: string; state: string | null; zip: string | null } | null; equipment: Equipment[];
 };
 export type FormulaMode = "mine" | "brightpro" | "none";
-export type PoolSettings = { chem_billing: Billing; ranges: Partial<PoolRanges>; old_years: number; old_alert: boolean; formula_mode: FormulaMode | null };
-export const DEFAULT_POOL_SETTINGS: PoolSettings = { chem_billing: "included", ranges: {}, old_years: 10, old_alert: true, formula_mode: null };
+export type PoolTask = { id: string; label: string | null; months: number }; // months 0 = cada visita
+export type PoolSettings = { chem_billing: Billing; ranges: Partial<PoolRanges>; old_years: number; old_alert: boolean; formula_mode: FormulaMode | null; tasks: PoolTask[] | null; photo_required: boolean };
+export const DEFAULT_POOL_SETTINGS: PoolSettings = { chem_billing: "included", ranges: {}, old_years: 10, old_alert: true, formula_mode: null, tasks: null, photo_required: true };
 export const poolSettings = (s: Partial<PoolSettings> | null | undefined): PoolSettings => ({ ...DEFAULT_POOL_SETTINGS, ...(s ?? {}) });
 
 export const RANGE_KEYS = ["ph", "ta", "cya", "ch", "salt"] as const;
@@ -43,3 +44,23 @@ export const numOf = (s: string) => { const n = Number(s.replace(/,/g, "").trim(
 // Solo números y un punto
 export const onlyNum = (s: string) => s.replace(/[^\d.]/g, "").replace(/(\..*)\./g, "$1");
 export const isUuid = (s: string) => /^[0-9a-f]{8}-([0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(s);
+
+// ---------- Paso M.3b · Tareas de la visita ----------
+export const DEFAULT_TASKS: PoolTask[] = [{ id: "brush", label: null, months: 0 }, { id: "vacuum", label: null, months: 0 }, { id: "baskets", label: null, months: 0 }, { id: "pump", label: null, months: 0 }, { id: "filter", label: null, months: 3 }, { id: "cell", label: null, months: 3 }];
+export const tasksOf = (s: PoolSettings, water: Water) => (s.tasks ?? DEFAULT_TASKS).filter((t) => t.id !== "cell" || water === "salt");
+export const isBaseTask = (id: string) => DEFAULT_TASKS.some((t) => t.id === id);
+export const nextDue = (last: string | null | undefined, months: number) => { if (!last) return null; const d = new Date(last); d.setMonth(d.getMonth() + months); return d; };
+// Toca si nunca se ha hecho o si le faltan 3 días o menos (la visita de la semana casi nunca cae el mismo día)
+export const isDue = (last: string | null | undefined, months: number, now = new Date()) => { const d = nextDue(last, months); return !d || d.getTime() <= now.getTime() + 3 * 864e5; };
+export type Readings = Partial<Record<ReadingKey, number>>;
+export type DoneDose = { key: string; fid?: string | null; name: string; strength?: number | null; unit: FormulaUnit; suggested?: number | null; amount: number; qty?: number; short?: number; item_unit?: string | null };
+export type PoolVisitRow = { id: string; job_id: string; done_at: string; by_name: string | null; readings: Readings; lsi_before: number | null; doses: DoneDose[]; tasks: { id: string; label: string; on: boolean }[]; note: string | null; photo: string | null };
+export type ChemProduct = { key: string; item_id: string; name: string; unit: string | null; per_unit: number; stock: number | null };
+// Cuántas onzas (o libras) trae una unidad del inventario, si su medida es conocida
+export function guessPerUnit(itemUnit: string | null, dose: FormulaUnit): number | null {
+  const u = (itemUnit ?? "").toLowerCase().trim().replace(/\.$/, "");
+  if (dose === "fl_oz") return /^(gal|gals|gallon|gallons|gal[oó]n|galones)$/.test(u) ? 128 : /^(qt|quart|quarts|cuarto|cuartos)$/.test(u) ? 32 : /^(fl oz|oz|floz|oz l[ií]q)$/.test(u) ? 1 : null;
+  if (dose === "tab") return /^(tab|tabs|tablet|tablets|pastilla|pastillas|pcs|pc|each|ea|unit|unidad)$/.test(u) ? 1 : null;
+  const lb = /^(lb|lbs|pound|pounds|libra|libras)$/.test(u) ? 1 : /^(kg|kgs|kilo|kilos)$/.test(u) ? 2.205 : /^(oz|ounce|ounces|onza|onzas)$/.test(u) ? 1 / 16 : null;
+  return lb == null ? null : Math.round((dose === "lb" ? lb : lb * 16) * 1000) / 1000;
+}

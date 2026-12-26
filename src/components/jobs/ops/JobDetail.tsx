@@ -27,6 +27,7 @@ import JobFiles from "@/components/jobs/JobFiles";
 import PermitCard from "@/components/permits/PermitCard";
 import type { Permit } from "@/lib/permits";
 import JobForms from "@/components/jobs/forms/JobForms";
+import PoolVisit from "@/components/pools/PoolVisit";
 import SiteEquipment from "@/components/jobs/forms/SiteEquipment";
 import JobNumberGear from "@/components/jobs/ops/JobNumberGear";
 import JobCoupon from "@/components/jobs/JobCoupon";
@@ -427,6 +428,7 @@ export default function JobDetail({ companyId, data, docs, photoUrls, isOwner, s
           {/* Fotos, reportes y documentos por fase (Paso 5.4) */}
           <JobFiles jobId={j.id} readOnly={cancelled} />
 
+          {mod === "pool" && <PoolVisit office jobId={j.id} companyId={companyId} visitId={cv?.id ?? null} canFill={!cancelled} onToast={flash} />}
           {/* Formularios del campo y equipos del Job Site (Paso 5.5) */}
           <JobForms jobId={j.id} companyId={companyId} addressId={j.address_id ?? null} formKind={data.type?.form_kind ?? null} visitId={cv?.id ?? null}
             readOnly={cancelled} jobLabel={`${j.customer_name || T("job")} · ${j.number}`} onToast={flash} />

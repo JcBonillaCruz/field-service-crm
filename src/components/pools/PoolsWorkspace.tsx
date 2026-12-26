@@ -15,6 +15,7 @@ import { PHOTO_SLOTS, Pool, PoolRow, PoolSettings, equipAge, equipYear, siteLine
 import { Draft, EquipmentEditor, blankEquip, toDraft } from "@/components/jobs/forms/SiteEquipment";
 import { Toast } from "@/components/sales/SalesBits";
 import { PoolArt, PoolTabs, pBtn, pCard, pH2, pPri } from "@/components/pools/PoolBits";
+import { LastReading, Repeats } from "@/components/pools/PoolHistory";
 import FormulaChoice from "@/components/pools/FormulaChoice";
 
 // =====================================================================
@@ -29,7 +30,7 @@ export default function PoolsWorkspace({ companyId, boss, list, pool, settings, 
   const router = useRouter();
   const tag = intlTag(useLocale());
   const [q, setQ] = useState("");
-  useLive(["pools"], () => router.refresh());
+  useLive(["pools", "pool_visits"], () => router.refresh());
   const shown = useMemo(() => { const s = fold(q.trim()); return s ? list.filter((p) => fold(`${p.customer} ${p.name ?? ""} ${p.street ?? ""} ${p.city ?? ""}`).includes(s)) : list; }, [list, q]);
   if (!list.length) return (
     <>
@@ -124,6 +125,7 @@ function PoolSheet({ companyId, boss, pool: p, settings, urls }: Pick<Props, "co
       </dl>
       <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
         <div className="grid min-w-0 gap-4">
+          <LastReading pool={p} settings={settings} />
           <section className={pCard}>
             <div className="mb-2 flex items-center justify-between gap-3"><h2 className={pH2}>{t("equipment")}</h2>
               {p.address_id && <button type="button" onClick={() => setDraft(blankEquip(p.address_id!, eq.kindOptions[0].value))} className="h-10 rounded-lg px-3 text-[14px] font-semibold text-[#0f766e] hover:bg-[#e9f7f4]">{te("addEquip")}</button>}</div>
@@ -160,7 +162,7 @@ function PoolSheet({ companyId, boss, pool: p, settings, urls }: Pick<Props, "co
               ))}</div></section>
           )}
         </div>
-        <section className={`${pCard} order-first xl:order-none`}>
+        <div className="contents xl:grid xl:gap-4"><section className={`${pCard} order-first xl:order-none`}>
           <h2 className={pH2}>{t("access")}</h2>
           {!access.length ? <p className="mt-2 text-[14px] text-slate-600">{t("noAccessYet")}</p> : access.map((a, i) => (
             <div key={a.k} className={`flex gap-3 py-3 ${i ? "border-t border-slate-100" : ""}`}>
@@ -169,6 +171,7 @@ function PoolSheet({ companyId, boss, pool: p, settings, urls }: Pick<Props, "co
             </div>
           ))}
         </section>
+        <Repeats pool={p} settings={settings} /></div>
       </div>
       {boss && <button type="button" onClick={del} className="mt-5 h-11 rounded-lg px-3 text-[14px] font-semibold text-[#be123c] hover:bg-[#fff1f2]">{t("del")}</button>}
       {draft && <EquipmentEditor draft={draft} setDraft={setDraft} companyId={companyId} customerId={p.customer_id} poolId={p.id} sites={[]} canDelete onDone={(m) => { setDraft(null); flash(m); router.refresh(); }} />}

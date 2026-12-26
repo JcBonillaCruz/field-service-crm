@@ -223,3 +223,52 @@ export function formulaWarnings(f: PoolFormula): FormulaWarn[] {
   if (hasTable(f.key) && f.target != null && (f.target < POOL_RANGES.ph.min - near || f.target > POOL_RANGES.ph.max + near)) out.push("ph_target");
   return out;
 }
+
+// =====================================================================
+// Paso M.3b · La visita: qué echar con las lecturas de hoy y cómo queda el agua con lo que de verdad se echó
+// =====================================================================
+export type Taken = { key: FormulaKey; amount: number; strength: number | null };
+export function applyDoses(w: PoolWater, list: Taken[]): PoolWater {
+  const g = w.gal / 10000, out = { ...w };
+  if (g <= 0) return out;
+  const amt = (k: DoseKey) => list.filter((d) => d.key === k).reduce((s, d) => s + d.amount / byStrength(k, d.strength), 0) / g; // por 10,000 galones, en la concentración de referencia
+  const lin = (k: DoseKey) => (amt(k) / BP_FORMULA[k].amount) * BP_FORMULA[k].change;
+  out.fc = w.fc + lin("chlorine");
+  const acid = amt("acid"), soda = amt("soda_ash");
+  if (acid > 0) { let lo = 5, hi = w.ph; for (let i = 0; i < 45; i++) { const m = (lo + hi) / 2; if (acidOz(w.ph, m, w.ta, w.cya, w.fc) > acid) lo = m; else hi = m; } out.ph = hi; out.ta = Math.max(0, w.ta - acid * ACID_PPM_PER_OZ); }
+  else if (soda > 0) { let lo = w.ph, hi = 9.5; for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; if (sodaAshOz(w.ph, m, w.ta, w.cya, w.fc) > soda) hi = m; else lo = m; } out.ph = lo; out.ta = w.ta + (soda / 16) * 11.3; }
+  out.ta += lin("bicarb"); out.cya = w.cya + lin("cya"); out.ch = w.ch + lin("calcium");
+  if (w.salt != null) out.salt = w.salt + lin("salt");
+  return out;
+}
+export type Suggestion = { f: PoolFormula; amount: number; max: number | null; capped: boolean };
+// measured: lo que se midió HOY. CYA, calcio y sal de otro mes sirven para la cuenta, pero nunca para volver a echar lo mismo.
+export function visitPlan(w: PoolWater, measured: { cya: boolean; ch: boolean; salt: boolean }, r: PoolRanges, formulas: PoolFormula[]): Suggestion[] {
+  const out: Suggestion[] = [];
+  let ta = w.ta;
+  for (const f of formulas) {
+    if ((f.key === "cya" && !measured.cya) || (f.key === "calcium" && !measured.ch) || (f.key === "salt" && (!measured.salt || w.kind !== "salt"))) continue;
+    if (f.key === "bicarb" && w.ta >= (f.when_at ?? r.ta.min) - near) continue;
+    const d = formulaDose(f, f.key === "bicarb" ? { ...w, ta } : w, r);
+    if (d.amount <= 0) continue;
+    out.push({ f, amount: d.amount, max: d.max, capped: d.capped });
+    if (f.key === "acid" || f.key === "soda_ash") ta = applyDoses(w, [{ key: f.key, amount: d.amount, strength: f.strength }]).ta;
+  }
+  return out;
+}
+export type ReadingKey = "fc" | "ph" | "ta" | "tempF" | "cya" | "ch" | "salt";
+// -1 bajo, 1 alto, 0 bien. El cloro depende del CYA.
+export function readingState(k: ReadingKey, v: number, ctx: { cya: number; kind: PoolKind }, r: PoolRanges = POOL_RANGES): -1 | 0 | 1 {
+  if (k === "tempF") return 0;
+  const [lo, hi] = k === "fc" ? [fcMinimum(ctx.cya, ctx.kind), r.fcMax] : [r[k].min, r[k].max];
+  return v < lo - near ? -1 : v > hi + near ? 1 : 0;
+}
+export const visitFlags = (w: PoolWater, r: PoolRanges, taken: Taken[]): PoolFlag[] => {
+  const has = (k: DoseKey) => taken.some((d) => d.key === k && d.amount > 0), f: PoolFlag[] = [];
+  if (has("chlorine") && has("acid")) f.push("acid_and_chlorine");
+  if (w.fc > r.fcMax + near) f.push("no_swim_chlorine");
+  if (w.cya > r.cya.max + near) f.push("cya_high");
+  if (w.ph >= 8.2 - near) f.push("ph_very_high");
+  if (w.kind === "salt" && w.salt != null && w.salt > r.salt.max) f.push("drain_salt");
+  return f;
+};

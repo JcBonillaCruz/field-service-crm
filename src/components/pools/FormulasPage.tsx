@@ -10,10 +10,11 @@ import { PoolFormula, mergeFormulas } from "@/lib/pool-chem";
 import { FormulaMode, PoolSettings, formulaPath, poolRanges } from "@/lib/pools";
 import { Pick, PoolTabs, pBtn, pCard, pPri } from "@/components/pools/PoolBits";
 import { useFormulaText } from "@/components/pools/formula-text";
+import PoolProducts, { type ProductLink, type StockItem } from "@/components/pools/PoolProducts";
 import FormulaChoice, { saveMode } from "@/components/pools/FormulaChoice";
 
 // Paso M.3a · Fórmulas de químicos: las de BrightPro y las de la compañía
-export default function FormulasPage({ companyId, boss, settings, own }: { companyId: string; boss: boolean; settings: PoolSettings; own: PoolFormula[] }) {
+export default function FormulasPage({ companyId, boss, settings, own, products, items }: { products: ProductLink[]; items: StockItem[]; companyId: string; boss: boolean; settings: PoolSettings; own: PoolFormula[] }) {
   const t = useTranslations("pools");
   const tc = useTranslations("common");
   const x = useFormulaText();
@@ -66,6 +67,7 @@ export default function FormulasPage({ companyId, boss, settings, own }: { compa
             <p className="border-t border-slate-200 px-4 py-3 text-[13px] text-slate-600">{t("per10k")}</p>
           </section>
         )}
+        <PoolProducts companyId={companyId} formulas={list} links={products} items={items} canEdit={boss} />
         <p className="mt-4 flex gap-2.5 text-[14px] text-[#0b1f3a]"><svg viewBox="0 0 24 24" className="mt-0.5 h-5 w-5 shrink-0 text-[#b4123c]" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3.5 21.5 20h-19zM12 10v4.5M12 17.3h.01" /></svg><span><b className="font-bold">{t("neverMix")}</b> {t("neverMix2")}</span></p>
       </div>
       {boss && settings.formula_mode === null && <FormulaChoice companyId={companyId} />}

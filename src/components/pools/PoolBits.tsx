@@ -22,10 +22,19 @@ export function DropArt({ size = 26 }: { size?: number }) {
     </svg>
   );
 }
-export function PoolTabs({ active }: { active: "pools" | "formulas" }) {
+export function ReadArt({ size = 26 }: { size?: number }) {
+  return (
+    <svg viewBox="0 0 48 48" width={size} height={size} aria-hidden="true" className="shrink-0">
+      <rect x="6" y="7" width="36" height="34" rx="7" fill="#fff" stroke="#46566b" strokeWidth="2.2" /><rect x="11" y="18" width="26" height="9" rx="2" fill="#d5f0e6" />
+      <path d="M12 31l7-8 6 4 6-10 5 6" fill="none" stroke="#0f766e" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /><circle cx="31" cy="17" r="3" fill="#d3183f" />
+    </svg>
+  );
+}
+export function PoolTabs({ active }: { active: "pools" | "readings" | "formulas" }) {
   const t = useTranslations("pools");
   return <SectionTabs aria={t("aria")} active={active} tabs={[
     { key: "pools", href: "/dashboard/jobs/pools", label: t("tabPools"), art: <PoolArt /> },
+    { key: "readings", href: "/dashboard/jobs/pools/readings", label: t("tabReadings"), art: <ReadArt /> },
     { key: "formulas", href: "/dashboard/jobs/pools/formulas", label: t("tabFormulas"), art: <DropArt /> },
   ]} />;
 }

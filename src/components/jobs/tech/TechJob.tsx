@@ -12,6 +12,7 @@ import JobChat from "@/components/jobs/JobChat";
 import JobPhases from "@/components/jobs/JobPhases";
 import JobFiles from "@/components/jobs/JobFiles";
 import JobForms, { FormsState } from "@/components/jobs/forms/JobForms";
+import PoolVisit from "@/components/pools/PoolVisit";
 import SiteEquipment from "@/components/jobs/forms/SiteEquipment";
 import JobInvoice, { AddServiceSheet } from "@/components/jobs/JobInvoice";
 import { askConfirm } from "@/lib/confirm";
@@ -93,6 +94,7 @@ export default function TechJob({ jobId, companyId, userId }: { jobId: string; c
   // Paso 7.5: revisiones de limpieza (al llegar, final de la encargada, firma). Fuera de Limpieza no hay nada.
   const clean = useCleanReview(jobId, visit?.id);
 
+  const [poolPending, setPoolPending] = useState(false); // Paso M.3b: falta llenar la visita de la alberca
   const [openPermits, setOpenPermits] = useState<Permit[]>([]); // Paso M.0b
   // Tune-Up sin enviar: se avisa al terminar (no bloquea)
   const tuneUpPending = formsState?.pending === "tune";
@@ -121,7 +123,7 @@ export default function TechJob({ jobId, companyId, userId }: { jobId: string; c
   async function act(action: "on_my_way" | "start" | "resume" | "pause" | "hold" | "finish", etaMin?: number) {
     if (!visit) return;
     if ((action === "on_my_way" || action === "start" || action === "resume") && (await busyElsewhere())) { setEtaOpen(false); return; }
-    if (action === "finish" && !(await askConfirm({ title: t("finishQ"), message: missing ? t("finishMissing", { count: missing }) : openPermits.length ? t("finishPermit") : tuneUpPending ? t("finishTuneUp") : tradeFormPending ? t("finishTradeForm") : t("finishOffice"), confirmLabel: t("finishJob"), tone: "green" }))) return;
+    if (action === "finish" && !(await askConfirm({ title: t("finishQ"), message: missing ? t("finishMissing", { count: missing }) : poolPending ? t("finishPool") : openPermits.length ? t("finishPermit") : tuneUpPending ? t("finishTuneUp") : tradeFormPending ? t("finishTradeForm") : t("finishOffice"), confirmLabel: t("finishJob"), tone: "green" }))) return;
     setBusy(action); setError("");
     const pos = action === "pause" ? null : await gps();
     const { error: e } = await createClient().rpc("tech_action", {
@@ -272,6 +274,9 @@ export default function TechJob({ jobId, companyId, userId }: { jobId: string; c
 
       {/* Paso 7.4: la encargada marca la asistencia de su cuadrilla */}
       <CrewAttendance visitId={visit?.id} readOnly={readOnly} onToast={(m) => flash(m)} />
+
+      {/* Paso M.3b: lecturas, qué echar, tareas y foto de la alberca */}
+      {mod === "pool" && <PoolVisit jobId={jobId} companyId={j.company_id} visitId={visit?.id ?? null} canFill={st === "in_progress" || st === "paused"} onToast={(m) => flash(m)} onSaved={load} onState={setPoolPending} />}
 
       {/* Fases del trabajo (Paso 5.4): el colaborador las marca y mueve el % en Operations */}
       <JobPhases jobId={jobId} variant="tech" readOnly={readOnly} onToast={(m) => flash(m)} />

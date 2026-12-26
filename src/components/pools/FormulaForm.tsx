@@ -78,6 +78,7 @@ export default function FormulaForm({ companyId, settings, formula: f0 }: { comp
     setBusy(true);
     const { error } = await createClient().from("pool_formulas").delete().eq("id", f0.id);
     if (error) { setBusy(false); return setErr(tc("cantSave")); }
+    if (custom) await createClient().from("pool_products").delete().eq("company_id", companyId).eq("key", f0.id);
     router.push("/dashboard/jobs/pools/formulas"); router.refresh();
   }
   const text = (id: string, label: string, val: string, on: (q: string) => void, ph: string, max: number) => <div><label htmlFor={id} className={pLab}>{label}</label><input id={id} value={val} maxLength={max} placeholder={ph} autoComplete="off" onChange={(e) => on(e.target.value)} className={inputClass} /></div>;

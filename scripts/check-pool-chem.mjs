@@ -1,5 +1,5 @@
 // Comprueba src/lib/pool-chem.ts contra valores publicados. Correr: node --experimental-strip-types scripts/check-pool-chem.mjs
-import { acidOz, sodaAshOz, lsi, carbonateAlk, fcMinimum, poolDoses, PER_10K, ACID_PPM_PER_OZ, DOSE_KEYS, brightproFormula, formulaDose, formulaWarnings } from "../src/lib/pool-chem.ts";
+import { acidOz, sodaAshOz, lsi, carbonateAlk, fcMinimum, poolDoses, PER_10K, ACID_PPM_PER_OZ, DOSE_KEYS, brightproFormula, formulaDose, formulaWarnings, applyDoses, visitPlan, mergeFormulas } from "../src/lib/pool-chem.ts";
 let bad = 0;
 const near = (name, got, want, tol) => { const ok = Math.abs(got - want) <= tol; if (!ok) bad++; console.log(ok ? "ok " : "MAL", name, "→", +got.toFixed(2), "publicado", want); };
 const is = (name, ok) => { if (!ok) bad++; console.log(ok ? "ok " : "MAL", name); };
@@ -39,5 +39,15 @@ is("en rango no pide nada", formulaDose(mine, { ...base, ph: 7.5 }).amount === 0
 is("acido rebajado a la mitad: el doble", Math.abs(formulaDose({ ...brightproFormula("acid"), strength: 15.725 }, base).amount - 2 * formulaDose(brightproFormula("acid"), base).amount) <= 1);
 is("propia por visita: 3 oz en 10,000", formulaDose({ ...mine, key: "custom", data: { amount: 3, per: 10000 }, max_day: null }, { ...base, gal: 20000 }).amount === 6);
 is("avisa arriba de la etiqueta", formulaWarnings({ ...mine, max_day: 20 }).includes("over_label") && !formulaWarnings({ ...mine, max_day: 16 }).length);
+// La visita (Paso M.3b)
+let v1 = 0, v2 = 0, v3 = 0;
+for (let ph = 6.8; ph <= 8.6; ph += 0.1) for (const ta of [40, 60, 90, 140]) for (const cya of [10, 40, 80]) for (const fc of [0, 1, 3, 6]) {
+  const w = { ...base, ph, ta, cya, fc, ch: 150, kind: "salt", salt: 2500 }, ref = poolDoses(w), plan = visitPlan(w, { cya: true, ch: true, salt: true }, (await import("../src/lib/pool-chem.ts")).POOL_RANGES, mergeFormulas([], false));
+  for (const d of ref.doses) if (Math.abs((plan.find((x) => x.f.key === d.key)?.amount ?? 0) - d.amount) > (d.unit === "lb" ? 0.51 : 1.01)) v1++;
+  const a = applyDoses(w, plan.map((x) => ({ key: x.f.key, amount: x.amount, strength: x.f.strength })));
+  if (Math.abs(a.ph - ref.after.ph) > 0.12 || Math.abs(a.fc - ref.after.fc) > 0.15) v2++;
+  if (visitPlan(w, { cya: false, ch: false, salt: false }, (await import("../src/lib/pool-chem.ts")).POOL_RANGES, mergeFormulas([], false)).some((x) => ["cya", "calcium", "salt"].includes(x.f.key))) v3++;
+}
+is("visita: mismas dosis que la calculadora", v1 === 0); is("visita: el agua queda donde se espera", v2 === 0); is("visita: no repite CYA, calcio ni sal si no se midieron hoy", v3 === 0);
 console.log("carbonato 7.2->7.4:", sodaAshOz(7.2, 7.4, 90, 40).toFixed(1), "acido 7.8->7.6:", acidOz(7.8, 7.6, 90, 40).toFixed(1));
 process.exit(bad ? 1 : 0);
