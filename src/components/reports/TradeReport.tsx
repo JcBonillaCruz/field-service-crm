@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { useJobsTx } from "@/i18n/useJobsTx";
 import type { TradeReportData } from "@/lib/trade-report-server";
+import { intlTag } from "@/i18n/config";
 
 // =====================================================================
 // Paso M.1 · Reporte de trabajos (Plomería y oficios nuevos), arriba del Resumen de Reportes:
@@ -20,7 +21,7 @@ export default function TradeReport({ data }: { data: TradeReportData }) {
   const t = useTranslations("tradeReport");
   const { usd } = useJobsTx();
   const locale = t("locale");
-  const money0 = (v: number) => new Intl.NumberFormat(locale, { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(v || 0);
+  const money0 = (v: number) => new Intl.NumberFormat(intlTag(locale), { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(v || 0);
   const [openOpp, setOpenOpp] = useState<string | null>(null);
   const c = data.current;
   const change = data.previous && data.previous.revenue > 0 ? Math.round(((c.revenue - data.previous.revenue) / data.previous.revenue) * 100) : null;
