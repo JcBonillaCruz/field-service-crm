@@ -30,7 +30,7 @@ const csp = (frameAncestors) => [
   "object-src 'none'",
   "upgrade-insecure-requests",
 ].join("; ");
-const CSP_HEADER = "Content-Security-Policy-Report-Only";
+const CSP_HEADER = "Content-Security-Policy"; // para solo avisar sin bloquear: "Content-Security-Policy-Report-Only"
 
 const securityHeaders = [
   { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload" },
