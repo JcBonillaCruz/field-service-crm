@@ -10,7 +10,7 @@ export default async function Page({ params }: { params: { id: string } }) {
   const { supabase, current, ok, boss } = await poolSession();
   if (!ok) return <NoAccess />;
   if (!isUuid(params.id)) notFound();
-  const d = await loadPoolPage(supabase, current.id, params.id);
+  const d = await loadPoolPage(supabase, current.id, params.id, boss);
   if (!d.pool) notFound();
   return <PoolsWorkspace companyId={current.id} boss={boss} {...d} opened />;
 }

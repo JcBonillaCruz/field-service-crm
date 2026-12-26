@@ -21,8 +21,10 @@ export type Pool = {
 };
 export type FormulaMode = "mine" | "brightpro" | "none";
 export type PoolTask = { id: string; label: string | null; months: number }; // months 0 = cada visita
-export type PoolSettings = { chem_billing: Billing; ranges: Partial<PoolRanges>; old_years: number; old_alert: boolean; formula_mode: FormulaMode | null; tasks: PoolTask[] | null; photo_required: boolean };
-export const DEFAULT_POOL_SETTINGS: PoolSettings = { chem_billing: "included", ranges: {}, old_years: 10, old_alert: true, formula_mode: null, tasks: null, photo_required: true };
+export type PoolSettings = { chem_billing: Billing; ranges: Partial<PoolRanges>; old_years: number; old_alert: boolean; formula_mode: FormulaMode | null; tasks: PoolTask[] | null; photo_required: boolean; labor_cost: number | null };
+// Paso M.3d · Costo por alberca (dueño y gerente): químicos + tiempo contra lo que paga el cliente
+export type PoolCost = { since: string; visits: number; chem: number; minutes: number; labor: number | null; rate: number | null; cost: number; revenue: number | null; has_plan: boolean; per_visit: boolean };
+export const DEFAULT_POOL_SETTINGS: PoolSettings = { chem_billing: "included", ranges: {}, old_years: 10, old_alert: true, formula_mode: null, tasks: null, photo_required: true, labor_cost: null };
 export const poolSettings = (s: Partial<PoolSettings> | null | undefined): PoolSettings => ({ ...DEFAULT_POOL_SETTINGS, ...(s ?? {}) });
 
 export const RANGE_KEYS = ["ph", "ta", "cya", "ch", "salt"] as const;

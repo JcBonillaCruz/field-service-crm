@@ -66,6 +66,12 @@ export default function PoolSettingsBox({ companyId, settings, say }: { companyI
         {s.old_alert && <label className="mt-3 flex items-center gap-2 text-[14.5px] text-[#0b1f3a]">{t("atYears")}
           <input key={ver} inputMode="numeric" defaultValue={s.old_years} className={inp} onBlur={(e) => { const n = Math.round(numOf(e.target.value) ?? 0); if (n === s.old_years) return; if (n < 1 || n > 50) { setVer((x) => x + 1); return; } patch({ old_years: n }); }} />{t("years")}</label>}
       </section>
+      {/* Paso M.3d: costo de mano de obra por hora, para el costo por alberca (dueño y gerente) */}
+      <section className={card}>
+        <span className={pH2}>{t("setLabor")}</span><span className="mt-0.5 block text-[13px] text-slate-600">{t("setLaborText")}</span>
+        <label className="mt-3 flex items-center gap-2 text-[14.5px] text-[#0b1f3a]"><span className="text-slate-500">$</span>
+          <input key={ver} inputMode="decimal" defaultValue={s.labor_cost ?? ""} placeholder="0" aria-label={t("setLabor")} className={inp} onBlur={(e) => { const raw = e.target.value.trim(); const n = raw === "" ? null : numOf(raw); if ((n ?? null) === (s.labor_cost ?? null)) return; if (n !== null && (n < 0 || n > 100000)) { setVer((x) => x + 1); return; } patch({ labor_cost: n }); }} />{t("perHour")}</label>
+      </section>
     </>
   );
 }

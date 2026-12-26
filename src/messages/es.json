@@ -15734,7 +15734,24 @@
       "freeze": "Alerta de helada",
       "wind": "Viento fuerte",
       "winter": "Tormenta de invierno"
-    }
+    },
+    "costTitle": "Costo de esta alberca",
+    "costSub": "Últimos 3 meses · {n} visitas",
+    "costEmpty": "Sin visitas en los últimos 3 meses.",
+    "costChem": "Químicos",
+    "costTime": "Tiempo",
+    "costRevenue": "Te paga",
+    "costProfit": "Te deja",
+    "costLoss": "Pierdes",
+    "costPerVisit": "Por visita",
+    "costMonthly": "Al mes",
+    "costNoPlan": "Sin plan",
+    "costNoRate": "Pon el costo de mano de obra por hora en Configuración para ver el tiempo en dinero.",
+    "mins": "{m} min",
+    "hrs": "{h} h",
+    "setLabor": "Costo de mano de obra por hora",
+    "setLaborText": "Para el costo por alberca: cuánto te cuesta una hora de trabajo. Déjalo vacío para no contar el tiempo.",
+    "perHour": "por hora"
   },
   "formWin": {
     "planCreated": "Plan creado.",

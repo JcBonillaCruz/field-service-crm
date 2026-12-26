@@ -15546,7 +15546,24 @@
       "freeze": "Freeze alert",
       "wind": "Strong wind",
       "winter": "Winter storm"
-    }
+    },
+    "costTitle": "This pool's cost",
+    "costSub": "Last 3 months · {n} visits",
+    "costEmpty": "No visits in the last 3 months.",
+    "costChem": "Chemicals",
+    "costTime": "Time",
+    "costRevenue": "They pay",
+    "costProfit": "You keep",
+    "costLoss": "You lose",
+    "costPerVisit": "Per visit",
+    "costMonthly": "Monthly",
+    "costNoPlan": "No plan",
+    "costNoRate": "Set the labor cost per hour in Settings to see time as money.",
+    "mins": "{m} min",
+    "hrs": "{h} h",
+    "setLabor": "Labor cost per hour",
+    "setLaborText": "For the per-pool cost: what one hour of work costs you. Leave empty to skip time.",
+    "perHour": "per hour"
   },
   "formWin": {
     "planCreated": "Plan created.",

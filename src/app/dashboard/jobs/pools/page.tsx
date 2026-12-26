@@ -8,6 +8,6 @@ export const dynamic = "force-dynamic";
 export default async function Page() {
   const { supabase, current, ok, boss } = await poolSession();
   if (!ok) return <NoAccess />;
-  const d = await loadPoolPage(supabase, current.id);
+  const d = await loadPoolPage(supabase, current.id, undefined, boss);
   return <PoolsWorkspace companyId={current.id} boss={boss} {...d} opened={false} />;
 }

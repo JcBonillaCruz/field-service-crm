@@ -11,7 +11,7 @@ import { createClient } from "@/lib/supabase/client";
 import { confirmDelete } from "@/lib/confirm";
 import { useLive } from "@/lib/live";
 import { WARRANTY_META, warrantyOf } from "@/lib/job-forms";
-import { PHOTO_SLOTS, Pool, PoolRow, PoolSettings, equipAge, equipYear, siteLine } from "@/lib/pools";
+import { PHOTO_SLOTS, Pool, PoolCost, PoolRow, PoolSettings, equipAge, equipYear, siteLine } from "@/lib/pools";
 import { Draft, EquipmentEditor, blankEquip, toDraft } from "@/components/jobs/forms/SiteEquipment";
 import { Toast } from "@/components/sales/SalesBits";
 import { PoolArt, PoolTabs, pBtn, pCard, pH2, pPri } from "@/components/pools/PoolBits";
@@ -22,10 +22,10 @@ import FormulaChoice from "@/components/pools/FormulaChoice";
 // Paso M.3a · Lista de albercas + ficha. En la computadora se ven juntas; en el celular primero la lista y luego la ficha.
 // Todo llega con la página (pool_page); aquí no se vuelve a pedir nada.
 // =====================================================================
-type Props = { companyId: string; boss: boolean; list: PoolRow[]; pool: Pool | null; settings: PoolSettings; urls: Record<string, string>; opened: boolean };
+type Props = { companyId: string; boss: boolean; list: PoolRow[]; pool: Pool | null; settings: PoolSettings; urls: Record<string, string>; opened: boolean; cost?: PoolCost | null };
 const fold = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
-export default function PoolsWorkspace({ companyId, boss, list, pool, settings, urls, opened }: Props) {
+export default function PoolsWorkspace({ companyId, boss, list, pool, settings, urls, opened, cost = null }: Props) {
   const t = useTranslations("pools");
   const router = useRouter();
   const tag = intlTag(useLocale());
@@ -70,14 +70,14 @@ export default function PoolsWorkspace({ companyId, boss, list, pool, settings, 
             {!shown.length && <li className="px-4 py-6 text-center text-[14px] text-slate-600">{t("noMatch")}</li>}
           </ul>
         </aside>
-        {pool && <div className={`min-w-0 ${opened ? "" : "hidden lg:block"}`}><PoolSheet key={pool.id} companyId={companyId} boss={boss} pool={pool} settings={settings} urls={urls} /></div>}
+        {pool && <div className={`min-w-0 ${opened ? "" : "hidden lg:block"}`}><PoolSheet key={pool.id} companyId={companyId} boss={boss} pool={pool} settings={settings} urls={urls} cost={cost} /></div>}
       </div>
       {boss && settings.formula_mode === null && <FormulaChoice companyId={companyId} />}
     </>
   );
 }
 
-function PoolSheet({ companyId, boss, pool: p, settings, urls }: Pick<Props, "companyId" | "boss" | "settings" | "urls"> & { pool: Pool }) {
+function PoolSheet({ companyId, boss, pool: p, settings, urls, cost }: Pick<Props, "companyId" | "boss" | "settings" | "urls" | "cost"> & { pool: Pool }) {
   const t = useTranslations("pools");
   const te = useTranslations("equipment");
   const tc = useTranslations("common");
@@ -125,6 +125,7 @@ function PoolSheet({ companyId, boss, pool: p, settings, urls }: Pick<Props, "co
       </dl>
       <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
         <div className="grid min-w-0 gap-4">
+          {boss && cost && <PoolCostCard c={cost} tag={tag} />}
           <LastReading pool={p} settings={settings} />
           <section className={pCard}>
             <div className="mb-2 flex items-center justify-between gap-3"><h2 className={pH2}>{t("equipment")}</h2>
@@ -180,5 +181,52 @@ function PoolSheet({ companyId, boss, pool: p, settings, urls }: Pick<Props, "co
         <img src={zoom} alt="" className="max-h-full max-w-full rounded-xl object-contain" /></button>}
       <Toast text={toast} />
     </div>
+  );
+}
+
+// Paso M.3d · Costo por alberca (dueño y gerente): químicos + tiempo contra lo que paga el cliente, últimos 3 meses.
+function PoolCostCard({ c, tag }: { c: PoolCost; tag: string }) {
+  const t = useTranslations("pools");
+  const usd = (v: number) => new Intl.NumberFormat(tag, { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(Math.round(v));
+  const usd2 = (v: number) => new Intl.NumberFormat(tag, { style: "currency", currency: "USD" }).format(v);
+  const hrs = c.minutes >= 60 ? t("hrs", { h: (c.minutes / 60).toFixed(1) }) : t("mins", { m: c.minutes });
+  const profit = c.revenue != null ? Math.round((c.revenue - c.cost) * 100) / 100 : null;
+  const loss = profit != null && profit < 0;
+  return (
+    <section className={pCard}>
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <h2 className={pH2}>{t("costTitle")}</h2>
+        <span className="text-[12.5px] text-slate-500">{t("costSub", { n: c.visits })}</span>
+      </div>
+      {c.visits === 0 ? (
+        <p className="text-[14px] text-slate-600">{t("costEmpty")}</p>
+      ) : (
+        <>
+          <div className="grid grid-cols-3 gap-2">
+            <div className="rounded-xl bg-slate-50 px-3 py-2.5">
+              <span className="block text-[12px] font-medium text-slate-500">{t("costChem")}</span>
+              <span className="block text-[17px] font-bold tabular-nums text-[#0b1f3a]">{usd2(c.chem)}</span>
+            </div>
+            <div className="rounded-xl bg-slate-50 px-3 py-2.5">
+              <span className="block text-[12px] font-medium text-slate-500">{t("costTime")}</span>
+              <span className="block text-[17px] font-bold tabular-nums text-[#0b1f3a]">{c.labor != null ? usd2(c.labor) : hrs}</span>
+              {c.labor != null && <span className="block text-[11px] text-slate-400">{hrs}</span>}
+            </div>
+            <div className="rounded-xl bg-slate-50 px-3 py-2.5">
+              <span className="block text-[12px] font-medium text-slate-500">{t("costRevenue")}</span>
+              <span className="block text-[17px] font-bold tabular-nums text-[#0b1f3a]">{c.revenue != null ? usd(c.revenue) : "—"}</span>
+              <span className="block text-[11px] text-slate-400">{c.has_plan ? t(c.per_visit ? "costPerVisit" : "costMonthly") : t("costNoPlan")}</span>
+            </div>
+          </div>
+          {profit != null && (
+            <div className={`mt-3 flex items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 ${loss ? "bg-[#fff1f2]" : "bg-[#eafaf1]"}`}>
+              <span className={`text-[14px] font-semibold ${loss ? "text-[#be123c]" : "text-[#15803d]"}`}>{t(loss ? "costLoss" : "costProfit")}</span>
+              <span className={`text-[20px] font-bold tabular-nums ${loss ? "text-[#be123c]" : "text-[#15803d]"}`}>{usd2(Math.abs(profit))}</span>
+            </div>
+          )}
+          {c.labor == null && <p className="mt-2 text-[12px] text-slate-500">{t("costNoRate")}</p>}
+        </>
+      )}
+    </section>
   );
 }
