@@ -49,7 +49,7 @@ export function ThemeSwitch({ big = false, card = false, className = "" }: { big
 export function ThemeRow({ className = "", card = false }: { className?: string; card?: boolean }) {
   const t = useTranslations("theme");
   return (
-    <div className={`flex items-center gap-3 text-[15px] ${card ? "rounded-2xl border border-slate-200 bg-white py-2 pl-4 pr-2 text-[#0b1f3a]" : "px-2.5 py-2 text-[var(--nav-on)]"} ${className}`}>
+    <div className={`flex items-center gap-3 text-[15px] ${card ? "rounded-2xl border border-slate-200 bg-white py-2 pl-4 pr-2 text-[#0b1f3a]" : "px-2.5 py-2 text-[var(--nav-name)]"} ${className}`}>
       <span className="min-w-0 flex-1 font-semibold">{t("title")}</span>
       <ThemeSwitch big card={card} />
     </div>

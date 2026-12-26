@@ -119,19 +119,19 @@ html, body { overflow-x: clip; } /* clip (no hidden): no rompe los encabezados p
 
 /* Paso M.1b · TEMAS: cambian la barra de arriba, el menú y el fondo. Las tarjetas se quedan blancas en todos.
    Los valores de cada tema están aquí; el selector vive en components/theme.tsx */
-[data-theme="claro"] { --page: #eaeef2; --top: #eff4f8; --top-line: #cfdbe5;
-  --side: #eff4f8; --side-top: #eff4f8; --side-line: #cfdbe5; --nav-item: #33435a; --nav-muted: #5b6b80; --nav-on: #0b1f3a; --nav-on-bg: #d6e2ec; --nav-app: #e3ebf2; --nav-hover: #e3ebf2; }
+[data-theme="claro"] { --page: #edf0f4; --top: #f4f7fa; --top-line: #dfe7ee;
+  --side: #f4f7fa; --side-top: #f4f7fa; --side-line: #dfe7ee; --nav-item: #334155; --nav-muted: #64748b; --nav-name: #0b1f3a; --nav-on: #0f5f58; --nav-on-bg: #d3eee6; --nav-app: #e6f5f0; --nav-hover: #e6f5f0;
+  --nav-art: transparent; --nav-art-on: transparent; }
 [data-theme="marino"] { --page: #e9ecf0; --top: #1b2330; --top-line: #333e4e;
-  --side: #1b2330; --side-top: #1b2330; --side-line: #333e4e; --nav-item: #c5ccd6; --nav-muted: #98a3b3; --nav-on: #ffffff; --nav-on-bg: #2b3545; --nav-app: #252e3d; --nav-hover: #252e3d; }
+  --side: #1b2330; --side-top: #1b2330; --side-line: #333e4e; --nav-item: #c5ccd6; --nav-muted: #98a3b3; --nav-name: #ffffff; --nav-on: #ffffff; --nav-on-bg: #2b3545; --nav-app: #252e3d; --nav-hover: #252e3d;
+  --nav-art: #5b6779; --nav-art-on: #ffffff; }
 .bp-root { background: var(--page); }
 /* Unión de la barra y el menú: esquina redonda como la de las tarjetas (tapa el cruce de las dos líneas) */
 .bp-corner { position: absolute; left: -1px; top: 63px; width: 18px; height: 18px; pointer-events: none;
   background: radial-gradient(circle at 100% 100%, transparent 16.5px, var(--top-line) 17px, var(--top-line) 17.7px, var(--top) 18.2px); }
-/* Íconos del menú: sin círculo; solo el menú donde estás lleva uno blanco, más grande que el dibujo.
-   En el tema oscuro, los que no tienen círculo llevan un borde claro fino para que no se pierdan. */
-.bp-nav-art { display: flex; flex-shrink: 0; align-items: center; justify-content: center; margin: -4px 0 -4px -5px; border-radius: 9999px; }
-.bp-nav-art-on { background: #fff; }
-[data-theme="marino"] .bp-nav-art:not(.bp-nav-art-on) svg { filter: drop-shadow(0 0 .5px #fff) drop-shadow(0 0 .5px #fff) drop-shadow(0 0 .4px #fff); }
+/* Íconos del menú. Claro: sin círculo. Oscuro: círculo gris cercano al fondo y más grande que el dibujo; blanco al pasar el mouse o en el menú donde estás. */
+.bp-nav-art { display: flex; flex-shrink: 0; align-items: center; justify-content: center; margin: -4px 0 -4px -5px; border-radius: 9999px; background: var(--nav-art); transition: background-color .15s; }
+.bp-nav-art-on, a:hover > .bp-nav-art { background: var(--nav-art-on); }
 .bp-nav-art svg > circle:first-child { display: none; }
 /* El fondo gris de las pantallas deja ver el del tema (dentro de una tarjeta o ventana se queda igual) */
 [data-theme] main :is(.bg-\[\#f4f6f8\], .bg-\[\#f6f8f9\]):not(main :is([class^="bg-"], [class*=" bg-"]):not(.bg-transparent, .bg-\[\#f4f6f8\], .bg-\[\#f6f8f9\]) *) { background-color: transparent; }

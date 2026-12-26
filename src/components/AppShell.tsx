@@ -627,7 +627,7 @@ export default function AppShell({
               className="flex w-full items-center gap-3 border-b border-[var(--side-line)] px-5 py-4 text-left hover:bg-[var(--nav-hover)]">
               <Avatar name={user.fullName || user.email} url={user.avatarUrl} seed={user.id} size={44} />
               <div className="min-w-0 flex-1">
-                <p className="truncate font-semibold text-[var(--nav-on)]">{user.fullName || t("yourName")}</p>
+                <p className="truncate font-semibold text-[var(--nav-name)]">{user.fullName || t("yourName")}</p>
                 <p className="truncate text-sm text-[var(--nav-muted)]">{user.email}</p>
               </div>
               <svg viewBox="0 0 20 20" className="h-5 w-5 shrink-0 text-slate-300" fill="currentColor"><path d="M7.5 5 12.5 10l-5 5" /></svg>
