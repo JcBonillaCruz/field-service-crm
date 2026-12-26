@@ -15432,9 +15432,8 @@
       "refused": "They didn't let me in",
       "other": "Other"
     },
-    "wxSource": "National Weather Service forecast ({time}). It only counts your working hours.",
-    "wxPlace": "To see the rain, add your shop address in Optimize routes → Start points.",
-    "wxDown": "The rain forecast isn't available right now. Everything else works the same.",
+    "wxPlace": "Add your shop address to see the weather in your area.",
+    "wxDown": "The weather isn't available right now. It will try again by itself.",
     "mapMissing": "{n, plural, one {# stop isn't on the map because its address wasn't found.} other {# stops aren't on the map because their address wasn't found.}}",
     "mapStart": "Start",
     "mapEnd": "Return",
@@ -15498,6 +15497,55 @@
     "lastBad": "Last time: {what}",
     "couldnt": "Couldn't do it",
     "arrived": "I'm here",
-    "keepGoing": "Continue"
+    "keepGoing": "Continue",
+    "planSaved": "Plan created. The visits are already on your routes.",
+    "newStop": "New stop",
+    "addWeekly": "Every week",
+    "addWeeklySub": "Regular service: visits are created for you",
+    "addOnce": "Just once",
+    "addOnceSub": "A repair or a single visit",
+    "sky": {
+      "clear": "Clear",
+      "partly": "Partly cloudy",
+      "cloudy": "Cloudy",
+      "fog": "Fog",
+      "rain": "Rain",
+      "storm": "Storm",
+      "snow": "Snow"
+    },
+    "wxNow": "Now in {city}",
+    "wxHere": "your area",
+    "wxMeasured": "Measured at {time} by the nearest station",
+    "wxGuess": "Forecast for this hour",
+    "wxToday": "Today: high {hi}°, low {lo}°",
+    "wxRainToday": "Rain today {pct}%",
+    "wxDry": "No rain in the next {n} hours",
+    "wxRainNext": "Rain likely at {h}",
+    "wxRaining": "It's raining",
+    "wxUntil": "{what} until {time}",
+    "wxFrom": {
+      "shop": "Based on your shop address",
+      "company": "Based on your company address",
+      "customer": "Based on a customer's address",
+      "connection": "Based on your internet connection"
+    },
+    "wxChange": "Change place",
+    "wxAddr": "Your shop or office address",
+    "wxAddrSub": "It is also where your routes start.",
+    "wxAddrPh": "Street, city, state and zip",
+    "wxNotFound": "That address wasn't found. Write the full address.",
+    "wxLoading": "Getting the weather…",
+    "alert": {
+      "tstormWarn": "Severe thunderstorm",
+      "tstormWatch": "Possible severe thunderstorm",
+      "tornadoWarn": "Tornado warning",
+      "tornadoWatch": "Possible tornado",
+      "flashWarn": "Flash flood",
+      "flood": "Flood alert",
+      "heat": "Extreme heat",
+      "freeze": "Freeze alert",
+      "wind": "Strong wind",
+      "winter": "Winter storm"
+    }
   }
 }

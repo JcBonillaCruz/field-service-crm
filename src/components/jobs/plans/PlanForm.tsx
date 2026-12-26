@@ -32,8 +32,9 @@ const DURATIONS = [30, 45, 60, 90, 120, 150, 180, 240, 300, 360, 480];
 const seg = (on: boolean) => `rounded-lg border px-3 py-1.5 text-[13.5px] font-medium transition-all ${on ? "border-[#0f766e] bg-[#f3fbf8] text-[#0b1f3a]" : "border-slate-200 text-slate-600 hover:border-slate-300"}`;
 
 // Jobs → Maintenance plans → New / Edit (Paso 5.11). Pantalla completa: solo el menú y el formulario.
-export default function PlanForm({ companyId, actor, settings, types, team, customers: initialCustomers, initial, defaults }: {
-  companyId: string; actor: string; settings: JobSettings; types: JobType[]; team: TeamMember[]; customers: PayerOption[]; initial?: Plan; defaults?: { customer?: string };
+export default function PlanForm({ companyId, actor, settings, types, team, customers: initialCustomers, initial, defaults, modal }: {
+  companyId: string; actor: string; settings: JobSettings; types: JobType[]; team: TeamMember[]; customers: PayerOption[]; initial?: Plan; defaults?: { customer?: string; start?: string; weekly?: boolean; duration?: number; tech?: string };
+  modal?: { onClose: () => void; onSaved: (planId: string) => void }; // en ventana flotante: al guardar avisa y no cambia de página
 }) {
   const t = useTranslations("planForm");
   const jt = useJobsTx();
@@ -60,15 +61,15 @@ export default function PlanForm({ companyId, actor, settings, types, team, cust
   const [description, setDescription] = useState(initial?.description ?? "");
   const [techNotes, setTechNotes] = useState(initial?.tech_notes ?? "");
 
-  const [preset, setPreset] = useState<FreqPreset>(initial ? presetOf(initial) : cleaning ? "biweekly" : "n_months");
+  const [preset, setPreset] = useState<FreqPreset>(initial ? presetOf(initial) : defaults?.weekly ? "weekly" : cleaning ? "biweekly" : "n_months");
   const [everyN, setEveryN] = useState(String(initial ? initial.every_n : 6));
   const [months, setMonths] = useState<number[]>(initial?.season_months?.length ? initial.season_months : [4, 10]);
-  const [startDate, setStartDate] = useState(initial?.start_date ?? isoDay(new Date()));
+  const [startDate, setStartDate] = useState(initial?.start_date ?? defaults?.start ?? isoDay(new Date()));
   const [startMin, setStartMin] = useState(initial?.start_min ?? Math.max(timeToMin(settings.day_start), 9 * 60));
-  const [duration, setDuration] = useState(initial?.duration_min ?? settings.default_duration_min);
+  const [duration, setDuration] = useState(initial?.duration_min ?? defaults?.duration ?? settings.default_duration_min);
   const [arrival, setArrival] = useState(initial?.arrival_window_min ?? settings.default_arrival_window_min);
   const [skipClosed, setSkipClosed] = useState(initial?.skip_closed_days ?? true);
-  const [techIds, setTechIds] = useState<string[]>(initial?.tech_ids ?? []);
+  const [techIds, setTechIds] = useState<string[]>(initial?.tech_ids ?? (defaults?.tech ? [defaults.tech] : []));
   // Paso 7.4: la misma cuadrilla en cada visita (solo Limpieza). Sus miembros con app quedan como colaboradores.
   const crews = useCrews(companyId);
   const [crewId, setCrewId] = useState(initial?.crew_id ?? "");
@@ -242,6 +243,7 @@ export default function PlanForm({ companyId, actor, settings, types, team, cust
       if (code && calcRes) await sb.rpc("coupon_apply", { p_company: companyId, p_code: code, p_kind: "plan", p_ref: data, p_amount: calcRes.coupon?.off ?? 0 }).then(() => null, () => null);
       else await sb.rpc("coupon_release", { p_company: companyId, p_kind: "plan", p_ref: data }).then(() => null, () => null);
     }
+    if (modal) return modal.onSaved(String(data));
     router.push(`/dashboard/jobs/plans/${data}?saved=1`);
     router.refresh();
   }
@@ -353,8 +355,8 @@ export default function PlanForm({ companyId, actor, settings, types, team, cust
   </>);
 
   return (
-    <form onSubmit={submit} noValidate autoComplete="off" className="flex min-h-[calc(100vh-4rem)] min-w-0 flex-col overflow-x-hidden bg-white">
-      <FormHeader title={cleaning ? (editing ? t("editTitleC") : t("newTitleC")) : editing ? t("editTitle") : t("newTitle")} closeHref={closeHref} />
+    <form onSubmit={submit} noValidate autoComplete="off" className={`flex min-w-0 flex-col overflow-x-hidden bg-white ${modal ? "h-full overflow-y-auto overscroll-contain" : "min-h-[calc(100vh-4rem)]"}`}>
+      <FormHeader title={cleaning ? (editing ? t("editTitleC") : t("newTitleC")) : editing ? t("editTitle") : t("newTitle")} closeHref={closeHref} onClose={modal?.onClose} />
 
       <div className="space-y-6 border-b border-slate-200 px-5 py-7 sm:px-8">
         <div className="grid max-w-[1000px] grid-cols-[minmax(0,1fr)] gap-6">
@@ -517,7 +519,7 @@ export default function PlanForm({ companyId, actor, settings, types, team, cust
           </p>
         </div>
       </div>
-      <SaveBar saving={saving} cancelHref={closeHref} error={error} saveLabel={editing ? t("savePlan") : t("createPlan")} />
+      <SaveBar saving={saving} cancelHref={closeHref} onCancel={modal?.onClose} error={error} saveLabel={editing ? t("savePlan") : t("createPlan")} />
     </form>
   );
 }

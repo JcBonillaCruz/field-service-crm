@@ -14,7 +14,15 @@ export async function loadJobBasics(supabase: SupabaseClient, companyId: string,
     supabase.rpc("job_team", { p_company: companyId }),
     supabase.from("job_checklist_templates").select("id, name, job_type_id, items").eq("company_id", companyId).order("name"),
   ]);
-  let [settings, types, tags, team, templates] = await all(settingsQ);
+  // V.8 (26 dic): las cinco cosas en UNA llamada. Abrir muchas consultas juntas tras un rato sin uso trababa la base.
+  const one = async () => {
+    const { data, error } = await supabase.rpc("job_basics_page", { p_company: companyId });
+    if (error || !data) return null;
+    const d = data as Record<"types" | "tags" | "team" | "templates", unknown[]> & { settings: unknown };
+    const ok = <T,>(data: T) => ({ data, error: null });
+    return [ok(d.settings), ok(d.types), ok(d.tags), ok(d.team), ok(d.templates)] as unknown as Awaited<ReturnType<typeof all>>;
+  };
+  let [settings, types, tags, team, templates] = (await one()) ?? await all(settingsQ);
   // Compañía nueva: crea ajustes, tipos y etiquetas la primera vez (y vuelve a leer)
   if (!settings.error && !settings.data) {
     await supabase.rpc("job_ensure_setup", { p_company: companyId });

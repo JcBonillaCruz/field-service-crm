@@ -15,5 +15,5 @@ export default async function Page({ searchParams }: { searchParams: { day?: str
   const tz = safeTz(s.timezone), today = dayKeyIn(tz)(new Date()), day = isIsoDay(searchParams.day) ? searchParams.day : today, from = weekStartIso(day, s.week_starts_on);
   const { data, error } = await supabase.rpc("pool_routes_page", { p_company: current.id, p_day: day, p_from: from, p_to: addDaysIso(day, 16) });
   if (error) throw new Error(error.message);
-  return <PoolRoutes key={day} companyId={current.id} company={current.name} day={day} today={today} weekFrom={from} tz={tz} job={s} team={team} data={data as RoutesData} openMove={searchParams.move === "1"} />;
+  return <PoolRoutes companyId={current.id} company={current.name} day={day} today={today} weekFrom={from} tz={tz} job={s} team={team} data={data as RoutesData} openMove={searchParams.move === "1"} />;
 }

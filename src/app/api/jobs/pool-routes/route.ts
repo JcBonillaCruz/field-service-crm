@@ -1,10 +1,13 @@
+import { unstable_cache } from "next/cache";
 import { NextResponse, type NextRequest } from "next/server";
 import { getJobSettings, getSession } from "@/lib/session";
 import { canManageJobs } from "@/lib/jobs";
 import { JobInfo, VisitInfo, admin, brandOf, pushToUsers } from "@/lib/jobs-notify";
 import { sendCustomerNotice } from "@/lib/customer-notices";
 import { dayKeyIn, isIsoDay, safeTz } from "@/lib/finance-period";
-import { rainFor } from "@/lib/weather-server";
+import { geocodeLine } from "@/lib/geocode-server";
+import type { WxPlace } from "@/lib/weather";
+import { weatherFor } from "@/lib/weather-server";
 import type { Moved } from "@/lib/pool-routes";
 import { appOrigin } from "@/lib/team";
 
@@ -14,7 +17,7 @@ export const maxDuration = 60;
 
 // =====================================================================
 // Paso M.3c · Rutas de albercas
-//  GET                        → lluvia por día (pronóstico oficial), aparte para que la pantalla nunca lo espere
+//  GET                        → el tiempo ahora, alertas y lluvia por día, aparte para que la pantalla nunca lo espere
 //  POST { action: "move" }    → mueve las paradas (todas o ninguna) y avisa a los técnicos y, si se pide, a los clientes
 //  POST { action: "missed" }  → aviso de "No se pudo hacer" al cliente y a la oficina (una sola vez por visita)
 // =====================================================================
@@ -23,20 +26,29 @@ const ids = (x: unknown, max: number) => (Array.isArray(x) ? x : []).filter((v):
 const JOB = "id, company_id, number, title, customer_id, customer_name, customer_phone, site_address";
 const VIS = "id, visit_no, starts_at, ends_at, arrival_window_min, job_id";
 
-export async function GET() {
+const addressPoint = unstable_cache(async (line: string) => { const h = await geocodeLine(line); if (h === "fail") throw new Error("geo"); return h; }, ["pool-wx-place"], { revalidate: 604800 });
+
+export async function GET(request: NextRequest) {
   const { supabase, current } = await getSession();
   if (!current || !canManageJobs(current.role)) return NextResponse.json({ error: "Not allowed" }, { status: 403 });
   const { data } = await getJobSettings(current.id);
   const s = data as { route_shop_lat: number | null; route_shop_lng: number | null; day_start: string | null; day_end: string | null } | null;
-  let lat = s?.route_shop_lat ?? null, lng = s?.route_shop_lng ?? null;
-  // Sin la dirección del taller: la de cualquier cliente sirve (el pronóstico es por zona)
-  if (lat == null || lng == null) {
-    const { data: a } = await supabase.from("customer_addresses").select("lat, lng").eq("company_id", current.id).not("lat", "is", null).limit(1).maybeSingle();
-    lat = (a?.lat as number | null) ?? null; lng = (a?.lng as number | null) ?? null;
+  // ¿De dónde? El taller; si no hay, la dirección de la compañía, la de un cliente o, al final, la ciudad de la conexión. Así siempre sale algo.
+  let at: { lat: number; lng: number; src: WxPlace } | null = s?.route_shop_lat != null && s.route_shop_lng != null ? { lat: Number(s.route_shop_lat), lng: Number(s.route_shop_lng), src: "shop" } : null;
+  if (!at) {
+    const [{ data: c }, { data: a }] = await Promise.all([supabase.from("companies").select("address").eq("id", current.id).maybeSingle(),
+      supabase.from("customer_addresses").select("lat, lng").eq("company_id", current.id).not("lat", "is", null).limit(1).maybeSingle()]);
+    const h = c?.address ? await addressPoint(String(c.address)).catch(() => null) : null;
+    if (h) at = { ...h, src: "company" };
+    else if (a?.lat != null && a.lng != null) at = { lat: Number(a.lat), lng: Number(a.lng), src: "customer" };
+    else {
+      const lat = Number(request.headers.get("x-vercel-ip-latitude") || NaN), lng = Number(request.headers.get("x-vercel-ip-longitude") || NaN);
+      if (Number.isFinite(lat) && Number.isFinite(lng)) at = { lat, lng, src: "connection" };
+    }
   }
-  if (lat == null || lng == null) return NextResponse.json({ weather: null, why: "place" });
-  const weather = await rainFor(Number(lat), Number(lng), Number(String(s?.day_start ?? "07").slice(0, 2)), Number(String(s?.day_end ?? "19").slice(0, 2)));
-  return NextResponse.json({ weather, why: weather ? null : "down" });
+  if (!at) return NextResponse.json({ weather: null, why: "place" });
+  const w = await weatherFor(at.lat, at.lng, Number(String(s?.day_start ?? "07").slice(0, 2)), Number(String(s?.day_end ?? "19").slice(0, 2)));
+  return NextResponse.json({ weather: w ? { ...w, src: at.src } : null, why: w ? null : "down" });
 }
 
 export async function POST(request: NextRequest) {

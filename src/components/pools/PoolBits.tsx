@@ -39,13 +39,6 @@ export function RouteArt({ size = 26 }: { size?: number }) {
     </svg>
   );
 }
-export function RainArt({ size = 30, label }: { size?: number; label?: string }) {
-  return (
-    <svg viewBox="0 0 32 32" width={size} height={size} className="shrink-0" {...(label ? { role: "img", "aria-label": label } : { "aria-hidden": true })}>
-      <path d="M9 20a6 6 0 0 1 .8-11.9A8 8 0 0 1 25 10.5 5 5 0 0 1 24.5 20z" fill="#9fb3c8" /><path d="M11 23.5l-1.5 4M17 23.5l-1.5 4M23 23.5l-1.5 4" stroke="#2f7fd6" strokeWidth="2.2" strokeLinecap="round" />
-    </svg>
-  );
-}
 export function PoolTabs({ active }: { active: "routes" | "pools" | "readings" | "formulas" }) {
   const t = useTranslations("pools");
   return <SectionTabs aria={t("aria")} active={active} tabs={[

@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { intlTag } from "@/i18n/config";
@@ -12,10 +12,12 @@ import { useLive } from "@/lib/live";
 import { isBaseTask, poolSettings } from "@/lib/pools";
 import { RoutesData, Stop, badReading, dueTasks, leadOf, stopAddress, stopState } from "@/lib/pool-routes";
 import { Plan, fmtDrive, fmtMiles } from "@/lib/routes";
-import type { DayRain } from "@/lib/weather-server";
+import { RAIN_PCT as RAIN, type Wx } from "@/lib/weather";
+import WeatherBar, { SkyArt, useWeather } from "@/components/pools/WeatherBar";
 import MoveRoute from "@/components/pools/MoveRoute";
+import FloatModal, { FloatClose } from "@/components/ui/FloatModal";
 import PopLayer from "@/components/jobs/forms/PopLayer";
-import { PoolTabs, RainArt, RouteArt, pBtn, pCard, pPri } from "@/components/pools/PoolBits";
+import { PoolTabs, RouteArt, pBtn, pCard, pPri } from "@/components/pools/PoolBits";
 
 const RouteOptimizer = dynamic(() => import("@/components/jobs/routes/RouteOptimizer"), { ssr: false });
 const RouteMap = dynamic(() => import("@/components/jobs/routes/RouteMap"), { ssr: false });
@@ -24,8 +26,7 @@ const RouteMap = dynamic(() => import("@/components/jobs/routes/RouteMap"), { ss
 // Paso M.3c · Rutas del día: una tarjeta por técnico con sus paradas en orden. La lluvia llega después (la pantalla no la espera).
 // Mover una ruta: MoveRoute. Ordenar por cercanía: el mismo "Optimizar rutas" del calendario (Paso 11.3).
 // =====================================================================
-export type Weather = { at: string; days: Record<string, DayRain> } | null;
-const RAIN = 50;
+export type Weather = Wx | null;
 
 export default function PoolRoutes({ companyId, company, day, today, weekFrom, tz, job, team, data: d, openMove }: {
   companyId: string; company: string; day: string; today: string; weekFrom: string; tz: string; job: JobSettings; team: TeamMember[]; data: RoutesData; openMove: boolean;
@@ -35,25 +36,23 @@ export default function PoolRoutes({ companyId, company, day, today, weekFrom, t
   const router = useRouter();
   const [busy, start] = useTransition();
   const [want, setWant] = useState(day);
-  const [weather, setWeather] = useState<Weather>(null);
-  const [noWx, setNoWx] = useState<string | null>(null);
+  useEffect(() => setWant(day), [day]);
+  const wx = useWeather(companyId), weather = wx.weather;
   const [move, setMove] = useState(false);
-  useEffect(() => { if (openMove) setMove(true); }, [openMove]); // la ventana solo existe en el navegador
+  useEffect(() => { if (openMove) setMove(true); }, [openMove, day]); // la ventana solo existe en el navegador
+  const [add, setAdd] = useState(false);
   const [opt, setOpt] = useState(false);
   const [map, setMap] = useState<string | null>(null);
   const [toast, setToast] = useState("");
   const [shut, setShut] = useState<Record<string, boolean>>({});
   const st = useMemo(() => poolSettings(d.settings), [d.settings]);
   useLive(["job_visits", "job_visit_techs", "pool_visits", "jobs"], () => router.refresh());
-  // El pronóstico cambia durante el día: se vuelve a pedir cada hora y al regresar a la pantalla
+  // Lo que se crea en la ventana flotante aparece aquí mismo: si quedó en otro día, se brinca a ese día
+  const jump = useRef<(d: string) => void>(() => undefined);
   useEffect(() => {
-    let off = false, last = 0;
-    const get = () => { if (document.visibilityState !== "visible" || Date.now() - last < 30 * 60000) return; last = Date.now();
-      fetch("/api/jobs/pool-routes").then((r) => r.json()).then((r: { weather: Weather; why: string | null }) => { if (!off) { setWeather(r.weather); setNoWx(r.why ?? null); } }).catch(() => { if (!off) setNoWx("down"); }); };
-    get();
-    const iv = setInterval(get, 60 * 60000);
-    document.addEventListener("visibilitychange", get);
-    return () => { off = true; clearInterval(iv); document.removeEventListener("visibilitychange", get); };
+    const on = (e: Event) => { const x = (e as CustomEvent<{ date?: string }>).detail?.date; if (x) jump.current(x); };
+    window.addEventListener("bp:job-created", on);
+    return () => window.removeEventListener("bp:job-created", on);
   }, []);
 
   const noon = (x: string) => new Date(`${x}T12:00:00Z`);
@@ -62,6 +61,8 @@ export default function PoolRoutes({ companyId, company, day, today, weekFrom, t
   const hour = (h: number) => new Date(Date.UTC(2026, 0, 1, h % 24)).toLocaleTimeString(tag, { timeZone: "UTC", hour: "numeric" });
   const week = Array.from({ length: 7 }, (_, i) => addDaysIso(weekFrom, i)).filter((x) => job.business_days.includes(noon(x).getUTCDay()) || d.days[x]?.n || x === day);
   const go = (x: string, mv = false) => { setWant(x); start(() => router.push(`/dashboard/jobs/pools/routes?day=${x}${mv ? "&move=1" : ""}`)); };
+  jump.current = (x) => { if (x !== day) go(x); };
+  const addDay = day >= today ? day : today;
   const wet = week.filter((x) => x >= today && (weather?.days[x]?.pct ?? 0) >= RAIN && d.days[x]?.n);
 
   const groups = useMemo(() => {
@@ -97,12 +98,15 @@ export default function PoolRoutes({ companyId, company, day, today, weekFrom, t
           <div className="w-full sm:w-auto sm:min-w-[220px] sm:flex-1"><h1 className="text-[20px] font-bold text-[#0b1f3a]">{t("tabRoutes")}</h1>
             <p className="text-[14px] text-slate-600">{fmtDay(day, { weekday: "long", day: "numeric", month: "long" })}{day === today ? ` · ${t("rtToday")}` : ""} · {t("nStops", { n: d.stops.length })}</p></div>
           {d.stops.length > 0 && <>
+            <button type="button" onClick={() => setAdd(true)} className={`${pBtn} flex-1 sm:flex-none`}>{t("newStop")}</button>
             <a href={`/print/pool-routes?day=${day}`} target="_blank" rel="noreferrer" className={`${pBtn} hidden sm:inline-flex`}>{t("printSheets")}</a>
             <button type="button" onClick={() => setMap(groups[0]?.id ?? null)} className={`${pBtn} flex-1 sm:flex-none`}>{t("seeMap")}</button>
             {day >= today && <button type="button" onClick={() => setMove(true)} className={`${pBtn} flex-1 sm:flex-none`}>{t("moveRoute")}</button>}
             {day >= today && <button type="button" onClick={() => setOpt(true)} className={`${pPri} w-full sm:w-auto`}>{t("optimize")}</button>}
           </>}
         </div>
+
+        <WeatherBar wx={wx} tz={tz} />
 
         <div className="mb-3 flex items-stretch gap-2" data-noswipe>
           <button type="button" aria-label={t("prevWeek")} onClick={() => go(addDaysIso(day, -7))} className={`${row} !h-auto`}><Chev left /></button>
@@ -112,8 +116,7 @@ export default function PoolRoutes({ companyId, company, day, today, weekFrom, t
                 className={`flex min-h-[64px] flex-col items-center justify-center gap-0.5 rounded-xl sm:flex-row sm:gap-1 bg-white px-1 py-2 text-[#0b1f3a] transition-colors sm:justify-between sm:px-3.5 ${on ? "border-2 border-[#0b1f3a]" : "border border-slate-200 hover:border-slate-400"}`}>
                 <span className="min-w-0 text-center sm:text-left"><b className="block text-[13px] font-semibold leading-tight sm:text-[14.5px]">{fmtDay(x, { weekday: "short" })} <span className="block sm:inline">{Number(x.slice(8))}</span></b>
                   <span className="hidden text-[13px] text-slate-600 sm:block">{t("nStops", { n })}</span><span className="block text-[12px] text-slate-600 sm:hidden" aria-label={t("nStops", { n })}>{n || "—"}</span></span>
-                {r && r.pct >= RAIN && <span className="hidden flex-col items-center text-[12px] font-semibold text-[#1d5fa8] sm:flex"><RainArt size={26} label={t("rain")} />{r.pct}%</span>}
-                {r && r.pct >= RAIN && <span className="sm:hidden"><RainArt size={18} label={t("rain")} /></span>}
+                {r && <span className={`flex flex-col items-center text-[12px] font-semibold leading-tight ${(r.pct ?? 0) >= RAIN ? "text-[#1d5fa8]" : "text-slate-600"}`}><SkyArt sky={r.sky} size={26} label={t(`sky.${r.sky}`)} />{r.hi != null && <span>{r.hi}°</span>}{(r.pct ?? 0) > 0 && <span>{r.pct}%</span>}</span>}
               </button>); })}
           </div>
           <button type="button" aria-label={t("nextWeek")} onClick={() => go(addDaysIso(day, 7))} className={`${row} !h-auto`}><Chev /></button>
@@ -121,12 +124,12 @@ export default function PoolRoutes({ companyId, company, day, today, weekFrom, t
         {day !== today && <button type="button" onClick={() => go(today)} className="mb-2 h-10 text-[14px] font-semibold text-[#0f766e]">{t("backToday")}</button>}
 
         {wet.map((x) => { const r = weather!.days[x]; return (
-          <div key={x} className={`${pCard} mb-3 flex flex-wrap items-center gap-3 !py-3`}><RainArt size={32} />
-            <p className="min-w-0 flex-1 text-[14.5px] text-[#0b1f3a]"><b>{t(r.storm ? "stormDay" : "rainDay", { day: `${fmtDay(x, { weekday: "long" })} ${Number(x.slice(8))}`, pct: r.pct })}</b> <span className="text-slate-600">{r.from != null && r.to != null ? t("rainHours", { a: hour(r.from), b: hour(r.to) }) : ""} {t("rainStops", { n: d.days[x].n })}</span></p>
+          <div key={x} className={`${pCard} mb-3 flex flex-wrap items-center gap-3 !py-3`}><SkyArt sky={r.storm ? "storm" : "rain"} size={34} />
+            <p className="min-w-0 flex-1 text-[14.5px] text-[#0b1f3a]"><b>{t(r.storm ? "stormDay" : "rainDay", { day: `${fmtDay(x, { weekday: "long" })} ${Number(x.slice(8))}`, pct: r.pct ?? 0 })}</b> <span className="text-slate-600">{r.from != null && r.to != null ? t("rainHours", { a: hour(r.from), b: hour(r.to) }) : ""} {t("rainStops", { n: d.days[x].n })}</span></p>
             <button type="button" onClick={() => (x === day ? setMove(true) : go(x, true))} className={pBtn}>{t("moveRoute")}</button></div>); })}
 
         {!d.stops.length ? <div className={`${pCard} flex flex-col items-center px-6 py-14 text-center`}><RouteArt size={64} /><h2 className="mt-3 text-[17px] font-bold text-[#0b1f3a]">{t("rtEmpty")}</h2><p className="mt-1 max-w-md text-[14.5px] text-slate-600">{t("rtEmptySub")}</p>
-            <div className="mt-4 flex flex-wrap justify-center gap-2"><Link prefetch={false} href="/dashboard/jobs/plans/new" className={pPri}>{t("rtNewPlan")}</Link><Link prefetch={false} href="/dashboard/jobs/new" className={pBtn}>{t("rtNewJob")}</Link></div></div>
+            <div className="mt-4 flex flex-wrap justify-center gap-2"><Link prefetch={false} href={`/dashboard/jobs/plans/new?day=${addDay}`} className={pPri}>{t("rtNewPlan")}</Link><Link prefetch={false} href={`/dashboard/jobs/new?day=${addDay}`} className={pBtn}>{t("rtNewJob")}</Link></div></div>
           : <div className={`grid items-start gap-4 transition-opacity lg:grid-cols-[repeat(auto-fill,minmax(330px,1fr))] ${busy ? "opacity-50" : ""}`}>
             {groups.map((g) => { const r = d.routes[g.id], done = g.stops.filter((s) => stopState(s) === "done").length, closed = shut[g.id]; return (
               <section key={g.id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
@@ -144,7 +147,6 @@ export default function PoolRoutes({ companyId, company, day, today, weekFrom, t
                   </Link></li>); })}</ul>}
               </section>); })}
           </div>}
-        <p className="mt-4 text-[13px] text-slate-600">{weather ? t("wxSource", { time: time(weather.at) }) : noWx === "place" ? t("wxPlace") : noWx ? t("wxDown") : ""}</p>
       </div>
 
       {move && d.stops.length > 0 && day >= today && <MoveRoute companyId={companyId} company={company} day={day} today={today} tz={tz} job={job} team={team} stops={d.stops} days={d.days} weather={weather} onClose={() => { setMove(false); if (openMove) router.replace(`/dashboard/jobs/pools/routes?day=${day}`); }}
@@ -157,6 +159,11 @@ export default function PoolRoutes({ companyId, company, day, today, weekFrom, t
           {mapGroup && plan && plan.stops.length < mapGroup.stops.length && <p className="border-b border-slate-200 px-4 py-2 text-[13.5px] text-[#a34a10]">{t("mapMissing", { n: mapGroup.stops.length - plan.stops.length })}</p>}
           <div className="min-h-0 flex-1"><RouteMap plan={plan} color={mapGroup?.chip?.color ?? "#0f766e"} labels={{ start: t("mapStart"), end: t("mapEnd") }} /></div>
         </div></PopLayer>}
+      <FloatModal open={add} onClose={() => setAdd(false)} label={t("newStop")} width={420}>
+        <div className="flex items-center justify-between px-5 pb-1 pt-4"><b className="text-[17px] text-[#0b1f3a]">{t("newStop")}</b><FloatClose onClick={() => setAdd(false)} label={t("close")} /></div>
+        <div className="grid gap-2 px-5 pb-5 pt-2" onClick={() => setAdd(false)}>
+          {([["/dashboard/jobs/plans/new", "addWeekly", "addWeeklySub"], ["/dashboard/jobs/new", "addOnce", "addOnceSub"]] as const).map(([h, a, b]) => <Link key={a} prefetch={false} href={`${h}?day=${addDay}`} className="rounded-xl border border-slate-300 px-4 py-3 transition-colors hover:border-[#0b1f3a]"><b className="block text-[15px] font-semibold text-[#0b1f3a]">{t(a)}</b><span className="text-[13.5px] text-slate-600">{t(b)}</span></Link>)}
+        </div></FloatModal>
       {toast && <div role="status" className="fixed bottom-6 left-1/2 z-[95] w-max max-w-[92vw] -translate-x-1/2 rounded-xl bg-[#0b1f3a] px-4 py-3 text-[14px] font-semibold text-white shadow-lg">{toast}</div>}
     </>
   );

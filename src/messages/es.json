@@ -15615,9 +15615,8 @@
       "refused": "No me dejaron entrar",
       "other": "Otro"
     },
-    "wxSource": "Pronóstico del National Weather Service ({time}). Cuenta solo tus horas de trabajo.",
-    "wxPlace": "Para ver la lluvia, pon la dirección de tu taller en Optimizar rutas → Puntos de salida.",
-    "wxDown": "El pronóstico de lluvia no está disponible en este momento. Lo demás funciona igual.",
+    "wxPlace": "Pon la dirección de tu taller para ver el tiempo de tu zona.",
+    "wxDown": "El tiempo no está disponible en este momento. Se vuelve a intentar solo.",
     "mapMissing": "{n, plural, one {# parada no sale en el mapa porque su dirección no se encontró.} other {# paradas no salen en el mapa porque su dirección no se encontró.}}",
     "mapStart": "Salida",
     "mapEnd": "Regreso",
@@ -15681,6 +15680,55 @@
     "lastBad": "La vez pasada: {what}",
     "couldnt": "No se pudo",
     "arrived": "Llegué",
-    "keepGoing": "Seguir"
+    "keepGoing": "Seguir",
+    "planSaved": "Plan creado. Las visitas ya están en tus rutas.",
+    "newStop": "Nueva parada",
+    "addWeekly": "Cada semana",
+    "addWeeklySub": "Servicio fijo: las visitas se crean solas",
+    "addOnce": "Una sola vez",
+    "addOnceSub": "Una reparación o una visita suelta",
+    "sky": {
+      "clear": "Despejado",
+      "partly": "Parcialmente nublado",
+      "cloudy": "Nublado",
+      "fog": "Neblina",
+      "rain": "Lluvia",
+      "storm": "Tormenta",
+      "snow": "Nieve"
+    },
+    "wxNow": "Ahora en {city}",
+    "wxHere": "tu zona",
+    "wxMeasured": "Medido a las {time} por la estación más cercana",
+    "wxGuess": "Pronóstico de esta hora",
+    "wxToday": "Hoy: máx. {hi}°, mín. {lo}°",
+    "wxRainToday": "Lluvia hoy {pct}%",
+    "wxDry": "Sin lluvia en las próximas {n} horas",
+    "wxRainNext": "Lluvia probable a las {h}",
+    "wxRaining": "Está lloviendo",
+    "wxUntil": "{what} hasta {time}",
+    "wxFrom": {
+      "shop": "Según la dirección de tu taller",
+      "company": "Según la dirección de tu compañía",
+      "customer": "Según la dirección de un cliente",
+      "connection": "Según tu conexión a internet"
+    },
+    "wxChange": "Cambiar lugar",
+    "wxAddr": "Dirección de tu taller u oficina",
+    "wxAddrSub": "También es el punto de salida de tus rutas.",
+    "wxAddrPh": "Calle, ciudad, estado y zip",
+    "wxNotFound": "No se encontró esa dirección. Escríbela completa.",
+    "wxLoading": "Buscando el tiempo…",
+    "alert": {
+      "tstormWarn": "Tormenta severa",
+      "tstormWatch": "Posible tormenta severa",
+      "tornadoWarn": "Aviso de tornado",
+      "tornadoWatch": "Posible tornado",
+      "flashWarn": "Inundación repentina",
+      "flood": "Alerta de inundación",
+      "heat": "Calor extremo",
+      "freeze": "Alerta de helada",
+      "wind": "Viento fuerte",
+      "winter": "Tormenta de invierno"
+    }
   }
 }

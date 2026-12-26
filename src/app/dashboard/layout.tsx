@@ -9,6 +9,7 @@ import LocationPinger from "@/components/jobs/tech/LocationPinger";
 import LanguageSync from "@/components/LanguageSync";
 import { StatusColorsProvider } from "@/components/StatusColors";
 import type { StoredPalette } from "@/lib/status-colors";
+import { moduleOf } from "@/lib/admin-data";
 import NewJobHost from "@/components/jobs/NewJobHost";
 import LeadAlert from "@/components/jobs/leads/LeadAlert";
 import RescheduleAlert from "@/components/jobs/RescheduleAlert";
@@ -113,7 +114,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       {current && <LiveSync companyId={current.id} />}
       {/* Velocidad (10 dic): las pantallas se piden al pasar el mouse / al tocar, antes del clic */}
       {current && <HoverPrefetch companyId={current.id} />}
-      {current && canManageJobs(current.role) && <NewJobHost companyId={current.id} canQuote={canManageSales(current.role)} />}
+      {current && canManageJobs(current.role) && <NewJobHost companyId={current.id} canQuote={canManageSales(current.role)} pool={moduleOf(current.industry) === "pool"} actor={user.fullName || user.email || ""} />}
       {/* Paso 10j: tour guiado en vivo (desde Ayuda; solo una vez y sola para empresas nuevas de dueño o gerente) */}
       {current && <TourHost autoStart={tourAuto} />}
       {/* Paso 6.1: en un aparato nuevo copia el idioma guardado en el perfil */}
