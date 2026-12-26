@@ -3,8 +3,46 @@ import createNextIntlPlugin from "next-intl/plugin";
 // Paso 6.1: idioma inglés / español (sin /es en la URL; ver src/i18n/request.ts)
 const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 
+// =====================================================================
+// Paso S.2 (26 dic 2026) · Cabeceras de seguridad: qué puede cargar la app y quién puede meterla en un marco.
+// Si algún día se agrega un servicio externo que el NAVEGADOR carga (script, imagen, marco…), se suma aquí.
+// Los que solo llama el servidor (Resend, Google Places, Vision, clima, rutas) no van en esta lista.
+// =====================================================================
+const PREVIEW = process.env.VERCEL_ENV === "preview"; // barra de Vercel: solo en la beta, nunca en producción
+const live = (x) => (PREVIEW ? ` ${x}` : "");
+const csp = (frameAncestors) => [
+  "default-src 'self'",
+  // Stripe (pago con tarjeta) · Google (entrar con Google) · wasm: lector de códigos de barras y QR
+  `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://js.stripe.com https://*.js.stripe.com https://accounts.google.com/gsi/client${live("https://vercel.live")}`,
+  `style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style${live("https://vercel.live")}`,
+  // Supabase (logos y fotos) · OpenStreetMap (mapas) · Google (foto de perfil)
+  `img-src 'self' data: blob: https://*.supabase.co https://tile.openstreetmap.org https://*.googleusercontent.com https://*.stripe.com${live("https://vercel.live https://vercel.com")}`,
+  "media-src 'self' blob: https://*.supabase.co",
+  `font-src 'self' data:${live("https://vercel.live https://assets.vercel.com")}`,
+  `connect-src 'self' data: blob: https://*.supabase.co wss://*.supabase.co https://api.stripe.com https://accounts.google.com/gsi/${live("https://vercel.live wss://ws-us3.pusher.com")}`,
+  // blob: = los PDF que se ven dentro de la app
+  `frame-src 'self' blob: https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com https://accounts.google.com/gsi/${live("https://vercel.live")}`,
+  "worker-src 'self' blob:",
+  "manifest-src 'self'",
+  "form-action 'self'",
+  `frame-ancestors ${frameAncestors}`,
+  "base-uri 'self'",
+  "object-src 'none'",
+  "upgrade-insecure-requests",
+].join("; ");
+const CSP_HEADER = "Content-Security-Policy-Report-Only";
+
+const securityHeaders = [
+  { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload" },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  { key: "Permissions-Policy", value: 'camera=(self), microphone=(), geolocation=(self), usb=(), serial=(), hid=(), payment=(self "https://js.stripe.com")' },
+  { key: "X-DNS-Prefetch-Control", value: "off" },
+];
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  poweredByHeader: false, // no anunciar con qué está hecha la app
   // Paso 10: el menú "Pagos en línea" solo aparece donde el servidor tiene la llave de Stripe (no se expone la llave, solo "1")
   env: { NEXT_PUBLIC_ONLINE_PAY: process.env.STRIPE_SECRET_KEY ? "1" : "" },
   // Paso 6.22: imágenes servidas tal cual (sin el optimizador de Vercel). El plan gratis tiene un límite de
@@ -26,6 +64,13 @@ const nextConfig = {
   },
   async headers() {
     return [
+      { source: "/:path*", headers: securityHeaders },
+      // Nadie puede meter la app en un marco (clickjacking)…
+      { source: "/((?!book/).*)", headers: [{ key: "X-Frame-Options", value: "DENY" }, { key: CSP_HEADER, value: csp("'none'") }] },
+      // …menos el formulario de reservas, que las empresas insertan en su propia página web
+      { source: "/book/:path*", headers: [{ key: CSP_HEADER, value: csp("*") }] },
+      // "allow-popups": con "same-origin" a secas se rompe Entrar con Google. /oauth (conector de Claude) y /book se abren desde otros sitios.
+      { source: "/((?!book/|oauth/).*)", headers: [{ key: "Cross-Origin-Opener-Policy", value: "same-origin-allow-popups" }] },
       {
         source: "/manifest.json",
         headers: [
