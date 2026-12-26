@@ -1,9 +1,9 @@
 "use client";
 
 import { licenseExample, moduleOf } from "@/lib/admin-data";
+import { MODULE_COOKIE } from "@/i18n/module-words";
 import { bustCache } from "@/lib/cache-client";
 import { useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import IndustrySelect from "@/components/IndustrySelect";
 import { formatPhone, setCurrentCompany } from "@/lib/types";
@@ -24,7 +24,6 @@ export default function CreateCompanyForm({ onDone, onCancel, demo, onDemoCreate
   const t = useTranslations("company");
   const tc = useTranslations("common");
   const ind = useIndustry();
-  const router = useRouter();
   const [f, setF] = useState({ name: "", industry: "", phone: "", email: "", website: "", address: "", service_area: "", license_no: "", tax_id: "" });
   const [logo, setLogo] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
@@ -94,7 +93,9 @@ export default function CreateCompanyForm({ onDone, onCancel, demo, onDemoCreate
     await new Promise((r) => setTimeout(r, 1400));
     setSaving(false);
     onDone?.();
-    router.refresh();
+    // La pantalla donde estaba puede no existir en la compañía nueva (ej. una orden del Taller): se abre su inicio
+    document.cookie = `${MODULE_COOKIE}=${moduleOf(f.industry)}; path=/; max-age=31536000; samesite=lax`;
+    window.location.assign("/dashboard");
   }
 
   const STEPS = [t("s1"), t("s2"), t("s3")];
