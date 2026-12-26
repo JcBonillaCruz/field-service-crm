@@ -16,6 +16,8 @@ import { useFormChoices } from "@/components/jobs/forms/JobFormCard";
 import { usesTuneUp } from "@/lib/admin-data";
 import { useCompanyModule } from "@/components/AppShell";
 import CustomerNoticeSettings from "@/components/jobs/CustomerNoticeSettings";
+import PoolSettingsBox from "@/components/pools/PoolSettingsBox";
+import type { PoolSettings } from "@/lib/pools";
 import SelectMenu from "@/components/ui/SelectMenu";
 import ColorPicker from "@/components/ui/ColorPicker";
 import { confirmDelete } from "@/lib/confirm";
@@ -70,7 +72,8 @@ function Swatch({ value, onChange, small }: { value: string; onChange: (c: strin
   );
 }
 
-export default function JobSettingsForm({ companyId, settings, types: t0, tags: g0, team: m0, templates: c0, initialSec }: {
+export default function JobSettingsForm({ companyId, settings, types: t0, tags: g0, team: m0, templates: c0, initialSec, pools }: {
+  pools?: PoolSettings; // Paso M.3a: solo el módulo Pool
   initialSec?: string; // Paso 9: ?sec=booking abre directo "Reservas en línea"
   companyId: string; settings: JobSettings; types: JobType[]; tags: JobTag[]; team: TeamMember[]; templates: ChecklistTemplate[];
 }) {
@@ -100,7 +103,7 @@ export default function JobSettingsForm({ companyId, settings, types: t0, tags: 
   const [templates, setTemplates] = useState(c0);
   const [msg, setMsg] = useState<{ text: string; error?: boolean } | null>(null);
   // Secciones del menú (Precios de limpieza solo en empresas de limpieza)
-  type Sec = "booking" | "prices" | "general" | "notifications" | "customers" | "report" | "hours" | "calendar" | "colors" | "types" | "tags" | "checklists";
+  type Sec = "booking" | "prices" | "general" | "notifications" | "customers" | "report" | "hours" | "calendar" | "colors" | "types" | "tags" | "checklists" | "pools";
   const secs: { k: Sec; d: string }[] = [
     ...(cleaning ? [{ k: "prices" as Sec, d: "M4 6.5h16M4 12h16M4 17.5h9M17 15.5v4M15 17.5h4" }] : []),
     // Paso 9: formularios de reserva en línea (links para Google, Facebook, la web…)
@@ -113,10 +116,11 @@ export default function JobSettingsForm({ companyId, settings, types: t0, tags: 
     { k: "calendar", d: "M4.5 6.5h15v13h-15zM4.5 10.5h15M8.5 3.5v4M15.5 3.5v4" },
     { k: "colors", d: "M12 3.5c4.7 0 8.5 3.4 8.5 7.5 0 2.5-2 3.5-3.5 3.5h-1.6c-1 0-1.6 1.1-1.1 2 .8 1.5-.3 4-2.3 4-4.7 0-8.5-3.8-8.5-8.5S7.3 3.5 12 3.5zM8 10.5h.01M11 7.5h.01M15 8.5h.01" },
     { k: "types", d: "M4 7h16M4 12h16M4 17h10" },
+    ...(pools ? [{ k: "pools" as Sec, d: "M3 17.5c1.5 0 1.5 1.2 3 1.2s1.5-1.2 3-1.2 1.5 1.2 3 1.2 1.5-1.2 3-1.2 1.5 1.2 3 1.2 1.5-1.2 3-1.2M8.5 14.5V6a2 2 0 0 1 4 0M15.5 14.5V6a2 2 0 0 1 4 0M8.5 10h7" }] : []),
     { k: "tags", d: "M3.5 8.5V5A1.5 1.5 0 0 1 5 3.5h3.5l11 11-5 5-11-11zM7.5 7.5h.01" },
     { k: "checklists", d: "M9 6.5h11M9 12h11M9 17.5h11M4 6.5l1 1 2-2M4 12l1 1 2-2M4 17.5l1 1 2-2" },
   ];
-  const [sec, setSec] = useState<Sec>(initialSec === "booking" ? "booking" : cleaning ? "prices" : "general");
+  const [sec, setSec] = useState<Sec>(initialSec === "booking" ? "booking" : initialSec === "pools" && pools ? "pools" : cleaning ? "prices" : "general");
   const scrollBox = useRef<HTMLDivElement>(null);
   useEffect(() => { scrollBox.current?.scrollTo({ top: 0 }); document.querySelector(`[data-sec="${sec}"]`)?.scrollIntoView({ inline: "center", block: "nearest" }); }, [sec]);
   const close = () => router.push("/dashboard/jobs/dashboard");
@@ -218,6 +222,7 @@ export default function JobSettingsForm({ companyId, settings, types: t0, tags: 
         {/* Paso 7.1c: precios de limpieza (solo sale en empresas de limpieza) */}
         <CleaningPricesEditor companyId={companyId} />
             </>)}
+            {sec === "pools" && pools && <PoolSettingsBox companyId={companyId} settings={pools} say={say} />}
             {sec === "general" && (<>
         <section className={`${card} divide-y divide-slate-100 px-5`}>
           <Switch on={s.tech_can_see_prices} onChange={(v) => patch({ tech_can_see_prices: v })} label={T("prices")}

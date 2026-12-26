@@ -1,5 +1,5 @@
 // Comprueba src/lib/pool-chem.ts contra valores publicados. Correr: node --experimental-strip-types scripts/check-pool-chem.mjs
-import { acidOz, sodaAshOz, lsi, carbonateAlk, fcMinimum, poolDoses, PER_10K, ACID_PPM_PER_OZ } from "../src/lib/pool-chem.ts";
+import { acidOz, sodaAshOz, lsi, carbonateAlk, fcMinimum, poolDoses, PER_10K, ACID_PPM_PER_OZ, DOSE_KEYS, brightproFormula, formulaDose, formulaWarnings } from "../src/lib/pool-chem.ts";
 let bad = 0;
 const near = (name, got, want, tol) => { const ok = Math.abs(got - want) <= tol; if (!ok) bad++; console.log(ok ? "ok " : "MAL", name, "→", +got.toFixed(2), "publicado", want); };
 const is = (name, ok) => { if (!ok) bad++; console.log(ok ? "ok " : "MAL", name); };
@@ -23,4 +23,21 @@ for (let ph = 6.8; ph <= 8.6; ph += 0.1) for (const ta of [40, 60, 80, 100, 140,
   for (const d of x.doses) { if (!Number.isFinite(d.amount) || d.amount < 0) worse++; if (d.key === "acid" && d.amount > 16 * 1.8 + 0.01) over++; if (d.key === "chlorine" && d.to > 4) over++; }
 }
 is(`${n} aguas distintas: ninguna pasa el tope de acido ni 4 ppm de cloro`, over === 0); is("ninguna dosis negativa o invalida", worse === 0);
+// Fórmulas de cada compañía (Paso M.3a)
+let dif = 0;
+for (let ph = 6.8; ph <= 8.6; ph += 0.1) for (const v of [20, 60, 100, 300]) {
+  const w = { ...base, ph, ta: 90, cya: v / 3, ch: v, fc: v / 60, kind: "salt", salt: v * 10 }, d = poolDoses(w).doses;
+  for (const k of DOSE_KEYS.filter((x) => x !== "bicarb")) if (Math.abs((d.find((x) => x.key === k)?.amount ?? 0) - formulaDose(brightproFormula(k), w).amount) > 0.01) dif++;
+}
+is("las formulas de BrightPro dan lo mismo que la calculadora", dif === 0);
+const mine = { ...brightproFormula("acid"), method: "fixed", data: { amount: 12, change: 0.2, per: 10000 } };
+const m1 = formulaDose(mine, base); is("fija: 12 oz bajan 0.2 → 43 oz, tope 28", m1.raw === 43 && m1.amount === 28 && m1.capped);
+const tab = { ...brightproFormula("acid"), method: "table", data: { table: [[7.8, 9], [8, 15], [8.2, 20], [8.4, 25]] } };
+is("tabla: pH 7.9 → 12 oz por 10,000", formulaDose(tab, { ...base, gal: 10000 }).amount === 12);
+is("tabla: arriba del ultimo renglon se queda en 25 y manda el tope", formulaDose(tab, { ...base, gal: 10000, ph: 9 }).raw === 25);
+is("en rango no pide nada", formulaDose(mine, { ...base, ph: 7.5 }).amount === 0);
+is("acido rebajado a la mitad: el doble", Math.abs(formulaDose({ ...brightproFormula("acid"), strength: 15.725 }, base).amount - 2 * formulaDose(brightproFormula("acid"), base).amount) <= 1);
+is("propia por visita: 3 oz en 10,000", formulaDose({ ...mine, key: "custom", data: { amount: 3, per: 10000 }, max_day: null }, { ...base, gal: 20000 }).amount === 6);
+is("avisa arriba de la etiqueta", formulaWarnings({ ...mine, max_day: 20 }).includes("over_label") && !formulaWarnings({ ...mine, max_day: 16 }).length);
+console.log("carbonato 7.2->7.4:", sodaAshOz(7.2, 7.4, 90, 40).toFixed(1), "acido 7.8->7.6:", acidOz(7.8, 7.6, 90, 40).toFixed(1));
 process.exit(bad ? 1 : 0);

@@ -128,3 +128,98 @@ export function poolDoses(w: PoolWater, r: PoolRanges = POOL_RANGES): { doses: D
 // ---------- Galones por medidas (pies) ----------
 export const poolGallons = (shape: "rect" | "oval" | "free", len: number, width: number, shallow: number, deep: number) =>
   Math.round((len * width * ((shallow + deep) / 2) * (shape === "rect" ? 7.48 : 5.9)) / 100) * 100;
+
+// =====================================================================
+// Paso M.3a · Fórmulas de cada compañía. Las de BrightPro son el punto de partida; la base solo guarda las que cambió la compañía.
+// Lo que queda vacío (cuándo, en cuánto, máximo) se toma de los rangos de la compañía y de la etiqueta.
+// =====================================================================
+export type FormulaKey = DoseKey | "custom";
+export type FormulaUnit = "fl_oz" | "oz" | "lb" | "tab";
+export type FormulaMethod = "fixed" | "table" | "brightpro";
+export type PoolFormula = {
+  id: string | null; key: FormulaKey; name: string | null; product: string | null; strength: number | null; unit: FormulaUnit; method: FormulaMethod;
+  data: { amount?: number; change?: number; per?: number; table?: [number, number][] };
+  when_at: number | null; target: number | null; max_day: number | null; updated_by_name?: string | null; updated_at?: string | null;
+};
+export const DOSE_KEYS: DoseKey[] = ["chlorine", "acid", "soda_ash", "bicarb", "cya", "calcium", "salt"];
+// Cantidad por 10,000 galones con la concentración de referencia. En ácido y carbonato es solo el ejemplo para empezar una fórmula fija.
+export const BP_FORMULA: Record<DoseKey, { unit: FormulaUnit; strength: number | null; amount: number; change: number; computed?: boolean }> = {
+  chlorine: { unit: "fl_oz", strength: 12.5, amount: PER_10K.chlorineOzPerPpm, change: 1 },
+  acid: { unit: "fl_oz", strength: 31.45, amount: 6, change: 0.2, computed: true },
+  soda_ash: { unit: "oz", strength: null, amount: 12, change: 0.2, computed: true },
+  bicarb: { unit: "lb", strength: null, amount: PER_10K.bicarbLbPer10, change: 10 },
+  cya: { unit: "oz", strength: null, amount: PER_10K.cyaOzPer10, change: 10 },
+  calcium: { unit: "lb", strength: 77, amount: PER_10K.calcium77LbPer10, change: 10 },
+  salt: { unit: "lb", strength: null, amount: PER_10K.saltLbPer100, change: 100 },
+};
+export const hasTable = (k: FormulaKey) => k === "acid" || k === "soda_ash";
+export const TABLE_PH: Record<"acid" | "soda_ash", number[]> = { acid: [7.8, 8, 8.2, 8.4], soda_ash: [7.2, 7, 6.8, 6.6] };
+// Para empezar una tabla: lo que da el cálculo de BrightPro con alcalinidad 90 y CYA 40
+export const startTable = (k: "acid" | "soda_ash"): [number, number][] =>
+  TABLE_PH[k].map((ph) => [ph, Math.floor(k === "acid" ? acidOz(ph, POOL_TARGET.ph, 90, 40) : sodaAshOz(ph, POOL_TARGET.ph, 90, 40))]);
+export const lowers = (k: FormulaKey) => k === "acid";
+export const brightproFormula = (key: DoseKey): PoolFormula => ({
+  id: null, key, name: null, product: null, strength: BP_FORMULA[key].strength, unit: BP_FORMULA[key].unit, method: "brightpro", data: {}, when_at: null, target: null, max_day: null,
+});
+// Las de BrightPro con las de la compañía encima, y al final las inventadas
+export function mergeFormulas(own: PoolFormula[], useOwn: boolean): PoolFormula[] {
+  if (!useOwn) return DOSE_KEYS.map(brightproFormula);
+  return [...DOSE_KEYS.map((k) => own.find((f) => f.key === k) ?? brightproFormula(k)), ...own.filter((f) => f.key === "custom")];
+}
+// Más o menos concentrado que el de referencia: hace falta menos o más
+const byStrength = (key: DoseKey, strength: number | null) => { const ref = BP_FORMULA[key].strength; return ref && strength ? ref / strength : 1; };
+export const brightproPer10k = (key: DoseKey, strength: number | null) => BP_FORMULA[key].amount * byStrength(key, strength);
+// Máximo de la etiqueta por 10,000 galones en 24 horas (solo el ácido lo trae)
+export const labelMax = (key: FormulaKey, strength: number | null) => (key === "acid" ? ACID_MAX_OZ_24H * byStrength("acid", strength) : null);
+
+export const readingOf = (key: DoseKey, w: PoolWater): number =>
+  key === "chlorine" ? w.fc : key === "acid" || key === "soda_ash" ? w.ph : key === "bicarb" ? w.ta : key === "cya" ? w.cya : key === "calcium" ? w.ch : w.salt ?? 0;
+export function autoLimits(key: DoseKey, w: Pick<PoolWater, "cya" | "kind">, r: PoolRanges = POOL_RANGES): { when: number; target: number } {
+  switch (key) {
+    case "chlorine": return { when: fcMinimum(w.cya, w.kind), target: fcTarget(w.cya, w.kind, r.fcMax) };
+    case "acid": return { when: 7.6, target: POOL_TARGET.ph };
+    case "soda_ash": return { when: r.ph.min, target: POOL_TARGET.ph };
+    case "bicarb": return { when: r.ta.min, target: Math.max(POOL_TARGET.ta, r.ta.min) };
+    case "cya": return { when: r.cya.min, target: Math.max(POOL_TARGET.cya, r.cya.min) };
+    case "calcium": return { when: r.ch.min, target: Math.max(POOL_TARGET.ch, r.ch.min) };
+    case "salt": return { when: r.salt.min, target: r.salt.ideal };
+  }
+}
+export type FormulaResult = { amount: number; raw: number; max: number | null; capped: boolean; needed: boolean };
+export function formulaDose(f: PoolFormula, w: PoolWater, r: PoolRanges = POOL_RANGES): FormulaResult {
+  const g = w.gal / 10000, key = f.key;
+  const maxPer = f.max_day ?? labelMax(key, f.strength), max = maxPer == null ? null : maxPer * g;
+  let raw = 0, needed = true;
+  if (key === "custom") raw = ((f.data.amount ?? 0) * w.gal) / (f.data.per || 10000);
+  else {
+    const v = readingOf(key, w), auto = autoLimits(key, w, r), when = f.when_at ?? auto.when, target = f.target ?? auto.target;
+    needed = lowers(key) ? v > when + near && v > target + near : v < when - near && v < target - near;
+    if (needed) {
+      const gap = Math.abs(v - target);
+      if (f.method === "fixed") raw = f.data.change ? ((f.data.amount ?? 0) / f.data.change) * gap * (w.gal / (f.data.per || 10000)) : 0;
+      else if (f.method === "table") {
+        // De la meta (0 onzas) a cada renglón, en línea recta; más allá del último se queda el último
+        const pts = (f.data.table ?? []).map(([ph, oz]) => [Math.abs(ph - target), oz, lowers(key) ? ph > target : ph < target] as const).filter((p) => p[2]).sort((a, b) => a[0] - b[0]);
+        let x0 = 0, y0 = 0; raw = -1;
+        for (const [x1, y1] of pts) { if (gap <= x1 + near) { raw = x1 > x0 ? y0 + ((y1 - y0) * (gap - x0)) / (x1 - x0) : y1; break; } x0 = x1; y0 = y1; }
+        raw = (raw < 0 ? y0 : raw) * g;
+      } else {
+        const k = byStrength(key, f.strength);
+        raw = (key === "acid" ? acidOz(v, target, w.ta, w.cya, w.fc) : key === "soda_ash" ? sodaAshOz(v, target, w.ta, w.cya, w.fc) : (gap / BP_FORMULA[key].change) * BP_FORMULA[key].amount) * k * g;
+      }
+    }
+  }
+  raw = Number.isFinite(raw) ? Math.max(0, raw) : 0;
+  const step = f.unit === "lb" && key !== "salt" ? 0.5 : 1, down = (x: number) => Math.floor(x / step + near) * step;
+  const capped = max != null && raw > max + near;
+  return { amount: down(capped ? max! : raw), raw: down(raw), max: max == null ? null : down(max), capped, needed };
+}
+// Lo que hay que confirmar antes de guardar
+export type FormulaWarn = "over_label" | "over_swim" | "ph_target";
+export function formulaWarnings(f: PoolFormula): FormulaWarn[] {
+  const out: FormulaWarn[] = [], top = labelMax(f.key, f.strength);
+  if (top != null && f.max_day != null && f.max_day > top + 0.01) out.push("over_label");
+  if (f.key === "chlorine" && f.target != null && f.target > POOL_RANGES.fcMax + near) out.push("over_swim");
+  if (hasTable(f.key) && f.target != null && (f.target < POOL_RANGES.ph.min - near || f.target > POOL_RANGES.ph.max + near)) out.push("ph_target");
+  return out;
+}

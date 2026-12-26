@@ -26,6 +26,9 @@ const BRANDS: [RegExp, string, Family][] = [
   [/\blg\s*electronics\b|\blg\b/i, "LG", null], [/\bsamsung\b/i, "Samsung", null], [/\bgree\b/i, "Gree", null], [/\bbosch\b/i, "Bosch", null],
   [/\bmr\.?\s*cool\b/i, "MrCool", null], [/\bsenville\b/i, "Senville", null], [/\bpioneer\b/i, "Pioneer", null], [/\baaon\b/i, "AAON", null],
   [/\ballied\b/i, "Allied Air", null], [/\brunt?tru\b/i, "RunTru", null], [/\bblueridge\b/i, "Blueridge", null],
+  // Paso M.3a: equipo de alberca
+  [/\bpentair\b/i, "Pentair", null], [/\bhayward\b/i, "Hayward", null], [/\bjandy\b/i, "Jandy", null], [/\bzodiac\b/i, "Zodiac", null], [/\braypak\b/i, "Raypak", null],
+  [/sta-?\s?rite/i, "Sta-Rite", null], [/\bpolaris\b/i, "Polaris", null], [/\bwaterway\b/i, "Waterway", null],
 ];
 
 const BAD_VALUE = /^(no|number|num|nr|n°|#|:|de|serie|serial|model|modele|modelo)$/i;

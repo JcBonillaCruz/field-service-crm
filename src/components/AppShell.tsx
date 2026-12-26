@@ -133,6 +133,8 @@ const JOBS_NAV: NavItem[] = [
   { label: "Walkthroughs", href: "/dashboard/jobs/walkthroughs", addHref: "/dashboard/jobs/walkthroughs/new", addLabel: "Walkthrough", roles: MANAGE, modules: ["cleaning"], icon: "M3 10.5 12 4l9 6.5V20H3zM9 14l2 2 4-4" },
   // Paso M.0b: permisos e inspecciones de la ciudad
   { label: "City permits", href: "/dashboard/jobs/permits", roles: MANAGE, modules: ["hvac", "plumbing", "electrical", "construction", "restoration"], icon: "M7 3h8l4 4v14H7zM15 3v4h4M10 14l2 2 3.5-4" },
+  // Paso M.3a: albercas (ficha, equipo) y fórmulas de químicos
+  { label: "Pools", href: "/dashboard/jobs/pools", addHref: "/dashboard/jobs/pools/new", addLabel: "Pool", roles: MANAGE, modules: ["pool"], icon: "M2 17c1.7 0 1.7 1.4 3.3 1.4S7 17 8.7 17s1.6 1.4 3.3 1.4 1.7-1.4 3.3-1.4 1.7 1.4 3.4 1.4S20.3 17 22 17M8 14V6a2 2 0 0 1 4 0M16 14V6a2 2 0 0 1 4 0M8 10h8" },
   // Paso 5.11: planes de mantenimiento (visitas que se repiten y se crean solas)
   { label: "Maintenance plans", href: "/dashboard/jobs/plans", addHref: "/dashboard/jobs/plans/new", addLabel: "Plan", roles: MANAGE, icon: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M9 15a3 3 0 0 1 5.2-2M15 15a3 3 0 0 1-5.2 2M14.5 11.5V13H13M9.5 18.5V17H11" },
   // My Jobs: el técnico y cualquiera que reciba trabajos (el dueño también puede ser colaborador)

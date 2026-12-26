@@ -12,6 +12,7 @@ import { scanNameplate } from "@/lib/nameplate-scan-client";
 import type { NameplateScan } from "@/lib/nameplate-parse";
 import { confirmDelete } from "@/lib/confirm";
 import { EQUIPMENT_COLS, Equipment, WARRANTY_META, warrantyOf } from "@/lib/job-forms";
+import { useCompanyModule } from "@/components/module-ctx";
 import { EquipmentArt } from "@/components/jobs/forms/FormArt";
 
 // =====================================================================
@@ -25,11 +26,11 @@ export type Draft = {
   id: string | null; address_id: string; kind: string; brand: string; model: string; serial: string; location_note: string; install_date: string;
   parts_warranty_until: string; labor_warranty_until: string; registered: boolean; tonnage: string; seer: string; refrigerant: string; mfg_year: string; notes: string; is_active: boolean;
 };
-const blank = (addressId: string): Draft => ({
-  id: null, address_id: addressId, kind: "condenser", brand: "", model: "", serial: "", location_note: "", install_date: "", parts_warranty_until: "", labor_warranty_until: "",
+export const blankEquip = (addressId: string, kind = "condenser"): Draft => ({
+  id: null, address_id: addressId, kind, brand: "", model: "", serial: "", location_note: "", install_date: "", parts_warranty_until: "", labor_warranty_until: "",
   registered: false, tonnage: "", seer: "", refrigerant: "", mfg_year: "", notes: "", is_active: true,
 });
-const toDraft = (e: Equipment): Draft => ({
+export const toDraft = (e: Equipment): Draft => ({
   id: e.id, address_id: e.address_id ?? "", kind: e.kind, brand: e.brand ?? "", model: e.model ?? "", serial: e.serial ?? "", location_note: e.location_note ?? "",
   install_date: e.install_date ?? "", parts_warranty_until: e.parts_warranty_until ?? "", labor_warranty_until: e.labor_warranty_until ?? "", registered: e.registered,
   tonnage: e.tonnage != null ? String(e.tonnage) : "", seer: e.seer != null ? String(e.seer) : "", refrigerant: e.refrigerant ?? "", mfg_year: e.mfg_year != null ? String(e.mfg_year) : "", notes: e.notes ?? "", is_active: e.is_active,
@@ -106,7 +107,7 @@ function SiteEquipmentInner({ companyId, jobId, addressId, customerId, sites, va
     );
   };
   const addBtn = !readOnly && !noSite && (
-    <button type="button" onClick={() => setDraft(blank(firstSite))} className="rounded-lg px-2 py-1 text-[12.5px] font-semibold text-[#0f766e] transition-colors hover:bg-[#e9f7f4]">{t("addEquip")}</button>
+    <button type="button" onClick={() => setDraft(blankEquip(firstSite, eq.kindOptions[0].value))} className="rounded-lg px-2 py-1 text-[12.5px] font-semibold text-[#0f766e] transition-colors hover:bg-[#e9f7f4]">{t("addEquip")}</button>
   );
   const editor = draft && (
     <EquipmentEditor draft={draft} setDraft={setDraft} companyId={companyId} jobId={jobId} customerId={customerId} sites={byCustomer ? sites ?? [] : []} canDelete={canDelete}
@@ -149,12 +150,14 @@ function SiteEquipmentInner({ companyId, jobId, addressId, customerId, sites, va
 }
 
 // ---------- Agregar / editar un equipo ----------
-export function EquipmentEditor({ draft: d, setDraft, companyId, jobId, customerId, sites, canDelete, onDone }: {
+export function EquipmentEditor({ draft: d, setDraft, companyId, jobId, customerId, poolId, sites, canDelete, onDone }: {
+  poolId?: string; // Paso M.3a: el equipo es de esa alberca
   draft: Draft; setDraft: (d: Draft | null) => void; companyId: string; jobId?: string; customerId?: string; sites: Site[]; canDelete: boolean; onDone: (msg: string) => void;
 }) {
   const t = useTranslations("equipment");
   const tc = useTranslations("common");
   const eq = useEquipText();
+  const pool = useCompanyModule() === "pool"; // sin toneladas, SEER ni refrigerante
   const jobErr = useJobError();
   const REFRIGERANTS = [{ value: "", label: t("notSet") }, ...["R-410A", "R-454B", "R-32", "R-22", "R-407C", "R-134A", "Other"].map((v) => ({ value: v, label: v === "Other" ? t("other") : v }))];
   const [busy, setBusy] = useState(false);
@@ -180,8 +183,8 @@ export function EquipmentEditor({ draft: d, setDraft, companyId, jobId, customer
     if (s.serial) p.serial = s.serial;
     if (s.mfgYear) p.mfg_year = String(s.mfgYear);
     if (s.kind && eq.kindOptions.some((o) => o.value === s.kind)) p.kind = s.kind;
-    if (s.refrigerant) p.refrigerant = REFRIGERANTS.some((o) => o.value === s.refrigerant) ? s.refrigerant : "Other";
-    if (s.tonnage) p.tonnage = s.tonnage; // lo de la placa / el modelo manda sobre lo que estaba escrito
+    if (s.refrigerant && !pool) p.refrigerant = REFRIGERANTS.some((o) => o.value === s.refrigerant) ? s.refrigerant : "Other";
+    if (s.tonnage && !pool) p.tonnage = s.tonnage; // lo de la placa / el modelo manda sobre lo que estaba escrito
     if (p.refrigerant || p.tonnage) setMore(true);
     setFromSerial(Boolean(s.mfgYear && s.yearFromSerial));
     setDraft({ ...d, ...p });
@@ -214,7 +217,7 @@ export function EquipmentEditor({ draft: d, setDraft, companyId, jobId, customer
         parts_warranty_until: n(fields.parts_warranty_until), labor_warranty_until: n(fields.labor_warranty_until), tonnage: fields.tonnage === "" ? null : Number(fields.tonnage),
         seer: fields.seer === "" ? null : Number(fields.seer), mfg_year: fields.mfg_year === "" ? null : Number(fields.mfg_year), refrigerant: n(fields.refrigerant), notes: n(fields.notes), address_id: d.address_id, updated_at: new Date().toISOString() };
       ({ error } = d.id ? await sb.from("customer_equipment").update(rowData).eq("id", d.id)
-        : await sb.from("customer_equipment").insert({ ...rowData, company_id: companyId, customer_id: customerId }));
+        : await sb.from("customer_equipment").insert({ ...rowData, company_id: companyId, customer_id: customerId, ...(poolId ? { pool_id: poolId } : {}) }));
     }
     setBusy(false);
     if (error) return setErr(error.message?.includes("numeric") ? t("smallNumbers") : jobErr(error));
@@ -282,8 +285,8 @@ export function EquipmentEditor({ draft: d, setDraft, companyId, jobId, customer
             )}
             <div className="col-span-2"><span className={lab}>{t("type")}</span>
               <SelectMenu value={d.kind} ariaLabel={t("type")} options={eq.kindOptions} onChange={(v) => set({ kind: v })} /></div>
-            <label className="block"><span className={lab}>{t("brand")}</span><input value={d.brand} maxLength={60} onChange={(e) => set({ brand: e.target.value })} placeholder="Trane" className={inp} /></label>
-            <label className="block"><span className={lab}>{t("model")}</span><input value={d.model} maxLength={60} autoCapitalize="characters" onChange={(e) => set({ model: e.target.value })} placeholder="4TTR4036" className={inp} /></label>
+            <label className="block"><span className={lab}>{t("brand")}</span><input value={d.brand} maxLength={60} onChange={(e) => set({ brand: e.target.value })} placeholder={pool ? "Pentair" : "Trane"} className={inp} /></label>
+            <label className="block"><span className={lab}>{t("model")}</span><input value={d.model} maxLength={60} autoCapitalize="characters" onChange={(e) => set({ model: e.target.value })} placeholder={pool ? "IntelliFlo VSF" : "4TTR4036"} className={inp} /></label>
             <div className="col-span-2">
               <label htmlFor="eq-serial" className={lab}>{t("serial")}</label>
               <div className="flex gap-2">
@@ -313,9 +316,9 @@ export function EquipmentEditor({ draft: d, setDraft, companyId, jobId, customer
           </button>
           {more && (
             <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-3 sm:grid-cols-3">
-              <label className="block"><span className={lab}>{t("tonnage")}</span><input inputMode="decimal" value={d.tonnage} maxLength={5} onChange={(e) => set({ tonnage: e.target.value.replace(/[^\d.]/g, "") })} placeholder="3.5" className={inp} /></label>
+              {!pool && <><label className="block"><span className={lab}>{t("tonnage")}</span><input inputMode="decimal" value={d.tonnage} maxLength={5} onChange={(e) => set({ tonnage: e.target.value.replace(/[^\d.]/g, "") })} placeholder="3.5" className={inp} /></label>
               <label className="block"><span className={lab}>SEER</span><input inputMode="decimal" value={d.seer} maxLength={5} onChange={(e) => set({ seer: e.target.value.replace(/[^\d.]/g, "") })} placeholder="16" className={inp} /></label>
-              <div className="col-span-2 sm:col-span-1"><span className={lab}>{t("refrigerant")}</span><SelectMenu value={d.refrigerant} ariaLabel={t("refrigerant")} options={REFRIGERANTS} onChange={(v) => set({ refrigerant: v })} /></div>
+              <div className="col-span-2 sm:col-span-1"><span className={lab}>{t("refrigerant")}</span><SelectMenu value={d.refrigerant} ariaLabel={t("refrigerant")} options={REFRIGERANTS} onChange={(v) => set({ refrigerant: v })} /></div></>}
               <label className="col-span-full block"><span className={lab}>{tc("notes")}</span><textarea rows={2} maxLength={1000} value={d.notes} onChange={(e) => set({ notes: e.target.value })} className={`${inp} resize-y`} /></label>
             </div>
           )}

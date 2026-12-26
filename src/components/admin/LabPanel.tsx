@@ -17,7 +17,7 @@ const MODULES = [
   // Paso M.0: módulos nuevos (en construcción en beta)
   { key: "plumbing", industry: "Plumbing", status: "building" },
   { key: "electrical", industry: "Electrical", status: "planned" },
-  { key: "pool", industry: "Pool cleaning & maintenance", status: "planned" },
+  { key: "pool", industry: "Pool cleaning & maintenance", status: "building" },
   { key: "landscaping", industry: "Landscaping", status: "planned" },
   { key: "general", industry: "Other", status: "ready" },
 ] as const;
