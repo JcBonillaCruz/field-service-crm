@@ -15569,7 +15569,9 @@
     "hrs": "{h} h",
     "setLabor": "Labor cost per hour",
     "setLaborText": "For the per-pool cost: what one hour of work costs you. Leave empty to skip time.",
-    "perHour": "per hour"
+    "perHour": "per hour",
+    "setEmail": "Email the customer after the visit",
+    "setEmailText": "When a visit is finished, the customer gets an email with the photo and how the water looks."
   },
   "formWin": {
     "planCreated": "Plan created.",

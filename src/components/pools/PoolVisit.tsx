@@ -191,6 +191,8 @@ function Steps({ d, p, saved, jobId, companyId, visitId, onClose, onDone }: { d:
     // La foto también queda con los archivos del trabajo, para el reporte del cliente
     if (up) await sb.rpc("job_file_add", { p_job: jobId, p_path: up, p_kind: "after", p_caption: t("photoCaption"), p_phase: null, p_file_type: "image", p_file_name: null, p_bytes: null, p_width: null, p_height: null });
     try { localStorage.removeItem(store); } catch { /* igual */ }
+    // Paso M.3d: correo de resumen al cliente (una sola vez; el servidor decide si hay correo y si está prendido)
+    fetch("/api/jobs/pool-visit", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ visitId, poolId: p.id }) }).catch(() => {});
     onDone(((data as PoolVisitRow).doses ?? []).filter((q) => (q.short ?? 0) > 0 && q.qty).map((q) => q.name).join(", "));
   }
 

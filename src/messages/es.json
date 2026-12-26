@@ -15757,7 +15757,9 @@
     "hrs": "{h} h",
     "setLabor": "Costo de mano de obra por hora",
     "setLaborText": "Para el costo por alberca: cuánto te cuesta una hora de trabajo. Déjalo vacío para no contar el tiempo.",
-    "perHour": "por hora"
+    "perHour": "por hora",
+    "setEmail": "Correo al cliente después de la visita",
+    "setEmailText": "Al terminar cada visita, el cliente recibe un correo con la foto y cómo quedó el agua."
   },
   "formWin": {
     "planCreated": "Plan creado.",

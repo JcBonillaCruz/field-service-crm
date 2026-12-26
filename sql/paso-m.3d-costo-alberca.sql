@@ -98,3 +98,10 @@ grant execute on function public.pool_home_alerts(uuid) to authenticated;
 -- IMPORTANTE para producción: después de correr paso-v.9 (crea home_page), recrear home_page agregando la línea
 --   'pool', public.pool_home_alerts(p_company),  justo antes de  'money', v_money);
 -- (ya aplicado en beta por migración). Sin esa línea, el Inicio no muestra las alertas de alberca, pero no falla.
+
+-- ---------- Correo al cliente después de la visita ----------
+alter table public.pool_visits add column if not exists emailed_at timestamptz;
+alter table public.pool_settings add column if not exists email_client boolean not null default true;
+comment on column public.pool_visits.emailed_at is 'Cuando se envio el correo de resumen al cliente (para no mandarlo dos veces).';
+comment on column public.pool_settings.email_client is 'Mandar el correo de resumen al cliente despues de cada visita.';
+-- El armado y envío del correo es del lado del servidor (/api/jobs/pool-visit, src/lib/pool-mail.ts): no necesita SQL extra.

@@ -66,6 +66,11 @@ export default function PoolSettingsBox({ companyId, settings, say }: { companyI
         {s.old_alert && <label className="mt-3 flex items-center gap-2 text-[14.5px] text-[#0b1f3a]">{t("atYears")}
           <input key={ver} inputMode="numeric" defaultValue={s.old_years} className={inp} onBlur={(e) => { const n = Math.round(numOf(e.target.value) ?? 0); if (n === s.old_years) return; if (n < 1 || n > 50) { setVer((x) => x + 1); return; } patch({ old_years: n }); }} />{t("years")}</label>}
       </section>
+      {/* Paso M.3d: correo de resumen al cliente después de cada visita */}
+      <section className={card}>
+        <div className="flex items-center gap-4"><span className="min-w-0 flex-1"><span className={pH2}>{t("setEmail")}</span><span className="block text-[13px] text-slate-600">{t("setEmailText")}</span></span>
+          <button type="button" role="switch" aria-checked={s.email_client} aria-label={t("setEmail")} onClick={() => patch({ email_client: !s.email_client })} className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${s.email_client ? "bg-[#0f766e]" : "bg-slate-400"}`}><span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all duration-200 ${s.email_client ? "left-[22px]" : "left-0.5"}`} /></button></div>
+      </section>
       {/* Paso M.3d: costo de mano de obra por hora, para el costo por alberca (dueño y gerente) */}
       <section className={card}>
         <span className={pH2}>{t("setLabor")}</span><span className="mt-0.5 block text-[13px] text-slate-600">{t("setLaborText")}</span>
