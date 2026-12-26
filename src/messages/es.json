@@ -10380,13 +10380,19 @@
       "out_of_stock": "Surtir",
       "low_stock": "Surtir",
       "plan": "Arreglar",
-      "permit": "Ver"
+      "permit": "Ver",
+      "pool_bad": "Revisar",
+      "pool_old": "Ver"
     },
     "invBusy": "Creando…",
     "invErr": "No se pudo crear la factura. Abre el trabajo para revisarlo.",
     "permit_failed": "{name}: no pasó la inspección",
     "permit_today": "{name}: inspección hoy",
-    "permit_late": "{name}: anota cómo salió la inspección"
+    "permit_late": "{name}: anota cómo salió la inspección",
+    "poolBad": "Alberca con 2 lecturas malas: {name}",
+    "poolBadSub": "Revisa el agua",
+    "poolOld": "Equipo viejo: {name}",
+    "poolOldSub": "{years} años · posible venta"
   },
   "cleanCalc": {
     "open": "Calculadora de limpieza",

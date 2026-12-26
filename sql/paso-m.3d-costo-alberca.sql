@@ -59,3 +59,42 @@ begin
 end $$;
 revoke all on function public.pool_cost(uuid, uuid, date) from public, anon;
 grant execute on function public.pool_cost(uuid, uuid, date) to authenticated;
+
+-- ---------- Alertas de alberca para el Inicio ----------
+-- Dos visitas seguidas con lecturas malas (pH fuera de rango o cloro fuera de 2..máximo) y equipo viejo.
+create or replace function public.pool_home_alerts(p_company uuid) returns jsonb
+language sql stable security invoker set search_path = public as $$
+  with st as (
+    select coalesce((ranges->'ph'->>'min')::numeric, 7.2) phmin, coalesce((ranges->'ph'->>'max')::numeric, 7.8) phmax,
+           coalesce((ranges->>'fcMax')::numeric, 4) fcmax, coalesce(old_years, 10) oy, coalesce(old_alert, true) oa
+    from pool_settings where company_id = p_company),
+  s as (select phmin, phmax, fcmax, oy, oa from st union all select 7.2, 7.8, 4, 10, true where not exists (select 1 from st)),
+  v as (select pv.pool_id, pv.readings, pv.done_at, row_number() over (partition by pv.pool_id order by pv.done_at desc) rn
+        from pool_visits pv where pv.company_id = p_company),
+  bad as (
+    select v.pool_id, max(v.done_at) at, count(*) n,
+      bool_and((v.readings->>'ph') is not null and (
+        (v.readings->>'ph')::numeric < (select phmin from s) or (v.readings->>'ph')::numeric > (select phmax from s)
+        or (v.readings->>'fc')::numeric < 2 or (v.readings->>'fc')::numeric > (select fcmax from s))) allbad
+    from v where v.rn <= 2 group by v.pool_id),
+  oldeq as (
+    select e.pool_id, max(extract(year from now())::int - coalesce(e.mfg_year, extract(year from e.install_date)::int)) age
+    from customer_equipment e
+    where e.company_id = p_company and e.pool_id is not null and e.is_active and e.kind like 'pool_%'
+      and coalesce(e.mfg_year, extract(year from e.install_date)::int) is not null
+    group by e.pool_id),
+  nameof as (select p.id, concat_ws(' · ', coalesce(nullif(c.display_name, ''), c.company_name, 'Cliente'), p.name) title from pools p left join customers c on c.id = p.customer_id where p.company_id = p_company)
+  select coalesce(jsonb_agg(a order by a->>'kind'), '[]'::jsonb) from (
+    select jsonb_build_object('pool_id', b.pool_id, 'kind', 'pool_bad', 'at', b.at, 'title', n.title) a
+      from bad b join nameof n on n.id = b.pool_id where b.n >= 2 and b.allbad
+    union all
+    select jsonb_build_object('pool_id', o.pool_id, 'kind', 'pool_old', 'years', o.age, 'title', n.title) a
+      from oldeq o join nameof n on n.id = o.pool_id, s where s.oa and o.age >= s.oy
+  ) a;
+$$;
+revoke all on function public.pool_home_alerts(uuid) from public, anon;
+grant execute on function public.pool_home_alerts(uuid) to authenticated;
+
+-- IMPORTANTE para producción: después de correr paso-v.9 (crea home_page), recrear home_page agregando la línea
+--   'pool', public.pool_home_alerts(p_company),  justo antes de  'money', v_money);
+-- (ya aplicado en beta por migración). Sin esa línea, el Inicio no muestra las alertas de alberca, pero no falla.

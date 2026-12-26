@@ -8,7 +8,7 @@ import { daysBetween, today } from "@/lib/sales";
 // Solo LEE de las tablas que ya existen (no crea nada en la base de datos).
 // =====================================================================
 
-export type AlertApp = "jobs" | "inventory" | "finances" | "quotes";
+export type AlertApp = "jobs" | "inventory" | "finances" | "quotes" | "pool";
 export type AlertLevel = "red" | "orange" | "blue" | "gray" | "teal";
 export type HomeAlert = {
   id: string; app: AlertApp; level: AlertLevel; kind: string; title: string; sub: string; pill: string; href: string; at: string;
@@ -44,7 +44,8 @@ export async function loadHomeAlerts(supabase: SupabaseClient, companyId: string
 }
 
 // Lo que llega de la base, ya leído (de las consultas de arriba o de home_page) → los avisos de la pantalla
-export type AlertRows = { jobs: unknown; stock: unknown; digest: unknown; plans: unknown; quotes: unknown; permits: unknown };
+export type PoolAlertRow = { pool_id: string; kind: "pool_bad" | "pool_old"; title: string; at?: string; years?: number };
+export type AlertRows = { jobs: unknown; stock: unknown; digest: unknown; plans: unknown; quotes: unknown; permits: unknown; pool?: unknown };
 export function buildAlerts(src: AlertRows): HomeAlert[] {
   const out: HomeAlert[] = [];
 
@@ -118,6 +119,11 @@ export function buildAlerts(src: AlertRows): HomeAlert[] {
       days, amount: bal, customer: inv.customer_name, number: inv.number,
     });
   }
+  // Paso M.3d · Albercas: 2 lecturas malas seguidas (rojo) y equipo viejo (naranja). Van a "Para hoy".
+  for (const p of (src.pool ?? []) as PoolAlertRow[]) out.push({
+    id: `pool-${p.kind}-${p.pool_id}`, app: "pool", level: p.kind === "pool_bad" ? "red" : "orange", kind: p.kind,
+    title: p.title, sub: "", pill: "", href: `/dashboard/jobs/pools/${p.pool_id}`, at: p.at ?? new Date().toISOString(), qty: p.years,
+  });
   return [...out, ...quoteAlerts((src.quotes ?? []) as QuoteRow[])];
 }
 

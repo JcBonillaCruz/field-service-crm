@@ -10192,13 +10192,19 @@
       "out_of_stock": "Restock",
       "low_stock": "Restock",
       "plan": "Fix",
-      "permit": "Open"
+      "permit": "Open",
+      "pool_bad": "Check",
+      "pool_old": "View"
     },
     "invBusy": "Creating…",
     "invErr": "Couldn't create the invoice. Open the job to check it.",
     "permit_failed": "{name}: inspection failed",
     "permit_today": "{name}: inspection today",
-    "permit_late": "{name}: record the inspection result"
+    "permit_late": "{name}: record the inspection result",
+    "poolBad": "Pool with 2 bad readings: {name}",
+    "poolBadSub": "Check the water",
+    "poolOld": "Old equipment: {name}",
+    "poolOldSub": "{years} years · possible sale"
   },
   "cleanCalc": {
     "open": "Cleaning calculator",

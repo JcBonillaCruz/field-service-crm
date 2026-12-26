@@ -339,6 +339,9 @@ export default function JobsDashboard({ companyId, team, weekStartsOn, canSeePri
       if (a.app === "jobs" && a.kind === "plan_error") out.push({ id: `t-${a.id}`, level: "red", kind: "plan", title: a.title, sub: TT("planError"), href: a.href });
       // Paso M.0b: no pasó la inspección · inspección hoy · ya fue y falta anotar el resultado
       if (a.kind.startsWith("permit")) out.push({ id: `t-${a.id}`, level: a.level === "red" ? "red" : "orange", kind: "permit", title: TT(a.kind as "permit_failed", { name: a.title }), sub: a.sub, href: a.href });
+      // Paso M.3d: alberca con 2 lecturas malas seguidas (rojo) · equipo viejo (naranja, posible venta)
+      if (a.app === "pool") out.push({ id: `t-${a.id}`, level: a.kind === "pool_bad" ? "red" : "orange", kind: a.kind as "pool_bad" | "pool_old",
+        title: TT(a.kind === "pool_bad" ? "poolBad" : "poolOld", { name: a.title }), sub: TT(a.kind === "pool_bad" ? "poolBadSub" : "poolOldSub", { years: a.qty ?? 0 }), href: a.href });
     });
     return out;
   }, [withGroup, alerts, now, canQuotes, canSeePrice]); // eslint-disable-line react-hooks/exhaustive-deps
