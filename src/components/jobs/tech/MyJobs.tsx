@@ -126,6 +126,7 @@ export default function MyJobs({ companyId, userId, firstName = "", supplies = n
   const routeDay = isoDay(day);
   useEffect(() => {
     if (loading) return; // la ruta se pide una sola vez, cuando ya están los trabajos
+    if (initial && visits === initial.visits && routeDay === initial.day) return; // la de hoy ya vino con la pantalla
     let off = false;
     createClient().from("job_routes").select("miles, drive_min, start_point, end_point").eq("company_id", companyId).eq("user_id", userId).eq("day", routeDay).maybeSingle()
       .then(({ data, error }) => { if (!off) setRoute(error || !data ? null : { ...(data as NonNullable<typeof route>), miles: Number((data as { miles: number }).miles) }); });
