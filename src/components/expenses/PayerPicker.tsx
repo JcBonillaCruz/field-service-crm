@@ -32,7 +32,8 @@ function Dot({ name, seed, size = 30 }: { name: string; seed: string; size?: num
   return <span className="flex shrink-0 items-center justify-center rounded-full font-semibold" style={{ width: size, height: size, background: c.bg, color: c.text, fontSize: size * 0.38 }}>{initials(name)}</span>;
 }
 
-export default function PayerPicker({ companyId, people, customerId, name, onPick, onType, onCreated, hint }: {
+export default function PayerPicker({ companyId, people, customerId, name, onPick, onType, onCreated, hint, big }: {
+  big?: boolean; // ventanas nuevas: buscador grande, sin texto de ayuda
   companyId: string; people: PayerOption[]; customerId: string | null; name: string; hint?: string;
   onPick: (c: PayerOption | null) => void; onType: (text: string) => void; onCreated: (c: PayerOption) => void;
 }) {
@@ -87,17 +88,17 @@ export default function PayerPicker({ companyId, people, customerId, name, onPic
           <>
             <div className="flex gap-2">
               <div className="relative min-w-0 flex-1">
-                <svg viewBox="0 0 20 20" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" fill="none" stroke="currentColor" strokeWidth="1.9"><circle cx="9" cy="9" r="6" /><path d="m14 14 4 4" strokeLinecap="round" /></svg>
+                <svg viewBox="0 0 20 20" className={`pointer-events-none absolute top-1/2 -translate-y-1/2 ${big ? "left-4 h-[19px] w-[19px] text-[#0f766e]" : "left-3 h-4 w-4 text-slate-400"}`} fill="none" stroke="currentColor" strokeWidth="1.9"><circle cx="9" cy="9" r="6" /><path d="m14 14 4 4" strokeLinecap="round" /></svg>
                 <ComboboxInput autoComplete="off" placeholder={t("search")}
                   displayValue={() => query || name}
                   onFocus={(e) => lift(e.currentTarget)}
                   onClick={(e) => lift(e.currentTarget)}
                   onChange={(e) => { setQuery(e.target.value); onType(e.target.value); }}
-                  className={`${inputClass} pl-9`} />
+                  className={big ? "h-[52px] w-full rounded-[14px] border-2 border-[#0f766e] bg-white pl-11 pr-3 text-[15px] text-[#0b1f3a] outline-none placeholder:text-slate-500 focus:ring-4 focus:ring-[#14a39a]/15" : `${inputClass} pl-9`} />
               </div>
               {/* Botón SIEMPRE visible: así cualquiera sabe que puede crear el cliente */}
               <button type="button" onClick={() => setCreating(typed)}
-                className="group flex shrink-0 items-center gap-1.5 rounded-lg border border-[#0f766e]/30 bg-[#e9f7f4] px-3 text-[14px] font-semibold text-[#0f766e] transition-all duration-150 hover:-translate-y-0.5 hover:border-[#0f766e] hover:shadow-sm active:scale-95">
+                className={big ? "flex shrink-0 items-center gap-1.5 rounded-[14px] bg-[#d3eee6] px-4 text-[14px] font-bold text-[#0b5a54] transition-colors hover:bg-[#bfe5da]" : "group flex shrink-0 items-center gap-1.5 rounded-lg border border-[#0f766e]/30 bg-[#e9f7f4] px-3 text-[14px] font-semibold text-[#0f766e] transition-all duration-150 hover:-translate-y-0.5 hover:border-[#0f766e] hover:shadow-sm active:scale-95"}>
                 <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#0f766e] text-white transition-transform duration-200 group-hover:rotate-90"><svg viewBox="0 0 20 20" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round"><path d="M10 5v10M5 10h10" /></svg></span>
                 {t("new")}<span className="hidden sm:inline"> {t("customerWord")}</span>
               </button>
@@ -130,7 +131,7 @@ export default function PayerPicker({ companyId, people, customerId, name, onPic
           </>
         )}
       </Combobox>
-      <p className="mt-1 text-[12px] text-slate-400">{hint ?? t.rich("hint", { b: (c) => <b className="font-semibold text-[#0f766e]">{c}</b> })}</p>
+      {!big && <p className="mt-1 text-[12px] text-slate-400">{hint ?? t.rich("hint", { b: (c) => <b className="font-semibold text-[#0f766e]">{c}</b> })}</p>}
     </div>
   );
 }

@@ -4,15 +4,14 @@ import { CrewPicker, useCrews } from "@/components/jobs/crews/CrewPicker";
 import { crewAppIds } from "@/lib/crews";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import NewSiteBox, { EMPTY_SITE, NewSite, insertSite, siteBlank, siteReady } from "@/components/jobs/NewSiteBox";
+import { EMPTY_SITE, NewSite, insertSite, siteBlank, siteReady } from "@/components/jobs/NewSiteBox";
 import { inputClass } from "@/components/customers/ui";
-import { FormHeader, FormRow, SaveBar, SectionTitle } from "@/components/catalog/FormBits";
+import { ArrivalPick, Big, COLS, DayPick, EXTRA, Fold, Folds, LEFT, MoneyCell, NOTE, People, RIGHT, Seg, Small, WHAT_CELL, WhatCard, WinFoot, WinHead } from "@/components/ui/WindowKit";
+import WhoBlock from "@/components/jobs/WhoBlock";
 import SelectMenu from "@/components/ui/SelectMenu";
 import DatePicker from "@/components/ui/DatePicker";
-import PayerPicker from "@/components/expenses/PayerPicker";
 import type { PayerOption } from "@/components/expenses/ExpensesWorkspace";
-import { TechDot } from "@/components/jobs/EventBar";
-import { ARRIVAL_WINDOWS, JobSettings, JobType, TeamMember, addressLine, durationLabel, isoDay, receivesJobs, timeToMin } from "@/lib/jobs";
+import { JobSettings, JobType, TeamMember, durationLabel, fromIsoDay, isoDay, receivesJobs, timeToMin } from "@/lib/jobs";
 import { askConfirm } from "@/lib/confirm";
 import { CLEANING_PRESETS, FreqPreset, HORIZON_DAYS, Plan, PlanBilling, PlanService, cleaningFreq, freqFromPreset, presetOf } from "@/lib/maintenance";
 import { useCompanyModule } from "@/components/AppShell";
@@ -29,7 +28,6 @@ type Sub = { id: string; number: string; profile_name: string | null; status: st
 
 const TIMES = Array.from({ length: 96 }, (_, i) => i * 15);
 const DURATIONS = [30, 45, 60, 90, 120, 150, 180, 240, 300, 360, 480];
-const seg = (on: boolean) => `rounded-lg border px-3 py-1.5 text-[13.5px] font-medium transition-all ${on ? "border-[#0f766e] bg-[#f3fbf8] text-[#0b1f3a]" : "border-slate-200 text-slate-600 hover:border-slate-300"}`;
 
 // Jobs → Maintenance plans → New / Edit (Paso 5.11). Siempre en ventana flotante.
 export default function PlanForm({ companyId, actor, settings, types, team, customers: initialCustomers, initial, defaults, modal }: {
@@ -38,8 +36,9 @@ export default function PlanForm({ companyId, actor, settings, types, team, cust
 }) {
   const t = useTranslations("planForm");
   const tj = useTranslations("jobForm");
+  const w = useTranslations("win");
   const jt = useJobsTx();
-  const { usd, arrival: arrivalLabel } = jt;
+  const { usd } = jt;
   const timeLabel = (m: number) => jt.time(new Date(2000, 0, 1, 0, m));
   const px = usePlanTx();
   const { planError } = px;
@@ -52,7 +51,6 @@ export default function PlanForm({ companyId, actor, settings, types, team, cust
   const FREQ_PRESETS = cleaning ? px.presets.filter((p) => CLEANING_PRESETS.includes(p.value)) : px.presets;
   const [customers, setCustomers] = useState(initialCustomers);
   const [customerId, setCustomerId] = useState<string | null>(initial?.customer_id ?? defaults?.customer ?? null);
-  const [typed, setTyped] = useState("");
   const [addresses, setAddresses] = useState<Addr[]>([]);
   const [addressId, setAddressId] = useState(initial?.address_id ?? "");
   const [newSite, setNewSite] = useState<NewSite | null>(null);
@@ -141,13 +139,6 @@ export default function PlanForm({ companyId, actor, settings, types, team, cust
   const customer = customers.find((c) => c.id === customerId) ?? null;
   const activeTypes = types.filter((x) => x.is_active || x.id === typeId);
   const techs = useMemo(() => team.filter((m) => receivesJobs(m) || techIds.includes(m.user_id)), [team, techIds]);
-  const [techQ, setTechQ] = useState("");
-  const manyTechs = techs.length > 8;
-  const techShown = useMemo(() => {
-    if (!manyTechs) return techs;
-    const q = techQ.trim().toLowerCase();
-    return [...techs.filter((m) => techIds.includes(m.user_id)), ...techs.filter((m) => !techIds.includes(m.user_id) && (!q || m.full_name.toLowerCase().includes(q))).slice(0, q ? 12 : 6)];
-  }, [manyTechs, techs, techQ, techIds]);
 
   // Job Sites y suscripciones del cliente elegido
   useEffect(() => {
@@ -365,130 +356,26 @@ export default function PlanForm({ companyId, actor, settings, types, team, cust
               )}
   </>);
 
+  const num = "h-11 w-20 rounded-[11px] border border-[#cbd5df] bg-white px-2 text-center text-[15px] font-semibold text-[#0b1f3a] outline-none focus:border-[#0f766e]";
+  const sum1 = `${freqText.charAt(0).toUpperCase()}${freqText.slice(1)}${startDate ? ` · ${w("since", { d: jt.date(fromIsoDay(startDate), { day: "numeric", month: "long" }) })}` : ""}, ${timeLabel(startMin)}`;
+  const sum2 = [customer?.display_name ?? w("noCustomer"), techIds.map((id) => team.find((m) => m.user_id === id)?.full_name).filter(Boolean).join(", ") || w("noTech")].join(" · ");
   return (
-    <form onSubmit={submit} noValidate autoComplete="off" className={`flex min-w-0 flex-col overflow-x-hidden bg-white h-full overflow-y-auto overscroll-contain`}>
-      <FormHeader title={cleaning ? (editing ? t("editTitleC") : t("newTitleC")) : editing ? t("editTitle") : t("newTitle")} onClose={modal.onClose} />
-
-      <div className="space-y-6 border-b border-slate-200 px-5 py-7 sm:px-8">
-        <div className="grid max-w-[1000px] grid-cols-[minmax(0,1fr)] gap-6">
-          <FormRow label={t("customer")} required hint={t("customerHint")} alignTop width="max-w-[560px]">
-            <PayerPicker companyId={companyId} people={customers} customerId={customerId} name={typed}
-              onPick={(c) => setCustomerId(c?.id ?? null)} onType={setTyped}
-              onCreated={(c) => { setCustomers((l) => [c, ...l]); setCustomerId(c.id); }} hint={t("pickerHint")} />
-          </FormRow>
-          {customerId && (
-            <FormRow label={t("site")} hint={t("siteHint")} alignTop width="max-w-[560px]">
-              {newSite ? <NewSiteBox value={newSite} onChange={setNewSite} onCancel={() => setNewSite(null)} /> : <div className="flex gap-2"><div className="min-w-0 flex-1">
-              <SelectMenu value={addressId} ariaLabel={t("siteAria")} placeholder={addresses.length ? t("chooseSite") : t("noAddr")}
-                options={addresses.map((a) => ({ value: a.id, label: `${a.label ? `${a.label} · ` : ""}${addressLine(a)}` }))} onChange={setAddressId} /></div>
-                <button type="button" onClick={() => setNewSite(EMPTY_SITE)} className="shrink-0 rounded-lg border border-[#0f766e]/30 bg-[#e9f7f4] px-3 text-[13.5px] font-semibold text-[#0f766e] transition-colors hover:border-[#0f766e]">{tj("addSite")}</button></div>}
-            </FormRow>
-          )}
-          <FormRow label={t("type")} hint={cleaning ? t("typeHintC") : t("typeHint")} width="max-w-[340px]">
-            <SelectMenu value={typeId} ariaLabel={t("type")} placeholder={t("chooseType")}
-              options={[{ value: "", label: t("noType") }, ...activeTypes.map((x) => ({ value: x.id, label: `${x.name}${!cleaning && x.form_kind === "tune_up" ? t("tuneForm") : ""}` }))]} onChange={pickType} />
-          </FormRow>
-          <FormRow label={t("name")} required htmlFor="p-name" hint={t("nameHint")} width="max-w-[560px]">
-            <input id="p-name" value={name} onChange={(e) => { setName(e.target.value); setNameTouched(true); }} maxLength={120} placeholder={cleaning ? t("namePhC") : t("namePh")} className={inputClass} />
-          </FormRow>
-          <FormRow label={t("included")} htmlFor="p-desc" alignTop width="max-w-[560px]">
-            <textarea id="p-desc" value={description} onChange={(e) => setDescription(e.target.value)} rows={2} placeholder={t("includedPh")} className={`${inputClass} resize-y`} />
-          </FormRow>
-          <FormRow label={t("techNotes")} htmlFor="p-tech" alignTop width="max-w-[560px]">
-            <textarea id="p-tech" value={techNotes} onChange={(e) => setTechNotes(e.target.value)} rows={2} placeholder={cleaning ? t("techNotesPhC") : t("techNotesPh")} className={`${inputClass} resize-y`} />
-          </FormRow>
-        </div>
-      </div>
-
-      {/* Cada cuánto */}
-      <div className="border-b border-slate-200 px-5 py-7 sm:px-8">
-        <div className="grid max-w-[1000px] grid-cols-[minmax(0,1fr)] gap-6">
-          <SectionTitle>{t("visits")}</SectionTitle>
-          <FormRow label={t("repeats")} alignTop width="max-w-[560px]">
-            <SelectMenu value={preset} ariaLabel={t("repeats")} options={FREQ_PRESETS} onChange={(v) => { const p = v as FreqPreset; setPreset(p); if (p === "n_months" && every < 2) setEveryN("6"); if (p === "n_days") setEveryN("10"); }} />
-            {(preset === "n_months" || preset === "n_days") && (
-              <div className="mt-2.5 flex items-center gap-2 text-[14px] text-slate-600 animate-[bp-fade_0.2s_ease-out]">
-                {t("every")}
-                <input inputMode="numeric" aria-label={preset === "n_months" ? t("monthsA") : t("daysA")} value={everyN} onChange={(e) => setEveryN(e.target.value.replace(/\D/g, "").slice(0, 3))} className="w-20 rounded-lg border border-slate-200 bg-slate-50 px-2 py-2 text-center text-[15px] focus:border-[#0f766e] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#14a39a]/15" />
-                {preset === "n_months" ? t("months") : t("days")}
-              </div>
-            )}
-            {preset === "seasonal" && (
-              <div className="mt-2.5 animate-[bp-fade_0.2s_ease-out]">
-                <div className="grid grid-cols-6 gap-1.5 sm:max-w-[420px]">
-                  {MONTHS.map((m, i) => { const on = months.includes(i + 1); return (
-                    <button key={m} type="button" aria-pressed={on} onClick={() => setMonths((l) => (on ? l.filter((x) => x !== i + 1) : [...l, i + 1]))}
-                      className={`rounded-lg border py-1.5 text-[13px] font-medium transition-all ${on ? "border-[#0f766e] bg-[#f3fbf8] text-[#0b1f3a]" : "border-slate-200 text-slate-500 hover:border-slate-300"}`}>{m}</button>
-                  ); })}
-                </div>
-                <p className="mt-1.5 text-[12px] text-slate-400">{t("seasonHint")}</p>
-              </div>
-            )}
-          </FormRow>
-          <FormRow label={t("first")} hint={t("firstHint")} width="max-w-[260px]"><DatePicker value={startDate} onChange={setStartDate} /></FormRow>
-          <FormRow label={t("time")} width="max-w-[460px]">
-            <div className="flex items-center gap-2">
-              <div className="flex-1"><SelectMenu value={String(startMin)} ariaLabel={t("startTime")} options={timeOpts} onChange={(v) => setStartMin(Number(v))} /></div>
-              <span className="text-slate-400">{t("for")}</span>
-              <div className="flex-1"><SelectMenu value={String(duration)} ariaLabel={t("duration")} options={durOpts} onChange={(v) => setDuration(Number(v))} /></div>
+    <form onSubmit={submit} noValidate autoComplete="off" className="flex h-full min-h-0 flex-col bg-white">
+      <WinHead title={cleaning ? (editing ? t("editTitleC") : t("newTitleC")) : editing ? t("editTitle") : t("newTitle")} onClose={modal.onClose} />
+      <div className={COLS}>
+        <div className={LEFT}>
+          <WhoBlock title={w("whoPlan")} companyId={companyId} customers={customers} customerId={customerId} onPick={setCustomerId}
+            onCreated={(c) => { setCustomers((l) => [c, ...l]); setCustomerId(c.id); }}
+            site={{ addresses, id: addressId, onId: setAddressId, draft: newSite, onDraft: setNewSite }} />
+          <WhatCard id="p-name" label={t("name")} value={name} onChange={(v) => { setName(v); setNameTouched(true); }} placeholder={cleaning ? t("namePhC") : t("namePh")} details={description} onDetails={setDescription} detailsLabel={t("included")} detailsPh={t("includedPh")}>
+            <div className={WHAT_CELL}>
+              <SelectMenu size="cell" cellLabel={t("type")} value={typeId} ariaLabel={t("type")} placeholder={t("chooseType")}
+                options={[{ value: "", label: t("noType") }, ...activeTypes.map((x) => ({ value: x.id, label: `${x.name}${!cleaning && x.form_kind === "tune_up" ? t("tuneForm") : ""}` }))]} onChange={pickType} />
             </div>
-          </FormRow>
-          <FormRow label={t("arrival")} hint={t("arrivalHint")} width="max-w-[560px]">
-            <div className="flex flex-wrap gap-2">
-              {ARRIVAL_WINDOWS.map((m) => <button key={m} type="button" onClick={() => setArrival(m)} className={seg(arrival === m)}>{arrivalLabel(m)}</button>)}
-            </div>
-          </FormRow>
-          <FormRow label={t("closed")} width="max-w-[560px]">
-            <label className="flex cursor-pointer items-start gap-2.5 text-[14px] text-slate-700">
-              <input type="checkbox" checked={skipClosed} onChange={(e) => setSkipClosed(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[#0f766e]" />
-              {t("closedText")}
-            </label>
-          </FormRow>
-          {crews.length > 0 && (
-            <FormRow label={t("crew")} hint={t("crewHint")} alignTop width="max-w-[640px]">
-              <CrewPicker crews={crews} value={crewId} onChange={pickCrew} />
-            </FormRow>
-          )}
-          <FormRow label={t("collabs")} hint={t("collabsHint")} alignTop width="max-w-[640px]">
-            {techs.length === 0 ? <p className="pt-2 text-[13.5px] text-slate-500">{t("noCollabs")}</p> : (
-              <div className="flex flex-wrap gap-2">
-                {manyTechs && <input value={techQ} onChange={(e) => setTechQ(e.target.value)} placeholder={t("searchCollabs", { n: techs.length })} className={`${inputClass} mb-1 w-full`} />}
-                {techShown.map((m) => {
-                  const i = techIds.indexOf(m.user_id), on = i >= 0;
-                  return (
-                    <div key={m.user_id} className={`flex items-center gap-2 rounded-full border py-1 pl-1 pr-3 text-[13.5px] transition-all ${on ? "border-transparent text-[#0b1f3a] shadow-sm" : "border-slate-200 text-slate-600 hover:border-slate-300"}`}
-                      style={on ? { background: `${m.color}18`, boxShadow: `inset 0 0 0 1.5px ${m.color}` } : undefined}>
-                      <button type="button" onClick={() => toggleTech(m.user_id)} className="flex items-center gap-2" aria-pressed={on}>
-                        <TechDot t={m} size={26} ring={false} /><span className="font-medium">{m.full_name}</span>
-                      </button>
-                      {on && (i === 0 ? <span className="rounded-full bg-white px-1.5 text-[10.5px] font-semibold" style={{ color: m.color }}>{t("lead")}</span>
-                        : <button type="button" onClick={() => makeLead(m.user_id)} className="rounded-full px-1.5 text-[10.5px] font-semibold text-slate-400 hover:bg-white hover:text-[#0f766e]">{t("makeLead")}</button>)}
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </FormRow>
-          <FormRow label={t("ends")} alignTop width="max-w-[560px]">
-            <div className="flex flex-wrap gap-2">
-              {([["never", t("never")], ["count", t("afterN")], ["date", t("onDate")]] as const).map(([v, l]) => <button key={v} type="button" onClick={() => setEndKind(v)} className={seg(endKind === v)}>{l}</button>)}
-            </div>
-            {endKind === "count" && (
-              <div className="mt-2.5 flex items-center gap-2 text-[14px] text-slate-600 animate-[bp-fade_0.2s_ease-out]">
-                <input inputMode="numeric" aria-label={t("nVisits")} value={endCount} onChange={(e) => setEndCount(e.target.value.replace(/\D/g, "").slice(0, 3))} className="w-20 rounded-lg border border-slate-200 bg-slate-50 px-2 py-2 text-center text-[15px] focus:border-[#0f766e] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#14a39a]/15" />{t("inTotal")}
-              </div>
-            )}
-            {endKind === "date" && <div className="mt-2.5 max-w-[260px] animate-[bp-fade_0.2s_ease-out]"><DatePicker value={endDate} onChange={setEndDate} minDate={startDate || undefined} /></div>}
-          </FormRow>
-        </div>
-      </div>
-
-      {/* Servicios y cobro */}
-      <div className="px-5 py-7 sm:px-8">
-        <div className="grid max-w-[1000px] grid-cols-[minmax(0,1fr)] gap-6">
-          <SectionTitle>{cleaning ? t("priceBill") : t("servBill")}</SectionTitle>
-          {cleaning ? (
-            <>
+            {!cleaning && <MoneyCell id="p-price" label={t("price")} value={price} onChange={(v) => { setPrice(v); setPriceTouched(true); }} />}
+          </WhatCard>
+          {cleaning && (
+            <div>
               {/* Paso 7.3b: en el formulario solo queda la tarjeta; todo el precio y cobro va en la ventana emergente */}
               <PriceSummary total={calcRes ? calcRes.total : Number(price) > 0 ? Number(price) : null} lines={calcRes?.lines ?? []} onEdit={openPrice}
                 emptyText={typeId ? t("sumNoPrice") : t("sumPickType")}
@@ -505,34 +392,75 @@ export default function PlanForm({ companyId, actor, settings, types, team, cust
                     {priceInput}
                   </div>
                 )}
-                <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
-                  {altBlock}
-                </div>
+                <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">{altBlock}</div>
                 <div>
                   <p className="mb-2 text-[13px] font-semibold text-slate-700">{t("how")}</p>
                   {billingBlock}
                 </div>
               </PriceModal>
-            </>
-          ) : (
-            <>
-              <FormRow label={t("services")} hint={t("servicesHint")} alignTop width="max-w-[560px]">
-                {servicesBlock}
-              </FormRow>
-              <FormRow label={t("price")} htmlFor="p-price" hint={t("priceHint")} width="max-w-[220px]">
-                {priceInput}
-              </FormRow>
-              <FormRow label={t("how")} alignTop width="max-w-[560px]">
-                {billingBlock}
-              </FormRow>
-            </>
+            </div>
           )}
-          <p className="max-w-[760px] rounded-xl bg-slate-50 px-4 py-3 text-[13px] leading-relaxed text-slate-600">
-            {t("footer", { n: HORIZON_DAYS })}
-          </p>
+          <section className={EXTRA}>
+            <Small>{w("extras")}</Small>
+            <Folds>
+              {!cleaning && <Fold icon="tools" title={t("services")} sum={services.length ? services.map((x) => x.name).join(", ") : w("noneM")} hint={t("servicesHint")}>{servicesBlock}</Fold>}
+              {!cleaning && <Fold icon="money" title={t("how")} sum={BILLING.find((b) => b.value === billing)?.label ?? ""}>{billingBlock}</Fold>}
+              <Fold icon="note" title={t("techNotes")} sum={techNotes.trim() || w("empty")}>
+                <textarea aria-label={t("techNotes")} value={techNotes} onChange={(e) => setTechNotes(e.target.value)} rows={3} placeholder={cleaning ? t("techNotesPhC") : t("techNotesPh")} className={NOTE} />
+              </Fold>
+            </Folds>
+            <p className="mt-3 text-[13px] leading-relaxed text-slate-600">{t("footer", { n: HORIZON_DAYS })}</p>
+          </section>
+        </div>
+
+        <div className={RIGHT}>
+          <div>
+            <Big>{w("every")}</Big>
+            <SelectMenu value={preset} ariaLabel={t("repeats")} options={FREQ_PRESETS} onChange={(v) => { const p = v as FreqPreset; setPreset(p); if (p === "n_months" && every < 2) setEveryN("6"); if (p === "n_days") setEveryN("10"); }} />
+            {(preset === "n_months" || preset === "n_days") && (
+              <div className="mt-2.5 flex items-center gap-2 text-[14px] text-slate-700">
+                {t("every")}<input inputMode="numeric" aria-label={preset === "n_months" ? t("monthsA") : t("daysA")} value={everyN} onChange={(e) => setEveryN(e.target.value.replace(/\D/g, "").slice(0, 3))} className={num} />{preset === "n_months" ? t("months") : t("days")}
+              </div>
+            )}
+            {preset === "seasonal" && (
+              <div className="mt-2.5">
+                <div className="grid grid-cols-6 gap-1.5">
+                  {MONTHS.map((m, i) => { const on = months.includes(i + 1); return (
+                    <button key={m} type="button" aria-pressed={on} onClick={() => setMonths((l) => (on ? l.filter((x) => x !== i + 1) : [...l, i + 1]))}
+                      className={`h-10 rounded-[10px] border text-[13px] font-medium transition-colors ${on ? "border-[#0f766e] bg-[#0f766e] text-white" : "border-[#d3dce5] bg-white text-slate-700 hover:border-[#0f766e]"}`}>{m}</button>
+                  ); })}
+                </div>
+                <p className="mt-1.5 text-[13px] text-slate-600">{t("seasonHint")}</p>
+              </div>
+            )}
+          </div>
+          <DayPick title={w("starts")} value={startDate} onChange={setStartDate} workDays={settings.business_days} />
+          <div>
+            <Big>{w("time")}</Big>
+            <div className="flex items-center rounded-[14px] border border-[#cbd5df] bg-white">
+              <div className="min-w-0 flex-1"><SelectMenu size="time" value={String(startMin)} ariaLabel={t("startTime")} options={timeOpts} onChange={(v) => setStartMin(Number(v))} /></div>
+              <span className="shrink-0 text-[13px] text-slate-600">{t("for")}</span>
+              <div className="min-w-0 flex-1"><SelectMenu size="time" value={String(duration)} ariaLabel={t("duration")} options={durOpts} onChange={(v) => setDuration(Number(v))} /></div>
+            </div>
+          </div>
+          <ArrivalPick value={arrival} onChange={setArrival} start={startMin} />
+          <label className="flex cursor-pointer items-start gap-2.5 text-[14px] text-slate-700">
+            <input type="checkbox" checked={skipClosed} onChange={(e) => setSkipClosed(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-[#0f766e]" />{t("closedText")}
+          </label>
+          <div>
+            <Big>{w("team")}</Big>
+            {crews.length > 0 && <div className="mb-2.5"><CrewPicker crews={crews} value={crewId} onChange={pickCrew} /></div>}
+            {techs.length === 0 ? <p className="text-[13.5px] text-slate-600">{t("noCollabs")}</p> : <People team={techs} ids={techIds} onToggle={toggleTech} onLead={makeLead} />}
+          </div>
+          <div>
+            <Big>{w("ends")}</Big>
+            <Seg aria={t("ends")} value={endKind} onChange={setEndKind} opts={[{ value: "never", label: t("never") }, { value: "count", label: w("endCount") }, { value: "date", label: w("endDate") }]} />
+            {endKind === "count" && <div className="mt-2.5 flex items-center gap-2 text-[14px] text-slate-700"><input inputMode="numeric" aria-label={t("nVisits")} value={endCount} onChange={(e) => setEndCount(e.target.value.replace(/\D/g, "").slice(0, 3))} className={num} />{t("inTotal")}</div>}
+            {endKind === "date" && <div className="mt-2.5"><DatePicker value={endDate} onChange={setEndDate} minDate={startDate || undefined} /></div>}
+          </div>
         </div>
       </div>
-      <SaveBar saving={saving} onCancel={modal.onClose} error={error} saveLabel={editing ? t("savePlan") : t("createPlan")} />
+      <WinFoot sum={[sum1, sum2]} error={error} saving={saving} save={editing ? t("savePlan") : t("createPlan")} onCancel={modal.onClose} />
     </form>
   );
 }

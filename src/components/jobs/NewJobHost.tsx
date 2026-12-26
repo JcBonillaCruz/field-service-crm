@@ -12,7 +12,7 @@ import PopLayer from "@/components/jobs/forms/PopLayer";
 import { useTranslations } from "next-intl";
 import NewItemModal, { NewSlot } from "@/components/jobs/NewItemModal";
 import JobForm, { type JobFormInitial } from "@/components/jobs/JobForm";
-import { FormHeader } from "@/components/catalog/FormBits";
+import { WIN_BOX, WinHead } from "@/components/ui/WindowKit";
 import { askConfirm } from "@/lib/confirm";
 import { FORM_EVENT, FormTarget, formTarget } from "@/lib/form-window";
 import { loadJobEdit } from "@/lib/job-edit-load";
@@ -171,14 +171,14 @@ export default function NewJobHost({ companyId, canQuote, pool = false, actor = 
     <>
       {win?.kind === "slot" && data && (
         <NewItemModal companyId={companyId} settings={data.settings} types={data.types} tags={data.tags} team={data.team} templates={data.templates}
-          customers={data.customers} offs={data.offs} visits={[]} canQuote={canQuote} offReady={data.offReady} slot={win.slot} showSlot={false}
+          customers={data.customers} offs={data.offs} visits={[]} canQuote={canQuote} offReady={data.offReady} slot={win.slot}
           onClose={close} onSaved={saved} />
       )}
       {win && win.kind !== "slot" && (
-        <PopLayer onClose={leave} label={win.kind === "wait" ? win.label : win.kind === "job" ? t("editJob") : t(win.plan ? "editPlan" : "newPlan")} z={96} className="items-stretch justify-center bg-slate-900/45 backdrop-blur-[2px] sm:items-center sm:p-6">
-          <div onInput={touch} className="h-[100dvh] w-full overflow-hidden bg-white shadow-[0_30px_80px_rgba(15,40,60,0.35)] sm:h-[min(92dvh,56rem)] sm:max-w-[62rem] sm:rounded-2xl">
+        <PopLayer onClose={leave} label={win.kind === "wait" ? win.label : win.kind === "job" ? t("editJob") : t(win.plan ? "editPlan" : "newPlan")} z={96} className="items-stretch justify-center bg-slate-900/45 backdrop-blur-[2px] sm:items-center sm:p-4">
+          <div onInput={touch} className={WIN_BOX}>
             {win.kind === "wait" || !data ? (
-              <div className="p-5 sm:p-8" aria-busy="true"><FormHeader title={win.kind === "wait" ? win.label : ""} onClose={close} /><div className="mt-6 space-y-5">{[0, 1, 2, 3, 4].map((i) => <div key={i} className="h-11 animate-pulse rounded-lg bg-slate-100" />)}</div></div>
+              <div aria-busy="true"><WinHead title={win.kind === "wait" ? win.label : ""} onClose={close} /><div className="space-y-5 p-5 md:p-7">{[74, 180, 88, 190].map((h) => <div key={h} style={{ height: h }} className="animate-pulse rounded-2xl bg-slate-100" />)}</div></div>
             ) : win.kind === "job" ? (
               <JobForm key={win.job.id} companyId={companyId} settings={data.settings} types={data.types} tags={data.tags} team={data.team} templates={data.templates} customers={data.customers} initial={win.job}
                 modal={{ formId: "edit-job", offs: data.offs, onClose: leave, onSaved: (date, on) => saved(t("saved"), on ? date : undefined), onDone: (w) => saved(t(w === "cancelled" ? "jobCancelled" : "jobRestored")) }} />

@@ -7,7 +7,9 @@ import InstallPrompt from "@/components/InstallPrompt";
 import DropdownRoom from "@/components/DropdownRoom";
 import NavProgress from "@/components/NavProgress";
 import { Suspense } from "react";
-import { NextIntlClientProvider } from "next-intl";
+import { cookies } from "next/headers";
+import ClientTexts from "@/i18n/ClientTexts";
+import { MODULE_COOKIE } from "@/i18n/module-words";
 import { getLocale } from "next-intl/server";
 
 // Paso M.0 · Letra Poppins en toda la app, guardada dentro del proyecto (src/app/fonts), igual que antes Plus Jakarta:
@@ -46,19 +48,19 @@ export const viewport: Viewport = {
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   // Paso 6.1: idioma de la persona (cookie / navegador). Los textos llegan a los componentes del navegador
-  // por NextIntlClientProvider (hereda las traducciones del servidor).
+  // por ClientTexts (un archivo por idioma que el navegador guarda; no van dentro de cada página).
   const locale = await getLocale();
   return (
     <html lang={locale}>
       <body className={`${poppins.className} ${poppins.variable} bg-white text-slate-900 antialiased`}>
-        <NextIntlClientProvider>
+        <ClientTexts locale={locale} mod={cookies().get(MODULE_COOKIE)?.value}>
           <Suspense fallback={null}><NavProgress /></Suspense>
           <SplashScreen />
           <ConfirmHost />
           <InstallPrompt />
           {children}
           <DropdownRoom />
-        </NextIntlClientProvider>
+        </ClientTexts>
       </body>
     </html>
   );

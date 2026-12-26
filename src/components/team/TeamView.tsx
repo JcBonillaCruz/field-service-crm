@@ -40,9 +40,9 @@ export default function TeamView({ companyId, members, invites, vanOf, me, myRol
   const [role, setRole] = useState("all");
   const [toast, setToast] = useState("");
   const say = (m: string) => { setToast(m); setTimeout(() => setToast(""), 2400); };
-  // Presencia en vivo: se actualiza cada minuto
+  // Presencia en vivo: se actualiza cada 2 minutos y solo si la pestaña está a la vista
   const [now, setNow] = useState(() => Date.now());
-  useEffect(() => { const iv = setInterval(() => { setNow(Date.now()); router.refresh(); }, 60000); return () => clearInterval(iv); }, [router]);
+  useEffect(() => { const iv = setInterval(() => { if (document.visibilityState !== "visible") return; setNow(Date.now()); router.refresh(); }, 120000); return () => clearInterval(iv); }, [router]);
   // Un clic en cualquier parte de la fila abre a esa persona (menos sobre el teléfono, el lápiz, la papelera o el menú ⋯)
   const openRow = (e: React.MouseEvent | React.KeyboardEvent, m: Member) => {
     if ((e.target as HTMLElement).closest("a, button, input, [role='menu'], [role='menuitem'], [role='dialog']")) return;

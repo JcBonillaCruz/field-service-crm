@@ -968,7 +968,11 @@
           "heating": "Calefacción"
         },
         "refrigerant": {
-          "other": "Otro"
+          "other": "Otro",
+          "R-410A": "R-410A",
+          "R-22": "R-22",
+          "R-32": "R-32",
+          "R-454B": "R-454B"
         },
         "metering": {
           "txv": "TXV",
@@ -1171,7 +1175,8 @@
     },
     "ph": {
       "tune_up": {
-        "recommendations": "Reparaciones o piezas que recomiendas"
+        "recommendations": "Reparaciones o piezas que recomiendas",
+        "filter_size": "20x25x1"
       },
       "work": {
         "found": "El problema y dónde está",
@@ -15746,5 +15751,45 @@
     "editPlan": "Editar plan",
     "newPlan": "Nuevo plan",
     "newJob": "Nuevo trabajo"
+  },
+  "win": {
+    "who": "¿Para quién es el trabajo?",
+    "whoPlan": "¿Para quién es el plan?",
+    "whoQuote": "¿Para quién es la cotización?",
+    "what": "¿Qué hay que hacer?",
+    "whatPh": "Escríbelo en pocas palabras",
+    "detailsPh": "Detalles que el equipo debe saber (opcional)",
+    "estimate": "Precio estimado",
+    "setDate": "Poner fecha",
+    "noDate": "Sin fecha",
+    "day": "¿Qué día?",
+    "time": "¿A qué hora?",
+    "team": "¿Quién va?",
+    "after": "Fuera de horario:",
+    "afterText": "se avisa al dueño.{fee, select, none {} other { Cargo: {fee}.}}",
+    "exact": "Exacta",
+    "sees": "El cliente ve:",
+    "seesRange": "entre {a} y {b}",
+    "seesExact": "llega a las {a}",
+    "extras": "Para el técnico y la oficina",
+    "nQuestions": "{n, plural, one {# pregunta} other {# preguntas}}",
+    "nTasks": "{n, plural, one {# tarea} other {# tareas}}",
+    "none": "Ninguna",
+    "noneM": "Ninguno",
+    "empty": "Vacía",
+    "noteTech": "Nota para el técnico",
+    "noteOffice": "Nota solo de oficina",
+    "change": "Cambiar",
+    "otherSite": "Otra dirección",
+    "addAddr": "Agregar dirección",
+    "noCustomer": "Falta el cliente",
+    "noTech": "Sin técnico todavía",
+    "every": "¿Cada cuánto?",
+    "starts": "¿Cuándo empieza?",
+    "ends": "¿Cuándo termina?",
+    "since": "desde el {d}",
+    "offWho": "¿Quién descansa?",
+    "endCount": "Por visitas",
+    "endDate": "En una fecha"
   }
 }
