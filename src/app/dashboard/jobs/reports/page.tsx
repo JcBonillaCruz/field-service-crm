@@ -41,13 +41,15 @@ export default async function JobReportsPage({ searchParams }: { searchParams?: 
     return <><TimeTabs tab={tab} canPay={canPay} canMoney={canMoney} /><JobReports key={tab} hideTabs companyId={current.id} team={data.team} weekStartsOn={data.settings.week_starts_on} initialTab={tab} initial={initial}
       companyName={current.name} preparedBy={data.team.find((m) => m.user_id === user.id)?.full_name ?? user.email ?? ""} /></>;
   }
-  const ctx = await financeContext();
   // Paso M.1: en los oficios nuevos (Plomería…) arriba va el Reporte de trabajos: Cobrado · Gastos · Ganancia (dueño y gerente)
   const mod = moduleOf(current.industry ?? null);
   const trade = canPay && NEW_TRADES.has(mod);
-  // Velocidad 4 (25 dic): los 6 meses (o solo el actual) se piden una vez y los usan el reporte del oficio y las tarjetas
+  // Velocidad 4 (25 dic): los 6 meses (o solo el actual) se piden una vez y los usan el reporte del oficio y las tarjetas.
+  // El equipo y los meses salen de una vez, sin esperar a la zona horaria (solo la necesitan los cobros).
   const months = lastMonths(trade ? 6 : 1);
-  const monthsP = loadMonthReports(supabase, current.id, months);
+  const basicsP = jobBasics(current.id), monthsP = loadMonthReports(supabase, current.id, months);
+  basicsP.catch(() => null); monthsP.catch(() => null); // si algo falla, cada tarjeta lo maneja abajo
+  const ctx = await financeContext();
   const [ov, minis, tr] = await Promise.all([
     canMoney ? loadOverview(supabase, current.id, ctx.today, ctx.weekStartsOn).catch(() => null) : Promise.resolve(null),
     monthsP.then((raws) => loadMinis(raws[raws.length - 1], current.id, user.id, canPay)).catch(() => null),

@@ -66,11 +66,14 @@ export async function loadTypePay(supabase: SupabaseClient, companyId: string, j
   const jobType: Record<string, string | null> = {};
   const chunks: string[][] = [];
   for (let i = 0; i < ids.length; i += 100) chunks.push(ids.slice(i, i + 100));
-  const got = await Promise.all(chunks.map((c) => supabase.from("jobs").select("id, job_type_id").eq("company_id", companyId).in("id", c)));
+  // Velocidad 4: el tipo de cada trabajo y cuántas personas lo hicieron van a la vez (antes uno después del otro)
+  const [got, pc] = await Promise.all([
+    Promise.all(chunks.map((c) => supabase.from("jobs").select("id, job_type_id").eq("company_id", companyId).in("id", c))),
+    // Cuántas personas hicieron cada trabajo (sin el SQL 7.6c: nadie cuenta como cuadrilla)
+    Promise.all(chunks.map((c) => supabase.rpc("job_people_counts", { p_company: companyId, p_jobs: c }).then((r) => r, () => ({ data: null, error: true })))),
+  ]);
   for (const g of got) for (const j of ((g.error ? [] : g.data) ?? []) as { id: string; job_type_id: string | null }[]) jobType[j.id] = j.job_type_id;
-  // Cuántas personas hicieron cada trabajo (sin el SQL 7.6c: nadie cuenta como cuadrilla)
   const people: Record<string, number> = {};
-  const pc = await Promise.all(chunks.map((c) => supabase.rpc("job_people_counts", { p_company: companyId, p_jobs: c }).then((r) => r, () => ({ data: null, error: true }))));
   for (const g of pc) if (!g.error && g.data) Object.assign(people, g.data as Record<string, number>);
   return { rates, jobType, people, crewRate };
 }
