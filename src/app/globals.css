@@ -124,7 +124,7 @@ html, body { overflow-x: clip; } /* clip (no hidden): no rompe los encabezados p
   --nav-art: transparent; --nav-art-on: transparent; }
 [data-theme="marino"] { --page: #e9ecf0; --top: #1b2330; --top-line: #333e4e;
   --side: #1b2330; --side-top: #1b2330; --side-line: #333e4e; --nav-item: #c5ccd6; --nav-muted: #98a3b3; --nav-name: #ffffff; --nav-on: #ffffff; --nav-on-bg: #2b3545; --nav-app: #252e3d; --nav-hover: #252e3d;
-  --nav-art: #5b6779; --nav-art-on: #ffffff; }
+  --nav-art: #485365; --nav-art-on: #ffffff; }
 .bp-root { background: var(--page); }
 /* Unión de la barra y el menú: esquina redonda como la de las tarjetas (tapa el cruce de las dos líneas) */
 .bp-corner { position: absolute; left: -1px; top: 63px; width: 18px; height: 18px; pointer-events: none;
