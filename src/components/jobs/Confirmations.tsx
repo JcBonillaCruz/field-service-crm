@@ -71,12 +71,7 @@ export default function Confirmations({ companyId, rows, autoOn, days, initialSh
   const [toast, setToast] = useState<{ m: string; err?: boolean } | null>(null);
   const flash = (m: string, err = false) => { setToast({ m, err }); setTimeout(() => setToast((x) => (x?.m === m ? null : x)), err ? 5000 : 3200); };
 
-  // En vivo: cuando un cliente confirma o pide otro horario, la lista cambia sola
-  useEffect(() => {
-    let tm: ReturnType<typeof setTimeout>;
-    const off = onLive(["job_visits"], () => { clearTimeout(tm); tm = setTimeout(() => router.refresh(), 700); });
-    return () => { clearTimeout(tm); off(); };
-  }, [companyId, router]);
+  // En vivo: cuando un cliente confirma o pide otro horario, LiveSync refresca esta lista
 
   const inPeriod = useMemo(() => { const until = Date.now() + Number(period) * 86400000; return rows.filter((r) => new Date(r.starts_at).getTime() < until); }, [rows, period]);
   const counts = useMemo(() => countStates(inPeriod), [inPeriod]);

@@ -10,6 +10,7 @@ import { connectLive, onLive } from "@/lib/live";
 // el cliente pagó en línea), las pantallas abiertas se ponen al día solas: listas, detalle, tablero, reportes.
 // No toca formularios abiertos (nuevo / editar) para no borrar lo que se está escribiendo.
 // =====================================================================
+const GAP = 5000; // como mucho una recarga cada 5 s aunque lleguen muchos cambios seguidos (cada recarga usa servidor)
 const TABLES = ["sales_docs", "sales_payments", "jobs", "job_visits"] as const;
 
 export default function LiveSync({ companyId }: { companyId: string }) {
@@ -22,12 +23,12 @@ export default function LiveSync({ companyId }: { companyId: string }) {
   useEffect(() => {
     const disconnect = connectLive(companyId);
     let tm: ReturnType<typeof setTimeout> | undefined;
-    let pending = false;
+    let pending = false, last = 0;
     const refresh = () => {
       if (editing.current) return;
       if (document.visibilityState !== "visible") { pending = true; return; }
       clearTimeout(tm);
-      tm = setTimeout(() => { if (!editing.current) router.refresh(); }, 900); // varios cambios juntos (pago → factura → cotización → trabajo) = una sola recarga
+      tm = setTimeout(() => { if (!editing.current) { last = Date.now(); router.refresh(); } }, Math.max(900, last + GAP - Date.now())); // varios cambios juntos (pago → factura → cotización → trabajo) = una sola recarga
     };
     const off = onLive(TABLES, refresh);
     const onShow = () => { if (document.visibilityState === "visible" && pending) { pending = false; refresh(); } };

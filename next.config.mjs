@@ -19,6 +19,11 @@ const nextConfig = {
   async rewrites() {
     return [{ source: "/Q/:code", destination: "/q/:code" }];
   },
+  // 26 dic 2026: los robots que buscan WordPress, .env, .git… reciben un archivo fijo, sin despertar el servidor (no gasta procesador)
+  async redirects() {
+    return ["/:a(wp-.*|wordpress|xmlrpc.*|cgi-bin|phpmyadmin|vendor|\\.env.*|\\.git.*|\\.aws.*)/:b*", "/:a*/:b(.*\\.(?:php|asp|aspx|jsp|cgi|bak|sql|env))"]
+      .map((source) => ({ source, destination: "/bot.txt", permanent: true }));
+  },
   async headers() {
     return [
       {

@@ -113,14 +113,16 @@ const RULES: Record<string, { en: [RegExp, string][]; es: [RegExp, string][] }> 
 };
 // Módulos que cambian palabras (si la empresa cambia a uno de estos, la pantalla se repinta una vez)
 export const WORD_MODULES = new Set(Object.keys(RULES));
-function walk(t: Tree, rules: [RegExp, string][]): Tree {
+// 26 dic 2026: casi ningún texto lleva estas palabras. Una sola búsqueda decide si hay que revisarlo regla por regla
+// (el resultado es el mismo; el primer uso después de un rato gasta mucho menos procesador).
+function walk(t: Tree, rules: [RegExp, string][], any = new RegExp(rules.map(([re]) => `(?:${re.source})`).join("|"))): Tree {
   const out: Tree = {};
   for (const [k, v] of Object.entries(t)) {
     if (typeof v === "string") {
       let s = v;
-      for (const [re, to] of rules) s = s.replace(re, to);
+      if (any.test(v)) for (const [re, to] of rules) s = s.replace(re, to);
       out[k] = s;
-    } else out[k] = walk(v, rules);
+    } else out[k] = walk(v, rules, any);
   }
   return out;
 }

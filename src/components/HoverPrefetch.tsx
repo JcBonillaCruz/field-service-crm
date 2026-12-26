@@ -5,15 +5,15 @@ import { useRouter } from "next/navigation";
 
 // =====================================================================
 // Velocidad (10 dic) · Precarga al pasar el mouse (o al tocar en el celular).
-// Cuando el cursor se queda ~60 ms sobre un enlace interno del panel (una fila de la lista, una tarjeta,
+// Cuando el cursor se queda ~130 ms sobre un enlace interno del panel (una fila de la lista, una tarjeta,
 // el menú), la pantalla se pide al servidor ANTES del clic. Al hacer clic ya está lista: abre al instante.
 // · Una sola escucha para toda la app (no hay que tocar cada lista).
 // · Pasar el mouse rápido por encima de muchas filas no pide nada (hay que detenerse un instante).
-// · La misma pantalla no se vuelve a pedir en 30 s (los datos se refrescan solos al guardar o con LiveSync).
+// · La misma pantalla no se vuelve a pedir en 60 s (los datos se refrescan solos al guardar o con LiveSync).
 // =====================================================================
-const DWELL = 60;          // ms que el mouse debe quedarse encima
-const AGAIN = 30_000;      // no volver a pedir la misma pantalla antes de esto
-const MAX_PER_MIN = 30;    // tope de precargas por minuto (por si alguien barre la lista con el mouse)
+const DWELL = 130;         // ms que el mouse debe quedarse encima (26 dic: antes 60; pasar de largo ya no gasta servidor)
+const AGAIN = 60_000;      // no volver a pedir la misma pantalla antes de esto
+const MAX_PER_MIN = 10;    // tope de precargas por minuto (por si alguien barre la lista con el mouse)
 
 // · Al cambiar de compañía se empieza de cero: lo precargado de la otra ya no sirve (antes no se volvía a pedir por 30 s
 //   y por eso la primera pantalla después del cambio abría sin precarga).

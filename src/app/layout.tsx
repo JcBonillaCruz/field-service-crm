@@ -10,7 +10,7 @@ import { Suspense } from "react";
 import { cookies } from "next/headers";
 import ClientTexts from "@/i18n/ClientTexts";
 import { MODULE_COOKIE } from "@/i18n/module-words";
-import { getLocale } from "next-intl/server";
+import { requestLocale } from "@/i18n/locale";
 
 // Paso M.0 · Letra Poppins en toda la app, guardada dentro del proyecto (src/app/fonts), igual que antes Plus Jakarta:
 // no se baja de Google en cada deploy, así el build de Vercel nunca depende de internet.
@@ -49,7 +49,7 @@ export const viewport: Viewport = {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   // Paso 6.1: idioma de la persona (cookie / navegador). Los textos llegan a los componentes del navegador
   // por ClientTexts (un archivo por idioma que el navegador guarda; no van dentro de cada página).
-  const locale = await getLocale();
+  const locale = requestLocale();
   return (
     <html lang={locale}>
       <body className={`${poppins.className} ${poppins.variable} bg-white text-slate-900 antialiased`}>

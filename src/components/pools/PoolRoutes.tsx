@@ -46,7 +46,7 @@ export default function PoolRoutes({ companyId, company, day, today, weekFrom, t
   const [toast, setToast] = useState("");
   const [shut, setShut] = useState<Record<string, boolean>>({});
   const st = useMemo(() => poolSettings(d.settings), [d.settings]);
-  useLive(["job_visits", "job_visit_techs", "pool_visits", "jobs"], () => router.refresh());
+  useLive(["job_visit_techs", "pool_visits"], () => { if (document.visibilityState === "visible") router.refresh(); }); // trabajos y visitas: ya los refresca LiveSync
   // Lo que se crea en la ventana flotante aparece aquí mismo: si quedó en otro día, se brinca a ese día
   const jump = useRef<(d: string) => void>(() => undefined);
   useEffect(() => {
