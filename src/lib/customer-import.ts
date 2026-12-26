@@ -84,6 +84,9 @@ const ADDRESS_ALIASES: Record<string, string> = {
 function addressTarget(h: string, hasBilling = false): string | null {
   const m = h.match(/^address([1-9])(label|street|unit|city|state|postalcode|zip|country)$/);
   if (m) return `addr${m[1]}:${m[2] === "postalcode" ? "zip" : m[2]}`;
+  // Housecall Pro (archivo que se descarga): "Address_1 Street Line 1", "Address_1 Street Line 2"
+  const hcp = h.match(/^address([1-9])streetline([12])$/);
+  if (hcp) return `addr${hcp[1]}:${hcp[2] === "1" ? "street" : "unit"}`;
   // Jobber trae "Billing ..." y "Service ...": la de servicio va como segunda dirección
   for (const [prefix, slot] of [["billing", 1], ["service", hasBilling ? 2 : 1], ["property", hasBilling ? 2 : 1], ["shipping", 2]] as const) {
     if (h.startsWith(prefix)) {
@@ -257,6 +260,9 @@ export function buildRow(cells: string[], mapping: string[], headers: string[], 
     if (!street && !city) continue;
     if (!street || !city) { warnings.push(`Address ${i} skipped (needs street and city)`); continue; }
     const country = parseCountry(get(`addr${i}:country`));
+    // Jobber repite la misma dirección en "Billing" y "Service": se guarda una sola vez
+    const same = [street, get(`addr${i}:unit`), city].map(norm).join("|");
+    if (addresses.some((x) => [x.street, x.unit ?? "", x.city].map((v) => norm(String(v))).join("|") === same)) continue;
     addresses.push({
       label: get(`addr${i}:label`) || null,
       street,
