@@ -40,7 +40,7 @@ export default function CompanySwitcher({
   const close = () => setOpen(false);
 
   return (
-    <div className="min-w-0 max-w-full sm:max-w-[260px]">
+    <div className="min-w-0 max-w-full sm:max-w-[260px] lg:max-w-[150px] xl:max-w-[260px]">
       <button type="button" onClick={() => setOpen(true)} aria-expanded={open}
         className={`flex w-full min-w-0 items-center gap-2 rounded-lg py-1.5 pl-1.5 pr-2 text-sm ${navy ? "hover:bg-white/10" : "hover:bg-slate-100"}`}>
         {current && <CompanyBadge id={current.id} name={current.name} index={companies.indexOf(current)} size={28} logoUrl={current.logoUrl} />}

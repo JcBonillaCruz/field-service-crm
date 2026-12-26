@@ -14856,13 +14856,9 @@
     "other": "Entrar con otra cuenta"
   },
   "theme": {
-    "title": "Tema de la pantalla",
-    "hint": "Cada persona escoge el suyo. Las tarjetas no cambian.",
+    "title": "Tema",
     "claro": "Claro",
-    "menu": "Menú marino",
-    "marino": "Marino",
-    "noche": "Noche",
-    "done": "Listo"
+    "marino": "Oscuro"
   },
   "customForms": {
     "stepOf": "Paso {n} de {total}",

@@ -19,7 +19,7 @@ export default function RecentMenu() {
   return (
     <Popover className="relative">
       <PopoverButton aria-label={t("aria")} onClick={() => setItems(readRecent())}
-        className={`flex h-10 w-10 items-center justify-center rounded-lg focus:outline-none ${navy ? "text-white/80 hover:bg-white/10 hover:text-white data-[open]:bg-white/15 data-[open]:text-white" : "text-slate-500 hover:bg-slate-100 data-[open]:bg-[#e9f7f4] data-[open]:text-[#0f766e]"}`}>
+        className={`flex h-10 w-10 items-center justify-center rounded-lg focus:outline-none ${navy ? "text-white/80 hover:bg-white/10 hover:text-white data-[open]:bg-white/15 data-[open]:text-white" : "text-slate-500 hover:bg-white/70 hover:text-[#0b1f3a] data-[open]:bg-white data-[open]:text-[#0b1f3a]"}`}>
         <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M3 12a9 9 0 1 0 2.6-6.3M3 4v4h4M12 7v5l3 2" /></svg>
       </PopoverButton>
       <PopoverPanel anchor="bottom start" transition

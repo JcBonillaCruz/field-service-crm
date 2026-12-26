@@ -14673,13 +14673,9 @@
     "other": "Sign in with another account"
   },
   "theme": {
-    "title": "Screen theme",
-    "hint": "Each person picks their own. Cards stay the same.",
+    "title": "Theme",
     "claro": "Light",
-    "menu": "Navy menu",
-    "marino": "Navy",
-    "noche": "Night",
-    "done": "Done"
+    "marino": "Dark"
   },
   "customForms": {
     "stepOf": "Step {n} of {total}",

@@ -15,8 +15,8 @@ import { CompanySummary, CurrentUser, setCurrentCompany } from "@/lib/types";
 import type { Access } from "@/lib/billing";
 import HeaderPlan, { PayInfo } from "@/components/billing/HeaderPlan";
 import { OnNavyCtx } from "@/components/header-tone";
-import { ThemeButton, useTheme } from "@/components/theme";
-import { darkTop } from "@/lib/theme";
+import { ThemeSwitch, useTheme } from "@/components/theme";
+import { isDark } from "@/lib/theme";
 
 
 export default function AppHeader({
@@ -32,7 +32,7 @@ export default function AppHeader({
   onOpenProfile?: () => void;
 }) {
   const t = useTranslations("shell");
-  const navy = darkTop(useTheme().theme);
+  const navy = isDark(useTheme().theme);
   const router = useRouter();
   const pathname = usePathname();
   const [creating, setCreating] = useState(false);
@@ -53,7 +53,7 @@ export default function AppHeader({
 
   return (
     <>
-      {/* Paso M.1b: los colores de la barra salen del tema (Claro = verde menta; Marino y Noche = azul marino con letras claras) */}
+      {/* Paso M.1b: los colores de la barra salen del tema (Claro = celeste gris; Oscuro = gris azulado con letras claras) */}
       <OnNavyCtx.Provider value={navy}>
       <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-[var(--top-line)] bg-[var(--top)] px-3 sm:px-6">
         {/* Hamburguesa (celular) */}
@@ -73,6 +73,7 @@ export default function AppHeader({
           {current?.role !== "technician" && <TopSearch />}
 
           <div className="ml-auto flex items-center gap-1">
+            <ThemeSwitch className="mr-2" />
             {isAdmin && (
               <Link prefetch={false} href="/admin" className={`mr-1 whitespace-nowrap rounded-lg border px-3 py-1.5 text-sm font-semibold ${navy ? "border-white/20 bg-white/10 text-white hover:bg-white/20" : "border-[#0b1f3a]/15 bg-white text-[#0b1f3a] hover:border-[#0b1f3a]/40"}`}>{t("adminPanel")}</Link>
             )}
@@ -81,7 +82,6 @@ export default function AppHeader({
             <CompanySwitcher companies={companies} currentId={currentId} userId={user.id} onSwitch={switchTo} onNewCompany={() => setCreating(true)} />
             {/* Paso 6.3d: en lugar del "+", el idioma siempre a la vista */}
             <LanguagePicker compact />
-            <ThemeButton />
             <NotificationsBell />
 
             <Link prefetch={false} href="/dashboard/settings" aria-label={t("settings")} title={t("allSettings")} className={`group flex h-10 w-10 items-center justify-center rounded-lg ${navy ? "text-white/80 hover:bg-white/10 hover:text-white" : "text-slate-500 hover:bg-white/70 hover:text-[#0f766e]"}`}>

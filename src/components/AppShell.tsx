@@ -14,7 +14,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { MODULE_COOKIE, WORD_MODULES } from "@/i18n/module-words";
 import { useTranslations } from "next-intl";
 import { ThemeProvider, ThemeRow, useThemeState } from "@/components/theme";
-import { Theme, darkSide } from "@/lib/theme";
+import { Theme, isDark } from "@/lib/theme";
 import AppHeader from "@/components/AppHeader";
 import type { Access } from "@/lib/billing";
 import type { PayInfo } from "@/components/billing/HeaderPlan";
@@ -598,7 +598,7 @@ export default function AppShell({
       <aside className="fixed inset-y-0 left-0 z-20 hidden w-64 flex-col border-r border-[var(--side-line)] bg-[var(--side)] lg:flex">
         <div className="flex h-16 items-center border-b border-[var(--side-line)] bg-[var(--side-top)] px-6">
           <Link prefetch={false} href={homeHref} aria-label="BrightPro home" className="transition-opacity hover:opacity-80">
-            <Image src={darkSide(themeCtx.theme) ? "/logo-brightpro-white.png" : "/logo-brightpro.png"} alt="BrightPro" width={140} height={38} className="h-8 w-auto" priority />
+            <Image src={isDark(themeCtx.theme) ? "/logo-brightpro-white.png" : "/logo-brightpro.png"} alt="BrightPro" width={140} height={38} className="h-8 w-auto" priority />
           </Link>
         </div>
         <DesktopNav role={role} />
@@ -612,7 +612,7 @@ export default function AppShell({
           <aside className="absolute inset-y-0 left-0 flex w-[74%] max-w-[290px] flex-col bg-[var(--side)] shadow-2xl">
             <div className="flex h-16 items-center justify-between border-b border-[var(--side-line)] bg-[var(--side-top)] px-5">
               <Link prefetch={false} href={homeHref} onClick={() => setMenuOpen(false)} aria-label="BrightPro home">
-                <Image src={darkSide(themeCtx.theme) ? "/logo-brightpro-white.png" : "/logo-brightpro.png"} alt="BrightPro" width={130} height={36} className="h-7 w-auto" />
+                <Image src={isDark(themeCtx.theme) ? "/logo-brightpro-white.png" : "/logo-brightpro.png"} alt="BrightPro" width={130} height={36} className="h-7 w-auto" />
               </Link>
               <button type="button" onClick={() => setMenuOpen(false)} aria-label={t("closeMenu")} className="rounded-lg p-2 text-[var(--nav-item)] hover:bg-[var(--nav-hover)]">
                 <svg viewBox="0 0 20 20" className="h-5 w-5" fill="currentColor" aria-hidden="true">

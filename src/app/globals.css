@@ -119,25 +119,14 @@ html, body { overflow-x: clip; } /* clip (no hidden): no rompe los encabezados p
 
 /* Paso M.1b · TEMAS: cambian la barra de arriba, el menú y el fondo. Las tarjetas se quedan blancas en todos.
    Los valores de cada tema están aquí; el selector vive en components/theme.tsx */
-[data-theme] { --page: #e9edf2; --top: #ffffff; --top-line: #d9e0e8;
-  --side: #0b1f3a; --side-top: #0b1f3a; --side-line: #1d3557; --nav-item: #c6d1de; --nav-muted: #8fa1b7; --nav-on: #ffffff; --nav-on-bg: #1f3a60; --nav-app: #152d50; --nav-hover: #152d50; }
-[data-theme="claro"] { --page: #edf0f4; --top: #e7f5f1; --top-line: #c3e2d9;
-  --side: #f1f9f6; --side-top: #e7f5f1; --side-line: #c3e2d9; --nav-item: #33435a; --nav-muted: #64748b; --nav-on: #0b1f3a; --nav-on-bg: #d3ebe4; --nav-app: #e3f2ed; --nav-hover: #e3f2ed; }
-[data-theme="marino"] { --top: #0b1f3a; --top-line: #1d3557; }
-[data-theme="noche"] { --top: #0b1f3a; --top-line: #1f3a60; --side-line: #1f3a60; --page: #132c4f; }
+[data-theme="claro"] { --page: #eceff3; --top: #e8eff5; --top-line: #ccd9e4;
+  --side: #f4f8fa; --side-top: #e8eff5; --side-line: #ccd9e4; --nav-item: #33435a; --nav-muted: #5b6b80; --nav-on: #0b1f3a; --nav-on-bg: #d8e4ed; --nav-app: #e6eef4; --nav-hover: #e6eef4; }
+[data-theme="marino"] { --page: #e9ecf0; --top: #1b2330; --top-line: #333e4e;
+  --side: #1b2330; --side-top: #1b2330; --side-line: #333e4e; --nav-item: #c5ccd6; --nav-muted: #98a3b3; --nav-on: #ffffff; --nav-on-bg: #2b3545; --nav-app: #252e3d; --nav-hover: #252e3d; }
 .bp-root { background: var(--page); }
 /* El fondo gris de las pantallas deja ver el del tema (dentro de una tarjeta o ventana se queda igual) */
 [data-theme] main :is(.bg-\[\#f4f6f8\], .bg-\[\#f6f8f9\]):not(main :is([class^="bg-"], [class*=" bg-"]):not(.bg-transparent, .bg-\[\#f4f6f8\], .bg-\[\#f6f8f9\]) *) { background-color: transparent; }
-/* Buscador sobre la barra azul marino */
-:is([data-theme="marino"], [data-theme="noche"]) .bp-top-search { background: #152d50; border-color: #2c4a72; }
-:is([data-theme="marino"], [data-theme="noche"]) .bp-top-search :is(input, button) { color: #fff; }
-:is([data-theme="marino"], [data-theme="noche"]) .bp-top-search input::placeholder { color: #b9c6d6; }
-/* ("main" delante: solo cuentan las superficies de la pantalla, no el fondo del body) */
-/* Noche: lo que está escrito directo sobre el fondo va claro. "Superficie" = cualquier cosa con su propio fondo (tarjeta, botón, ventana) */
-:where([data-theme="noche"] main) { color: #fff; }
-:where([data-theme="noche"] main :is([class^="bg-"], [class*=" bg-"]):not(.bg-transparent, .bg-\[\#f4f6f8\], .bg-\[\#f6f8f9\])) { color: #0f172a; }
-[data-theme="noche"] main :is(.text-\[\#0b1f3a\], .text-slate-900, .text-slate-800, .text-slate-700):not(:is([class^="bg-"], [class*=" bg-"]):not(.bg-transparent, .bg-\[\#f4f6f8\], .bg-\[\#f6f8f9\]), main :is([class^="bg-"], [class*=" bg-"]):not(.bg-transparent, .bg-\[\#f4f6f8\], .bg-\[\#f6f8f9\]) *) { color: #fff; }
-[data-theme="noche"] main :is(.text-slate-600, .text-slate-500, .text-slate-400, .text-\[\#5b6b80\], .text-\[\#5b6675\], .text-\[\#94a3b8\]):not(:is([class^="bg-"], [class*=" bg-"]):not(.bg-transparent, .bg-\[\#f4f6f8\], .bg-\[\#f6f8f9\]), main :is([class^="bg-"], [class*=" bg-"]):not(.bg-transparent, .bg-\[\#f4f6f8\], .bg-\[\#f6f8f9\]) *) { color: #c6d1de; }
-[data-theme="noche"] main .text-\[\#0f766e\]:not(:is([class^="bg-"], [class*=" bg-"]):not(.bg-transparent, .bg-\[\#f4f6f8\], .bg-\[\#f6f8f9\]), main :is([class^="bg-"], [class*=" bg-"]):not(.bg-transparent, .bg-\[\#f4f6f8\], .bg-\[\#f6f8f9\]) *) { color: #7fe3d3; }
-[data-theme="noche"] main .bg-\[\#0b1f3a\]:not(main :is([class^="bg-"], [class*=" bg-"]):not(.bg-transparent, .bg-\[\#f4f6f8\], .bg-\[\#f6f8f9\]) *) { background-color: #fff; color: #0b1f3a; }
-[data-theme="noche"] main .bg-\[\#0b1f3a\]:not(main :is([class^="bg-"], [class*=" bg-"]):not(.bg-transparent, .bg-\[\#f4f6f8\], .bg-\[\#f6f8f9\]) *):hover { background-color: #e4eaf1; }
+/* Buscador sobre la barra oscura */
+[data-theme="marino"] .bp-top-search { background: #263040; border-color: #414d5f; }
+[data-theme="marino"] .bp-top-search :is(input, button) { color: #fff; }
+[data-theme="marino"] .bp-top-search input::placeholder { color: #b9c6d6; }

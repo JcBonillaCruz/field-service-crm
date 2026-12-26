@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { cookies, headers } from "next/headers";
-import { THEME_COOKIE, isTheme } from "@/lib/theme";
+import { THEME_COOKIE, readTheme } from "@/lib/theme";
 import AppShell from "@/components/AppShell";
 import { getSession } from "@/lib/session";
 import { cached } from "@/lib/data-cache";
@@ -61,7 +61,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
     themeCookie ? Promise.resolve({ data: null }) : supabase.from("profiles").select("theme").eq("id", user.id).maybeSingle(),
   ]);
   const savedTheme = themeCookie ?? (themeRow.data as { theme?: string } | null)?.theme;
-  const theme = isTheme(savedTheme) ? savedTheme : "claro";
+  const theme = readTheme(savedTheme);
   const stored: StoredPalette = colors && !colors.error ? ((colors.data as { status_colors?: StoredPalette } | null)?.status_colors ?? null) : null;
   const billOf = (id: string) => ((bills ?? []) as Billing[]).find((b) => b.company_id === id) ?? null;
   // Paso S.1 (seguridad): la cuenta del panel (sin empresa propia) NO entra a la app normal ni pasa al panel desde aquí.
