@@ -69,8 +69,9 @@ function useReportTx() {
   return { t, tag, L, P, rangeText: (a: Date, b: Date) => rangeTextEn(a, b, tag), shortDay: (iso: string | null) => shortDayEn(iso, tag) };
 }
 
-export default function JobReports({ companyId, team, weekStartsOn, initialTab = "team", companyName = "", preparedBy = "", hideTabs = false }: {
+export default function JobReports({ companyId, team, weekStartsOn, initialTab = "team", companyName = "", preparedBy = "", hideTabs = false, initial = null }: {
   companyId: string; team: TeamMember[]; weekStartsOn: number; initialTab?: Tab; companyName?: string; preparedBy?: string; hideTabs?: boolean;
+  initial?: { from: string; to: string; raw: RawReport } | null; // este mes, ya cargado por el servidor
 }) {
   const { t, L, P, rangeText, shortDay } = useReportTx();
   const tc = useTranslations("common");
@@ -95,6 +96,8 @@ export default function JobReports({ companyId, team, weekStartsOn, initialTab =
   const { from, to } = useMemo(() => reportRange(period, weekStartsOn), [period, weekStartsOn]);
 
   const load = useCallback(async () => {
+    // Si el servidor ya trajo justo este periodo, no se vuelve a pedir
+    if (initial && initial.from === from.toISOString() && initial.to === to.toISOString()) { setLoading(false); setNeedSql(false); setError(""); setRaw(initial.raw); return; }
     setLoading(true);
     const sb = createClient();
     const { data, error: e } = await sb.rpc("job_reports", { p_company: companyId, p_from: from.toISOString(), p_to: to.toISOString() });
@@ -102,7 +105,7 @@ export default function JobReports({ companyId, team, weekStartsOn, initialTab =
     // Paso 5.10f: la mano de obra con el pago por tipo de trabajo aplicado (si hay reglas)
     const withPay = await withTypePay(sb, companyId, data as RawReport).catch(() => data as RawReport);
     setLoading(false); setNeedSql(false); setError(""); setRaw(withPay);
-  }, [companyId, from, to]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [companyId, from, to, initial]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { load(); }, [load]);
 
   const teamRep = useMemo(() => (raw ? buildTeam(raw, team, L.former) : null), [raw, team]); // eslint-disable-line react-hooks/exhaustive-deps

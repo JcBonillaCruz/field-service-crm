@@ -51,7 +51,7 @@ export default function TimeTabs({ tab: raw, canManage = true, canPay, canMoney 
   ];
   // Solo la pestaña elegida se dibuja como pestaña (azul grisáceo fuerte); las demás son su ícono a color y su nombre.
   // Alineadas a la izquierda, después del menú lateral (a todo lo ancho).
-  // prefetch: la pantalla de cada pestaña se carga por adelantado, así el cambio es inmediato.
+  // La pantalla de cada pestaña se carga al pasar el mouse (HoverPrefetch). Antes se pedían TODAS a la vez al entrar y saturaban la base de datos.
   const desc: Record<Tab, string> = { overview: t("d.overview"), payments: t("d.payments"), pnl: t("d.pnl"), team: t("d.team"), parts: t("d.parts"), hours: t("d.hours"), pay: t("d.pay"), mine: t("d.mine"), accountant: t("d.accountant") };
   return (
     <>
@@ -72,7 +72,7 @@ export default function TimeTabs({ tab: raw, canManage = true, canPay, canMoney 
           {tabs.map((k) => {
             const on = tab === k;
             return (
-              <Link key={k} prefetch href={TAB_HREF[k]} onClick={(e) => { setMenu(false); go(e, k); }} title={desc[k]}
+              <Link key={k} prefetch={false} href={TAB_HREF[k]} onClick={(e) => { setMenu(false); go(e, k); }} title={desc[k]}
                 className={`flex flex-col items-center rounded-xl px-1.5 pb-2 pt-2.5 text-center transition-colors ${on ? "border-2 border-[#14a39a] bg-[#f3fbf8]" : "border border-slate-200 bg-white active:bg-slate-50"}`}>
                 <Illustrated k={k} size={34} />
                 <b className="mt-1 block text-[12px] font-bold leading-[1.15] text-[#0b1f3a] [text-wrap:balance]">{t(k)}</b>
@@ -89,7 +89,7 @@ export default function TimeTabs({ tab: raw, canManage = true, canPay, canMoney 
         {tabs.map((k) => {
           const on = tab === k;
           return (
-            <Link key={k} role="tab" aria-selected={on} prefetch href={TAB_HREF[k]} onClick={(e) => go(e, k)}
+            <Link key={k} role="tab" aria-selected={on} prefetch={false} href={TAB_HREF[k]} onClick={(e) => go(e, k)}
               className={`group relative flex shrink-0 items-center gap-2 rounded-t-xl px-3.5 py-2 text-[13.5px] font-semibold transition-all duration-150 ${on
                 ? "z-10 bg-[#334e68] text-white shadow-[0_-4px_14px_rgba(51,78,104,0.25)]"
                 : "text-slate-700 hover:text-[#0b1f3a]"}`}>

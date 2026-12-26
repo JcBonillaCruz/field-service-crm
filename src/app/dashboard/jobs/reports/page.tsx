@@ -9,7 +9,7 @@ import ReportsOverview, { type Minis } from "@/components/reports/ReportsOvervie
 import { buildParts, buildPnl, buildTeam, reportRange, type RawReport } from "@/lib/job-reports";
 import { withTypePay } from "@/lib/type-pay";
 import PaymentsReport from "@/components/reports/PaymentsReport";
-import { REPORT_PERIODS, finRange, pickPeriod } from "@/lib/finance-period";
+import { REPORT_PERIODS, finRange, pickPeriod, tzMidnight } from "@/lib/finance-period";
 import { canSeeCompanyMoney, financeContext } from "@/lib/payroll-server";
 import { loadOverview, loadReceived } from "@/lib/payments-report-server";
 import { NEW_TRADES, moduleOf } from "@/lib/admin-data";
@@ -35,9 +35,10 @@ export default async function JobReportsPage({ searchParams }: { searchParams?: 
     return <><TimeTabs tab="payments" canPay={canPay} canMoney={canMoney} /><PaymentsReport rows={r.rows} ok={r.ok} range={range} today={ctx.today} /></>;
   }
   if (tab === "team" || tab === "parts" || (tab === "pnl" && canPay)) {
-    const data = await loadJobBasics(supabase, current.id);
+    // Velocidad (25 dic): los datos de este mes ya vienen con la pantalla (y con la precarga al pasar el mouse). Antes abría vacía y los pedía después.
+    const [data, initial] = await Promise.all([loadJobBasics(supabase, current.id), loadMonthRaw(supabase, current.id).catch(() => null)]);
     if (data.needsSql) return <JobsNeedSql />;
-    return <><TimeTabs tab={tab} canPay={canPay} canMoney={canMoney} /><JobReports key={tab} hideTabs companyId={current.id} team={data.team} weekStartsOn={data.settings.week_starts_on} initialTab={tab}
+    return <><TimeTabs tab={tab} canPay={canPay} canMoney={canMoney} /><JobReports key={tab} hideTabs companyId={current.id} team={data.team} weekStartsOn={data.settings.week_starts_on} initialTab={tab} initial={initial}
       companyName={current.name} preparedBy={data.team.find((m) => m.user_id === user.id)?.full_name ?? user.email ?? ""} /></>;
   }
   const ctx = await financeContext();
@@ -50,6 +51,17 @@ export default async function JobReportsPage({ searchParams }: { searchParams?: 
     trade ? loadJobBasics(supabase, current.id).then((b) => loadTradeReport(supabase, current.id, b.team, mod)).catch(() => null) : Promise.resolve(null),
   ]);
   return <><TimeTabs tab="overview" canPay={canPay} canMoney={canMoney} />{tr && <TradeReport data={tr} />}<ReportsOverview ov={ov} minis={minis} canMoney={canMoney} canPay={canPay} /></>;
+}
+
+// El mes actual, con la medianoche de la zona horaria de la compañía
+async function loadMonthRaw(sb: Awaited<ReturnType<typeof getSession>>["supabase"], companyId: string): Promise<{ from: string; to: string; raw: RawReport } | null> {
+  const { today, tz } = await financeContext();
+  const [y, m] = today.split("-").map(Number);
+  const first = `${today.slice(0, 7)}-01`, next = m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, "0")}-01`;
+  const from = tzMidnight(first, tz).toISOString(), to = tzMidnight(next, tz).toISOString();
+  const { data, error } = await sb.rpc("job_reports", { p_company: companyId, p_from: from, p_to: to });
+  if (error || !data) return null;
+  return { from, to, raw: await withTypePay(sb, companyId, data as RawReport).catch(() => data as RawReport) };
 }
 
 // Paso 10i: los mini reportes de las tarjetas del Resumen (este mes), con la misma cuenta que cada reporte

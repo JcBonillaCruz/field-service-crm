@@ -43,7 +43,7 @@ export default function SectionTabs({ tabs, active, aria }: { tabs: SectionTab[]
           <div className="flex items-center justify-between px-4 pb-2 pt-4"><b className="text-[16px] text-[#0b1f3a]">{aria}</b><FloatClose onClick={() => setMenu(false)} label={t("close")} /></div>
           <div className="grid grid-cols-2 gap-2 overflow-y-auto px-3.5 pb-4 min-[360px]:grid-cols-3">
             {tabs.map((x) => (
-              <Link key={x.key} prefetch href={x.href} onClick={(e) => { setMenu(false); go(e, x); }}
+              <Link key={x.key} prefetch={false} href={x.href} onClick={(e) => { setMenu(false); go(e, x); }}
                 className={`flex flex-col items-center rounded-xl px-1.5 pb-2 pt-2.5 text-center ${on === x.key ? "border-2 border-[#14a39a] bg-[#f3fbf8]" : "border border-slate-200 bg-white active:bg-slate-50"}`}>
                 <span className="flex [&_svg]:h-[34px] [&_svg]:w-[34px]">{x.art}</span>
                 <b className="mt-1 block text-[12px] font-bold leading-[1.15] text-[#0b1f3a] [text-wrap:balance]">{x.label}</b>
@@ -60,7 +60,7 @@ export default function SectionTabs({ tabs, active, aria }: { tabs: SectionTab[]
         {tabs.map((x) => {
           const a = on === x.key;
           return (
-            <Link key={x.key} role="tab" aria-selected={a} prefetch href={x.href} onClick={(e) => go(e, x)}
+            <Link key={x.key} role="tab" aria-selected={a} prefetch={false} href={x.href} onClick={(e) => go(e, x)}
               className={`group relative flex shrink-0 items-center gap-2 rounded-t-xl px-3.5 py-2 text-[13.5px] font-semibold transition-all duration-150 ${a
                 ? "z-10 bg-[#334e68] text-white shadow-[0_-4px_14px_rgba(51,78,104,0.25)]"
                 : "text-slate-700 hover:text-[#0b1f3a]"}`}>
