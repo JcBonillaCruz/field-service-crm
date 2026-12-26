@@ -2520,7 +2520,7 @@
     "city": "City",
     "state": "State",
     "zip": "ZIP",
-    "savedToCustomer": "Saved to the customer when you save the job.",
+    "savedToCustomer": "Saved to the customer when you save.",
     "chooseSite": "Choose a job site",
     "noAddr": "No address on file",
     "addSite": "+ Job site",
@@ -15547,5 +15547,21 @@
       "wind": "Strong wind",
       "winter": "Winter storm"
     }
+  },
+  "formWin": {
+    "planCreated": "Plan created.",
+    "saved": "Changes saved.",
+    "jobCancelled": "Job cancelled.",
+    "jobRestored": "Job restored.",
+    "leaveQ": "Leave without saving?",
+    "leaveMsg": "What you changed will be lost.",
+    "leave": "Leave without saving",
+    "stay": "Keep editing",
+    "loadFail": "It couldn't be opened. Check your connection and try again.",
+    "notFound": "It no longer exists or you don't have access.",
+    "editJob": "Edit job",
+    "editPlan": "Edit plan",
+    "newPlan": "New plan",
+    "newJob": "New job"
   }
 }

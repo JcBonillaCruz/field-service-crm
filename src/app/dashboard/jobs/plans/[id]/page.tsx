@@ -8,7 +8,7 @@ import PlanDetail from "@/components/jobs/plans/PlanDetail";
 export const dynamic = "force-dynamic";
 
 // Ficha de un plan: resumen, botones y todas sus visitas
-export default async function PlanPage({ params, searchParams }: { params: { id: string }; searchParams: { saved?: string } }) {
+export default async function PlanPage({ params }: { params: { id: string } }) {
   const { supabase, current } = await getSession();
   if (!current) redirect("/dashboard");
   if (!canManageJobs(current.role)) return <NoAccess />;
@@ -23,5 +23,5 @@ export default async function PlanPage({ params, searchParams }: { params: { id:
   const altType = plan.alt_type_id ? (await supabase.from("job_types").select("name").eq("id", plan.alt_type_id).maybeSingle()).data as { name: string } | null : null;
   const names: Record<string, string> = {};
   ((team.data ?? []) as { user_id: string; full_name: string }[]).forEach((m) => { names[m.user_id] = m.full_name; });
-  return <PlanDetail plan={plan} jobs={(jobs.error ? [] : jobs.data ?? []) as PlanJob[]} techNames={plan.tech_ids.map((id) => names[id]).filter(Boolean)} justSaved={searchParams.saved === "1"} altTypeName={altType?.name ?? null} />;
+  return <PlanDetail plan={plan} jobs={(jobs.error ? [] : jobs.data ?? []) as PlanJob[]} techNames={plan.tech_ids.map((id) => names[id]).filter(Boolean)} altTypeName={altType?.name ?? null} />;
 }

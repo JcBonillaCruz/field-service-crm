@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
+import { formTarget } from "@/lib/form-window";
 import { NAV_DONE, NAV_START } from "@/lib/types";
 
 // =====================================================================
@@ -43,7 +44,7 @@ export default function NavProgress() {
       try { url = new URL(href, window.location.href); } catch { return; }
       if (url.origin !== window.location.origin) return;
       if (url.pathname === window.location.pathname && url.search === window.location.search) return;
-      if (url.pathname.startsWith("/api/")) return;
+      if (url.pathname.startsWith("/api/") || formTarget(url.href, url.origin)) return; // trabajo o plan: abre una ventana, no cambia de página
       start();
     };
     // Cambio de compañía: arranca al tocar y termina cuando el menú ya es el de la compañía nueva (NAV_DONE en AppShell)

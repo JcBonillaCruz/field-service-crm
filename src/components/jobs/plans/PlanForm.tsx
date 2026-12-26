@@ -3,8 +3,8 @@
 import { CrewPicker, useCrews } from "@/components/jobs/crews/CrewPicker";
 import { crewAppIds } from "@/lib/crews";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import NewSiteBox, { EMPTY_SITE, NewSite, insertSite, siteBlank, siteReady } from "@/components/jobs/NewSiteBox";
 import { inputClass } from "@/components/customers/ui";
 import { FormHeader, FormRow, SaveBar, SectionTitle } from "@/components/catalog/FormBits";
 import SelectMenu from "@/components/ui/SelectMenu";
@@ -31,18 +31,18 @@ const TIMES = Array.from({ length: 96 }, (_, i) => i * 15);
 const DURATIONS = [30, 45, 60, 90, 120, 150, 180, 240, 300, 360, 480];
 const seg = (on: boolean) => `rounded-lg border px-3 py-1.5 text-[13.5px] font-medium transition-all ${on ? "border-[#0f766e] bg-[#f3fbf8] text-[#0b1f3a]" : "border-slate-200 text-slate-600 hover:border-slate-300"}`;
 
-// Jobs → Maintenance plans → New / Edit (Paso 5.11). Pantalla completa: solo el menú y el formulario.
+// Jobs → Maintenance plans → New / Edit (Paso 5.11). Siempre en ventana flotante.
 export default function PlanForm({ companyId, actor, settings, types, team, customers: initialCustomers, initial, defaults, modal }: {
   companyId: string; actor: string; settings: JobSettings; types: JobType[]; team: TeamMember[]; customers: PayerOption[]; initial?: Plan; defaults?: { customer?: string; start?: string; weekly?: boolean; duration?: number; tech?: string };
-  modal?: { onClose: () => void; onSaved: (planId: string) => void }; // en ventana flotante: al guardar avisa y no cambia de página
+  modal: { onClose: () => void; onSaved: (planId: string) => void }; // siempre en ventana flotante (NewJobHost)
 }) {
   const t = useTranslations("planForm");
+  const tj = useTranslations("jobForm");
   const jt = useJobsTx();
   const { usd, arrival: arrivalLabel } = jt;
   const timeLabel = (m: number) => jt.time(new Date(2000, 0, 1, 0, m));
   const px = usePlanTx();
   const { planError } = px;
-  const router = useRouter();
   const editing = Boolean(initial);
   // Paso 7.3: en Limpieza el plan es una "Limpieza recurrente": precio con la calculadora y visita especial (ej. Deep cada 4 visitas)
   const cleaning = useCompanyModule() === "cleaning";
@@ -55,6 +55,7 @@ export default function PlanForm({ companyId, actor, settings, types, team, cust
   const [typed, setTyped] = useState("");
   const [addresses, setAddresses] = useState<Addr[]>([]);
   const [addressId, setAddressId] = useState(initial?.address_id ?? "");
+  const [newSite, setNewSite] = useState<NewSite | null>(null);
   const [typeId, setTypeId] = useState(initial?.job_type_id ?? "");
   const [name, setName] = useState(initial?.name ?? "");
   const [nameTouched, setNameTouched] = useState(editing);
@@ -150,6 +151,7 @@ export default function PlanForm({ companyId, actor, settings, types, team, cust
 
   // Job Sites y suscripciones del cliente elegido
   useEffect(() => {
+    setNewSite(null);
     if (!customerId) { setAddresses([]); setSubs([]); return; }
     let alive = true;
     const sb = createClient();
@@ -158,6 +160,7 @@ export default function PlanForm({ companyId, actor, settings, types, team, cust
         if (!alive) return;
         const list = (data ?? []) as Addr[];
         setAddresses(list);
+        setNewSite((s) => (list.length ? null : s ?? EMPTY_SITE)); // sin dirección no hay ruta: se pide aquí mismo
         setAddressId((cur) => (cur && list.some((a) => a.id === cur) ? cur : list[0]?.id ?? ""));
       });
     sb.from("subscriptions").select("id, number, profile_name, status").eq("company_id", companyId).eq("customer_id", customerId).order("created_at", { ascending: false }).limit(50)
@@ -219,11 +222,22 @@ export default function PlanForm({ companyId, actor, settings, types, team, cust
     if (endKind === "date" && (!endDate || endDate < startDate)) return setError(t("eEnd"));
     if (cleaning && altOn && !altTypeId) return setError(t("eAltType"));
     if (editing && !(await askConfirm({ title: t("saveQ"), message: t("saveMsg"), confirmLabel: t("savePlan"), tone: "teal" }))) return;
+    // La caja se abre sola si el cliente no tiene dirección; en blanco se puede guardar igual
+    const addSite = newSite && !siteBlank(newSite) ? newSite : null;
+    if (addSite && !siteReady(addSite)) return setError(tj("eSite"));
     setSaving(true); setError("");
+    let site = addressId || null;
+    if (addSite) {
+      site = await insertSite(createClient(), companyId, customerId, addSite, tj("jobSiteLabel"), addresses.length === 0);
+      if (!site) { setSaving(false); return setError(tj("eSiteSave")); }
+      // Ya quedó en el cliente: si algo más falla y se vuelve a guardar, no se repite
+      const made = { id: site, label: tj("jobSiteLabel"), ...addSite };
+      setAddresses((l) => [...l, made]); setAddressId(site); setNewSite(null);
+    }
     const { data, error: err } = await createClient().rpc("maintenance_plan_save", {
       p_company: companyId, p_id: initial?.id ?? null,
       p: {
-        name: name.trim(), customer_id: customerId, address_id: addressId || null, job_type_id: typeId || null, description: description.trim(), tech_notes: techNotes.trim(),
+        name: name.trim(), customer_id: customerId, address_id: site, job_type_id: typeId || null, description: description.trim(), tech_notes: techNotes.trim(),
         price: Number(price) || 0, services, ...freq, season_months: preset === "seasonal" ? months : [], start_date: startDate, start_min: startMin, duration_min: duration,
         arrival_window_min: arrival, tech_ids: techIds, crew_id: crewId || null, skip_closed_days: skipClosed, end_kind: endKind, end_count: endKind === "count" ? Math.round(Number(endCount)) : null,
         end_date: endKind === "date" ? endDate : null, billing, subscription_id: billing === "subscription" ? subId : null, actor,
@@ -243,12 +257,9 @@ export default function PlanForm({ companyId, actor, settings, types, team, cust
       if (code && calcRes) await sb.rpc("coupon_apply", { p_company: companyId, p_code: code, p_kind: "plan", p_ref: data, p_amount: calcRes.coupon?.off ?? 0 }).then(() => null, () => null);
       else await sb.rpc("coupon_release", { p_company: companyId, p_kind: "plan", p_ref: data }).then(() => null, () => null);
     }
-    if (modal) return modal.onSaved(String(data));
-    router.push(`/dashboard/jobs/plans/${data}?saved=1`);
-    router.refresh();
+    modal.onSaved(String(data));
   }
 
-  const closeHref = initial ? `/dashboard/jobs/plans/${initial.id}` : "/dashboard/jobs/plans";
   const timeOpts = TIMES.map((m) => ({ value: String(m), label: timeLabel(m) }));
   const durOpts = Array.from(new Set([...DURATIONS, duration])).sort((a, b) => a - b).map((m) => ({ value: String(m), label: durationLabel(m) }));
   const canAdd = catalog.filter((c) => !services.some((s) => s.item_id === c.id));
@@ -355,8 +366,8 @@ export default function PlanForm({ companyId, actor, settings, types, team, cust
   </>);
 
   return (
-    <form onSubmit={submit} noValidate autoComplete="off" className={`flex min-w-0 flex-col overflow-x-hidden bg-white ${modal ? "h-full overflow-y-auto overscroll-contain" : "min-h-[calc(100vh-4rem)]"}`}>
-      <FormHeader title={cleaning ? (editing ? t("editTitleC") : t("newTitleC")) : editing ? t("editTitle") : t("newTitle")} closeHref={closeHref} onClose={modal?.onClose} />
+    <form onSubmit={submit} noValidate autoComplete="off" className={`flex min-w-0 flex-col overflow-x-hidden bg-white h-full overflow-y-auto overscroll-contain`}>
+      <FormHeader title={cleaning ? (editing ? t("editTitleC") : t("newTitleC")) : editing ? t("editTitle") : t("newTitle")} onClose={modal.onClose} />
 
       <div className="space-y-6 border-b border-slate-200 px-5 py-7 sm:px-8">
         <div className="grid max-w-[1000px] grid-cols-[minmax(0,1fr)] gap-6">
@@ -366,9 +377,11 @@ export default function PlanForm({ companyId, actor, settings, types, team, cust
               onCreated={(c) => { setCustomers((l) => [c, ...l]); setCustomerId(c.id); }} hint={t("pickerHint")} />
           </FormRow>
           {customerId && (
-            <FormRow label={t("site")} hint={t("siteHint")} width="max-w-[560px]">
+            <FormRow label={t("site")} hint={t("siteHint")} alignTop width="max-w-[560px]">
+              {newSite ? <NewSiteBox value={newSite} onChange={setNewSite} onCancel={() => setNewSite(null)} /> : <div className="flex gap-2"><div className="min-w-0 flex-1">
               <SelectMenu value={addressId} ariaLabel={t("siteAria")} placeholder={addresses.length ? t("chooseSite") : t("noAddr")}
-                options={addresses.map((a) => ({ value: a.id, label: `${a.label ? `${a.label} · ` : ""}${addressLine(a)}` }))} onChange={setAddressId} />
+                options={addresses.map((a) => ({ value: a.id, label: `${a.label ? `${a.label} · ` : ""}${addressLine(a)}` }))} onChange={setAddressId} /></div>
+                <button type="button" onClick={() => setNewSite(EMPTY_SITE)} className="shrink-0 rounded-lg border border-[#0f766e]/30 bg-[#e9f7f4] px-3 text-[13.5px] font-semibold text-[#0f766e] transition-colors hover:border-[#0f766e]">{tj("addSite")}</button></div>}
             </FormRow>
           )}
           <FormRow label={t("type")} hint={cleaning ? t("typeHintC") : t("typeHint")} width="max-w-[340px]">
@@ -519,7 +532,7 @@ export default function PlanForm({ companyId, actor, settings, types, team, cust
           </p>
         </div>
       </div>
-      <SaveBar saving={saving} cancelHref={closeHref} onCancel={modal?.onClose} error={error} saveLabel={editing ? t("savePlan") : t("createPlan")} />
+      <SaveBar saving={saving} onCancel={modal.onClose} error={error} saveLabel={editing ? t("savePlan") : t("createPlan")} />
     </form>
   );
 }

@@ -2703,7 +2703,7 @@
     "city": "Ciudad",
     "state": "Estado",
     "zip": "Código postal",
-    "savedToCustomer": "Se guarda en el cliente cuando guardas el trabajo.",
+    "savedToCustomer": "Se guarda en el cliente al guardar.",
     "chooseSite": "Elige un lugar de trabajo",
     "noAddr": "Sin dirección guardada",
     "addSite": "+ Lugar de trabajo",
@@ -15730,5 +15730,21 @@
       "wind": "Viento fuerte",
       "winter": "Tormenta de invierno"
     }
+  },
+  "formWin": {
+    "planCreated": "Plan creado.",
+    "saved": "Cambios guardados.",
+    "jobCancelled": "Trabajo cancelado.",
+    "jobRestored": "Trabajo restaurado.",
+    "leaveQ": "¿Salir sin guardar?",
+    "leaveMsg": "Lo que cambiaste se va a perder.",
+    "leave": "Salir sin guardar",
+    "stay": "Seguir editando",
+    "loadFail": "No se pudo abrir. Revisa tu conexión e intenta otra vez.",
+    "notFound": "Ya no existe o no tienes acceso.",
+    "editJob": "Editar trabajo",
+    "editPlan": "Editar plan",
+    "newPlan": "Nuevo plan",
+    "newJob": "Nuevo trabajo"
   }
 }

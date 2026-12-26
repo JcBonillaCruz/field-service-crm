@@ -1,5 +1,6 @@
 "use client";
 
+import { openForm } from "@/lib/form-window";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -75,7 +76,7 @@ export default function QuotesSection({ items, actor }: { items: HomeAlert[]; ac
     const { data: made } = await db().from("jobs").select("number, company_id").eq("id", id as string).maybeSingle();
     if (made?.company_id) await logActivity(made.company_id as string, "quote", a.docId, `Job ${(made.number as string) ?? ""} created from this quote`.replace("  ", " "), actor);
     // Igual que en la cotización: abre el trabajo para elegir tipo, fecha y colaboradores
-    router.push(`/dashboard/jobs/${id}/edit`);
+    openForm(`/dashboard/jobs/${id}/edit`);
     router.refresh();
   }
   async function toInvoice(a: HomeAlert) {

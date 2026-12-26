@@ -1,5 +1,6 @@
 "use client";
 
+import { openForm } from "@/lib/form-window";
 import { PermitStrip } from "@/components/permits/PermitsSummary"; // Paso M.0b
 import { loadPlanJobIds } from "@/lib/maintenance";
 import { askConfirm } from "@/lib/confirm";
@@ -395,7 +396,7 @@ export default function ScheduleBoard({ companyId, settings, types, team, canSee
       if (s.scrolled) return;
       // Clic sin arrastrar
       if ((s.kind === "move" || s.kind === "resize") && s.visit && s.el) { clearTimeout(hoverT.current); setPop({ v: s.visit, rect: s.el.getBoundingClientRect(), pinned: true }); return; }
-      if (s.kind === "tray" && s.job) { router.push(`/dashboard/jobs/${s.job.id}/edit`); return; }
+      if (s.kind === "tray" && s.job) { openForm(`/dashboard/jobs/${s.job.id}/edit`); return; }
       if (s.kind === "create" && s.col) {
         const a = view === "month" ? workStart : Math.floor(s.startMin / slot) * slot;
         openDraft(s.col, a, a + settings.default_duration_min, false);

@@ -1,5 +1,6 @@
 "use client";
 
+import { openForm } from "@/lib/form-window";
 import { confirmDelete, askConfirm } from "@/lib/confirm";
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -167,7 +168,7 @@ export default function DocDetail({ data, actor }: { data: DocData; actor: strin
     await logActivity(doc.company_id, "quote", doc.id, `Job ${(made?.number as string) ?? ""} created from this quote`.replace("  ", " "), actor);
     setBusy(false);
     // Abre el trabajo para elegir tipo, fecha y colaboradores
-    router.push(`/dashboard/jobs/${id}/edit`);
+    openForm(`/dashboard/jobs/${id}/edit`);
     router.refresh();
   }
   const jobLabel = job ? t("openJob", { n: job.number }) : t("toJob");

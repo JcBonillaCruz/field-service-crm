@@ -2,7 +2,6 @@
 
 import { hasPermits } from "@/lib/permits";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { inputClass } from "@/components/customers/ui";
 import { FormHeader, FormRow, SaveBar, SectionTitle } from "@/components/catalog/FormBits";
@@ -18,7 +17,7 @@ import {
   addressLine, afterHoursFee, afterHoursOf, atMinute, dayStart, durationLabel, fromIsoDay, isoDay, minutesOf, receivesJobs, timeToMin,
 } from "@/lib/jobs";
 
-import StreetAutocomplete from "@/components/customers/StreetAutocomplete";
+import NewSiteBox, { EMPTY_SITE, NewSite, insertSite, siteBlank, siteReady } from "@/components/jobs/NewSiteBox";
 import { useTranslations } from "next-intl";
 import { useJobsTx } from "@/i18n/useJobsTx";
 import { useJobError } from "@/i18n/useFmt";
@@ -41,16 +40,17 @@ export type JobFormInitial = {
 
 const TIMES = Array.from({ length: 96 }, (_, i) => i * 15);
 
-// Paso 6.5: el mismo formulario dentro del modal grande del calendario (sin encabezado ni barra de abajo;
-// Save/Cancel van arriba en el modal y al guardar te quedas en el calendario)
+// El formulario vive SIEMPRE en una ventana flotante. Dos formas:
+//  · dentro de NewItemModal (Trabajo / Cotización / Día libre): el encabezado y los botones son de la ventana.
+//  · solo (editar): con onClose, el formulario pone su propio encabezado y su barra de guardar.
 export type JobFormModal = {
-  formId: string; onSaved: (date: string, scheduled: boolean) => void;
+  formId: string; onSaved: (date: string, scheduled: boolean) => void; onClose?: () => void; onDone?: (what: "cancelled" | "restored") => void;
   onState?: (s: { saving: boolean; error: string }) => void; onCustomer?: (id: string | null) => void; offs?: TimeOff[];
 };
 
 export default function JobForm({ companyId, settings, types: types0, tags, team, templates, customers: initialCustomers, initial, defaults, modal }: {
   companyId: string; settings: JobSettings; types: JobType[]; tags: JobTag[]; team: TeamMember[]; templates: ChecklistTemplate[]; customers: PayerOption[];
-  initial?: JobFormInitial; defaults?: { start?: string; end?: string; tech?: string; unscheduled?: boolean; customer?: string; lead?: string; title?: string; description?: string; site?: string; link?: JobLink | null }; modal?: JobFormModal;
+  initial?: JobFormInitial; defaults?: { start?: string; end?: string; tech?: string; unscheduled?: boolean; customer?: string; lead?: string; title?: string; description?: string; site?: string; link?: JobLink | null }; modal: JobFormModal;
 }) {
   const t = useTranslations("jobForm");
   const tc = useTranslations("common");
@@ -63,14 +63,13 @@ export default function JobForm({ companyId, settings, types: types0, tags, team
   const { arrival: arrivalLabel, businessHours: businessHoursLabel } = jt;
   const PRIORITIES = jt.priorities;
   const timeLabel = (m: number) => jt.time(new Date(2000, 0, 1, 0, m));
-  const router = useRouter();
   const editing = Boolean(initial);
   const [customers, setCustomers] = useState(initialCustomers);
   const [customerId, setCustomerId] = useState<string | null>(initial?.customer_id ?? defaults?.customer ?? null);
   const [typed, setTyped] = useState("");
   const [addresses, setAddresses] = useState<Addr[]>([]);
   const [addressId, setAddressId] = useState(initial?.address_id ?? defaults?.site ?? "");
-  const [newSite, setNewSite] = useState<{ street: string; unit: string; city: string; state: string; zip: string } | null>(null);
+  const [newSite, setNewSite] = useState<NewSite | null>(null);
   const [typeId, setTypeId] = useState(initial?.job_type_id ?? "");
   // Paso M.1b: tipos creados aquí mismo, y el formulario que llena el técnico (null = el del tipo de trabajo)
   const [madeTypes, setMadeTypes] = useState<JobType[]>([]);
@@ -165,7 +164,7 @@ export default function JobForm({ companyId, settings, types: types0, tags, team
 
   const customer = customers.find((c) => c.id === customerId) ?? null;
   // Modal: el botón Save de arriba necesita saber si se está guardando o si hubo un error
-  const onState = modal?.onState, onCustomer = modal?.onCustomer;
+  const onState = modal.onState, onCustomer = modal.onCustomer;
   useEffect(() => { onState?.({ saving, error }); }, [saving, error, onState]);
   useEffect(() => { onCustomer?.(customerId); }, [customerId, onCustomer]);
   // Solo técnicos (si ya estaba asignado alguien de la oficina, también se muestra para poder quitarlo)
@@ -242,14 +241,11 @@ export default function JobForm({ companyId, settings, types: types0, tags, team
   }
 
   async function saveSite(): Promise<string | null> {
-    if (!newSite || !customerId) return addressId || null;
-    if (!newSite.street.trim() || !newSite.city.trim()) { setError(t("eSite")); return null; }
-    const { data, error: e } = await createClient().from("customer_addresses").insert({
-      customer_id: customerId, company_id: companyId, label: t("jobSiteLabel"), street: newSite.street.trim(), unit: newSite.unit.trim() || null,
-      city: newSite.city.trim(), state: newSite.state.trim().toUpperCase() || null, zip: newSite.zip.trim() || null, country: "US", is_primary: addresses.length === 0,
-    }).select("id").single();
-    if (e || !data) { setError(t("eSiteSave")); return null; }
-    return data.id as string;
+    if (!newSite || siteBlank(newSite) || !customerId) return addressId || null;
+    if (!siteReady(newSite)) { setError(t("eSite")); return null; }
+    const id = await insertSite(createClient(), companyId, customerId, newSite, t("jobSiteLabel"), addresses.length === 0);
+    if (!id) setError(t("eSiteSave"));
+    return id;
   }
 
   async function submit(e: React.FormEvent) {
@@ -259,7 +255,7 @@ export default function JobForm({ companyId, settings, types: types0, tags, team
     if (estimate && Number.isNaN(Number(estimate))) return setError(t("eEstimate"));
     setSaving(true); setError("");
     const siteId = await saveSite();
-    if (newSite && !siteId) { setSaving(false); return; }
+    if (newSite && !siteBlank(newSite) && !siteId) { setSaving(false); return; }
     const day = fromIsoDay(date);
     const starts = atMinute(day, startMin), ends = atMinute(day, endMin);
     const sb = createClient();
@@ -289,16 +285,8 @@ export default function JobForm({ companyId, settings, types: types0, tags, team
       if (crewId) await sb.rpc("visit_set_crew", { p_job: data, p_visit: null, p_crew: crewId }).then(() => null, () => null);
       if (techIds.length) await notify({ jobId: data, assignAll: true });
       if (fromLead) await fetch("/api/leads/converted", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lead: fromLead, job: data, notify: leadNotify && scheduleNow }) }).catch(() => null);
-      if (modal) { setSaving(false); modal.onSaved(date, scheduleNow); return; }
-      // Vino de la etapa / la orden: regresa ahí (se ve la visita ya agendada)
-      if (defaults?.link && link) {
-        router.push(link.kind === "project" ? `/dashboard/construction/projects/${link.project_id}#stages` : `/dashboard/construction/shop/${link.order_id}#visits`);
-        router.refresh();
-        return;
-      }
-      router.push(scheduleNow ? `/dashboard/jobs/schedule?view=day&date=${date}` : "/dashboard/jobs/schedule");
-      router.refresh();
-      return;
+      setSaving(false);
+      return modal.onSaved(date, scheduleNow);
     }
 
     // ----- Editar -----
@@ -358,8 +346,8 @@ export default function JobForm({ companyId, settings, types: types0, tags, team
         await notify({ ...(visit ? { visitId: visit.id } : { jobId: job.id }), assigned, unassigned, moved, notifyCustomer: Boolean(moved && visit?.starts_at && notifyCust && customerId) });
       }
     }
-    router.push(scheduleNow ? `/dashboard/jobs/schedule?view=day&date=${date}` : "/dashboard/jobs/schedule");
-    router.refresh();
+    setSaving(false);
+    modal.onSaved(date, scheduleNow);
   }
 
   async function cancelJob() {
@@ -369,7 +357,7 @@ export default function JobForm({ companyId, settings, types: types0, tags, team
     const { error: err } = await createClient().rpc("job_cancel", { p_job: initial.id, p_reason: cancelReason.trim() });
     setSaving(false);
     if (err) return setError(jobError(err));
-    router.push("/dashboard/jobs/schedule"); router.refresh();
+    modal.onDone?.("cancelled");
   }
   async function restoreJob() {
     if (!initial) return;
@@ -377,21 +365,20 @@ export default function JobForm({ companyId, settings, types: types0, tags, team
     const { error: err } = await createClient().rpc("job_restore", { p_job: initial.id });
     setSaving(false);
     if (err) return setError(jobError(err));
-    router.refresh();
+    modal.onDone?.("restored");
   }
 
   const timeOpts = TIMES.map((m) => ({ value: String(m), label: timeLabel(m) }));
   // Paso 6.5: aviso si alguien elegido está de descanso a esa hora
   const offHits = useMemo(() => {
-    if (!modal?.offs?.length || !scheduleNow || !techIds.length) return [];
+    if (!modal.offs?.length || !scheduleNow || !techIds.length) return [];
     const day = fromIsoDay(date), a = atMinute(day, startMin), b = atMinute(day, endMin);
     return modal.offs.filter((o) => techIds.includes(o.user_id) && overlaps(o, a, b));
-  }, [modal?.offs, scheduleNow, techIds, date, startMin, endMin]);
-  const closeHref = "/dashboard/jobs/schedule";
+  }, [modal.offs, scheduleNow, techIds, date, startMin, endMin]);
 
   return (
-    <form id={modal?.formId} onSubmit={submit} noValidate autoComplete="off" className={`flex min-w-0 flex-col overflow-x-hidden bg-white ${modal ? "" : "min-h-[calc(100vh-4rem)]"}`}>
-      {!modal && <FormHeader title={editing ? t("editTitle", { n: initial!.number }) : t("newTitle")} closeHref={closeHref} />}
+    <form id={modal.formId} onSubmit={submit} noValidate autoComplete="off" className={`flex min-w-0 flex-col overflow-x-hidden bg-white ${modal.onClose ? "h-full overflow-y-auto overscroll-contain" : ""}`}>
+      {modal.onClose && <FormHeader title={editing ? t("editTitle", { n: initial!.number }) : t("newTitle")} onClose={modal.onClose} />}
 
       {initial?.cancelled_at && (
         <div className="mx-5 mt-5 flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 sm:mx-8">
@@ -425,31 +412,14 @@ export default function JobForm({ companyId, settings, types: types0, tags, team
           {customerId && (
             <FormRow label={t("site")} hint={t("siteHint")} alignTop width="max-w-[560px]">
               {newSite ? (
-                <div className="rounded-xl border border-[#bfe7de] bg-[#f6fbfa] p-3.5 animate-[bp-pop-in_0.2s_ease-out]">
-                  <div className="grid gap-2.5 sm:grid-cols-6">
-                    {/* Paso 6.8: sugerencias de Google al escribir la calle */}
-                    <div className="sm:col-span-4">
-                      <StreetAutocomplete autoFocus value={newSite.street} country="US" placeholder={t("street")} className={inputClass} inputProps={{ autoComplete: "bp-off", "data-lpignore": "true", "data-1p-ignore": "true" }}
-                        onChange={(street) => setNewSite((s) => (s ? { ...s, street } : s))}
-                        onPick={(p) => setNewSite((s) => (s ? { street: p.street || s.street, unit: p.unit || s.unit, city: p.city || s.city, state: (p.state || s.state).slice(0, 2).toUpperCase(), zip: (p.zip || s.zip).slice(0, 10) } : s))} />
-                    </div>
-                    <input value={newSite.unit} onChange={(e) => setNewSite({ ...newSite, unit: e.target.value })} placeholder={t("unit")} className={`${inputClass} sm:col-span-2`} />
-                    <input value={newSite.city} onChange={(e) => setNewSite({ ...newSite, city: e.target.value })} placeholder={t("city")} className={`${inputClass} sm:col-span-3`} />
-                    <input value={newSite.state} onChange={(e) => setNewSite({ ...newSite, state: e.target.value })} placeholder={t("state")} maxLength={2} className={`${inputClass} uppercase sm:col-span-1`} />
-                    <input value={newSite.zip} onChange={(e) => setNewSite({ ...newSite, zip: e.target.value })} placeholder={t("zip")} inputMode="numeric" className={`${inputClass} sm:col-span-2`} />
-                  </div>
-                  <div className="mt-2.5 flex items-center gap-2">
-                    <span className="text-[12px] text-slate-500">{t("savedToCustomer")}</span>
-                    <button type="button" onClick={() => setNewSite(null)} className="ml-auto rounded-lg px-3 py-1.5 text-[13px] font-medium text-slate-500 hover:bg-white">{tc("cancel")}</button>
-                  </div>
-                </div>
+                <NewSiteBox value={newSite} onChange={setNewSite} onCancel={() => setNewSite(null)} />
               ) : (
                 <div className="flex gap-2">
                   <div className="min-w-0 flex-1">
                     <SelectMenu value={addressId} ariaLabel={t("jobSiteLabel")} placeholder={addresses.length ? t("chooseSite") : t("noAddr")}
                       options={addresses.map((a) => ({ value: a.id, label: `${a.label ? `${a.label} · ` : ""}${addressLine(a)}` }))} onChange={setAddressId} />
                   </div>
-                  <button type="button" onClick={() => setNewSite({ street: "", unit: "", city: "", state: "TX", zip: "" })}
+                  <button type="button" onClick={() => setNewSite(EMPTY_SITE)}
                     className="shrink-0 rounded-lg border border-[#0f766e]/30 bg-[#e9f7f4] px-3 text-[13.5px] font-semibold text-[#0f766e] transition-all hover:-translate-y-0.5 hover:border-[#0f766e]">{t("addSite")}</button>
                 </div>
               )}
@@ -684,8 +654,8 @@ export default function JobForm({ companyId, settings, types: types0, tags, team
           </div>
         </div>
       )}
-      {!modal && (
-        <SaveBar saving={saving} cancelHref={closeHref} error={error} saveLabel={editing ? tc("save") : t("createJob")}
+      {modal.onClose && (
+        <SaveBar saving={saving} onCancel={modal.onClose} error={error} saveLabel={editing ? tc("save") : t("createJob")}
           onDelete={editing && !initial?.cancelled_at && initial?.status !== "completed" ? () => setCancelAsk(true) : undefined} deleteLabel={t("cancelJob")} />
       )}
     </form>

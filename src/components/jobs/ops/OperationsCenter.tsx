@@ -1,5 +1,6 @@
 "use client";
 
+import { openForm } from "@/lib/form-window";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -322,7 +323,7 @@ export default function OperationsCenter({ companyId, team, weekStartsOn, canDel
     }));
     return [
       { label: T("openJob"), icon: ICON.open, onClick: () => router.push(`/dashboard/jobs/${j.id}`) },
-      { label: T("editJob"), icon: ICON.edit, onClick: () => router.push(`/dashboard/jobs/${j.id}/edit`) },
+      { label: T("editJob"), icon: ICON.edit, onClick: () => openForm(`/dashboard/jobs/${j.id}/edit`) },
       ...moves,
       { label: T("cancelJob"), icon: ICON.cancel, danger: true, divider: true, onClick: () => setAsk({ kind: "cancel", job: j }) },
       ...(canDelete ? [{ label: T("deleteJob"), icon: ICON.del, danger: true, onClick: () => setAsk({ kind: "delete", job: j }) }] : []),
