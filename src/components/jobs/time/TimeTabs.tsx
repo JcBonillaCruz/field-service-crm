@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import Illustrated from "@/components/jobs/time/TabArt";
@@ -10,7 +10,7 @@ import FloatModal, { FloatClose } from "@/components/ui/FloatModal";
 // =====================================================================
 // Paso 10h/10i · Reportes: interfaz de pestañas (tab panel).
 //   Resumen · Cobros · Ganancias y pérdidas · Equipo · Piezas · Horas · Nómina · Mi tiempo
-// La pestaña elegida queda resaltada (fondo oscuro y una flechita que la une al panel de abajo).
+// La pestaña elegida se une con la pantalla, como una carpeta.
 // Íconos propios, planos y minimalistas (TabArt). El colaborador sin permisos de oficina no ve pestañas.
 // =====================================================================
 export type TimeTab = "overview" | "pnl" | "payments" | "team" | "parts" | "hours" | "pay" | "mine" | "accountant" | "reports";
@@ -38,6 +38,12 @@ export default function TimeTabs({ tab: raw, canManage = true, canPay, canMoney 
   const [want, setWant] = useState<Tab | null>(null);
   const [menu, setMenu] = useState(false);
   useEffect(() => setWant(null), [raw]);
+  // Pantallas angostas: si la pestaña activa queda fuera, la franja se corre sola hasta mostrarla
+  const strip = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const n = strip.current, a = n?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (n && a && (a.offsetLeft < n.scrollLeft || a.offsetLeft + a.offsetWidth > n.scrollLeft + n.clientWidth)) n.scrollLeft = a.offsetLeft - n.clientWidth / 2 + a.offsetWidth / 2;
+  }, [raw]);
   if (!canManage) return null;
   // La pestaña que tocas se marca al instante; la pantalla llega enseguida (ya estaba precargada)
   const tab: Tab = want ?? (raw === "reports" ? "team" : raw);
@@ -49,7 +55,7 @@ export default function TimeTabs({ tab: raw, canManage = true, canPay, canMoney 
     "overview", ...(canMoney ? ["payments" as Tab] : []), ...(canPay ? ["pnl" as Tab] : []),
     "team", "parts", "hours", ...(canPay ? ["pay" as Tab] : []), "mine", ...(canMoney ? ["accountant" as Tab] : []),
   ];
-  // Solo la pestaña elegida se dibuja como pestaña (azul grisáceo fuerte); las demás son su ícono a color y su nombre.
+  // Diseño "carpeta" (25 dic): la pestaña elegida toma el gris de la pantalla y se une con ella (.bp-ftab en globals.css).
   // Alineadas a la izquierda, después del menú lateral (a todo lo ancho).
   // La pantalla de cada pestaña se carga al pasar el mouse (HoverPrefetch). Antes se pedían TODAS a la vez al entrar y saturaban la base de datos.
   const desc: Record<Tab, string> = { overview: t("d.overview"), payments: t("d.payments"), pnl: t("d.pnl"), team: t("d.team"), parts: t("d.parts"), hours: t("d.hours"), pay: t("d.pay"), mine: t("d.mine"), accountant: t("d.accountant") };
@@ -82,17 +88,15 @@ export default function TimeTabs({ tab: raw, canManage = true, canPay, canMoney 
         </div>
       </FloatModal>
     </div>
-    <div className="relative hidden bg-white pt-2.5 md:block" data-noswipe>
-      <span className="absolute inset-x-0 bottom-0 h-px bg-slate-200" />
+    <div className="relative hidden bg-white pt-5 md:block" data-noswipe>
+      <span className="absolute inset-x-0 bottom-0 h-px bg-[var(--tab-line)]" />
       {busy && <span className="absolute inset-x-0 bottom-0 z-20 h-0.5 origin-left animate-[bp-load_1.2s_ease-in-out_infinite] bg-[#14a39a]" />}
-      <nav role="tablist" aria-label={t("aria")} data-tour="report-tabs" className="relative flex items-end gap-1 overflow-x-auto px-3 [scrollbar-width:none] lg:px-6">
+      <nav ref={strip} role="tablist" aria-label={t("aria")} data-tour="report-tabs" className="relative flex items-end gap-0.5 overflow-x-auto px-4 [scrollbar-width:none] lg:px-7">
         {tabs.map((k) => {
           const on = tab === k;
           return (
             <Link key={k} role="tab" aria-selected={on} prefetch={false} href={TAB_HREF[k]} onClick={(e) => go(e, k)}
-              className={`group relative flex shrink-0 items-center gap-2 rounded-t-xl px-3.5 py-2 text-[13.5px] font-semibold transition-all duration-150 ${on
-                ? "z-10 bg-[#334e68] text-white shadow-[0_-4px_14px_rgba(51,78,104,0.25)]"
-                : "text-slate-700 hover:text-[#0b1f3a]"}`}>
+              className={`bp-ftab group ${on ? "bp-ftab-on" : ""}`}>
               <span className={`transition-transform duration-200 ${on ? "" : "group-hover:-translate-y-0.5"}`}><Illustrated k={k} size={26} /></span>
               <span className="whitespace-nowrap">{t(k)}</span>
             </Link>
