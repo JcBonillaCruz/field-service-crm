@@ -197,9 +197,11 @@ const useNavName = () => {
 };
 
 // Paso 10j: al pasar el mouse (o tocar) un enlace del menú, Next prepara esa pantalla antes del clic → abre más rápido
+// Velocidad (25 dic): el mouse y el dedo ya los atiende HoverPrefetch (pantalla completa). Aquí solo queda el teclado:
+// antes cada enlace del menú se pedía DOS veces, y al instante, aunque el mouse solo fuera de paso.
 function useWarm() {
   const router = useRouter();
-  return (href: string) => ({ onMouseEnter: () => router.prefetch(href), onTouchStart: () => router.prefetch(href), onFocus: () => router.prefetch(href) });
+  return (href: string) => ({ onFocus: () => router.prefetch(href) });
 }
 
 function SettingsMenu({ role, onNavigate }: { role: Role | null; onNavigate?: () => void }) {
