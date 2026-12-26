@@ -124,6 +124,12 @@ html, body { overflow-x: clip; } /* clip (no hidden): no rompe los encabezados p
 [data-theme="marino"] { --page: #e9ecf0; --top: #1b2330; --top-line: #333e4e;
   --side: #1b2330; --side-top: #1b2330; --side-line: #333e4e; --nav-item: #c5ccd6; --nav-muted: #98a3b3; --nav-on: #ffffff; --nav-on-bg: #2b3545; --nav-app: #252e3d; --nav-hover: #252e3d; }
 .bp-root { background: var(--page); }
+/* Unión de la barra y el menú: esquina redonda como la de las tarjetas (tapa el cruce de las dos líneas) */
+.bp-corner { position: absolute; left: -1px; top: 63px; width: 18px; height: 18px; pointer-events: none;
+  background: radial-gradient(circle at 100% 100%, transparent 16.5px, var(--top-line) 17px, var(--top-line) 17.7px, var(--top) 18.2px); }
+/* Íconos del menú: un solo círculo blanco, más grande que el dibujo (el círculo de color del dibujo se quita aquí) */
+.bp-nav-art { display: flex; flex-shrink: 0; align-items: center; justify-content: center; margin: -4px 0 -4px -5px; border-radius: 9999px; background: #fff; }
+.bp-nav-art svg > circle:first-child { display: none; }
 /* El fondo gris de las pantallas deja ver el del tema (dentro de una tarjeta o ventana se queda igual) */
 [data-theme] main :is(.bg-\[\#f4f6f8\], .bg-\[\#f6f8f9\]):not(main :is([class^="bg-"], [class*=" bg-"]):not(.bg-transparent, .bg-\[\#f4f6f8\], .bg-\[\#f6f8f9\]) *) { background-color: transparent; }
 /* Buscador sobre la barra oscura */

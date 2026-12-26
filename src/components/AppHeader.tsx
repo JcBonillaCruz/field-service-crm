@@ -56,6 +56,8 @@ export default function AppHeader({
       {/* Paso M.1b: los colores de la barra salen del tema (Claro = celeste gris; Oscuro = gris azulado con letras claras) */}
       <OnNavyCtx.Provider value={navy}>
       <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-[var(--top-line)] bg-[var(--top)] px-3 sm:px-6">
+        {/* Esquina redonda donde se unen la barra y el menú (computadora) */}
+        <span aria-hidden="true" className="bp-corner hidden lg:block" />
         {/* Hamburguesa (celular) */}
         <button type="button" onClick={onMenu} aria-label={t("openMenu")} className={`shrink-0 rounded-lg p-2 lg:hidden ${navy ? "text-white hover:bg-white/10" : "text-slate-600 hover:bg-white/70"}`}>
           <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>

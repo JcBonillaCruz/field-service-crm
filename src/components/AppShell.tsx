@@ -231,7 +231,7 @@ function DesktopNav({ role, onNavigate }: { role: Role | null; onNavigate?: () =
   const warm = useWarm();
   const mobile = Boolean(onNavigate);
   const rowTxt = mobile ? "py-2.5 text-[15.5px]" : "py-1.5 text-[13.5px]";
-  const artSize = mobile ? 30 : 26;
+  const artSize = mobile ? 29 : 24;
   const t = useTranslations("shell");
   const ta = useTranslations("apps");
   const tn = useTranslations("nav");
@@ -273,7 +273,7 @@ function DesktopNav({ role, onNavigate }: { role: Role | null; onNavigate?: () =
                   here ? "bg-[var(--nav-app)]" : "hover:bg-[var(--nav-hover)]"}`}>
                   <Link prefetch={false} href={appHome(id, role)} {...warm(appHome(id, role))} onClick={() => { setExpanded(id); onNavigate?.(); }}
                     className={`flex min-w-0 flex-1 items-center gap-2.5 ${rowTxt} pl-2 pr-1 ${here ? "font-semibold text-[var(--nav-on)]" : "text-[var(--nav-item)] group-hover/app:text-[var(--nav-on)]"}`}>
-                    <span className="-my-0.5 flex shrink-0 transition-transform duration-200 group-hover/app:-rotate-3 group-hover/app:scale-110">{appArt(id, artSize)}</span>
+                    <span className={`bp-nav-art ${mobile ? "h-10 w-10" : "h-8 w-8"}`}><span className="flex transition-transform duration-200 group-hover/app:-rotate-3 group-hover/app:scale-110">{appArt(id, artSize)}</span></span>
                     <span className="min-w-0 flex-1 truncate">{ta(`${id}.label`)}</span>
                   </Link>
                   <button type="button" onClick={() => setExpanded(open ? null : id)} aria-expanded={open} aria-label={ta(`${id}.label`)}
@@ -300,7 +300,7 @@ function DesktopNav({ role, onNavigate }: { role: Role | null; onNavigate?: () =
                 <div className={`group/app relative flex items-center rounded-lg transition-colors duration-150 ${on ? "bg-[var(--nav-app)]" : "hover:bg-[var(--nav-hover)]"}`}>
                   <Link prefetch={false} href={x.href} {...warm(x.href)} onClick={() => { setExpanded(isSettings ? "settings" : null); onNavigate?.(); }}
                     className={`flex min-w-0 flex-1 items-center gap-2.5 ${rowTxt} pl-2 pr-2 ${on ? "font-semibold text-[var(--nav-on)]" : "text-[var(--nav-item)] group-hover/app:text-[var(--nav-on)]"}`}>
-                    <span className="-my-0.5 flex shrink-0 transition-transform duration-200 group-hover/app:-rotate-3 group-hover/app:scale-110">{x.art}</span>
+                    <span className={`bp-nav-art ${mobile ? "h-10 w-10" : "h-8 w-8"}`}><span className="flex transition-transform duration-200 group-hover/app:-rotate-3 group-hover/app:scale-110">{x.art}</span></span>
                     <span className="min-w-0 flex-1 truncate">{x.label}</span>
                   </Link>
                   {isSettings && (
@@ -400,7 +400,7 @@ function NavList({ role, onNavigate, forApp, embedded = false }: { role: Role | 
     const content = (
       <>
         {!child && caret()}
-        {!child && (item.art ? <span className="-my-1 flex shrink-0 transition-transform duration-200 group-hover:scale-110"><DashboardArt size={mobile ? 26 : 24} /></span> : icon(item.icon))}
+        {!child && (item.art ? <span className={`bp-nav-art !-mr-[5px] ${mobile ? "h-9 w-9" : "h-7 w-7"}`}><span className="flex transition-transform duration-200 group-hover:scale-110"><DashboardArt size={mobile ? 26 : 20} /></span></span> : icon(item.icon))}
         <span className="min-w-0 flex-1 truncate">{tn(navName(item.label))}</span>
         {!item.href && <span className="shrink-0 rounded-full bg-slate-200/70 px-1.5 py-0.5 text-[10px] font-medium text-slate-400">{tc("soon")}</span>}
       </>
