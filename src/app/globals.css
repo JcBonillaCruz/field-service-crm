@@ -119,7 +119,7 @@ html, body { overflow-x: clip; } /* clip (no hidden): no rompe los encabezados p
 
 /* Paso M.1b · TEMAS: cambian la barra de arriba, el menú y el fondo. Las tarjetas se quedan blancas en todos.
    Los valores de cada tema están aquí; el selector vive en components/theme.tsx */
-[data-theme="claro"] { --page: #edf0f4; --top: #f4f7fa; --top-line: #dfe7ee;
+[data-theme="claro"] { --page: #f6f6f7; --top: #f4f7fa; --top-line: #dfe7ee;
   --side: #f4f7fa; --side-top: #f4f7fa; --side-line: #dfe7ee; --nav-item: #334155; --nav-muted: #64748b; --nav-name: #0b1f3a; --nav-on: #0f5f58; --nav-on-bg: #d3eee6; --nav-app: #e6f5f0; --nav-hover: #e6f5f0;
   --nav-art: transparent; --nav-art-on: transparent; }
 [data-theme="marino"] { --page: #edf0f4; --top: #1b2330; --top-line: #333e4e;
