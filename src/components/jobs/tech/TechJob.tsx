@@ -276,7 +276,7 @@ export default function TechJob({ jobId, companyId, userId }: { jobId: string; c
       <CrewAttendance visitId={visit?.id} readOnly={readOnly} onToast={(m) => flash(m)} />
 
       {/* Paso M.3b: lecturas, qué echar, tareas y foto de la alberca */}
-      {mod === "pool" && <PoolVisit jobId={jobId} companyId={j.company_id} visitId={visit?.id ?? null} canFill={st === "in_progress" || st === "paused"} onToast={(m) => flash(m)} onSaved={load} onState={setPoolPending} />}
+      {mod === "pool" && <PoolVisit jobId={jobId} companyId={j.company_id} visitId={visit?.id ?? null} canFill={st === "in_progress" || st === "paused"} canMiss={["scheduled", "on_my_way", "in_progress", "paused"].includes(st)} onMissed={() => window.location.assign("/dashboard/jobs/mine")} onToast={(m) => flash(m)} onSaved={load} onState={setPoolPending} />}
 
       {/* Fases del trabajo (Paso 5.4): el colaborador las marca y mueve el % en Operations */}
       <JobPhases jobId={jobId} variant="tech" readOnly={readOnly} onToast={(m) => flash(m)} />

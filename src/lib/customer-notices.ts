@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { Brand, JobInfo, VisitInfo, addressText, brandOf, emailShell, sendEmail } from "@/lib/jobs-notify";
 import {
-  CnCopy, CnKind, CnSettings, Lang, REVIEW_GAP_DAYS, arrivalText, clockText, dayText, daysUntil, firstName, langOf, noticeCopy, rem2Days, remDays, validReviewUrl,
+  CnCopy, CnKind, CnSettings, CnVars, Lang, REVIEW_GAP_DAYS, arrivalText, clockText, dayText, daysUntil, firstName, langOf, noticeCopy, rem2Days, remDays, validReviewUrl,
 } from "@/lib/customer-notice-text";
 
 // =====================================================================
@@ -70,6 +70,7 @@ export async function logNotice(db: SupabaseClient, o: { job: Pick<JobInfo, "id"
 export type NoticeInput = {
   kind: CnKind; job: JobInfo; visit: (VisitInfo & { customer_token?: string | null; customer_reply?: string | null }) | null; brand: Brand; origin: string;
   etaAt?: Date | null; techName?: string | null; reviewUrl?: string | null; contact?: Contact;
+  extra?: Pick<CnVars, "moved" | "missed">; // Paso M.3c: ruta movida / no se pudo hacer
   reviewMsg?: { en?: string | null; es?: string | null }; // mensaje propio de la reseña (Jobs → Settings)
 };
 // Arma el aviso completo (asunto, texto, botones y la versión corta para texto/WhatsApp)
@@ -77,11 +78,12 @@ export async function buildNotice(db: SupabaseClient, o: NoticeInput): Promise<{
   const contact = o.contact ?? await customerContact(db, o.job);
   const lang = contact.lang, tz = o.brand.timezone;
   let confirmUrl: string | undefined, changeUrl: string | undefined;
-  if ((o.kind === "reminder" || o.kind === "rescheduled") && o.visit) {
+  if ((o.kind === "reminder" || o.kind === "rescheduled" || o.kind === "missed") && o.visit) {
     const token = o.visit.customer_token ?? await ensureToken(db, o.visit.id);
     if (token) { confirmUrl = `${o.origin}/visit/${token}`; changeUrl = `${o.origin}/visit/${token}?a=change`; }
   }
   const copy = noticeCopy(o.kind, lang, {
+    moved: o.extra?.moved, missed: o.extra?.missed ? { ...o.extra.missed, at: clockText(o.extra.missed.at, tz, lang) } : undefined,
     company: o.brand.companyName, customer: contact.first, tech: o.techName ? firstName(o.techName) : null, service: o.job.title, address: addressText(o.job.site_address), number: o.job.number,
     day: o.visit?.starts_at ? dayText(o.visit.starts_at, tz, lang) : undefined, arrival: o.visit ? arrivalText(o.visit, tz, lang) : undefined,
     daysAway: o.visit?.starts_at ? daysUntil(o.visit.starts_at, tz) : undefined, eta: o.etaAt ? clockText(o.etaAt, tz, lang) : null,
@@ -93,8 +95,8 @@ export async function buildNotice(db: SupabaseClient, o: NoticeInput): Promise<{
 }
 export const noticeHtml = (brand: Brand, copy: CnCopy) => emailShell({ brand, heading: copy.heading, intro: copy.intro, rows: copy.rows, button: copy.button, button2: copy.button2, footer: copy.footer });
 
-const SENT: Record<CnKind, string> = { on_my_way: "On-my-way notice emailed to the customer", reminder: "Appointment reminder emailed to the customer", review: "Google review request emailed to the customer", rescheduled: "New date emailed to the customer" };
-const NOT_SENT: Record<CnKind, string> = { on_my_way: "On-my-way notice not sent", reminder: "Appointment reminder not sent", review: "Google review request not sent", rescheduled: "New date not emailed" };
+const SENT: Record<CnKind, string> = { missed: "Service-not-done notice emailed to the customer", on_my_way: "On-my-way notice emailed to the customer", reminder: "Appointment reminder emailed to the customer", review: "Google review request emailed to the customer", rescheduled: "New date emailed to the customer" };
+const NOT_SENT: Record<CnKind, string> = { missed: "Service-not-done notice not sent", on_my_way: "On-my-way notice not sent", reminder: "Appointment reminder not sent", review: "Google review request not sent", rescheduled: "New date not emailed" };
 
 export type NoticeResult = { ok: boolean; reason: null | "no_customer" | "no_email" | "send_failed" | "no_review_link"; to: string | null };
 // Manda el correo y lo deja en el historial del trabajo

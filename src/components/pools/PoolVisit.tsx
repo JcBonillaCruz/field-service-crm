@@ -11,6 +11,8 @@ import { compressPhoto } from "@/lib/photo-compress";
 import { removeJobFiles, signJobFiles, uploadJobFile } from "@/lib/job-storage";
 import { BP_FORMULA, DoseKey, PoolFormula, PoolWater, ReadingKey, applyDoses, balanceOf, fcMinimum, formulaDose, lsi, mergeFormulas, readingState, visitFlags, visitPlan } from "@/lib/pool-chem";
 import { ChemProduct, PoolSettings, PoolVisitRow, Readings, Water, isBaseTask, isDue, numOf, poolRanges, poolSettings, tasksOf } from "@/lib/pools";
+import type { MissBack, MissReason } from "@/lib/pool-routes";
+import PoolMiss from "@/components/pools/PoolMiss";
 import PopLayer from "@/components/jobs/forms/PopLayer";
 import { PoolArt, pBtn, pPri } from "@/components/pools/PoolBits";
 import { useFormulaText } from "@/components/pools/formula-text";
@@ -24,21 +26,33 @@ import { useFormulaText } from "@/components/pools/formula-text";
 type Mark = { v: number; at: string } | null;
 type VPool = { id: string; name: string | null; gallons: number; water: Water; surface: string | null; gate_code: string | null; gate_note: string | null; dog: string | null; note: string | null;
   last: { at: string; readings: Readings } | null; monthly: Record<"cya" | "ch" | "salt", Mark>; tasks_last: Record<string, string>; saved: Record<string, PoolVisitRow> | null };
-type Page = { settings: PoolSettings; formulas: PoolFormula[]; products: ChemProduct[]; pools: VPool[] };
+type Miss = { visit_id: string; reason: MissReason; note: string | null; photo: string; back: MissBack; created_at: string; by_name: string | null };
+type Page = { next_day?: string; misses?: Record<string, Miss>; settings: PoolSettings; formulas: PoolFormula[]; products: ChemProduct[]; pools: VPool[] };
 type Draft = { step: number; r: Partial<Record<ReadingKey, string>>; amounts: Record<string, string>; extra: string[]; tasks: Record<string, boolean>; note: string };
 const EVERY: ReadingKey[] = ["fc", "ph", "ta", "tempF"], MONTHLY = ["cya", "ch", "salt"] as const;
 const STEP: Record<ReadingKey, [number, number, number]> = { fc: [0.5, 1, 3], ph: [0.1, 1, 7.5], ta: [10, 0, 90], tempF: [1, 0, 80], cya: [5, 0, 40], ch: [10, 0, 250], salt: [100, 0, 3200] }; // salto, decimales, si nunca se ha medido
 const LIMIT: Record<ReadingKey, [number, number]> = { fc: [0, 50], ph: [5, 10], ta: [0, 1000], tempF: [32, 120], cya: [0, 1000], ch: [0, 3000], salt: [0, 50000] };
 const idOf = (f: PoolFormula) => (f.key === "custom" ? f.id! : f.key);
 
-export default function PoolVisit({ jobId, companyId, visitId, office = false, canFill, onToast, onSaved, onState }: {
-  jobId: string; companyId: string; visitId: string | null; office?: boolean; canFill: boolean; onToast: (m: string, err?: boolean) => void; onSaved?: () => void; onState?: (pending: boolean) => void;
+export default function PoolVisit({ jobId, companyId, visitId, office = false, canFill, canMiss = false, onMissed, onToast, onSaved, onState }: {
+  jobId: string; companyId: string; visitId: string | null; office?: boolean; canFill: boolean; canMiss?: boolean; onMissed?: () => void; onToast: (m: string, err?: boolean) => void; onSaved?: () => void; onState?: (pending: boolean) => void;
 }) {
   const t = useTranslations("pools");
   const tag = intlTag(useLocale());
   const [d, setD] = useState<Page | null>(null);
   const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
+  // Paso M.3c: "No se pudo" (también se abre directo desde Mi ruta con ?miss=1)
+  const [miss, setMiss] = useState(false);
+  const missOk = Boolean(canMiss && visitId && d?.pools.length && d.next_day && !d.misses?.[visitId] && !d.pools.some((p) => p.saved?.[visitId]));
+  const asked = useRef(false);
+  useEffect(() => {
+    if (!missOk || asked.current) return;
+    asked.current = true;
+    const u = new URL(window.location.href);
+    if (u.searchParams.get("miss") === "1") { u.searchParams.delete("miss"); window.history.replaceState(window.history.state, "", u.toString()); setMiss(true); }
+  }, [missOk]);
+  async function seePhoto(path: string) { const w = window.open("", "_blank"); const url = (await signJobFiles(jobId, [path]))[path]; if (w && url) { w.opener = null; w.location.href = url; } else w?.close(); }
   const load = useCallback(async () => {
     const { data, error } = await createClient().rpc("pool_visit_page", { p_job: jobId });
     if (error || !data) return setFailed(true);
@@ -57,8 +71,12 @@ export default function PoolVisit({ jobId, companyId, visitId, office = false, c
   if (!d.pools.length) return <div className={box}><p className="text-[15px] font-semibold text-[#0b1f3a]">{t("tabPool")}</p><p className="mt-0.5 text-[14px] text-slate-600">{t(office ? "vNoPoolOffice" : "vNoPool")}</p>
     {office && <Link prefetch={false} href="/dashboard/jobs/pools/new" className="mt-1 inline-flex h-10 items-center text-[14px] font-semibold text-[#0f766e]">{t("new")}</Link>}</div>;
   const cur = d.pools.find((p) => p.id === open);
+  const misses = Object.values(d.misses ?? {}).sort((a, b) => b.created_at.localeCompare(a.created_at));
   return (
     <>
+      {misses.map((m) => <section key={m.visit_id} className={box}><p className="text-[15px] font-semibold text-[#be123c]">{t("msTitle")}: {t(`miss.${m.reason}`)}</p>
+        <p className="text-[14px] text-slate-600">{[new Date(m.created_at).toLocaleString(tag, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }), m.by_name, m.note].filter(Boolean).join(" · ")}</p>
+        <button type="button" onClick={() => seePhoto(m.photo)} className="h-10 text-[14px] font-semibold text-[#0f766e]">{t("msSeePhoto")}</button></section>)}
       {d.pools.map((p) => {
         const s = savedOf(p);
         const kind = { cya: s?.readings.cya ?? p.monthly?.cya?.v ?? 40, kind: p.water };
@@ -77,6 +95,8 @@ export default function PoolVisit({ jobId, companyId, visitId, office = false, c
           </section>
         );
       })}
+      {missOk && <button type="button" onClick={() => setMiss(true)} className={`${pBtn} mt-3 w-full`}>{t("msTitle")}</button>}
+      {miss && missOk && <PoolMiss jobId={jobId} companyId={companyId} visitId={visitId!} nextDay={d.next_day!} onClose={() => setMiss(false)} onDone={(m) => { setMiss(false); onToast(m); load(); onSaved?.(); setTimeout(() => onMissed?.(), 2600); }} />}
       {cur && visitId && <Steps key={cur.id} d={d} p={cur} saved={savedOf(cur)} jobId={jobId} companyId={companyId} visitId={visitId} onClose={() => setOpen(null)}
         onDone={async (short) => { setOpen(null); onToast(short ? t("vSavedShort", { list: short }) : t("vSaved")); await load(); onSaved?.(); }} />}
     </>

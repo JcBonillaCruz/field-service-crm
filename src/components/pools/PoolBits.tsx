@@ -30,9 +30,26 @@ export function ReadArt({ size = 26 }: { size?: number }) {
     </svg>
   );
 }
-export function PoolTabs({ active }: { active: "pools" | "readings" | "formulas" }) {
+export function RouteArt({ size = 26 }: { size?: number }) {
+  return (
+    <svg viewBox="0 0 48 48" width={size} height={size} aria-hidden="true" className="shrink-0">
+      <path d="M13 38h17a7 7 0 0 0 0-14H19a7 7 0 0 1 0-14h13" fill="none" stroke="#b9c6d4" strokeWidth="4.5" strokeLinecap="round" />
+      <path d="M13 38h17a7 7 0 0 0 0-14H19a7 7 0 0 1 0-14h13" fill="none" stroke="#fff" strokeWidth="1.4" strokeDasharray="3 4" strokeLinecap="round" />
+      <circle cx="11" cy="38" r="5" fill="#0f766e" stroke="#fff" strokeWidth="1.6" /><path d="M36 4a6.5 6.5 0 0 1 6.5 6.5c0 4.7-6.5 10-6.5 10s-6.5-5.3-6.5-10A6.5 6.5 0 0 1 36 4z" fill="#d3183f" /><circle cx="36" cy="10.5" r="2.3" fill="#fff" />
+    </svg>
+  );
+}
+export function RainArt({ size = 30, label }: { size?: number; label?: string }) {
+  return (
+    <svg viewBox="0 0 32 32" width={size} height={size} className="shrink-0" {...(label ? { role: "img", "aria-label": label } : { "aria-hidden": true })}>
+      <path d="M9 20a6 6 0 0 1 .8-11.9A8 8 0 0 1 25 10.5 5 5 0 0 1 24.5 20z" fill="#9fb3c8" /><path d="M11 23.5l-1.5 4M17 23.5l-1.5 4M23 23.5l-1.5 4" stroke="#2f7fd6" strokeWidth="2.2" strokeLinecap="round" />
+    </svg>
+  );
+}
+export function PoolTabs({ active }: { active: "routes" | "pools" | "readings" | "formulas" }) {
   const t = useTranslations("pools");
   return <SectionTabs aria={t("aria")} active={active} tabs={[
+    { key: "routes", href: "/dashboard/jobs/pools/routes", label: t("tabRoutes"), art: <RouteArt /> },
     { key: "pools", href: "/dashboard/jobs/pools", label: t("tabPools"), art: <PoolArt /> },
     { key: "readings", href: "/dashboard/jobs/pools/readings", label: t("tabReadings"), art: <ReadArt /> },
     { key: "formulas", href: "/dashboard/jobs/pools/formulas", label: t("tabFormulas"), art: <DropArt /> },

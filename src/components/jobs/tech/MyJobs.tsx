@@ -19,6 +19,9 @@ import { ProgressRing } from "@/components/jobs/ops/OpsBits";
 import { TimesheetArt } from "@/components/jobs/time/TimeBits";
 import { CallArt, ChatArt, ClockArt, DoneArt, EmptyArt, HoursArt, JobArt, NavArt, OpenArt, ScanArt, TabArt, ToolboxArt, VanArt } from "@/components/jobs/tech/TechArt";
 
+import { PoolDay, StopPool, badReading, dueTasks } from "@/lib/pool-routes";
+import { PoolSettings, isBaseTask, poolSettings } from "@/lib/pools";
+
 export type MyVisit = {
   visit_id: string; job_id: string; number: string; visit_no: number; visit_count: number; starts_at: string; ends_at: string; arrival_window_min: number;
   visit_status: VisitStatus; job_status: JobStatus; title: string | null; priority: string; customer_name: string; customer_phone: string | null;
@@ -41,7 +44,7 @@ const span = (min: number) => { const m = Math.max(0, Math.round(min)); return m
 
 // Inicio del técnico o colaborador: saludo, reloj del día, resumen, el próximo trabajo, la semana y su lista.
 // La lógica es la de siempre (misma consulta tech_my_visits, mismo Clock in / out); aquí solo cambia cómo se ve.
-export default function MyJobs({ companyId, userId, firstName = "", supplies = null, tools = null, initial = null }: { companyId: string; userId: string; firstName?: string; supplies?: number | null; tools?: number | null; initial?: MyJobsInitial | null }) {
+export default function MyJobs({ companyId, userId, firstName = "", supplies = null, tools = null, initial = null, pool = null }: { companyId: string; userId: string; firstName?: string; supplies?: number | null; tools?: number | null; initial?: MyJobsInitial | null; pool?: PoolDay | null }) {
   const rt = useTranslations("routes");
   const [day, setDay] = useState(() => dayStart(new Date()));
   const t = useTranslations("myJobs");
@@ -58,6 +61,8 @@ export default function MyJobs({ companyId, userId, firstName = "", supplies = n
   // Paso 11.3: la ruta que la oficina optimizó para el día que se está viendo
   const [route, setRoute] = useState<RouteDay | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  // Paso M.3c: albercas de las paradas de hoy (reja, perro, lo que toca). null = no es del módulo Pool
+  const [pools, setPools] = useState<PoolDay | null>(pool);
 
   const load = useCallback(async () => {
     const sb = createClient();
@@ -74,6 +79,7 @@ export default function MyJobs({ companyId, userId, firstName = "", supplies = n
         .then((r) => r.error ? sb.from("tech_time_entries").select("id, kind, started_at, ended_at").eq("company_id", companyId).eq("user_id", userId)
           .or(`ended_at.is.null,started_at.gte.${t0.toISOString()}`).order("started_at", { ascending: true }) : r),
     ]);
+    if (pool) sb.rpc("pool_my_day", { p_company: companyId, p_from: t0.toISOString(), p_to: addDays(t0, 1).toISOString() }).then(({ data }) => { if (data) setPools(data as PoolDay); });
     if (v.error) setError(jobErr(v.error)); else { setError(""); setVisits((v.data ?? []) as MyVisit[]); }
     setTimes((s.data ?? []) as TimeRow[]);
     setNow(Date.now());
@@ -122,6 +128,15 @@ export default function MyJobs({ companyId, userId, firstName = "", supplies = n
     if (e) return setError(jobErr(e));
     locCheck(); // Paso 5.9: empieza o deja de compartir la ubicación al momento
     load();
+  }
+  // "Llegué" desde la ruta: empieza la visita y abre el trabajo (los mismos pasos y avisos que dentro del trabajo)
+  async function arrive(v: MyVisit) {
+    setBusy(true); setError("");
+    const pos = await new Promise<GeolocationPosition | null>((ok) => navigator.geolocation ? navigator.geolocation.getCurrentPosition(ok, () => ok(null), { enableHighAccuracy: true, timeout: 8000 }) : ok(null));
+    const { error: e } = await createClient().rpc("tech_action", { p_visit: v.visit_id, p_action: "start", p_lat: pos?.coords.latitude ?? null, p_lng: pos?.coords.longitude ?? null, p_accuracy: pos?.coords.accuracy ?? null, p_reason: null, p_note: null });
+    if (e) { setBusy(false); return setError(jobErr(e)); }
+    fetch("/api/jobs/tech-event", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ visitId: v.visit_id, action: "start" }) }).catch(() => null);
+    window.location.assign(`/dashboard/jobs/mine/${v.job_id}`);
   }
   const routeDay = isoDay(day);
   useEffect(() => {
@@ -246,7 +261,9 @@ export default function MyJobs({ companyId, userId, firstName = "", supplies = n
 
           {/* Up next / Working now */}
           {loading ? <div className="h-[168px] animate-pulse rounded-2xl bg-slate-200/70" /> : next && (
-            <NextCard v={next} now={now} since={liveSince ? new Date(liveSince.started_at).getTime() : null} />
+            <NextCard v={next} now={now} since={liveSince ? new Date(liveSince.started_at).getTime() : null}
+              pool={pools?.stops[next.visit_id] ? <PoolStop pools={pools.stops[next.visit_id].pools} settings={poolSettings(pools.settings)} v={next} busy={busy} onArrive={() => arrive(next)}
+                n={(() => { const l = todays.filter((x) => sameDay(new Date(x.starts_at), today)).sort(byStart); const i = l.findIndex((x) => x.visit_id === next.visit_id); return i < 0 ? null : [i + 1, l.length] as [number, number]; })()} /> : null} />
           )}
         </div>
 
@@ -338,7 +355,7 @@ export default function MyJobs({ companyId, userId, firstName = "", supplies = n
                     </div>
                   );
                 })()}
-                <div className="space-y-2">{ofDay.map((v, i) => <JobRow key={v.visit_id} v={v} delay={i} />)}</div>
+                <div className="space-y-2">{ofDay.map((v, i) => <JobRow key={v.visit_id} v={v} delay={i} due={pools?.stops[v.visit_id] ? <PoolDue pools={pools.stops[v.visit_id].pools} settings={poolSettings(pools.settings)} at={v.starts_at} /> : null} />)}</div>
               </>
             )}
             {/* Paso 5.11b: en un día que no es hoy también salen los terminados o en pausa de ese día */}
@@ -400,7 +417,34 @@ function Shortcut({ href, label, art }: { href: string; label: string; art: Reac
 }
 
 // Tarjeta grande del próximo trabajo (o del que está en curso) con sus cuatro accesos: Navigate · Call · Chat · Open
-function NextCard({ v, now, since }: { v: MyVisit; now: number; since: number | null }) {
+// Paso M.3c · Lo de la alberca en la tarjeta de la parada: cómo entrar, cómo salió la última vez, lo que toca y los dos botones
+function PoolDue({ pools, settings, at }: { pools: StopPool[]; settings: PoolSettings; at: string }) {
+  const t = useTranslations("pools");
+  const l = Array.from(new Set(pools.flatMap((p) => dueTasks(p, settings, new Date(at)).map((k) => k.label || (isBaseTask(k.id) ? t(`task.${k.id}` as never) : "")))));
+  return l.length ? <p className="mt-0.5 truncate text-[12.5px] font-semibold text-[#a34a10]">{l.join(" · ")}</p> : null;
+}
+function PoolStop({ pools, settings, v, n, busy, onArrive }: { pools: StopPool[]; settings: PoolSettings; v: MyVisit; n: [number, number] | null; busy: boolean; onArrive: () => void }) {
+  const t = useTranslations("pools");
+  const inside = v.visit_status === "in_progress", href = `/dashboard/jobs/mine/${v.job_id}`;
+  return (
+    <div className="border-t border-black/5 px-3.5 pb-1 pt-2.5 text-[13.5px] text-[#0b1f3a]">
+      {n && <p className="text-slate-600">{t("stopOf", { a: n[0], b: n[1] })}</p>}
+      {pools.map((p) => { const b = badReading(p.last?.readings, p, settings); return (
+        <div key={p.id}>
+          {(p.gate_code || p.gate_note) && <p><span className="text-slate-600">{t("photo.gate")}:</span> <b className="font-semibold">{[p.gate_code, p.gate_note].filter(Boolean).join(" · ")}</b></p>}
+          {p.dog && <p><span className="text-slate-600">{t("dog")}:</span> <b className="font-semibold">{p.dog}</b></p>}
+          {b && <p className="font-semibold text-[#b4123c]">{t("lastBad", { what: t(b.dir > 0 ? "isHigh" : "isLow", { name: t(`rd.${b.k}`) }) })}</p>}
+        </div>); })}
+      <PoolDue pools={pools} settings={settings} at={v.starts_at} />
+      <div className="mt-2 flex gap-2">
+        <Link prefetch={false} href={`${href}?miss=1`} className="flex h-12 flex-1 items-center justify-center rounded-xl border border-slate-300 bg-white text-[14.5px] font-semibold text-[#0b1f3a] active:scale-[0.98]">{t("couldnt")}</Link>
+        {inside ? <Link prefetch={false} href={href} className="flex h-12 flex-[1.4] items-center justify-center rounded-xl bg-[#0b1f3a] text-[14.5px] font-semibold text-white active:scale-[0.98]">{t("keepGoing")}</Link>
+          : <button type="button" onClick={onArrive} disabled={busy} className="flex h-12 flex-[1.4] items-center justify-center rounded-xl bg-[#0b1f3a] text-[14.5px] font-semibold text-white active:scale-[0.98] disabled:opacity-60">{busy ? "…" : t("arrived")}</button>}
+      </div>
+    </div>
+  );
+}
+function NextCard({ v, now, since, pool = null }: { v: MyVisit; now: number; since: number | null; pool?: React.ReactNode }) {
   const t = useTranslations("myJobs");
   const tc = useTranslations("common");
   const fmt = useFmt();
@@ -438,6 +482,7 @@ function NextCard({ v, now, since }: { v: MyVisit; now: number; since: number | 
           {v.estimated_total != null && <span className="shrink-0 text-[13px] font-semibold text-slate-700">{fmt.usd(v.estimated_total)}</span>}
         </div>
       </Link>
+      {pool}
       <div className="grid grid-cols-4 gap-1 px-2 pb-2.5 pt-1">
         <Action label={t("navigate")} off={t("noAddress")} href={maps} external art={<NavArt size={42} />} />
         <Action label={tc("call")} off={t("noPhone")} href={v.customer_phone ? `tel:${v.customer_phone.replace(/[^\d+]/g, "")}` : null} art={<CallArt size={42} />} />
@@ -473,7 +518,7 @@ function TabList({ list, empty, hint, showDay }: { list: MyVisit[]; empty: strin
 }
 
 // Fila compacta (2 líneas): hora a la izquierda, ícono del estado, cliente y trabajo. Al tocar abre el trabajo completo.
-function JobRow({ v, live = false, showDay = false, delay = 0 }: { v: MyVisit; live?: boolean; showDay?: boolean; delay?: number }) {
+function JobRow({ v, live = false, showDay = false, delay = 0, due = null }: { v: MyVisit; live?: boolean; showDay?: boolean; delay?: number; due?: React.ReactNode }) {
   const t = useTranslations("myJobs");
   const ts = useTranslations("status");
   const fmt = useFmt();
@@ -486,7 +531,7 @@ function JobRow({ v, live = false, showDay = false, delay = 0 }: { v: MyVisit; l
     <Link prefetch={false} href={`/dashboard/jobs/mine/${v.job_id}`}
       style={{ animationDelay: `${Math.min(delay, 8) * 40}ms` }}
       className={`group flex items-center gap-2.5 rounded-2xl border px-3 py-2 transition-all duration-150 animate-[bp-fade_0.25s_ease-out_backwards] hover:-translate-y-px hover:shadow-sm active:scale-[0.99] ${done ? "border-slate-200 bg-slate-50 text-slate-500" : held ? "border-[#fecdd3] bg-[#fff7f8]" : live ? "border-[#fcd38d] bg-[#fffbf3]" : "border-slate-200 bg-white hover:border-[#9ad9cd]"}`}>
-      <div className="w-[3.4rem] shrink-0 text-right">
+      <div className="w-[4.1rem] shrink-0 text-right">
         {showDay && <p className="text-[11px] font-semibold uppercase leading-tight text-slate-400">{fmt.monthDay(s)}</p>}
         <p className={`text-[13.5px] font-semibold leading-tight ${done ? "text-slate-500" : "text-[#0b1f3a]"}`}>{fmt.time(s).replace(" ", " ")}</p>
         {!showDay && <p className="text-[11.5px] leading-tight text-slate-400">{fmt.time(e).replace(" ", " ")}</p>}
@@ -501,6 +546,7 @@ function JobRow({ v, live = false, showDay = false, delay = 0 }: { v: MyVisit; l
           <span className="truncate">{v.customer_name || v.number}</span>
         </p>
         <p className="mt-0.5 truncate text-[12.5px] text-slate-500">{[v.type_name ?? v.title, addressLine(v.site_address).split(",")[0]].filter(Boolean).join(" · ")}</p>
+        {due}
       </div>
       <div className="flex shrink-0 flex-col items-end gap-1">
         {/* "Scheduled" y "In progress" no se escriben: el ícono ya lo dice y así el nombre del cliente cabe completo en el celular */}
