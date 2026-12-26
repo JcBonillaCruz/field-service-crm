@@ -595,13 +595,14 @@ export default function AppShell({
     <ThemeProvider value={themeCtx}>
     <div data-bp-ready data-theme={themeCtx.theme} className="bp-root min-h-screen lg:pl-64">
       {/* Menú fijo en computadora */}
-      <aside className="fixed inset-y-0 left-0 z-20 hidden w-64 flex-col border-r border-[var(--side-line)] bg-[var(--side)] lg:flex">
-        <div className="flex h-16 items-center border-b border-[var(--side-line)] bg-[var(--side-top)] px-6">
+      <aside className="fixed inset-y-0 left-0 z-20 hidden w-64 flex-col bg-[var(--side)] lg:flex">
+        <div className="flex h-16 items-center border-b border-transparent bg-[var(--side-top)] px-6">
           <Link prefetch={false} href={homeHref} aria-label="BrightPro home" className="transition-opacity hover:opacity-80">
             <Image src={isDark(themeCtx.theme) ? "/logo-brightpro-white.png" : "/logo-brightpro.png"} alt="BrightPro" width={140} height={38} className="h-8 w-auto" priority />
           </Link>
         </div>
-        <DesktopNav role={role} />
+        {/* La línea del menú empieza debajo de la barra: arriba, el logo y la barra son una sola pieza */}
+        <div className="flex min-h-0 flex-1 flex-col border-r border-[var(--side-line)]"><DesktopNav role={role} /></div>
       </aside>
 
       {/* Menú deslizable en celular */}

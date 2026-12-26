@@ -119,8 +119,8 @@ html, body { overflow-x: clip; } /* clip (no hidden): no rompe los encabezados p
 
 /* Paso M.1b · TEMAS: cambian la barra de arriba, el menú y el fondo. Las tarjetas se quedan blancas en todos.
    Los valores de cada tema están aquí; el selector vive en components/theme.tsx */
-[data-theme="claro"] { --page: #eceff3; --top: #e8eff5; --top-line: #ccd9e4;
-  --side: #f4f8fa; --side-top: #e8eff5; --side-line: #ccd9e4; --nav-item: #33435a; --nav-muted: #5b6b80; --nav-on: #0b1f3a; --nav-on-bg: #d8e4ed; --nav-app: #e6eef4; --nav-hover: #e6eef4; }
+[data-theme="claro"] { --page: #eaeef2; --top: #eff4f8; --top-line: #cfdbe5;
+  --side: #eff4f8; --side-top: #eff4f8; --side-line: #cfdbe5; --nav-item: #33435a; --nav-muted: #5b6b80; --nav-on: #0b1f3a; --nav-on-bg: #d6e2ec; --nav-app: #e3ebf2; --nav-hover: #e3ebf2; }
 [data-theme="marino"] { --page: #e9ecf0; --top: #1b2330; --top-line: #333e4e;
   --side: #1b2330; --side-top: #1b2330; --side-line: #333e4e; --nav-item: #c5ccd6; --nav-muted: #98a3b3; --nav-on: #ffffff; --nav-on-bg: #2b3545; --nav-app: #252e3d; --nav-hover: #252e3d; }
 .bp-root { background: var(--page); }
