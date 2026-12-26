@@ -11,6 +11,6 @@ export default async function Page() {
   const { supabase, current } = await getSession();
   if (!current) redirect("/dashboard");
   if (!canManageJobs(current.role)) return <NoAccess />;
-  const { data } = await supabase.from("job_types").select("id, name, color, default_duration_min, form_kind, form_def_id, position, is_active").eq("company_id", current.id).order("position").order("name");
+  const { data } = await supabase.from("job_types").select("id, name, color, default_duration_min, form_kind, form_def_id, permit, permit_kind, position, is_active").eq("company_id", current.id).order("position").order("name");
   return <FormsPage companyId={current.id} types={(data ?? []) as JobType[]} />;
 }

@@ -102,7 +102,7 @@ export function NewTypeModal({ companyId, forms, count, duration, onClose, onCre
     setBusy(true); setErr("");
     const { data, error } = await createClient().from("job_types")
       .insert({ company_id: companyId, name: n, color: "#64748b", position: count, default_duration_min: dur, ...formCols(form) })
-      .select("id, name, color, default_duration_min, form_kind, form_def_id, position, is_active").single();
+      .select("id, name, color, default_duration_min, form_kind, form_def_id, permit, permit_kind, position, is_active").single();
     setBusy(false);
     if (error || !data) return setErr(error?.code === "23505" ? t("eTypeDup") : t("eSave"));
     onCreated(data as JobType);

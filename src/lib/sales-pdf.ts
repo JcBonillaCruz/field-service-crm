@@ -1,3 +1,4 @@
+import { permitNote } from "@/lib/sales";
 import { PDFDocument, PDFFont, PDFImage, PDFPage, StandardFonts, rgb } from "pdf-lib";
 import { cardView, cashDiscountLabel } from "@/lib/card-price";
 import { TPL_ICONS, tplOf } from "@/lib/pdf-templates";
@@ -447,6 +448,7 @@ export async function buildSalesPdf(inputRaw: PdfInput): Promise<Uint8Array> {
     para(L.depositCovers, doc.deposit_note ?? null, true);
     para(L.finalCovers, doc.final_note ?? null, true);
   }
+  { const pn = permitNote(doc); if (pn) para(L.permitTitle, L.permit[pn]); } // Paso M.0b
   para(L.notes, doc.notes, true);
   para(L.termsConditions, doc.terms);
   // Firma del cliente: abajo, justo arriba del pie de página de la última hoja (se ve más profesional)

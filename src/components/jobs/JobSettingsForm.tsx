@@ -1,5 +1,7 @@
 "use client";
 
+import TypePermit from "@/components/permits/TypePermit";
+import { hasPermits } from "@/lib/permits";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Popover, PopoverButton, PopoverPanel } from "@headlessui/react";
@@ -82,6 +84,7 @@ export default function JobSettingsForm({ companyId, settings, types: t0, tags: 
   const tc = useTranslations("common");
   const FT = useTranslations("tradeForms");
   const CF = useTranslations("customForms");
+  const PT = useTranslations("permits");
   const tr = useTranslations("roles");
   const jt = useJobsTx();
   const jobError = useJobError();
@@ -118,6 +121,9 @@ export default function JobSettingsForm({ companyId, settings, types: t0, tags: 
   useEffect(() => { scrollBox.current?.scrollTo({ top: 0 }); document.querySelector(`[data-sec="${sec}"]`)?.scrollIntoView({ inline: "center", block: "nearest" }); }, [sec]);
   const close = () => router.push("/dashboard/jobs/dashboard");
   useEffect(() => { const on = (e: KeyboardEvent) => { if (e.key === "Escape") close(); }; window.addEventListener("keydown", on); return () => window.removeEventListener("keydown", on); }); // eslint-disable-line react-hooks/exhaustive-deps
+  // Paso M.0b: costo normal del permiso de cada tipo (solo dueño y gerente)
+  const [permitCosts, setPermitCosts] = useState<Record<string, number | null> | null>(null);
+  useEffect(() => { if (hasPermits(mod)) createClient().from("job_type_permit_costs").select("job_type_id, cost").eq("company_id", companyId).then(({ data }) => setPermitCosts(Object.fromEntries((data ?? []).map((x) => [x.job_type_id as string, x.cost === null ? null : Number(x.cost)])))); }, [mod, companyId]);
   const [newType, setNewType] = useState("");
   const [newTag, setNewTag] = useState("");
   const [tplDraft, setTplDraft] = useState<{ id?: string; name: string; items: string } | null>(null);
@@ -138,7 +144,7 @@ export default function JobSettingsForm({ companyId, settings, types: t0, tags: 
   async function addType() {
     const name = newType.trim(); if (!name) return;
     const { data, error } = await sb.from("job_types").insert({ company_id: companyId, name, color: "#64748b", position: types.length, default_duration_min: s.default_duration_min })
-      .select("id, name, color, default_duration_min, form_kind, form_def_id, position, is_active").single();
+      .select("id, name, color, default_duration_min, form_kind, form_def_id, permit, permit_kind, position, is_active").single();
     if (error || !data) return say(jobError(error), true);
     setTypes((l) => [...l, data as JobType]); setNewType(""); say(T("typeAdded"));
   }
@@ -348,6 +354,9 @@ export default function JobSettingsForm({ companyId, settings, types: t0, tags: 
             {sec === "types" && (<>
         <section className={`${card} p-5`}>
           <h2 className="text-[16px] font-semibold text-[#0b1f3a]">{T("types")}</h2>
+          {hasPermits(mod) && (
+            <div className="mb-3 mt-3 rounded-xl border border-slate-200 px-4 py-3"><Switch on={s.permit_lock !== false} onChange={(v) => patch({ permit_lock: v })} label={PT("lock")} text={PT("lockHint")} /></div>
+          )}
           <p className="text-[13px] text-slate-500">{cleaning ? T("typesTextClean") : tune ? T("typesText") : FT("typesText")}</p>
           <div className="mt-4 space-y-2">
             {types.map((t) => (
@@ -361,6 +370,7 @@ export default function JobSettingsForm({ companyId, settings, types: t0, tags: 
                   <div className="w-32"><SelectMenu value={String(t.default_duration_min)} ariaLabel={T("length")} options={durOpts(t.default_duration_min)} onChange={(v) => saveType(t.id, { default_duration_min: Number(v) })} /></div>
                   {forms.choices.length > 1 && <div className="w-56"><SelectMenu value={typeFormValue(t)} ariaLabel={T("form")} options={forms.choices.map((c) => ({ value: c.value, label: c.name }))} onChange={(v) => saveType(t.id, formCols(v))} /></div>}
                 </div>
+                {hasPermits(mod) && <TypePermit t={t} companyId={companyId} cost={permitCosts?.[t.id]} ready={permitCosts !== null} onType={(p) => saveType(t.id, p)} onError={() => say(CF("eSave"), true)} onSaved={() => say(T("saved"))} />}
               </div>
             ))}
             <div className="flex gap-2 pt-1">

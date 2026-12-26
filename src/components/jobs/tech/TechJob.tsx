@@ -1,4 +1,6 @@
 "use client";
+import PermitCard from "@/components/permits/PermitCard";
+import type { Permit } from "@/lib/permits";
 import { NEW_TRADES } from "@/lib/admin-data";
 import { useCompanyModule } from "@/components/module-ctx";
 
@@ -91,6 +93,7 @@ export default function TechJob({ jobId, companyId, userId }: { jobId: string; c
   // Paso 7.5: revisiones de limpieza (al llegar, final de la encargada, firma). Fuera de Limpieza no hay nada.
   const clean = useCleanReview(jobId, visit?.id);
 
+  const [openPermits, setOpenPermits] = useState<Permit[]>([]); // Paso M.0b
   // Tune-Up sin enviar: se avisa al terminar (no bloquea)
   const tuneUpPending = formsState?.pending === "tune";
   // Paso M.1: el formulario de plomería (o cámara / calentador) sin enviar también se avisa al terminar
@@ -118,7 +121,7 @@ export default function TechJob({ jobId, companyId, userId }: { jobId: string; c
   async function act(action: "on_my_way" | "start" | "resume" | "pause" | "hold" | "finish", etaMin?: number) {
     if (!visit) return;
     if ((action === "on_my_way" || action === "start" || action === "resume") && (await busyElsewhere())) { setEtaOpen(false); return; }
-    if (action === "finish" && !(await askConfirm({ title: t("finishQ"), message: missing ? t("finishMissing", { count: missing }) : tuneUpPending ? t("finishTuneUp") : tradeFormPending ? t("finishTradeForm") : t("finishOffice"), confirmLabel: t("finishJob"), tone: "green" }))) return;
+    if (action === "finish" && !(await askConfirm({ title: t("finishQ"), message: missing ? t("finishMissing", { count: missing }) : openPermits.length ? t("finishPermit") : tuneUpPending ? t("finishTuneUp") : tradeFormPending ? t("finishTradeForm") : t("finishOffice"), confirmLabel: t("finishJob"), tone: "green" }))) return;
     setBusy(action); setError("");
     const pos = action === "pause" ? null : await gps();
     const { error: e } = await createClient().rpc("tech_action", {
@@ -255,7 +258,7 @@ export default function TechJob({ jobId, companyId, userId }: { jobId: string; c
       {j.description && <div className={`${card} mt-3 px-4 py-3`}><p className="text-[12.5px] font-semibold text-slate-500">{t("details")}</p><p className="mt-0.5 whitespace-pre-line text-[14.5px] text-[#0b1f3a]">{j.description}</p></div>}
       {st === "on_hold" && (
         <div className="mt-3 rounded-2xl border border-[#fecdd3] bg-[#fff1f2] px-4 py-3">
-          <p className="text-[14px] font-semibold text-[#be123c]">{t("leftFollowUp", { reason: t(`hold.${j.hold_reason && HOLD_REASONS.some((r) => r.value === j.hold_reason) ? j.hold_reason : "none"}`) })}</p>
+          <p className="text-[14px] font-semibold text-[#be123c]">{t("leftFollowUp", { reason: t(`hold.${j.hold_reason && (j.hold_reason === "permit" || HOLD_REASONS.some((r) => r.value === j.hold_reason)) ? j.hold_reason : "none"}`) })}</p>
           <p className="mt-0.5 text-[13px] text-[#be123c]/80">{t("holdBody")}</p>
           <button type="button" onClick={resumeHold} disabled={busy === "back"}
             className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-[#0b1f3a] py-3 text-[15px] font-semibold text-white shadow-[0_8px_20px_rgba(11,31,58,0.25)] active:scale-[0.98] disabled:opacity-60">
@@ -263,6 +266,9 @@ export default function TechJob({ jobId, companyId, userId }: { jobId: string; c
           </button>
         </div>
       )}
+
+      {/* Paso M.0b: permiso de la ciudad; el técnico anota si pasó la inspección */}
+      <PermitCard variant="tech" companyId={j.company_id} jobId={jobId} readOnly={st === "cancelled"} onToast={(m, err) => (err ? setError(m) : flash(m))} onOpen={setOpenPermits} onChanged={load} />
 
       {/* Paso 7.4: la encargada marca la asistencia de su cuadrilla */}
       <CrewAttendance visitId={visit?.id} readOnly={readOnly} onToast={(m) => flash(m)} />

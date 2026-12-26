@@ -7,6 +7,7 @@ import OffTodayStrip from "@/components/jobs/time-off/OffTodayStrip";
 import NewLeadsStrip from "@/components/jobs/leads/NewLeadsStrip";
 import { createPortal } from "react-dom";
 import Link from "next/link";
+import PermitsSummary from "@/components/permits/PermitsSummary";
 import TodayCard, { type TodayItem } from "@/components/home/TodayCard";
 import { Listbox, ListboxButton, ListboxOption, ListboxOptions, Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
 import { createClient } from "@/lib/supabase/client";
@@ -311,7 +312,7 @@ export default function JobsDashboard({ companyId, team, weekStartsOn, canSeePri
       }
     });
     // Guardados: quedó a medias (re-agendar) · Tune-Up con lecturas fuera de rango
-    alerts.filter((a) => a.app === "jobs").forEach((a) => out.push({
+    alerts.filter((a) => a.app === "jobs" && !a.kind.startsWith("permit")).forEach((a) => out.push({
       id: a.id, cat: "followup", title: a.title, number: "", sub: a.kind.startsWith("plan_") ? a.sub : `${a.sub} · ${agoText(a.at, now)}`,
       tag: <Pill k={a.level === "red" ? "delayed" : "paused"}>{a.pill}</Pill>, href: a.href, sort: 0,
     }));
@@ -341,6 +342,8 @@ export default function JobsDashboard({ companyId, team, weekStartsOn, canSeePri
       if (a.app === "quotes" && a.kind === "quote_accepted") out.push({ id: `t-${a.id}`, level: "teal", kind: "quote_accepted", title: TT("accepted", { name: a.customer ?? "" }), sub: `${a.number ?? ""}${canSeePrice ? ` · ${money(a.amount ?? 0)}` : ""}`, href: a.href });
       if (a.app === "inventory" && a.kind === "out_of_stock") out.push({ id: `t-${a.id}`, level: "red", kind: "out_of_stock", title: TT("outOfStock", { item: a.item ?? "" }), sub: a.location ?? "", href: a.href });
       if (a.app === "jobs" && a.kind === "plan_error") out.push({ id: `t-${a.id}`, level: "red", kind: "plan", title: a.title, sub: TT("planError"), href: a.href });
+      // Paso M.0b: no pasó la inspección · inspección hoy · ya fue y falta anotar el resultado
+      if (a.kind.startsWith("permit")) out.push({ id: `t-${a.id}`, level: a.level === "red" ? "red" : "orange", kind: "permit", title: TT(a.kind as "permit_failed", { name: a.title }), sub: a.sub, href: a.href });
     });
     return out;
   }, [withGroup, alerts, now, canQuotes, canSeePrice]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -395,6 +398,9 @@ export default function JobsDashboard({ companyId, team, weekStartsOn, canSeePri
           {canQuotes && <QuotesMini items={quotes} />}
           <InventoryMini items={stock} />
         </div>
+
+        {/* Paso M.0b: permisos de la ciudad (rojo, anaranjado, verde) */}
+        {!sample && <PermitsSummary companyId={companyId} className="mt-4 lg:mt-5" />}
 
         {/* Debajo de las cuatro tarjetas: lo urgente de hoy, los leads y las confirmaciones */}
         <div data-tour="home-top" className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-2 lg:mt-5 lg:gap-4 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_minmax(0,1fr)]">

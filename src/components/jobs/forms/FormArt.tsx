@@ -106,11 +106,27 @@ export function WaterHeaterArt({ size = 40, className = "" }: P) {
   );
 }
 
+// Paso M.2 · Electricidad: panel con sus breakers
+export function ElectricalArt({ size = 40, className = "" }: P) {
+  return (
+    <svg viewBox="0 0 48 48" width={size} height={size} className={className} aria-hidden="true">
+      <circle cx="24" cy="24" r="22" fill="#fff4d9" />
+      <g className={`origin-center ${move}`}>
+        <rect x="13" y="9" width="22" height="30" rx="2.5" fill="#dfe6ee" stroke="#0b1f3a" strokeWidth="1.6" />
+        <rect x="16.5" y="12.5" width="15" height="4.5" rx="1" fill="#0b1f3a" />
+        {[20, 24.6, 29.2, 33.8].map((y) => [16.5, 24.9].map((x) => <rect key={`${x}-${y}`} x={x} y={y} width="6.6" height="3.4" rx="0.8" fill={x > 20 && y === 24.6 ? "#e11d48" : "#fff"} stroke="#55657a" strokeWidth="0.9" />))}
+        <path d="M37 22l-5 8h4l-2 7 6-9h-4l2-6z" fill="#f59e0b" stroke="#fff" strokeWidth="1" />
+      </g>
+    </svg>
+  );
+}
+
 // Ícono de cada formulario (uno solo para el teléfono, el iPad y la oficina)
 export function FormKindArt({ kind, size = 38, className = "" }: { kind: string; size?: number; className?: string }) {
   if (kind === "tune_up") return <TuneUpArt size={size} className={className} />;
   if (kind === "plumbing") return <PlumbingArt size={size} className={className} />;
   if (kind === "drain_camera") return <DrainCameraArt size={size} className={className} />;
+  if (kind === "electrical") return <ElectricalArt size={size} className={className} />;
   if (kind === "water_heater") return <WaterHeaterArt size={size} className={className} />;
   return <WorkFormArt size={size} className={className} />;
 }

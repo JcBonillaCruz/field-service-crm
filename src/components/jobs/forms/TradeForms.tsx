@@ -46,7 +46,7 @@ export function TradeRanges({ mod, value, onSave }: { mod: string; value: unknow
           </div>
         ))}
       </div>
-      <p className="mt-2 text-[12px] text-slate-400">{t("redToday")}</p>
+      <p className="mt-2 text-[12px] text-slate-600">{mod === "electrical" ? t("redBrands") : t("redToday")}</p>
       {err && <p role="alert" className="mt-3 rounded-lg bg-[#fff1f2] px-3 py-2 text-[13px] font-medium text-[#be123c]">{err}</p>}
       <div className="mt-3 flex justify-end">
         <button type="button" onClick={save} disabled={!dirty || busy} className="rounded-lg bg-[#0b1f3a] px-4 py-2 text-[14px] font-semibold text-white transition-colors hover:bg-[#152b4d] disabled:bg-slate-200 disabled:text-slate-400">{busy ? tc("saving") : t("saveRed")}</button>

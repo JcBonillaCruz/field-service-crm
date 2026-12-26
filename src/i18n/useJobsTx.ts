@@ -28,7 +28,7 @@ export function useJobsTx() {
 
   const jobStatus = (s: JobStatus | string) => (s === "on_hold" ? ts("hold") : ts.has(s as never) ? ts(s as never) : String(s));
   const visitStatus = (s: VisitStatus | string) => (ts.has(s as never) ? ts(s as never) : String(s));
-  const hold = (v: string | null | undefined) => (v && HOLD_REASONS.some((r) => r.value === v) ? t(`hold.${v}` as never) : ts("hold"));
+  const hold = (v: string | null | undefined) => (v && (v === "permit" || HOLD_REASONS.some((r) => r.value === v)) ? t(`hold.${v}` as never) : ts("hold"));
 
   return {
     tag,

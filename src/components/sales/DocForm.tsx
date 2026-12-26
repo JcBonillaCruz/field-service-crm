@@ -1,5 +1,8 @@
 "use client";
 
+import QuotePermitBox, { permitToSave } from "@/components/permits/QuotePermitBox";
+import { hasPermits } from "@/lib/permits";
+import type { QuotePermit } from "@/lib/sales";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -120,6 +123,9 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
   const [depNote, setDepNote] = useState(src?.deposit_note ?? "");
   const [finalNote, setFinalNote] = useState(src?.final_note ?? "");
   const [depBox, setDepBox] = useState(false);
+  // Paso M.0b: permiso de la ciudad en la cotización
+  const [permitMod, setPermitMod] = useState("");
+  const [permit, setPermit] = useState<QuotePermit | null>(src?.permit ?? null);
   const [constr, setConstr] = useState(false); // Paso C.4: selector Sencilla / Por etapas (solo construcción)
   const [newSite, setNewSite] = useState(false); // C.4e: nueva dirección de trabajo sin salir
   const depTouched = useRef(false);
@@ -132,6 +138,7 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
         setConstr(mod === "construction"); // C.4e: en construcción la ventana es más ancha (cotización y factura)
         if (!isQuote) return;
         setDepBox(true);
+        if (hasPermits(mod)) setPermitMod(mod);
         // Paso C.0n: las cotizaciones nuevas empiezan en "Sin anticipo" (antes 50%) para no mandar un anticipo sin querer
       }, () => undefined);
     return () => { alive = false; };
@@ -313,6 +320,8 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
       ...(shipType === "percent" || (src && "shipping_type" in src) ? { shipping_type: shipType, shipping_value: Number(shipping) || 0 } : {}),
       adjustment: totals.adjustment, adjustment_label: adjLabel.trim() || "Adjustment", subtotal: totals.subtotal, total: totals.total,
       notes: notes.trim() || null, terms: tc.trim() || null, updated_at: now,
+      // Paso M.0b: lo que el cliente lee del permiso (el renglón guarda su precio para pasarlo al trabajo)
+      ...(isQuote && (permitMod || src?.permit) && (permit || src?.permit) ? { permit: permitToSave(permit, real) } : {}),
       // Paso 6.10: depósito (solo si lo pidieron o ya estaba guardado; sin el SQL 6.10 se guarda sin él)
       ...(isQuote && (Number(depValue) > 0 || src?.deposit_type) ? { deposit_type: Number(depValue) > 0 ? depType : null, deposit_value: Number(depValue) > 0 ? round2(Number(depValue)) : 0 } : {}),
       // Paso C.0 (SQL C.0): qué cubre el anticipo y qué cubre el pago final
@@ -507,6 +516,7 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
             {/* Paso 7.1b: calculadora de limpieza (solo sale en empresas con el módulo Limpieza) */}
             <CleaningCalculator companyId={companyId} onAdd={(add) => setLines((prev) => [...prev.filter((l) => l.item_id || l.name.trim()), ...add].map((l, i) => ({ ...l, position: i })))} />
             <LineItems lines={lines} setLines={setLines} items={items} />
+            {isQuote && permitMod && <QuotePermitBox mod={permitMod} value={permit} onChange={setPermit} lines={lines} setLines={setLines} />}
             <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
               {notesBlock}
               <div className="flex min-w-0 flex-col gap-3.5">

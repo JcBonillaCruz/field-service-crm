@@ -131,6 +131,8 @@ const JOBS_NAV: NavItem[] = [
   { label: "Crews", href: "/dashboard/jobs/crews", addHref: "/dashboard/jobs/crews?new=1", addLabel: "Crew", roles: MANAGE, modules: ["cleaning"], icon: "M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2.5 19a5.5 5.5 0 0 1 11 0M10.5 19a5.5 5.5 0 0 1 11 0" },
   // Paso 7.2: revisión de la casa antes de cotizar (solo limpieza)
   { label: "Walkthroughs", href: "/dashboard/jobs/walkthroughs", addHref: "/dashboard/jobs/walkthroughs/new", addLabel: "Walkthrough", roles: MANAGE, modules: ["cleaning"], icon: "M3 10.5 12 4l9 6.5V20H3zM9 14l2 2 4-4" },
+  // Paso M.0b: permisos e inspecciones de la ciudad
+  { label: "City permits", href: "/dashboard/jobs/permits", roles: MANAGE, modules: ["hvac", "plumbing", "electrical", "construction", "restoration"], icon: "M7 3h8l4 4v14H7zM15 3v4h4M10 14l2 2 3.5-4" },
   // Paso 5.11: planes de mantenimiento (visitas que se repiten y se crean solas)
   { label: "Maintenance plans", href: "/dashboard/jobs/plans", addHref: "/dashboard/jobs/plans/new", addLabel: "Plan", roles: MANAGE, icon: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M9 15a3 3 0 0 1 5.2-2M15 15a3 3 0 0 1-5.2 2M14.5 11.5V13H13M9.5 18.5V17H11" },
   // My Jobs: el técnico y cualquiera que reciba trabajos (el dueño también puede ser colaborador)
@@ -149,6 +151,8 @@ const CONSTRUCTION_NAV: NavItem[] = [
   { label: "Dashboard", href: `${CONS}/dashboard`, roles: MANAGE, icon: "M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z", art: "dashboard" },
   // Paso C.2: Proyectos (avance, contrato, etapas y pagos)
   { label: "Projects", href: `${CONS}/projects`, addHref: `${CONS}/projects/new`, addLabel: "Project", roles: MANAGE, icon: "M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6M9 11h.01M15 11h.01" },
+  // Paso M.0b: permisos de la ciudad de las obras y los trabajos
+  { label: "City permits", href: "/dashboard/jobs/permits", roles: MANAGE, icon: "M7 3h8l4 4v14H7zM15 3v4h4M10 14l2 2 3.5-4" },
   // Paso C.7: Subcontratistas de todas las obras (solo dueño/manager: costo y ganancia internos)
   { label: "Subcontractors", href: `${CONS}/subcontractors`, roles: ["owner", "manager"], icon: "M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.5-2.5z" },
   // Paso C.9: Taller de la fábrica de gabinetes (todo el equipo; el técnico del taller ve el tablero sin dinero)

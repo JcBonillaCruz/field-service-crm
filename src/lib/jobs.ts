@@ -38,6 +38,7 @@ export type JobRow = {
 };
 
 export type JobSettings = {
+  permit_lock?: boolean; // Paso M.0b: no cerrar un trabajo con la inspección pendiente
   company_id: string; job_prefix: string; job_next: number; tech_can_see_prices: boolean; default_duration_min: number;
   default_arrival_window_min: number; day_start: string; day_end: string; week_starts_on: number; slot_minutes: 15 | 30 | 60;
   auto_clock_in: boolean; require_gps_on_start: boolean;
@@ -56,7 +57,7 @@ export type JobSettings = {
   report_defaults?: { template?: string; brand?: string | null; show?: Record<string, boolean>; message?: string } | null; report_with_invoice?: boolean;
   lead_realert_hours?: number; // Paso 9: re-aviso de leads sin atender (0 = no)
 };
-export type JobType = { id: string; name: string; color: string; default_duration_min: number; form_kind: "work" | "tune_up" | "plumbing" | "drain_camera" | "water_heater" | "custom"; form_def_id?: string | null; position: number; is_active: boolean }; // Paso M.1: formularios de plomería
+export type JobType = { id: string; name: string; color: string; default_duration_min: number; form_kind: "work" | "tune_up" | "plumbing" | "drain_camera" | "water_heater" | "electrical" | "custom"; form_def_id?: string | null; permit?: "yes" | "no" | "depends" | null; permit_kind?: string | null; position: number; is_active: boolean }; // Paso M.1: formularios de plomería
 export type JobTag = { id: string; name: string; color: string };
 export type TeamMember = {
   user_id: string; full_name: string; initials: string; avatar_url: string | null; role: Role; color: string; has_van: boolean;
@@ -214,7 +215,7 @@ export type ColorBy = "status" | "tech" | "type" | "priority"; // Paso 6.4: "sta
 export function jobError(e: { message?: string; code?: string; hint?: string } | null | undefined): string {
   if (!e) return "";
   const m = `${e.message ?? ""} ${e.hint ?? ""}`;
-  const hinted = ["VISIT_CLOSED", "BAD_TIME", "JOB_CANCELLED", "VISIT_STARTED", "BAD_TECH", "BAD_ADDRESS", "REASON_REQUIRED", "NOTE_REQUIRED", "QUOTE_NOT_ACCEPTED", "CHECKLIST_REQUIRED", "GPS_REQUIRED", "OTHER_JOB_OPEN", "NO_VAN", "BAD_STEP", "BAD_TYPE", "BAD_RATE", "JOB_PAID", "VISIT_CLOSED", "NO_SITE", "NO_LINES", "INVOICE_SENT", "SCAN_LINE", "SCAN_PART", "JOB_CLOSED", "NO_CUSTOMER", "ARRIVAL_REQUIRED", "FINAL_REQUIRED", "NAME_REQUIRED"];
+  const hinted = ["VISIT_CLOSED", "BAD_TIME", "JOB_CANCELLED", "VISIT_STARTED", "BAD_TECH", "BAD_ADDRESS", "REASON_REQUIRED", "NOTE_REQUIRED", "QUOTE_NOT_ACCEPTED", "CHECKLIST_REQUIRED", "GPS_REQUIRED", "OTHER_JOB_OPEN", "NO_VAN", "BAD_STEP", "BAD_TYPE", "BAD_RATE", "JOB_PAID", "VISIT_CLOSED", "NO_SITE", "NO_LINES", "INVOICE_SENT", "SCAN_LINE", "SCAN_PART", "JOB_CLOSED", "NO_CUSTOMER", "ARRIVAL_REQUIRED", "FINAL_REQUIRED", "NAME_REQUIRED", "PERMIT_OPEN"];
   if (hinted.some((k) => m.includes(k)) && e.hint) return e.hint;
   if (m.includes("NO_ACCESS")) return e.hint || "You don't have permission to do this.";
   if (m.includes("NOT_FOUND")) return "This job no longer exists. Refresh the page.";

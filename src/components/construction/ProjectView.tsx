@@ -1,5 +1,6 @@
 "use client";
 
+import PermitCard from "@/components/permits/PermitCard";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -756,6 +757,9 @@ export default function ProjectView({ project, addresses, canCost, canDelete, es
           </div>
         )}
       </div>
+
+      {/* Paso M.0b: permisos e inspecciones de la obra */}
+      <PermitCard companyId={p.company_id} projectId={p.id} seeMoney={canCost} stageName={(id) => p.stages.find((s) => s.id === id)?.name ?? ""} onToast={(m) => setToast(m)} />
 
       {/* Paso C.8: quejas del cliente y punch list */}
       {siteCtx && <PunchList ctx={siteCtx} items={punch} onItems={setPunch} onToast={setToast} />}

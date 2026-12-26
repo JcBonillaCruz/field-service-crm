@@ -10,7 +10,7 @@ import { createClient } from "@/lib/supabase/client";
 // cotizaciones aceptadas, inventario agotado, planes con problema).
 export type TodayItem = {
   id: string; level: "red" | "orange" | "teal" | "blue";
-  kind: "late" | "unassigned" | "to_invoice" | "overdue" | "due_today" | "quote_accepted" | "out_of_stock" | "low_stock" | "plan";
+  kind: "late" | "unassigned" | "to_invoice" | "overdue" | "due_today" | "quote_accepted" | "out_of_stock" | "low_stock" | "plan" | "permit";
   title: string; sub: string; href: string;
   jobId?: string; // Paso 7.2b: trabajo terminado → botón Facturar crea el borrador ahí mismo
 };
@@ -25,6 +25,7 @@ const ICON: Record<TodayItem["kind"], string> = {
   out_of_stock: "M21 8 12 3 3 8v8l9 5 9-5zM3 8l9 5 9-5M12 13v8",
   low_stock: "M21 8 12 3 3 8v8l9 5 9-5zM3 8l9 5 9-5M12 13v8",
   plan: "M4 4h16v16H4zM8 2v4M16 2v4M4 10h16",
+  permit: "M7 3h8l4 4v14H7zM15 3v4h4M10 14l2 2 3.5-4",
 };
 const TINT: Record<TodayItem["level"], string> = { red: "bg-[#fdecec] text-[#c03434]", orange: "bg-[#fdeee6] text-[#c25a26]", teal: "bg-[#e2f3ef] text-[#0f766e]", blue: "bg-[#e9f1fb] text-[#2f6db0]" };
 

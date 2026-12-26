@@ -1,5 +1,6 @@
 "use client";
 
+import { hasPermits } from "@/lib/permits";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -57,6 +58,7 @@ export default function JobForm({ companyId, settings, types: types0, tags, team
   const tl = useTranslations("leads");
   const tcj = useTranslations("cjobs");
   const tf = useTranslations("customForms");
+  const tp = useTranslations("permits");
   const jobError = useJobError();
   const { arrival: arrivalLabel, businessHours: businessHoursLabel } = jt;
   const PRIORITIES = jt.priorities;
@@ -81,7 +83,7 @@ export default function JobForm({ companyId, settings, types: types0, tags, team
   // Paso 9.3: trabajo creado desde un lead (reserva en línea) → al guardar el lead queda "Convertido"
   const fromLead = !initial && defaults?.lead ? defaults.lead : null;
   // Paso C.10: trabajo ligado a un proyecto + etapa o a una orden del taller (solo construcción)
-  const isCons = useCompanyModule() === "construction";
+  const mod = useCompanyModule(), isCons = mod === "construction";
   const [link, setLink] = useState<JobLink | null>(!initial ? defaults?.link ?? null : null);
   const firstCustomer = useRef(true);
   useEffect(() => { if (firstCustomer.current) { firstCustomer.current = false; return; } setLink(null); }, [customerId]); // otro cliente → se quita el enlace
@@ -461,6 +463,10 @@ export default function JobForm({ companyId, settings, types: types0, tags, team
           <FormRow label={tf("form")} hint={tf("formHint")} alignTop width="max-w-[640px]">
             <JobFormCard companyId={companyId} forms={forms} value={formPick ?? typeFormValue(types.find((x) => x.id === typeId))} onPick={setFormPick} />
           </FormRow>
+          {/* Paso M.0b: el tipo dice si lleva permiso de la ciudad */}
+          {hasPermits(mod) && !link && ["yes", "depends"].includes(types.find((x) => x.id === typeId)?.permit ?? "") && typeId !== (initial?.job_type_id ?? "") && (
+            <FormRow label={tp("cardTitle")} width="max-w-[640px]"><p className="rounded-xl border border-[#e8713a] bg-[#fff4ea] px-4 py-2.5 text-[14px] font-semibold text-[#a8470f]">{tp(types.find((x) => x.id === typeId)?.permit === "yes" ? "willCreate" : "willCheck")}</p></FormRow>
+          )}
           {typeNew && (
             <NewTypeModal companyId={companyId} forms={forms} count={types.length} duration={settings.default_duration_min} onClose={() => setTypeNew(false)}
               onCreated={(ty) => {

@@ -157,7 +157,8 @@
     "subcontractors": "Subcontratistas",
     "siteDiary": "Diario de obra",
     "shopOrders": "Taller",
-    "jobForms": "Formularios"
+    "jobForms": "Formularios",
+    "cityPermits": "Permisos"
   },
   "navAdd": {
     "customers": "Nuevo cliente",
@@ -411,7 +412,8 @@
     "NOT_FOUND": "Este trabajo ya no existe. Actualiza la página.",
     "ARRIVAL_REQUIRED": "Primero haz la revisión al llegar.",
     "FINAL_REQUIRED": "La encargada debe aprobar la revisión final antes de terminar.",
-    "NAME_REQUIRED": "Escribe el nombre del cliente."
+    "NAME_REQUIRED": "Escribe el nombre del cliente.",
+    "PERMIT_OPEN": "Falta que pase la inspección de la ciudad. El trabajo se cierra solo cuando pase, o apaga esa regla en Configuración de Trabajos."
   },
   "techJob": {
     "job": "Trabajo",
@@ -485,7 +487,8 @@
       "needs_approval": "Necesita aprobación del cliente",
       "weather": "Clima",
       "other": "Otro",
-      "none": "En espera"
+      "none": "En espera",
+      "permit": "Esperando la inspección de la ciudad"
     },
     "whichPart": "¿Qué pieza se necesita? (modelo, medida)",
     "noteOffice": "Nota para la oficina",
@@ -508,7 +511,8 @@
     "vanEmpty": "No hay piezas en existencia. La oficina surte tu camioneta o la bodega.",
     "noSku": "Sin SKU",
     "inPlace": "{qty} en {place}",
-    "finishTradeForm": "El formulario del trabajo aún no se envía. Puedes terminar y enviarlo después."
+    "finishTradeForm": "El formulario del trabajo aún no se envía. Puedes terminar y enviarlo después.",
+    "finishPermit": "Falta la inspección de la ciudad. La visita termina, pero el trabajo queda abierto hasta que pase."
   },
   "myJobs": {
     "title": "Mis trabajos",
@@ -833,7 +837,10 @@
       "line": "Línea",
       "findings": "Problemas y a cuántos pies",
       "arrive": "Al llegar",
-      "finish": "Terminar"
+      "finish": "Terminar",
+      "panel": "Panel",
+      "voltage": "Voltaje",
+      "esafety": "Seguridad"
     },
     "f": {
       "tune_up": {
@@ -931,6 +938,23 @@
         "findings": "Problemas",
         "media": "Fotos",
         "in_report": "Mostrar en el reporte del cliente (línea, fotos y distancias)",
+        "notes": "Notas para la oficina"
+      },
+      "electrical": {
+        "arrive_tasks": "Antes de empezar",
+        "photos_before": "Fotos de cómo estaba",
+        "panel_brand": "Marca",
+        "panel_amps": "Tamaño",
+        "panel_spaces": "Espacios libres",
+        "volt_l1": "L1 a neutro",
+        "volt_l2": "L2 a neutro",
+        "volt_ll": "L1 a L2",
+        "breakers_bad": "¿Breakers dañados?",
+        "breakers_which": "¿Cuáles?",
+        "gfci": "GFCI (baños, cocina, afuera)",
+        "afci": "AFCI (recámaras)",
+        "ground": "Tierra física",
+        "media": "Fotos de cómo quedó",
         "notes": "Notas para la oficina"
       }
     },
@@ -1112,6 +1136,34 @@
           "laundry": "Lavandería",
           "other": "Otra"
         }
+      },
+      "electrical": {
+        "arrive_tasks": {
+          "customer": "Avisar al cliente que se va la luz",
+          "off": "Apagar la corriente donde vas a trabajar",
+          "tested": "Medir que no haya voltaje"
+        },
+        "panel_brand": {
+          "other": "Otra"
+        },
+        "breakers_bad": {
+          "no": "No",
+          "yes": "Sí"
+        },
+        "gfci": {
+          "ok": "Bien",
+          "missing": "Falta",
+          "na": "No aplica"
+        },
+        "afci": {
+          "ok": "Bien",
+          "missing": "Falta",
+          "na": "No aplica"
+        },
+        "ground": {
+          "ok": "Bien",
+          "bad": "Mala / no tiene"
+        }
       }
     },
     "ph": {
@@ -1134,6 +1186,10 @@
       },
       "drain_camera": {
         "notes": "Lo que encontraste y lo que recomiendas"
+      },
+      "electrical": {
+        "breakers_which": "Cocina, 20 A…",
+        "notes": "Lo que hiciste y lo que recomiendas"
       }
     },
     "heading": "Formularios",
@@ -1143,7 +1199,8 @@
       "plumbing": "Formulario de plomería",
       "drain_camera": "Cámara de drenaje",
       "water_heater": "Calentador de agua",
-      "custom": "Formulario"
+      "custom": "Formulario",
+      "electrical": "Formulario eléctrico"
     },
     "anotherSystem": "Otro sistema",
     "notStartedTune": "Sin empezar · lecturas de esta visita",
@@ -1374,7 +1431,8 @@
       "customer_request": "El cliente pidió que regresemos",
       "needs_approval": "Necesita aprobación del cliente",
       "weather": "Clima",
-      "other": "Otro"
+      "other": "Otro",
+      "permit": "Esperando la inspección de la ciudad"
     },
     "priority": {
       "low": "Baja",
@@ -2827,7 +2885,10 @@
       "converted": "Convertida",
       "unpaid": "Sin pagar"
     },
-    "change": "Cambiar"
+    "change": "Cambiar",
+    "finishPermit": "Falta la inspección de la ciudad. La visita termina, pero el trabajo queda abierto hasta que pase.",
+    "permitTwiceQ": "Ya hay un renglón del permiso",
+    "permitTwiceMsg": "¿Agregar otro?"
   },
   "jobReports": {
     "p": {
@@ -10302,10 +10363,14 @@
       "quote_accepted": "Convertir",
       "out_of_stock": "Surtir",
       "low_stock": "Surtir",
-      "plan": "Arreglar"
+      "plan": "Arreglar",
+      "permit": "Ver"
     },
     "invBusy": "Creando…",
-    "invErr": "No se pudo crear la factura. Abre el trabajo para revisarlo."
+    "invErr": "No se pudo crear la factura. Abre el trabajo para revisarlo.",
+    "permit_failed": "{name}: no pasó la inspección",
+    "permit_today": "{name}: inspección hoy",
+    "permit_late": "{name}: anota cómo salió la inspección"
   },
   "cleanCalc": {
     "open": "Calculadora de limpieza",
@@ -14709,11 +14774,15 @@
     "redIntro": "Una lectura fuera de estos números sale en rojo para el técnico y la oficina recibe el aviso.",
     "range": {
       "water_psi": "Presión de agua",
-      "heater_age": "Calentador viejo"
+      "heater_age": "Calentador viejo",
+      "volt_ln": "Voltaje, fase a neutro",
+      "volt_ll": "Voltaje, entre fases"
     },
     "unit": {
       "water_psi": "PSI",
-      "heater_age": "años"
+      "heater_age": "años",
+      "volt_ln": "V",
+      "volt_ll": "V"
     },
     "low": "Mín.",
     "high": "Máx.",
@@ -14721,7 +14790,8 @@
     "lowHigh": "{label}: el número mínimo debe ser menor que el máximo.",
     "saveRed": "Guardar",
     "redToday": "La oficina ve estas alertas en la campana y en el trabajo.",
-    "problemLabel": "Problema"
+    "problemLabel": "Problema",
+    "redBrands": "Las marcas de panel que salen en rojo se cambian en Trabajos → Formularios → Editar, en la pregunta Marca."
   },
   "comingSoon": {
     "locale": "es-MX",
@@ -14942,5 +15012,155 @@
     "delMsg": "Los tipos que lo abren usarán el formulario de trabajo. Los formularios ya empezados se quedan como estaban.",
     "manage": "Personaliza tus formularios",
     "manageText": "Agrega, quita o cambia las preguntas que llena tu equipo."
+  },
+  "permits": {
+    "pageTitle": "Permisos e inspecciones",
+    "pageSub": "Lo que falta con la ciudad, primero lo más urgente",
+    "cardTitle": "Permiso de la ciudad",
+    "add": "Agregar permiso",
+    "empty": "Si este trabajo lleva permiso, agrégalo aquí para no perderle la pista.",
+    "noneNeeded": "Se marcó que este trabajo no lleva permiso.",
+    "noCity": "Ciudad sin anotar",
+    "noHour": "hora por confirmar",
+    "strip": "Inspecciones",
+    "search": "Buscar cliente, permiso o ciudad",
+    "todo": "Por hacer",
+    "all": "Resultados",
+    "noMatch": "No hay permisos así.",
+    "allDone": "Nada pendiente con la ciudad.",
+    "pageEmpty": "Aquí salen los permisos de tus trabajos. En Configuración de Trabajos marcas qué tipos llevan permiso.",
+    "eLoad": "No se pudieron cargar los permisos. Actualiza la página.",
+    "tile": {
+      "red": "No pasó",
+      "orange": "Falta algo",
+      "green": "Pasó"
+    },
+    "sumOpen": "{n, plural, one {# pendiente} other {# pendientes}}",
+    "sumNone": "Nada pendiente",
+    "sumGreen": "Pasó este mes",
+    "kind": {
+      "electrical": "Eléctrico",
+      "plumbing": "Plomería",
+      "mechanical": "Mecánico (aire)",
+      "building": "Construcción",
+      "gas": "Gas",
+      "other": "Otro"
+    },
+    "need": {
+      "check": "Confirma si lleva permiso",
+      "request": "Falta pedirlo a la ciudad",
+      "wait": "Pedido. Falta que la ciudad lo apruebe",
+      "date": "Aprobado. Falta la fecha de inspección",
+      "today": "Inspección hoy, {hours}",
+      "late": "La inspección fue el {day}. Anota cómo salió",
+      "coming": "Inspección el {day}, {hours}",
+      "failed": "No pasó. Corrige y pide otra inspección",
+      "passed": "Pasó la inspección",
+      "none": "No lleva permiso"
+    },
+    "short": {
+      "check": "Por confirmar",
+      "request": "Falta pedirlo",
+      "wait": "Pedido",
+      "date": "Falta fecha",
+      "today": "Hoy",
+      "late": "Falta resultado",
+      "coming": "Con fecha",
+      "failed": "No pasó",
+      "passed": "Pasó",
+      "none": "No lleva"
+    },
+    "st": {
+      "check": "Por confirmar",
+      "needed": "Falta pedirlo",
+      "requested": "Pedido",
+      "approved": "Aprobado",
+      "scheduled": "Inspección",
+      "passed": "Pasó",
+      "failed": "No pasó",
+      "not_required": "No lleva permiso"
+    },
+    "step": {
+      "requested": "Pedido",
+      "approved": "Aprobado",
+      "inspection": "Inspección",
+      "passed": "Pasó"
+    },
+    "act": {
+      "yes": "Sí lleva",
+      "no": "No lleva",
+      "requested": "Ya lo pedí",
+      "approved": "Ya lo aprobaron",
+      "date": "Poner fecha",
+      "result": "Anotar resultado",
+      "move": "Cambiar fecha",
+      "again": "Nueva fecha"
+    },
+    "saved": "Guardado",
+    "savedPassed": "Anotado: pasó la inspección",
+    "savedFailed": "Anotado: no pasó",
+    "dateTitle": "Fecha de la inspección",
+    "resultTitle": "¿Cómo salió la inspección?",
+    "approveTitle": "La ciudad lo aprobó",
+    "editTitle": "Datos del permiso",
+    "day": "Día",
+    "from": "Desde",
+    "to": "Hasta",
+    "who": "Quién va",
+    "nobody": "Sin asignar",
+    "passed": "Pasó",
+    "failed": "No pasó",
+    "inspNote": "Nota del inspector",
+    "notePh": "ej. Todo bien, etiqueta verde puesta",
+    "notePhFail": "Qué hay que corregir",
+    "tagPhoto": "Foto de la etiqueta",
+    "kindLabel": "Clase de permiso",
+    "city": "Ciudad",
+    "number": "Número de permiso",
+    "file": "Permiso en PDF o foto",
+    "fileAdd": "Subir el permiso",
+    "fileSwap": "{name} (tocar para cambiarlo)",
+    "fileDrop": "Quitar archivo",
+    "eDate": "Escoge el día de la inspección.",
+    "eHours": "La hora final tiene que ser después de la inicial.",
+    "eResult": "Escoge si pasó o no pasó.",
+    "eFile": "No se pudo subir el archivo: {why}",
+    "eOpen": "No se pudo abrir el archivo.",
+    "seeFile": "Ver permiso",
+    "seePhoto": "Ver etiqueta",
+    "edit": "Editar",
+    "editFile": "Número y archivo",
+    "history": "Historial",
+    "delQ": "¿Borrar este permiso?",
+    "delMsg": "Se borra con su historial. El gasto que ya anotaste se queda en Gastos.",
+    "onlyYou": "Solo dueño y gerente",
+    "onlyYouSub": "El cliente y el técnico no ven esto.",
+    "cityCost": "La ciudad te cobra",
+    "clientPrice": "Le cobras al cliente",
+    "keep": "Te queda",
+    "lose": "Pierdes",
+    "paidCity": "Ya le pagué a la ciudad",
+    "paidCityHint": "Se anota como gasto de este trabajo. La oficina lo ve en Gastos.",
+    "addLine": "Cobrarlo en este trabajo",
+    "lineAdded": "Se agregó a lo que cobras en este trabajo",
+    "lineName": "Permiso y trámite de la ciudad",
+    "lock": "No cerrar un trabajo con la inspección pendiente",
+    "lockHint": "El trabajo queda esperando la inspección y se cierra solo cuando pasa.",
+    "typeQ": "¿Lleva permiso de la ciudad?",
+    "yes": "Sí",
+    "no": "No",
+    "depends": "Depende",
+    "normalCost": "Costo normal",
+    "willCreate": "Lleva permiso de la ciudad. Al guardar queda anotado como pendiente.",
+    "willCheck": "Puede llevar permiso. Al guardar queda por confirmar.",
+    "q": {
+      "title": "Permiso de la ciudad: ¿qué lee el cliente?",
+      "line": "Su propio renglón, con tu precio",
+      "included": "Incluido, sin precio",
+      "hidden": "No mencionarlo",
+      "not_required": "No requiere permiso",
+      "confirm": "El costo se confirma antes de empezar",
+      "hint": "Lo ve en la cotización y en el PDF que firma."
+    }
   }
 }

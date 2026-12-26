@@ -1,5 +1,6 @@
 "use client";
 
+import { PermitStrip } from "@/components/permits/PermitsSummary"; // Paso M.0b
 import { loadPlanJobIds } from "@/lib/maintenance";
 import { askConfirm } from "@/lib/confirm";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -628,7 +629,9 @@ export default function ScheduleBoard({ companyId, settings, types, team, canSee
         </div>
       </div>
 
-        <div className="relative min-h-0 min-w-0 flex-1">
+        <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+          <PermitStrip companyId={companyId} from={isoDay(days[0])} to={isoDay(days[days.length - 1])} />
+          <div className="relative min-h-0 min-w-0 flex-1">
           {view === "map" ? (
             <LiveMap companyId={companyId} day={anchor} visits={shown} team={team} />
           ) : view === "dispatch" ? (
@@ -648,6 +651,7 @@ export default function ScheduleBoard({ companyId, settings, types, team, canSee
               {T("emptyHint")}
             </div>
           )}
+          </div>
         </div>
         {/* Paso 6.4: leyenda de colores abajo del calendario (cambia según "Color by") */}
         {view !== "map" && (

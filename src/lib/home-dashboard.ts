@@ -25,7 +25,7 @@ export const QUOTE_DECLINED_DAYS = 14;
 
 // ---------- Alertas guardadas en la base (las de trabajos "en vivo" se calculan en el navegador) ----------
 export async function loadHomeAlerts(supabase: SupabaseClient, companyId: string, opts: { finances: boolean; inventory: boolean; quotes?: boolean }): Promise<HomeAlert[]> {
-  const [jobs, stock, digest, plans, quotes] = await Promise.all([
+  const [jobs, stock, digest, plans, quotes, permits] = await Promise.all([
     supabase.from("job_alerts").select("id, job_id, kind, title, body, created_at").eq("company_id", companyId).is("resolved_at", null).order("created_at", { ascending: false }).limit(30),
     opts.inventory
       ? supabase.from("inventory_alerts").select("id, qty, min_qty, created_at, item_id, items ( name ), inventory_locations ( name )").eq("company_id", companyId).is("resolved_at", null).order("created_at", { ascending: false }).limit(30)
@@ -35,6 +35,9 @@ export async function loadHomeAlerts(supabase: SupabaseClient, companyId: string
     supabase.rpc("maintenance_plans_list", { p_company: companyId }).then((r) => r, () => ({ data: null, error: true })),
     // Paso 6.7: cotizaciones que piden algo (dueño, manager y oficina)
     opts.quotes ? loadQuoteAlerts(supabase, companyId).catch(() => [] as HomeAlert[]) : Promise.resolve([] as HomeAlert[]),
+    // Paso M.0b: inspecciones que no pasaron, que son hoy o que ya fueron y no tienen resultado (sin el SQL nuevo: ninguna)
+    supabase.from("city_permits").select("id, job_id, project_id, status, number, city, inspect_on, updated_at, jobs ( number, customer_name, title, cancelled_at ), construction_projects ( name, status )")
+      .eq("company_id", companyId).in("status", ["failed", "scheduled"]).limit(200),
   ]);
   const out: HomeAlert[] = [];
 
@@ -45,6 +48,18 @@ export async function loadHomeAlerts(supabase: SupabaseClient, companyId: string
       id: `ja-${r.id}`, app: "jobs", level: followup ? "orange" : "red", kind: r.kind, title: r.title,
       sub: r.body ?? (followup ? "Book the next visit" : "Check the readings"), pill: followup ? "Follow-up" : "Check",
       href: followup ? "/dashboard/jobs/schedule" : `/dashboard/jobs/${r.job_id}`, at: r.created_at,
+    });
+  }
+
+  type PR = { id: string; job_id: string | null; project_id: string | null; status: string; number: string | null; city: string | null; inspect_on: string | null; updated_at: string; jobs: { number: string; customer_name: string; title: string | null; cancelled_at: string | null } | null; construction_projects: { name: string; status: string } | null };
+  for (const p of ((permits.error ? [] : permits.data) ?? []) as unknown as PR[]) {
+    if (p.jobs?.cancelled_at || p.construction_projects?.status === "cancelled") continue;
+    const failed = p.status === "failed", d = p.inspect_on;
+    if (!failed && (!d || d > today())) continue;
+    out.push({
+      id: `cp-${p.id}`, app: "jobs", level: failed ? "red" : "orange", kind: failed ? "permit_failed" : d === today() ? "permit_today" : "permit_late",
+      title: p.construction_projects?.name ?? p.jobs?.customer_name ?? p.jobs?.title ?? p.jobs?.number ?? "", sub: [p.jobs?.number, p.number, p.city].filter(Boolean).join(" · "), pill: "",
+      href: p.job_id ? `/dashboard/jobs/${p.job_id}#permits` : `/dashboard/construction/projects/${p.project_id}#permits`, at: p.updated_at,
     });
   }
 

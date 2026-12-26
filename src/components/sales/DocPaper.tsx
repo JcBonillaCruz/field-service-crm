@@ -1,3 +1,4 @@
+import { permitNote } from "@/lib/sales";
 import { PdfSettings, SalesDoc, SalesLine, Status, addressLines, balanceOf, discountSummary, num2, pdfOf, taxRows } from "@/lib/sales";
 import { cardView, cashDiscountLabel } from "@/lib/card-price";
 import { depositAmount } from "@/lib/templates";
@@ -342,11 +343,13 @@ export default function DocPaper({ doc: docIn, lines: linesIn, prefs, companyNam
           {isQuote && priced && doc.staged != null && <ScheduleBlock staged={doc.staged} total={Number(doc.total) || 0} lang={lang} />}
           {!isQuote && priced && doc.progress != null && <ProgressBlock snap={doc.progress} lang={lang} amount={Number(doc.total) || 0} />}
 
-          {(doc.notes || doc.terms || (depAmt > 0 && (doc.deposit_note || doc.final_note))) && (
+          {(doc.notes || doc.terms || permitNote(doc) || (depAmt > 0 && (doc.deposit_note || doc.final_note))) && (
             <div className="mt-10 space-y-5">
               {/* Paso C.0: qué cubre el anticipo y qué cubre el pago final */}
               {depAmt > 0 && doc.deposit_note && <div><p className="text-slate-500">{ic(TPL_ICONS.note)}{L.depositCovers}</p><p className="whitespace-pre-line text-[#0b1f3a]">{doc.deposit_note}</p></div>}
               {depAmt > 0 && doc.final_note && <div><p className="text-slate-500">{ic(TPL_ICONS.note)}{L.finalCovers}</p><p className="whitespace-pre-line text-[#0b1f3a]">{doc.final_note}</p></div>}
+              {/* Paso M.0b: permiso de la ciudad */}
+              {permitNote(doc) && <div><p className="text-slate-500">{ic(TPL_ICONS.shield)}{L.permitTitle}</p><p className="text-[#0b1f3a]">{L.permit[permitNote(doc)!]}</p></div>}
               {doc.notes && <div><p className="text-slate-500">{ic(TPL_ICONS.note)}{L.notes}</p><p className="whitespace-pre-line text-[#0b1f3a]">{doc.notes}</p></div>}
               {doc.terms && <div><p className="text-slate-500">{ic(TPL_ICONS.shield)}{L.termsConditions}</p><p className="whitespace-pre-line text-[#0b1f3a]">{doc.terms}</p></div>}
             </div>

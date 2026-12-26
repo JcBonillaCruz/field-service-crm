@@ -5,17 +5,18 @@ import { HEATER_BRANDS, Made, heaterAge, heaterMadeFromSerial } from "@/lib/heat
 //  · Las lecturas fuera de rango se calculan aquí mismo: salen en rojo y se guardan en "alerts".
 //  · Los rangos son valores de partida; cada compañía los ajusta en Job settings (job_settings.tuneup_ranges).
 // =====================================================================
-export type FormKind = "work" | "tune_up" | "plumbing" | "drain_camera" | "water_heater" | "custom"; // custom = formulario hecho por la compañía (Paso M.1b)
+export type FormKind = "work" | "tune_up" | "plumbing" | "drain_camera" | "water_heater" | "electrical" | "custom"; // custom = formulario hecho por la compañía (Paso M.1b)
 // Paso M.0 · Formularios de cada oficio. HVAC (y "general") usan Work + Tune-Up; Plomería los suyos.
 // Electricidad, Pool y Jardinería por ahora el formulario de trabajo (los suyos llegan en M.2–M.4).
 export const MODULE_FORMS: Record<string, FormKind[]> = {
   hvac: ["work", "tune_up"], general: ["work", "tune_up"],
   plumbing: ["plumbing", "drain_camera", "water_heater", "work"],
+  electrical: ["electrical", "work"], // Paso M.2
 };
 // Construcción, Restauración y otros: igual que antes (Work + Tune-Up). Oficios nuevos sin formulario propio todavía: Work.
-export const formsOfModule = (mod: string): FormKind[] => MODULE_FORMS[mod] ?? (["electrical", "pool", "landscaping", "cleaning"].includes(mod) ? ["work"] : ["work", "tune_up"]);
+export const formsOfModule = (mod: string): FormKind[] => MODULE_FORMS[mod] ?? (["pool", "landscaping", "cleaning"].includes(mod) ? ["work"] : ["work", "tune_up"]);
 // Formularios nuevos (de oficio): alertas con círculo rojo que parpadea, fotos y video dentro del formulario
-export const TRADE_FORMS: FormKind[] = ["plumbing", "drain_camera", "water_heater", "custom"];
+export const TRADE_FORMS: FormKind[] = ["plumbing", "drain_camera", "water_heater", "electrical", "custom"];
 export const isTradeForm = (k: string | null | undefined) => TRADE_FORMS.includes(k as FormKind);
 export type FormData = Record<string, string | boolean | null | undefined>;
 export type Range = { min?: number | null; max?: number | null };
@@ -75,10 +76,15 @@ export const TRADE_RANGE_DEFS: Record<string, { key: string; label: string; unit
     { key: "water_psi", label: "Water pressure", unit: "PSI" },
     { key: "heater_age", label: "Old water heater", unit: "years", help: "Only the max is used" },
   ],
+  electrical: [
+    { key: "volt_ln", label: "Voltage, leg to neutral", unit: "V" },
+    { key: "volt_ll", label: "Voltage, leg to leg", unit: "V" },
+  ],
 };
 export const DEFAULT_RANGES: Ranges = {
   water_psi: { min: 40, max: 80 },
   heater_age: { max: 10 },
+  volt_ln: { min: 114, max: 126 }, volt_ll: { min: 228, max: 252 }, // Paso M.2: 120/240 V ±5%
   delta_t: { min: 16, max: 22 },
   temp_rise: { min: 30, max: 70 },
   line_voltage: { min: 197, max: 253 },
@@ -291,6 +297,41 @@ export const WATER_HEATER: Section[] = [
   },
   { id: "finish", title: "Finish", fields: [{ key: "media", label: "Photos of how it looks now", type: "media", shots: ["after"], video: true, required: true, wide: true }, { key: "notes", label: "Notes for the office", type: "textarea", placeholder: "What you did and what you recommend", wide: true }] },
 ];
+// ---------- Paso M.2 · Electricidad ----------
+// Las marcas en rojo son paneles con problemas conocidos; cada compañía las cambia en Trabajos → Formularios.
+export const ELECTRICAL: Section[] = [
+  {
+    id: "arrive", title: "On arrival", fields: [
+      { key: "arrive_tasks", label: "Before you start", type: "tasks", required: true, wide: true, options: [{ value: "customer", label: "Tell the customer the power will go off" }, { value: "off", label: "Turn off the power where you will work" }, { value: "tested", label: "Test that there is no voltage" }] },
+      { key: "photos_before", label: "Photos of how it was", type: "photos", shots: ["before"], wide: true },
+    ],
+  },
+  {
+    id: "panel", title: "Panel", fields: [
+      { key: "panel_brand", label: "Brand", type: "choice", options: [{ value: "square_d", label: "Square D" }, { value: "eaton", label: "Eaton / Cutler-Hammer" }, { value: "siemens", label: "Siemens" }, { value: "ge", label: "GE" }, { value: "leviton", label: "Leviton" }, { value: "murray", label: "Murray" },
+        { value: "federal_pacific", label: "Federal Pacific", bad: true }, { value: "zinsco", label: "Zinsco", bad: true }, { value: "challenger", label: "Challenger", bad: true }, { value: "pushmatic", label: "Pushmatic", bad: true }, { value: "other", label: "Other" }] },
+      { key: "panel_amps", label: "Size", type: "choice", options: [{ value: "100", label: "100 A" }, { value: "125", label: "125 A" }, { value: "150", label: "150 A" }, { value: "200", label: "200 A" }, { value: "400", label: "400 A" }] },
+      { key: "panel_spaces", label: "Free spaces", type: "number", min: 1 },
+    ],
+  },
+  {
+    id: "voltage", title: "Voltage", fields: [
+      { key: "volt_l1", label: "L1 to neutral", type: "number", unit: "V", range: "volt_ln" },
+      { key: "volt_l2", label: "L2 to neutral", type: "number", unit: "V", range: "volt_ln" },
+      { key: "volt_ll", label: "L1 to L2", type: "number", unit: "V", range: "volt_ll" },
+      { key: "breakers_bad", label: "Damaged breakers?", type: "choice", options: [{ value: "no", label: "No" }, { value: "yes", label: "Yes", bad: true }] },
+      { key: "breakers_which", label: "Which ones?", type: "text", placeholder: "Kitchen, 20 A…", showIf: [{ k: "breakers_bad", in: ["yes"] }], wide: true },
+    ],
+  },
+  {
+    id: "esafety", title: "Safety", fields: [
+      { key: "gfci", label: "GFCI (bathrooms, kitchen, outside)", type: "choice", options: [{ value: "ok", label: "OK" }, { value: "missing", label: "Missing", bad: true }, { value: "na", label: "Doesn't apply" }] },
+      { key: "afci", label: "AFCI (bedrooms)", type: "choice", options: [{ value: "ok", label: "OK" }, { value: "missing", label: "Missing", bad: true }, { value: "na", label: "Doesn't apply" }] },
+      { key: "ground", label: "Grounding", type: "choice", options: [{ value: "ok", label: "OK" }, { value: "bad", label: "Bad / missing", bad: true }] },
+    ],
+  },
+  { id: "finish", title: "Finish", fields: [{ key: "media", label: "Photos of how it looks now", type: "media", shots: ["after"], video: true, required: true, wide: true }, { key: "notes", label: "Notes for the office", type: "textarea", placeholder: "What you did and what you recommend", wide: true }] },
+];
 export const DRAIN_PROBLEMS: Choice[] = [
   { value: "roots", label: "Roots" }, { value: "belly", label: "Belly (water sits)" }, { value: "crack", label: "Crack" },
   { value: "offset", label: "Offset joint" }, { value: "grease", label: "Grease" }, { value: "collapse", label: "Collapsed pipe" },
@@ -314,9 +355,9 @@ export const DRAIN_CAMERA: Section[] = [
 ];
 
 export const sectionsOf = (kind: FormKind, def?: FormDef | null): Section[] =>
-  def ? def.steps : kind === "tune_up" ? TUNE_UP : kind === "plumbing" ? PLUMBING : kind === "water_heater" ? WATER_HEATER : kind === "drain_camera" ? DRAIN_CAMERA : WORK;
+  def ? def.steps : kind === "tune_up" ? TUNE_UP : kind === "plumbing" ? PLUMBING : kind === "water_heater" ? WATER_HEATER : kind === "drain_camera" ? DRAIN_CAMERA : kind === "electrical" ? ELECTRICAL : WORK;
 export const formTitle = (kind: FormKind) =>
-  ({ tune_up: "Tune-Up", plumbing: "Plumbing form", drain_camera: "Drain camera", water_heater: "Water heater", work: "Work form", custom: "Form" } as Record<FormKind, string>)[kind] ?? "Work form";
+  ({ tune_up: "Tune-Up", plumbing: "Plumbing form", drain_camera: "Drain camera", water_heater: "Water heater", electrical: "Electrical form", work: "Work form", custom: "Form" } as Record<FormKind, string>)[kind] ?? "Work form";
 
 // ---------- Paso M.1 · Fotos/video y hallazgos guardados dentro del formulario (como texto JSON) ----------
 export type FormPhoto = { p: string; t: "before" | "after" | "camera"; ft?: number | null };

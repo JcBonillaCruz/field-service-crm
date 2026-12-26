@@ -157,7 +157,8 @@
     "subcontractors": "Subcontractors",
     "siteDiary": "Site diary",
     "shopOrders": "Shop orders",
-    "jobForms": "Forms"
+    "jobForms": "Forms",
+    "cityPermits": "Permits"
   },
   "navAdd": {
     "customers": "New Customer",
@@ -411,7 +412,8 @@
     "NOT_FOUND": "This job no longer exists. Refresh the page.",
     "ARRIVAL_REQUIRED": "Do the arrival check first.",
     "FINAL_REQUIRED": "The work team lead must approve the final check before finishing.",
-    "NAME_REQUIRED": "Write the customer's name."
+    "NAME_REQUIRED": "Write the customer's name.",
+    "PERMIT_OPEN": "The city inspection is still pending. The job closes by itself when it passes, or turn that rule off in Jobs Settings."
   },
   "techJob": {
     "job": "Job",
@@ -485,7 +487,8 @@
       "needs_approval": "Needs customer approval",
       "weather": "Weather",
       "other": "Other",
-      "none": "On hold"
+      "none": "On hold",
+      "permit": "Waiting for the city inspection"
     },
     "whichPart": "Which part is needed? (model, size)",
     "noteOffice": "Note for the office",
@@ -508,7 +511,8 @@
     "vanEmpty": "No parts in stock. The office restocks your van or the warehouse.",
     "noSku": "No SKU",
     "inPlace": "{qty} in {place}",
-    "finishTradeForm": "The job form isn't submitted yet. You can still finish and send it after."
+    "finishTradeForm": "The job form isn't submitted yet. You can still finish and send it after.",
+    "finishPermit": "The city inspection is pending. The visit ends, but the job stays open until it passes."
   },
   "myJobs": {
     "title": "My jobs",
@@ -1012,7 +1016,8 @@
       "plumbing": "Plumbing form",
       "drain_camera": "Drain camera",
       "water_heater": "Water heater",
-      "custom": "Form"
+      "custom": "Form",
+      "electrical": "Electrical form"
     },
     "anotherSystem": "Another system",
     "notStartedTune": "Not started · readings for this visit",
@@ -1243,7 +1248,8 @@
       "customer_request": "Customer asked to come back",
       "needs_approval": "Needs customer approval",
       "weather": "Weather",
-      "other": "Other"
+      "other": "Other",
+      "permit": "Waiting for the city inspection"
     },
     "priority": {
       "low": "Low",
@@ -2696,7 +2702,10 @@
       "converted": "Converted",
       "unpaid": "Unpaid"
     },
-    "change": "Change"
+    "change": "Change",
+    "finishPermit": "The city inspection is pending. The visit ends, but the job stays open until it passes.",
+    "permitTwiceQ": "There is already a permit line",
+    "permitTwiceMsg": "Add another one?"
   },
   "jobReports": {
     "p": {
@@ -10171,10 +10180,14 @@
       "quote_accepted": "Convert",
       "out_of_stock": "Restock",
       "low_stock": "Restock",
-      "plan": "Fix"
+      "plan": "Fix",
+      "permit": "Open"
     },
     "invBusy": "Creating…",
-    "invErr": "Couldn't create the invoice. Open the job to check it."
+    "invErr": "Couldn't create the invoice. Open the job to check it.",
+    "permit_failed": "{name}: inspection failed",
+    "permit_today": "{name}: inspection today",
+    "permit_late": "{name}: record the inspection result"
   },
   "cleanCalc": {
     "open": "Cleaning calculator",
@@ -14578,11 +14591,15 @@
     "redIntro": "A reading outside these numbers shows in red for the technician and the office gets the alert.",
     "range": {
       "water_psi": "Water pressure",
-      "heater_age": "Old water heater"
+      "heater_age": "Old water heater",
+      "volt_ln": "Voltage, leg to neutral",
+      "volt_ll": "Voltage, leg to leg"
     },
     "unit": {
       "water_psi": "PSI",
-      "heater_age": "years"
+      "heater_age": "years",
+      "volt_ln": "V",
+      "volt_ll": "V"
     },
     "low": "Low",
     "high": "High",
@@ -14590,7 +14607,8 @@
     "lowHigh": "{label}: the low number must be less than the high one.",
     "saveRed": "Save",
     "redToday": "The office sees these alerts in the bell and on the job.",
-    "problemLabel": "Problem"
+    "problemLabel": "Problem",
+    "redBrands": "Panel brands shown in red are changed in Jobs → Forms → Edit, in the Brand question."
   },
   "comingSoon": {
     "locale": "en-US",
@@ -14811,5 +14829,155 @@
     "delMsg": "Types that open it will use the Work form. Forms already started stay as they were.",
     "manage": "Edit your forms",
     "manageText": "Add, remove or change the questions your team fills in."
+  },
+  "permits": {
+    "pageTitle": "Permits & inspections",
+    "pageSub": "What's pending with the city, most urgent first",
+    "cardTitle": "City permit",
+    "add": "Add permit",
+    "empty": "If this job needs a permit, add it here to keep track of it.",
+    "noneNeeded": "This job was marked as not needing a permit.",
+    "noCity": "No city yet",
+    "noHour": "time to be confirmed",
+    "strip": "Inspections",
+    "search": "Search customer, permit or city",
+    "todo": "To do",
+    "all": "Results",
+    "noMatch": "No permits like that.",
+    "allDone": "Nothing pending with the city.",
+    "pageEmpty": "The permits of your jobs show here. In Jobs Settings you mark which job types need one.",
+    "eLoad": "Permits could not be loaded. Refresh the page.",
+    "tile": {
+      "red": "Failed",
+      "orange": "Something missing",
+      "green": "Passed"
+    },
+    "sumOpen": "{n} pending",
+    "sumNone": "Nothing pending",
+    "sumGreen": "Passed this month",
+    "kind": {
+      "electrical": "Electrical",
+      "plumbing": "Plumbing",
+      "mechanical": "Mechanical (HVAC)",
+      "building": "Building",
+      "gas": "Gas",
+      "other": "Other"
+    },
+    "need": {
+      "check": "Confirm if it needs a permit",
+      "request": "Request it from the city",
+      "wait": "Requested. Waiting for the city to approve it",
+      "date": "Approved. Set the inspection date",
+      "today": "Inspection today, {hours}",
+      "late": "The inspection was {day}. Record the result",
+      "coming": "Inspection {day}, {hours}",
+      "failed": "Failed. Fix it and request another inspection",
+      "passed": "Passed the inspection",
+      "none": "No permit needed"
+    },
+    "short": {
+      "check": "To confirm",
+      "request": "Not requested",
+      "wait": "Requested",
+      "date": "No date",
+      "today": "Today",
+      "late": "Result missing",
+      "coming": "Scheduled",
+      "failed": "Failed",
+      "passed": "Passed",
+      "none": "Not needed"
+    },
+    "st": {
+      "check": "To confirm",
+      "needed": "Not requested",
+      "requested": "Requested",
+      "approved": "Approved",
+      "scheduled": "Inspection",
+      "passed": "Passed",
+      "failed": "Failed",
+      "not_required": "Not needed"
+    },
+    "step": {
+      "requested": "Requested",
+      "approved": "Approved",
+      "inspection": "Inspection",
+      "passed": "Passed"
+    },
+    "act": {
+      "yes": "It needs one",
+      "no": "Not needed",
+      "requested": "I requested it",
+      "approved": "It was approved",
+      "date": "Set date",
+      "result": "Record result",
+      "move": "Change date",
+      "again": "New date"
+    },
+    "saved": "Saved",
+    "savedPassed": "Recorded: inspection passed",
+    "savedFailed": "Recorded: inspection failed",
+    "dateTitle": "Inspection date",
+    "resultTitle": "How did the inspection go?",
+    "approveTitle": "The city approved it",
+    "editTitle": "Permit details",
+    "day": "Day",
+    "from": "From",
+    "to": "To",
+    "who": "Who goes",
+    "nobody": "Not assigned",
+    "passed": "Passed",
+    "failed": "Failed",
+    "inspNote": "Inspector's note",
+    "notePh": "e.g. All good, green tag placed",
+    "notePhFail": "What needs to be fixed",
+    "tagPhoto": "Photo of the tag",
+    "kindLabel": "Permit type",
+    "city": "City",
+    "number": "Permit number",
+    "file": "Permit as PDF or photo",
+    "fileAdd": "Upload the permit",
+    "fileSwap": "{name} (tap to replace)",
+    "fileDrop": "Remove file",
+    "eDate": "Choose the inspection day.",
+    "eHours": "The end time must be after the start time.",
+    "eResult": "Choose passed or failed.",
+    "eFile": "The file could not be uploaded: {why}",
+    "eOpen": "The file could not be opened.",
+    "seeFile": "See permit",
+    "seePhoto": "See tag",
+    "edit": "Edit",
+    "editFile": "Number and file",
+    "history": "History",
+    "delQ": "Delete this permit?",
+    "delMsg": "It's deleted with its history. An expense you already recorded stays in Expenses.",
+    "onlyYou": "Owner and manager only",
+    "onlyYouSub": "The customer and the technician don't see this.",
+    "cityCost": "The city charges you",
+    "clientPrice": "You charge the customer",
+    "keep": "You keep",
+    "lose": "You lose",
+    "paidCity": "I already paid the city",
+    "paidCityHint": "It's recorded as an expense of this job. The office sees it in Expenses.",
+    "addLine": "Charge it on this job",
+    "lineAdded": "Added to what you charge on this job",
+    "lineName": "City permit and filing",
+    "lock": "Don't close a job while its inspection is pending",
+    "lockHint": "The job waits for the inspection and closes by itself when it passes.",
+    "typeQ": "Does it need a city permit?",
+    "yes": "Yes",
+    "no": "No",
+    "depends": "Depends",
+    "normalCost": "Usual cost",
+    "willCreate": "Needs a city permit. It's recorded as pending when you save.",
+    "willCheck": "It may need a permit. It's left to confirm when you save.",
+    "q": {
+      "title": "City permit: what does the customer read?",
+      "line": "Its own line, with your price",
+      "included": "Included, no price",
+      "hidden": "Don't mention it",
+      "not_required": "No permit required",
+      "confirm": "Cost confirmed before starting",
+      "hint": "They see it on the quote and on the PDF they sign."
+    }
   }
 }

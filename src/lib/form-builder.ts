@@ -7,7 +7,7 @@ import type { JobType } from "@/lib/jobs";
 //  · Los de BrightPro viven en el código; al editarlos la compañía guarda su versión (job_form_defs.base).
 //  · Lo de fábrica conserva su llave: así siguen funcionando el año del calentador, el Delta T y los reportes.
 // =====================================================================
-export const FORM_ICONS = ["plumbing", "drain_camera", "water_heater", "tune_up", "work"] as const;
+export const FORM_ICONS = ["plumbing", "drain_camera", "water_heater", "electrical", "tune_up", "work"] as const;
 export const PALETTE: { type: FieldType; icon: string }[] = [
   { type: "tasks", icon: "M4 7l2 2 3-4M4 16l2 2 3-4M13 7h7M13 17h7" },
   { type: "check", icon: "M5 12.5l4 4L19 7" }, // en pantalla es Sí / No (se guarda como opción)
@@ -50,7 +50,7 @@ export function choicesOf(mod: string, defs: FormDef[], types: JobType[], titleO
   const used = (v: string) => types.filter((x) => x.is_active && typeFormValue(x) === v).map((x) => x.name);
   const size = (k: FormKind, d: FormDef | null) => { const g = stepsOf(sectionsOf(k, d)); return { steps: g.length, questions: g.flat().reduce((n, s) => n + s.fields.length, 0) }; };
   return [
-    ...[...formsOfModule(mod), ...(["tune_up", "plumbing", "drain_camera", "water_heater"] as FormKind[]).filter((k) => !formsOfModule(mod).includes(k) && (defs.some((x) => x.base === k) || types.some((x) => x.is_active && x.form_kind === k)))].map((k) => { const d = defs.find((x) => x.base === k) ?? null; return { value: k, kind: k, def: d, name: d?.name ?? titleOf(k), icon: d?.icon ?? k, ...size(k, d), origin: d ? "changed" as const : "bright" as const, usedBy: used(k) }; }),
+    ...[...formsOfModule(mod), ...(["tune_up", "plumbing", "drain_camera", "water_heater", "electrical"] as FormKind[]).filter((k) => !formsOfModule(mod).includes(k) && (defs.some((x) => x.base === k) || types.some((x) => x.is_active && x.form_kind === k)))].map((k) => { const d = defs.find((x) => x.base === k) ?? null; return { value: k, kind: k, def: d, name: d?.name ?? titleOf(k), icon: d?.icon ?? k, ...size(k, d), origin: d ? "changed" as const : "bright" as const, usedBy: used(k) }; }),
     ...defs.filter((d) => !d.base).map((d) => ({ value: `def:${d.id}`, kind: "custom" as const, def: d, name: d.name, icon: d.icon, ...size("custom", d), origin: "own" as const, usedBy: used(`def:${d.id}`) })),
   ];
 }
