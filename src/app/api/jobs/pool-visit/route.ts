@@ -21,7 +21,7 @@ const TASK: Record<"es" | "en", Record<string, string>> = {
 };
 
 export async function POST(request: NextRequest) {
-  const { current } = await getSession();
+  const { current, user } = await getSession();
   if (!current) return NextResponse.json({ error: "Not allowed" }, { status: 403 });
   let b: { visitId?: string; poolId?: string };
   try { b = await request.json(); } catch { return NextResponse.json({ error: "Bad request" }, { status: 400 }); }
@@ -37,7 +37,7 @@ export async function POST(request: NextRequest) {
 
   // Permiso: dueño, gerente u oficina, o el técnico asignado a esa visita
   if (!["owner", "manager", "office"].includes(current.role)) {
-    const { data: t } = await db.from("job_visit_techs").select("user_id").eq("visit_id", b.visitId).eq("user_id", current.id).maybeSingle();
+    const { data: t } = await db.from("job_visit_techs").select("user_id").eq("visit_id", b.visitId).eq("user_id", user.id).maybeSingle();
     if (!t) return NextResponse.json({ error: "Not allowed" }, { status: 403 });
   }
   if (pv.emailed_at) return NextResponse.json({ ok: true, skipped: "already" });
