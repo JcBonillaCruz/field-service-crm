@@ -3,7 +3,7 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef } from "react";
 import { MODULE_COOKIE } from "@/i18n/module-words";
-import { moduleOf } from "@/lib/admin-data";
+import { moduleOf, subsOn } from "@/lib/admin-data";
 import { canManageInventory } from "@/lib/inventory";
 import { canManageJobs } from "@/lib/jobs";
 import { NAV_START, setCurrentCompany, type CompanySummary } from "@/lib/types";
@@ -26,6 +26,8 @@ export function landingFor(pathname: string, c: Pick<CompanySummary, "role" | "i
     if (moduleOf(c.industry) !== "construction") return c.role === "technician" ? "/dashboard/jobs/mine" : "/dashboard";
     return c.role === "technician" ? "/dashboard/construction/diary" : "/dashboard/construction/dashboard";
   }
+  // Marketing solo existe en agencias (Paso M.5a)
+  if (section === "/dashboard/marketing") return c.role === "technician" ? "/dashboard/jobs/mine" : subsOn(c.industry) ? section : "/dashboard";
   return section;
 }
 
