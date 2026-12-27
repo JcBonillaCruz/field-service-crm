@@ -34,7 +34,8 @@ class TabBoundary extends Component<{ children: React.ReactNode; msg: string; re
 }
 function greeting(h: number) { return h < 12 ? "morning" : h < 18 ? "afternoon" : "evening"; }
 
-export default function HomeTabs({ firstName, companyId, companyName, companyIndex, canFinance, canAddCustomer, dashboard, finances, financesExtra = null }: {
+export default function HomeTabs({ firstName, companyId, companyName, companyIndex, canFinance, canAddCustomer, agency = false, dashboard, finances, financesExtra = null }: {
+  agency?: boolean; // marketing / SEO: "Nueva tarea" en lugar de "Crear trabajo"
   firstName: string; companyId: string; companyName: string; companyIndex: number;
   canFinance: boolean; canAddCustomer: boolean;
   dashboard: React.ReactNode; finances: React.ReactNode;
@@ -42,7 +43,7 @@ export default function HomeTabs({ firstName, companyId, companyName, companyInd
 }) {
   const tabs: Tab[] = canFinance ? ["dashboard", "finances", "help"] : ["dashboard", "help"];
   const [tab, setTabState] = useState<Tab>("dashboard");
-  const t = useTranslations("homeTabs");
+  const t = useTranslations("homeTabs"), ts = useTranslations("seo");
   const [hello, setHello] = useState(t("hello"));
   useEffect(() => {
     setHello(t(greeting(new Date().getHours())));
@@ -61,10 +62,10 @@ export default function HomeTabs({ firstName, companyId, companyName, companyInd
 
   const buttons = (
     <div className="flex shrink-0 items-center gap-2" data-tour="quick-add">
-      <Link prefetch={false} href="/dashboard/jobs/new"
+      <Link prefetch={false} href={agency ? "/dashboard/marketing/plan?new=1" : "/dashboard/jobs/new"}
         className="group inline-flex h-10 items-center gap-1.5 rounded-lg border border-[#0f766e] bg-white px-3.5 text-[14px] font-semibold text-[#0f766e] transition-all duration-150 hover:-translate-y-px hover:bg-[#e9f7f4] hover:shadow-sm lg:h-11 lg:px-4 lg:text-[15px]">
         <svg viewBox="0 0 24 24" className="h-4 w-4 transition-transform duration-200 group-hover:-rotate-6 group-hover:scale-110" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M12 13v4M10 15h4" /></svg>
-        {t("createJob")}
+        {agency ? ts("newTask") : t("createJob")}
       </Link>
       {canAddCustomer && (
         <Link prefetch={false} href="/dashboard/customers/new"
@@ -130,7 +131,7 @@ export default function HomeTabs({ firstName, companyId, companyName, companyInd
             {financesExtra && <div className="bg-[#f4f6f8] px-3 pb-24 pt-1 lg:bg-white lg:px-8 lg:pb-10 lg:pt-2">{financesExtra}</div>}
           </>
         )}
-        {tab === "help" && <HelpCenter />}
+        {tab === "help" && <HelpCenter agency={agency} />}
         </TabBoundary>
       </div>
     </div>

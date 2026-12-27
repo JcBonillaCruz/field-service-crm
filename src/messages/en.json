@@ -7863,7 +7863,8 @@
       "ai": "AI assistant",
       "payments": "Online payments",
       "notices": "Customer notices",
-      "billing": "BrightPro billing"
+      "billing": "BrightPro billing",
+      "hours": "Hours and notices"
     },
     "d": {
       "account": "Your photo, name, email, password, organizations and deleting your account.",
@@ -7883,7 +7884,8 @@
       "ai": "Connect BrightPro to your own Claude and ask about your business.",
       "payments": "Let customers pay invoices by card or bank with Stripe.",
       "notices": "Appointment reminders (how many days before), change the date, on my way and Google review.",
-      "billing": "Your plan, invoices and cards."
+      "billing": "Your plan, invoices and cards.",
+      "hours": "Time zone, hours and customer notices."
     }
   },
   "branding": {
@@ -16203,7 +16205,7 @@
       "done": "Done"
     },
     "state": {
-      "ok": "On track",
+      "ok": "Work on track",
       "late": "Late",
       "waiting": "Waiting on client",
       "finished": "Finished",
@@ -16430,7 +16432,8 @@
       "access": "{who} updated access",
       "package": "Package: {x}",
       "status": "Status: {x}",
-      "added": "{who} added the client with {x}"
+      "added": "{who} added the client with {x}",
+      "undone": "{x}: unmarked"
     },
     "everyN": "every {n} {u}",
     "unit": {
@@ -16452,6 +16455,25 @@
     "stopHint": "No more tasks are created. Finished work stays.",
     "stopHintSub": "No more tasks are created. The monthly fee is still active: to stop it, go to Subscriptions.",
     "delClientQ": "Remove {name} from Marketing?",
-    "delClientMsg": "Their SEO record, tasks and history are deleted. The customer, invoices and monthly fee stay."
+    "delClientMsg": "Their SEO record, tasks and history are deleted. The customer, invoices and monthly fee stay.",
+    "undo": "Undo",
+    "undone": "Done, the task is back to how it was",
+    "seeAllN": "See all {n} clients",
+    "fx": {
+      "title": "To improve",
+      "late": "{n, plural, one {1 late task} other {# late tasks}}",
+      "waiting": "{n, plural, one {1 task waiting on the client} other {# tasks waiting on the client}}",
+      "category": "Google category missing",
+      "nap": "{n, plural, one {1 business detail missing} other {# business details missing}}",
+      "access": "{n, plural, one {1 access missing} other {# accesses missing}}",
+      "none": "All in order",
+      "owed": "Owes {x}",
+      "owedLate": "Owes {x}, overdue",
+      "paid": "Nothing owed",
+      "next": "Bills {day}",
+      "billNow": "Time to bill"
+    },
+    "seeAllC": "See all",
+    "moreAlerts": "See {n} more"
   }
 }

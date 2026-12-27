@@ -64,12 +64,13 @@ export const SETTINGS_GROUPS: SetGroup[] = [
     { key: "invoices", href: "/dashboard/invoices?prefs=1", icon: ic.invoice, roles: MANAGE, out: true },
     { key: "subscriptions", href: "/dashboard/subscriptions?prefs=1", icon: ic.repeat, roles: MANAGE, out: true },
     { key: "jobs", href: "/dashboard/jobs/settings", icon: ic.jobs, roles: BOSS, out: true },
+    { key: "hours", href: "/dashboard/jobs/settings", icon: ic.jobs, roles: BOSS, out: true }, // agencias: ahí están la zona horaria y los avisos
     { key: "inventory", href: "/dashboard/inventory/settings", icon: ic.box, roles: MANAGE, out: true },
   ] },
 ];
 // subs = Paso C.0m: la opción de Suscripciones solo sale en empresas de marketing / SEO
 export const groupsFor = (role: Role | null, subs = false) => SETTINGS_GROUPS
-  .map((g) => ({ ...g, items: g.items.filter((i) => !i.hidden && (subs || i.key !== "subscriptions") && (!i.roles || Boolean(role && i.roles.includes(role)))) }))
+  .map((g) => ({ ...g, items: g.items.filter((i) => !i.hidden && (subs ? i.key !== "jobs" : i.key !== "subscriptions" && i.key !== "hours") && (!i.roles || Boolean(role && i.roles.includes(role)))) }))
   .filter((g) => g.items.length);
 // La opción que corresponde a la pantalla donde estás
 export const itemAt = (path: string) => SETTINGS_GROUPS.flatMap((g) => g.items).find((i) => !i.out && (path === i.href || path.startsWith(`${i.href}/`)));

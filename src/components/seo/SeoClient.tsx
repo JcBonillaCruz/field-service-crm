@@ -14,10 +14,9 @@ import FloatModal, { FloatClose } from "@/components/ui/FloatModal";
 import SelectMenu from "@/components/ui/SelectMenu";
 import DatePicker from "@/components/ui/DatePicker";
 import { useSwipe } from "@/components/ui/useSwipe";
-import { Toast } from "@/components/sales/SalesBits";
 import { OutlineTag } from "@/components/AppIcons";
 import { ACCESS_KEYS, AccessKey, AccessState, NAP_KEYS, NapKey, SeoClientFull, SeoMember, SeoPackage, SeoStatus, SeoTask, dayDiff, lockUntil } from "@/lib/seo";
-import { Bar, ClientDot, Dots, Icon, IconName, PAGE, StateTag, TickBox, sCard, sH2, sInput, sLabel, sLink, sPri, sSec, sSub, useCopy, useSeoFmt } from "@/components/seo/SeoBits";
+import { ClientDot, Dots, Icon, IconName, PAGE, Ring, StateTag, TickBox, sCard, sH2, sInput, sLabel, sLink, sPri, sSec, sSub, useCopy, useSeoFmt, useSeoToast } from "@/components/seo/SeoBits";
 import PlanBoard from "@/components/seo/PlanBoard";
 import TaskWindow, { TaskPreset } from "@/components/seo/TaskWindow";
 import { useMoveTask } from "@/components/seo/useTasks";
@@ -25,7 +24,7 @@ import { useMoveTask } from "@/components/seo/useTasks";
 const TABS = ["summary", "plan", "billing"] as const;
 type Tab = (typeof TABS)[number];
 type Win = "nap" | "cats" | "ask" | "account" | null;
-const ACT_ICON: Record<string, IconName> = { done: "check", waiting: "clock", nap: "store", category: "lock", access: "tune", package: "box", status: "tune", added: "people" };
+const ACT_ICON: Record<string, IconName> = { done: "check", undone: "left", waiting: "clock", nap: "store", category: "lock", access: "tune", package: "box", status: "tune", added: "people" };
 
 // =====================================================================
 // Paso M.5a · Ficha del cliente: datos exactos (NAP), categorías con candado de 6 meses, accesos SIN contraseñas, su plan y sus cobros.
@@ -38,17 +37,16 @@ export default function SeoClient({ first, packages, team, boss, email, tab: tab
   const [tab, setTab] = useState<Tab>(TABS.includes(tabIn as Tab) ? (tabIn as Tab) : "summary");
   const [win, setWin] = useState<Win>(null);
   const [open, setOpen] = useState<{ task: SeoTask | null; preset?: TaskPreset } | null>(null);
-  const [toast, setToast] = useState("");
+  const [toast, setToast] = useSeoToast();
   const f = useSeoFmt(d.today), t = f.t, c = d.client;
   const copy = useCopy(setToast);
-  const move = useMoveTask(setToast, f.near);
   const turn = useRef(0);
   useEffect(() => { setD(first); turn.current++; }, [first]);
-  useEffect(() => { if (toast) { const x = setTimeout(() => setToast(""), 2800); return () => clearTimeout(x); } }, [toast]);
   const reload = useCallback(async () => {
     const me = ++turn.current, { data, error } = await createClient().rpc("seo_client_get", { p_id: c.id });
     if (me === turn.current && !error && data) setD(data as SeoClientFull);
   }, [c.id]);
+  const move = useMoveTask(setToast, f.near, reload);
   useLive(["seo_tasks", "seo_clients", "sales_docs"], () => reload());
   const pick = (x: Tab) => { setTab(x); window.history.replaceState(null, "", `/dashboard/marketing/clients/${c.id}${x === "summary" ? "" : `?tab=${x}`}`); };
   const step = (n: number) => { const i = TABS.indexOf(tab) + n; if (TABS[i]) pick(TABS[i]); };
@@ -103,8 +101,8 @@ export default function SeoClient({ first, packages, team, boss, email, tab: tab
       </div>
       <div className="grid min-w-0 grid-cols-1 gap-5">
         <section className={`${sCard} px-5 py-[18px]`}>
-          <div className="flex items-center justify-between gap-3"><h2 className={sH2}>{t("monthAt", { month: f.month(d.today).replace(/^./, (x) => x.toUpperCase()), a: done, b: thisMonth.length })}</h2><button type="button" onClick={() => pick("plan")} className={sLink}>{t("seePlan")}</button></div>
-          <div className="mb-3 mt-3.5"><Bar done={done} n={thisMonth.length} label={t("progress")} /></div>
+          <div className="flex items-center justify-between gap-3"><h2 className={sH2}>{`${t("progress")}: ${f.month(d.today)}`}</h2><button type="button" onClick={() => pick("plan")} className={sLink}>{t("seePlan")}</button></div>
+          <div className="my-4 flex justify-center"><Ring size={124} done={done} n={thisMonth.length} label={t("progress")} sub={thisMonth.length ? t("nOf", { a: done, b: thisMonth.length }) : undefined} /></div>
           {groups.length ? <ul>{groups.map(([title, l]) => { const ok = l.filter((x) => x.status === "done").length, next = l.find((x) => x.status !== "done"); return (
             <li key={title}><button type="button" onClick={() => (next ?? l[0]) && setOpen({ task: next ?? l[0] })} className="group flex w-full items-center justify-between gap-3 border-t border-[#edf1f3] py-2 text-left text-[13.5px]"><span className="min-w-0 truncate group-hover:text-[#0f766e]">{title}{l[0].qty > 1 ? ` · ${l[0].qty}` : ""}</span><OutlineTag tone={ok === l.length ? "green" : next?.status === "waiting" || next?.status === "review" ? "orange" : "gray"}>{l.length > 1 ? t("nReady", { a: ok, b: l.length }) : ok ? t("st.done") : next!.status === "todo" ? f.near(next!.due) : t(`st.${next!.status}`)}</OutlineTag></button></li>); })}</ul> : <p className="text-[13.5px] text-[#55657a]">{t("noTasksMonth")}</p>}
         </section>
@@ -140,7 +138,7 @@ export default function SeoClient({ first, packages, team, boss, email, tab: tab
       {win === "cats" && <CatWindow d={d} locked={locked} lock={lock} boss={boss} onSave={save} onClose={() => setWin(null)} />}
       {win === "ask" && <AskWindow keys={ACCESS_KEYS.filter((k) => acc(k) === "no" || acc(k) === "asked")} lang={lang} email={email} copy={copy} onSave={save} onClose={() => setWin(null)} />}
       {win === "account" && <AccountWindow d={d} packages={packages} team={team} boss={boss} onSave={save} onClose={() => setWin(null)} onGone={() => { router.push("/dashboard/marketing/clients"); router.refresh(); }} />}
-      <Toast text={toast} />
+      {toast}
     </div>
   );
 }

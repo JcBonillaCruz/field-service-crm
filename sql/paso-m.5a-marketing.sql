@@ -379,20 +379,45 @@ end $$;
 revoke all on function public.seo_client_remove(uuid) from public, anon;
 grant execute on function public.seo_client_remove(uuid) to authenticated;
 
+-- "Deshacer" después de marcar Hecho: la tarea vuelve a como estaba (las que se repiten recuperan su fecha)
+create or replace function public.seo_task_undo(p_id uuid, p_status text, p_due date) returns void
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare t seo_tasks;
+begin
+  select * into t from seo_tasks where id = p_id;
+  if t.id is null or not seo_can(t.company_id) or p_status is null or p_status = 'done' or p_due is null then raise exception 'NO_ACCESS'; end if;
+  update seo_tasks set status = p_status, due = p_due where id = p_id;
+  update seo_activity set what = 'undone' where id = (select max(id) from seo_activity where client_id = t.client_id and what = 'done' and detail = t.title and created_at > now() - interval '1 hour');
+end $$;
+revoke all on function public.seo_task_undo(uuid, text, date) from public, anon;
+grant execute on function public.seo_task_undo(uuid, text, date) to authenticated;
+
 -- ---------- Clientes con su avance del mes ----------
 create or replace function public.seo_client_rows(p_company uuid, p_today date) returns jsonb
 language sql stable security definer set search_path = public, pg_temp set plan_cache_mode = force_generic_plan as $$
-  with t as (
-    select client_id, count(*) filter (where month = date_trunc('month', p_today)::date) n, count(*) filter (where month = date_trunc('month', p_today)::date and status = 'done') done,
-      bool_or(status = 'waiting') waiting, bool_or(status not in ('done', 'waiting') and due < p_today) late,
+  with k as (
+    select client_id, kind, count(*) filter (where month = date_trunc('month', p_today)::date) n, count(*) filter (where month = date_trunc('month', p_today)::date and status = 'done') done,
+      count(*) filter (where status = 'waiting') waiting, count(*) filter (where status not in ('done', 'waiting') and due < p_today) late,
       min(due) filter (where kind = 'report' and status <> 'done') report_due, bool_or(kind = 'report' and status = 'done' and month = date_trunc('month', p_today)::date) report_done
-    from seo_tasks where company_id = p_company and (month = date_trunc('month', p_today)::date or (status <> 'done' and (repeat_days is null or month > p_today))) group by client_id
+    from seo_tasks where company_id = p_company and (month = date_trunc('month', p_today)::date or (status <> 'done' and (repeat_days is null or month > p_today))) group by client_id, kind
+  ), t as (
+    select client_id, sum(n)::int n, sum(done)::int done, sum(waiting)::int waiting, sum(late)::int late, min(report_due) report_due, bool_or(report_done) report_done,
+      coalesce(jsonb_agg(jsonb_build_object('k', kind, 'n', n, 'done', done) order by n desc, kind) filter (where n > 0), '[]'::jsonb) areas
+    from k group by client_id
   )
   select coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'customer_id', c.customer_id, 'name', coalesce(cu.display_name, ''), 'package', p.name, 'status', c.status, 'started_on', c.started_on,
-      'n', coalesce(t.n, 0), 'done', coalesce(t.done, 0), 'report_due', t.report_due, 'report_done', coalesce(t.report_done, false),
-      'state', case when c.status <> 'active' then c.status when t.late then 'late' when t.waiting then 'waiting' when t.n > 0 and t.n = t.done then 'finished' when c.started_on > p_today then 'future' else 'ok' end)
+      'n', coalesce(t.n, 0), 'done', coalesce(t.done, 0), 'late', coalesce(t.late, 0), 'waiting', coalesce(t.waiting, 0), 'areas', coalesce(t.areas, '[]'::jsonb),
+      'report_due', t.report_due, 'report_done', coalesce(t.report_done, false),
+      'owed', coalesce(o.owed, 0), 'owed_late', coalesce(o.late, false), 'next_bill', case when s.status = 'live' then s.next_billing_date end,
+      'no_nap', (select coalesce(jsonb_agg(x), '[]'::jsonb) from unnest(array['name', 'address', 'phone', 'web', 'hours', 'areas']) x where coalesce(c.nap ->> x, '') = ''),
+      'no_access', (select count(*) from unnest(array['gbp', 'gsc', 'ga4', 'wp', 'host']) x where coalesce(c.access #>> array[x, 's'], 'no') not in ('yes', 'admin')),
+      'no_category', coalesce(c.categories ->> 'main', '') = '',
+      'state', case when c.status <> 'active' then c.status when t.late > 0 then 'late' when t.waiting > 0 then 'waiting' when t.n > 0 and t.n = t.done then 'finished' when c.started_on > p_today then 'future' else 'ok' end)
     order by (c.status = 'active') desc, cu.display_name, c.id), '[]'::jsonb)
-  from seo_clients c join customers cu on cu.id = c.customer_id left join seo_packages p on p.id = c.package_id left join t on t.client_id = c.id where c.company_id = p_company;
+  from seo_clients c join customers cu on cu.id = c.customer_id left join seo_packages p on p.id = c.package_id left join t on t.client_id = c.id left join subscriptions s on s.id = c.subscription_id
+  left join lateral (select sum(d.total - coalesce(d.amount_paid, 0) - coalesce(d.written_off, 0)) owed, bool_or(d.due_date < p_today) late from sales_docs d
+    where d.customer_id = c.customer_id and d.company_id = p_company and d.kind = 'invoice' and d.status not in ('draft', 'void', 'written_off') and d.total - coalesce(d.amount_paid, 0) - coalesce(d.written_off, 0) > 0) o on true
+  where c.company_id = p_company;
 $$;
 revoke all on function public.seo_client_rows(uuid, date) from public, anon, authenticated;
 
@@ -420,11 +445,11 @@ declare hoy date; v_tasks jsonb; v_alerts jsonb; v_n jsonb; v_mrr numeric;
 begin
   if not seo_can(p_company) then raise exception 'NO_ACCESS'; end if;
   hoy := seo_ensure_month(p_company);
-  -- Para hoy: atrasadas, de hoy, de mañana y lo que ya se hizo hoy
+  -- Para hoy: atrasadas, de hoy y de mañana. Lo que ya se hizo desaparece de la mesa (se queda en el plan del mes)
   select coalesce(jsonb_agg(j order by o, due, title), '[]'::jsonb) into v_tasks from (
-    select seo_task_json(t, cu.display_name) j, t.due, t.title, case when t.status = 'done' then 3 when t.due < hoy then 0 when t.due = hoy then 1 else 2 end o
+    select seo_task_json(t, cu.display_name) j, t.due, t.title, case when t.due < hoy then 0 when t.due = hoy then 1 else 2 end o
     from seo_tasks t join seo_clients c on c.id = t.client_id join customers cu on cu.id = c.customer_id
-    where t.company_id = p_company and c.status = 'active' and ((t.status not in ('done', 'waiting') and t.due <= hoy + 1 and (t.repeat_days is null or t.month >= date_trunc('month', hoy)::date)) or (t.status = 'done' and t.month >= date_trunc('month', hoy)::date - 31 and t.done_at > now() - interval '12 hours'))
+    where t.company_id = p_company and c.status = 'active' and t.status not in ('done', 'waiting') and t.due <= hoy + 1 and (t.repeat_days is null or t.month >= date_trunc('month', hoy)::date)
     order by 4, t.due, t.title limit 40) q;
   select jsonb_build_object('today', count(*) filter (where t.status not in ('done', 'waiting') and t.due <= hoy), 'late', count(*) filter (where t.status not in ('done', 'waiting') and t.due < hoy),
       'waiting', count(*) filter (where t.status = 'waiting'), 'waiting_days', coalesce(max(extract(epoch from now() - t.waiting_since) / 86400) filter (where t.status = 'waiting'), 0)::int,

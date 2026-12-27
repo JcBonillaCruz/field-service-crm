@@ -18,7 +18,7 @@ import { NAV_START, setCurrentCompany, type CompanySummary } from "@/lib/types";
 export function landingFor(pathname: string, c: Pick<CompanySummary, "role" | "industry">): string {
   const section = pathname.match(/^\/dashboard\/[^/]+/)?.[0];
   if (!section) return c.role === "technician" ? "/dashboard/jobs/mine" : "/dashboard";
-  if (section === "/dashboard/jobs") return canManageJobs(c.role) ? "/dashboard/jobs/dashboard" : "/dashboard/jobs/mine";
+  if (section === "/dashboard/jobs") return canManageJobs(c.role) && subsOn(c.industry) ? "/dashboard/marketing" : canManageJobs(c.role) ? "/dashboard/jobs/dashboard" : "/dashboard/jobs/mine";
   if (section === "/dashboard/inventory") return canManageInventory(c.role) ? section : "/dashboard/inventory/van";
   if (section === "/dashboard/tools") return "/dashboard/tools/qr";
   if (section === "/dashboard/construction") {

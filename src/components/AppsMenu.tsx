@@ -41,7 +41,7 @@ export function AppsGrid({ role, onPick, layout = "grid" }: { role?: Role | null
   return (
     <div className={`grid ${stack ? "gap-2" : "gap-3"} ${layout === "wide" ? "grid-cols-2" : stack ? "grid-cols-1" : "grid-cols-1 sm:grid-cols-2"}`}>
       {/* El técnico solo ve Inventory (y Jobs cuando salga): nada de finanzas ni QR */}
-      {APPS.filter((a) => role !== "technician" || a.id === "inventory" || a.id === "jobs" || a.id === "construction").filter((a) => a.id !== "construction" || mod === "construction").filter((a) => a.id !== "marketing" || subs).map((a, i) => {
+      {APPS.filter((a) => role !== "technician" || a.id === "inventory" || a.id === "jobs" || a.id === "construction").filter((a) => a.id !== "construction" || mod === "construction").filter((a) => a.id !== "marketing" || subs).filter((a) => a.id !== "jobs" || !subs || role === "technician").map((a, i) => {
         const on = current === a.id;
         return (
           <Link prefetch={false} key={a.id} href={a.href} onClick={() => onPick?.()} style={{ animationDelay: `${i * 40}ms` }}

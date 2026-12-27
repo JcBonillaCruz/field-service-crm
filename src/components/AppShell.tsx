@@ -269,7 +269,8 @@ function DesktopNav({ role, onNavigate }: { role: Role | null; onNavigate?: () =
   const subs = useSubscriptionsOn(); // Paso M.5a: Marketing solo para agencias
   // Paso C.8: el técnico de construcción ve Construcción solo para llenar el Diario de obra
   const apps = APP_ORDER.filter((id) => role !== "technician" || id === "inventory" || id === "jobs" || id === "construction")
-    .filter((id) => id !== "construction" || mod === "construction").filter((id) => id !== "marketing" || subs);
+    .filter((id) => id !== "construction" || mod === "construction").filter((id) => id !== "marketing" || subs)
+    .filter((id) => id !== "jobs" || !subs || role === "technician"); // una agencia trabaja en Marketing, no en Trabajos (el técnico conserva Mis trabajos)
   const installApp = useInstallApp();
   const showGlobal = Boolean(role && SETTINGS.roles?.includes(role));
   const extras = showGlobal ? [

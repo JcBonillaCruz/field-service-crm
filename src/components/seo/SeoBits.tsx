@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { intlTag } from "@/i18n/config";
 import { OutlineTag } from "@/components/AppIcons";
@@ -74,12 +74,33 @@ export function TickBox({ on, onClick, label, disabled }: { on: boolean; onClick
   );
 }
 
-export function Bar({ done, n, label }: { done: number; n: number; label: string }) {
+// Avance en círculo (en vez de línea): se llena con animación
+export function Ring({ done, n, size = 88, label, sub }: { done: number; n: number; size?: number; label: string; sub?: string }) {
+  const pct = n ? Math.round((done / n) * 100) : 0, stroke = Math.max(4, size * 0.095), r = (size - stroke) / 2, c = 2 * Math.PI * r;
   return (
-    <div role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={n} aria-valuenow={done} className="h-[7px] w-full overflow-hidden rounded-full bg-[#e8edf0]">
-      <div className="h-full rounded-full bg-[#0f766e] transition-[width] duration-300" style={{ width: `${n ? (done / n) * 100 : 0}%` }} />
+    <span role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={n} aria-valuenow={done} className="relative inline-flex shrink-0" style={{ width: size, height: size }}>
+      <svg aria-hidden="true" viewBox={`0 0 ${size} ${size}`} width={size} height={size} className="-rotate-90" fill="none" strokeWidth={stroke}>
+        <circle cx={size / 2} cy={size / 2} r={r} stroke="#e8edf0" />
+        {pct > 0 && <circle cx={size / 2} cy={size / 2} r={r} stroke="#0f766e" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - pct / 100)} style={{ transition: "stroke-dashoffset 600ms cubic-bezier(.2,.8,.2,1)" }} />}
+      </svg>
+      <span className="absolute inset-0 flex flex-col items-center justify-center font-semibold tabular-nums leading-none" style={{ fontSize: size * (size < 60 ? 0.27 : 0.22) }}>{n ? `${pct}%` : "—"}{sub && <span className="mt-1 text-[11.5px] font-medium text-[#55657a]">{sub}</span>}</span>
+    </span>
+  );
+}
+
+// Aviso de abajo, con "Deshacer" cuando se puede
+export function useSeoToast() {
+  const t = useTranslations("seo");
+  const [m, setM] = useState<{ text: string; undo?: () => void } | null>(null);
+  const say = useCallback((text: string, undo?: () => void) => setM(text ? { text, undo } : null), []);
+  useEffect(() => { if (!m) return; const x = setTimeout(() => setM(null), m.undo ? 7000 : 2800); return () => clearTimeout(x); }, [m]);
+  const node = m && (
+    <div role="status" className="fixed bottom-6 left-1/2 z-[95] flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-1 rounded-xl bg-[#0b1f3a] py-1.5 pl-4 pr-1.5 text-sm text-white shadow-xl animate-[bp-fade_0.2s_ease-out]">
+      <span className="min-w-0 py-1 pr-2.5">{m.text}</span>
+      {m.undo && <button type="button" onClick={() => { m.undo!(); setM(null); }} className="min-h-[36px] shrink-0 rounded-lg px-3 font-semibold text-[#5eead4] transition-colors hover:bg-white/10">{t("undo")}</button>}
     </div>
   );
+  return [node, say] as const;
 }
 
 const TONE: Record<SeoClientState, "green" | "red" | "orange" | "teal" | "gray"> = { ok: "green", late: "red", waiting: "orange", finished: "teal", future: "gray", paused: "gray", ended: "gray" };
@@ -97,7 +118,7 @@ export function ClientDot({ id, name, size = 32 }: { id: string; name: string; s
 export function ClientTable({ rows, today }: { rows: SeoClientRow[]; today: string }) {
   const f = useSeoFmt(today), t = f.t;
   const report = (r: SeoClientRow) => (r.report_due ? f.near(r.report_due) : r.report_done ? t("sent") : "—");
-  const prog = (r: SeoClientRow) => <div className="flex items-center gap-2.5"><Bar done={r.done} n={r.n} label={t("progress")} /><span className="whitespace-nowrap text-[13px] tabular-nums">{t("nOf", { a: r.done, b: r.n })}</span></div>;
+  const prog = (r: SeoClientRow) => <div className="flex items-center gap-2.5"><Ring size={42} done={r.done} n={r.n} label={t("progress")} /><span className="whitespace-nowrap text-[13px] tabular-nums">{t("nOf", { a: r.done, b: r.n })}</span></div>;
   const th = "border-b border-[#e3e9ec] px-5 py-2.5 text-left text-[12.5px] font-semibold text-[#55657a]", td = "relative border-b border-[#edf1f3] px-5 py-3 text-[13.5px] align-middle";
   return (<>
     <div className="hidden md:block">
@@ -116,6 +137,50 @@ export function ClientTable({ rows, today }: { rows: SeoClientRow[]; today: stri
       <li key={r.id} className="border-t border-[#edf1f3] first:border-t-0"><Link prefetch={false} href={clientHref(r.id)} className="block px-4 py-3.5">
         <div className="flex items-center gap-2.5"><ClientDot id={r.id} name={r.name} /><div className="min-w-0 flex-1"><p className="truncate text-[14.5px] font-semibold">{r.name}</p><p className={`truncate ${sSub}`}>{r.package ?? t("noPackage")}</p></div><StateTag s={r.state} /></div>
         <div className="mt-2.5">{prog(r)}</div></Link></li>))}</ul>
+  </>);
+}
+
+// Tarjeta de un cliente: círculo del mes, avance por área, lo que hay que mejorar y lo que debe. Cada parte abre su pantalla.
+function ClientCard({ r, today }: { r: SeoClientRow; today: string }) {
+  const f = useSeoFmt(today), t = f.t;
+  const plan = `/dashboard/marketing/plan?client=${r.id}`;
+  const fix: { icon: IconName; text: string; href: string; tone: string }[] = [];
+  if (r.late) fix.push({ icon: "clock", text: t("fx.late", { n: r.late }), href: plan, tone: "#a32020" });
+  if (r.waiting) fix.push({ icon: "people", text: t("fx.waiting", { n: r.waiting }), href: `${plan}&status=waiting`, tone: "#97480c" });
+  if (r.no_category) fix.push({ icon: "lock", text: t("fx.category"), href: clientHref(r.id), tone: "#55657a" });
+  if (r.no_nap.length) fix.push({ icon: "store", text: t("fx.nap", { n: r.no_nap.length }), href: clientHref(r.id), tone: "#55657a" });
+  if (r.no_access) fix.push({ icon: "tune", text: t("fx.access", { n: r.no_access }), href: clientHref(r.id), tone: "#55657a" });
+  const row = "-mx-2 flex min-h-[36px] items-center gap-2.5 rounded-lg px-2 text-[13px] transition-colors hover:bg-[#f4f7f8]";
+  return (
+    <article aria-label={r.name} className={`${sCard} flex min-w-0 flex-col p-[18px]`}>
+      <Link prefetch={false} href={clientHref(r.id)} className="group flex min-w-0 items-center gap-2.5"><ClientDot id={r.id} name={r.name} size={36} /><span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-semibold group-hover:text-[#0f766e]">{r.name}</span><span className={`block truncate ${sSub}`}>{r.package ?? t("noPackage")}</span></span><StateTag s={r.state} /></Link>
+      <Link prefetch={false} href={plan} className="mt-4 flex items-center gap-[18px] rounded-xl transition-opacity hover:opacity-80">
+        <Ring done={r.done} n={r.n} size={92} label={t("progress")} sub={r.n ? t("nOf", { a: r.done, b: r.n }) : undefined} />
+        <span className="min-w-0 flex-1 space-y-1">{r.areas.length ? r.areas.map((a) => (
+          <span key={a.k} className="flex items-center justify-between gap-2 text-[13px]"><span className="truncate text-[#33445a]">{t(`kind.${a.k}`)}</span><span className={`flex shrink-0 items-center gap-1 tabular-nums ${a.done === a.n ? "font-semibold text-[#17803d]" : "font-medium"}`}>{a.done === a.n && <Icon n="check" size={13} width={2.6} />}{a.done}/{a.n}</span></span>
+        )) : <span className={sSub}>{t("noTasksMonth")}</span>}</span>
+      </Link>
+      <div className="mt-4 flex-1 border-t border-[#edf1f3] pt-3">
+        <h3 className="text-[12.5px] font-semibold text-[#55657a]">{t("fx.title")}</h3>
+        {fix.length ? <ul className="mt-0.5">{fix.map((x) => <li key={x.icon}><Link prefetch={false} href={x.href} className={row}><Icon n={x.icon} color={x.tone} /><span className="min-w-0 flex-1" style={{ color: x.tone === "#55657a" ? undefined : x.tone }}>{x.text}</span><span className="text-[#8fa1ac]"><Icon n="right" size={14} /></span></Link></li>)}</ul>
+          : <p className="flex min-h-[36px] items-center gap-2.5 text-[13px]"><Icon n="check" color="#17803d" width={2.4} />{t("fx.none")}</p>}
+      </div>
+      <Link prefetch={false} href={clientHref(r.id, "billing")} className="group mt-3 flex min-h-[40px] items-center gap-2.5 border-t border-[#edf1f3] pt-3 text-[13px]">
+        <Icon n="card" size={18} color={r.owed > 0 ? "#a32020" : "#64748b"} />
+        <span className={`min-w-0 flex-1 ${r.owed > 0 ? "font-semibold text-[#a32020]" : ""}`}>{r.owed > 0 ? t(r.owed_late ? "fx.owedLate" : "fx.owed", { x: f.money(r.owed) }) : t("fx.paid")}</span>
+        {r.next_bill && <span className={`shrink-0 group-hover:text-[#0f766e] ${sSub}`}>{r.next_bill <= today ? t("fx.billNow") : t("fx.next", { day: f.short(r.next_bill) })}</span>}
+      </Link>
+    </article>
+  );
+}
+export function ClientCards({ rows, today, max = 12 }: { rows: SeoClientRow[]; today: string; max?: number }) {
+  const [all, setAll] = useState(false);
+  const t = useTranslations("seo");
+  // Primero los que necesitan algo: atrasados, con deuda vencida, esperando
+  const list = useMemo(() => [...rows].sort((a, b) => Number(b.late > 0) - Number(a.late > 0) || Number(b.owed_late) - Number(a.owed_late) || Number(b.waiting > 0) - Number(a.waiting > 0)), [rows]);
+  return (<>
+    <div className="grid grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-3">{(all ? list : list.slice(0, max)).map((r) => <ClientCard key={r.id} r={r} today={today} />)}</div>
+    {!all && list.length > max && <div className="mt-4 text-center"><button type="button" onClick={() => setAll(true)} className={sSec}>{t("seeAllN", { n: list.length })}</button></div>}
   </>);
 }
 

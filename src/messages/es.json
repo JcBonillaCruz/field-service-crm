@@ -8051,7 +8051,8 @@
       "ai": "Asistente IA",
       "payments": "Pagos en línea",
       "notices": "Avisos al cliente",
-      "billing": "Facturación de BrightPro"
+      "billing": "Facturación de BrightPro",
+      "hours": "Horario y avisos"
     },
     "d": {
       "account": "Tu foto, nombre, correo, contraseña, organizaciones y borrar tu cuenta.",
@@ -8071,7 +8072,8 @@
       "ai": "Conecta BrightPro a tu propio Claude y pregúntale por tu negocio.",
       "payments": "Que tus clientes paguen sus facturas con tarjeta o banco con Stripe.",
       "notices": "Recordatorios de la cita (cuántos días antes), cambiar fecha, en camino y reseña de Google.",
-      "billing": "Tu plan, facturas y tarjetas."
+      "billing": "Tu plan, facturas y tarjetas.",
+      "hours": "Zona horaria, horario y avisos al cliente."
     }
   },
   "branding": {
@@ -16391,7 +16393,7 @@
       "done": "Hecho"
     },
     "state": {
-      "ok": "Al día",
+      "ok": "Trabajo al día",
       "late": "Atrasado",
       "waiting": "Espera al cliente",
       "finished": "Terminado",
@@ -16618,7 +16620,8 @@
       "access": "{who} actualizó los accesos",
       "package": "Paquete: {x}",
       "status": "Estado: {x}",
-      "added": "{who} agregó al cliente con {x}"
+      "added": "{who} agregó al cliente con {x}",
+      "undone": "{x}: se desmarcó"
     },
     "everyN": "cada {n} {u}",
     "unit": {
@@ -16640,6 +16643,25 @@
     "stopHint": "Ya no se le crean tareas. Lo que está hecho se queda.",
     "stopHintSub": "Ya no se le crean tareas. Su mensualidad sigue activa: para detenerla, entra a Suscripciones.",
     "delClientQ": "¿Quitar a {name} de Marketing?",
-    "delClientMsg": "Se borran su ficha SEO, sus tareas y su historial. El cliente, sus facturas y su mensualidad se quedan."
+    "delClientMsg": "Se borran su ficha SEO, sus tareas y su historial. El cliente, sus facturas y su mensualidad se quedan.",
+    "undo": "Deshacer",
+    "undone": "Listo, la tarea volvió a como estaba",
+    "seeAllN": "Ver los {n} clientes",
+    "fx": {
+      "title": "Por mejorar",
+      "late": "{n, plural, one {1 tarea atrasada} other {# tareas atrasadas}}",
+      "waiting": "{n, plural, one {1 tarea espera al cliente} other {# tareas esperan al cliente}}",
+      "category": "Falta la categoría de Google",
+      "nap": "{n, plural, one {Falta 1 dato del negocio} other {Faltan # datos del negocio}}",
+      "access": "{n, plural, one {Falta 1 acceso} other {Faltan # accesos}}",
+      "none": "Todo en orden",
+      "owed": "Debe {x}",
+      "owedLate": "Debe {x}, vencido",
+      "paid": "No debe nada",
+      "next": "Se cobra el {day}",
+      "billNow": "Toca cobrar"
+    },
+    "seeAllC": "Ver todos",
+    "moreAlerts": "Ver {n} más"
   }
 }

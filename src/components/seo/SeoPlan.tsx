@@ -4,9 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useLive } from "@/lib/live";
 import SelectMenu from "@/components/ui/SelectMenu";
-import { Toast } from "@/components/sales/SalesBits";
 import { KINDS, SeoBoard, SeoKind, SeoMember, SeoStatus, SeoTask, fmtDate, shiftMonth } from "@/lib/seo";
-import { Icon, PAGE, sPri, sSec, useSeoFmt } from "@/components/seo/SeoBits";
+import { Icon, PAGE, sPri, sSec, useSeoFmt, useSeoToast } from "@/components/seo/SeoBits";
 import PlanBoard, { PlanCalendar } from "@/components/seo/PlanBoard";
 import TaskWindow, { ClientName, TaskPreset } from "@/components/seo/TaskWindow";
 import { useMoveTask } from "@/components/seo/useTasks";
@@ -20,19 +19,19 @@ export default function SeoPlan({ companyId, first, clients, team, start }: { co
   const [cal, setCal] = useState(false);
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState<{ task: SeoTask | null; preset?: TaskPreset } | null>(start.fresh ? { task: null } : null);
-  const [toast, setToast] = useState("");
+  const [toast, setToast] = useSeoToast();
   const f = useSeoFmt(b.today), t = f.t;
-  const move = useMoveTask(setToast, f.near);
   const turn = useRef(0);
   useEffect(() => { setB(first); turn.current++; }, [first]);
-  useEffect(() => { if (toast) { const x = setTimeout(() => setToast(""), 2800); return () => clearTimeout(x); } }, [toast]);
   const load = useCallback(async (month: string) => {
     const me = ++turn.current, { data, error } = await createClient().rpc("seo_board", { p_company: companyId, p_month: month });
     if (me !== turn.current) return;
     if (error || !data) setToast(t("loadFail")); else setB(data as SeoBoard);
     setBusy(false);
-  }, [companyId, t]);
+  }, [companyId, t, setToast]);
   useLive(["seo_tasks", "seo_clients"], () => load(b.month));
+  const again = useCallback(() => { load(b.month); }, [load, b.month]);
+  const move = useMoveTask(setToast, f.near, again);
   const go = (n: number) => { setBusy(true); load(shiftMonth(b.month, n)); };
   async function onMove(x: SeoTask, s: SeoStatus) {
     const put = (y: SeoTask) => setB((o) => ({ ...o, tasks: o.tasks.map((z) => (z.id === y.id ? y : z)) }));
@@ -65,7 +64,7 @@ export default function SeoPlan({ companyId, first, clients, team, start }: { co
               onAdd={(status) => setOpen({ task: null, preset: { status, client_id: client === "all" ? undefined : client, kind: kind === "all" ? undefined : kind, due: b.month.slice(0, 7) === b.today.slice(0, 7) ? undefined : b.month } })} />}
       </div>
       {open && <TaskWindow key={open.task?.id ?? "new"} companyId={companyId} task={open.task} preset={open.preset} clients={clients} team={team} today={b.today} onClose={() => setOpen(null)} onSaved={(m) => { setOpen(null); setToast(m); load(b.month); }} />}
-      <Toast text={toast} />
+      {toast}
     </div>
   );
 }

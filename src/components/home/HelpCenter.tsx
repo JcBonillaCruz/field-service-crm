@@ -23,7 +23,7 @@ const QUICK = [
   { k: "notifications", href: "/dashboard/settings/account" }, { k: "payments", href: "/dashboard/settings/payments" },
 ] as const;
 
-export default function HelpCenter() {
+export default function HelpCenter({ agency = false }: { agency?: boolean }) {
   const t = useTranslations("helpCenter");
   const [q, setQ] = useState("");
   const [open, setOpen] = useState<string | null>(null);
@@ -50,7 +50,7 @@ export default function HelpCenter() {
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {TOPICS.map((x) => (
+        {TOPICS.filter((x) => !agency || x.k !== "jobs").map((x) => (
           <Link key={x.k} prefetch={false} href={x.href} className={`${card} group flex flex-col gap-1.5 p-4 transition-all hover:-translate-y-0.5 hover:shadow-[0_12px_28px_rgba(15,40,60,0.08)]`}>
             <span className="flex h-10 w-10 items-center justify-center rounded-xl text-white" style={{ background: x.color }}>
               <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={x.icon} /></svg>
@@ -104,7 +104,7 @@ export default function HelpCenter() {
           <div className={`${card} p-4`}>
             <span className="block text-[15px] font-semibold text-[#0b1f3a]">{t("quick")}</span>
             <div className="mt-2 flex flex-wrap gap-2">
-              {QUICK.map((x) => <Link key={x.k} prefetch={false} href={x.href} className="rounded-lg bg-slate-50 px-3 py-1.5 text-[13px] font-semibold text-[#0f766e] ring-1 ring-slate-200 hover:bg-[#eefaf6]">{t(`q.${x.k}`)}</Link>)}
+              {QUICK.filter((x) => !agency || x.k !== "jobsSettings").map((x) => <Link key={x.k} prefetch={false} href={agency && x.k === "team" ? "/dashboard/team" : x.href} className="rounded-lg bg-slate-50 px-3 py-1.5 text-[13px] font-semibold text-[#0f766e] ring-1 ring-slate-200 hover:bg-[#eefaf6]">{t(`q.${x.k}`)}</Link>)}
             </div>
           </div>
         </div>

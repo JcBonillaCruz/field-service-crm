@@ -12,6 +12,8 @@ import { loadHome } from "@/lib/home-server";
 import { loadBoard } from "@/lib/ops-server";
 import { DEFAULT_SETTINGS } from "@/lib/jobs";
 import { canManageSales } from "@/lib/sales";
+import { subsOn } from "@/lib/admin-data";
+import SeoHome, { type SeoHomeData } from "@/components/seo/SeoHome";
 import { dayKeyIn, safeTz } from "@/lib/finance-period";
 
 export const dynamic = "force-dynamic";
@@ -44,10 +46,12 @@ export default async function DashboardPage({ searchParams }: { searchParams?: {
   const tz = safeTz(st?.timezone, headers().get("x-vercel-ip-timezone"));
   const today = dayKeyIn(tz)(new Date());
   const weekStartsOn = Number(st?.week_starts_on ?? DEFAULT_SETTINGS.week_starts_on) || 0;
-  const [basics, home, board] = await Promise.all([
+  const agency = subsOn(current.industry) && canQuotes; // Paso M.5a: una agencia ve a sus clientes en lugar de Trabajos
+  const [basics, home, board, seo] = await Promise.all([
     jobBasics(current.id),
     loadHome(supabase, current.id, { finance: canFinance, quotes: canQuotes, weekStartsOn, today }),
-    loadBoard(supabase, current.id).catch(() => null),
+    agency ? null : loadBoard(supabase, current.id).catch(() => null),
+    agency ? supabase.rpc("seo_clients_page", { p_company: current.id }).then((r) => (r.data ?? null) as SeoHomeData | null) : null,
   ]);
   const marketing = canFinance ? <MarketingLazy companyId={current.id} tz={tz} today={today} /> : null;
   const daysLeft = Math.max(0, TRIAL_DAYS - Math.floor((Date.now() - new Date(current.createdAt).getTime()) / 86400000));
@@ -61,6 +65,7 @@ export default async function DashboardPage({ searchParams }: { searchParams?: {
       companyIndex={companyIndex}
       canFinance={canFinance}
       canAddCustomer={canManageSales(current.role)}
+      agency={agency}
       dashboard={
         <JobsDashboard
           companyId={current.id}
@@ -74,6 +79,7 @@ export default async function DashboardPage({ searchParams }: { searchParams?: {
           marketing={marketing}
           alerts={home.alerts}
           initial={board}
+          clients={agency ? (seo && <SeoHome companyId={current.id} first={seo} />) : undefined}
         />
       }
       finances={canFinance ? (

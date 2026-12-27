@@ -6,9 +6,8 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { createClient } from "@/lib/supabase/client";
 import { useLive } from "@/lib/live";
-import { Toast } from "@/components/sales/SalesBits";
 import { SeoAlert, SeoDeskData, SeoMember, SeoTask, dayDiff, lockUntil, taskName } from "@/lib/seo";
-import { ClientTable, DueTag, Icon, IconName, PAGE, TickBox, Who, clientHref, sCard, sH2, sLink, sPri, sSec, sSub, useSeoFmt } from "@/components/seo/SeoBits";
+import { ClientCards, DueTag, Icon, IconName, PAGE, TickBox, Who, clientHref, sCard, sH2, sLink, sPri, sSec, sSub, useSeoFmt, useSeoToast } from "@/components/seo/SeoBits";
 import TaskWindow, { ClientName } from "@/components/seo/TaskWindow";
 import NewSeoClient from "@/components/seo/NewSeoClient";
 import { useMoveTask } from "@/components/seo/useTasks";
@@ -23,23 +22,24 @@ export default function SeoDesk({ companyId, first, team, boss, me }: { companyI
   const [d, setD] = useState(first);
   const [open, setOpen] = useState<SeoTask | "new" | null>(null);
   const [adding, setAdding] = useState(false);
-  const [toast, setToast] = useState("");
+  const [toast, setToast] = useSeoToast();
   const f = useSeoFmt(d.today), t = f.t;
-  const move = useMoveTask(setToast, f.near);
   const turn = useRef(0);
   useEffect(() => { setD(first); turn.current++; }, [first]);
-  useEffect(() => { if (toast) { const x = setTimeout(() => setToast(""), 2800); return () => clearTimeout(x); } }, [toast]);
   const reload = useCallback(async () => {
     const me = ++turn.current, { data, error } = await createClient().rpc("seo_desk", { p_company: companyId });
     if (me === turn.current && !error && data) setD(data as SeoDeskData);
   }, [companyId]);
+  const move = useMoveTask(setToast, f.near, reload);
   useLive(["seo_tasks", "seo_clients", "seo_packages", "sales_docs"], () => reload());
+  const [allAlerts, setAllAlerts] = useState(false);
   const [saving, setSaving] = useState("");
   async function tick(x: SeoTask) {
     if (saving) return;
     setSaving(x.id);
-    const n = await move(x, x.status === "done" ? "todo" : "done");
-    if (n) setD((o) => ({ ...o, tasks: o.tasks.map((y) => (y.id === x.id ? n : y)) }));
+    // Hecha = se va de la mesa (queda en el plan del mes, en "Hecho"). La que se repite solo se queda si vuelve a tocar mañana.
+    const n = await move(x, "done");
+    if (n) setD((o) => ({ ...o, tasks: o.tasks.flatMap((y) => (y.id !== x.id ? [y] : n.status === "done" || dayDiff(n.due, o.today) > 1 ? [] : [n])) }));
     setSaving(""); reload();
   }
   const clients: ClientName[] = d.clients.map((c) => ({ id: c.id, name: c.name, active: c.status === "active" }));
@@ -83,23 +83,24 @@ export default function SeoDesk({ companyId, first, team, boss, me }: { companyI
             {!d.tasks.length ? <p className="border-t border-[#edf1f3] py-8 text-center text-[14px] text-[#55657a]">{t("todayEmpty")}</p> : (
               <ul>{d.tasks.map((x) => (
                 <li key={x.id} className="flex items-center gap-3 border-t border-[#edf1f3] py-2.5">
-                  <TickBox on={x.status === "done"} disabled={saving === x.id} label={t("markDone", { name: x.title })} onClick={() => tick(x)} />
-                  <button type="button" onClick={() => setOpen(x)} className="group min-w-0 flex-1 text-left"><span className={`block text-[14px] font-medium transition-colors ${x.status === "done" ? "text-[#55657a] line-through" : "group-hover:text-[#0f766e]"}`}>{taskName(x)}</span><span className={`block truncate ${sSub}`}>{x.client} · {t(`kind.${x.kind}`)}</span></button>
+                  <TickBox on={saving === x.id} disabled={saving === x.id} label={t("markDone", { name: x.title })} onClick={() => tick(x)} />
+                  <button type="button" onClick={() => setOpen(x)} className="group min-w-0 flex-1 text-left"><span className={`block text-[14px] font-medium transition-colors ${saving === x.id ? "text-[#55657a] line-through" : "group-hover:text-[#0f766e]"}`}>{taskName(x)}</span><span className={`block truncate ${sSub}`}>{x.client} · {t(`kind.${x.kind}`)}</span></button>
                   <DueTag task={x} today={d.today} /><span className="max-sm:hidden"><Who id={x.assignee} team={team} /></span>
                 </li>))}</ul>)}
           </section>
           <section className={`${sCard} px-5 pb-2 pt-[18px]`}>
             <h2 className={`mb-2.5 ${sH2}`}>{t("attention")}</h2>
             {!d.alerts.length ? <p className="border-t border-[#edf1f3] py-8 text-center text-[14px] text-[#55657a]">{t("attentionEmpty")}</p> : (
-              <ul>{d.alerts.map((a) => { const x = alertOf(a); return (
+              <ul>{(allAlerts ? d.alerts : d.alerts.slice(0, 6)).map((a) => { const x = alertOf(a); return (
                 <li key={`${a.k}-${a.ref}`} className="border-t border-[#edf1f3]"><Link prefetch={false} href={x.href} className="group flex items-center gap-3 py-3"><Icon n={x.icon} size={21} color={x.color} /><span className="min-w-0 flex-1"><span className="block text-[14px] font-medium">{x.title}</span><span className={`block sm:truncate ${sSub}`}>{x.sub}</span></span><span className={`${sLink} group-hover:text-[#0b1f3a] max-sm:hidden`}>{x.act}</span><span className="text-[#8fa1ac] sm:hidden"><Icon n="right" /></span></Link></li>); })}</ul>)}
+            {!allAlerts && d.alerts.length > 6 && <button type="button" onClick={() => setAllAlerts(true)} className={`min-h-[44px] w-full border-t border-[#edf1f3] ${sLink}`}>{t("moreAlerts", { n: d.alerts.length - 6 })}</button>}
           </section>
         </div>
-        <section className={`${sCard} overflow-hidden`}><div className="flex items-center justify-between gap-3 px-5 pb-2 pt-[18px]"><h2 className={sH2}>{t("clientsMonth")}</h2></div><ClientTable rows={d.clients.filter((x) => x.status === "active")} today={d.today} /></section>
+        {active > 0 && <section aria-label={t("clientsMonth")}><div className="mb-3 flex items-center justify-between gap-3"><h2 className={sH2}>{t("clientsMonth")}</h2><Link prefetch={false} href="/dashboard/marketing/clients" className={sLink}>{t("seeAllC")}</Link></div><ClientCards rows={d.clients.filter((x) => x.status === "active")} today={d.today} /></section>}
       </div>)}
       {open && <TaskWindow key={open === "new" ? "new" : open.id} companyId={companyId} task={open === "new" ? null : open} clients={clients} team={team} today={d.today} onClose={() => setOpen(null)} onSaved={(m) => { setOpen(null); setToast(m); reload(); }} />}
       {adding && <NewSeoClient companyId={companyId} team={team} today={d.today} boss={boss} me={me} onClose={() => setAdding(false)} onDone={(id) => { router.push(clientHref(id)); router.refresh(); }} />}
-      <Toast text={toast} /><span className="sr-only">{saving ? tc("saving") : ""}</span>
+      {toast}<span className="sr-only">{saving ? tc("saving") : ""}</span>
     </div>
   );
 }
