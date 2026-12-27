@@ -303,9 +303,9 @@ export default function CatalogWorkspace({ module, rows, customViews, companyId,
           {viewMenu}
           <div className="flex shrink-0 items-center gap-2">
             {selectedId ? (
-              <Link prefetch={false} href={`${base}/new`} aria-label={t("newX", { x: vx.one })} className="group/n flex h-10 w-10 items-center justify-center rounded-lg bg-[#0f766e] text-white shadow-sm shadow-[#0f766e]/30 transition-colors hover:bg-[#0c5f59]">{plus}</Link>
+              <Link prefetch={false} href={`${base}/new`} aria-label={t("newX", { x: vx.one })} className="group/n flex h-10 w-10 items-center justify-center rounded-lg bg-[#0b1f3a] text-white shadow-sm shadow-[#0b1f3a]/30 transition-colors hover:bg-[#152b4d]">{plus}</Link>
             ) : (
-              <Link prefetch={false} href={`${base}/new`} className="group/n hidden h-10 items-center gap-1.5 rounded-lg bg-[#0f766e] px-4 text-[15px] font-semibold text-white shadow-sm shadow-[#0f766e]/30 transition-colors hover:bg-[#0c5f59] sm:inline-flex">{plus}{t("new")}</Link>
+              <Link prefetch={false} href={`${base}/new`} className="group/n hidden h-10 items-center gap-1.5 rounded-lg bg-[#0b1f3a] px-4 text-[15px] font-semibold text-white shadow-sm shadow-[#0b1f3a]/30 transition-colors hover:bg-[#152b4d] sm:inline-flex">{plus}{t("new")}</Link>
             )}
             <div className="hidden lg:block"><CatalogActionsMenu groups={groups} side={selectedId ? "right" : "left"} /></div>
           </div>
@@ -393,7 +393,7 @@ export default function CatalogWorkspace({ module, rows, customViews, companyId,
 
       {!selectedId && (
         <Link prefetch={false} href={`${base}/new`} aria-label={t("newX", { x: vx.one })}
-          className="fixed bottom-6 right-5 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-[#0f766e] text-white shadow-lg shadow-[#0f766e]/30 transition-transform active:scale-95 lg:hidden">
+          className="fixed bottom-6 right-5 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-[#0b1f3a] text-white shadow-lg shadow-[#0b1f3a]/30 transition-transform active:scale-95 lg:hidden">
           <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M12 5v14M5 12h14" strokeLinecap="round" /></svg>
         </Link>
       )}
@@ -521,7 +521,7 @@ function Empty({ module, filtered, base }: { module: CatalogModule; filtered: bo
             {isItem ? t("firstItemText") : t("firstCouponText")}
           </p>
           <div className="mt-5 flex flex-wrap justify-center gap-3">
-            <Link prefetch={false} href={`${base}/new`} className="rounded-lg bg-[#0f766e] px-5 py-2.5 text-[15px] font-semibold text-white hover:bg-[#0c5f59]">{isItem ? t("newItem") : t("newCoupon")}</Link>
+            <Link prefetch={false} href={`${base}/new`} className="rounded-lg bg-[#0b1f3a] px-5 py-2.5 text-[15px] font-semibold text-white hover:bg-[#152b4d]">{isItem ? t("newItem") : t("newCoupon")}</Link>
             <Link prefetch={false} href={`${base}/import`} className="rounded-lg border border-slate-200 bg-white px-5 py-2.5 text-[15px] font-medium text-slate-700 hover:bg-slate-50">{t("importFromCsv")}</Link>
           </div>
         </>

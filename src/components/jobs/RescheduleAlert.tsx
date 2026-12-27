@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { createClient } from "@/lib/supabase/client";
 import { playBeep } from "@/lib/beep";
+import { onLive } from "@/lib/live";
 
 // =====================================================================
 // Paso 11.2 · "Este cliente pidió reagendar": ventana flotante arriba a la derecha (como la de leads),
@@ -74,17 +75,12 @@ export default function RescheduleAlert({ companyId }: { companyId: string }) {
 
   useEffect(() => {
     load();
-    const sb = createClient();
     let tm: ReturnType<typeof setTimeout>;
     // Sonido solo cuando llega una en vivo (no al entrar)
     const again = () => { clearTimeout(tm); tm = setTimeout(() => { load(); playBeep(true); }, 500); };
-    const ch = sb.channel(`resched-${companyId}`)
-      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "job_visits", filter: `company_id=eq.${companyId}` }, (p) => {
-        const n = p.new as { customer_reply?: string | null }, o = p.old as { customer_reply?: string | null };
-        if (n.customer_reply === "reschedule" && o.customer_reply !== "reschedule") again(); else { clearTimeout(tm); tm = setTimeout(load, 500); }
-      }).subscribe();
+    const off = onLive(["job_visits"], (m) => { if (m?.r) again(); else { clearTimeout(tm); tm = setTimeout(load, 500); } }, { op: "UPDATE" });
     const iv = setInterval(() => { if (document.visibilityState === "visible") load(); }, 180000); // respaldo; lo normal llega por tiempo real
-    return () => { clearTimeout(tm); clearInterval(iv); sb.removeChannel(ch); };
+    return () => { clearTimeout(tm); clearInterval(iv); off(); };
   }, [companyId, load]);
 
   const r = rows[i];
@@ -127,7 +123,7 @@ export default function RescheduleAlert({ companyId }: { companyId: string }) {
           </dl>
           <div className="mt-3 flex items-center gap-2">
             {r.requested_start && (
-              <button type="button" disabled={busy} onClick={accept} className="h-9 whitespace-nowrap rounded-lg bg-[#0f766e] px-3.5 text-[13.5px] font-semibold text-white transition-colors hover:bg-[#0c5f59] disabled:opacity-60">{busy ? "…" : t("accept")}</button>
+              <button type="button" disabled={busy} onClick={accept} className="h-9 whitespace-nowrap rounded-lg bg-[#0b1f3a] px-3.5 text-[13.5px] font-semibold text-white transition-colors hover:bg-[#152b4d] disabled:opacity-60">{busy ? "…" : t("accept")}</button>
             )}
             {r.jobs.customer_phone && <a href={`tel:${r.jobs.customer_phone}`} className="flex h-9 items-center whitespace-nowrap rounded-lg border border-slate-200 px-3 text-[13.5px] font-semibold text-[#0b1f3a] hover:bg-slate-50">{t("call")}</a>}
             <Link prefetch={false} href={`/dashboard/jobs/${r.jobs.id}`} className="flex h-9 items-center whitespace-nowrap rounded-lg px-2 text-[13.5px] font-semibold text-[#0f766e] hover:underline">{t("other")}</Link>

@@ -1,8 +1,9 @@
 "use client";
 
+import { licenseExample, moduleOf } from "@/lib/admin-data";
+import { MODULE_COOKIE } from "@/i18n/module-words";
 import { bustCache } from "@/lib/cache-client";
 import { useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import IndustrySelect from "@/components/IndustrySelect";
 import { formatPhone, setCurrentCompany } from "@/lib/types";
@@ -23,7 +24,6 @@ export default function CreateCompanyForm({ onDone, onCancel, demo, onDemoCreate
   const t = useTranslations("company");
   const tc = useTranslations("common");
   const ind = useIndustry();
-  const router = useRouter();
   const [f, setF] = useState({ name: "", industry: "", phone: "", email: "", website: "", address: "", service_area: "", license_no: "", tax_id: "" });
   const [logo, setLogo] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
@@ -93,7 +93,9 @@ export default function CreateCompanyForm({ onDone, onCancel, demo, onDemoCreate
     await new Promise((r) => setTimeout(r, 1400));
     setSaving(false);
     onDone?.();
-    router.refresh();
+    // La pantalla donde estaba puede no existir en la compañía nueva (ej. una orden del Taller): se abre su inicio
+    document.cookie = `${MODULE_COOKIE}=${moduleOf(f.industry)}; path=/; max-age=31536000; samesite=lax`;
+    window.location.assign("/dashboard");
   }
 
   const STEPS = [t("s1"), t("s2"), t("s3")];
@@ -214,7 +216,7 @@ export default function CreateCompanyForm({ onDone, onCancel, demo, onDemoCreate
               <label className="block"><Label opt>{t("area")}</Label>
                 <input value={f.service_area} placeholder={t("areaPh")} onChange={(e) => set("service_area", e.target.value)} className={inputClass} /></label>
               <label className="block"><Label opt>{t("license")}</Label>
-                <input value={f.license_no} placeholder={t("licensePh")} onChange={(e) => set("license_no", e.target.value)} className={inputClass} /></label>
+                <input value={f.license_no} placeholder={t("licensePh", { lic: licenseExample(moduleOf(f.industry)) })} onChange={(e) => set("license_no", e.target.value)} className={inputClass} /></label>
               <label className="block sm:col-span-2"><Label opt>{t("tax")}</Label>
                 <input value={f.tax_id} placeholder="12-3456789" onChange={(e) => set("tax_id", e.target.value)} className={inputClass} /></label>
             </div>
@@ -231,7 +233,7 @@ export default function CreateCompanyForm({ onDone, onCancel, demo, onDemoCreate
           <button type="button" onClick={onCancel} className="rounded-lg border border-slate-200 bg-white px-5 py-3 text-[15px] font-medium text-slate-700 hover:bg-slate-50">{tc("cancel")}</button>
         ) : null}
         <button type="submit" disabled={saving}
-          className="group flex flex-1 items-center justify-center gap-2 rounded-lg bg-[#0f766e] py-3 text-[15px] font-semibold text-white shadow-[0_8px_20px_rgba(15,118,110,0.22)] transition-all hover:bg-[#0c5f59] hover:shadow-[0_10px_26px_rgba(15,118,110,0.3)] disabled:opacity-60">
+          className="group flex flex-1 items-center justify-center gap-2 rounded-lg bg-[#0b1f3a] py-3 text-[15px] font-semibold text-white shadow-[0_8px_20px_rgba(11,31,58,0.22)] transition-all hover:bg-[#152b4d] hover:shadow-[0_10px_26px_rgba(11,31,58,0.3)] disabled:opacity-60">
           {saving ? t("creating") : step < 3 ? tc("continue") : t("create")}
           {!saving && <svg viewBox="0 0 20 20" className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 10h12M11 5l5 5-5 5" /></svg>}
         </button>

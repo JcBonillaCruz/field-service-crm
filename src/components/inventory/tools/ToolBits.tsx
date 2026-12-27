@@ -116,7 +116,7 @@ export function Modal({ title, onClose, children, footer, wide = false }: { titl
 
 export function Btn({ children, onClick, disabled, tone = "primary" }: { children: React.ReactNode; onClick: () => void; disabled?: boolean; tone?: "primary" | "ghost" | "danger" }) {
   const cls = tone === "primary"
-    ? "bg-[#0f766e] text-white shadow-sm hover:-translate-y-px hover:bg-[#0d6560]"
+    ? "bg-[#0b1f3a] text-white shadow-sm hover:-translate-y-px hover:bg-[#152b4d]"
     : tone === "danger" ? "border border-red-200 bg-white text-red-600 hover:bg-red-50" : "border border-slate-200 bg-white text-slate-600 hover:border-slate-300";
   return <button type="button" onClick={onClick} disabled={disabled}
     className={`h-9 whitespace-nowrap rounded-lg px-3.5 text-[13.5px] font-semibold transition-all disabled:translate-y-0 disabled:opacity-50 ${cls}`}>{children}</button>;

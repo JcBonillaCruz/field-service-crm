@@ -1,5 +1,7 @@
 "use client";
 
+import { useCompanyModule } from "@/components/module-ctx";
+import { licenseExample } from "@/lib/admin-data";
 import { bustCache } from "@/lib/cache-client";
 import { useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -20,6 +22,7 @@ export default function BrandingForm({ companyId, prefs, company, sample, sample
   companyId: string; prefs: SalesPrefs; company: string; sample: SalesDoc; sampleLines: SalesLine[];
 }) {
   const t = useTranslations("branding");
+  const mod = useCompanyModule();
   const lang = useLocale() === "es" ? "es" : "en";
   const router = useRouter();
   const [ok, setOk] = useState(false);
@@ -106,7 +109,7 @@ export default function BrandingForm({ companyId, prefs, company, sample, sample
             </div>
             <div>
               <p className="mb-2 font-semibold text-[#0b1f3a]">{t("footer")}</p>
-              <input value={footer} onChange={(e) => setFooter(e.target.value.slice(0, 140))} placeholder={t("footerPh")} className={inputClass} />
+              <input value={footer} onChange={(e) => setFooter(e.target.value.slice(0, 140))} placeholder={t("footerPh", { lic: licenseExample(mod) })} className={inputClass} />
               {!white && <p className="mt-1 text-[12px] text-slate-500">{t("powered")}</p>}
             </div>
             {/* C.4f: marca blanca */}

@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/session";
 import { addDays, canManageJobs, dayStart } from "@/lib/jobs";
-import { loadJobBasics } from "@/lib/jobs-server";
+import { jobBasics } from "@/lib/jobs-basics";
 import { OFF_SELECT, TimeOff } from "@/lib/time-off";
 import NoAccess from "@/components/customers/NoAccess";
 import TimeOffList from "@/components/jobs/time-off/TimeOffList";
@@ -15,7 +15,7 @@ export default async function TimeOffPage({ searchParams }: { searchParams: { sa
   if (!current) redirect("/dashboard");
   if (!canManageJobs(current.role)) return <NoAccess />;
   const [basics, off] = await Promise.all([
-    loadJobBasics(supabase, current.id),
+    jobBasics(current.id),
     supabase.from("team_time_off").select(OFF_SELECT).eq("company_id", current.id).gt("ends_at", addDays(dayStart(new Date()), -90).toISOString()).order("starts_at").limit(3000),
   ]);
   return <><TeamTabs active="off" /><TimeOffList team={basics.team} rows={(off.data ?? []) as TimeOff[]} needsSql={Boolean(off.error)} saved={searchParams.saved ?? ""} /></>;

@@ -125,7 +125,7 @@ export default function ToolsWorkspace({ companyId, company = "", userId, data, 
             </button>
           )}
           <button type="button" onClick={() => setForm({ tool: null })}
-            className="group/n inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#0f766e] px-4 text-[15px] font-semibold text-white shadow-sm shadow-[#0f766e]/30 transition-all hover:-translate-y-0.5 hover:bg-[#0c5f59]">
+            className="group/n inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#0b1f3a] px-4 text-[15px] font-semibold text-white shadow-sm shadow-[#0b1f3a]/30 transition-all hover:-translate-y-0.5 hover:bg-[#152b4d]">
             <svg viewBox="0 0 20 20" className="h-5 w-5 transition-transform duration-200 group-hover/n:rotate-90" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M10 4.5v11M4.5 10h11" /></svg>{t("newBtn")}
           </button>
         </div>
@@ -158,7 +158,7 @@ export default function ToolsWorkspace({ companyId, company = "", userId, data, 
               <span className="block text-[14.5px] font-semibold text-[#0b1f3a]">{t("youHave", { n: mineN })}</span>
               {myPending > 0 && <span className="block text-[13px] font-semibold text-[#b45309]">{t("youConfirm", { n: myPending })}</span>}
             </span>
-            <span className="shrink-0 whitespace-nowrap rounded-lg bg-[#0f766e] px-3 py-2 text-[13.5px] font-semibold text-white">{t("myTitle")}</span>
+            <span className="shrink-0 whitespace-nowrap rounded-lg bg-[#0b1f3a] px-3 py-2 text-[13.5px] font-semibold text-white">{t("myTitle")}</span>
           </Link>
         );
       })()}
@@ -208,7 +208,7 @@ export default function ToolsWorkspace({ companyId, company = "", userId, data, 
           <div className="mx-auto w-fit"><ToolsArt size={56} /></div>
           <p className="mt-3 text-[16px] font-semibold text-[#0b1f3a]">{t("emptyTitle")}</p>
           <p className="mx-auto mt-1 max-w-md text-[14px] text-slate-500">{t("emptySub")}</p>
-          <button type="button" onClick={() => setForm({ tool: null })} className="mt-4 h-10 rounded-lg bg-[#0f766e] px-4 text-[14.5px] font-semibold text-white">{t("newBtn")}</button>
+          <button type="button" onClick={() => setForm({ tool: null })} className="mt-4 h-10 rounded-lg bg-[#0b1f3a] px-4 text-[14.5px] font-semibold text-white">{t("newBtn")}</button>
         </div>
       ) : (
         <div className="mt-3 overflow-hidden rounded-2xl border border-slate-200 bg-white">

@@ -141,7 +141,7 @@ export default function InventoryItemDetail({ companyId, item, stock, locations,
             <svg viewBox="0 0 24 24" className="h-[18px] w-[18px] transition-transform duration-150 group-hover/a:-rotate-6" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M9 5h6M9 3h6v4H9zM6 5H5v16h14V5h-1M9 13l2 2 4-4" /></svg>{t("actCount")}
           </button>
           <button type="button" onClick={() => setAdj({ mode: "add" })}
-            className={`${actBtn} bg-[#0f766e] text-white shadow-sm shadow-[#0f766e]/25 hover:bg-[#0c5f59]`}>
+            className={`${actBtn} bg-[#0b1f3a] text-white shadow-sm shadow-[#0b1f3a]/25 hover:bg-[#152b4d]`}>
             <svg viewBox="0 0 20 20" className="h-4 w-4 transition-transform duration-200 group-hover/a:rotate-90" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M10 4.5v11M4.5 10h11" /></svg>{t("actAdd")}
           </button>
         </div>
@@ -167,7 +167,7 @@ export default function InventoryItemDetail({ companyId, item, stock, locations,
                       <input autoFocus value={minVal} inputMode="decimal" onChange={(e) => setMinVal(e.target.value.replace(/[^0-9.]/g, ""))}
                         onKeyDown={(e) => { if (e.key === "Enter") saveMin(l.id); if (e.key === "Escape") setEditMin(null); }}
                         className="h-7 w-16 rounded-md border border-slate-200 px-2 text-[13px] tabular-nums focus:border-[#0f766e] focus:outline-none" />
-                      <button type="button" onClick={() => saveMin(l.id)} className="rounded-md bg-[#0f766e] px-2 py-1 text-[12px] font-semibold text-white hover:bg-[#0c5f59]">{tc("save")}</button>
+                      <button type="button" onClick={() => saveMin(l.id)} className="rounded-md bg-[#0b1f3a] px-2 py-1 text-[12px] font-semibold text-white hover:bg-[#152b4d]">{tc("save")}</button>
                       <button type="button" onClick={() => setEditMin(null)} className="px-1 text-[12px] text-slate-500 hover:text-slate-700">{tc("cancel")}</button>
                     </div>
                   ) : (
@@ -185,7 +185,7 @@ export default function InventoryItemDetail({ companyId, item, stock, locations,
                           onKeyDown={(e) => { if (e.key === "Enter") saveSpot(l.id); if (e.key === "Escape") setEditSpot(null); }}
                           className="h-7 w-[5.5rem] rounded-md border border-slate-200 px-2 text-[13px] focus:border-[#0f766e] focus:outline-none" />
                       ))}
-                      <button type="button" onClick={() => saveSpot(l.id)} className="rounded-md bg-[#0f766e] px-2 py-1 text-[12px] font-semibold text-white hover:bg-[#0c5f59]">{tc("save")}</button>
+                      <button type="button" onClick={() => saveSpot(l.id)} className="rounded-md bg-[#0b1f3a] px-2 py-1 text-[12px] font-semibold text-white hover:bg-[#152b4d]">{tc("save")}</button>
                       <button type="button" onClick={() => setEditSpot(null)} className="px-1 text-[12px] text-slate-500 hover:text-slate-700">{tc("cancel")}</button>
                     </div>
                   ) : (
@@ -263,7 +263,7 @@ export default function InventoryItemDetail({ companyId, item, stock, locations,
               {justCreated && item.sku && (
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#bfe6da] bg-[#f3fbf8] px-4 py-3">
                   <p className="text-[14.5px] text-[#0b3d38]">{t.rich("created", { b: (c) => <b>{c}</b> })}</p>
-                  <Link prefetch={false} href={`/dashboard/inventory/labels?items=${item.id}&qty=stock`} className="rounded-lg bg-[#0f766e] px-4 py-2 text-[14px] font-semibold text-white hover:bg-[#0c5f59]">{t("printLabels")}</Link>
+                  <Link prefetch={false} href={`/dashboard/inventory/labels?items=${item.id}&qty=stock`} className="rounded-lg bg-[#0b1f3a] px-4 py-2 text-[14px] font-semibold text-white hover:bg-[#152b4d]">{t("printLabels")}</Link>
                 </div>
               )}
 
@@ -276,7 +276,7 @@ export default function InventoryItemDetail({ companyId, item, stock, locations,
                   </div>
                   <div className="h-16 w-16 shrink-0"><QrSvg value={item.sku} className="h-full w-full" /></div>
                   <div className="flex w-full flex-wrap gap-2 sm:w-auto sm:flex-col">
-                    <Link prefetch={false} href={`/dashboard/inventory/labels?items=${item.id}`} className="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-[#0f766e] px-3.5 py-2 text-[14px] font-semibold text-white hover:bg-[#0c5f59]">
+                    <Link prefetch={false} href={`/dashboard/inventory/labels?items=${item.id}`} className="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-[#0b1f3a] px-3.5 py-2 text-[14px] font-semibold text-white hover:bg-[#152b4d]">
                       <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M7 8V3h10v5M6 17H4V9h16v8h-2M7 14h10v7H7z" /></svg>{t("printLabels")}
                     </Link>
                     <button type="button" onClick={() => downloadBarcodePng(item.sku as string, item.name)} className="whitespace-nowrap rounded-lg border border-slate-200 px-3.5 py-2 text-[14px] font-medium text-slate-700 hover:border-[#14a39a] hover:text-[#0f766e]">{t("downloadImg")}</button>

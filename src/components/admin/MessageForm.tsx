@@ -231,7 +231,7 @@ export default function MessageForm({ companies, counts, beta = false }: { compa
 
         <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-[#eef1f4] pt-4">
           {msg && <span className={`mr-auto text-[13.5px] font-semibold ${msg.ok ? "text-[#0f766e]" : "text-red-600"}`}>{msg.text}</span>}
-          <button type="button" onClick={send} disabled={busy} className="inline-flex items-center gap-2 whitespace-nowrap rounded-[10px] bg-[#0f766e] px-5 py-2.5 text-[13.5px] font-bold text-white transition-transform hover:-translate-y-px hover:bg-[#0c5f59] disabled:opacity-50">
+          <button type="button" onClick={send} disabled={busy} className="inline-flex items-center gap-2 whitespace-nowrap rounded-[10px] bg-[#0b1f3a] px-5 py-2.5 text-[13.5px] font-bold text-white transition-transform hover:-translate-y-px hover:bg-[#152b4d] disabled:opacity-50">
             <AdminIcon name="send" size={15} />{t("x.sendToN", { n: nTo })}
           </button>
         </div>
@@ -293,7 +293,7 @@ export default function MessageForm({ companies, counts, beta = false }: { compa
             <p className="mb-2.5 mt-4 text-[11.5px] font-bold uppercase tracking-[0.06em] text-[#5b6675]">{t("x.previewEmail")}</p>
             <div className="overflow-hidden rounded-[10px] border border-[#e6e9ed] text-[12.5px]">
               <div className="bg-[#f6f7f9] px-3 py-2 text-[#5b6675]">BrightPro · {t("x.toOwners")}</div>
-              <div className="p-3 leading-relaxed"><b>{shownTitle}</b><p className="line-clamp-3 whitespace-pre-line">{shownBody}</p>{cta && <span className="mt-2 inline-block rounded-md bg-[#0f766e] px-2.5 py-1 text-[11.5px] font-bold text-white">{cta}</span>}</div>
+              <div className="p-3 leading-relaxed"><b>{shownTitle}</b><p className="line-clamp-3 whitespace-pre-line">{shownBody}</p>{cta && <span className="mt-2 inline-block rounded-md bg-[#0b1f3a] px-2.5 py-1 text-[11.5px] font-bold text-white">{cta}</span>}</div>
             </div>
           </>}
         </div>

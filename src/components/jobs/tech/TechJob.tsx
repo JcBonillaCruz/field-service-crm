@@ -1,4 +1,8 @@
 "use client";
+import PermitCard from "@/components/permits/PermitCard";
+import type { Permit } from "@/lib/permits";
+import { NEW_TRADES } from "@/lib/admin-data";
+import { useCompanyModule } from "@/components/module-ctx";
 
 import CrewAttendance from "@/components/jobs/crews/CrewAttendance";
 import { ArrivalCard, FinalCard, RoomChecklist, useCleanReview } from "@/components/jobs/cleaning/CleanChecks";
@@ -8,6 +12,7 @@ import JobChat from "@/components/jobs/JobChat";
 import JobPhases from "@/components/jobs/JobPhases";
 import JobFiles from "@/components/jobs/JobFiles";
 import JobForms, { FormsState } from "@/components/jobs/forms/JobForms";
+import PoolVisit from "@/components/pools/PoolVisit";
 import SiteEquipment from "@/components/jobs/forms/SiteEquipment";
 import JobInvoice, { AddServiceSheet } from "@/components/jobs/JobInvoice";
 import { askConfirm } from "@/lib/confirm";
@@ -48,6 +53,7 @@ async function gps(): Promise<GeolocationPosition | null> {
 
 // Técnico: el trabajo completo con los botones On my way · Start · Pause · Can't finish · Finish
 export default function TechJob({ jobId, companyId, userId }: { jobId: string; companyId: string; userId: string }) {
+  const mod = useCompanyModule(); // Paso M.0: oficio de la compañía
   const t = useTranslations("techJob");
   const ts = useTranslations("status");
   const tc = useTranslations("common");
@@ -88,8 +94,12 @@ export default function TechJob({ jobId, companyId, userId }: { jobId: string; c
   // Paso 7.5: revisiones de limpieza (al llegar, final de la encargada, firma). Fuera de Limpieza no hay nada.
   const clean = useCleanReview(jobId, visit?.id);
 
+  const [poolPending, setPoolPending] = useState(false); // Paso M.3b: falta llenar la visita de la alberca
+  const [openPermits, setOpenPermits] = useState<Permit[]>([]); // Paso M.0b
   // Tune-Up sin enviar: se avisa al terminar (no bloquea)
-  const tuneUpPending = d?.type?.form_kind === "tune_up" && formsState !== null && !formsState.tuneUpSubmitted;
+  const tuneUpPending = formsState?.pending === "tune";
+  // Paso M.1: el formulario de plomería (o cámara / calentador) sin enviar también se avisa al terminar
+  const tradeFormPending = formsState?.pending === "trade";
 
   // Un solo trabajo activo a la vez: si ya va en camino o está trabajando en OTRO trabajo, primero lo termina o lo pausa.
   // (Los trabajos en pausa o esperando una pieza no bloquean: para eso se pausan.)
@@ -113,7 +123,7 @@ export default function TechJob({ jobId, companyId, userId }: { jobId: string; c
   async function act(action: "on_my_way" | "start" | "resume" | "pause" | "hold" | "finish", etaMin?: number) {
     if (!visit) return;
     if ((action === "on_my_way" || action === "start" || action === "resume") && (await busyElsewhere())) { setEtaOpen(false); return; }
-    if (action === "finish" && !(await askConfirm({ title: t("finishQ"), message: missing ? t("finishMissing", { count: missing }) : tuneUpPending ? t("finishTuneUp") : t("finishOffice"), confirmLabel: t("finishJob"), tone: "green" }))) return;
+    if (action === "finish" && !(await askConfirm({ title: t("finishQ"), message: missing ? t("finishMissing", { count: missing }) : poolPending ? t("finishPool") : openPermits.length ? t("finishPermit") : tuneUpPending ? t("finishTuneUp") : tradeFormPending ? t("finishTradeForm") : t("finishOffice"), confirmLabel: t("finishJob"), tone: "green" }))) return;
     setBusy(action); setError("");
     const pos = action === "pause" ? null : await gps();
     const { error: e } = await createClient().rpc("tech_action", {
@@ -250,17 +260,23 @@ export default function TechJob({ jobId, companyId, userId }: { jobId: string; c
       {j.description && <div className={`${card} mt-3 px-4 py-3`}><p className="text-[12.5px] font-semibold text-slate-500">{t("details")}</p><p className="mt-0.5 whitespace-pre-line text-[14.5px] text-[#0b1f3a]">{j.description}</p></div>}
       {st === "on_hold" && (
         <div className="mt-3 rounded-2xl border border-[#fecdd3] bg-[#fff1f2] px-4 py-3">
-          <p className="text-[14px] font-semibold text-[#be123c]">{t("leftFollowUp", { reason: t(`hold.${j.hold_reason && HOLD_REASONS.some((r) => r.value === j.hold_reason) ? j.hold_reason : "none"}`) })}</p>
+          <p className="text-[14px] font-semibold text-[#be123c]">{t("leftFollowUp", { reason: t(`hold.${j.hold_reason && (j.hold_reason === "permit" || HOLD_REASONS.some((r) => r.value === j.hold_reason)) ? j.hold_reason : "none"}`) })}</p>
           <p className="mt-0.5 text-[13px] text-[#be123c]/80">{t("holdBody")}</p>
           <button type="button" onClick={resumeHold} disabled={busy === "back"}
-            className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-[#0f766e] py-3 text-[15px] font-semibold text-white shadow-[0_8px_20px_rgba(15,118,110,0.25)] active:scale-[0.98] disabled:opacity-60">
+            className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-[#0b1f3a] py-3 text-[15px] font-semibold text-white shadow-[0_8px_20px_rgba(11,31,58,0.25)] active:scale-[0.98] disabled:opacity-60">
             {busy === "back" ? <span className="h-5 w-5 animate-spin rounded-full border-2 border-white border-t-transparent" /> : <Icon d="M8 5v14l11-7z" />}{t("imBack")}
           </button>
         </div>
       )}
 
+      {/* Paso M.0b: permiso de la ciudad; el técnico anota si pasó la inspección */}
+      <PermitCard variant="tech" companyId={j.company_id} jobId={jobId} readOnly={st === "cancelled"} onToast={(m, err) => (err ? setError(m) : flash(m))} onOpen={setOpenPermits} onChanged={load} />
+
       {/* Paso 7.4: la encargada marca la asistencia de su cuadrilla */}
       <CrewAttendance visitId={visit?.id} readOnly={readOnly} onToast={(m) => flash(m)} />
+
+      {/* Paso M.3b: lecturas, qué echar, tareas y foto de la alberca */}
+      {mod === "pool" && <PoolVisit jobId={jobId} companyId={j.company_id} visitId={visit?.id ?? null} canFill={st === "in_progress" || st === "paused"} canMiss={["scheduled", "on_my_way", "in_progress", "paused"].includes(st)} onMissed={() => window.location.assign("/dashboard/jobs/mine")} onToast={(m) => flash(m)} onSaved={load} onState={setPoolPending} />}
 
       {/* Fases del trabajo (Paso 5.4): el colaborador las marca y mueve el % en Operations */}
       <JobPhases jobId={jobId} variant="tech" readOnly={readOnly} onToast={(m) => flash(m)} />
@@ -296,7 +312,8 @@ export default function TechJob({ jobId, companyId, userId }: { jobId: string; c
       {/* Formularios del técnico y equipos del Job Site (Paso 5.5) */}
       <JobForms jobId={jobId} companyId={j.company_id} addressId={j.address_id ?? null} formKind={d.type?.form_kind ?? null} visitId={visit?.id ?? null}
         variant="tech" readOnly={st === "cancelled"} jobLabel={jobLabel} onToast={(m) => flash(m)} onState={setFormsState} />
-      <SiteEquipment companyId={j.company_id} jobId={jobId} addressId={j.address_id ?? null} variant="tech" readOnly={st === "cancelled"} onToast={(m) => flash(m)} />
+      {/* Paso M.0: los equipos de HVAC (tonelaje, SEER, refrigerante) no salen en los oficios nuevos */}
+      {!NEW_TRADES.has(mod) && <SiteEquipment companyId={j.company_id} jobId={jobId} addressId={j.address_id ?? null} variant="tech" readOnly={st === "cancelled"} onToast={(m) => flash(m)} />}
 
       {/* Fotos (comprimidas en el teléfono), reportes y PDF, por fase (Paso 5.4) */}
       <JobFiles jobId={jobId} variant="tech" readOnly={st === "cancelled"} />
@@ -308,7 +325,7 @@ export default function TechJob({ jobId, companyId, userId }: { jobId: string; c
           {canWork && <span className="flex shrink-0 items-center gap-1.5">
             <button type="button" onClick={() => setServiceOpen(true)} className="flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[13px] font-semibold text-[#0f766e] active:scale-95">
               <Icon d="M12 5v14M5 12h14" className="h-4 w-4" />{t("service")}</button>
-            <button type="button" onClick={() => setPartOpen(true)} className="flex items-center gap-1.5 rounded-lg bg-[#0f766e] px-2.5 py-1.5 text-[13px] font-semibold text-white active:scale-95">
+            <button type="button" onClick={() => setPartOpen(true)} className="flex items-center gap-1.5 rounded-lg bg-[#0b1f3a] px-2.5 py-1.5 text-[13px] font-semibold text-white active:scale-95">
               <Icon d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 8v8M11 8v8M14 8v8M17 8v8" className="h-4 w-4" />{t("usePart")}</button>
           </span>}
         </div>
@@ -511,14 +528,14 @@ function PartPicker({ companyId, visitId, onClose, onDone }: { companyId: string
             <button type="button" onClick={() => setQty(String(Number(qty) + 1))} className="h-12 w-12 rounded-full border border-slate-200 text-[22px] text-slate-600">+</button>
           </div>
           {err && <p className="mt-3 text-[13.5px] text-red-600">{err}</p>}
-          <button type="button" onClick={use} disabled={busy} className="mt-4 w-full rounded-xl bg-[#0f766e] py-3 text-[15px] font-semibold text-white disabled:opacity-60">{busy ? tc("saving") : t("useOnJob")}</button>
+          <button type="button" onClick={use} disabled={busy} className="mt-4 w-full rounded-xl bg-[#0b1f3a] py-3 text-[15px] font-semibold text-white disabled:opacity-60">{busy ? tc("saving") : t("useOnJob")}</button>
           <button type="button" onClick={() => setPick(null)} className="mt-2 w-full py-2 text-[14px] font-medium text-slate-500">{t("chooseAnother")}</button>
         </>
       ) : (
         <>
           <div className="flex gap-2">
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("searchVan")} className={inputClass} />
-            <button type="button" onClick={() => setScan(true)} className="flex shrink-0 items-center gap-1.5 rounded-lg bg-[#0f766e] px-3 text-[14px] font-semibold text-white">
+            <button type="button" onClick={() => setScan(true)} className="flex shrink-0 items-center gap-1.5 rounded-lg bg-[#0b1f3a] px-3 text-[14px] font-semibold text-white">
               <Icon d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 8v8M11 8v8M14 8v8M17 8v8" className="h-4 w-4" />{t("scan")}
             </button>
           </div>

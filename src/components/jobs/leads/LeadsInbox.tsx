@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 import { createClient } from "@/lib/supabase/client";
 import { LEAD_SELECT, Lead, LeadStatus, leadAddress } from "@/lib/booking";
 import LeadPanel, { LeadArt, SourceBadge, StatusPill, useAgo, useRequested } from "@/components/jobs/leads/LeadKit";
+import { onLive } from "@/lib/live";
 
 // =====================================================================
 // Paso 9.3 · Bandeja de Leads: Nuevo → Contactado → Convertido (trabajo / cotización) → Descartado
@@ -33,8 +34,8 @@ export default function LeadsInbox({ companyId, initial, openId, canSetup }: { c
     let tm: ReturnType<typeof setTimeout>;
     const load = () => sb.from("leads").select(LEAD_SELECT).eq("company_id", companyId).order("created_at", { ascending: false }).limit(500)
       .then(({ data, error }) => { if (!error) setRows((data ?? []) as Lead[]); });
-    const ch = sb.channel(`leads-inbox-${companyId}`).on("postgres_changes", { event: "*", schema: "public", table: "leads", filter: `company_id=eq.${companyId}` }, () => { clearTimeout(tm); tm = setTimeout(load, 400); }).subscribe();
-    return () => { clearTimeout(tm); sb.removeChannel(ch); };
+    const off = onLive(["leads"], () => { clearTimeout(tm); tm = setTimeout(load, 400); });
+    return () => { clearTimeout(tm); off(); };
   }, [companyId]);
 
   const counts = useMemo(() => {
@@ -86,7 +87,7 @@ export default function LeadsInbox({ companyId, initial, openId, canSetup }: { c
           <div className="mx-auto w-fit"><LeadArt size={56} /></div>
           <p className="mt-3 text-[15px] font-semibold text-[#0b1f3a]">{rows.length ? t("emptyTab") : t("empty")}</p>
           {!rows.length && <p className="mx-auto mt-1 max-w-md text-[13.5px] text-slate-500">{t("emptyText")}</p>}
-          {!rows.length && canSetup && <Link prefetch={false} href="/dashboard/jobs/settings?sec=booking" className="mt-4 inline-flex h-10 items-center rounded-xl bg-[#0f766e] px-4 text-[14px] font-semibold text-white hover:bg-[#0c5f59]">{t("createForm")}</Link>}
+          {!rows.length && canSetup && <Link prefetch={false} href="/dashboard/jobs/settings?sec=booking" className="mt-4 inline-flex h-10 items-center rounded-xl bg-[#0b1f3a] px-4 text-[14px] font-semibold text-white hover:bg-[#152b4d]">{t("createForm")}</Link>}
         </div>
       ) : (
         <div className="mt-4 overflow-hidden rounded-2xl border border-slate-200 bg-white">

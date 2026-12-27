@@ -1,30 +1,50 @@
 "use client";
 
 import Link from "next/link";
+import { onLive } from "@/lib/live";
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
-import type { Overview } from "@/lib/payments-report-server";
+import { type Overview, loadOverview } from "@/lib/payments-report-server";
+import { dayKeyIn, safeTz } from "@/lib/finance-period";
+import { createClient } from "@/lib/supabase/client";
 import { CoinArt, MethodDot, useDay, useMethod, usd } from "@/components/reports/PayBits";
 
 // =====================================================================
 // Paso 10h · Cobros en los paneles (Trabajos y Finanzas): lo que entró hoy/semana, lo que falta cobrar,
 // los últimos pagos y los clientes que dicen que ya pagaron. Todo se puede tocar y lleva a su lugar.
 // Se refresca solo cuando entra un pago (escucha el aviso de pago) y cada minuto.
+// 26 dic 2026: el navegador lo pide DIRECTO a la base (con los permisos de la persona). Antes pasaba por Vercel:
+// era de lo que más procesador gastaba (~0.3 s cada vez) y tardaba casi medio segundo.
 // =====================================================================
-export default function MoneyStrip({ className = "", compact = false }: { className?: string; compact?: boolean }) {
+const days = new Map<string, Promise<{ tz: string; week: number }>>(); // zona y primer día de la semana: se leen una vez por compañía
+function companyDays(companyId: string) {
+  let p = days.get(companyId);
+  if (!p) {
+    p = Promise.resolve(createClient().from("job_settings").select("timezone, week_starts_on").eq("company_id", companyId).maybeSingle()).then(({ data, error }) => {
+      if (error) throw error;
+      return { tz: safeTz(data?.timezone as string | undefined, Intl.DateTimeFormat().resolvedOptions().timeZone), week: Number(data?.week_starts_on ?? 0) || 0 };
+    });
+    p.catch(() => days.delete(companyId));
+    days.set(companyId, p);
+  }
+  return p;
+}
+export default function MoneyStrip({ companyId, className = "", compact = false }: { companyId: string; className?: string; compact?: boolean }) {
   const t = useTranslations("moneyStrip");
   const label = useMethod();
   const day = useDay();
   const [ov, setOv] = useState<Overview | null>(null);
   useEffect(() => {
     let live = true;
-    const load = () => fetch("/api/reports/money", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((r) => { if (live && r && !r.error) setOv(r as Overview); }).catch(() => null);
+    const load = () => companyDays(companyId).then(({ tz, week }) => loadOverview(createClient(), companyId, dayKeyIn(tz)(new Date()), week)).then((r) => { if (live && r.ok) setOv(r); }).catch(() => null);
     load();
-    const iv = setInterval(load, 60000);
+    const iv = setInterval(() => { if (document.visibilityState === "visible") load(); }, 180000);
     const onShow = () => { if (document.visibilityState === "visible") load(); };
     document.addEventListener("visibilitychange", onShow);
-    return () => { live = false; clearInterval(iv); document.removeEventListener("visibilitychange", onShow); };
-  }, []);
+    let tm: ReturnType<typeof setTimeout> | undefined;
+    const off = onLive(["sales_payments"], () => { clearTimeout(tm); tm = setTimeout(load, 1200); });
+    return () => { off(); clearTimeout(tm); live = false; clearInterval(iv); document.removeEventListener("visibilitychange", onShow); };
+  }, [companyId]);
   const recent = ov ? ov.recent.slice(0, 4) : [];
   if (!ov) return compact ? <div className={`h-48 animate-pulse rounded-2xl bg-white ${className}`} /> : null;
   // Paso 10i: tarjeta pequeña (va en la fila del Panel de Trabajos, junto a Equipo hoy y Necesita atención)

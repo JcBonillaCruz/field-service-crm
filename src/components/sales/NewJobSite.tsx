@@ -61,7 +61,7 @@ export default function NewJobSite({ companyId, customerId, onSaved, onCancel }:
       <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
         {err && <span className="mr-auto text-[12.5px] font-semibold text-[#be123c]">{err}</span>}
         <button type="button" onClick={onCancel} className="rounded-[10px] px-3 py-2 text-[13px] font-bold text-[#5b6b80] hover:bg-slate-100">{t("cancel")}</button>
-        <button type="button" onClick={save} disabled={busy} className="rounded-[10px] border border-[#0f766e] bg-[#0f766e] px-3.5 py-2 text-[13px] font-bold text-white transition-colors hover:bg-[#e9f7f4] hover:text-[#0f766e] disabled:opacity-50">{busy ? t("saving") : t("save")}</button>
+        <button type="button" onClick={save} disabled={busy} className="rounded-[10px] border border-[#0b1f3a] bg-[#0b1f3a] px-3.5 py-2 text-[13px] font-bold text-white transition-colors hover:bg-[#e9f7f4] hover:text-[#0f766e] disabled:opacity-50">{busy ? t("saving") : t("save")}</button>
       </div>
       <p className="mt-1.5 text-[11.5px] text-[#7a8899]">{t("hint")}</p>
     </div>

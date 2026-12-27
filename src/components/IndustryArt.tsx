@@ -168,7 +168,30 @@ function MarketingArt({ size = 48, className = "" }: P) {
   );
 }
 
+// Paso M.0: Pool — alberca con escalerita y agua que se mueve al pasar el mouse
+function PoolArt({ size = 48, className = "" }: P) {
+  return (
+    <svg viewBox="0 0 48 48" width={size} height={size} className={className} aria-hidden="true">
+      <circle cx="24" cy="25" r="20" fill="#e0f6fb" />
+      {/* orilla */}
+      <rect x="6" y="19" width="36" height="21" rx="5" fill="#d7dee6" />
+      {/* agua */}
+      <rect x="8.5" y="21.5" width="31" height="16" rx="3.5" fill="#38bdf8" />
+      <g className={`${hov} group-hover:translate-x-1`} stroke="#e0f6fb" strokeWidth="1.5" strokeLinecap="round" fill="none">
+        <path d="M11 27c2 0 2-1.4 4-1.4s2 1.4 4 1.4 2-1.4 4-1.4 2 1.4 4 1.4" />
+        <path d="M17 32.5c2 0 2-1.4 4-1.4s2 1.4 4 1.4 2-1.4 4-1.4 2 1.4 4 1.4" />
+      </g>
+      {/* escalerita */}
+      <path d="M31 12v14M36 12v14" stroke="#8aa2bd" strokeWidth="1.8" strokeLinecap="round" fill="none" />
+      <path d="M31 12a2.5 2.5 0 0 1 5 0" stroke="#8aa2bd" strokeWidth="1.8" fill="none" />
+      <path d="M31 17.5h5M31 22h5" stroke="#8aa2bd" strokeWidth="1.6" strokeLinecap="round" />
+      {/* flotador */}
+      <circle cx="16" cy="30" r="3.6" fill="#f97316" /><circle cx="16" cy="30" r="1.6" fill="#38bdf8" />
+    </svg>
+  );
+}
+
 export const INDUSTRY_ART: Record<string, (p: P) => JSX.Element> = {
   hvac: HvacArt, plumbing: PlumbingArt, electrical: ElectricalArt, cleaning: CleaningArt,
-  construction: ConstructionArt, restoration: RestorationArt, landscaping: LandscapingArt, marketing: MarketingArt,
+  construction: ConstructionArt, restoration: RestorationArt, landscaping: LandscapingArt, pool: PoolArt, marketing: MarketingArt,
 };

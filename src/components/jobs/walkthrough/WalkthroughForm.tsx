@@ -505,7 +505,7 @@ export default function WalkthroughForm({ companyId, actor, customers: initialCu
                     <div className="flex gap-2">
                       <input value={promoCode} onChange={(e) => { setPromoCode(e.target.value.toUpperCase()); setPromoMsg(""); }} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); checkPromo(); } }}
                         placeholder={t("promoPh")} aria-label={t("promoTitle")} className={`${inputClass} uppercase`} />
-                      <button type="button" onClick={() => checkPromo()} className="h-10 shrink-0 whitespace-nowrap rounded-lg bg-[#0f766e] px-3.5 text-[13.5px] font-semibold text-white hover:bg-[#0c5f59]">{t("promoApply")}</button>
+                      <button type="button" onClick={() => checkPromo()} className="h-10 shrink-0 whitespace-nowrap rounded-lg bg-[#0b1f3a] px-3.5 text-[13.5px] font-semibold text-white hover:bg-[#152b4d]">{t("promoApply")}</button>
                     </div>
                     <button type="button" onClick={openPromoList} className="mt-2 text-[13px] font-semibold text-[#0f766e] hover:underline">{promoList ? t("promoHide") : t("promoSee")}</button>
                     {promoList && (
@@ -559,7 +559,7 @@ export default function WalkthroughForm({ companyId, actor, customers: initialCu
               : null}
             <button type="button" onClick={close} className="whitespace-nowrap rounded-xl px-4 py-2.5 text-[14px] font-semibold text-slate-500 hover:bg-slate-100">{t("cancel")}</button>
             <button type="button" onClick={() => save("stay")} disabled={Boolean(busy)} className="whitespace-nowrap rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-[14px] font-semibold text-[#0b1f3a] hover:border-slate-300 disabled:opacity-50">{busy === "save" ? t("saving") : t("save")}</button>
-            <button type="button" onClick={() => save("quote")} disabled={Boolean(busy)} className="whitespace-nowrap rounded-xl bg-[#0f766e] px-4 py-2.5 text-[14px] font-semibold text-white hover:bg-[#0c5f59] disabled:opacity-50">{busy === "quote" ? t("saving") : initial?.quote_id ? t("newQuote") : t("makeQuote")}</button>
+            <button type="button" onClick={() => save("quote")} disabled={Boolean(busy)} className="whitespace-nowrap rounded-xl bg-[#0b1f3a] px-4 py-2.5 text-[14px] font-semibold text-white hover:bg-[#152b4d] disabled:opacity-50">{busy === "quote" ? t("saving") : initial?.quote_id ? t("newQuote") : t("makeQuote")}</button>
           </div>
         </div>
       </div>

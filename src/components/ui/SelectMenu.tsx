@@ -13,21 +13,30 @@ export default function SelectMenu({
   ariaLabel,
   placeholder: phIn,
   size,
+  cellLabel,
 }: {
   id?: string;
   value: string;
-  options: { value: string; label: string; divider?: boolean }[];
+  options: { value: string; label: string; divider?: boolean; note?: string }[]; // note: texto chico a la derecha (Paso M.1b)
   onChange: (v: string) => void;
   ariaLabel?: string;
   placeholder?: string;
-  size?: "sm" | "chip"; // sm: compacto (13 px) · chip: botoncito de una línea dentro de una tarjeta (12 px)
+  cellLabel?: string; // nombre chico arriba (size "cell")
+  size?: "sm" | "chip" | "cell" | "time"; // cell: celda de la tarjeta "¿Qué hay que hacer?" · time: hora grande sin borde · sm: compacto (13 px) · chip: botoncito de una línea dentro de una tarjeta (12 px)
 }) {
   const tu = useTranslations("ui");
   const placeholder = phIn ?? tu("select");
   const current = options.find((o) => o.value === value);
   return (
     <Listbox value={value} onChange={onChange}>
-      {size === "chip" ? (
+      {size === "cell" ? (
+        <ListboxButton id={id} aria-label={ariaLabel} className="flex min-h-[58px] w-full items-center gap-2.5 text-left outline-none focus-visible:underline">
+          <span className="min-w-0 flex-1"><span className="block text-[12.5px] text-slate-600">{cellLabel}</span><span className="block truncate text-[14.5px] font-semibold text-[#0b1f3a]">{current?.label ?? placeholder}</span></span>
+          <span className="pointer-events-none shrink-0 text-slate-600"><Chevron /></span>
+        </ListboxButton>
+      ) : size === "time" ? (
+        <ListboxButton id={id} aria-label={ariaLabel} className="h-[54px] w-full truncate rounded-[13px] px-1 text-center text-[17px] font-bold text-[#0b1f3a] outline-none transition-colors hover:text-[#0f766e] focus-visible:ring-2 focus-visible:ring-[#0f766e]">{current?.label ?? placeholder}</ListboxButton>
+      ) : size === "chip" ? (
         <ListboxButton id={id} aria-label={ariaLabel}
           className="mt-1 inline-flex h-7 max-w-full items-center gap-1 rounded-[8px] border border-[#cfe7e1] bg-[#f3fbf8] pl-2 pr-1.5 text-[12px] font-semibold text-[#0f766e] transition-colors hover:border-[#14a39a] focus:outline-none data-[open]:border-[#14a39a] data-[open]:bg-white">
           <span className="truncate">{current?.label ?? placeholder}</span>
@@ -43,8 +52,9 @@ export default function SelectMenu({
       <ListboxOptions anchor="bottom start" transition className={`${panelClass} ${size === "sm" ? "w-[max(var(--button-width),17rem)]" : size === "chip" ? "w-[max(var(--button-width),12rem)]" : "w-[max(var(--button-width),11rem)]"} focus:outline-none`}>
         {options.map((o) => (
           <ListboxOption key={o.value} value={o.value}
-            className={`${optionClass} ${size ? "!text-[13px]" : ""} ${o.divider ? "mt-1 border-t border-slate-100 pt-2.5 text-[#0f766e]" : ""}`}>
-            <span className="truncate">{o.label}</span>
+            className={`${optionClass} ${size === "sm" || size === "chip" ? "!text-[13px]" : ""} ${o.divider ? "mt-1 border-t border-slate-100 pt-2.5 text-[#0f766e]" : ""}`}>
+            <span className={`truncate ${o.note ? "min-w-0 flex-1" : ""}`}>{o.label}</span>
+            {o.note && <span className="ml-3 max-w-[50%] shrink-0 truncate text-[12px] text-slate-500">{o.note}</span>}
             <Check />
           </ListboxOption>
         ))}

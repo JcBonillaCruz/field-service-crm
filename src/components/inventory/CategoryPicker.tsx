@@ -110,7 +110,7 @@ export default function CategoryPicker({ companyId, value, categories, onChange,
                         onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); create(close); } if (e.key === "Escape") { e.preventDefault(); reset(); } }}
                         className="min-w-0 flex-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-[15px] focus:border-[#0f766e] focus:bg-white focus:outline-none" />
                       <button type="button" onClick={() => create(close)} disabled={!name.trim() || busy}
-                        className="shrink-0 whitespace-nowrap rounded-lg bg-[#0f766e] px-3.5 text-[14px] font-semibold text-white hover:bg-[#0c5f59] disabled:opacity-40">
+                        className="shrink-0 whitespace-nowrap rounded-lg bg-[#0b1f3a] px-3.5 text-[14px] font-semibold text-white hover:bg-[#152b4d] disabled:opacity-40">
                         {busy ? t("creating") : exact ? t("useCat") : t("addCat")}
                       </button>
                     </div>

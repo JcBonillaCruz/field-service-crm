@@ -135,7 +135,7 @@ function TicketModal({ kind, onClose }: { kind: "ticket" | "tutoring"; onClose: 
           <>
             <h3 className="text-[18px] font-semibold text-[#0b1f3a]">{t("sentTitle")}</h3>
             <p className="mt-2 text-[14px] text-slate-600">{t("sentText")}</p>
-            <button type="button" onClick={onClose} className="mt-4 w-full rounded-xl bg-[#0f766e] py-2.5 text-[14px] font-semibold text-white">{t("done")}</button>
+            <button type="button" onClick={onClose} className="mt-4 w-full rounded-xl bg-[#0b1f3a] py-2.5 text-[14px] font-semibold text-white">{t("done")}</button>
           </>
         ) : (
           <>
@@ -150,7 +150,7 @@ function TicketModal({ kind, onClose }: { kind: "ticket" | "tutoring"; onClose: 
             {state === "error" && <p role="alert" className="mt-2 text-[13px] text-rose-600">{t("sendError")}</p>}
             <div className="mt-4 flex justify-end gap-2">
               <button type="button" onClick={onClose} className="rounded-lg px-3 py-2 text-[13.5px] font-semibold text-slate-600 hover:bg-slate-100">{t("cancel")}</button>
-              <button type="button" onClick={send} disabled={state === "sending" || msg.trim().length < 5} className="rounded-lg bg-[#0f766e] px-4 py-2 text-[13.5px] font-semibold text-white disabled:opacity-50">{state === "sending" ? t("sending") : t("send")}</button>
+              <button type="button" onClick={send} disabled={state === "sending" || msg.trim().length < 5} className="rounded-lg bg-[#0b1f3a] px-4 py-2 text-[13.5px] font-semibold text-white disabled:opacity-50">{state === "sending" ? t("sending") : t("send")}</button>
             </div>
           </>
         )}

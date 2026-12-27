@@ -95,7 +95,7 @@ export default function InvDashboard({ companyId, items, stock, locations, membe
           </QuickScan>
           {canEdit && (
             <button type="button" onClick={() => setNewOpen(true)}
-              className="group/n inline-flex h-10 items-center gap-1.5 rounded-lg bg-[#0f766e] px-4 text-[15px] font-semibold text-white shadow-sm shadow-[#0f766e]/30 transition-colors hover:bg-[#0c5f59]">
+              className="group/n inline-flex h-10 items-center gap-1.5 rounded-lg bg-[#0b1f3a] px-4 text-[15px] font-semibold text-white shadow-sm shadow-[#0b1f3a]/30 transition-colors hover:bg-[#152b4d]">
               <svg viewBox="0 0 20 20" className="h-5 w-5 transition-transform duration-200 group-hover/n:rotate-90" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M10 4.5v11M4.5 10h11" /></svg>{t("new")}
             </button>
           )}
@@ -122,7 +122,7 @@ export default function InvDashboard({ companyId, items, stock, locations, membe
           <p className="mt-1.5 max-w-md text-[14.5px] text-slate-500">{t("emptyText")}</p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
             <QuickScan companyId={companyId} locations={locations} label={t("scan")} className="rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-[15px] font-medium text-[#0f766e] hover:border-[#14a39a] hover:bg-[#e9f7f4]">{t("scanFirst")}</QuickScan>
-            <Link prefetch={false} href={`${INV}/new`} className="rounded-lg bg-[#0f766e] px-4 py-2.5 text-[15px] font-semibold text-white hover:bg-[#0c5f59]">{t("newItem")}</Link>
+            <Link prefetch={false} href={`${INV}/new`} className="rounded-lg bg-[#0b1f3a] px-4 py-2.5 text-[15px] font-semibold text-white hover:bg-[#152b4d]">{t("newItem")}</Link>
           </div>
         </div>
       ) : (
@@ -156,7 +156,7 @@ export default function InvDashboard({ companyId, items, stock, locations, membe
                 )}
                 {d.lowVan.map((v) => (
                   <Group key={v.loc.id} Art={LowArt} title={t("gLowVan", { name: v.loc.name })} sub={v.tech ?? undefined} count={v.list.length} tone="amber"
-                    action={<Link prefetch={false} href={`${INV}/transfers/new?to=${v.loc.id}&restock=1`} className="rounded-lg bg-[#0f766e] px-3 py-1.5 text-[13px] font-semibold text-white transition-all hover:-translate-y-0.5 hover:bg-[#0c5f59]">{t("restock")}</Link>}>
+                    action={<Link prefetch={false} href={`${INV}/transfers/new?to=${v.loc.id}&restock=1`} className="rounded-lg bg-[#0b1f3a] px-3 py-1.5 text-[13px] font-semibold text-white transition-all hover:-translate-y-0.5 hover:bg-[#152b4d]">{t("restock")}</Link>}>
                     {v.list.slice(0, 5).map((r) => <ItemRow key={r.item.id} id={r.item.id} name={r.item.name} sku={r.item.sku}
                       right={<span><b className="text-[#b45309]">{qtyFmt(r.qty)}</b><span className="text-slate-400"> / {qtyFmt(r.min)}</span></span>} />)}
                     {v.list.length > 5 && <More href={`${INV}/locations/${v.loc.id}`} label={t("moreN", { n: v.list.length - 5 })} />}

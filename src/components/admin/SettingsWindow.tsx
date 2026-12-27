@@ -181,7 +181,7 @@ export default function SettingsWindow({ initial, admins, env, onClose }: { init
             <div className="flex items-center justify-end gap-3 border-t border-[#eef1f4] bg-[#fafbfc] px-6 py-4">
               {msg && <span className={`mr-auto text-[13.5px] font-semibold ${msg.ok ? "text-[#0f766e]" : "text-red-600"}`}>{msg.text}</span>}
               <button type="button" onClick={onClose} className="rounded-[10px] border border-[#e1e5ea] bg-white px-4 py-2.5 text-[13.5px] font-semibold text-[#0b1f3a] hover:bg-[#f6f7f9]">{t("x.cancel")}</button>
-              <button type="button" onClick={save} disabled={busy} className="whitespace-nowrap rounded-[10px] bg-[#0f766e] px-5 py-2.5 text-[13.5px] font-bold text-white transition-transform hover:-translate-y-px hover:bg-[#0c5f59] disabled:opacity-50">{t("save")}</button>
+              <button type="button" onClick={save} disabled={busy} className="whitespace-nowrap rounded-[10px] bg-[#0b1f3a] px-5 py-2.5 text-[13.5px] font-bold text-white transition-transform hover:-translate-y-px hover:bg-[#152b4d] disabled:opacity-50">{t("save")}</button>
             </div>
           )}
         </section>

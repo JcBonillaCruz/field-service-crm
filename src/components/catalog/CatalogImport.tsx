@@ -191,7 +191,7 @@ export default function CatalogImport({ module, companyId }: { module: CatalogMo
                 ))}
               </div>
               <div className="mt-6 flex flex-wrap items-center gap-3">
-                <button type="button" onClick={run} disabled={busy} className="rounded-lg bg-[#0f766e] px-5 py-2.5 text-[15px] font-semibold text-white hover:bg-[#0c5f59] disabled:opacity-60">{busy ? t("importing") : t("importN", { n: body.length })}</button>
+                <button type="button" onClick={run} disabled={busy} className="rounded-lg bg-[#0b1f3a] px-5 py-2.5 text-[15px] font-semibold text-white hover:bg-[#152b4d] disabled:opacity-60">{busy ? t("importing") : t("importN", { n: body.length })}</button>
                 <button type="button" onClick={() => setStep(1)} className="rounded-lg border border-slate-200 px-5 py-2.5 text-[15px] font-medium text-slate-700 hover:bg-slate-50">{tc("back")}</button>
                 {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
               </div>
@@ -209,7 +209,7 @@ export default function CatalogImport({ module, companyId }: { module: CatalogMo
                   <ul className="mt-1 max-h-40 list-disc overflow-y-auto pl-5">{result.skipped.slice(0, 50).map((s) => <li key={s}>{s}</li>)}</ul>
                 </div>
               )}
-              <button type="button" onClick={() => router.push(base)} className="mt-6 rounded-lg bg-[#0f766e] px-5 py-2.5 text-[15px] font-semibold text-white hover:bg-[#0c5f59]">{t("goTo", { x: vx.many, lx: vx.many.toLowerCase() })}</button>
+              <button type="button" onClick={() => router.push(base)} className="mt-6 rounded-lg bg-[#0b1f3a] px-5 py-2.5 text-[15px] font-semibold text-white hover:bg-[#152b4d]">{t("goTo", { x: vx.many, lx: vx.many.toLowerCase() })}</button>
             </div>
           )}
         </div>

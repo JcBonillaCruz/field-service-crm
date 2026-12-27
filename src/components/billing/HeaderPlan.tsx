@@ -1,4 +1,5 @@
 "use client";
+import { useOnNavy } from "@/components/header-tone";
 
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
@@ -14,6 +15,7 @@ const panel = "z-50 mt-2 origin-top-right rounded-xl border border-slate-200 bg-
 // Paso 6.25 → 10.4b: en la barra de arriba solo lo necesario. Con el pago automático al día no se muestra nada;
 // lo demás (plan, tarjeta, facturas) vive en el apartado Facturación.
 export default function HeaderPlan({ access, pay, canPay, company }: { access: Access; pay: PayInfo; canPay: boolean; company: string }) {
+  const navy = useOnNavy(); // Paso M.0: letras claras sobre la barra azul marino
   const t = useTranslations("billing");
   const locale = useLocale();
   if (access.state === "courtesy") return null;
@@ -25,16 +27,16 @@ export default function HeaderPlan({ access, pay, canPay, company }: { access: A
     ? t(access.state === "beta" ? "betaLeft" : "trialLeft", { days: access.daysLeft })
     : t("paidUntil", { date: access.until ? lastDay(access.until, locale) : "" });
   const cta = <span className="font-semibold text-[#e8713a]">{trial ? t("subscribe") : t("renew")}</span>;
-  const shown = <span className={`hidden xl:inline ${soon ? "font-medium text-[#b45309]" : "text-slate-500"}`}>{label}</span>;
+  const shown = <span className={`hidden xl:inline ${soon ? (navy ? "font-medium text-amber-300" : "font-medium text-[#b45309]") : navy ? "text-white/70" : "text-slate-500"}`}>{label}</span>;
 
   if (canPay && pay.card) {
-    return <Link href="/dashboard/billing" prefetch={false} className="mr-1 flex items-center gap-2 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-sm hover:bg-white/70">{shown}{cta}</Link>;
+    return <Link href="/dashboard/billing" prefetch={false} className={`mr-1 flex items-center gap-2 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-sm ${navy ? "hover:bg-white/10" : "hover:bg-white/70"}`}>{shown}{cta}</Link>;
   }
   const digits = phoneDigits(pay.phone);
   const text = encodeURIComponent(t("smsText", { company }));
   return (
     <Popover className="relative">
-      <PopoverButton className="mr-1 flex items-center gap-2 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-sm hover:bg-white/70 focus:outline-none">{shown}{cta}</PopoverButton>
+      <PopoverButton className={`mr-1 flex items-center gap-2 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-sm focus:outline-none ${navy ? "hover:bg-white/10" : "hover:bg-white/70"}`}>{shown}{cta}</PopoverButton>
       <PopoverPanel anchor="bottom end" transition className={`${panel} w-[20rem]`}>
         <p className="font-semibold text-[#0b1f3a]">{label}</p>
         {canPay ? <>

@@ -195,7 +195,7 @@ export default function PhotoMarkup({ url, initial, busy = false, onSave, onClos
         <p className="mr-auto truncate text-[15px] font-semibold text-[#0b1f3a]">{t("title")}</p>
         <button type="button" onClick={undo} disabled={!past.length} aria-label={t("undo")} title={t("undo")} className={round}><Ico d={UNDO} /></button>
         <button type="button" onClick={redo} disabled={!future.length} aria-label={t("redo")} title={t("redo")} className={round}><Ico d={REDO} /></button>
-        <button type="button" onClick={save} disabled={!img || saving || busy || !dirty} className="ml-1 whitespace-nowrap rounded-xl bg-[#0f766e] px-4 py-2 text-[14px] font-semibold text-white transition-all duration-150 hover:bg-[#0c5f59] active:scale-95 disabled:opacity-50">
+        <button type="button" onClick={save} disabled={!img || saving || busy || !dirty} className="ml-1 whitespace-nowrap rounded-xl bg-[#0b1f3a] px-4 py-2 text-[14px] font-semibold text-white transition-all duration-150 hover:bg-[#152b4d] active:scale-95 disabled:opacity-50">
           {saving || busy ? t("saving") : t("save")}</button>
       </div>
 
@@ -258,7 +258,7 @@ export default function PhotoMarkup({ url, initial, busy = false, onSave, onClos
               className="mt-2 w-full resize-none rounded-lg border border-slate-200 px-3 py-2 text-[15px] text-[#0b1f3a] outline-none focus:border-[#14a39a]" />
             <div className="mt-3 flex justify-end gap-2">
               <button type="button" onClick={() => setTextAsk(null)} className="rounded-lg px-3 py-1.5 text-[13.5px] font-semibold text-slate-500 hover:bg-slate-100">{t("cancel")}</button>
-              <button type="button" onClick={saveText} className="rounded-lg bg-[#0f766e] px-4 py-1.5 text-[13.5px] font-semibold text-white hover:bg-[#0c5f59]">{t("ok")}</button>
+              <button type="button" onClick={saveText} className="rounded-lg bg-[#0b1f3a] px-4 py-1.5 text-[13.5px] font-semibold text-white hover:bg-[#152b4d]">{t("ok")}</button>
             </div>
           </div>
         </div>

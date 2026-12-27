@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { SiteAddress } from "@/lib/jobs";
+import type { ComingVisit } from "@/components/jobs/plans/ComingSoon";
 
 // =====================================================================
 // Maintenance plans (Paso 5.11): visitas que se repiten y se crean solas.
@@ -114,4 +115,25 @@ export async function loadPlans(sb: SupabaseClient, companyId: string): Promise<
 export async function loadPlanJobIds(sb: SupabaseClient, companyId: string): Promise<Set<string>> {
   const { data, error } = await sb.from("jobs").select("id").eq("company_id", companyId).not("plan_id", "is", null).order("created_at", { ascending: false }).limit(3000);
   return new Set(error ? [] : ((data ?? []) as { id: string }[]).map((r) => r.id));
+}
+
+// =====================================================================
+// Paso M.1 · "Ya vienen": visitas de planes recurrentes de los próximos 14 días (oficios nuevos)
+// =====================================================================
+export async function loadComing(supabase: SupabaseClient, companyId: string, days = 14): Promise<{ visits: ComingVisit[]; reminderDays: number | null }> {
+  type Raw = { id: string; starts_at: string; reminder_sent_at: string | null; customer_reply: string | null;
+    jobs: { id: string; customer_name: string; plan_id: string | null; cancelled_at: string | null; estimated_total: number | null; job_types: { name: string; color: string } | null } };
+  const [v, s] = await Promise.all([
+    supabase.from("job_visits").select("id, starts_at, reminder_sent_at, customer_reply, jobs!inner ( id, customer_name, plan_id, cancelled_at, estimated_total, job_types ( name, color ) )")
+      .eq("company_id", companyId).eq("status", "scheduled").not("jobs.plan_id", "is", null)
+      .gte("starts_at", new Date(Date.now() - 3600000).toISOString()).lt("starts_at", new Date(Date.now() + days * 86400000).toISOString())
+      .order("starts_at").limit(60),
+    supabase.from("job_settings").select("cn_reminder, cn_reminder_days").eq("company_id", companyId).maybeSingle(),
+  ]);
+  const st = s.data as { cn_reminder?: boolean; cn_reminder_days?: number } | null;
+  const visits = ((v.data ?? []) as unknown as Raw[]).filter((x) => !x.jobs.cancelled_at).map((x) => ({
+    id: x.id, job_id: x.jobs.id, starts_at: x.starts_at, reminder_sent_at: x.reminder_sent_at, customer_reply: x.customer_reply,
+    customer_name: x.jobs.customer_name, type_name: x.jobs.job_types?.name ?? null, type_color: x.jobs.job_types?.color ?? null, price: x.jobs.estimated_total,
+  }));
+  return { visits, reminderDays: st?.cn_reminder ? st.cn_reminder_days ?? 1 : null };
 }

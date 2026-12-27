@@ -193,7 +193,7 @@ export function SlideOver({ open, onClose, title, children, width = "max-w-[460p
   );
 }
 
-export const btnPrimary = "rounded-lg bg-[#0f766e] px-5 py-2.5 text-[15px] font-semibold text-white transition-colors hover:bg-[#0c5f59] disabled:opacity-60";
+export const btnPrimary = "rounded-lg bg-[#0b1f3a] px-5 py-2.5 text-[15px] font-semibold text-white transition-colors hover:bg-[#152b4d] disabled:opacity-60";
 export const btnGhost = "rounded-lg border border-slate-200 bg-white px-5 py-2.5 text-[15px] font-medium text-slate-700 transition-colors hover:bg-slate-50";
 
 export function Toast({ text }: { text: string }) {

@@ -368,7 +368,7 @@ function LineSheet({ open, line, items, showDiscount, priceLabel, onClose, onSav
           </div>
           <div className="grid grid-cols-2 gap-3 border-t border-slate-200 bg-white px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
             <button type="button" onClick={() => save(true)} className="rounded-xl border-2 border-[#0f766e] py-3 text-[16px] font-semibold text-[#0f766e] active:scale-[0.98]">{line ? t("saveAddNew") : t("saveNew")}</button>
-            <button type="button" onClick={() => save(false)} className="rounded-xl bg-[#0f766e] py-3 text-[16px] font-semibold text-white active:scale-[0.98]">{t("save")}</button>
+            <button type="button" onClick={() => save(false)} className="rounded-xl bg-[#0b1f3a] py-3 text-[16px] font-semibold text-white active:scale-[0.98]">{t("save")}</button>
           </div>
         </>
       )}

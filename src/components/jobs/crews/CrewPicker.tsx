@@ -31,10 +31,10 @@ export function CrewPicker({ crews, value, onChange }: { crews: CrewWithMembers[
   const t = useTranslations("crews");
   const cur = crews.find((c) => c.id === value);
   return (
-    <div className="max-w-sm">
+    <div>
       <SelectMenu value={value} onChange={onChange} ariaLabel={t("pick")}
         options={[{ value: "", label: t("noCrew") }, ...crews.map((c) => ({ value: c.id, label: c.name }))]} />
-      <p className="mt-1 text-[12px] text-slate-400">{cur ? t("pickedHint", { n: cur.members.filter((m) => m.is_active).length }) : t("pickHint")}</p>
+      <p className="mt-1 text-[12.5px] text-slate-600">{cur ? t("pickedHint", { n: cur.members.filter((m) => m.is_active).length }) : t("pickHint")}</p>
     </div>
   );
 }

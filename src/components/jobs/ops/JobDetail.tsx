@@ -1,4 +1,6 @@
 "use client";
+import { NEW_TRADES } from "@/lib/admin-data";
+import { useCompanyModule } from "@/components/module-ctx";
 
 import CrewAttendance from "@/components/jobs/crews/CrewAttendance";
 import JobLinkChip from "@/components/construction/JobLinkChip";
@@ -22,8 +24,12 @@ import { Timeline } from "@/components/catalog/DetailBits";
 import JobChat from "@/components/jobs/JobChat";
 import JobPhases from "@/components/jobs/JobPhases";
 import JobFiles from "@/components/jobs/JobFiles";
+import PermitCard from "@/components/permits/PermitCard";
+import type { Permit } from "@/lib/permits";
 import JobForms from "@/components/jobs/forms/JobForms";
+import PoolVisit from "@/components/pools/PoolVisit";
 import SiteEquipment from "@/components/jobs/forms/SiteEquipment";
+import JobNumberGear from "@/components/jobs/ops/JobNumberGear";
 import JobCoupon from "@/components/jobs/JobCoupon";
 import JobInvoice, { AddServiceSheet, InvoiceNudge } from "@/components/jobs/JobInvoice";
 import CustomerNotices, { RescheduleBanner, useCustomerNotices } from "@/components/jobs/CustomerNotices";
@@ -32,6 +38,7 @@ import JobProfit from "@/components/jobs/JobProfit";
 import { useTranslations } from "next-intl";
 import { useJobsTx } from "@/i18n/useJobsTx";
 import { useJobError } from "@/i18n/useFmt";
+import { onLive } from "@/lib/live";
 type Visit = {
   id: string; visit_no: number; status: VisitStatus; starts_at: string | null; ends_at: string | null; arrival_window_min: number; techs: TechChip[];
   on_my_way_at: string | null; started_at: string | null; finished_at: string | null;
@@ -40,7 +47,7 @@ type Line = { id: string; name: string; description: string | null; quantity: nu
 type Check = { id: string; label: string; is_required: boolean; done: boolean; done_by_name: string | null; done_at: string | null };
 type Part = { movement_id: string; name: string; sku: string | null; qty: number; at: string; by: string | null };
 type Ev = { id: string; kind: string; message: string; detail: string | null; actor_name: string | null; created_at: string };
-type Form = { id: string; kind: "work" | "tune_up"; data: Record<string, unknown>; alerts: string[]; submitted_by_name: string | null; submitted_at: string | null; created_at: string };
+type Form = { id: string; kind: "work" | "tune_up" | "plumbing" | "drain_camera" | "water_heater" | "electrical"; data: Record<string, unknown>; alerts: string[]; submitted_by_name: string | null; submitted_at: string | null; created_at: string };
 type Photo = { id: string; path: string; kind: string; caption: string | null; uploaded_by_name: string | null; created_at: string };
 type Equip = { id: string; kind: string; brand: string | null; model: string | null; serial: string | null; location_note: string | null; warranty: string; is_active: boolean };
 export type JobDetailDoc = { id: string; kind: string; number: string; status: string; total: number; amount_paid: number };
@@ -74,6 +81,7 @@ export default function JobDetail({ companyId, data, docs, photoUrls, isOwner, s
   companyId: string; data: JobDetailData; docs: JobDetailDoc[]; photoUrls: Record<string, string>; isOwner: boolean; seeProfit?: boolean; settings: JobSettings;
   plan?: { id: string; name: string } | null; // Paso 5.11: el plan de mantenimiento que creó este trabajo
 }) {
+  const mod = useCompanyModule(); // Paso M.0: oficio de la compañía
   const T = useTranslations("jobDetail");
   const jt = useJobsTx();
   const groupTone = useGroupTones();
@@ -89,22 +97,18 @@ export default function JobDetail({ companyId, data, docs, photoUrls, isOwner, s
   const [toast, setToast] = useState<{ m: string; err?: boolean } | null>(null);
   const [photo, setPhoto] = useState<Photo | null>(null);
   const [phasePct, setPhasePct] = useState<number | null>(null); // Paso 5.4: avance por fases
+  const [openPermits, setOpenPermits] = useState<Permit[]>([]); // Paso M.0b
   const [serviceOpen, setServiceOpen] = useState(false); // Paso 5.6: servicios editables
   const [invKey, setInvKey] = useState(0);
   const flash = (m: string, err = false) => { setToast({ m, err }); setTimeout(() => setToast((x) => (x?.m === m ? null : x)), err ? 5000 : 2600); };
 
   // En vivo: si el colaborador cambia el estado o la oficina lo mueve, la ficha se actualiza sola
   useEffect(() => {
-    const sb = createClient();
     let t: ReturnType<typeof setTimeout>;
     const again = () => { clearTimeout(t); t = setTimeout(() => router.refresh(), 700); };
-    const ch = sb.channel(`job-${j.id}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "jobs", filter: `id=eq.${j.id}` }, again)
-      .on("postgres_changes", { event: "*", schema: "public", table: "job_visits", filter: `job_id=eq.${j.id}` }, again)
-      .on("postgres_changes", { event: "*", schema: "public", table: "job_visit_techs", filter: `company_id=eq.${companyId}` }, again)
-      .subscribe();
+    const off = onLive(["jobs", "job_visits", "job_visit_techs"], again, { job: j.id });
     const tick = setInterval(() => setNow(Date.now()), 30000);
-    return () => { clearTimeout(t); clearInterval(tick); sb.removeChannel(ch); };
+    return () => { clearTimeout(t); clearInterval(tick); off(); };
   }, [j.id, companyId, router]);
 
   const cv = useMemo(() => currentVisit(data.visits), [data.visits]);
@@ -163,6 +167,13 @@ export default function JobDetail({ companyId, data, docs, photoUrls, isOwner, s
     if (error) return flash(jobError(error), true);
     flash(T("feeAdded")); router.refresh();
   }
+  // Paso M.0b: el permiso como un renglón más de lo que se le cobra al cliente
+  async function addPermitLine(name: string, amount: number) {
+    if (data.lines.some((l) => l.name === name) && !(await askConfirm({ title: T("permitTwiceQ"), message: T("permitTwiceMsg"), confirmLabel: T("addFee") }))) return false;
+    const { error } = await createClient().from("job_lines").insert({ company_id: companyId, job_id: j.id, position: data.lines.length, kind: "service", name, quantity: 1, rate: amount, amount, source: "office" });
+    if (error) { flash(jobError(error), true); return false; }
+    setInvKey((k) => k + 1); router.refresh(); return true;
+  }
   const phone = j.customer_phone?.replace(/[^\d+]/g, "");
 
   // Paso 5.6: quitar un servicio del trabajo (las piezas escaneadas son inventario y no se quitan aquí)
@@ -184,7 +195,7 @@ export default function JobDetail({ companyId, data, docs, photoUrls, isOwner, s
   }
   async function officeAction(a: "finish" | "resume") {
     if (!cv) return;
-    if (a === "finish" && !(await askConfirm({ title: T("finishQ", { name: j.customer_name || j.number }), message: T("finishMsg"), confirmLabel: T("markFinished"), tone: "green" }))) return;
+    if (a === "finish" && !(await askConfirm({ title: T("finishQ", { name: j.customer_name || j.number }), message: openPermits.length && settings.permit_lock !== false ? T("finishPermit") : T("finishMsg"), confirmLabel: T("markFinished"), tone: "green" }))) return;
     setBusy(a);
     const { error } = await createClient().rpc("job_office_action", { p_visit: cv.id, p_action: a, p_reason: null, p_note: null });
     setBusy("");
@@ -204,10 +215,12 @@ export default function JobDetail({ companyId, data, docs, photoUrls, isOwner, s
           </Link>
           <span className="lg:hidden">{group === "done" && !cancelled ? <StatusArt s="completed" size={34} /> : <ProgressRing pct={cancelled ? 0 : pct} size={34} stroke={4} color={cancelled ? "#94a3b8" : groupTone[group]} />}</span>
           <span className="hidden lg:block">{group === "done" && !cancelled ? <StatusArt s="completed" size={58} /> : <ProgressRing pct={cancelled ? 0 : pct} size={58} stroke={5} color={cancelled ? "#94a3b8" : groupTone[group]} />}</span>
-          <span className="min-w-0 flex-1 truncate whitespace-nowrap text-[13px] font-semibold text-slate-400 lg:hidden">{T("jobNum", { n: j.number })}</span>
+          <span className="flex min-w-0 flex-1 items-center gap-1 lg:hidden"><span className="truncate whitespace-nowrap text-[13px] font-semibold text-slate-400">{T("jobNum", { n: j.number })}</span><JobNumberGear companyId={companyId} jobId={j.id} number={j.number} prefix={settings.job_prefix} next={settings.job_next} /></span>
           <div className="order-last min-w-0 basis-full lg:order-none lg:basis-auto lg:flex-1">
             <p className="flex flex-wrap items-center gap-2 text-[13px] font-semibold text-slate-400">
               <span className="hidden lg:inline">{T("jobNum", { n: j.number })}</span>
+              {/* Paso M.1: número de trabajo editable con el engranaje */}
+              <span className="hidden lg:inline-flex"><JobNumberGear companyId={companyId} jobId={j.id} number={j.number} prefix={settings.job_prefix} next={settings.job_next} /></span>
               <JobLinkChip jobId={j.id} />
               {plan && <Link prefetch={false} href={`/dashboard/jobs/plans/${plan.id}`} title={T("planTitle", { name: plan.name })} className="transition-transform hover:-translate-y-px"><PlanTag label={T("planLabel")} /></Link>}
               {data.type && <span className="rounded-full px-2 py-0.5 text-[11.5px]" style={{ background: `${data.type.color}18`, color: data.type.color }}>{data.type.name}</span>}
@@ -237,7 +250,7 @@ export default function JobDetail({ companyId, data, docs, photoUrls, isOwner, s
             {!cancelled && !j.invoice_id && j.customer_id && (j.status === "completed" || data.lines.length > 0) && (
               <button type="button" disabled={busy === "invoice"} onClick={createInvoice} className="inline-flex h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-[14px] font-medium text-slate-700 transition-colors hover:border-[#14a39a] hover:text-[#0f766e] disabled:opacity-60"><Icon d="M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h4" />{T("createInvoice")}</button>
             )}
-            <Link prefetch={false} href={`/dashboard/jobs/${j.id}/edit`} className="group inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#0f766e] px-3 text-[13.5px] font-semibold text-white lg:h-10 lg:gap-2 lg:px-4 lg:text-[14px] shadow-sm shadow-[#0f766e]/30 transition-colors hover:bg-[#0c5f59]">
+            <Link prefetch={false} href={`/dashboard/jobs/${j.id}/edit`} className="group inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#0b1f3a] px-3 text-[13.5px] font-semibold text-white lg:h-10 lg:gap-2 lg:px-4 lg:text-[14px] shadow-sm shadow-[#0b1f3a]/30 transition-colors hover:bg-[#152b4d]">
               <span className="transition-transform duration-200 group-hover:-rotate-12 group-hover:scale-110"><Icon d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" /></span>{T("edit")}
             </Link>
           </div>
@@ -268,6 +281,9 @@ export default function JobDetail({ companyId, data, docs, photoUrls, isOwner, s
         <div className="min-w-0 space-y-4">
           {/* Paso 5.6b: el técnico terminó, pero falta enviar la factura */}
           {!cancelled && j.status === "completed" && <InvoiceNudge jobId={j.id} refreshKey={invKey + data.lines.length + (invoice ? 1 : 0)} onToast={flash} onChanged={() => router.refresh()} />}
+          {/* Paso M.0b: permiso de la ciudad, arriba para que siempre se vea qué falta */}
+          <PermitCard companyId={companyId} jobId={j.id} seeMoney={isOwner || seeProfit} readOnly={cancelled} onToast={flash} onOpen={setOpenPermits} onChanged={() => router.refresh()}
+            onAddLine={cancelled ? undefined : addPermitLine} />
           {/* Paso 5.8: el cliente pidió otro horario desde el recordatorio */}
           {!cancelled && <RescheduleBanner state={notices.state} jobId={j.id} phone={j.customer_phone} />}
           {afterHours && !cancelled && (
@@ -412,10 +428,11 @@ export default function JobDetail({ companyId, data, docs, photoUrls, isOwner, s
           {/* Fotos, reportes y documentos por fase (Paso 5.4) */}
           <JobFiles jobId={j.id} readOnly={cancelled} />
 
+          {mod === "pool" && <PoolVisit office jobId={j.id} companyId={companyId} visitId={cv?.id ?? null} canFill={!cancelled} onToast={flash} />}
           {/* Formularios del campo y equipos del Job Site (Paso 5.5) */}
           <JobForms jobId={j.id} companyId={companyId} addressId={j.address_id ?? null} formKind={data.type?.form_kind ?? null} visitId={cv?.id ?? null}
             readOnly={cancelled} jobLabel={`${j.customer_name || T("job")} · ${j.number}`} onToast={flash} />
-          <SiteEquipment companyId={companyId} jobId={j.id} addressId={j.address_id ?? null} readOnly={cancelled} onToast={flash} />
+          {!NEW_TRADES.has(mod) && <SiteEquipment companyId={companyId} jobId={j.id} addressId={j.address_id ?? null} readOnly={cancelled} onToast={flash} />}
 
           {/* Historial */}
           <section className={`${card} p-5`}>

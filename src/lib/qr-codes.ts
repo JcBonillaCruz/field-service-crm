@@ -26,10 +26,10 @@ export type BrandColor = { id: string; name: string; hex: string; cmyk: string |
 export const QR_SELECT = "id, company_id, code, name, kind, dynamic, content, target, design, scan_count, last_scan_at, created_at, updated_at, deleted_at, downloads";
 
 export const DEFAULT_DESIGN: QrDesign = {
-  ec: "H", margin: 4, body: "rounded", eyeFrame: "rounded", eyeInner: "rounded", fg: "#1a2744", bg: "#ffffff", eyeFrameColor: "#e8713a", eyeInnerColor: "#1a2744",
+  ec: "M", margin: 4, body: "rounded", eyeFrame: "rounded", eyeInner: "rounded", fg: "#1a2744", bg: "#ffffff", eyeFrameColor: "#e8713a", eyeInnerColor: "#1a2744",
   transparent: false, gradient: "none", fg2: "#0f766e", gradientAngle: 45, logoSize: 0.22, logoPad: 1, logoRadius: 0.32, logoBg: true,
   frame: "bottom", frameText: "Scan me", frameColor: "#1a2744", frameTextColor: "#ffffff", radius: 0.06,
-  eyeRot: 0, eyeRotEach: [0, 0, 0], eyeFollow: false, logoStyle: "card", logoBorder: "#e3e8ee", logoRound: 0, logoFill: "white",
+  eyeRot: 0, eyeRotEach: [0, 0, 0], eyeFollow: false, logoStyle: "card", logoBorder: "#e3e8ee", logoRound: 0, logoFill: "white", starColor: "#f5c52b",
 };
 
 const digits = (s: string) => (s || "").replace(/\D/g, "");

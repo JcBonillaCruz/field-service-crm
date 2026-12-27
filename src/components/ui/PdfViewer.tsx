@@ -71,7 +71,7 @@ export default function PdfViewer({ doc, onClose }: { doc: PdfDoc; onClose: () =
             {/* Paso 11.9e: Ver PDF (el PDF de verdad en otra pestaña) · Descargar PDF · Imprimir */}
             <button type="button" onClick={open} disabled={!url} className={`${btn} border border-slate-200 text-slate-700 hover:bg-slate-50`}>{icon(I.open)}<span className="hidden sm:inline">{t("view")}</span></button>
             <button type="button" onClick={download} disabled={!url} className={`${btn} border border-slate-200 text-slate-700 hover:bg-slate-50`}>{icon(I.down)}<span className="hidden sm:inline">{t("download")}</span></button>
-            <button type="button" onClick={print} disabled={!url} className={`${btn} bg-[#0f766e] text-white hover:bg-[#0b5f59]`}>{icon(I.print)}{t("print")}</button>
+            <button type="button" onClick={print} disabled={!url} className={`${btn} bg-[#0b1f3a] text-white hover:bg-[#152b4d]`}>{icon(I.print)}{t("print")}</button>
           </>}
           <button type="button" onClick={onClose} aria-label={t("close")} className="group flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-[#fff1f2] hover:text-[#e11d48]">
             <svg viewBox="0 0 20 20" className="h-5 w-5 transition-transform duration-200 group-hover:rotate-90" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round"><path d="M5 5l10 10M15 5 5 15" /></svg>

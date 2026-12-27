@@ -1,7 +1,7 @@
 import { applyTypePay, loadTypePay } from "@/lib/type-pay";
 import { headers } from "next/headers";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { getSession } from "@/lib/session";
+import { getJobSettings, getSession } from "@/lib/session";
 import type { TeamMember } from "@/lib/jobs";
 import type { RawReport } from "@/lib/job-reports";
 import type { TimeEntry } from "@/lib/timesheets";
@@ -17,7 +17,7 @@ export const canSeeCompanyMoney = (role: string | null | undefined) => role === 
 export async function financeContext() {
   const { supabase, current, user } = await getSession();
   if (!current) return { supabase, current: null, user, tz: "America/Chicago", weekStartsOn: 0, today: "" };
-  const { data } = await supabase.from("job_settings").select("timezone, week_starts_on").eq("company_id", current.id).maybeSingle();
+  const { data } = await getJobSettings(current.id);
   const tz = safeTz(data?.timezone as string | undefined, headers().get("x-vercel-ip-timezone"));
   return { supabase, current, user, tz, weekStartsOn: Number(data?.week_starts_on ?? 0) || 0, today: dayKeyIn(tz)(new Date()) };
 }

@@ -16,6 +16,7 @@ import SelectMenu from "@/components/ui/SelectMenu";
 import { useSwipe } from "@/components/ui/useSwipe";
 import PipelineSettings from "@/components/pipeline/PipelineSettings";
 import { PipelineArt } from "@/components/pipeline/PipelineArt";
+import { onLive } from "@/lib/live";
 
 // =====================================================================
 // Paso 11.6 · Tablero de ventas: Lead nuevo → Contactado → Cotización enviada → Seguimiento → Ganado / Perdido
@@ -72,13 +73,10 @@ export default function PipelineBoard({ companyId, actor, initialLeads, initialQ
   useEffect(() => {
     let tm: ReturnType<typeof setTimeout>;
     const later = () => { clearTimeout(tm); tm = setTimeout(reload, 500); };
-    const ch = sb.channel(`pipeline-${companyId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "leads", filter: `company_id=eq.${companyId}` }, later)
-      .on("postgres_changes", { event: "*", schema: "public", table: "sales_docs", filter: `company_id=eq.${companyId}` }, later)
-      .subscribe();
+    const off = onLive(["leads", "sales_docs"], later);
     const onFocus = () => later();
     window.addEventListener("focus", onFocus);
-    return () => { clearTimeout(tm); sb.removeChannel(ch); window.removeEventListener("focus", onFocus); };
+    return () => { clearTimeout(tm); off(); window.removeEventListener("focus", onFocus); };
   }, [sb, companyId, reload]);
 
   // ---------- Tarjetas, filtro y totales ----------
@@ -211,7 +209,7 @@ export default function PipelineBoard({ companyId, actor, initialLeads, initialQ
               {t("followSettings")}
             </button>
           )}
-          <Link prefetch={false} href="/dashboard/quotes/new" className="inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#0f766e] px-4 text-[14px] font-semibold text-white transition-colors hover:bg-[#0c5f59]">
+          <Link prefetch={false} href="/dashboard/quotes/new" className="inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#0b1f3a] px-4 text-[14px] font-semibold text-white transition-colors hover:bg-[#152b4d]">
             <span className="text-[17px] leading-none">+</span>{t("newQuote")}
           </Link>
         </div>
@@ -419,7 +417,7 @@ function LostDialog({ c, busy, onClose, onSave }: { c: Card; busy: boolean; onCl
       <div className="mt-3 flex justify-end gap-2 border-t border-slate-100 px-5 py-3">
         <button type="button" onClick={onClose} className="h-10 rounded-xl px-4 text-[14px] font-semibold text-slate-600 hover:bg-slate-100">{tc("cancel")}</button>
         <button type="button" disabled={!reason || busy || (reason === "other" && !note.trim())} onClick={() => onSave(reason, note)}
-          className="h-10 whitespace-nowrap rounded-xl bg-[#0f766e] px-4 text-[14px] font-semibold text-white transition-colors hover:bg-[#0c5f59] disabled:opacity-40">{busy ? tc("loading") : t("lostSave")}</button>
+          className="h-10 whitespace-nowrap rounded-xl bg-[#0b1f3a] px-4 text-[14px] font-semibold text-white transition-colors hover:bg-[#152b4d] disabled:opacity-40">{busy ? tc("loading") : t("lostSave")}</button>
       </div>
     </Floating>
   );

@@ -14,13 +14,14 @@ const display = (s: string) => { if (!s) return ""; const d = fromStr(s); return
 
 // Calendario con nuestro diseño (reemplaza el del navegador)
 export default function DatePicker({
-  value, onChange, placeholder = "mm/dd/yyyy", minDate, id,
+  value, onChange, placeholder = "mm/dd/yyyy", minDate, id, asLink,
 }: {
   value: string;
   onChange: (v: string) => void;
   placeholder?: string;
   minDate?: string; // "yyyy-mm-dd": los días anteriores salen apagados (como Zoho)
   id?: string;
+  asLink?: boolean; // solo el mes con el calendario ("Diciembre 2026"): va junto a los 7 días de DayPick
 }) {
   const t = useTranslations("datePicker");
   const tag = intlTag(useLocale());
@@ -39,11 +40,18 @@ export default function DatePicker({
 
   return (
     <Popover className="relative">
+      {asLink ? (
+        <PopoverButton id={id} onClick={() => setCursor(value ? fromStr(value) : new Date())} className="flex h-9 items-center gap-[7px] rounded-lg text-[13.5px] font-semibold text-[#0b5a54] outline-none hover:underline focus-visible:underline">
+          <svg viewBox="0 0 24 24" className="h-[17px] w-[17px]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4" /></svg>
+          {(() => { const m = (value ? fromStr(value) : new Date()).toLocaleDateString(tag, { month: "long", year: "numeric" }).replace(" de ", " "); return m.charAt(0).toUpperCase() + m.slice(1); })()}
+        </PopoverButton>
+      ) : (
       <PopoverButton id={id} className="flex w-full items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-left text-[15px] focus:border-[#0f766e] focus:bg-white focus:outline-none data-[open]:border-[#0f766e] data-[open]:bg-white">
         <span className={value ? "text-slate-800" : "text-slate-400"}>{value ? display(value) : placeholder === "mm/dd/yyyy" ? t("ph") : placeholder}</span>
         <svg viewBox="0 0 20 20" className="h-5 w-5 text-slate-400" fill="none" stroke="currentColor" strokeWidth="1.6"><rect x="3" y="4" width="14" height="13" rx="2" /><path d="M3 8h14M7 2v3M13 2v3" strokeLinecap="round" /></svg>
       </PopoverButton>
-      <PopoverPanel anchor="bottom start" transition
+      )}
+      <PopoverPanel anchor={asLink ? "bottom end" : "bottom start"} transition
         className="z-[100] mt-1 w-72 origin-top rounded-xl border border-slate-200 bg-white p-3 shadow-[0_12px_40px_rgba(15,40,60,0.18)] transition duration-150 ease-out data-[closed]:scale-95 data-[closed]:opacity-0">
         {({ close }) => (
           <>
@@ -77,7 +85,7 @@ export default function DatePicker({
               })}
             </div>
             <div className="mt-2 flex items-center justify-between px-1 text-sm">
-              <button type="button" onClick={() => { onChange(""); close(); }} className="font-medium text-slate-500 hover:text-slate-800">{t("clear")}</button>
+              {asLink ? <span /> : <button type="button" onClick={() => { onChange(""); close(); }} className="font-medium text-slate-500 hover:text-slate-800">{t("clear")}</button>}
               <button type="button" onClick={() => { const td = toStr(new Date()); onChange(td); setCursor(new Date()); close(); }} className="font-medium text-[#0f766e]">{t("today")}</button>
             </div>
           </>

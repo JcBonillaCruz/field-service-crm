@@ -26,6 +26,10 @@ export type TaxBreak = { name: string; rate: number; amount: number };
 export type Surcharge = { name: string; kind: "flat" | "percent"; value: number; amount?: number };
 export const INCOME_ACCOUNTS = ["Sales", "Service Income", "Labor Income", "Materials Income", "General Income", "Other Charges", "Shipping Charge", "Late Fee Income", "Discount"];
 
+// Paso M.0b · line = su propio renglón con precio · included = dentro del precio · not_required · confirm. "No mencionarlo" no guarda nada (el cliente podría leerlo).
+export type QuotePermit = { show: "line" | "included" | "not_required" | "confirm"; kind?: string | null; price?: number | null };
+export const permitNote = (d: { kind: DocKind; permit?: QuotePermit | null }) => (d.kind === "quote" && d.permit && d.permit.show !== "line" && ["included", "not_required", "confirm"].includes(d.permit.show) ? d.permit.show : null);
+
 export type SalesDoc = {
   id: string; company_id: string; kind: DocKind; number: string; customer_id: string | null; customer_name: string; emails: string[];
   billing_address: AddressSnap; site_address: AddressSnap; address_id: string | null;
@@ -49,6 +53,7 @@ export type SalesDoc = {
   card_pct?: number | null; card_paid?: number | null;
   // Paso 11.6: pipeline de ventas
   followups_sent?: number | null; last_followup_at?: string | null; pipeline_followup?: boolean | null; lost_reason?: string | null;
+  permit?: QuotePermit | null; // Paso M.0b: lo que el cliente lee del permiso de la ciudad
   cash_discount?: number | null; // solo en la vista para el cliente (no se guarda)
   // Paso C.3: factura de avance de un proyecto de construcción (foto del avance para el PDF)
   construction_project_id?: string | null; construction_payment_id?: string | null; progress?: unknown;

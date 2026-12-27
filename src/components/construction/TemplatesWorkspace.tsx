@@ -31,7 +31,7 @@ export const fld = "h-10 w-full rounded-lg border border-slate-200 bg-white px-3
 export const card = "rounded-2xl border border-[#e3e9ec] bg-white";
 export const lbl = "text-[11.5px] font-semibold text-[#5b6b80]";
 export const btn = "inline-flex items-center gap-1.5 whitespace-nowrap rounded-[10px] border border-[#d5dee3] bg-white px-3.5 py-2 text-[13px] font-bold text-[#0b1f3a] transition-colors duration-100 hover:border-[#14a39a] hover:bg-[#e9f7f4] hover:text-[#0f766e] disabled:opacity-50";
-export const btnPri = "inline-flex items-center gap-1.5 whitespace-nowrap rounded-[10px] border border-[#0f766e] bg-[#0f766e] px-3.5 py-2 text-[13px] font-bold text-white transition-colors duration-100 hover:bg-[#e9f7f4] hover:text-[#0f766e] disabled:opacity-50";
+export const btnPri = "inline-flex items-center gap-1.5 whitespace-nowrap rounded-[10px] border border-[#0b1f3a] bg-[#0b1f3a] px-3.5 py-2 text-[13px] font-bold text-white transition-colors duration-100 hover:bg-[#e9f7f4] hover:text-[#0f766e] disabled:opacity-50";
 
 const toDraft = (t: StageTemplate): Draft => ({ id: t.id, name: t.name, kind: t.kind, normal_days: t.normal_days, stages: t.stages.map((s) => ({ ...s })), payments: t.payments.map((p) => ({ ...p })) });
 const blankStage = (): TemplateStage => ({ id: newId(), name: "", includes: "", excludes: "", who: "us", days: 1, weight: 0 });

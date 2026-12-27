@@ -86,7 +86,7 @@ export default function AdminPushButton() {
       <span role="dialog" className="absolute right-0 top-11 z-40 w-[270px] rounded-xl border border-slate-200 bg-white p-3.5 text-left shadow-[0_14px_40px_rgba(15,40,60,0.18)] animate-[bp-pop-in_0.2s_ease-out]">
         <span className="block text-[13px] font-semibold text-[#0b1f3a]">{t("blockedTitle")}</span>
         <span className="mt-1.5 block text-[12.5px] leading-relaxed text-slate-600">{t("blockedSteps")}</span>
-        <button type="button" onClick={() => setHelp(false)} className="mt-2.5 rounded-lg bg-[#0f766e] px-3 py-1.5 text-[12.5px] font-semibold text-white">{t("blockedOk")}</button>
+        <button type="button" onClick={() => setHelp(false)} className="mt-2.5 rounded-lg bg-[#0b1f3a] px-3 py-1.5 text-[12.5px] font-semibold text-white">{t("blockedOk")}</button>
       </span>
     )}
     </span>

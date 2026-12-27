@@ -144,7 +144,7 @@ export default function LabelDesigner({ companyName, items, initial, stock, barc
             <div className="flex gap-2">
               <Link prefetch={false} href="/dashboard/inventory" className="rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-[14.5px] font-medium text-slate-700 hover:bg-slate-50">{tc("cancel")}</Link>
               <button type="button" disabled={!labels.length} onClick={() => window.print()}
-                className="inline-flex items-center gap-2 rounded-lg bg-[#0f766e] px-5 py-2.5 text-[15px] font-semibold text-white shadow-sm transition-colors hover:bg-[#0c5f59] disabled:opacity-50">
+                className="inline-flex items-center gap-2 rounded-lg bg-[#0b1f3a] px-5 py-2.5 text-[15px] font-semibold text-white shadow-sm transition-colors hover:bg-[#152b4d] disabled:opacity-50">
                 <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M7 8V3h10v5M6 17H4V9h16v8h-2M7 14h10v7H7z" /></svg>
                 {t("print")}
               </button>

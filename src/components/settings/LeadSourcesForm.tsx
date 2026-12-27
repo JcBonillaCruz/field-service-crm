@@ -84,7 +84,7 @@ export default function LeadSourcesForm({ companyId, initial, counts, needsSql }
             <form onSubmit={add} className="flex gap-2">
               <input value={name} maxLength={60} onChange={(e) => setName(e.target.value)} placeholder={t("newPh")} autoComplete="bp-off" className={`${inputClass} min-w-0 flex-1`} />
               <button type="submit" disabled={!name.trim()}
-                className="shrink-0 rounded-lg bg-[#0f766e] px-4 text-[14px] font-semibold text-white transition-all hover:-translate-y-px hover:bg-[#0c5f59] disabled:opacity-50">{t("add")}</button>
+                className="shrink-0 rounded-lg bg-[#0b1f3a] px-4 text-[14px] font-semibold text-white transition-all hover:-translate-y-px hover:bg-[#152b4d] disabled:opacity-50">{t("add")}</button>
             </form>
             <ul className="mt-4 divide-y divide-slate-100">
               {list.map((s, i) => {
@@ -98,7 +98,7 @@ export default function LeadSourcesForm({ companyId, initial, counts, needsSql }
                         <form onSubmit={(e) => { e.preventDefault(); const v = edit.name.trim(); if (v && v !== s.name) patch(s.id, { name: v }); setEdit(null); }} className="flex gap-1.5">
                           <input autoFocus value={edit.name} maxLength={60} onChange={(e) => setEdit({ ...edit, name: e.target.value })} onKeyDown={(e) => e.key === "Escape" && setEdit(null)}
                             autoComplete="bp-off" className={`${inputClass} py-1.5`} />
-                          <button type="submit" className="rounded-lg bg-[#0f766e] px-3 text-[13px] font-semibold text-white">{t("save")}</button>
+                          <button type="submit" className="rounded-lg bg-[#0b1f3a] px-3 text-[13px] font-semibold text-white">{t("save")}</button>
                         </form>
                       ) : (
                         <>

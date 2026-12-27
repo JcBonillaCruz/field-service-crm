@@ -76,7 +76,7 @@ export default function VisitPopover({ v, rect, pinned, onClose, onEnter, onLeav
   );
   const actBtn = (label: string, a: OfficeAction, tone: "teal" | "plain" | "green") => (
     <button key={a} type="button" onClick={() => onAction(v, a)}
-      className={`rounded-lg px-3 py-1.5 text-[13px] font-semibold transition-colors ${tone === "teal" ? "bg-[#0f766e] text-white hover:bg-[#0c5f59]" : tone === "green" ? "bg-[#16a34a] text-white hover:bg-[#15803d]" : "border border-slate-200 text-slate-700 hover:bg-slate-50"}`}>{label}</button>
+      className={`rounded-lg px-3 py-1.5 text-[13px] font-semibold transition-colors ${tone === "teal" ? "bg-[#0b1f3a] text-white hover:bg-[#152b4d]" : tone === "green" ? "bg-[#16a34a] text-white hover:bg-[#15803d]" : "border border-slate-200 text-slate-700 hover:bg-slate-50"}`}>{label}</button>
   );
   const st2 = v.visit_status;
   const actions = st2 === "paused" || st2 === "on_hold" ? [actBtn(t("resumeWork"), "resume", "teal"), actBtn(t("finishJob"), "finish", "plain")]

@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
 import ColorPicker, { hexToCmyk } from "@/components/ui/ColorPicker";
-import { BODY, EYE_FRAME, EYE_INNER, FRAMES, QrOptions, bodyPreviewPath, buildQrSvg, logoStyleOf, logoWasReduced } from "@/lib/qr-design";
+import { BODY, EYE_FRAME, EYE_INNER, FRAMES, FRAMES_NO_TEXT, FRAMES_WITH_STARS, MIN_MARGIN, QrOptions, bodyPreviewPath, buildQrSvg, logoStyleOf, logoWasReduced } from "@/lib/qr-design";
 import { BrandColor, DEFAULT_DESIGN, QR_KINDS, QrDownload, QrDesign, QrFields, QrKind, QrRecord, canBeDynamic, newShortCode, qrPayload, qrSummary, shortUrl } from "@/lib/qr-codes";
 import { shapeLabel } from "@/lib/qr-labels";
 import { createClient } from "@/lib/supabase/client";
@@ -226,7 +226,7 @@ export default function QrStudio({ companyId, company, logoUrl, phone, website, 
       try { out[k] = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(buildQrSvg({ ...o, ec: "L", margin: 2, body: "square", logo: null, text: "BP", frame: k }))}`; } catch { /* nada */ }
     }
     return out;
-  }, [o.frameColor, o.frameTextColor, o.frameText, o.bg, o.fg, o.eyeFrameColor, o.eyeInnerColor, o.transparent]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [o.frameColor, o.frameTextColor, o.frameText, o.bg, o.fg, o.eyeFrameColor, o.eyeInnerColor, o.transparent, o.starColor, o.ringColor]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     try { if ("scrollRestoration" in history) history.scrollRestoration = "manual"; } catch { /* nada */ }
     window.scrollTo(0, 0);
@@ -408,7 +408,8 @@ export default function QrStudio({ companyId, company, logoUrl, phone, website, 
     const bgc = o.transparent ? "#ffffff" : o.bg;
     void bgc; void contrast;
     const accent = info.filter((x) => x.hex !== dark.hex && x.lum < 250).sort((a, b) => b.sat - a.sat)[0] ?? dark;
-    up({ fg: dark.hex, eyeFrameColor: dark.hex, eyeInnerColor: accent.hex, frameColor: dark.hex, frameTextColor: "#ffffff" });
+    // Paso QR.7: el color vivo (ej. amarillo) va en las estrellas del marco; el código y los ojos, en el color oscuro
+    up({ fg: dark.hex, eyeFrameColor: dark.hex, eyeInnerColor: contrast(accent.hex, bgc) >= 3.2 ? accent.hex : dark.hex, frameColor: dark.hex, frameTextColor: "#ffffff", starColor: accent.hex });
   };
   // Función (no componente) para que el selector no se cierre solo al cambiar el color
   const bgNow = o.transparent ? "#ffffff" : o.bg;
@@ -538,7 +539,7 @@ export default function QrStudio({ companyId, company, logoUrl, phone, website, 
             <div className="rounded-xl border border-[#cdeee6] bg-[#f3fbf8] p-3">
               <p className="text-[13px] text-[#0b3f3b]">{t("alphaQ")}</p>
               <div className="mt-2 flex flex-wrap gap-2">
-                <button type="button" onClick={() => up({ logoFill: "white", logoFillAsked: true, logoStyle: logoStyleOf(o) === "none" ? "card" : o.logoStyle, logoBg: true })} className="rounded-lg bg-[#0f766e] px-3 py-1.5 text-[13px] font-semibold text-white">{t("alphaYes")}</button>
+                <button type="button" onClick={() => up({ logoFill: "white", logoFillAsked: true, logoStyle: logoStyleOf(o) === "none" ? "card" : o.logoStyle, logoBg: true })} className="rounded-lg bg-[#0b1f3a] px-3 py-1.5 text-[13px] font-semibold text-white">{t("alphaYes")}</button>
                 <button type="button" onClick={() => up({ logoFill: "none", logoFillAsked: true })} className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-[13px] text-slate-700">{t("alphaNo")}</button>
               </div>
             </div>
@@ -576,7 +577,10 @@ export default function QrStudio({ companyId, company, logoUrl, phone, website, 
             );
           })}
         </div>
-        {o.frame !== "none" && <>
+        {FRAMES_WITH_STARS.has(o.frame) && colorField(t("cStars"), o.starColor || "#f5c52b", (v) => up({ starColor: v }))}
+        {FRAMES_NO_TEXT.has(o.frame) && o.frame !== "none" && colorField(t("cFrame"), o.frameColor, (v) => up({ frameColor: v }))}
+        {o.frame === "texas" && colorField(t("cRing"), o.ringColor || o.frameColor, (v) => up({ ringColor: v }))}
+        {!FRAMES_NO_TEXT.has(o.frame) && <>
           <label className="block"><Lbl>{t("frameText")}</Lbl><input value={o.frameText} onChange={(e) => up({ frameText: e.target.value.slice(0, 22) })} className={field} /></label>
           <div className="flex flex-wrap gap-1.5">{t("frameTexts").split("|").map((x) => (
             <button key={x} type="button" onClick={() => up({ frameText: x })} className={`rounded-full border px-2.5 py-1 text-[12px] transition-colors ${o.frameText === x ? "border-[#0f766e] font-semibold text-[#0f766e]" : "border-slate-200 bg-white text-slate-600 hover:bg-[#e9f7f4]"}`}>{x}</button>
@@ -589,13 +593,8 @@ export default function QrStudio({ companyId, company, logoUrl, phone, website, 
     ),
     advanced: (
       <div className="space-y-4">
-        <div><Lbl>{t("ec")}</Lbl>
-          <div className="grid grid-cols-4 gap-1 rounded-lg bg-slate-100 p-0.5 text-sm">
-            {([["L", "7%"], ["M", "15%"], ["Q", "25%"], ["H", "30%"]] as const).map(([v, l]) => <button key={v} type="button" onClick={() => up({ ec: v })} className={`rounded-md py-1.5 transition-all ${o.ec === v ? "bg-white font-semibold text-[#0b1f3a] shadow-sm" : "text-slate-500"}`}>{v} · {l}</button>)}
-          </div>
-          <p className="mt-1 text-[12px] text-slate-500">{t("ecHelp")}</p>
-        </div>
-        <Slider label={t("margin")} value={o.margin} min={1} max={8} step={1} fmt={(v) => `${v}`} on={(v) => up({ margin: v })} />
+        {/* Paso QR.7: la corrección de errores la escoge el sistema (la que se lee de más lejos) */}
+        <Slider label={t("margin")} value={Math.max(MIN_MARGIN, o.margin)} min={MIN_MARGIN} max={10} step={1} fmt={(v) => `${v}`} on={(v) => up({ margin: v })} />
         <Slider label={t("quality")} value={size} min={500} max={4000} step={100} fmt={() => sizeLabel} on={setSize} />
       </div>
     ),
@@ -688,7 +687,7 @@ export default function QrStudio({ companyId, company, logoUrl, phone, website, 
           <h3 className="text-[17px] font-semibold text-[#0b1f3a]">{t("scanWarnTitle")}</h3>
           <p className="mt-2 text-[14px] text-slate-600">{t("scanWarnBody")}</p>
           <div className="mt-5 flex justify-end gap-2">
-            <button type="button" onClick={() => setWarnDl(null)} className="rounded-lg bg-[#0f766e] px-4 py-2 text-[14px] font-semibold text-white">{t("scanFix")}</button>
+            <button type="button" onClick={() => setWarnDl(null)} className="rounded-lg bg-[#0b1f3a] px-4 py-2 text-[14px] font-semibold text-white">{t("scanFix")}</button>
             <button type="button" onClick={() => { const f = warnDl; setWarnDl(null); f?.(); }} className="rounded-lg border border-slate-200 px-4 py-2 text-[14px] text-slate-600">{t("scanAnyway")}</button>
           </div>
         </div>

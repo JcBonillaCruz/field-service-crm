@@ -72,7 +72,16 @@ export async function loadOverview(sb: SupabaseClient, companyId: string, today:
   const weekFrom = weekStartIso(today, weekStartsOn);
   const yearFrom = `${today.slice(0, 4)}-01-01`, qFrom = addDaysIso(today, -89), w8 = addDaysIso(weekFrom, -49);
   const from = [weekFrom, monthFrom, yearFrom, qFrom, w8].sort()[0];
-  const { rows, ok } = await loadReceived(sb, companyId, from, today);
+  // Velocidad 4 (25 dic): cobros, facturas abiertas y avisos de pago van a la vez (antes uno detrás de otro)
+  const [{ rows, ok }, { data: inv }, { data: acts }] = await Promise.all([
+    loadReceived(sb, companyId, from, today),
+    // Facturas abiertas y vencidas
+    sb.from("sales_docs").select("id, number, customer_name, total, amount_paid, written_off, due_date, status")
+      .eq("company_id", companyId).eq("kind", "invoice").not("status", "in", "(draft,void,paid,written_off)").limit(2000),
+    // Avisos "voy a pagar por Zelle / cheque / efectivo" que todavía no se registran
+    sb.from("sales_activity").select("id, entity_id, message, created_at").eq("company_id", companyId)
+      .ilike("message", "Customer will pay%").gte("created_at", new Date(Date.now() - 45 * 864e5).toISOString()).order("created_at", { ascending: false }).limit(50),
+  ]);
   const group = (l: Received[]) => {
     const m = new Map<string, { amount: number; count: number }>();
     for (const r of l) { const v = m.get(r.method) ?? { amount: 0, count: 0 }; v.amount = round2(v.amount + r.amount); v.count++; m.set(r.method, v); }
@@ -91,15 +100,9 @@ export async function loadOverview(sb: SupabaseClient, companyId: string, today:
   const by = new Map<string, { amount: number; count: number }>();
   for (const r of month) { const k = r.method; const v = by.get(k) ?? { amount: 0, count: 0 }; v.amount = round2(v.amount + r.amount); v.count++; by.set(k, v); }
 
-  // Facturas abiertas y vencidas
-  const { data: inv } = await sb.from("sales_docs").select("id, number, customer_name, total, amount_paid, written_off, due_date, status")
-    .eq("company_id", companyId).eq("kind", "invoice").not("status", "in", "(draft,void,paid,written_off)").limit(2000);
   const openInv = (inv ?? []).map((d) => ({ ...d, bal: round2(Number(d.total) - Number(d.amount_paid) - Number(d.written_off)) })).filter((d) => d.bal > 0.004);
   const overdueInv = openInv.filter((d) => d.due_date && (d.due_date as string) < today);
 
-  // Avisos "voy a pagar por Zelle / cheque / efectivo" que todavía no se registran
-  const { data: acts } = await sb.from("sales_activity").select("id, entity_id, message, created_at").eq("company_id", companyId)
-    .ilike("message", "Customer will pay%").gte("created_at", new Date(Date.now() - 45 * 864e5).toISOString()).order("created_at", { ascending: false }).limit(50);
   const openById = new Map(openInv.map((d) => [d.id as string, d]));
   const seen = new Set<string>();
   const pending = (acts ?? []).filter((a) => { const id = a.entity_id as string; if (seen.has(id) || !openById.has(id)) return false; seen.add(id); return true; }).map((a) => {

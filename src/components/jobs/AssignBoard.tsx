@@ -10,6 +10,7 @@ import { notifyAssigned } from "@/lib/jobs-assign-notify";
 import { useTranslations } from "next-intl";
 import { useJobsTx } from "@/i18n/useJobsTx";
 import { useJobError } from "@/i18n/useFmt";
+import { onLive } from "@/lib/live";
 export type AssignTech = {
   user_id: string; full_name: string; initials: string; color: string; avatar_url: string | null; email: string | null; phone: string | null; job_title: string | null;
   role?: string; worker_type?: "employee" | "subcontractor";
@@ -138,14 +139,10 @@ export default function AssignBoard({ companyId, techs, weekStartsOn }: { compan
     setTimeout(() => document.querySelector(`[data-visit="${id}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 80);
   }, [rows, loading]);
   useEffect(() => {
-    const sb = createClient();
     let t: ReturnType<typeof setTimeout>;
     const again = () => { clearTimeout(t); t = setTimeout(load, 500); };
-    const ch = sb.channel(`assign-${companyId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "job_visit_techs", filter: `company_id=eq.${companyId}` }, again)
-      .on("postgres_changes", { event: "*", schema: "public", table: "job_visits", filter: `company_id=eq.${companyId}` }, again)
-      .subscribe();
-    return () => { clearTimeout(t); sb.removeChannel(ch); };
+    const off = onLive(["job_visit_techs", "job_visits"], again);
+    return () => { clearTimeout(t); off(); };
   }, [companyId, load]);
 
   // Colaboradores múltiples (Paso 5.3):
@@ -443,7 +440,7 @@ export default function AssignBoard({ companyId, techs, weekStartsOn }: { compan
             <p className="text-[17px] font-semibold text-[#0b1f3a]">{T("seriesTitle")}</p>
             <p className="mt-1 text-[14px] text-slate-600">{T.rich("seriesBody", { who: series.who, b: (c) => <b>{c}</b> })}</p>
             <div className="mt-4 grid gap-2">
-              <button type="button" disabled={seriesBusy} onClick={applySeries} className="rounded-xl bg-[#0f766e] px-4 py-3 text-left text-white hover:bg-[#0b5f59] disabled:opacity-60">
+              <button type="button" disabled={seriesBusy} onClick={applySeries} className="rounded-xl bg-[#0b1f3a] px-4 py-3 text-left text-white hover:bg-[#152b4d] disabled:opacity-60">
                 <span className="block text-[14.5px] font-semibold">{seriesBusy ? tc("saving") : T("seriesAll")}</span>
                 <span className="block text-[12.5px] text-white/75">{T("seriesAllHint")}</span>
               </button>

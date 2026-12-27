@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 import { createClient } from "@/lib/supabase/client";
 import { LEAD_SELECT, Lead } from "@/lib/booking";
 import { LeadArt, SourceBadge, useAgo, useRequested } from "@/components/jobs/leads/LeadKit";
+import { onLive } from "@/lib/live";
 
 // Paso 9.3 · Tarjeta "Nuevos leads" en el Inicio y en el Dashboard de Jobs: origen, servicio, fecha pedida y tiempo sin atender
 // Paso 10i: compact = tarjeta pequeña con lista vertical (va en una fila de 3 junto a Confirmaciones y Fuera hoy)
@@ -22,9 +23,9 @@ export default function NewLeadsStrip({ companyId, className = "", compact = fal
     const load = () => sb.from("leads").select(LEAD_SELECT).eq("company_id", companyId).in("status", ["new", "contacted"]).order("created_at", { ascending: false }).limit(30)
       .then(({ data, error }) => { if (live && !error) setRows((data ?? []) as Lead[]); });
     load();
-    const ch = sb.channel(`leads-strip-${companyId}`).on("postgres_changes", { event: "*", schema: "public", table: "leads", filter: `company_id=eq.${companyId}` }, () => load()).subscribe();
-    const iv = setInterval(load, 120000);
-    return () => { live = false; clearInterval(iv); sb.removeChannel(ch); };
+    const off = onLive(["leads"], () => { load(); });
+    const iv = setInterval(() => { if (document.visibilityState === "visible") load(); }, 180000);
+    return () => { live = false; clearInterval(iv); off(); };
   }, [companyId]);
   if (!compact && (!rows || !rows.length)) return null;
   const all = rows ?? [];

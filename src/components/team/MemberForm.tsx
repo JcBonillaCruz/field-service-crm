@@ -274,7 +274,7 @@ export default function MemberForm({ companyId, member, myRole, isMe, work = nul
           {error && <p role="alert" className="min-w-0 flex-1 text-[13px] text-red-600">{error}</p>}
           <span className="ml-auto flex gap-2">
             <button type="button" onClick={close} className="whitespace-nowrap rounded-xl px-4 py-2.5 text-[14px] font-semibold text-slate-500 hover:bg-slate-100">{tm("cancel")}</button>
-            <button type="submit" disabled={saving} className="whitespace-nowrap rounded-xl bg-[#0f766e] px-5 py-2.5 text-[14px] font-semibold text-white hover:bg-[#0c5f59] disabled:opacity-60">{saving ? tm("saving") : tm("save")}</button>
+            <button type="submit" disabled={saving} className="whitespace-nowrap rounded-xl bg-[#0b1f3a] px-5 py-2.5 text-[14px] font-semibold text-white hover:bg-[#152b4d] disabled:opacity-60">{saving ? tm("saving") : tm("save")}</button>
           </span>
         </div>
       </form>

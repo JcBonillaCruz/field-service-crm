@@ -2,18 +2,27 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { PayerOption } from "@/components/expenses/ExpensesWorkspace";
 import { ChecklistTemplate, DEFAULT_SETTINGS, JobSettings, JobTag, JobType, TeamMember } from "@/lib/jobs";
 
+type SettingsRes = { data: unknown; error: unknown };
 // Jobs: siempre en vivo (el calendario cambia todo el día)
 // Ojo: también la usa una ventana del navegador (NewJobHost), así que nada de React cache aquí
-export async function loadJobBasics(supabase: SupabaseClient, companyId: string) {
+export async function loadJobBasics(supabase: SupabaseClient, companyId: string, settingsQ?: PromiseLike<SettingsRes>) {
   // Velocidad (10 dic): ajustes, tipos, etiquetas, equipo y plantillas en UNA sola tanda (antes: ajustes primero, luego lo demás)
-  const all = () => Promise.all([
-    supabase.from("job_settings").select("*").eq("company_id", companyId).maybeSingle(),
-    supabase.from("job_types").select("id, name, color, default_duration_min, form_kind, position, is_active").eq("company_id", companyId).order("position").order("name"),
+  const all = (given?: PromiseLike<SettingsRes>) => Promise.all([
+    given ?? (supabase.from("job_settings").select("*").eq("company_id", companyId).maybeSingle() as PromiseLike<SettingsRes>),
+    supabase.from("job_types").select("id, name, color, default_duration_min, form_kind, form_def_id, permit, permit_kind, position, is_active").eq("company_id", companyId).order("position").order("name"),
     supabase.from("job_tags").select("id, name, color").eq("company_id", companyId).order("name"),
     supabase.rpc("job_team", { p_company: companyId }),
     supabase.from("job_checklist_templates").select("id, name, job_type_id, items").eq("company_id", companyId).order("name"),
   ]);
-  let [settings, types, tags, team, templates] = await all();
+  // V.8 (26 dic): las cinco cosas en UNA llamada. Abrir muchas consultas juntas tras un rato sin uso trababa la base.
+  const one = async () => {
+    const { data, error } = await supabase.rpc("job_basics_page", { p_company: companyId });
+    if (error || !data) return null;
+    const d = data as Record<"types" | "tags" | "team" | "templates", unknown[]> & { settings: unknown };
+    const ok = <T,>(data: T) => ({ data, error: null });
+    return [ok(d.settings), ok(d.types), ok(d.tags), ok(d.team), ok(d.templates)] as unknown as Awaited<ReturnType<typeof all>>;
+  };
+  let [settings, types, tags, team, templates] = (await one()) ?? await all(settingsQ);
   // Compañía nueva: crea ajustes, tipos y etiquetas la primera vez (y vuelve a leer)
   if (!settings.error && !settings.data) {
     await supabase.rpc("job_ensure_setup", { p_company: companyId });

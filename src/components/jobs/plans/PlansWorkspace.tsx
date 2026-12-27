@@ -10,6 +10,7 @@ import { HORIZON_DAYS, Plan } from "@/lib/maintenance";
 import { Kpi, card, tealBtn } from "@/components/finances/FinBits";
 import SelectMenu from "@/components/ui/SelectMenu";
 import PlanArt from "@/components/jobs/plans/PlanArt";
+import ComingSoon, { ComingVisit } from "@/components/jobs/plans/ComingSoon";
 
 import { useTranslations } from "next-intl";
 import { useJobsTx } from "@/i18n/useJobsTx";
@@ -19,7 +20,7 @@ const COLS = "lg:grid-cols-[minmax(0,2.3fr)_minmax(0,1.1fr)_minmax(0,1.3fr)_minm
 const iconBtn = "flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition-colors";
 
 // Jobs → Maintenance plans (Paso 5.11): planes que crean sus visitas solos
-export default function PlansWorkspace({ plans, needsSql }: { plans: Plan[]; needsSql: boolean }) {
+export default function PlansWorkspace({ plans, needsSql, coming = null }: { plans: Plan[]; needsSql: boolean; coming?: { visits: ComingVisit[]; reminderDays: number | null } | null }) {
   const t = usePlansT();
   const tc = useTranslations("common");
   const { usd } = useJobsTx();
@@ -95,6 +96,8 @@ export default function PlansWorkspace({ plans, needsSql }: { plans: Plan[]; nee
         </div>
       ) : (
         <div className={`transition-opacity duration-200 ${pending ? "opacity-60" : ""}`}>
+          {/* Paso M.1: las visitas que ya vienen (próximos 14 días) con el aviso al cliente */}
+          {coming && <ComingSoon visits={coming.visits} reminderDays={coming.reminderDays} />}
           <div className="mt-4 grid grid-cols-2 gap-3 xl:grid-cols-3">
             <Kpi art="done" title={t("kActive")} value={String(active.length)} hint={plans.length - active.length ? t("kPausedEnded", { n: plans.length - active.length }) : t("kBooking")} />
             <Kpi art="ontime" title={t("kBooked")} value={String(upcoming)} hint={t("kOnSchedule", { n: HORIZON_DAYS })} />
@@ -149,7 +152,7 @@ export default function PlansWorkspace({ plans, needsSql }: { plans: Plan[]; nee
         </div>
       )}
       {!needsSql && (
-        <Link prefetch={false} href="/dashboard/jobs/plans/new" aria-label={t("newAria")} className="fixed bottom-5 right-4 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-[#0f766e] text-white shadow-lg shadow-[#0f766e]/40 active:scale-95 lg:hidden">
+        <Link prefetch={false} href="/dashboard/jobs/plans/new" aria-label={t("newAria")} className="fixed bottom-5 right-4 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-[#0b1f3a] text-white shadow-lg shadow-[#0b1f3a]/40 active:scale-95 lg:hidden">
           <svg viewBox="0 0 20 20" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M10 4v12M4 10h12" /></svg>
         </Link>
       )}

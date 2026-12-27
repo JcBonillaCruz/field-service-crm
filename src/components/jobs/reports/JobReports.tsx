@@ -69,8 +69,9 @@ function useReportTx() {
   return { t, tag, L, P, rangeText: (a: Date, b: Date) => rangeTextEn(a, b, tag), shortDay: (iso: string | null) => shortDayEn(iso, tag) };
 }
 
-export default function JobReports({ companyId, team, weekStartsOn, initialTab = "team", companyName = "", preparedBy = "", hideTabs = false }: {
+export default function JobReports({ companyId, team, weekStartsOn, initialTab = "team", companyName = "", preparedBy = "", hideTabs = false, initial = null }: {
   companyId: string; team: TeamMember[]; weekStartsOn: number; initialTab?: Tab; companyName?: string; preparedBy?: string; hideTabs?: boolean;
+  initial?: { from: string; to: string; raw: RawReport } | null; // este mes, ya cargado por el servidor
 }) {
   const { t, L, P, rangeText, shortDay } = useReportTx();
   const tc = useTranslations("common");
@@ -95,6 +96,8 @@ export default function JobReports({ companyId, team, weekStartsOn, initialTab =
   const { from, to } = useMemo(() => reportRange(period, weekStartsOn), [period, weekStartsOn]);
 
   const load = useCallback(async () => {
+    // Si el servidor ya trajo justo este periodo, no se vuelve a pedir
+    if (initial && initial.from === from.toISOString() && initial.to === to.toISOString()) { setLoading(false); setNeedSql(false); setError(""); setRaw(initial.raw); return; }
     setLoading(true);
     const sb = createClient();
     const { data, error: e } = await sb.rpc("job_reports", { p_company: companyId, p_from: from.toISOString(), p_to: to.toISOString() });
@@ -102,7 +105,7 @@ export default function JobReports({ companyId, team, weekStartsOn, initialTab =
     // Paso 5.10f: la mano de obra con el pago por tipo de trabajo aplicado (si hay reglas)
     const withPay = await withTypePay(sb, companyId, data as RawReport).catch(() => data as RawReport);
     setLoading(false); setNeedSql(false); setError(""); setRaw(withPay);
-  }, [companyId, from, to]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [companyId, from, to, initial]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { load(); }, [load]);
 
   const teamRep = useMemo(() => (raw ? buildTeam(raw, team, L.former) : null), [raw, team]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -327,7 +330,7 @@ export default function JobReports({ companyId, team, weekStartsOn, initialTab =
           className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-[14px] placeholder:text-slate-400 focus:border-[#0f766e] focus:outline-none focus:ring-4 focus:ring-[#14a39a]/15 sm:ml-auto sm:w-56" />}
         {shown === "pnl" && (
           <button type="button" onClick={printPnl} disabled={!pnl}
-            className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#0f766e] px-3.5 text-[13.5px] font-semibold text-white transition-colors hover:bg-[#0b5f59] disabled:opacity-50 sm:ml-auto">
+            className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#0b1f3a] px-3.5 text-[13.5px] font-semibold text-white transition-colors hover:bg-[#152b4d] disabled:opacity-50 sm:ml-auto">
             <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M6 7V3h8v4M6 14H4.5A1.5 1.5 0 0 1 3 12.5v-4A1.5 1.5 0 0 1 4.5 7h11A1.5 1.5 0 0 1 17 8.5v4a1.5 1.5 0 0 1-1.5 1.5H14M6 11.5h8V17H6z" /></svg>{t("print")}
           </button>
         )}
@@ -341,7 +344,7 @@ export default function JobReports({ companyId, team, weekStartsOn, initialTab =
       ) : error ? (
         <div className={`${card} mt-5 px-5 py-8 text-center`}>
           <p role="alert" className="text-[14px] text-[#be123c]">{error}</p>
-          <button type="button" onClick={load} className="mt-3 rounded-xl bg-[#0f766e] px-4 py-2 text-[13.5px] font-semibold text-white hover:bg-[#0b5f59]">{tc("retry")}</button>
+          <button type="button" onClick={load} className="mt-3 rounded-xl bg-[#0b1f3a] px-4 py-2 text-[13.5px] font-semibold text-white hover:bg-[#152b4d]">{tc("retry")}</button>
         </div>
       ) : (
         <div onTouchStart={onTouchStart} onTouchEnd={onTouchEnd} className={`transition-opacity duration-200 ${loading && raw ? "opacity-60" : ""}`}>

@@ -60,5 +60,5 @@ export function PageTitle({ title, sub, action }: { title: string; sub?: string;
 }
 
 export const btn = "inline-flex items-center gap-2 whitespace-nowrap rounded-[10px] border border-[#e1e5ea] bg-white px-3.5 py-2 text-[13px] font-semibold text-[#0b1f3a] transition-transform hover:-translate-y-px hover:bg-[#fafbfc]";
-export const btnPrimary = "inline-flex items-center gap-2 whitespace-nowrap rounded-[10px] bg-[#0f766e] px-4 py-2.5 text-[13px] font-bold text-white transition-transform hover:-translate-y-px hover:bg-[#0c5f59] disabled:opacity-50";
+export const btnPrimary = "inline-flex items-center gap-2 whitespace-nowrap rounded-[10px] bg-[#0b1f3a] px-4 py-2.5 text-[13px] font-bold text-white transition-transform hover:-translate-y-px hover:bg-[#152b4d] disabled:opacity-50";
 export const btnSoft = "inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#e2f3ef] px-2.5 py-1.5 text-[12px] font-semibold text-[#0f766e] transition-colors hover:bg-[#cfece5]";

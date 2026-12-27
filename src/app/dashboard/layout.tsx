@@ -1,13 +1,15 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
+import { THEME_COOKIE, readTheme } from "@/lib/theme";
 import AppShell from "@/components/AppShell";
-import { getSession } from "@/lib/session";
+import { getJobSettings, getSession } from "@/lib/session";
 import { cached } from "@/lib/data-cache";
 import LocationPinger from "@/components/jobs/tech/LocationPinger";
 import LanguageSync from "@/components/LanguageSync";
 import { StatusColorsProvider } from "@/components/StatusColors";
 import type { StoredPalette } from "@/lib/status-colors";
+import { moduleOf } from "@/lib/admin-data";
 import NewJobHost from "@/components/jobs/NewJobHost";
 import LeadAlert from "@/components/jobs/leads/LeadAlert";
 import RescheduleAlert from "@/components/jobs/RescheduleAlert";
@@ -39,11 +41,12 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const card = stripeReady();
   const mayTour = Boolean(current && (current.role === "owner" || current.role === "manager") && Date.now() - new Date(current.createdAt).getTime() < 14 * 864e5);
   const nowIso = new Date().toISOString();
-  const [colors, { data: bills }, settings, isAdmin, autoRaw, ns, ds, prof] = await Promise.all([
+  const themeCookie = cookies().get(THEME_COOKIE)?.value;
+  const [colors, { data: bills }, settings, isAdmin, autoRaw, ns, ds, prof, themeRow] = await Promise.all([
     // Paso 6.4: colores por estado de la compañía. Si la columna aún no existe (falta el SQL), se usan los de fábrica.
-    current ? supabase.from("job_settings").select("status_colors").eq("company_id", current.id).maybeSingle() : Promise.resolve({ data: null, error: null }),
+    current ? getJobSettings(current.id) : Promise.resolve({ data: null, error: null }),
     // Paso 6.25: acceso de cada empresa (prueba / plan / bloqueo a medianoche) y modo mantenimiento
-    ids.length ? supabase.from("company_billing").select("company_id, plan, access_until, suspended, suspended_reason, founder, notes").in("company_id", ids) : Promise.resolve({ data: [] as Billing[] }),
+    ids.length ? supabase.from("company_access").select("company_id, plan, access_until, suspended, suspended_reason, founder, notes").in("company_id", ids) : Promise.resolve({ data: [] as Billing[] }),
     // Ajustes de la plataforma y "¿es superusuario?": casi nunca cambian → caché corta del servidor
     cached(["platform-settings"], ["platform"], 60, () => platformSettings()),
     cached(["platform-admin", (user.email || "").toLowerCase()], ["platform"], 300, () => isPlatformAdmin(user.email)),
@@ -55,7 +58,11 @@ export default async function DashboardLayout({ children }: { children: React.Re
     current ? supabase.from("platform_notice_dismissals").select("notice_id, created_at").eq("user_id", user.id) : Promise.resolve({ data: [] }),
     // Paso 10k: el tour sale solo una vez por persona (se guarda en su perfil)
     mayTour ? supabase.from("profiles").select("tour_done_at").eq("id", user.id).maybeSingle() : Promise.resolve({ data: null, error: null }),
+    // Paso M.1b: aparato sin cookie de tema → el que la persona guardó en su perfil
+    themeCookie ? Promise.resolve({ data: null }) : supabase.from("profiles").select("theme").eq("id", user.id).maybeSingle(),
   ]);
+  const savedTheme = themeCookie ?? (themeRow.data as { theme?: string } | null)?.theme;
+  const theme = readTheme(savedTheme);
   const stored: StoredPalette = colors && !colors.error ? ((colors.data as { status_colors?: StoredPalette } | null)?.status_colors ?? null) : null;
   const billOf = (id: string) => ((bills ?? []) as Billing[]).find((b) => b.company_id === id) ?? null;
   // Paso S.1 (seguridad): la cuenta del panel (sin empresa propia) NO entra a la app normal ni pasa al panel desde aquí.
@@ -88,7 +95,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const tourAuto = mayTour && !prof.error && !(prof.data as { tour_done_at?: string | null } | null)?.tour_done_at;
 
   return (
-    <AppShell user={user} companies={companies} currentId={current?.id ?? null} access={access} pay={pay} isAdmin={isAdmin}>
+    <AppShell user={user} companies={companies} currentId={current?.id ?? null} access={access} pay={pay} isAdmin={isAdmin} theme={theme} themeSaved={Boolean(themeCookie)}>
       <NoticeBar notices={notices} />
       {access && current && <PlanBanner access={access} canPay={canPay} phone={settings.pay_phone} company={current.name} auto={auto} />}
       {canPay && <Suspense fallback={null}><BillingToast /></Suspense>}
@@ -106,8 +113,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
       {current && canManageSales(current.role) && <PaymentAlert companyId={current.id} />}
       {current && <LiveSync companyId={current.id} />}
       {/* Velocidad (10 dic): las pantallas se piden al pasar el mouse / al tocar, antes del clic */}
-      {current && <HoverPrefetch />}
-      {current && canManageJobs(current.role) && <NewJobHost companyId={current.id} canQuote={canManageSales(current.role)} />}
+      {current && <HoverPrefetch companyId={current.id} />}
+      {current && canManageJobs(current.role) && <NewJobHost companyId={current.id} canQuote={canManageSales(current.role)} pool={moduleOf(current.industry) === "pool"} actor={user.fullName || user.email || ""} />}
       {/* Paso 10j: tour guiado en vivo (desde Ayuda; solo una vez y sola para empresas nuevas de dueño o gerente) */}
       {current && <TourHost autoStart={tourAuto} />}
       {/* Paso 6.1: en un aparato nuevo copia el idioma guardado en el perfil */}

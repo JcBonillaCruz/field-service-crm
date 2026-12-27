@@ -279,7 +279,7 @@ export default function AccountantView({ data, period, company, preparedBy, base
             {zip ? t("zipBusy", { n: zip.n, total: zip.total }) : t("zip", { n: nReceipts })}
           </button>
           <button type="button" onClick={excel} className="whitespace-nowrap rounded-xl border border-[#dfe4e8] bg-white px-4 py-2.5 text-[14px] font-bold text-[#0b1f3a] hover:border-[#14a39a]">{t("excel")}</button>
-          <button type="button" onClick={printPdf} className="whitespace-nowrap rounded-xl bg-[#0f766e] px-4 py-2.5 text-[14px] font-bold text-white hover:bg-[#0c5f59]">{t("viewPdf")}</button>
+          <button type="button" onClick={printPdf} className="whitespace-nowrap rounded-xl bg-[#0b1f3a] px-4 py-2.5 text-[14px] font-bold text-white hover:bg-[#152b4d]">{t("viewPdf")}</button>
         </div>
       </div>
 

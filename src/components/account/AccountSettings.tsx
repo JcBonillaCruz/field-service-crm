@@ -12,7 +12,8 @@ import OrganizationList, { NewOrgButton } from "@/components/OrganizationList";
 import CreateCompanyForm from "@/components/CreateCompanyForm";
 import { Modal } from "@/components/sales/SalesBits";
 import { inputClass } from "@/components/customers/ui";
-import { CompanySummary, CurrentUser, formatPhone, setCurrentCompany } from "@/lib/types";
+import { CompanySummary, CurrentUser, formatPhone } from "@/lib/types";
+import { useSwitchCompany } from "@/components/useSwitchCompany";
 
 // =====================================================================
 // Mi cuenta (como un software profesional): foto, datos personales,
@@ -28,7 +29,7 @@ function Card({ id, title, sub, children, danger }: { id?: string; title: string
   );
 }
 const lbl = "mb-1.5 block text-[13px] font-medium text-slate-700";
-const btn = "rounded-lg bg-[#0f766e] px-5 py-2.5 text-[14px] font-semibold text-white transition-transform hover:bg-[#0c5f59] active:scale-95 disabled:opacity-50";
+const btn = "rounded-lg bg-[#0b1f3a] px-5 py-2.5 text-[14px] font-semibold text-white transition-transform hover:bg-[#152b4d] active:scale-95 disabled:opacity-50";
 function Note({ m }: { m: { ok: boolean; text: string } | null }) {
   if (!m) return null;
   return <p className={`mt-3 rounded-lg px-3 py-2 text-[13px] ${m.ok ? "bg-[#ecfdf5] text-[#047857]" : "bg-[#fff1f2] text-[#be123c]"}`}>{m.text}</p>;
@@ -38,6 +39,7 @@ export default function AccountSettings({ user, companies, currentId }: { user: 
   const t = useTranslations("account");
   const tc = useTranslations("common");
   const router = useRouter();
+  const switchTo = useSwitchCompany(companies, currentId);
   const fileRef = useRef<HTMLInputElement>(null);
   const camRef = useRef<HTMLInputElement>(null);
   const [photoBusy, setPhotoBusy] = useState(false);
@@ -188,7 +190,7 @@ export default function AccountSettings({ user, companies, currentId }: { user: 
 
         <Card title={t("orgs")} sub={t("orgsSub")}>
           <OrganizationList companies={companies} currentId={currentId} userId={user.id} compact
-            onOpen={(id) => { setCurrentCompany(id); router.push("/dashboard"); router.refresh(); }} />
+            onOpen={(id) => switchTo(id, "/dashboard")} />
           <div className="mt-2 border-t border-slate-100 pt-2"><NewOrgButton onClick={() => setCreating(true)} /></div>
         </Card>
 

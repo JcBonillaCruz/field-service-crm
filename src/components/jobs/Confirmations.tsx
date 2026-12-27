@@ -3,15 +3,15 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
 import { askConfirm } from "@/lib/confirm";
 import SelectMenu from "@/components/ui/SelectMenu";
 import CustomerNotices, { useCustomerNotices } from "@/components/jobs/CustomerNotices";
 import { acceptNewDate, useWhen } from "@/components/jobs/RescheduleAlert";
-import { CONF_META, CONF_ORDER, ConfRow, ConfState, countStates } from "@/lib/confirmations";
+import { CONF_META, CONF_ORDER, ConfRow, ConfState, countStates, loadConfirmations } from "@/lib/confirmations";
 
 import { useTranslations } from "next-intl";
 import { useJobsTx } from "@/i18n/useJobsTx";
+import { createClient } from "@/lib/supabase/client";
 // =====================================================================
 // Paso 5.8b · Confirmations (menú de Jobs): las próximas visitas y qué respondió cada cliente.
 // La oficina ve de un vistazo a quién llamar o volver a recordar, sin entrar trabajo por trabajo.
@@ -71,15 +71,7 @@ export default function Confirmations({ companyId, rows, autoOn, days, initialSh
   const [toast, setToast] = useState<{ m: string; err?: boolean } | null>(null);
   const flash = (m: string, err = false) => { setToast({ m, err }); setTimeout(() => setToast((x) => (x?.m === m ? null : x)), err ? 5000 : 3200); };
 
-  // En vivo: cuando un cliente confirma o pide otro horario, la lista cambia sola
-  useEffect(() => {
-    const sb = createClient();
-    let tm: ReturnType<typeof setTimeout>;
-    const ch = sb.channel(`confirmations-${companyId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "job_visits", filter: `company_id=eq.${companyId}` }, () => { clearTimeout(tm); tm = setTimeout(() => router.refresh(), 700); })
-      .subscribe();
-    return () => { clearTimeout(tm); sb.removeChannel(ch); };
-  }, [companyId, router]);
+  // En vivo: cuando un cliente confirma o pide otro horario, LiveSync refresca esta lista
 
   const inPeriod = useMemo(() => { const until = Date.now() + Number(period) * 86400000; return rows.filter((r) => new Date(r.starts_at).getTime() < until); }, [rows, period]);
   const counts = useMemo(() => countStates(inPeriod), [inPeriod]);
@@ -119,7 +111,7 @@ export default function Confirmations({ companyId, rows, autoOn, days, initialSh
           </div>
         </div>
         <button type="button" onClick={remindAll} disabled={busy}
-          className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#0f766e] px-4 text-[14px] font-semibold text-white transition-colors hover:bg-[#0c5f59] disabled:opacity-60">
+          className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#0b1f3a] px-4 text-[14px] font-semibold text-white transition-colors hover:bg-[#152b4d] disabled:opacity-60">
           {busy ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
             : <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 6.5h16v11H4zM4 7l8 6 8-6" /></svg>}
           {t("sendNow")}
@@ -177,7 +169,7 @@ export default function Confirmations({ companyId, rows, autoOn, days, initialSh
                       {r.customer_phone && <a href={`tel:${r.customer_phone.replace(/[^\d+]/g, "")}`} className="flex h-9 items-center rounded-lg border border-slate-200 bg-white px-3 text-[13px] font-semibold text-slate-700 transition-colors hover:border-[#b6dcd5] hover:bg-[#e9f7f4] hover:text-[#0f766e]">{tc("call")}</a>}
                       {r.state === "asked" && r.requested_start && (
                         <button type="button" disabled={accepting === r.visit_id} onClick={async () => { setAccepting(r.visit_id); const x = await acceptNewDate(r.visit_id); setAccepting(""); if (x.ok) { flash(x.emailed ? tr("acceptedMail") : tr("accepted")); router.refresh(); } else flash(x.error === "past" ? tr("past") : x.error || tr("error"), true); }}
-                          className="flex h-9 items-center whitespace-nowrap rounded-lg bg-[#0f766e] px-3 text-[13px] font-semibold text-white transition-colors hover:bg-[#0c5f59] disabled:opacity-60">{accepting === r.visit_id ? "…" : tr("accept")}</button>
+                          className="flex h-9 items-center whitespace-nowrap rounded-lg bg-[#0b1f3a] px-3 text-[13px] font-semibold text-white transition-colors hover:bg-[#152b4d] disabled:opacity-60">{accepting === r.visit_id ? "…" : tr("accept")}</button>
                       )}
                       {r.state === "asked"
                         ? <Link prefetch={false} href={`/dashboard/jobs/${r.job_id}/edit`} className="flex h-9 items-center rounded-lg bg-[#be123c] px-3 text-[13px] font-semibold text-white transition-colors hover:bg-[#9f1239]">{tn("reschedule")}</Link>
@@ -204,51 +196,31 @@ function RowNotices({ jobId, onToast, onDone }: { jobId: string; onToast: (m: st
   return <CustomerNotices jobId={jobId} state={n.state} reload={() => { n.reload(); onDone(); }} cancelled={false} onToast={onToast} startOpen="reminder" />;
 }
 
-// Franja para los Dashboards: cuántos confirmaron, cuántos no responden y cuántos pidieron otro horario (próximos 7 días)
-export function ConfirmationsStrip({ className = "" }: { className?: string }) {
-  const { t, short } = useConfTx();
-  const [d, setD] = useState<{ total: number; counts: Record<ConfState, number> } | null>(null);
-  useEffect(() => {
-    let live = true;
-    const load = () => fetch("/api/jobs/confirmations", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((r) => { if (live && r && !r.needsSql) setD(r); }).catch(() => null);
-    load();
-    const iv = setInterval(load, 120000);
-    return () => { live = false; clearInterval(iv); };
-  }, []);
-  if (!d || !d.total) return null;
-  return (
-    <section aria-label={t("title")} className={`rounded-2xl border border-slate-200 bg-white px-4 py-3.5 lg:px-5 ${className}`}>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-        <Link prefetch={false} href="/dashboard/jobs/confirmations" className="group flex min-w-0 items-center gap-3">
-          <ConfirmArt size={40} state={d.counts.asked ? "asked" : d.counts.waiting ? "waiting" : "confirmed"} />
-          <span className="min-w-0"><span className="block truncate text-[16px] font-semibold leading-tight text-[#0b1f3a] group-hover:text-[#0f766e]">{t("title")}</span>
-            <span className="block text-[12.5px] text-slate-500">{t("next7Visits")}</span></span>
-        </Link>
-        <div className="flex flex-1 flex-wrap items-center gap-2 lg:justify-end">
-          {CONF_ORDER.filter((s) => d.counts[s] > 0).map((s) => (
-            <Link key={s} prefetch={false} href={`/dashboard/jobs/confirmations?show=${s}`}
-              className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-semibold ring-1 transition-transform hover:-translate-y-0.5 ${CONF_META[s].pill} ${s === "asked" ? "animate-pulse" : ""}`}>
-              <span className="text-[15px] leading-none">{d.counts[s]}</span>{short(s)}
-            </Link>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
+// Velocidad 4: el panel tiene dos tarjetas con estos números (celular y computadora). Si piden a la vez, va una sola petición.
+type ConfSummary = { needsSql: boolean; total: number; counts: Record<ConfState, number> };
+let confNow: { company: string; p: Promise<ConfSummary | null> } | null = null;
+// 26 dic 2026: directo a la base (con los permisos de la persona), sin pasar por Vercel.
+function fetchConf(company: string): Promise<ConfSummary | null> {
+  if (confNow?.company === company) return confNow.p;
+  const mine = { company, p: loadConfirmations(createClient(), company, 7).then((rows) => (rows ? { needsSql: false, total: rows.length, counts: countStates(rows) } : null)) };
+  confNow = mine;
+  const clear = () => { if (confNow === mine) confNow = null; };
+  mine.p.then(clear, clear);
+  return mine.p;
 }
 
 // Paso 10h: en escritorio, las confirmaciones van como una tarjeta más arriba en el Panel de Trabajos (junto a Sin asignar, Asignados…).
 // Cada número lleva directo a esa lista. En el celular se sigue usando la tira de abajo.
-export function ConfirmationsKpi() {
+export function ConfirmationsKpi({ companyId }: { companyId: string }) {
   const { t, short } = useConfTx();
   const [d, setD] = useState<{ total: number; counts: Record<ConfState, number> } | null>(null);
   useEffect(() => {
     let live = true;
-    const load = () => fetch("/api/jobs/confirmations", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((r) => { if (live && r && !r.needsSql) setD(r); }).catch(() => null);
+    const load = () => fetchConf(companyId).then((r) => { if (live && r && !r.needsSql) setD(r); }).catch(() => null);
     load();
-    const iv = setInterval(load, 120000);
+    const iv = setInterval(() => { if (document.visibilityState === "visible") load(); }, 180000);
     return () => { live = false; clearInterval(iv); };
-  }, []);
+  }, [companyId]);
   const c = d?.counts;
   const need = c ? c.asked + c.waiting + c.not_reminded : 0;
   return (
@@ -271,17 +243,16 @@ export function ConfirmationsKpi() {
 }
 
 // Paso 10i: tarjeta pequeña con anillo (fila de 3 en los paneles). Cada estado lleva a su lista.
-export function ConfirmationsCard({ className = "" }: { className?: string }) {
+export function ConfirmationsCard({ companyId, className = "" }: { companyId: string; className?: string }) {
   const { t, short } = useConfTx();
   const [d, setD] = useState<{ total: number; counts: Record<ConfState, number> } | null>(null);
   useEffect(() => {
     let live = true;
-    const load = () => fetch("/api/jobs/confirmations", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((r) => { if (live && r && !r.needsSql) setD(r); }).catch(() => null);
+    const load = () => fetchConf(companyId).then((r) => { if (live && r && !r.needsSql) setD(r); }).catch(() => null);
     load();
-    const iv = setInterval(load, 120000);
+    const iv = setInterval(() => { if (document.visibilityState === "visible") load(); }, 180000);
     return () => { live = false; clearInterval(iv); };
-  }, []);
-  const total = d?.total ?? 0;
+  }, [companyId]); const total = d?.total ?? 0;
   const C = 2 * Math.PI * 15;
   let off = 0;
   const arcs = d ? CONF_ORDER.filter((s) => d.counts[s] > 0).map((s) => { const len = (d.counts[s] / Math.max(1, total)) * C; const a = { s, len, off }; off += len; return a; }) : [];

@@ -8,7 +8,7 @@ import { daysBetween, today } from "@/lib/sales";
 // Solo LEE de las tablas que ya existen (no crea nada en la base de datos).
 // =====================================================================
 
-export type AlertApp = "jobs" | "inventory" | "finances" | "quotes";
+export type AlertApp = "jobs" | "inventory" | "finances" | "quotes" | "pool";
 export type AlertLevel = "red" | "orange" | "blue" | "gray" | "teal";
 export type HomeAlert = {
   id: string; app: AlertApp; level: AlertLevel; kind: string; title: string; sub: string; pill: string; href: string; at: string;
@@ -25,7 +25,7 @@ export const QUOTE_DECLINED_DAYS = 14;
 
 // ---------- Alertas guardadas en la base (las de trabajos "en vivo" se calculan en el navegador) ----------
 export async function loadHomeAlerts(supabase: SupabaseClient, companyId: string, opts: { finances: boolean; inventory: boolean; quotes?: boolean }): Promise<HomeAlert[]> {
-  const [jobs, stock, digest, plans, quotes] = await Promise.all([
+  const [jobs, stock, digest, plans, quotes, permits] = await Promise.all([
     supabase.from("job_alerts").select("id, job_id, kind, title, body, created_at").eq("company_id", companyId).is("resolved_at", null).order("created_at", { ascending: false }).limit(30),
     opts.inventory
       ? supabase.from("inventory_alerts").select("id, qty, min_qty, created_at, item_id, items ( name ), inventory_locations ( name )").eq("company_id", companyId).is("resolved_at", null).order("created_at", { ascending: false }).limit(30)
@@ -34,12 +34,23 @@ export async function loadHomeAlerts(supabase: SupabaseClient, companyId: string
     // Paso 5.11: planes de mantenimiento (los técnicos y las bases sin el SQL nuevo reciben error → sin avisos)
     supabase.rpc("maintenance_plans_list", { p_company: companyId }).then((r) => r, () => ({ data: null, error: true })),
     // Paso 6.7: cotizaciones que piden algo (dueño, manager y oficina)
-    opts.quotes ? loadQuoteAlerts(supabase, companyId).catch(() => [] as HomeAlert[]) : Promise.resolve([] as HomeAlert[]),
+    opts.quotes ? loadQuoteRows(supabase, companyId).catch(() => [] as QuoteRow[]) : Promise.resolve([] as QuoteRow[]),
+    // Paso M.0b: inspecciones que no pasaron, que son hoy o que ya fueron y no tienen resultado (sin el SQL nuevo: ninguna)
+    supabase.from("city_permits").select("id, job_id, project_id, status, number, city, inspect_on, updated_at, jobs ( number, customer_name, title, cancelled_at ), construction_projects ( name, status )")
+      .eq("company_id", companyId).in("status", ["failed", "scheduled"]).limit(200),
   ]);
+  const ok = (r: { data: unknown; error?: unknown }) => (r.error ? null : r.data);
+  return buildAlerts({ jobs: ok(jobs), stock: ok(stock), digest: ok(digest), plans: ok(plans), quotes, permits: ok(permits) });
+}
+
+// Lo que llega de la base, ya leído (de las consultas de arriba o de home_page) → los avisos de la pantalla
+export type PoolAlertRow = { pool_id: string; kind: "pool_bad" | "pool_old"; title: string; at?: string; years?: number };
+export type AlertRows = { jobs: unknown; stock: unknown; digest: unknown; plans: unknown; quotes: unknown; permits: unknown; pool?: unknown };
+export function buildAlerts(src: AlertRows): HomeAlert[] {
   const out: HomeAlert[] = [];
 
   // Jobs: quedó a medias (hay que re-agendar) · Tune-Up con lecturas fuera de rango
-  for (const r of ((jobs.error ? [] : jobs.data) ?? []) as { id: string; job_id: string; kind: string; title: string; body: string | null; created_at: string }[]) {
+  for (const r of (src.jobs ?? []) as { id: string; job_id: string; kind: string; title: string; body: string | null; created_at: string }[]) {
     const followup = r.kind === "needs_followup";
     out.push({
       id: `ja-${r.id}`, app: "jobs", level: followup ? "orange" : "red", kind: r.kind, title: r.title,
@@ -48,9 +59,21 @@ export async function loadHomeAlerts(supabase: SupabaseClient, companyId: string
     });
   }
 
+  type PR = { id: string; job_id: string | null; project_id: string | null; status: string; number: string | null; city: string | null; inspect_on: string | null; updated_at: string; jobs: { number: string; customer_name: string; title: string | null; cancelled_at: string | null } | null; construction_projects: { name: string; status: string } | null };
+  for (const p of (src.permits ?? []) as unknown as PR[]) {
+    if (p.jobs?.cancelled_at || p.construction_projects?.status === "cancelled") continue;
+    const failed = p.status === "failed", d = p.inspect_on;
+    if (!failed && (!d || d > today())) continue;
+    out.push({
+      id: `cp-${p.id}`, app: "jobs", level: failed ? "red" : "orange", kind: failed ? "permit_failed" : d === today() ? "permit_today" : "permit_late",
+      title: p.construction_projects?.name ?? p.jobs?.customer_name ?? p.jobs?.title ?? p.jobs?.number ?? "", sub: [p.jobs?.number, p.number, p.city].filter(Boolean).join(" · "), pill: "",
+      href: p.job_id ? `/dashboard/jobs/${p.job_id}#permits` : `/dashboard/construction/projects/${p.project_id}#permits`, at: p.updated_at,
+    });
+  }
+
   // Maintenance plans: un plan que no pudo crear su visita · un plan que está por terminar (para renovarlo)
   const todayMs = Date.now();
-  for (const p of ((plans.error ? [] : plans.data) ?? []) as Plan[]) {
+  for (const p of (src.plans ?? []) as Plan[]) {
     const href = `/dashboard/jobs/plans/${p.id}`;
     if (p.status === "active" && p.last_error) {
       out.push({ id: `mp-err-${p.id}`, app: "jobs", level: "red", kind: "plan_error", title: `${p.customer_name} · ${p.name}`, sub: "The plan couldn't create its next visit", pill: "Check", href, at: new Date().toISOString() });
@@ -66,7 +89,7 @@ export async function loadHomeAlerts(supabase: SupabaseClient, companyId: string
 
   // Inventario: stock bajo o agotado
   type StockRow = { id: string; qty: number; min_qty: number; created_at: string; item_id: string; items: { name: string } | null; inventory_locations: { name: string } | null };
-  for (const r of ((stock.error ? [] : stock.data) ?? []) as unknown as StockRow[]) {
+  for (const r of (src.stock ?? []) as unknown as StockRow[]) {
     const out0 = Number(r.qty) <= 0;
     out.push({
       id: `ls-${r.id}`, app: "inventory", level: out0 ? "red" : "orange", kind: out0 ? "out_of_stock" : "low_stock",
@@ -79,7 +102,7 @@ export async function loadHomeAlerts(supabase: SupabaseClient, companyId: string
 
   // Finanzas (solo dueño y manager): facturas vencidas o que vencen en los próximos 7 días (para llamar al cliente)
   type Inv = { id: string; number: string; customer_name: string; total: number; amount_paid: number; written_off: number; due_date: string; status: string };
-  const invoices = ((digest.error ? null : (digest.data as { invoices?: Inv[] } | null))?.invoices ?? []) as Inv[];
+  const invoices = ((src.digest as { invoices?: Inv[] } | null)?.invoices ?? []) as Inv[];
   const t = today();
   const money = (v: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(v);
   for (const inv of invoices) {
@@ -96,7 +119,12 @@ export async function loadHomeAlerts(supabase: SupabaseClient, companyId: string
       days, amount: bal, customer: inv.customer_name, number: inv.number,
     });
   }
-  return [...out, ...quotes];
+  // Paso M.3d · Albercas: 2 lecturas malas seguidas (rojo) y equipo viejo (naranja). Van a "Para hoy".
+  for (const p of (src.pool ?? []) as PoolAlertRow[]) out.push({
+    id: `pool-${p.kind}-${p.pool_id}`, app: "pool", level: p.kind === "pool_bad" ? "red" : "orange", kind: p.kind,
+    title: p.title, sub: "", pill: "", href: `/dashboard/jobs/pools/${p.pool_id}`, at: p.at ?? new Date().toISOString(), qty: p.years,
+  });
+  return [...out, ...quoteAlerts((src.quotes ?? []) as QuoteRow[])];
 }
 
 // ---------- Cotizaciones en el Home (Paso 6.7) ----------
@@ -105,15 +133,15 @@ export async function loadHomeAlerts(supabase: SupabaseClient, companyId: string
 //   · quote_expiring  → enviada, sin respuesta, vence hoy o en los próximos 3 días
 //   · quote_no_reply  → enviada hace 3 días o más y el cliente no ha contestado
 // Una cotización sale una sola vez (si vence pronto, no sale también como "sin respuesta").
-async function loadQuoteAlerts(supabase: SupabaseClient, companyId: string): Promise<HomeAlert[]> {
-  type Q = { id: string; number: string; customer_name: string; total: number; status: string; doc_date: string; expiry_date: string | null;
+type QuoteRow = { has_job?: boolean; id: string; number: string; customer_name: string; total: number; status: string; doc_date: string; expiry_date: string | null;
     sent_at: string | null; viewed_at: string | null; accepted_at: string | null; declined_at: string | null; updated_at: string };
+async function loadQuoteRows(supabase: SupabaseClient, companyId: string): Promise<QuoteRow[]> {
   const r = await supabase.from("sales_docs")
     .select("id, number, customer_name, total, status, doc_date, expiry_date, sent_at, viewed_at, accepted_at, declined_at, updated_at")
     .eq("company_id", companyId).eq("kind", "quote").in("status", ["sent", "viewed", "accepted", "declined"])
     .order("updated_at", { ascending: false }).limit(400);
   if (r.error) return [];
-  const rows = (r.data ?? []) as Q[];
+  const rows = (r.data ?? []) as QuoteRow[];
   // Las aceptadas que ya tienen un trabajo (Convert to Job) no piden nada
   const acceptedIds = rows.filter((q) => q.status === "accepted").map((q) => q.id);
   const withJob = new Set<string>();
@@ -121,13 +149,16 @@ async function loadQuoteAlerts(supabase: SupabaseClient, companyId: string): Pro
     const j = await supabase.from("jobs").select("quote_id").in("quote_id", acceptedIds).is("cancelled_at", null);
     for (const x of (j.error ? [] : j.data ?? []) as { quote_id: string }[]) withJob.add(x.quote_id);
   }
+  return rows.map((q) => ({ ...q, has_job: withJob.has(q.id) }));
+}
+function quoteAlerts(rows: QuoteRow[]): HomeAlert[] {
   const t = today();
   const dayOf = (iso: string | null) => (iso ? iso.slice(0, 10) : null);
   const out: HomeAlert[] = [];
   for (const q of rows) {
     const base = { app: "quotes" as const, href: `/dashboard/quotes/${q.id}`, amount: Number(q.total) || 0, customer: q.customer_name, number: q.number, docId: q.id, viewed: Boolean(q.viewed_at) || q.status === "viewed" };
     if (q.status === "accepted") {
-      if (withJob.has(q.id)) continue;
+      if (q.has_job) continue;
       const at = q.accepted_at ?? q.updated_at;
       out.push({ ...base, id: `qa-${q.id}`, level: "teal", kind: "quote_accepted", title: "Quote accepted", sub: `${q.number} · ${q.customer_name}`, pill: "Accepted", at, days: daysBetween(dayOf(at) ?? t, t) });
       continue;
@@ -170,7 +201,7 @@ const pad = (n: number) => String(n).padStart(2, "0");
 const ymd = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
 // Usa los mismos datos que ya carga el dashboard de finanzas (facturas, pagos + Money In, gastos)
-export function buildRevenue(data: DashboardData, weekStartsOn: number, now = new Date()): RevenueData {
+export function buildRevenue(data: Pick<DashboardData, "invoices" | "payments" | "expenses" | "openInvoices">, weekStartsOn: number, now = new Date()): RevenueData {
   const sum = (rows: { date: string; amount: number }[], from: string, to: string) =>
     rows.filter((r) => r.date >= from && r.date <= to).reduce((a, r) => a + (Number(r.amount) || 0), 0);
   const make = (buckets: { from: string; to: string; label: string; title: string }[]): RevenueSeries => {

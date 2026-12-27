@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { askConfirm } from "@/lib/confirm";
 import { JobPhase, PHASE_META, PhaseStatus, phasePct, phaseShare } from "@/lib/phases";
+import { onLive } from "@/lib/live";
 
 // =====================================================================
 // Fases del trabajo (Paso 5.4) — la misma pieza para el teléfono del colaborador y la ficha de oficina.
@@ -43,14 +44,11 @@ export default function JobPhases({ jobId, canEdit = false, readOnly = false, va
   }, [jobId]);
   useEffect(() => { load(); }, [load]);
   useEffect(() => {
-    const sb = createClient();
     let t: ReturnType<typeof setTimeout>;
-    const ch = sb.channel(`job-phases-${jobId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "job_phases", filter: `job_id=eq.${jobId}` }, () => { clearTimeout(t); t = setTimeout(load, 400); })
-      .subscribe();
+    const off = onLive(["job_phases"], () => { clearTimeout(t); t = setTimeout(load, 400); }, { job: jobId });
     const onVis = () => { if (document.visibilityState === "visible") load(); };
     document.addEventListener("visibilitychange", onVis);
-    return () => { clearTimeout(t); sb.removeChannel(ch); document.removeEventListener("visibilitychange", onVis); };
+    return () => { clearTimeout(t); off(); document.removeEventListener("visibilitychange", onVis); };
   }, [jobId, load]);
 
   const pct = useMemo(() => (list && list.length ? phasePct(list) : null), [list]);
@@ -135,7 +133,7 @@ export default function JobPhases({ jobId, canEdit = false, readOnly = false, va
         <div className="mt-2">
           <p className="text-[14px] text-slate-500">{t("none")}</p>
           <div className="mt-3 flex flex-wrap gap-2">
-            <button type="button" onClick={applyType} disabled={busy === "apply"} className="rounded-lg bg-[#0f766e] px-3.5 py-2 text-[13.5px] font-semibold text-white transition-colors hover:bg-[#0c5f59] disabled:opacity-60">{busy === "apply" ? t("adding") : t("useType")}</button>
+            <button type="button" onClick={applyType} disabled={busy === "apply"} className="rounded-lg bg-[#0b1f3a] px-3.5 py-2 text-[13.5px] font-semibold text-white transition-colors hover:bg-[#152b4d] disabled:opacity-60">{busy === "apply" ? t("adding") : t("useType")}</button>
             <button type="button" onClick={() => setDraft([{ id: null, name: "", weight: "1", key: newKey() }])} className="rounded-lg border border-slate-200 px-3.5 py-2 text-[13.5px] font-semibold text-[#0b1f3a] transition-colors hover:bg-slate-50">{t("writeOwn")}</button>
           </div>
         </div>
@@ -213,7 +211,7 @@ export default function JobPhases({ jobId, canEdit = false, readOnly = false, va
           <button type="button" onClick={() => setDraft((l) => [...(l ?? []), { id: null, name: "", weight: "1", key: newKey() }])} className="mt-2 rounded-lg px-2.5 py-1.5 text-[13px] font-semibold text-[#0f766e] hover:bg-[#e9f7f4]">{t("addPhase")}</button>
           <div className="mt-3 flex justify-end gap-2 border-t border-slate-100 pt-3">
             <button type="button" onClick={() => setDraft(null)} className="rounded-lg px-3.5 py-2 text-[13.5px] font-semibold text-slate-500 hover:bg-slate-100">{tc("cancel")}</button>
-            <button type="button" onClick={saveDraft} disabled={busy === "save"} className="rounded-lg bg-[#0f766e] px-4 py-2 text-[13.5px] font-semibold text-white transition-colors hover:bg-[#0c5f59] disabled:opacity-60">{busy === "save" ? tc("saving") : t("save")}</button>
+            <button type="button" onClick={saveDraft} disabled={busy === "save"} className="rounded-lg bg-[#0b1f3a] px-4 py-2 text-[13.5px] font-semibold text-white transition-colors hover:bg-[#152b4d] disabled:opacity-60">{busy === "save" ? tc("saving") : t("save")}</button>
           </div>
         </div>
       )}

@@ -26,7 +26,7 @@ export default function IndustrySelect({ value, onChange, id }: { value: string;
 
   return (
     <div id={id}>
-      <div role="radiogroup" aria-label={t("typeQ")} className="grid grid-cols-3 gap-2 sm:grid-cols-[repeat(4,108px)]">
+      <div role="radiogroup" aria-label={t("typeQ")} className="grid grid-cols-3 gap-2 sm:grid-cols-[repeat(5,108px)]">
         {INDUSTRY_GROUPS.map((g) => {
           const on = type === g.key;
           const Art = INDUSTRY_ART[g.key];
@@ -56,6 +56,8 @@ export default function IndustrySelect({ value, onChange, id }: { value: string;
               );
             })}
           </div>
+          {/* Paso M.0: Construcción de albercas trabaja con el módulo Construcción */}
+          {group.key === "pool" && <p className="mt-3 text-[12.5px] leading-snug text-slate-500">{t("poolBuildNote")}</p>}
         </div>
       )}
 

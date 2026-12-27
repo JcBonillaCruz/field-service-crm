@@ -30,8 +30,8 @@ export default function MoneyTabs({ active, canMoney, sub }: { active: MoneyTab;
       {sub && (
         <div className="flex px-3 pt-3 lg:px-6">
           <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 text-[13px] font-semibold">
-            <Link prefetch href="/dashboard/expenses" className={`rounded-lg px-3 py-1.5 transition-colors ${sub === "one" ? "bg-[#334e68] text-white" : "text-slate-600 hover:bg-slate-50"}`}>{t("oneTime")}</Link>
-            <Link prefetch href="/dashboard/recurring" className={`rounded-lg px-3 py-1.5 transition-colors ${sub === "recurring" ? "bg-[#334e68] text-white" : "text-slate-600 hover:bg-slate-50"}`}>{t("recurring")}</Link>
+            <Link prefetch={false} href="/dashboard/expenses" className={`rounded-lg px-3 py-1.5 transition-colors ${sub === "one" ? "bg-[#334e68] text-white" : "text-slate-600 hover:bg-slate-50"}`}>{t("oneTime")}</Link>
+            <Link prefetch={false} href="/dashboard/recurring" className={`rounded-lg px-3 py-1.5 transition-colors ${sub === "recurring" ? "bg-[#334e68] text-white" : "text-slate-600 hover:bg-slate-50"}`}>{t("recurring")}</Link>
           </div>
         </div>
       )}

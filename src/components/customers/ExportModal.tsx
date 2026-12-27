@@ -303,7 +303,7 @@ export default function ExportModal({ open, onClose, initialModule = "Customers"
 
         <div className="flex items-center gap-3 border-t border-slate-200 px-6 py-4">
           <button type="button" onClick={runExport} disabled={busy}
-            className="rounded-lg bg-[#0f766e] px-5 py-2.5 text-[15px] font-semibold text-white hover:bg-[#0c5f58] disabled:opacity-60">
+            className="rounded-lg bg-[#0b1f3a] px-5 py-2.5 text-[15px] font-semibold text-white hover:bg-[#152b4d] disabled:opacity-60">
             {busy ? t("exporting") : t("export")}
           </button>
           <button type="button" onClick={onClose} className="rounded-lg border border-slate-200 bg-white px-5 py-2.5 text-[15px] font-medium text-slate-700 hover:bg-slate-50">{t("cancel")}</button>

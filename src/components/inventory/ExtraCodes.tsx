@@ -70,7 +70,7 @@ export default function ExtraCodes({ companyId, itemId, initial }: { companyId: 
           <button type="button" onClick={() => setScan(true)} aria-label={t("scan")} className="flex h-10 w-11 items-center justify-center rounded-lg border border-slate-200 text-[#0f766e] hover:border-[#14a39a] hover:bg-[#e9f7f4]">
             <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 8v8M10 8v8M13 8v8M16.5 8v8" /></svg>
           </button>
-          <button type="button" disabled={busy} onClick={() => save()} className="rounded-lg bg-[#0f766e] px-4 text-[14px] font-semibold text-white hover:bg-[#0c5f59] disabled:opacity-60">{busy ? tc("saving") : tc("save")}</button>
+          <button type="button" disabled={busy} onClick={() => save()} className="rounded-lg bg-[#0b1f3a] px-4 text-[14px] font-semibold text-white hover:bg-[#152b4d] disabled:opacity-60">{busy ? tc("saving") : tc("save")}</button>
           <button type="button" onClick={() => { setAdding(false); setCode(""); setLabel(""); setError(""); }} className="px-2 text-[14px] text-slate-500 hover:text-slate-700">{tc("cancel")}</button>
         </div>
       )}

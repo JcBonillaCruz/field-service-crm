@@ -14,7 +14,7 @@ export default function ShareInvite({ link, name, company }: { link: string; nam
       <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-2 pl-3">
         <span className="min-w-0 flex-1 truncate font-mono text-[13px] text-slate-600">{link}</span>
         <button type="button" onClick={() => { navigator.clipboard?.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 1600); }}
-          className="shrink-0 rounded-lg bg-[#0f766e] px-3 py-2 text-[13.5px] font-semibold text-white hover:bg-[#0c5f59]">{copied ? t("copied") : t("copy")}</button>
+          className="shrink-0 rounded-lg bg-[#0b1f3a] px-3 py-2 text-[13.5px] font-semibold text-white hover:bg-[#152b4d]">{copied ? t("copied") : t("copy")}</button>
       </div>
       <div className="flex gap-2">
         <a href={`https://wa.me/?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer" className={btn}>

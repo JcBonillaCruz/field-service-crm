@@ -1,49 +1,69 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { loadCustomerOptions, loadJobBasics } from "@/lib/jobs-server";
-import { addDays, dayStart, timeToMin } from "@/lib/jobs";
+import { addDays, dayStart, receivesJobs, timeToMin } from "@/lib/jobs";
+import { dayKeyIn, safeTz } from "@/lib/finance-period";
 import { OFF_SELECT, TimeOff } from "@/lib/time-off";
+import PlanForm from "@/components/jobs/plans/PlanForm";
+import PopLayer from "@/components/jobs/forms/PopLayer";
+import { useTranslations } from "next-intl";
 import NewItemModal, { NewSlot } from "@/components/jobs/NewItemModal";
+import JobForm, { type JobFormInitial } from "@/components/jobs/JobForm";
+import { WIN_BOX, WinHead } from "@/components/ui/WindowKit";
+import { askConfirm } from "@/lib/confirm";
+import { FORM_EVENT, FormTarget, formTarget } from "@/lib/form-window";
+import { loadJobEdit } from "@/lib/job-edit-load";
+import { type Plan, loadPlans } from "@/lib/maintenance";
 import { constructionPrefill } from "@/lib/construction-jobs";
 
 type Data = Omit<Awaited<ReturnType<typeof loadJobBasics>>, "needsSql"> & {
   customers: Awaited<ReturnType<typeof loadCustomerOptions>>; offs: TimeOff[]; offReady: boolean;
 };
 
+// Si solo hay una persona que recibe trabajos, ya sale escogida
+const only = (d: Data) => { const l = d.team.filter((m) => receivesJobs(m)); return l.length === 1 ? l[0].user_id : null; };
+
 // =====================================================================
-// Paso 6.5b — Cualquier "+ New job" del sistema (Home, Dashboard de Jobs, Operations, el "+" del menú,
-// "trabajo sin programar" de la bandeja) abre el mismo modal grande en vez de la página completa.
-// Los datos se cargan en segundo plano al entrar, así el modal abre al instante. Si todavía no están
-// (o abres con Ctrl/Cmd-clic en otra pestaña), se abre la página de siempre.
+// La ÚNICA forma de crear o editar un trabajo o un plan: una ventana flotante encima de la pantalla donde estabas.
+// Toma los clics a esas direcciones (ver lib/form-window), los botones que usan openForm() y ?open= en la dirección.
+// Al guardar o cerrar te quedas donde diste clic, y la pantalla se actualiza.
 // =====================================================================
-export default function NewJobHost({ companyId, canQuote }: { companyId: string; canQuote: boolean }) {
+type Win = { kind: "wait"; label: string } | { kind: "slot"; slot: NewSlot } | { kind: "plan"; plan?: Plan; defaults?: { customer?: string; start?: string } } | { kind: "job"; job: JobFormInitial };
+export default function NewJobHost({ companyId, canQuote, pool = false, actor = "" }: { companyId: string; canQuote: boolean; pool?: boolean; actor?: string }) {
   const router = useRouter();
+  const pathname = usePathname();
+  const t = useTranslations("formWin");
+  const tp = useTranslations("pools");
   const [data, setData] = useState<Data | null>(null);
-  const [slot, setSlot] = useState<NewSlot | null>(null);
+  const [win, setWin] = useState<Win | null>(null);
   const [toast, setToast] = useState("");
   const dataRef = useRef<Data | null>(null);
-  const busy = useRef(false);
+  const loading = useRef<Promise<void> | null>(null);
+  const turn = useRef(0); // si se cierra mientras carga, lo que llegue después ya no abre nada
+  const dirty = useRef(false);
 
-  const fetchData = useCallback(async () => {
-    if (busy.current) return;
-    busy.current = true;
-    try {
-      const sb = createClient();
-      const [basics, customers, off] = await Promise.all([
-        loadJobBasics(sb, companyId),
-        loadCustomerOptions(sb, companyId),
-        sb.from("team_time_off").select(OFF_SELECT).eq("company_id", companyId)
-          .gt("ends_at", addDays(dayStart(new Date()), -1).toISOString()).order("starts_at").limit(1000),
-      ]);
-      if (basics.needsSql) return;
-      const { needsSql: _n, ...rest } = basics; // eslint-disable-line @typescript-eslint/no-unused-vars
-      const d: Data = { ...rest, customers, offs: off.error ? [] : ((off.data ?? []) as TimeOff[]), offReady: !off.error };
-      dataRef.current = d;
-      setData(d);
-    } catch { /* sin datos: se usa la página normal */ } finally { busy.current = false; }
+  const flash = useCallback((msg: string) => { setToast(msg); setTimeout(() => setToast((x) => (x === msg ? "" : x)), 4200); }, []);
+  const fetchData = useCallback(() => {
+    loading.current ??= (async () => {
+      try {
+        const sb = createClient();
+        const [basics, customers, off] = await Promise.all([
+          loadJobBasics(sb, companyId),
+          loadCustomerOptions(sb, companyId),
+          sb.from("team_time_off").select(OFF_SELECT).eq("company_id", companyId)
+            .gt("ends_at", addDays(dayStart(new Date()), -1).toISOString()).order("starts_at").limit(1000),
+        ]);
+        if (basics.needsSql) return;
+        const { needsSql: _n, ...rest } = basics; // eslint-disable-line @typescript-eslint/no-unused-vars
+        const d: Data = { ...rest, customers, offs: off.error ? [] : ((off.data ?? []) as TimeOff[]), offReady: !off.error };
+        dataRef.current = d;
+        setData(d);
+      } catch { /* se vuelve a intentar al abrir */ } finally { loading.current = null; }
+    })();
+    return loading.current;
   }, [companyId]);
 
   // Carga en segundo plano, sin estorbar la pantalla que se está abriendo
@@ -52,76 +72,127 @@ export default function NewJobHost({ companyId, canQuote }: { companyId: string;
     return () => clearTimeout(id);
   }, [fetchData]);
 
-  // Toma los clics a /dashboard/jobs/new (antes que el enlace) y abre el modal
+  const close = useCallback(() => { turn.current++; dirty.current = false; setWin(null); fetchData(); }, [fetchData]);
+  // X, Cancelar o Esc: si ya escribió algo, primero pregunta
+  const leave = useCallback(async () => {
+    if (dirty.current && !(await askConfirm({ title: t("leaveQ"), message: t("leaveMsg"), confirmLabel: t("leave"), cancelLabel: t("stay") }))) return;
+    close();
+  }, [close, t]);
+  const saved = useCallback((msg: string, date?: string) => {
+    close(); flash(msg); router.refresh();
+    // La pantalla de donde se abrió puede brincar al día en que quedó (Rutas)
+    window.dispatchEvent(new CustomEvent("bp:job-created", { detail: { date } }));
+  }, [close, flash, router]);
+
+  const open = useCallback(async (f: FormTarget) => {
+    const me = ++turn.current, q = f.q, sb = createClient();
+    dirty.current = false;
+    const fail = (m: string) => { if (turn.current === me) { setWin(null); flash(m); } };
+    if (f.id || !dataRef.current) setWin({ kind: "wait", label: f.kind === "plan" ? t(f.id ? "editPlan" : "newPlan") : t(f.id ? "editJob" : "newJob") });
+    try {
+      // Lo que se va a editar y las listas, a la vez
+      const [plans, job] = await Promise.all([
+        f.id && f.kind === "plan" ? loadPlans(sb, companyId) : null,
+        f.id && f.kind === "job" ? loadJobEdit(sb, companyId, f.id) : null,
+        dataRef.current ? null : fetchData(),
+      ]);
+      let d = dataRef.current;
+      if (turn.current !== me) return;
+      if (!d) return fail(t("loadFail"));
+      const plan = plans?.plans.find((p) => p.id === f.id);
+      if (f.id && !plan && !job) return fail(t("notFound"));
+      // Un cliente recién creado todavía no está en la lista que se cargó antes
+      const customer = plan?.customer_id ?? job?.customer_id ?? q.get("customer");
+      if (customer && !d.customers.some((c) => c.id === customer)) {
+        d = { ...d, customers: await loadCustomerOptions(sb, companyId) };
+        if (turn.current !== me) return;
+        dataRef.current = d; setData(d);
+      }
+      if (job) return setWin({ kind: "job", job });
+      const asked = /^\d{4}-\d{2}-\d{2}$/.test(q.get("day") ?? "") ? q.get("day")! : undefined;
+      if (f.kind === "plan") return setWin({ kind: "plan", plan, defaults: plan ? undefined : { customer: q.get("customer") ?? undefined, start: asked } });
+      setWin({ kind: "slot", slot: await slotFrom(d, q, asked) });
+    } catch { fail(t("loadFail")); }
+
+    async function slotFrom(d: Data, q: URLSearchParams, asked?: string): Promise<NewSlot> {
+      const date = (k: string) => { const x = new Date(q.get(k) ?? ""); return Number.isNaN(x.getTime()) ? null : x; };
+      const base = Math.max(timeToMin(d.settings.day_start), 8 * 60), st = date("start"), en = date("end"), lead = q.get("lead") ?? undefined;
+      const sMin = st ? st.getHours() * 60 + st.getMinutes() : base;
+      const eMin = st && en ? en.getHours() * 60 + en.getMinutes() || 24 * 60 - 15 : Math.min(24 * 60 - 15, sMin + d.settings.default_duration_min);
+      let day = dayStart(st ?? (asked ? new Date(`${asked}T00:00`) : new Date()));
+      let extra: NewSlot["extra"] = { customer: q.get("customer") ?? undefined, lead, title: q.get("title")?.slice(0, 120), description: q.get("description")?.slice(0, 2000), site: q.get("site") ?? undefined };
+      // Paso C.10f: "Agendar" desde una etapa del proyecto o una orden del taller: ya lleno y ligado
+      if ((q.get("project") && q.get("stage")) || q.get("cabinet")) {
+        const pre = await constructionPrefill(sb, companyId, q, /^es/i.test(document.documentElement.lang || navigator.language));
+        if (pre) {
+          extra = { customer: pre.customer, site: pre.site, title: pre.title, link: pre.link };
+          if (pre.start) day = dayStart(new Date(`${pre.start}T00:00`));
+        }
+      }
+      // Un lead sin hora pedida entra "sin programar"
+      return { day, startMin: sMin, endMin: Math.max(eMin, sMin + 15), techId: q.get("tech") ?? (pool ? only(d) : null), dragged: false, unscheduled: q.get("unscheduled") === "1" || Boolean(lead && !st), extra };
+    }
+  }, [companyId, fetchData, flash, pool, t]);
+
+  // Los clics a esas direcciones (antes que el enlace) y los botones
   useEffect(() => {
     const onClick = (e: MouseEvent) => {
       if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       const a = (e.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
       if (!a || (a.target && a.target !== "_self")) return;
-      const url = new URL(a.href, window.location.href);
-      if (url.origin !== window.location.origin || url.pathname !== "/dashboard/jobs/new") return;
-      const q = url.searchParams;
-      // Paso C.10f: "Agendar" desde una etapa del proyecto o una orden del taller también abre la ventana flotante
-      const cons = (q.get("project") && q.get("stage")) || q.get("cabinet");
-      if (!cons && Array.from(q.keys()).some((k) => k !== "unscheduled")) return; // otros casos especiales: página normal
-      e.preventDefault();
-      e.stopPropagation();
-      (async () => {
-        let d = dataRef.current;
-        if (!d) { await fetchData(); d = dataRef.current; }
-        if (!d) { window.location.href = url.toString(); return; }
-        const base = Math.max(timeToMin(d.settings.day_start), 8 * 60);
-        let extra: NewSlot["extra"] | undefined;
-        let day = dayStart(new Date());
-        if (cons) {
-          const pre = await constructionPrefill(createClient(), companyId, q, /^es/i.test(document.documentElement.lang || navigator.language));
-          if (pre) {
-            extra = { customer: pre.customer, site: pre.site, title: pre.title, link: pre.link };
-            if (pre.start) day = dayStart(new Date(`${pre.start}T00:00`));
-          }
-        }
-        setSlot({ day, startMin: base, endMin: Math.min(24 * 60 - 15, base + d.settings.default_duration_min),
-          techId: null, dragged: false, unscheduled: q.get("unscheduled") === "1", extra });
-      })();
+      const f = formTarget(a.href, window.location.origin);
+      if (!f) return;
+      e.preventDefault(); // sin detener el clic: los menús de donde salió se cierran solos
+      open(f);
     };
+    const onForm = (e: Event) => { const f = formTarget(String((e as CustomEvent).detail), window.location.origin); if (f) { e.preventDefault(); open(f); } };
     document.addEventListener("click", onClick, true);
-    return () => document.removeEventListener("click", onClick, true);
-  }, [companyId, fetchData]);
-
-  const close = useCallback(() => { setSlot(null); fetchData(); }, [fetchData]);
-
-  // Paso 9.3b: "Crear trabajo" desde un lead abre esta misma ventana con cliente, lugar, servicio y hora ya puestos
+    window.addEventListener(FORM_EVENT, onForm);
+    return () => { document.removeEventListener("click", onClick, true); window.removeEventListener(FORM_EVENT, onForm); };
+  }, [open]);
+  // ?open= : alguien abrió la dirección directo (otra pestaña, un favorito, un aviso)
+  const openRef = useRef(open); openRef.current = open;
+  useEffect(() => {
+    const u = new URL(window.location.href), f = formTarget(u.searchParams.get("open") ?? "", window.location.origin);
+    if (!f) return;
+    u.searchParams.delete("open");
+    window.history.replaceState(window.history.state, "", u.pathname + u.search + u.hash);
+    openRef.current(f);
+  }, [pathname]);
+  // Paso 9.3b: "Crear trabajo" desde un lead
   useEffect(() => {
     const w = window as unknown as { __bpNewJob?: (q: URLSearchParams) => Promise<boolean> };
-    w.__bpNewJob = async (q) => {
-      const d = dataRef.current;
-      if (!d) return false;
-      const customers = await loadCustomerOptions(createClient(), companyId).catch(() => d.customers);
-      const fresh = { ...d, customers };
-      dataRef.current = fresh; setData(fresh);
-      const st = q.get("start") ? new Date(q.get("start")!) : null, en = q.get("end") ? new Date(q.get("end")!) : null;
-      const base = Math.max(timeToMin(d.settings.day_start), 8 * 60);
-      const sMin = st ? st.getHours() * 60 + st.getMinutes() : base;
-      const eMin = en ? en.getHours() * 60 + en.getMinutes() || 24 * 60 - 15 : Math.min(24 * 60 - 15, base + d.settings.default_duration_min);
-      setSlot({ day: dayStart(st ?? new Date()), startMin: sMin, endMin: Math.max(eMin, sMin + 15), techId: null, dragged: false, unscheduled: !st,
-        extra: { customer: q.get("customer") ?? undefined, lead: q.get("lead") ?? undefined, title: q.get("title") ?? undefined, description: q.get("description") ?? undefined, site: q.get("site") ?? undefined } });
-      return true;
-    };
+    w.__bpNewJob = async (q) => { await openRef.current({ kind: "job", id: null, q }); return true; };
     return () => { delete w.__bpNewJob; };
-  }, [companyId]);
+  }, []);
 
+  const touch = () => { dirty.current = true; };
   return (
     <>
-      {slot && data && (
+      {win?.kind === "slot" && data && (
         <NewItemModal companyId={companyId} settings={data.settings} types={data.types} tags={data.tags} team={data.team} templates={data.templates}
-          customers={data.customers} offs={data.offs} visits={[]} canQuote={canQuote} offReady={data.offReady} slot={slot} showSlot={false}
-          onClose={close}
-          onSaved={(msg) => {
-            close();
-            setToast(msg);
-            setTimeout(() => setToast((x) => (x === msg ? "" : x)), 3200);
-            router.refresh();
-          }} />
+          customers={data.customers} offs={data.offs} visits={[]} canQuote={canQuote} offReady={data.offReady} slot={win.slot}
+          onClose={close} onSaved={saved} />
+      )}
+      {win && win.kind !== "slot" && (
+        <PopLayer onClose={leave} label={win.kind === "wait" ? win.label : win.kind === "job" ? t("editJob") : t(win.plan ? "editPlan" : "newPlan")} z={96} className="items-stretch justify-center bg-slate-900/45 backdrop-blur-[2px] sm:items-center sm:p-4">
+          <div onInput={touch} className={WIN_BOX}>
+            {win.kind === "wait" || !data ? (
+              <div aria-busy="true"><WinHead title={win.kind === "wait" ? win.label : ""} onClose={close} /><div className="space-y-5 p-5 md:p-7">{[74, 180, 88, 190].map((h) => <div key={h} style={{ height: h }} className="animate-pulse rounded-2xl bg-slate-100" />)}</div></div>
+            ) : win.kind === "job" ? (
+              <JobForm key={win.job.id} companyId={companyId} settings={data.settings} types={data.types} tags={data.tags} team={data.team} templates={data.templates} customers={data.customers} initial={win.job}
+                modal={{ formId: "edit-job", offs: data.offs, onClose: leave, onSaved: (date, on) => saved(t("saved"), on ? date : undefined), onDone: (w) => saved(t(w === "cancelled" ? "jobCancelled" : "jobRestored")) }} />
+            ) : (
+              <PlanForm key={win.plan?.id ?? "new"} companyId={companyId} actor={actor} settings={data.settings} types={data.types} team={data.team} customers={data.customers} initial={win.plan}
+                defaults={{ ...win.defaults, ...(pool ? { weekly: true, duration: 45, tech: only(data) ?? undefined } : {}) }}
+                modal={{ onClose: leave, onSaved: async (id) => {
+                  const isNew = !win.plan;
+                  const { data: v } = await createClient().from("job_visits").select("starts_at, jobs!inner(plan_id)").eq("jobs.plan_id", id).gte("starts_at", dayStart(new Date()).toISOString()).order("starts_at").limit(1).maybeSingle();
+                  saved(isNew ? (pool ? tp("planSaved") : t("planCreated")) : t("saved"), isNew && v?.starts_at ? dayKeyIn(safeTz(data.settings.timezone))(v.starts_at as string) : undefined);
+                } }} />
+            )}
+          </div>
+        </PopLayer>
       )}
       {toast && (
         <div role="status" className="fixed bottom-5 left-1/2 z-[98] max-w-[92vw] -translate-x-1/2 rounded-xl bg-[#0b1f3a] px-4 py-2.5 text-[13.5px] font-medium text-white shadow-[0_14px_36px_rgba(15,40,60,0.25)] animate-[bp-pop-in_0.2s_ease-out]">

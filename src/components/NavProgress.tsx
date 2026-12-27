@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
+import { formTarget } from "@/lib/form-window";
+import { NAV_DONE, NAV_START } from "@/lib/types";
 
 // =====================================================================
 // Paso 10.7 · Respuesta al instante al tocar: una barra delgada arriba arranca en el mismo
@@ -14,6 +16,7 @@ export default function NavProgress() {
   const [w, setW] = useState(0);
   const [on, setOn] = useState(false);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const company = useRef(false); // cambiando de compañía
   const safety = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   function stop(done: boolean) {
@@ -41,15 +44,20 @@ export default function NavProgress() {
       try { url = new URL(href, window.location.href); } catch { return; }
       if (url.origin !== window.location.origin) return;
       if (url.pathname === window.location.pathname && url.search === window.location.search) return;
-      if (url.pathname.startsWith("/api/")) return;
+      if (url.pathname.startsWith("/api/") || formTarget(url.href, url.origin)) return; // trabajo o plan: abre una ventana, no cambia de página
       start();
     };
+    // Cambio de compañía: arranca al tocar y termina cuando el menú ya es el de la compañía nueva (NAV_DONE en AppShell)
+    const onStart = () => { company.current = true; start(); };
+    const onDone = () => { company.current = false; stop(true); };
     document.addEventListener("click", onClick, true);
-    return () => document.removeEventListener("click", onClick, true);
+    window.addEventListener(NAV_START, onStart);
+    window.addEventListener(NAV_DONE, onDone);
+    return () => { document.removeEventListener("click", onClick, true); window.removeEventListener(NAV_START, onStart); window.removeEventListener(NAV_DONE, onDone); };
   }, []);
 
   // La pantalla nueva ya llegó
-  useEffect(() => { if (on) stop(true); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [pathname, search]);
+  useEffect(() => { if (on && !company.current) stop(true); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [pathname, search]);
   useEffect(() => () => stop(false), []);
 
   if (!on) return null;

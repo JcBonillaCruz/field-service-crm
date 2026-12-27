@@ -292,7 +292,7 @@ export default function LeadPanel({ lead, onClose, onChanged, alert, more = 0, o
         {open && !discard && (
           <div className="border-t border-slate-100 bg-white px-5 pb-5 pt-4">
             <div className="grid grid-cols-2 gap-2">
-              <button type="button" onClick={() => doConvert("job")} disabled={Boolean(busy)} className={`${pri} bg-[#0f766e] text-white hover:bg-[#0c5f59]`}>{busy === "job" ? tc("loading") : t("toJob")}</button>
+              <button type="button" onClick={() => doConvert("job")} disabled={Boolean(busy)} className={`${pri} bg-[#0b1f3a] text-white hover:bg-[#152b4d]`}>{busy === "job" ? tc("loading") : t("toJob")}</button>
               <button type="button" onClick={() => doConvert("quote")} disabled={Boolean(busy)} className={`${pri} border border-[#0f766e] text-[#0f766e] hover:bg-[#f3fbf8]`}>{busy === "quote" ? tc("loading") : t("toQuote")}</button>
             </div>
             <div className="mt-2 grid grid-cols-3 gap-2">

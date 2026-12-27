@@ -84,7 +84,7 @@ export default function QrList({ codes, needsSql, scans30, showDeleted, companyL
         <button type="button" disabled={working} onClick={() => fileRef.current?.click()} className="whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 py-2 text-[13px] font-semibold text-slate-700 hover:border-[#14a39a] disabled:opacity-60">{t("import")}</button>
         {codes.length > 0 && <button type="button" disabled={working} onClick={() => doExport(list)} className="whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 py-2 text-[13px] font-semibold text-slate-700 hover:border-[#14a39a] disabled:opacity-60">{t("export")}</button>}
         <Link href="/dashboard/tools/qr/stats" className="whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 py-2 text-[13px] font-semibold text-slate-700 hover:border-[#14a39a]">{t("statsBtn")}</Link>
-        <Link href="/dashboard/tools/qr/new" className="whitespace-nowrap rounded-lg bg-[#0f766e] px-3.5 py-2 text-[13px] font-semibold text-white shadow-sm transition-transform hover:-translate-y-0.5">+ {t("newCode")}</Link>
+        <Link href="/dashboard/tools/qr/new" className="whitespace-nowrap rounded-lg bg-[#0b1f3a] px-3.5 py-2 text-[13px] font-semibold text-white shadow-sm transition-transform hover:-translate-y-0.5">+ {t("newCode")}</Link>
       </div>
 
       {note && <p className={`mb-3 rounded-xl border px-3 py-2 text-[13px] ${note.ok ? "border-[#cdeee6] bg-[#f3fbf8] text-[#0b3f3b]" : "border-red-200 bg-red-50 text-red-700"}`}>{note.text}</p>}
@@ -112,7 +112,7 @@ export default function QrList({ codes, needsSql, scans30, showDeleted, companyL
           <QrBadgeArt className="mx-auto h-12 w-12" />
           <p className="mt-3 text-[15px] font-semibold text-[#0b1f3a]">{showDeleted ? t("noDeleted") : t("empty")}</p>
           {!showDeleted && <><p className="mt-1 text-[13px] text-slate-500">{t("emptyHint")}</p>
-            <Link href="/dashboard/tools/qr/new" className="mt-4 inline-block rounded-lg bg-[#0f766e] px-4 py-2 text-[14px] font-semibold text-white">+ {t("newCode")}</Link></>}
+            <Link href="/dashboard/tools/qr/new" className="mt-4 inline-block rounded-lg bg-[#0b1f3a] px-4 py-2 text-[14px] font-semibold text-white">+ {t("newCode")}</Link></>}
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">

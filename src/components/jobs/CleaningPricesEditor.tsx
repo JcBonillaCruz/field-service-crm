@@ -99,7 +99,7 @@ export default function CleaningPricesEditor({ companyId, embedded = false, onSa
     ? `${t("perSqft", { p: usd(r.sqft) })}${r.min ? ` · ${t("minIs", { p: usd(r.min) })}` : ""}`
     : `${t("rate.base")} ${usd(r.base)} · ${usd(r.bed)}/${t("bedShort")} · ${usd(r.bath)}/${t("bathShort")}`;
   const saveBtn = (cls = "") => (
-    <button type="button" onClick={save} disabled={busy} className={`rounded-lg bg-[#0f766e] px-4 py-2 text-[13.5px] font-semibold text-white transition-all hover:bg-[#0c5f59] disabled:opacity-50 ${cls}`}>{busy ? t("saving") : t("savePrices")}</button>
+    <button type="button" onClick={save} disabled={busy} className={`rounded-lg bg-[#0b1f3a] px-4 py-2 text-[13.5px] font-semibold text-white transition-all hover:bg-[#152b4d] disabled:opacity-50 ${cls}`}>{busy ? t("saving") : t("savePrices")}</button>
   );
 
   const body = (

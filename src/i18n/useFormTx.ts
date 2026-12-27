@@ -1,5 +1,6 @@
 "use client";
 
+import { useCompanyModule } from "@/components/module-ctx";
 import { useMemo } from "react";
 import { useTranslations } from "next-intl";
 import type { FormKind, FormTx } from "@/lib/job-forms";
@@ -22,6 +23,9 @@ export function useFormTx(): FormTx {
       capOff: (off, tol) => t("capOff", { off, tol }),
       deltaT: t("deltaT"),
       tempRise: t("tempRise"),
+      // Paso M.1: plomería
+      oldHeater: (age, max) => t("oldHeater", { age, max }),
+      finding: (ft, problem) => t("finding", { ft, problem }),
     };
   }, [t]);
 }
@@ -32,10 +36,13 @@ export function useFormTitle() {
 }
 
 // Equipos del Job Site: tipos, garantía y nombre ("Condensadora · Trane 4TTR4036") en el idioma de la persona
+const POOL_KINDS = ["pool_pump", "pool_filter", "pool_heater", "pool_chlorinator", "pool_cleaner", "pool_automation", "pool_light", "other"];
 export function useEquipText() {
   const t = useTranslations("equipment");
+  const mod = useCompanyModule();
   return useMemo(() => {
-    const kinds = ["condenser", "air_handler", "furnace", "heat_pump", "package_unit", "mini_split", "coil", "thermostat", "water_heater", "other"];
+    // Paso M.3a: en albercas el equipo es otro (bomba, filtro…)
+    const kinds = mod === "pool" ? POOL_KINDS : ["condenser", "air_handler", "furnace", "heat_pump", "package_unit", "mini_split", "coil", "thermostat", "water_heater", "other"];
     const full = (k: string) => (t.has(`kind.${k}`) ? t(`kind.${k}`) : t("kind.other"));
     const short = (k: string) => full(k).replace(/ \(.*\)$/, "");
     return {
@@ -44,5 +51,5 @@ export function useEquipText() {
       equipmentName: (e: { kind: string; brand: string | null; model: string | null }) => [short(e.kind), [e.brand, e.model].filter(Boolean).join(" ")].filter(Boolean).join(" · "),
       warranty: (w: "active" | "expiring" | "expired" | "unknown") => t(`warranty.${w}`),
     };
-  }, [t]);
+  }, [t, mod]);
 }

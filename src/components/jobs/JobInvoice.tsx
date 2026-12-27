@@ -118,7 +118,7 @@ export function AddServiceSheet({ companyId, jobId, onClose, onDone }: { company
           {prices && pick.price != null && <p className="mt-2 text-center text-[13.5px] text-slate-500">{tc("total")} <b className="text-[#0b1f3a]">{fmt.usd((Number(qty) || 0) * pick.price)}</b></p>}
           <input value={note} onChange={(e) => setNote(e.target.value)} placeholder={ti("notePh")} className={`${inputClass} mt-4`} />
           {err && <p className="mt-3 text-[13.5px] text-red-600">{err}</p>}
-          <button type="button" onClick={add} disabled={busy} className="mt-4 w-full rounded-xl bg-[#0f766e] py-3 text-[15px] font-semibold text-white disabled:opacity-60">{busy ? ti("adding") : ti("addToJob")}</button>
+          <button type="button" onClick={add} disabled={busy} className="mt-4 w-full rounded-xl bg-[#0b1f3a] py-3 text-[15px] font-semibold text-white disabled:opacity-60">{busy ? ti("adding") : ti("addToJob")}</button>
           <button type="button" onClick={() => { setPick(null); setErr(""); }} className="mt-2 w-full py-2 text-[14px] font-medium text-slate-500">{ti("chooseAnother")}</button>
         </>
       ) : (
@@ -204,7 +204,7 @@ export default function JobInvoice({ jobId, variant = "tech", visitId = null, re
       <div className="mt-3 rounded-xl border border-[#fde3b4] bg-[#fffaf0] px-3 py-2.5">
         <p className="text-[13px] text-[#92400e]">{ti.rich("officePending", { count: s.pending, number: inv.number, b: (c) => <b>{c}</b> })}</p>
         {inv.is_draft
-          ? <button type="button" onClick={make} disabled={busy} className="mt-2 rounded-lg bg-[#0f766e] px-3 py-1.5 text-[13px] font-semibold text-white transition-colors hover:bg-[#0c5f59] disabled:opacity-60">{busy ? ti("updating") : ti("addToDraft")}</button>
+          ? <button type="button" onClick={make} disabled={busy} className="mt-2 rounded-lg bg-[#0b1f3a] px-3 py-1.5 text-[13px] font-semibold text-white transition-colors hover:bg-[#152b4d] disabled:opacity-60">{busy ? ti("updating") : ti("addToDraft")}</button>
           : <p className="mt-1 text-[12.5px] text-[#92400e]">{ti("alreadySentOffice", { count: s.pending })}</p>}
         {err && <p className="mt-1.5 text-[12.5px] text-red-600">{err}</p>}
       </div>
@@ -245,10 +245,10 @@ export default function JobInvoice({ jobId, variant = "tech", visitId = null, re
           {inv && s.can_open && <Link prefetch={false} href={`/dashboard/invoices/${inv.id}`} className="rounded-lg border border-slate-200 px-3 py-1.5 text-[13px] font-semibold text-[#0f766e] active:bg-slate-50">{ti("openInvoice")}</Link>}
           {!inv && (why
             ? <p className="mr-auto text-[12.5px] text-slate-400">{why}</p>
-            : <button type="button" onClick={make} disabled={busy} className="flex items-center gap-1.5 rounded-lg bg-[#0f766e] px-3 py-1.5 text-[13.5px] font-semibold text-white active:scale-95 disabled:opacity-60">
+            : <button type="button" onClick={make} disabled={busy} className="flex items-center gap-1.5 rounded-lg bg-[#0b1f3a] px-3 py-1.5 text-[13.5px] font-semibold text-white active:scale-95 disabled:opacity-60">
                 {busy && <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white border-t-transparent" />}{ti("createDraftInvoice")}</button>)}
           {inv && inv.is_draft && s.pending > 0 && (
-            <button type="button" onClick={make} disabled={busy} className="flex items-center gap-1.5 rounded-lg bg-[#0f766e] px-3 py-1.5 text-[13.5px] font-semibold text-white active:scale-95 disabled:opacity-60">
+            <button type="button" onClick={make} disabled={busy} className="flex items-center gap-1.5 rounded-lg bg-[#0b1f3a] px-3 py-1.5 text-[13.5px] font-semibold text-white active:scale-95 disabled:opacity-60">
               {busy && <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white border-t-transparent" />}{ti("updateDraft")}</button>
           )}
         </div>

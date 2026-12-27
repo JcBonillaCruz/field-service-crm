@@ -67,14 +67,14 @@ export default function JoinInvite({ token, state, info, userEmail }: { token: s
           {error && <p role="alert" className="mt-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
           {userEmail ? (
             <div className="mt-6 space-y-3">
-              <button type="button" onClick={accept} disabled={busy} className="w-full rounded-lg bg-[#0f766e] py-3 text-[15px] font-semibold text-white transition-colors hover:bg-[#0c5f59] disabled:opacity-60">
+              <button type="button" onClick={accept} disabled={busy} className="w-full rounded-lg bg-[#0b1f3a] py-3 text-[15px] font-semibold text-white transition-colors hover:bg-[#152b4d] disabled:opacity-60">
                 {busy ? t("joining") : t("join", { company: info.company })}
               </button>
               <p className="text-center text-[13px] text-slate-500">{t.rich("signedAs", { email: userEmail, b: (c) => <b>{c}</b> })}{userEmail.toLowerCase() !== info.email.toLowerCase() && <> {t("sentTo", { email: info.email })}</>}. <button type="button" onClick={switchAccount} className="font-semibold text-[#0f766e] hover:underline">{t("another")}</button></p>
             </div>
           ) : (
             <div className="mt-6 space-y-3">
-              <Link prefetch={false} href={`/signup${q}`} className="block w-full rounded-lg bg-[#0f766e] py-3 text-center text-[15px] font-semibold text-white transition-colors hover:bg-[#0c5f59]">{t("create")}</Link>
+              <Link prefetch={false} href={`/signup${q}`} className="block w-full rounded-lg bg-[#0b1f3a] py-3 text-center text-[15px] font-semibold text-white transition-colors hover:bg-[#152b4d]">{t("create")}</Link>
               <Link prefetch={false} href={`/${q}`} className="block w-full rounded-lg border border-slate-200 py-3 text-center text-[15px] font-medium text-slate-700 hover:bg-slate-50">{t("have")}</Link>
               <p className="text-center text-[13px] text-slate-500">{t.rich("useEmail", { email: info.email, b: (c) => <b>{c}</b> })}</p>
             </div>

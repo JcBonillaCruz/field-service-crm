@@ -3,7 +3,6 @@ import { getSession } from "@/lib/session";
 import { canManageJobs } from "@/lib/jobs";
 import { admin } from "@/lib/jobs-notify";
 import { cnSettings, remindCompany } from "@/lib/customer-notices";
-import { countStates, loadConfirmations } from "@/lib/confirmations";
 import { appOrigin } from "@/lib/team";
 
 export const runtime = "nodejs";
@@ -11,16 +10,8 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 // Paso 5.8b · Confirmaciones de clientes
-//   GET  → cuántas visitas de los próximos 7 días están confirmadas, sin respuesta, sin recordar o pidieron otro horario (para los Dashboards)
+//   (los números de los Dashboards los lee el navegador directo de la base)
 //   POST → "Send reminders now": manda ya los recordatorios pendientes de la compañía (lo mismo que hace la tarea de cada mañana)
-export async function GET() {
-  const { supabase, current } = await getSession();
-  if (!current || !canManageJobs(current.role)) return NextResponse.json({ error: "Not allowed" }, { status: 403 });
-  const rows = await loadConfirmations(supabase, current.id, 7);
-  if (!rows) return NextResponse.json({ needsSql: true });
-  return NextResponse.json({ needsSql: false, total: rows.length, counts: countStates(rows) });
-}
-
 export async function POST(request: NextRequest) {
   const { current, user } = await getSession();
   if (!current || !canManageJobs(current.role)) return NextResponse.json({ error: "Not allowed" }, { status: 403 });

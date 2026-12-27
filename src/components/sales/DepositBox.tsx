@@ -44,7 +44,7 @@ export default function DepositBox({ kind, value, onKind, onValue, deposit, rest
         </span>
         {chip("none", t("depNone"))}{chip("25", "25%")}{chip("50", "50%")}{on === "other" && !editing && v > 0
           ? <button type="button" onClick={() => setEditing(true)} aria-pressed title={t("depEdit")}
-              className="rounded-[10px] border border-[#0f766e] bg-[#0f766e] px-[13px] py-[7px] text-[13px] font-bold text-white transition-colors hover:bg-[#0b5e57]">{otherLabel}</button>
+              className="rounded-[10px] border border-[#0b1f3a] bg-[#0b1f3a] px-[13px] py-[7px] text-[13px] font-bold text-white transition-colors hover:bg-[#152b4d]">{otherLabel}</button>
           : chip("other", t("depOther"))}
         {on === "other" && editing && (
           <span className="flex items-center gap-1.5">
@@ -54,7 +54,7 @@ export default function DepositBox({ kind, value, onKind, onValue, deposit, rest
               aria-label={t("deposit")} className={`${inputClass} !w-20 !py-[7px] text-right`} />
             {kind === "percent" && <span className="text-slate-500">%</span>}
             <button type="button" onClick={saveOther} disabled={v <= 0}
-              className="rounded-[10px] border border-[#0f766e] bg-[#0f766e] px-3 py-[7px] text-[13px] font-bold text-white transition-colors hover:bg-[#0b5e57] disabled:opacity-40">{t("depSave")}</button>
+              className="rounded-[10px] border border-[#0b1f3a] bg-[#0b1f3a] px-3 py-[7px] text-[13px] font-bold text-white transition-colors hover:bg-[#152b4d] disabled:opacity-40">{t("depSave")}</button>
           </span>
         )}
     </>

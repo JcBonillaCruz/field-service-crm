@@ -17,7 +17,7 @@ import { useTranslations } from "next-intl";
 import { useJobsTx } from "@/i18n/useJobsTx";
 import { usePlanTx, usePlansT } from "@/i18n/usePlanTx";
 // Ficha de un plan de mantenimiento: resumen a la izquierda, visitas a la derecha
-export default function PlanDetail({ plan: p, jobs, techNames, justSaved, altTypeName }: { plan: Plan; jobs: PlanJob[]; techNames: string[]; justSaved: boolean; altTypeName?: string | null }) {
+export default function PlanDetail({ plan: p, jobs, techNames, altTypeName }: { plan: Plan; jobs: PlanJob[]; techNames: string[]; altTypeName?: string | null }) {
   const t = usePlansT();
   const tc = useTranslations("common");
   const jt = useJobsTx();
@@ -27,7 +27,7 @@ export default function PlanDetail({ plan: p, jobs, techNames, justSaved, altTyp
   const router = useRouter();
   const [pending, start] = useTransition();
   const [busy, setBusy] = useState(false);
-  const [note, setNote] = useState(justSaved ? t("savedNote") : "");
+  const [note, setNote] = useState("");
   const [fail, setFail] = useState("");
   useEffect(() => { if (!note) return; const tm = setTimeout(() => setNote(""), 5000); return () => clearTimeout(tm); }, [note]);
   const st = planState(p);

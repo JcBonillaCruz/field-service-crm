@@ -103,7 +103,7 @@ export default function LeadSupplies({ view, supplies, today, needsSql }: { view
                       {d.status === "out" && d.ack_ok == null && bad !== d.id && (
                         <div className="flex flex-wrap gap-2">
                           <button type="button" disabled={busy} onClick={() => ack(d, true)}
-                            className="h-10 flex-1 whitespace-nowrap rounded-lg bg-[#0f766e] px-4 text-[14px] font-semibold text-white shadow-sm active:scale-[0.98] disabled:opacity-50">{t("ackYes")}</button>
+                            className="h-10 flex-1 whitespace-nowrap rounded-lg bg-[#0b1f3a] px-4 text-[14px] font-semibold text-white shadow-sm active:scale-[0.98] disabled:opacity-50">{t("ackYes")}</button>
                           <button type="button" onClick={() => { setBad(d.id); setNote(""); }}
                             className="h-10 flex-1 whitespace-nowrap rounded-lg border border-red-200 bg-white px-4 text-[14px] font-semibold text-red-600 active:scale-[0.98]">{t("ackNo")}</button>
                         </div>

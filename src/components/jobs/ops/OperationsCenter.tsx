@@ -1,5 +1,6 @@
 "use client";
 
+import { openForm } from "@/lib/form-window";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -23,6 +24,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { intlTag } from "@/i18n/config";
 import { useOpsTx } from "@/i18n/useOpsTx";
 import { useJobError } from "@/i18n/useFmt";
+import { onLive } from "@/lib/live";
 type View = "board" | "connections";
 type When = "today" | "week" | "last_week" | "month" | "last_month" | "quarter" | "all";
 const WHEN: { v: When; label: string; hint: string }[] = [
@@ -177,20 +179,14 @@ export default function OperationsCenter({ companyId, team, weekStartsOn, canDel
   useEffect(() => { load(); }, [load]);
   // En vivo: cuando alguien asigna, mueve o el colaborador cambia de estado
   useEffect(() => {
-    const sb = createClient();
     let t: ReturnType<typeof setTimeout>;
     const again = () => { clearTimeout(t); t = setTimeout(load, 600); };
-    const ch = sb.channel(`ops-${companyId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "jobs", filter: `company_id=eq.${companyId}` }, again)
-      .on("postgres_changes", { event: "*", schema: "public", table: "job_visits", filter: `company_id=eq.${companyId}` }, again)
-      .on("postgres_changes", { event: "*", schema: "public", table: "job_visit_techs", filter: `company_id=eq.${companyId}` }, again)
-      .on("postgres_changes", { event: "*", schema: "public", table: "job_phases", filter: `company_id=eq.${companyId}` }, again)
-      .subscribe();
+    const off = onLive(["jobs", "job_visits", "job_visit_techs", "job_phases"], again);
     // El reloj: "Retrasado" aparece solo sin recargar
     const tick = setInterval(() => setNow(Date.now()), 30000);
     const onVis = () => { if (document.visibilityState === "visible") { setNow(Date.now()); load(); } };
     document.addEventListener("visibilitychange", onVis);
-    return () => { clearTimeout(t); clearInterval(tick); sb.removeChannel(ch); document.removeEventListener("visibilitychange", onVis); };
+    return () => { clearTimeout(t); clearInterval(tick); off(); document.removeEventListener("visibilitychange", onVis); };
   }, [companyId, load]);
 
   const groupOf = useCallback((j: OpsJob) => groupAt(j, now), [now]);
@@ -327,7 +323,7 @@ export default function OperationsCenter({ companyId, team, weekStartsOn, canDel
     }));
     return [
       { label: T("openJob"), icon: ICON.open, onClick: () => router.push(`/dashboard/jobs/${j.id}`) },
-      { label: T("editJob"), icon: ICON.edit, onClick: () => router.push(`/dashboard/jobs/${j.id}/edit`) },
+      { label: T("editJob"), icon: ICON.edit, onClick: () => openForm(`/dashboard/jobs/${j.id}/edit`) },
       ...moves,
       { label: T("cancelJob"), icon: ICON.cancel, danger: true, divider: true, onClick: () => setAsk({ kind: "cancel", job: j }) },
       ...(canDelete ? [{ label: T("deleteJob"), icon: ICON.del, danger: true, onClick: () => setAsk({ kind: "delete", job: j }) }] : []),
@@ -389,7 +385,7 @@ export default function OperationsCenter({ companyId, team, weekStartsOn, canDel
           {shownView === "board" && <PeriodNav when={when} span={span} label={periodLabel} setWhen={setWhen} setSpan={setSpan} weekStartsOn={weekStartsOn} />}
           <ViewMenu view={view} setView={pickView} />
           <FiltersMenu people={people} setPeople={setPeople} list={peopleList} active={filtersOn} />
-          <Link prefetch={false} href="/dashboard/jobs/new" className="group/n inline-flex h-10 items-center gap-1.5 rounded-lg bg-[#0f766e] px-4 text-[14.5px] font-semibold text-white shadow-sm shadow-[#0f766e]/30 transition-colors hover:bg-[#0c5f59]">
+          <Link prefetch={false} href="/dashboard/jobs/new" className="group/n inline-flex h-10 items-center gap-1.5 rounded-lg bg-[#0b1f3a] px-4 text-[14.5px] font-semibold text-white shadow-sm shadow-[#0b1f3a]/30 transition-colors hover:bg-[#152b4d]">
             <svg viewBox="0 0 20 20" className="h-5 w-5 transition-transform duration-200 group-hover/n:rotate-90" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M10 4.5v11M4.5 10h11" /></svg>{T("newJob")}
           </Link>
         </div>
@@ -407,7 +403,7 @@ export default function OperationsCenter({ companyId, team, weekStartsOn, canDel
         <div className="flex justify-end"><PeriodNav when={when} span={span} label={periodLabel} setWhen={setWhen} setSpan={setSpan} weekStartsOn={weekStartsOn} /></div>
       </div>
       <Link prefetch={false} href="/dashboard/jobs/new" aria-label={T("newJob")}
-        className="fixed bottom-6 right-5 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-[#0f766e] text-white shadow-lg shadow-[#0f766e]/30 transition-transform active:scale-95 lg:hidden">
+        className="fixed bottom-6 right-5 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-[#0b1f3a] text-white shadow-lg shadow-[#0b1f3a]/30 transition-transform active:scale-95 lg:hidden">
         <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
       </Link>
 

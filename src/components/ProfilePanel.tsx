@@ -3,14 +3,16 @@
 import { useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import LanguagePicker from "@/components/LanguagePicker";
-import { usePathname, useRouter } from "next/navigation";
+import { ThemeRow } from "@/components/theme";
+import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { releasePushDevice } from "@/lib/push-client";
 import Avatar from "@/components/Avatar";
 import Link from "next/link";
 import OrganizationList from "@/components/OrganizationList";
 import { uploadAvatar } from "@/lib/avatar";
-import { CompanySummary, CurrentUser, setCurrentCompany } from "@/lib/types";
+import { CompanySummary, CurrentUser } from "@/lib/types";
+import { useSwitchCompany } from "@/components/useSwitchCompany";
 
 export default function ProfilePanel({
   user, companies, currentId, open, onClose,
@@ -24,17 +26,11 @@ export default function ProfilePanel({
   const t = useTranslations("profile");
   const tc = useTranslations("common");
   const router = useRouter();
-  const pathname = usePathname();
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
 
-  function switchTo(id: string) {
-    setCurrentCompany(id);
-    const section = pathname.match(/^\/dashboard\/[^/]+/)?.[0];
-    if (section && pathname !== section) router.push(section);
-    router.refresh();
-  }
+  const switchTo = useSwitchCompany(companies, currentId);
 
   async function signOut() {
     await releasePushDevice();
@@ -85,7 +81,7 @@ export default function ProfilePanel({
 
         <div className="flex-1 overflow-y-auto px-6 py-5">
           {/* Paso 6.1: idioma de la persona (inglés / español) */}
-          <div className="mb-6"><LanguagePicker /></div>
+          <div className="mb-6 space-y-2.5"><LanguagePicker /><ThemeRow card /></div>
           <p className="text-sm font-semibold text-slate-700">{t("myCompanies")}</p>
           <div className="-mx-3 mt-2">
             <OrganizationList companies={companies} currentId={currentId} userId={user.id} compact onOpen={(id) => { switchTo(id); onClose(); }} />

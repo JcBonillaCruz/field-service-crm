@@ -1,4 +1,6 @@
 // =====================================================================
+// Paso M.0: la letra de la app (Poppins) también en las marcas de las fotos
+const appFont = () => (typeof document !== "undefined" ? getComputedStyle(document.body).fontFamily : "system-ui, sans-serif");
 // Paso 11.5 · Marcar fotos del trabajo — el dibujo (flechas, círculos, cuadros, texto y lápiz).
 // Las marcas se guardan en coordenadas relativas (0..1 del ancho y alto de la foto),
 // así se ven igual en la pantalla del teléfono, en la computadora y en la imagen final.
@@ -64,7 +66,7 @@ export function drawMark(ctx: CanvasRenderingContext2D, m: Mark, w: number, h: n
     }
   } else if (m.t === "text") {
     const fs = fontPx(m, w, h);
-    ctx.font = `700 ${fs}px "Plus Jakarta Sans", system-ui, sans-serif`;
+    ctx.font = `700 ${fs}px ${appFont()}`;
     ctx.textBaseline = "top";
     // Contorno para que se lea sobre cualquier fondo
     ctx.lineWidth = Math.max(fs * 0.16, 2);
@@ -85,7 +87,7 @@ export function markBox(ctx: CanvasRenderingContext2D, m: Mark, w: number, h: nu
   }
   if (m.t === "text") {
     const fs = fontPx(m, w, h);
-    ctx.save(); ctx.font = `700 ${fs}px "Plus Jakarta Sans", system-ui, sans-serif`;
+    ctx.save(); ctx.font = `700 ${fs}px ${appFont()}`;
     const lines = m.text.split("\n");
     const tw = Math.max(...lines.map((l) => ctx.measureText(l).width), fs);
     ctx.restore();

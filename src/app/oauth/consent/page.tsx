@@ -161,7 +161,7 @@ export default function ConsentPage() {
                   {busy === "deny" ? t("wait") : t("deny")}
                 </button>
                 <button type="button" onClick={() => decide(true)} disabled={Boolean(busy)}
-                  className="flex-1 whitespace-nowrap rounded-lg bg-[#0f766e] py-2.5 text-[15px] font-semibold text-white transition-colors hover:bg-[#0c5f59] disabled:opacity-60">
+                  className="flex-1 whitespace-nowrap rounded-lg bg-[#0b1f3a] py-2.5 text-[15px] font-semibold text-white transition-colors hover:bg-[#152b4d] disabled:opacity-60">
                   {busy === "allow" ? t("wait") : t("allow")}
                 </button>
               </div>

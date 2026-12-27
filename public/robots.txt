@@ -1,0 +1,12 @@
+User-agent: *
+Allow: /book/
+Disallow: /dashboard
+Disallow: /admin
+Disallow: /api/
+Disallow: /share/
+Disallow: /visit/
+Disallow: /report/
+Disallow: /print/
+Disallow: /q/
+Disallow: /join/
+Disallow: /switch

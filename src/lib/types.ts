@@ -32,10 +32,14 @@ export const INDUSTRY_GROUPS: { key: string; group: string; items: string[] }[] 
   { key: "construction", group: "Construction", items: ["General contractor", "Construction", "Remodeling", "Painting", "Roofing", "Flooring", "Cabinet making", "Handyman"] },
   { key: "restoration", group: "Restoration", items: ["Water damage restoration", "Fire & smoke restoration", "Mold remediation"] },
   { key: "landscaping", group: "Landscaping", items: ["Landscaping", "Lawn care", "Tree service", "Irrigation"] },
+  // Paso M.0: Pool. Las dos primeras usan el módulo Pool; construcción de albercas usa Construcción (etapas y pagos por etapa)
+  { key: "pool", group: "Pool", items: ["Pool cleaning & maintenance", "Pool repair", "Pool construction"] },
   { key: "marketing", group: "Marketing", items: ["Marketing / SEO", "Web design"] },
 ];
 
 export const COMPANY_COOKIE = "bp_company";
+// Aviso para que la barra de carga de arriba arranque cuando el cambio no viene de un enlace (cambiar de compañía)
+export const NAV_START = "bp-nav-start", NAV_DONE = "bp-nav-done";
 
 export function initials(text: string) {
   const parts = text.trim().split(/\s+/).filter(Boolean);

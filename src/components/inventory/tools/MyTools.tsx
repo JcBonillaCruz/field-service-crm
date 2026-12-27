@@ -76,7 +76,7 @@ export default function MyTools({ companyId, userId, data, manager = false }: { 
                   )}
                   <div className="mt-3 flex gap-2">
                     <button type="button" disabled={busy === e.id} onClick={() => ok(e)}
-                      className="h-10 flex-1 whitespace-nowrap rounded-lg bg-[#0f766e] px-3 text-[14px] font-semibold text-white shadow-sm active:scale-[0.98] disabled:opacity-50">{t("yesReceived")}</button>
+                      className="h-10 flex-1 whitespace-nowrap rounded-lg bg-[#0b1f3a] px-3 text-[14px] font-semibold text-white shadow-sm active:scale-[0.98] disabled:opacity-50">{t("yesReceived")}</button>
                     <button type="button" onClick={() => setDispute({ e, name: tool.name })}
                       className="h-10 flex-1 whitespace-nowrap rounded-lg border border-red-200 bg-white px-3 text-[14px] font-semibold text-red-600 active:scale-[0.98]">{t("notAsSaid")}</button>
                   </div>
@@ -107,7 +107,7 @@ export default function MyTools({ companyId, userId, data, manager = false }: { 
                   </div>
                   <div className="mt-3 flex gap-2">
                     <button type="button" onClick={() => setPass({ tool: x, to: "location" })}
-                      className="h-9 flex-1 whitespace-nowrap rounded-lg bg-[#0f766e] text-[13.5px] font-semibold text-white shadow-sm active:scale-[0.98]">{t("giveBack")}</button>
+                      className="h-9 flex-1 whitespace-nowrap rounded-lg bg-[#0b1f3a] text-[13.5px] font-semibold text-white shadow-sm active:scale-[0.98]">{t("giveBack")}</button>
                     <button type="button" onClick={() => setPass({ tool: x, to: "member" })}
                       className="h-9 flex-1 whitespace-nowrap rounded-lg border border-[#9ad9cd] bg-[#f4fbf9] text-[13.5px] font-semibold text-[#0f766e] active:scale-[0.98]">{t("pass")}</button>
                     <button type="button" onClick={() => setReport(x)}

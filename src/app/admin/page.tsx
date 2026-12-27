@@ -2,7 +2,7 @@ import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
 import { requireAdminPage, showsTestCompanies } from "@/lib/admin-guard";
 import { platformSettings } from "@/lib/platform";
-import { AdminCompany, accessOfRow, ago, idleDays, live, lastSeen, moduleOf } from "@/lib/admin-data";
+import { ALL_MODULES, AdminCompany, accessOfRow, ago, idleDays, live, lastSeen, moduleOf } from "@/lib/admin-data";
 import { PAID_PLANS, lastDay, perMonth, usd0 } from "@/lib/billing";
 import { Card, PageTitle, Stat } from "@/components/admin/ui";
 import RegisterPayment from "@/components/admin/RegisterPayment";
@@ -60,7 +60,7 @@ export default async function AdminHome() {
   const arcs = parts.filter((p) => p.n > 0).map((p) => { const len = (p.n / total) * 100; const a = { ...p, len, off }; off = (off - len + 100) % 100; return a; });
 
   // Industria
-  const inds = (["hvac", "cleaning", "restoration", "construction", "general"] as const).map((k, i) => ({ k, n: rows.filter((c) => moduleOf(c.industry) === k).length, c: ["#0f766e", "#14a39a", "#3b82c4", "#e8713a", "#cbd2da"][i] }));
+  const inds = ALL_MODULES.map((k, i) => ({ k, n: rows.filter((c) => moduleOf(c.industry) === k).length, c: ["#0f766e", "#2563eb", "#f59e0b", "#14a39a", "#e8713a", "#3b82c4", "#65a30d", "#0891b2", "#cbd2da"][i] }));
 
   // Actividad en vivo: pagos, empresas nuevas y uso de la app
   type Ev = { at: string; who: string; what: string; tone: string };
@@ -82,7 +82,7 @@ export default async function AdminHome() {
       <PageTitle title={t("overview.title")} sub={`${today} · ${t("overview.sub", { n: rows.length })} · ${t("x.onTrialN", { n: trials.length })}`}
         action={<>
           <RegisterPayment companies={rows.map((c) => ({ id: c.id, name: c.name }))} prices={settings.prices} />
-          <Link href="/admin/messages" prefetch={false} className="inline-flex items-center gap-2 whitespace-nowrap rounded-[10px] bg-[#0f766e] px-4 py-2.5 text-[13px] font-bold text-white transition-transform hover:-translate-y-px hover:bg-[#0c5f59]"><AdminIcon name="send" size={15} />{t("x.sendMessage")}</Link>
+          <Link href="/admin/messages" prefetch={false} className="inline-flex items-center gap-2 whitespace-nowrap rounded-[10px] bg-[#0b1f3a] px-4 py-2.5 text-[13px] font-bold text-white transition-transform hover:-translate-y-px hover:bg-[#152b4d]"><AdminIcon name="send" size={15} />{t("x.sendMessage")}</Link>
         </>} />
 
       <div className="grid grid-cols-2 gap-3.5 md:grid-cols-3 xl:grid-cols-6">

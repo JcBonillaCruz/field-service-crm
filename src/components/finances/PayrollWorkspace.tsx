@@ -120,7 +120,7 @@ export default function PayrollWorkspace({ companyId, range, today, payroll, nee
             {pill(r)}
             {(r.status === "unpaid" || r.status === "partial") && (
               <button type="button" onClick={(e) => { e.stopPropagation(); setPay(r); }}
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#0f766e] px-3 text-[13px] font-semibold text-white transition-all duration-150 hover:-translate-y-px hover:bg-[#0b5f59] hover:shadow-md">
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#0b1f3a] px-3 text-[13px] font-semibold text-white transition-all duration-150 hover:-translate-y-px hover:bg-[#152b4d] hover:shadow-md">
                 {r.status === "partial" ? tt("payAmt", { amt: money(r.balance) }) : tt("markPaid")}
               </button>
             )}

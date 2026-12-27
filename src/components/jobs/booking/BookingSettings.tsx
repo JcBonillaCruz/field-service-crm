@@ -20,7 +20,7 @@ import { SourceLogo } from "@/components/jobs/leads/LeadKit";
 // Lista de formularios · editor (campos del catálogo, servicios, horarios, marca) · compartir (links por origen, QR, código)
 // =====================================================================
 const card = "rounded-2xl border border-slate-200 bg-white";
-const btn = "rounded-lg bg-[#0f766e] px-4 py-2 text-[14px] font-semibold text-white transition-colors hover:bg-[#0c5f59] disabled:opacity-50";
+const btn = "rounded-lg bg-[#0b1f3a] px-4 py-2 text-[14px] font-semibold text-white transition-colors hover:bg-[#152b4d] disabled:opacity-50";
 const ghost = "rounded-lg px-3 py-2 text-[13.5px] font-semibold text-[#0f766e] transition-colors hover:bg-[#f3fbf8]";
 
 function Toggle({ on, onChange, label, disabled }: { on: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean }) {

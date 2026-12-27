@@ -97,7 +97,7 @@ export default function SuppliesWorkspace({ companyId, data, day, today, canPay,
             </div>
           </div>
           <button type="button" onClick={() => setOpen({ k: "supply", supply: null })}
-            className="group/n inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#0f766e] px-4 text-[15px] font-semibold text-white shadow-sm shadow-[#0f766e]/30 transition-all hover:-translate-y-0.5 hover:bg-[#0c5f59]">
+            className="group/n inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#0b1f3a] px-4 text-[15px] font-semibold text-white shadow-sm shadow-[#0b1f3a]/30 transition-all hover:-translate-y-0.5 hover:bg-[#152b4d]">
             <svg viewBox="0 0 20 20" className="h-5 w-5 transition-transform duration-200 group-hover/n:rotate-90" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M10 4.5v11M4.5 10h11" /></svg>{t("newSupplyBtn")}
           </button>
         </div>
@@ -206,12 +206,12 @@ export default function SuppliesWorkspace({ companyId, data, day, today, canPay,
                       <div className="mt-3 flex flex-wrap items-center gap-2">
                         {status === "none" && (
                           <button type="button" disabled={active.length === 0} onClick={() => setOpen({ k: "handout", crew: c, day: null })}
-                            className="h-9 rounded-lg bg-[#0f766e] px-3.5 text-[13.5px] font-semibold text-white shadow-sm transition-all hover:-translate-y-px hover:bg-[#0d6560] disabled:opacity-50">{t("handOut")}</button>
+                            className="h-9 rounded-lg bg-[#0b1f3a] px-3.5 text-[13.5px] font-semibold text-white shadow-sm transition-all hover:-translate-y-px hover:bg-[#152b4d] disabled:opacity-50">{t("handOut")}</button>
                         )}
                         {status === "out" && d && (
                           <>
                             <button type="button" onClick={() => setOpen({ k: "return", crew: c, day: d })}
-                              className="h-9 rounded-lg bg-[#0f766e] px-3.5 text-[13.5px] font-semibold text-white shadow-sm transition-all hover:-translate-y-px hover:bg-[#0d6560]">{t("receive")}</button>
+                              className="h-9 rounded-lg bg-[#0b1f3a] px-3.5 text-[13.5px] font-semibold text-white shadow-sm transition-all hover:-translate-y-px hover:bg-[#152b4d]">{t("receive")}</button>
                             <button type="button" onClick={() => setOpen({ k: "handout", crew: c, day: d })}
                               className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-[13.5px] font-semibold text-slate-600 hover:border-slate-300">{t("fixHandout")}</button>
                           </>

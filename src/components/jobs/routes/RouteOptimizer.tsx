@@ -91,7 +91,7 @@ function PersonPoints({ m, initial, shopReady, onSaved }: { m: TeamMember; initi
       {dirty && (
         <div className="mt-2.5 flex justify-end">
           <button type="button" onClick={save} disabled={busy}
-            className="h-9 whitespace-nowrap rounded-lg bg-[#0f766e] px-3.5 text-[13px] font-semibold text-white transition-colors hover:bg-[#0c5f59] disabled:opacity-60">{busy ? t("saving") : t("save")}</button>
+            className="h-9 whitespace-nowrap rounded-lg bg-[#0b1f3a] px-3.5 text-[13px] font-semibold text-white transition-colors hover:bg-[#152b4d] disabled:opacity-60">{busy ? t("saving") : t("save")}</button>
         </div>
       )}
     </li>
@@ -269,7 +269,7 @@ export default function RouteOptimizer({ anchor, weekStartsOn, businessDays, vis
                       <div className="min-w-0 flex-1"><AddressField value={shopAddr} onChange={setShopAddr} placeholder={t("addrPh")} label={t("shopAddr")} /></div>
                       {shopAddr.trim() !== (setup.shop?.address ?? "") && (
                         <button type="button" onClick={saveShop} disabled={shopBusy || !shopAddr.trim()}
-                          className="h-10 shrink-0 whitespace-nowrap rounded-lg bg-[#0f766e] px-3.5 text-[13px] font-semibold text-white transition-colors hover:bg-[#0c5f59] disabled:opacity-60">{shopBusy ? t("saving") : t("save")}</button>
+                          className="h-10 shrink-0 whitespace-nowrap rounded-lg bg-[#0b1f3a] px-3.5 text-[13px] font-semibold text-white transition-colors hover:bg-[#152b4d] disabled:opacity-60">{shopBusy ? t("saving") : t("save")}</button>
                       )}
                     </div>
                     {shopMsg ? <p className={`mt-1 text-[12px] ${shopMsg.ok ? "text-[#0f766e]" : "text-[#be123c]"}`}>{shopMsg.text}</p>
@@ -286,7 +286,7 @@ export default function RouteOptimizer({ anchor, weekStartsOn, businessDays, vis
             </section>
 
             <button type="button" onClick={calc} disabled={busy || !sel.size}
-              className="group mt-3 flex h-11 w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#0f766e] text-[14.5px] font-semibold text-white shadow-sm shadow-[#0f766e]/25 transition-all hover:-translate-y-px hover:bg-[#0c5f59] disabled:translate-y-0 disabled:opacity-60">
+              className="group mt-3 flex h-11 w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#0b1f3a] text-[14.5px] font-semibold text-white shadow-sm shadow-[#0b1f3a]/25 transition-all hover:-translate-y-px hover:bg-[#152b4d] disabled:translate-y-0 disabled:opacity-60">
               {busy ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" /> :
                 <svg viewBox="0 0 24 24" className="h-[18px] w-[18px] transition-transform duration-200 group-hover:rotate-12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m13 2-9 12h7l-1 8 9-12h-7z" /></svg>}
               {busy ? t("calculating") : plans ? t("recalc") : t("calc")}
@@ -382,7 +382,7 @@ export default function RouteOptimizer({ anchor, weekStartsOn, businessDays, vis
           <span className="flex-1" />
           {pick.size > 0 && (totals.mi > 0.2 || totals.min > 1) && <span className="hidden text-[12.5px] text-slate-500 sm:inline">{t("saves", { m: fmtMiles(Math.max(0, totals.mi)), t: fmtDrive(Math.max(0, totals.min)) })}</span>}
           <button type="button" onClick={apply} disabled={!pick.size || applying}
-            className="h-10 whitespace-nowrap rounded-xl bg-[#0f766e] px-4 text-[14px] font-semibold text-white shadow-sm shadow-[#0f766e]/25 transition-all hover:-translate-y-px hover:bg-[#0c5f59] disabled:translate-y-0 disabled:opacity-50">
+            className="h-10 whitespace-nowrap rounded-xl bg-[#0b1f3a] px-4 text-[14px] font-semibold text-white shadow-sm shadow-[#0b1f3a]/25 transition-all hover:-translate-y-px hover:bg-[#152b4d] disabled:translate-y-0 disabled:opacity-50">
             {applying ? t("applying") : t("applyN", { n: pick.size })}
           </button>
         </div>

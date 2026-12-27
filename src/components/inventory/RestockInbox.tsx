@@ -71,7 +71,7 @@ export default function RestockInbox({ rows, userName }: { rows: RestockRow[]; u
             </div>
             <div className="flex shrink-0 flex-wrap items-center gap-2">
               <button type="button" disabled={busy === r.id} onClick={() => sendNow(r)}
-                className="group/s inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#0f766e] px-3.5 text-[14px] font-semibold text-white transition-all hover:-translate-y-0.5 hover:bg-[#0c5f59] disabled:opacity-60">
+                className="group/s inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#0b1f3a] px-3.5 text-[14px] font-semibold text-white transition-all hover:-translate-y-0.5 hover:bg-[#152b4d] disabled:opacity-60">
                 <svg viewBox="0 0 24 24" className="h-4 w-4 transition-transform duration-200 group-hover/s:translate-x-0.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12h13M13 6l6 6-6 6" /></svg>
                 {busy === r.id ? t("sending") : t("sendNow")}
               </button>

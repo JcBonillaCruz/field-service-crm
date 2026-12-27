@@ -101,7 +101,7 @@ export default function JobSitesEditor({ sites, onChange, defaultCountry = "US",
                   <div className="flex gap-2">
                     <input id={`js-${i}-zip`} value={s.zip} inputMode="numeric" onChange={(e) => set(i, { zip: cleanPostal(s.country, e.target.value) })} {...noFill(`js${i}f`)} placeholder={postalPlaceholder(s.country)} className={small} />
                     <button type="button" onClick={() => close()} title={t("done")} aria-label={t("done")}
-                      className="flex h-[42px] w-11 shrink-0 items-center justify-center rounded-lg bg-[#0f766e] text-white transition-colors hover:bg-[#0c5f59]">
+                      className="flex h-[42px] w-11 shrink-0 items-center justify-center rounded-lg bg-[#0b1f3a] text-white transition-colors hover:bg-[#152b4d]">
                       <svg viewBox="0 0 20 20" className="h-5 w-5" fill="currentColor"><path d="M16.7 5.3a1 1 0 0 1 0 1.4l-8 8a1 1 0 0 1-1.4 0l-4-4a1 1 0 1 1 1.4-1.4L8 12.6l7.3-7.3a1 1 0 0 1 1.4 0z" /></svg>
                     </button>
                   </div>

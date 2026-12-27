@@ -70,3 +70,10 @@ export const getSession = cache(async () => {
     current,
   };
 });
+
+// Velocidad 4 (25 dic): los ajustes de Trabajos se leen UNA vez por pantalla.
+// Antes los pedían por separado el menú, el contexto de finanzas y cada pantalla (2 a 4 veces la misma consulta).
+export const getJobSettings = cache(async (companyId: string) => {
+  const { supabase } = await getSession();
+  return supabase.from("job_settings").select("*").eq("company_id", companyId).maybeSingle();
+});

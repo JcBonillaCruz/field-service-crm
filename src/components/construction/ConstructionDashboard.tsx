@@ -1,5 +1,6 @@
 "use client";
 
+import PermitsSummary from "@/components/permits/PermitsSummary";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -265,6 +266,9 @@ export default function ConstructionDashboard({ companyId, companyName, actor, c
           <Link prefetch={false} href="/dashboard/quotes/new?staged=1" className={btnPri}><Icon d="M12 5v14M5 12h14" />{t("stagedQuote")}</Link>
         </div>
       </div>
+
+      {/* Paso M.0b: permisos de la ciudad de todas las obras */}
+      <PermitsSummary companyId={companyId} className="mt-4" />
 
       {totalOpen === 0 && (
         <div className={`${card} mt-5 flex flex-col items-center px-6 py-12 text-center`}>

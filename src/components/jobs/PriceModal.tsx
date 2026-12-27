@@ -25,7 +25,7 @@ export function PriceModal({ open, title, subtitle, onClose, onSave, canSave = t
   }, [open, onClose]);
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-[80] flex items-end justify-center bg-[#0b1f3a]/35 sm:items-start sm:p-6 sm:pt-12 animate-[bp-fade_0.15s_ease-out]"
+    <div className="fixed inset-0 z-[98] flex items-end justify-center bg-[#0b1f3a]/35 sm:items-start sm:p-6 sm:pt-12 animate-[bp-fade_0.15s_ease-out]"
       onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div role="dialog" aria-modal="true" aria-label={title}
         className="flex max-h-[94dvh] w-full max-w-[720px] flex-col overflow-hidden rounded-t-2xl bg-white shadow-[0_30px_80px_rgba(11,31,58,0.3)] animate-[bp-pop-in_0.2s_ease-out] sm:max-h-[88dvh] sm:rounded-2xl">
@@ -52,7 +52,7 @@ export function PriceModal({ open, title, subtitle, onClose, onSave, canSave = t
         <div className="flex items-center justify-end gap-2 border-t border-slate-100 bg-white px-4 py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))]">
           <button type="button" onClick={onClose} className="h-9 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3.5 text-[13.5px] font-semibold text-slate-600 hover:border-slate-300">{t("cancel")}</button>
           <button type="button" onClick={onSave} disabled={!canSave}
-            className="h-9 whitespace-nowrap rounded-lg bg-[#0f766e] px-4 text-[13.5px] font-semibold text-white shadow-sm transition-all hover:-translate-y-px hover:bg-[#0d6560] disabled:translate-y-0 disabled:opacity-50">{t("save")}</button>
+            className="h-9 whitespace-nowrap rounded-lg bg-[#0b1f3a] px-4 text-[13.5px] font-semibold text-white shadow-sm transition-all hover:-translate-y-px hover:bg-[#152b4d] disabled:translate-y-0 disabled:opacity-50">{t("save")}</button>
         </div>
       </div>
     </div>
@@ -66,7 +66,7 @@ export function PriceSummary({ total, lines, extra, onEdit, emptyText }: {
   const t = useTranslations("priceModal");
   const has = total != null;
   return (
-    <div className="max-w-[640px] rounded-2xl border border-[#cfeae2] bg-[#f6fbf9] p-4 lg:ml-[12rem] animate-[bp-fade_0.2s_ease-out]">
+    <div className="rounded-2xl border border-[#cfeae2] bg-[#f6fbf9] p-4 animate-[bp-fade_0.2s_ease-out]">
       <div className="flex items-start gap-3">
         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-[#0f766e] shadow-sm ring-1 ring-[#cfeae2]">
           <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="4" y="2.5" width="16" height="19" rx="2.5" /><path d="M8 6.5h8M8 11h.01M12 11h.01M16 11h.01M8 14.5h.01M12 14.5h.01M16 14.5h.01M8 18h.01M12 18h4" /></svg>

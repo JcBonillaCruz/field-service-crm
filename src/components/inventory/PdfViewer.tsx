@@ -68,7 +68,7 @@ function PdfViewer({ bytes, fileName, onClose }: { bytes: Uint8Array; fileName: 
           </div>
           <p className="mt-2 text-[13px] text-slate-500">{t.hint}</p>
           <div className="mt-4 grid gap-2.5">
-            <button type="button" onClick={print} className={`${btn} h-12 bg-[#0f766e] text-white hover:bg-[#0c5f59]`}><Print />{t.printShare}</button>
+            <button type="button" onClick={print} className={`${btn} h-12 bg-[#0b1f3a] text-white hover:bg-[#152b4d]`}><Print />{t.printShare}</button>
             <div className="grid grid-cols-2 gap-2.5">
               <button type="button" onClick={download} className={`${btn} border border-slate-200 bg-white text-slate-700`}><Down />{t.download.split(" ")[0]}</button>
               <button type="button" onClick={view} className={`${btn} border border-slate-200 bg-white text-slate-700`}><Eye />{t.view}</button>
@@ -80,7 +80,7 @@ function PdfViewer({ bytes, fileName, onClose }: { bytes: Uint8Array; fileName: 
           <div className="flex items-center gap-3 border-b border-slate-200 px-5 py-3">
             <DocArt small />
             <div className="min-w-0 flex-1"><p className="truncate text-[15.5px] font-semibold text-[#0b1f3a]">{fileName}</p><p className="text-[12.5px] text-slate-500">{t.pages(pages)}</p></div>
-            <button type="button" onClick={print} className={`${btn} h-10 bg-[#0f766e] text-white hover:bg-[#0c5f59]`}><Print />{t.print}</button>
+            <button type="button" onClick={print} className={`${btn} h-10 bg-[#0b1f3a] text-white hover:bg-[#152b4d]`}><Print />{t.print}</button>
             <button type="button" onClick={download} className={`${btn} h-10 border border-slate-200 bg-white text-slate-700 hover:border-[#14a39a] hover:text-[#0f766e]`}><Down />{t.download}</button>
             <button type="button" onClick={view} aria-label={t.open} className={`${btn} h-10 w-10 shrink-0 !px-0 border border-slate-200 bg-white text-slate-600 hover:border-[#14a39a] hover:text-[#0f766e]`}>
               <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></svg>

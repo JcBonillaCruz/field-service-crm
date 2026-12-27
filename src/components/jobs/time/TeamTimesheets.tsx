@@ -14,6 +14,7 @@ import TimeEntryDialog, { TimeAsk } from "@/components/jobs/time/TimeEntryDialog
 
 import { useTranslations } from "next-intl";
 import { useJobsTx, useTimeError } from "@/i18n/useJobsTx";
+import { onLive } from "@/lib/live";
 type Show = "all" | "hours" | "live" | "review";
 type Row = { m: TeamMember; days: DaySum[]; total: Totals; live: TimeEntry | null; doing: TimeEntry | null; stale: TimeEntry[] };
 
@@ -74,15 +75,13 @@ export default function TeamTimesheets({ companyId, team, weekStartsOn, canDelet
   useEffect(() => { setLoading(true); load(); }, [load]);
   // En vivo: cuando alguien marca entrada/salida o empieza un trabajo (y de todos modos cada minuto)
   useEffect(() => {
-    const sb = createClient();
     let tm: ReturnType<typeof setTimeout>;
     const again = () => { clearTimeout(tm); tm = setTimeout(load, 600); };
-    const ch = sb.channel(`timesheets-${companyId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "tech_time_entries", filter: `company_id=eq.${companyId}` }, again).subscribe();
+    const off = onLive(["tech_time_entries"], again);
     const iv = setInterval(() => { if (document.visibilityState === "visible") load(); }, 60000);
     const onShow = () => { if (document.visibilityState === "visible") load(); };
     document.addEventListener("visibilitychange", onShow);
-    return () => { clearTimeout(tm); clearInterval(iv); sb.removeChannel(ch); document.removeEventListener("visibilitychange", onShow); };
+    return () => { clearTimeout(tm); clearInterval(iv); off(); document.removeEventListener("visibilitychange", onShow); };
   }, [companyId, load]);
 
   // Una fila por persona: quien recibe trabajos + cualquiera que tenga horas en el periodo
@@ -208,7 +207,7 @@ export default function TeamTimesheets({ companyId, team, weekStartsOn, canDelet
           <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M10 4v12M4 10h12" /></svg>{t("addTime")}
         </button>
         <button type="button" onClick={() => setExportOpen(true)}
-          className="group inline-flex h-10 items-center gap-1.5 rounded-lg bg-[#0f766e] px-3.5 text-[14px] font-semibold text-white transition-colors hover:bg-[#0c5f59]">
+          className="group inline-flex h-10 items-center gap-1.5 rounded-lg bg-[#0b1f3a] px-3.5 text-[14px] font-semibold text-white transition-colors hover:bg-[#152b4d]">
           <svg viewBox="0 0 20 20" className="h-4 w-4 transition-transform duration-200 group-hover:translate-y-0.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10 3v9M6.5 8.5 10 12l3.5-3.5M4 15.5h12" /></svg>{t("export")}
         </button>
       </div>

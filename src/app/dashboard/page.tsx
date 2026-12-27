@@ -1,22 +1,17 @@
-import { Suspense, cache } from "react";
-import type { SupabaseClient } from "@supabase/supabase-js";
-import { redirect } from "next/navigation";
-import NoCompanyWelcome from "@/components/NoCompanyWelcome";
-import { getSession } from "@/lib/session";
-import Dashboard from "@/components/dashboard/Dashboard"; // finanzas en el celular (sin cambios)
-import DesktopDashboard from "@/components/dashboard/DesktopDashboard"; // finanzas en la computadora (sin cambios)
-import HomeTabs from "@/components/home/HomeTabs";
-import JobsDashboard from "@/components/home/JobsDashboard";
-import { loadDashboard } from "@/lib/dashboard-server";
-import { loadJobBasics } from "@/lib/jobs-server";
-import { buildRevenue, loadHomeAlerts } from "@/lib/home-dashboard";
-import { canManageSales } from "@/lib/sales";
-import MonthReportCard from "@/components/home/MonthReportCard";
-import { loadMonthCard } from "@/lib/company-report-server";
-import { dayKeyIn, safeTz } from "@/lib/finance-period";
 import { headers } from "next/headers";
-import MarketingRoi from "@/components/finances/MarketingRoi";
-import { loadMarketingRaw } from "@/lib/marketing-roi-server";
+import { redirect } from "next/navigation";
+import { getTranslations } from "next-intl/server";
+import NoCompanyWelcome from "@/components/NoCompanyWelcome";
+import { getJobSettings, getSession } from "@/lib/session";
+import HomeTabs from "@/components/home/HomeTabs";
+import { FinancesTab, MarketingLazy } from "@/components/home/HomeLazy";
+import JobsDashboard from "@/components/home/JobsDashboard";
+import MonthReportCard from "@/components/home/MonthReportCard";
+import { jobBasics } from "@/lib/jobs-basics";
+import { loadHome } from "@/lib/home-server";
+import { DEFAULT_SETTINGS } from "@/lib/jobs";
+import { canManageSales } from "@/lib/sales";
+import { dayKeyIn, safeTz } from "@/lib/finance-period";
 
 export const dynamic = "force-dynamic";
 const TRIAL_DAYS = 14;
@@ -42,41 +37,19 @@ export default async function DashboardPage({ searchParams }: { searchParams?: {
   const canFinance = owner || current.role === "manager";
   const canQuotes = canManageSales(current.role); // Paso 6.7: dueño, manager y oficina ven las cotizaciones en el Home
 
-  // Los trabajos y, a la vez, el día de inicio de semana y la zona horaria de la compañía (para saber qué mes es "este mes")
-  const basicsP = loadJobBasics(supabase, current.id);
-  const ipTz = headers().get("x-vercel-ip-timezone");
-  const [basics, alerts, dash, typeRows] = await Promise.all([
-    basicsP,
-    loadHomeAlerts(supabase, current.id, { finances: canFinance, inventory: true, quotes: canQuotes }).catch(() => []),
-    canFinance ? loadDashboard(supabase, current.id).catch(() => null) : Promise.resolve(null),
-    canFinance ? supabase.from("customers").select("customer_type").eq("company_id", current.id).eq("is_archived", false) : Promise.resolve({ data: [] }),
-  ]);
-  // Velocidad (10 dic): el reporte del mes y el retorno de marketing (los más pesados, varias consultas seguidas)
-  // ya no detienen la pantalla: el inicio sale primero y estas dos tarjetas llegan solas en cuanto están listas.
-  const tz = safeTz(basics.settings.timezone, ipTz);
+  // V.9 (26 dic): los ajustes ya los leyó el menú; con el "hoy" de la compañía, todo Inicio sale en UNA llamada.
+  // Finanzas y marketing (lo pesado) los pide el navegador, y solo cuando se van a ver.
+  const st = (await getJobSettings(current.id)).data as { timezone?: string | null; week_starts_on?: number | null } | null;
+  const tz = safeTz(st?.timezone, headers().get("x-vercel-ip-timezone"));
   const today = dayKeyIn(tz)(new Date());
-  // OJO (11 dic): la tarjeta de marketing sale en dos pestañas (Dashboard y Finanzas). Cada pestaña necesita su PROPIA
-  // copia: pasar la misma tarjeta en streaming a dos lugares rompía la app al tocar Finanzas/Ayuda en el celular.
-  // La consulta se hace una sola vez igual (React cache en marketingData).
-  const makeMarketing = () => canFinance ? (
-    <Suspense fallback={<CardSkeleton />}>
-      <MarketingSlot supabase={supabase} companyId={current.id} tz={tz} today={today} />
-    </Suspense>
-  ) : null;
-  const monthReport = canFinance ? (
-    <Suspense fallback={<CardSkeleton />}>
-      <MonthSlot supabase={supabase} companyId={current.id} weekStartsOn={basics.settings.week_starts_on} today={today} />
-    </Suspense>
-  ) : null;
-  const rows = (typeRows.data ?? []) as { customer_type: string | null }[];
-  const counts = {
-    total: rows.length,
-    commercial: rows.filter((r) => r.customer_type === "commercial").length,
-    residential: rows.filter((r) => r.customer_type === "residential").length,
-  };
+  const weekStartsOn = Number(st?.week_starts_on ?? DEFAULT_SETTINGS.week_starts_on) || 0;
+  const [basics, home] = await Promise.all([
+    jobBasics(current.id),
+    loadHome(supabase, current.id, { finance: canFinance, quotes: canQuotes, weekStartsOn, today }),
+  ]);
+  const marketing = canFinance ? <MarketingLazy companyId={current.id} tz={tz} today={today} /> : null;
   const daysLeft = Math.max(0, TRIAL_DAYS - Math.floor((Date.now() - new Date(current.createdAt).getTime()) / 86400000));
   const companyIndex = Math.max(0, companies.indexOf(current));
-  const weekStartsOn = basics.settings.week_starts_on;
 
   return (
     <HomeTabs
@@ -94,52 +67,17 @@ export default async function DashboardPage({ searchParams }: { searchParams?: {
           canSeePrice={canFinance}
           canQuotes={canQuotes}
           actor={user.fullName || user.email}
-          revenue={canFinance && dash ? buildRevenue(dash.data, weekStartsOn) : null}
-          monthReport={monthReport}
-          marketing={makeMarketing()}
-          alerts={alerts}
+          revenue={home.revenue}
+          monthReport={home.month ? <MonthReportCard data={home.month} compact /> : null}
+          marketing={marketing}
+          alerts={home.alerts}
         />
       }
-      financesDesktop={canFinance ? (
-        <DesktopDashboard firstName={firstName || "there"} companyId={current.id} companyName={current.name} companyIndex={companyIndex}
-          demo={searchParams?.demo === "1"} real={dash?.data ?? null} stats={dash?.mobile ?? null} embedded />
+      finances={canFinance ? (
+        <FinancesTab firstName={firstName || "there"} companyId={current.id} companyName={current.name} companyIndex={companyIndex}
+          industry={current.industry ?? "Business"} role={current.role} daysLeft={daysLeft} demo={searchParams?.demo === "1"} error={(await getTranslations("homeTabs"))("loadError")} />
       ) : null}
-      financesExtra={makeMarketing()}
-      financesMobile={canFinance ? (
-        <Dashboard firstName={firstName ?? "there"} companyName={current.name} industry={current.industry ?? "Business"} role={current.role}
-          counts={counts} daysLeft={daysLeft} stats={dash?.mobile ?? null} embedded />
-      ) : null}
+      financesExtra={marketing}
     />
   );
-}
-
-// ---------------------------------------------------------------------
-// Tarjetas que llegan solas (streaming): cada una espera sus datos sin detener el resto del inicio.
-// React cache: la tarjeta de marketing sale en dos pestañas (Dashboard y Finanzas) y se consulta una sola vez.
-// ---------------------------------------------------------------------
-const marketingData = cache((supabase: SupabaseClient, companyId: string, from: string, to: string, tz: string) => loadMarketingRaw(supabase, companyId, from, to, tz));
-
-async function MarketingSlot({ supabase, companyId, tz, today }: { supabase: SupabaseClient; companyId: string; tz: string; today: string }) {
-  const w = cardWindow(today);
-  const raw = await marketingData(supabase, companyId, w.from, w.to, tz).catch(() => null);
-  return raw ? <MarketingRoi raw={raw} today={today} /> : null;
-}
-
-async function MonthSlot({ supabase, companyId, weekStartsOn, today }: { supabase: SupabaseClient; companyId: string; weekStartsOn: number; today: string }) {
-  const month = await loadMonthCard(supabase, companyId, weekStartsOn, today).catch(() => null);
-  return month ? <MonthReportCard data={month} compact /> : null;
-}
-
-// Lo mismo que cardWindow de MarketingRoi (ese archivo es del navegador: aquí, en el servidor, no se puede llamar)
-// Desde el inicio de los últimos 12 meses (o del año, lo que sea antes) hasta hoy.
-function cardWindow(today: string) {
-  const [y, m] = today.split("-").map(Number);
-  const iso = (yy: number, mm: number) => `${yy}-${String(mm).padStart(2, "0")}-01`;
-  const d = new Date(Date.UTC(y, m - 1 - 11, 1));
-  const twelve = iso(d.getUTCFullYear(), d.getUTCMonth() + 1);
-  return { from: [twelve, iso(y, 1)].sort()[0], to: today };
-}
-
-function CardSkeleton() {
-  return <div aria-hidden="true" className="h-28 w-full animate-pulse rounded-2xl border border-slate-200 bg-white" />;
 }

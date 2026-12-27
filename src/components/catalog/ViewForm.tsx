@@ -246,7 +246,7 @@ export default function ViewForm({ module, companyId, view, from }: { module: Ca
       </div>
 
       <div className="sticky bottom-0 z-10 mt-6 flex flex-wrap items-center gap-3 border-t border-slate-200 bg-white px-5 py-3 sm:px-8">
-        <button type="button" onClick={save} disabled={saving} className="rounded-lg bg-[#0f766e] px-5 py-2.5 text-[15px] font-semibold text-white transition-colors hover:bg-[#0c5f59] disabled:opacity-60">{saving ? tc("saving") : tc("save")}</button>
+        <button type="button" onClick={save} disabled={saving} className="rounded-lg bg-[#0b1f3a] px-5 py-2.5 text-[15px] font-semibold text-white transition-colors hover:bg-[#152b4d] disabled:opacity-60">{saving ? tc("saving") : tc("save")}</button>
         <button type="button" onClick={() => router.push(base)} className="rounded-lg border border-slate-200 bg-white px-5 py-2.5 text-[15px] font-medium text-slate-700 hover:bg-slate-50">{tc("cancel")}</button>
         {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
         {view && <button type="button" onClick={remove} className="ml-auto text-sm font-medium text-red-600 hover:underline">{t("delete")}</button>}

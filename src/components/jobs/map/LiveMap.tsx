@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { createClient } from "@/lib/supabase/client";
+import { onLive } from "@/lib/live";
 import { CalVisit, TeamMember, UNASSIGNED_COLOR, addDays, addressLine, dayStart, isoDay, leadOf, sameDay } from "@/lib/jobs";
 import { fmtDrive, fmtMiles } from "@/lib/routes";
 import { GeoRow, LiveRow, RoutePoint, TILE_ATTR, TILE_URL, esc, isFresh, needsMapSql } from "@/lib/live-map";
@@ -88,15 +89,11 @@ export default function LiveMap({ companyId, day, visits, team }: { companyId: s
   }, [companyId]);
   useEffect(() => {
     loadLive();
-    const sb = createClient();
     let t: ReturnType<typeof setTimeout>;
     const again = () => { clearTimeout(t); t = setTimeout(loadLive, 400); };
-    const ch = sb.channel(`live-map-${companyId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "tech_last_location", filter: `company_id=eq.${companyId}` }, again)
-      .on("postgres_changes", { event: "*", schema: "public", table: "tech_time_entries", filter: `company_id=eq.${companyId}` }, again)
-      .subscribe();
-    const iv = setInterval(() => { if (document.visibilityState === "visible") loadLive(); }, 60000);
-    return () => { clearTimeout(t); clearInterval(iv); sb.removeChannel(ch); };
+    const off = onLive(["tech_last_location", "tech_time_entries"], again);
+    const iv = setInterval(() => { if (document.visibilityState === "visible") loadLive(); }, 180000);
+    return () => { clearTimeout(t); clearInterval(iv); off(); };
   }, [companyId, loadLive]);
 
   useEffect(() => {

@@ -1,5 +1,7 @@
 "use client";
 
+import TypePermit from "@/components/permits/TypePermit";
+import { hasPermits } from "@/lib/permits";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Popover, PopoverButton, PopoverPanel } from "@headlessui/react";
@@ -7,8 +9,15 @@ import { createClient } from "@/lib/supabase/client";
 import { inputClass } from "@/components/customers/ui";
 import PhaseTemplates from "@/components/jobs/PhaseTemplates";
 import TuneUpRanges from "@/components/jobs/forms/TuneUpRanges";
+import { TradeRanges } from "@/components/jobs/forms/TradeForms";
+import Link from "next/link";
+import { formCols, typeFormValue } from "@/lib/form-builder";
+import { useFormChoices } from "@/components/jobs/forms/JobFormCard";
+import { usesTuneUp } from "@/lib/admin-data";
 import { useCompanyModule } from "@/components/AppShell";
 import CustomerNoticeSettings from "@/components/jobs/CustomerNoticeSettings";
+import PoolSettingsBox from "@/components/pools/PoolSettingsBox";
+import type { PoolSettings } from "@/lib/pools";
 import SelectMenu from "@/components/ui/SelectMenu";
 import ColorPicker from "@/components/ui/ColorPicker";
 import { confirmDelete } from "@/lib/confirm";
@@ -63,16 +72,22 @@ function Swatch({ value, onChange, small }: { value: string; onChange: (c: strin
   );
 }
 
-export default function JobSettingsForm({ companyId, settings, types: t0, tags: g0, team: m0, templates: c0, initialSec }: {
+export default function JobSettingsForm({ companyId, settings, types: t0, tags: g0, team: m0, templates: c0, initialSec, pools }: {
+  pools?: PoolSettings; // Paso M.3a: solo el módulo Pool
   initialSec?: string; // Paso 9: ?sec=booking abre directo "Reservas en línea"
   companyId: string; settings: JobSettings; types: JobType[]; tags: JobTag[]; team: TeamMember[]; templates: ChecklistTemplate[];
 }) {
   const T = useTranslations("jobSettings");
   const mod = useCompanyModule();
   const cleaning = mod === "cleaning"; // Paso 7.2: Limpieza no usa el Tune-Up de HVAC
+  // Paso M.0: cada oficio escoge entre SUS formularios; el Tune-Up y sus rangos solo en HVAC
+  const tune = usesTuneUp(mod);
   // Duraciones: las de la lista + la que tenga guardada el tipo (ej. 2h 30m)
   const durOpts = (v: number) => (DURS.some((d) => d.value === String(v)) ? DURS : [...DURS, { value: String(v), label: durationLabel(v) }].sort((a, b) => Number(a.value) - Number(b.value)));
   const tc = useTranslations("common");
+  const FT = useTranslations("tradeForms");
+  const CF = useTranslations("customForms");
+  const PT = useTranslations("permits");
   const tr = useTranslations("roles");
   const jt = useJobsTx();
   const jobError = useJobError();
@@ -82,12 +97,13 @@ export default function JobSettingsForm({ companyId, settings, types: t0, tags: 
   const router = useRouter();
   const [s, setS] = useState(settings);
   const [types, setTypes] = useState(t0);
+  const forms = useFormChoices(companyId, types); // Paso M.1b: los de BrightPro y los de la compañía
   const [tags, setTags] = useState(g0);
   const [team, setTeam] = useState(m0);
   const [templates, setTemplates] = useState(c0);
   const [msg, setMsg] = useState<{ text: string; error?: boolean } | null>(null);
   // Secciones del menú (Precios de limpieza solo en empresas de limpieza)
-  type Sec = "booking" | "prices" | "general" | "notifications" | "customers" | "report" | "hours" | "calendar" | "colors" | "types" | "tags" | "checklists";
+  type Sec = "booking" | "prices" | "general" | "notifications" | "customers" | "report" | "hours" | "calendar" | "colors" | "types" | "tags" | "checklists" | "pools";
   const secs: { k: Sec; d: string }[] = [
     ...(cleaning ? [{ k: "prices" as Sec, d: "M4 6.5h16M4 12h16M4 17.5h9M17 15.5v4M15 17.5h4" }] : []),
     // Paso 9: formularios de reserva en línea (links para Google, Facebook, la web…)
@@ -100,14 +116,18 @@ export default function JobSettingsForm({ companyId, settings, types: t0, tags: 
     { k: "calendar", d: "M4.5 6.5h15v13h-15zM4.5 10.5h15M8.5 3.5v4M15.5 3.5v4" },
     { k: "colors", d: "M12 3.5c4.7 0 8.5 3.4 8.5 7.5 0 2.5-2 3.5-3.5 3.5h-1.6c-1 0-1.6 1.1-1.1 2 .8 1.5-.3 4-2.3 4-4.7 0-8.5-3.8-8.5-8.5S7.3 3.5 12 3.5zM8 10.5h.01M11 7.5h.01M15 8.5h.01" },
     { k: "types", d: "M4 7h16M4 12h16M4 17h10" },
+    ...(pools ? [{ k: "pools" as Sec, d: "M3 17.5c1.5 0 1.5 1.2 3 1.2s1.5-1.2 3-1.2 1.5 1.2 3 1.2 1.5-1.2 3-1.2 1.5 1.2 3 1.2 1.5-1.2 3-1.2M8.5 14.5V6a2 2 0 0 1 4 0M15.5 14.5V6a2 2 0 0 1 4 0M8.5 10h7" }] : []),
     { k: "tags", d: "M3.5 8.5V5A1.5 1.5 0 0 1 5 3.5h3.5l11 11-5 5-11-11zM7.5 7.5h.01" },
     { k: "checklists", d: "M9 6.5h11M9 12h11M9 17.5h11M4 6.5l1 1 2-2M4 12l1 1 2-2M4 17.5l1 1 2-2" },
   ];
-  const [sec, setSec] = useState<Sec>(initialSec === "booking" ? "booking" : cleaning ? "prices" : "general");
+  const [sec, setSec] = useState<Sec>(initialSec === "booking" ? "booking" : initialSec === "pools" && pools ? "pools" : cleaning ? "prices" : "general");
   const scrollBox = useRef<HTMLDivElement>(null);
   useEffect(() => { scrollBox.current?.scrollTo({ top: 0 }); document.querySelector(`[data-sec="${sec}"]`)?.scrollIntoView({ inline: "center", block: "nearest" }); }, [sec]);
   const close = () => router.push("/dashboard/jobs/dashboard");
   useEffect(() => { const on = (e: KeyboardEvent) => { if (e.key === "Escape") close(); }; window.addEventListener("keydown", on); return () => window.removeEventListener("keydown", on); }); // eslint-disable-line react-hooks/exhaustive-deps
+  // Paso M.0b: costo normal del permiso de cada tipo (solo dueño y gerente)
+  const [permitCosts, setPermitCosts] = useState<Record<string, number | null> | null>(null);
+  useEffect(() => { if (hasPermits(mod)) createClient().from("job_type_permit_costs").select("job_type_id, cost").eq("company_id", companyId).then(({ data }) => setPermitCosts(Object.fromEntries((data ?? []).map((x) => [x.job_type_id as string, x.cost === null ? null : Number(x.cost)])))); }, [mod, companyId]);
   const [newType, setNewType] = useState("");
   const [newTag, setNewTag] = useState("");
   const [tplDraft, setTplDraft] = useState<{ id?: string; name: string; items: string } | null>(null);
@@ -127,8 +147,8 @@ export default function JobSettingsForm({ companyId, settings, types: t0, tags: 
   }
   async function addType() {
     const name = newType.trim(); if (!name) return;
-    const { data, error } = await sb.from("job_types").insert({ company_id: companyId, name, color: TECH_COLORS[types.length % TECH_COLORS.length], position: types.length, default_duration_min: s.default_duration_min })
-      .select("id, name, color, default_duration_min, form_kind, position, is_active").single();
+    const { data, error } = await sb.from("job_types").insert({ company_id: companyId, name, color: "#64748b", position: types.length, default_duration_min: s.default_duration_min })
+      .select("id, name, color, default_duration_min, form_kind, form_def_id, permit, permit_kind, position, is_active").single();
     if (error || !data) return say(jobError(error), true);
     setTypes((l) => [...l, data as JobType]); setNewType(""); say(T("typeAdded"));
   }
@@ -202,6 +222,7 @@ export default function JobSettingsForm({ companyId, settings, types: t0, tags: 
         {/* Paso 7.1c: precios de limpieza (solo sale en empresas de limpieza) */}
         <CleaningPricesEditor companyId={companyId} />
             </>)}
+            {sec === "pools" && pools && <PoolSettingsBox companyId={companyId} settings={pools} say={say} />}
             {sec === "general" && (<>
         <section className={`${card} divide-y divide-slate-100 px-5`}>
           <Switch on={s.tech_can_see_prices} onChange={(v) => patch({ tech_can_see_prices: v })} label={T("prices")}
@@ -338,25 +359,28 @@ export default function JobSettingsForm({ companyId, settings, types: t0, tags: 
             {sec === "types" && (<>
         <section className={`${card} p-5`}>
           <h2 className="text-[16px] font-semibold text-[#0b1f3a]">{T("types")}</h2>
-          <p className="text-[13px] text-slate-500">{cleaning ? T("typesTextClean") : T("typesText")}</p>
+          {hasPermits(mod) && (
+            <div className="mb-3 mt-3 rounded-xl border border-slate-200 px-4 py-3"><Switch on={s.permit_lock !== false} onChange={(v) => patch({ permit_lock: v })} label={PT("lock")} text={PT("lockHint")} /></div>
+          )}
+          <p className="text-[13px] text-slate-500">{cleaning ? T("typesTextClean") : tune ? T("typesText") : FT("typesText")}</p>
           <div className="mt-4 space-y-2">
             {types.map((t) => (
-              // Paso 7.2: nombre con su color arriba; abajo duración y (solo HVAC/General) el formulario
+              // Paso 7.2: nombre arriba (Paso M.1b: sin color); abajo duración y (solo HVAC/General) el formulario
               <div key={t.id} className={`rounded-xl border border-slate-100 px-3 py-2.5 ${t.is_active ? "" : "opacity-60"}`}>
                 <div className="flex items-center gap-2">
-                  <Swatch value={t.color} onChange={(c) => saveType(t.id, { color: c })} />
                   <input defaultValue={t.name} onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== t.name) saveType(t.id, { name: v }); }} className="min-w-0 flex-1 rounded-lg px-2 py-1.5 text-[14.5px] font-medium text-[#0b1f3a] hover:bg-slate-50 focus:bg-slate-50 focus:outline-none" />
                   <button type="button" onClick={() => saveType(t.id, { is_active: !t.is_active })} className="shrink-0 rounded-lg px-2.5 py-1.5 text-[12.5px] font-semibold text-slate-500 hover:bg-slate-100">{t.is_active ? T("hide") : T("show")}</button>
                 </div>
                 <div className="mt-2 flex flex-wrap gap-2 pl-1">
                   <div className="w-32"><SelectMenu value={String(t.default_duration_min)} ariaLabel={T("length")} options={durOpts(t.default_duration_min)} onChange={(v) => saveType(t.id, { default_duration_min: Number(v) })} /></div>
-                  {!cleaning && <div className="w-40"><SelectMenu value={t.form_kind} ariaLabel={T("form")} options={[{ value: "work", label: T("workForm") }, { value: "tune_up", label: T("tuneForm") }]} onChange={(v) => saveType(t.id, { form_kind: v as JobType["form_kind"] })} /></div>}
+                  {forms.choices.length > 1 && <div className="w-56"><SelectMenu value={typeFormValue(t)} ariaLabel={T("form")} options={forms.choices.map((c) => ({ value: c.value, label: c.name }))} onChange={(v) => saveType(t.id, formCols(v))} /></div>}
                 </div>
+                {hasPermits(mod) && <TypePermit t={t} companyId={companyId} cost={permitCosts?.[t.id]} ready={permitCosts !== null} onType={(p) => saveType(t.id, p)} onError={() => say(CF("eSave"), true)} onSaved={() => say(T("saved"))} />}
               </div>
             ))}
             <div className="flex gap-2 pt-1">
               <input value={newType} onChange={(e) => setNewType(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addType(); } }} placeholder={T("newTypePh")} className={inputClass} />
-              <button type="button" onClick={addType} className="shrink-0 rounded-lg bg-[#0f766e] px-4 text-[14px] font-semibold text-white hover:bg-[#0c5f59]">{tc("add")}</button>
+              <button type="button" onClick={addType} className="shrink-0 rounded-lg bg-[#0b1f3a] px-4 text-[14px] font-semibold text-white hover:bg-[#152b4d]">{tc("add")}</button>
             </div>
           </div>
         </section>
@@ -365,7 +389,13 @@ export default function JobSettingsForm({ companyId, settings, types: t0, tags: 
         <PhaseTemplates types={types} onSaved={(m, err) => say(m, err)} />
 
         {/* Paso 5.5: rangos del Tune-Up (lo que sale en rojo) */}
-        {!cleaning && <TuneUpRanges value={s.tuneup_ranges} onSave={(r) => patch({ tuneup_ranges: r })} />}
+        {tune && <TuneUpRanges value={s.tuneup_ranges} onSave={(r) => patch({ tuneup_ranges: r })} />}
+        {/* Paso M.0 / M.1: formularios del oficio y lo que sale en rojo (Plomería) */}
+        <Link href="/dashboard/jobs/forms" className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-5 transition-colors hover:border-[#0b1f3a]">
+          <span className="min-w-0 flex-1"><span className="block text-[16px] font-semibold text-[#0b1f3a]">{CF("manage")}</span><span className="block text-[13px] text-slate-600">{CF("manageText")}</span></span>
+          <svg viewBox="0 0 20 20" className="h-5 w-5 shrink-0 text-slate-500" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m8 5 5 5-5 5" /></svg>
+        </Link>
+        {!tune && !cleaning && <TradeRanges mod={mod} value={s.tuneup_ranges} onSave={(r) => patch({ tuneup_ranges: r })} />}
 
             </>)}
             {sec === "tags" && (<>
@@ -384,7 +414,7 @@ export default function JobSettingsForm({ companyId, settings, types: t0, tags: 
           </div>
           <div className="mt-3 flex max-w-md gap-2">
             <input value={newTag} onChange={(e) => setNewTag(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addTag(); } }} maxLength={30} placeholder={T("newTag")} className={inputClass} />
-            <button type="button" onClick={addTag} className="shrink-0 rounded-lg bg-[#0f766e] px-4 text-[14px] font-semibold text-white hover:bg-[#0c5f59]">{tc("add")}</button>
+            <button type="button" onClick={addTag} className="shrink-0 rounded-lg bg-[#0b1f3a] px-4 text-[14px] font-semibold text-white hover:bg-[#152b4d]">{tc("add")}</button>
           </div>
         </section>
 
@@ -406,7 +436,7 @@ export default function JobSettingsForm({ companyId, settings, types: t0, tags: 
                 <input autoFocus value={tplDraft.name} onChange={(e) => setTplDraft({ ...tplDraft, name: e.target.value })} placeholder={T("tplName")} className={inputClass} />
                 <textarea value={tplDraft.items} onChange={(e) => setTplDraft({ ...tplDraft, items: e.target.value })} rows={5} placeholder={T("tplItems")} className={`${inputClass} mt-2 resize-y`} />
                 <div className="mt-2 flex gap-2">
-                  <button type="button" onClick={saveTemplate} className="rounded-lg bg-[#0f766e] px-4 py-2 text-[14px] font-semibold text-white hover:bg-[#0c5f59]">{T("saveTpl")}</button>
+                  <button type="button" onClick={saveTemplate} className="rounded-lg bg-[#0b1f3a] px-4 py-2 text-[14px] font-semibold text-white hover:bg-[#152b4d]">{T("saveTpl")}</button>
                   <button type="button" onClick={() => setTplDraft(null)} className="rounded-lg px-3 py-2 text-[14px] font-medium text-slate-500 hover:bg-white">{tc("cancel")}</button>
                 </div>
               </div>

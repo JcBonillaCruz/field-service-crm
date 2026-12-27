@@ -1,12 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ConfirmationsCard, ConfirmationsKpi, ConfirmationsStrip } from "@/components/jobs/Confirmations";
+import { ConfirmationsCard, ConfirmationsKpi } from "@/components/jobs/Confirmations";
 import MoneyStrip from "@/components/reports/MoneyStrip";
 import OffTodayStrip from "@/components/jobs/time-off/OffTodayStrip";
 import NewLeadsStrip from "@/components/jobs/leads/NewLeadsStrip";
 import { createPortal } from "react-dom";
 import Link from "next/link";
+import PermitsSummary from "@/components/permits/PermitsSummary";
 import TodayCard, { type TodayItem } from "@/components/home/TodayCard";
 import { Listbox, ListboxButton, ListboxOption, ListboxOptions, Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
 import { createClient } from "@/lib/supabase/client";
@@ -29,6 +30,7 @@ import { Member } from "@/lib/team";
 import { useTeamTx } from "@/i18n/useTeamTx";
 import type { HomeAlert, RevenueData, RevenueRange } from "@/lib/home-dashboard";
 import QuotesSection, { QuotesMini } from "@/components/home/QuotesSection";
+import { onLive } from "@/lib/live";
 
 // =====================================================================
 // Dashboard de trabajos y alertas (Paso 5.3f) — la primera pantalla al entrar.
@@ -193,19 +195,13 @@ export default function JobsDashboard({ companyId, team, weekStartsOn, canSeePri
   useEffect(() => { load(); loadPresence(); }, [load, loadPresence]);
   useEffect(() => {
     if (sample) return;
-    const sb = createClient();
     let t: ReturnType<typeof setTimeout>;
     const again = () => { clearTimeout(t); t = setTimeout(load, 700); };
-    const ch = sb.channel(`home-${companyId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "jobs", filter: `company_id=eq.${companyId}` }, again)
-      .on("postgres_changes", { event: "*", schema: "public", table: "job_visits", filter: `company_id=eq.${companyId}` }, again)
-      .on("postgres_changes", { event: "*", schema: "public", table: "job_visit_techs", filter: `company_id=eq.${companyId}` }, again)
-      .on("postgres_changes", { event: "*", schema: "public", table: "job_phases", filter: `company_id=eq.${companyId}` }, again)
-      .subscribe();
+    const off = onLive(["jobs", "job_visits", "job_visit_techs", "job_phases"], again);
     const tick = setInterval(() => { setNow(Date.now()); loadPresence(); }, 60000); // "Retrasado" y la conexión se actualizan solos
     const onVis = () => { if (document.visibilityState === "visible") { setNow(Date.now()); load(); loadPresence(); } };
     document.addEventListener("visibilitychange", onVis);
-    return () => { clearTimeout(t); clearInterval(tick); sb.removeChannel(ch); document.removeEventListener("visibilitychange", onVis); };
+    return () => { clearTimeout(t); clearInterval(tick); off(); document.removeEventListener("visibilitychange", onVis); };
   }, [companyId, load, loadPresence, sample]);
 
   const withGroup = useMemo(() => jobs.map((j) => ({ j, g: groupAt(j, now) })), [jobs, now]);
@@ -311,7 +307,7 @@ export default function JobsDashboard({ companyId, team, weekStartsOn, canSeePri
       }
     });
     // Guardados: quedó a medias (re-agendar) · Tune-Up con lecturas fuera de rango
-    alerts.filter((a) => a.app === "jobs").forEach((a) => out.push({
+    alerts.filter((a) => a.app === "jobs" && !a.kind.startsWith("permit")).forEach((a) => out.push({
       id: a.id, cat: "followup", title: a.title, number: "", sub: a.kind.startsWith("plan_") ? a.sub : `${a.sub} · ${agoText(a.at, now)}`,
       tag: <Pill k={a.level === "red" ? "delayed" : "paused"}>{a.pill}</Pill>, href: a.href, sort: 0,
     }));
@@ -341,6 +337,11 @@ export default function JobsDashboard({ companyId, team, weekStartsOn, canSeePri
       if (a.app === "quotes" && a.kind === "quote_accepted") out.push({ id: `t-${a.id}`, level: "teal", kind: "quote_accepted", title: TT("accepted", { name: a.customer ?? "" }), sub: `${a.number ?? ""}${canSeePrice ? ` · ${money(a.amount ?? 0)}` : ""}`, href: a.href });
       if (a.app === "inventory" && a.kind === "out_of_stock") out.push({ id: `t-${a.id}`, level: "red", kind: "out_of_stock", title: TT("outOfStock", { item: a.item ?? "" }), sub: a.location ?? "", href: a.href });
       if (a.app === "jobs" && a.kind === "plan_error") out.push({ id: `t-${a.id}`, level: "red", kind: "plan", title: a.title, sub: TT("planError"), href: a.href });
+      // Paso M.0b: no pasó la inspección · inspección hoy · ya fue y falta anotar el resultado
+      if (a.kind.startsWith("permit")) out.push({ id: `t-${a.id}`, level: a.level === "red" ? "red" : "orange", kind: "permit", title: TT(a.kind as "permit_failed", { name: a.title }), sub: a.sub, href: a.href });
+      // Paso M.3d: alberca con 2 lecturas malas seguidas (rojo) · equipo viejo (naranja, posible venta)
+      if (a.app === "pool") out.push({ id: `t-${a.id}`, level: a.kind === "pool_bad" ? "red" : "orange", kind: a.kind as "pool_bad" | "pool_old",
+        title: TT(a.kind === "pool_bad" ? "poolBad" : "poolOld", { name: a.title }), sub: TT(a.kind === "pool_bad" ? "poolBadSub" : "poolOldSub", { years: a.qty ?? 0 }), href: a.href });
     });
     return out;
   }, [withGroup, alerts, now, canQuotes, canSeePrice]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -391,16 +392,19 @@ export default function JobsDashboard({ companyId, team, weekStartsOn, canSeePri
         {/* 10 dic · Hasta arriba: cuatro tarjetas angostas: el mes, cobros, cotizaciones e inventario (todo se puede tocar) */}
         <div className={`grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 lg:gap-4 ${canSeePrice ? "xl:grid-cols-4" : "xl:grid-cols-2"}`}>
           {canSeePrice && monthReport}
-          {canSeePrice && !sample && <MoneyStrip compact />}
+          {canSeePrice && !sample && <MoneyStrip companyId={companyId} compact />}
           {canQuotes && <QuotesMini items={quotes} />}
           <InventoryMini items={stock} />
         </div>
+
+        {/* Paso M.0b: permisos de la ciudad (rojo, anaranjado, verde) */}
+        {!sample && <PermitsSummary companyId={companyId} className="mt-4 lg:mt-5" />}
 
         {/* Debajo de las cuatro tarjetas: lo urgente de hoy, los leads y las confirmaciones */}
         <div data-tour="home-top" className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-2 lg:mt-5 lg:gap-4 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_minmax(0,1fr)]">
           <TodayCard items={today} loading={loading} className="md:col-span-2 xl:col-span-1" />
           {!sample && <NewLeadsStrip companyId={companyId} compact />}
-          <ConfirmationsCard />
+          <ConfirmationsCard companyId={companyId} />
         </div>
 
         {/* ======= 2. Trabajos (lo principal) + Equipo ======= */}
@@ -813,7 +817,7 @@ function PersonDrawer({ p, rows, now, onClose }: { p: Person; rows: { j: OpsJob;
             {D.T("theirCal")}
           </Link>
           <Link prefetch={false} href="/dashboard/jobs/assign"
-            className="flex h-11 items-center justify-center gap-2 rounded-lg bg-[#0f766e] text-[14.5px] font-semibold text-white shadow-sm transition-colors hover:bg-[#0c5f59]">
+            className="flex h-11 items-center justify-center gap-2 rounded-lg bg-[#0b1f3a] text-[14.5px] font-semibold text-white shadow-sm transition-colors hover:bg-[#152b4d]">
             <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M8 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2.5 15a5.5 5.5 0 0 1 11 0M14 12h7M18 9l3 3-3 3" /></svg>
             {D.T("assignJobs")}
           </Link>
@@ -1259,13 +1263,13 @@ function JobsHub({ companyId, header, error, loading, membersLoading, now, withG
           <Kpi label={D.T("k.delayed")} value={kpiGroups.delayed} art={<GroupArt g="delayed" size={32} />} loading={loading} href={ops("delayed")} hint={kpiGroups.delayed ? D.T("needAttention") : D.T("nothingLate2")} tone={kpiGroups.delayed ? "red" : undefined} action={D.T("seeLate")} />
           <Kpi label={D.T("k.completed")} value={kpiGroups.done} art={<GroupArt g="done" size={32} />} loading={loading} href={ops("done")} hint={D.T("finishedToday")} tone={kpiGroups.done ? "green" : undefined} action={D.T("seeFinished")} />
           {/* Paso 10h: confirmaciones de clientes como tarjeta (solo escritorio) */}
-          <ConfirmationsKpi />
+          <ConfirmationsKpi companyId={companyId} />
         </div>
 
         {/* Paso 10i · Fila de 3 tarjetas pequeñas: leads, confirmaciones y quién está fuera */}
         <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-2 lg:mt-5 lg:gap-4 xl:grid-cols-3">
           <NewLeadsStrip companyId={companyId} compact />
-          <ConfirmationsCard />
+          <ConfirmationsCard companyId={companyId} />
           <OffTodayStrip companyId={companyId} team={team} compact className="md:col-span-2 xl:col-span-1" />
         </div>
 
@@ -1338,7 +1342,7 @@ function JobsHub({ companyId, header, error, loading, membersLoading, now, withG
             )}
           </section>
 
-          {canSeePrice && <MoneyStrip compact />}
+          {canSeePrice && <MoneyStrip companyId={companyId} compact />}
         </div>
 
         {/* Paso 10i · Trabajos de hoy (tabla) + Próximos */}

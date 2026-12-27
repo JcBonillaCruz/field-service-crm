@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/session";
 import { canManageJobs } from "@/lib/jobs";
-import { loadJobBasics } from "@/lib/jobs-server";
+import { jobBasics } from "@/lib/jobs-basics";
 import { loadHomeAlerts } from "@/lib/home-dashboard";
 import JobsNeedSql from "@/components/jobs/JobsNeedSql";
 import JobsDashboard from "@/components/home/JobsDashboard";
@@ -15,7 +15,7 @@ export default async function JobsDashboardPage() {
   if (!current) redirect("/dashboard");
   if (!canManageJobs(current.role)) redirect("/dashboard/jobs/mine");
   const [basics, alerts] = await Promise.all([
-    loadJobBasics(supabase, current.id),
+    jobBasics(current.id),
     loadHomeAlerts(supabase, current.id, { finances: false, inventory: false }).catch(() => []),
   ]);
   if (basics.needsSql) return <JobsNeedSql />;

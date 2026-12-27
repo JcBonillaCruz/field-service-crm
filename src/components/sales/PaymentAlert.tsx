@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { createClient } from "@/lib/supabase/client";
 import { playBeep } from "@/lib/beep";
 import { CoinArt } from "@/components/reports/PayBits";
+import { onLive } from "@/lib/live";
 
 // =====================================================================
 // Paso 10h · Aviso de PAGO RECIBIDO: distinto al de leads (verde con $ arriba al centro, en todas las pantallas).
@@ -73,17 +74,14 @@ export default function PaymentAlert({ companyId }: { companyId: string }) {
 
   useEffect(() => {
     load();
-    const sb = createClient();
     let tm: ReturnType<typeof setTimeout>;
     const again = () => { clearTimeout(tm); tm = setTimeout(load, 500); };
-    const ch = sb.channel(`pay-${companyId}`).on("postgres_changes", { event: "INSERT", schema: "public", table: "sales_activity", filter: `company_id=eq.${companyId}` }, again)
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "alert_seen" }, again) // lo cerró en otro aparato → se quita aquí
-      .subscribe();
+    const off = onLive(["sales_activity", "alert_seen"], again, { op: "INSERT" }); // alert_seen: lo cerró en otro aparato → se quita aquí
     // Velocidad (10 dic): el aviso llega al instante por tiempo real; la revisión de respaldo es cada 3 min y solo con la pestaña a la vista
     const iv = setInterval(() => { if (document.visibilityState === "visible") load(); }, 180000);
     const onShow = () => { if (document.visibilityState === "visible") again(); };
     document.addEventListener("visibilitychange", onShow);
-    return () => { clearTimeout(tm); clearInterval(iv); sb.removeChannel(ch); document.removeEventListener("visibilitychange", onShow); };
+    return () => { clearTimeout(tm); clearInterval(iv); off(); document.removeEventListener("visibilitychange", onShow); };
   }, [companyId, load]);
 
   if (!list.length) return null;

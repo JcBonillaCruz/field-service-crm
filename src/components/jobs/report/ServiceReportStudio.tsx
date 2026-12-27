@@ -414,10 +414,10 @@ export default function ServiceReportStudio({ jobId, onClose, mode = "view", ini
           <button type="button" onClick={download} disabled={!bytes} aria-label={t("download")} className={`${btn} border border-slate-200 bg-white text-slate-700 hover:bg-slate-50`}><Icon d={I.down} /><span className="hidden md:inline">{t("download")}</span></button>
           <button type="button" onClick={print} disabled={!bytes} aria-label={t("print")} className={`${btn} border border-slate-200 bg-white text-slate-700 hover:bg-slate-50`}><Icon d={I.print} /><span className="hidden md:inline">{t("print")}</span></button>
           {mode === "send"
-            ? <button type="button" onClick={use} disabled={!report || building} className={`${btn} bg-[#0f766e] text-white hover:bg-[#0d6560]`}><Icon d={I.check} />{t("use")}</button>
+            ? <button type="button" onClick={use} disabled={!report || building} className={`${btn} bg-[#0b1f3a] text-white hover:bg-[#152b4d]`}><Icon d={I.check} />{t("use")}</button>
             : <>
               <button type="button" onClick={save} disabled={!report || busy === "save"} aria-label={t("save")} className={`${btn} border border-slate-200 bg-white text-slate-700 hover:bg-slate-50`}><Icon d={I.save} /><span className="hidden md:inline">{t("save")}</span></button>
-              <button type="button" onClick={() => setSending(true)} disabled={!report || building} className={`${btn} bg-[#0f766e] text-white hover:bg-[#0d6560]`}><Icon d={I.send} />{t("send")}</button>
+              <button type="button" onClick={() => setSending(true)} disabled={!report || building} className={`${btn} bg-[#0b1f3a] text-white hover:bg-[#152b4d]`}><Icon d={I.send} />{t("send")}</button>
             </>}
           <button type="button" onClick={onClose} aria-label={t("close")} className="group flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-[#fff1f2] hover:text-[#e11d48]">
             <Icon d={I.x} className="h-5 w-5 transition-transform duration-200 group-hover:rotate-90" /></button>

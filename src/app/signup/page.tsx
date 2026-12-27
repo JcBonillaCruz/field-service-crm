@@ -112,7 +112,7 @@ export default function SignUpPage() {
             {error && <p className="text-sm text-red-600">{error}</p>}
 
             <button type="submit" disabled={loading}
-              className="w-full rounded-lg bg-[#0f766e] py-3 text-[15px] font-semibold text-white hover:bg-[#0c5f59] transition-colors disabled:opacity-60">
+              className="w-full rounded-lg bg-[#0b1f3a] py-3 text-[15px] font-semibold text-white hover:bg-[#152b4d] transition-colors disabled:opacity-60">
               {loading ? t("creating") : t("create")}
             </button>
           </form>

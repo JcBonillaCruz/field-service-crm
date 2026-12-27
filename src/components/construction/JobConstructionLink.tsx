@@ -70,7 +70,7 @@ export default function JobConstructionLink({ customerId, value, onChange, onSug
               <div className="min-w-[14rem] flex-1"><SelectMenu value={sid} onChange={(v) => setStagePick({ ...stagePick, [p.id]: v })} ariaLabel={t("stage")}
                 options={p.stages.map((s, i) => ({ value: s.id, label: `${t("stageN", { n: i + 1, name: s.name })}${s.status === "done" ? ` · ${t("doneShort")}` : ""}` }))} /></div>
               <button type="button" onClick={() => { const label = `${p.label} · ${stageLabel(p, sid)}`; onChange({ kind: "project", project_id: p.id, stage_id: sid, label }); onSuggestTitle?.(stageLabel(p, sid)); }}
-                className="inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-[10px] border border-[#0f766e] bg-[#0f766e] px-3.5 text-[13px] font-bold text-white transition-colors hover:bg-[#e9f7f4] hover:text-[#0f766e]">
+                className="inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-[10px] border border-[#0b1f3a] bg-[#0b1f3a] px-3.5 text-[13px] font-bold text-white transition-colors hover:bg-[#e9f7f4] hover:text-[#0f766e]">
                 <Icon d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />{t("link")}</button>
             </div>
           </div>

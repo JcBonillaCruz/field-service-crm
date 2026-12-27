@@ -36,7 +36,7 @@ export default function CardsView({ cards, renewal }: { cards: BillCard[]; renew
         <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#e9f7f4]"><svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="#0f766e" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5" /></svg></span>
         <p className="min-w-[180px] flex-1 text-[14.5px]">{t.rich("activeN", { n: cards.length, b: (x) => <b>{x}</b> })}</p>
         <button type="button" disabled={busy !== null} onClick={() => run("add", { action: "add-card" })}
-          className="flex items-center gap-2 whitespace-nowrap rounded-xl bg-[#0f766e] px-4 py-2.5 text-[14px] font-bold text-white hover:bg-[#0c5f59] disabled:opacity-60">
+          className="flex items-center gap-2 whitespace-nowrap rounded-xl bg-[#0b1f3a] px-4 py-2.5 text-[14px] font-bold text-white hover:bg-[#152b4d] disabled:opacity-60">
           {busy === "add" && <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />}+ {t("addMethod")}</button>
       </section>
       {err && <p className="text-[13.5px] font-semibold text-red-600">{err}</p>}

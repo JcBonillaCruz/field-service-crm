@@ -3,7 +3,6 @@
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { usePathname, useRouter } from "next/navigation";
 import Avatar from "@/components/Avatar";
 import CompanySwitcher from "@/components/CompanySwitcher";
 import TopSearch from "@/components/TopSearch";
@@ -11,9 +10,13 @@ import LanguagePicker from "@/components/LanguagePicker";
 import NotificationsBell from "@/components/NotificationsBell";
 import RecentMenu from "@/components/RecentMenu";
 import CreateCompanyForm from "@/components/CreateCompanyForm";
-import { CompanySummary, CurrentUser, setCurrentCompany } from "@/lib/types";
+import { CompanySummary, CurrentUser } from "@/lib/types";
+import { useSwitchCompany } from "@/components/useSwitchCompany";
 import type { Access } from "@/lib/billing";
 import HeaderPlan, { PayInfo } from "@/components/billing/HeaderPlan";
+import { OnNavyCtx } from "@/components/header-tone";
+import { ThemeSwitch, useTheme } from "@/components/theme";
+import { isDark } from "@/lib/theme";
 
 
 export default function AppHeader({
@@ -29,8 +32,7 @@ export default function AppHeader({
   onOpenProfile?: () => void;
 }) {
   const t = useTranslations("shell");
-  const router = useRouter();
-  const pathname = usePathname();
+  const navy = isDark(useTheme().theme);
   const [creating, setCreating] = useState(false);
   useEffect(() => {
     if (!creating) return;
@@ -40,18 +42,17 @@ export default function AppHeader({
 
   const current = companies.find((c) => c.id === currentId) ?? null;
 
-  function switchTo(id: string) {
-    setCurrentCompany(id);
-    const section = pathname.match(/^\/dashboard\/[^/]+/)?.[0];
-    if (section && pathname !== section) router.push(section);
-    router.refresh();
-  }
+  const switchTo = useSwitchCompany(companies, currentId);
 
   return (
     <>
-      <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-[#cde8e0] bg-[#e7f5f1] px-3 sm:px-6">
+      {/* Paso M.1b: los colores de la barra salen del tema (Claro = celeste gris; Oscuro = gris azulado con letras claras) */}
+      <OnNavyCtx.Provider value={navy}>
+      <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-[var(--top-line)] bg-[var(--top)] px-3 sm:px-6">
+        {/* Esquina redonda donde se unen la barra y el menú (computadora) */}
+        <span aria-hidden="true" className="bp-corner hidden lg:block" />
         {/* Hamburguesa (celular) */}
-        <button type="button" onClick={onMenu} aria-label={t("openMenu")} className="shrink-0 rounded-lg p-2 text-slate-600 hover:bg-white/70 lg:hidden">
+        <button type="button" onClick={onMenu} aria-label={t("openMenu")} className={`shrink-0 rounded-lg p-2 lg:hidden ${navy ? "text-white hover:bg-white/10" : "text-slate-600 hover:bg-white/70"}`}>
           <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
         </button>
 
@@ -67,8 +68,9 @@ export default function AppHeader({
           {current?.role !== "technician" && <TopSearch />}
 
           <div className="ml-auto flex items-center gap-1">
+            <ThemeSwitch className="mr-2" />
             {isAdmin && (
-              <Link prefetch={false} href="/admin" className="mr-1 whitespace-nowrap rounded-lg border border-[#0b1f3a]/15 bg-white px-3 py-1.5 text-sm font-semibold text-[#0b1f3a] hover:border-[#0b1f3a]/40">{t("adminPanel")}</Link>
+              <Link prefetch={false} href="/admin" className={`mr-1 whitespace-nowrap rounded-lg border px-3 py-1.5 text-sm font-semibold ${navy ? "border-white/20 bg-white/10 text-white hover:bg-white/20" : "border-[#0b1f3a]/15 bg-white text-[#0b1f3a] hover:border-[#0b1f3a]/40"}`}>{t("adminPanel")}</Link>
             )}
             {access && pay && current && <HeaderPlan access={access} pay={pay} canPay={current.role === "owner" || current.role === "manager"} company={current.name} />}
 
@@ -77,7 +79,7 @@ export default function AppHeader({
             <LanguagePicker compact />
             <NotificationsBell />
 
-            <Link prefetch={false} href="/dashboard/settings" aria-label={t("settings")} title={t("allSettings")} className="group flex h-10 w-10 items-center justify-center rounded-lg text-slate-500 hover:bg-white/70 hover:text-[#0f766e]">
+            <Link prefetch={false} href="/dashboard/settings" aria-label={t("settings")} title={t("allSettings")} className={`group flex h-10 w-10 items-center justify-center rounded-lg ${navy ? "text-white/80 hover:bg-white/10 hover:text-white" : "text-slate-500 hover:bg-white/70 hover:text-[#0f766e]"}`}>
               <span className="transition-transform duration-500 group-hover:rotate-90"><svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.8 1.2V21a2 2 0 1 1-4 0a1.7 1.7 0 0 0-2.8-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0-1.2-2.8H3a2 2 0 1 1 0-4a1.7 1.7 0 0 0 1.2-2.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 2.8-1.2V3a2 2 0 1 1 4 0a1.7 1.7 0 0 0 2.8 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-1.2 2.8H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg></span>
             </Link>
 
@@ -88,6 +90,7 @@ export default function AppHeader({
           </div>
         </div>
       </header>
+      </OnNavyCtx.Provider>
 
       {/* New company dialog */}
       {creating && (
