@@ -1,3 +1,4 @@
+import { taskText } from "@/lib/report-trade";
 import { NextResponse, type NextRequest } from "next/server";
 import { getSession } from "@/lib/session";
 import { admin, brandOf, sendEmail } from "@/lib/jobs-notify";
@@ -14,10 +15,6 @@ export const dynamic = "force-dynamic";
 const LAB: Record<"es" | "en", Record<string, string>> = {
   es: { fc: "Cloro", ph: "pH", ta: "Alcalinidad", cya: "CYA", ch: "Calcio", salt: "Sal", tempF: "Temperatura" },
   en: { fc: "Chlorine", ph: "pH", ta: "Alkalinity", cya: "CYA", ch: "Calcium", salt: "Salt", tempF: "Temp" },
-};
-const TASK: Record<"es" | "en", Record<string, string>> = {
-  es: { brush: "Cepillamos", vacuum: "Aspiramos", baskets: "Limpiamos las canastas", pump: "Revisamos la bomba", filter: "Limpiamos el filtro", cell: "Limpiamos la celda de sal" },
-  en: { brush: "Brushed", vacuum: "Vacuumed", baskets: "Emptied the baskets", pump: "Checked the pump", filter: "Cleaned the filter", cell: "Cleaned the salt cell" },
 };
 
 export async function POST(request: NextRequest) {
@@ -75,7 +72,7 @@ export async function POST(request: NextRequest) {
 
   // Tareas que el técnico marcó
   const tasks = ((pv.tasks ?? []) as { id: string; label: string | null; on: boolean }[])
-    .filter((t) => t.on).map((t) => (t.label && t.label.trim()) || TASK[lang][t.id] || "").filter(Boolean);
+    .filter((t) => t.on).map((t) => taskText(t, lang)).filter(Boolean);
 
   // Foto (link firmado por 7 días)
   let photoUrl: string | null = null;

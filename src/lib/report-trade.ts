@@ -32,6 +32,13 @@ const TX = {
 // Con qué se corrige cada lectura (para decir "lo tratamos hoy" solo cuando de verdad se echó)
 const CURE: Record<string, [string | null, string | null]> = { fc: ["chlorine", null], ph: ["soda_ash", "acid"], ta: ["bicarb", "acid"], cya: ["cya", null], ch: ["calcium", null], salt: ["salt", null] };
 
+// Las tareas de fábrica se guardan con el nombre que veía el técnico: al cliente le salen en SU idioma. Si la compañía les puso otro nombre, se respeta.
+const TASK_NAMES: Record<string, string[]> = {"brush": ["Cepillar paredes", "Brush the walls"], "vacuum": ["Aspirar", "Vacuum"], "baskets": ["Vaciar canastas", "Empty the baskets"], "pump": ["Revisar bomba y presión", "Check pump and pressure"], "filter": ["Limpiar filtro", "Clean the filter"], "cell": ["Limpiar celda de sal", "Clean the salt cell"]};
+export const taskText = (k: { id: string; label: string | null }, lang: DocLang) => {
+  const own = k.label?.trim() ?? "";
+  return !own || TASK_NAMES[k.id]?.includes(own) ? TX[lang].tk[k.id] ?? own : own;
+};
+
 export const hasTrade = (x: ReportTrade | undefined) => Boolean(x && (x.pools.length || x.trees?.trees.some((t) => t.done_at)));
 
 export function tradeSections(x: ReportTrade | undefined, lang: DocLang): SRSection[] {
@@ -48,7 +55,7 @@ export function tradeSections(x: ReportTrade | undefined, lang: DocLang): SRSect
     if (rows.length) out.push({ kind: "table", title: title(t.water), columns: [{ label: t.reading, width: 2 }, { label: t.found, width: 1.1 }, { label: t.ideal, width: 1.3 }, { label: t.status, width: 2 }], rows });
     const added = p.doses.filter((d) => d.amount > 0);
     if (added.length) out.push({ kind: "table", title: title(t.added), columns: [{ label: t.product, width: 3 }, { label: t.amount, width: 1.4, align: "right" }], rows: added.map((d) => ({ cells: [t.ds[d.key] ?? d.name, `${n(d.amount)} ${t.un[d.unit] ?? d.unit}`] })) });
-    const tasks = p.tasks.filter((k) => k.on).map((k) => k.label?.trim() || t.tk[k.id] || "").filter(Boolean);
+    const tasks = p.tasks.filter((k) => k.on).map((k) => taskText(k, lang)).filter(Boolean);
     if (tasks.length) out.push({ kind: "text", title: title(t.tasks), text: tasks.join(", ") + "." });
   }
   const trees = x.trees?.trees.filter((k) => k.done_at) ?? [];
