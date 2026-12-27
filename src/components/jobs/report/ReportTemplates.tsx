@@ -120,7 +120,7 @@ export default function ReportGallery({ value, brand, accent, show, message, cle
   const items = [...ART, ...PLAIN].map((id) => ({ id, name: `${t(`tpl.${id}`)}${HAS_ART(id) ? " ✦" : ""}`, cat: HAS_ART(id) ? "premium" : "standard" }));
   return (
     <PopLayer onClose={onClose} label={T("choose")} z={110} className="items-center justify-center bg-[#0b1f3a]/60 p-0 sm:p-5">
-      <div className="h-full w-full max-w-[1400px] overflow-y-auto bg-[#f6f8f9] shadow-[0_30px_80px_rgba(0,0,0,0.35)] sm:rounded-[24px]">
+      <div className="h-full w-full max-w-[1400px] overflow-hidden bg-[#f6f8f9] shadow-[0_30px_80px_rgba(0,0,0,0.35)] sm:rounded-[24px]">
         <DesignGallery title={T("choose")} onClose={onClose} cats={[{ id: "premium", name: "Premium" }, { id: "standard", name: T("standard") }]} items={items} current={value} busy=""
           onUse={(id, c) => { onPick(id as SRTemplate, c.main || null, c.detail || null); onClose(); }}
           base={(id) => { const c = tplColors(id as SRTemplate); return { main: c.primary, detail: c.accent }; }} start={() => ({ main: brand ?? "", detail: accent ?? "" })}

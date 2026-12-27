@@ -26,8 +26,9 @@ export default function DesignGallery({ top, title, onClose, cats, items, curren
   const use = (id: string, c: DocColors = start(id)) => { setSeeId(null); onUse(id, c); };
   const s0 = see ? start(see.id) : null, changed = Boolean(s0 && (s0.main !== colors.main || s0.detail !== colors.detail));
   return (
-    <div className="min-h-full bg-[#f6f8f9]">
-      <div className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur">
+    // El título y las pestañas se quedan fijos; la barra de subir y bajar empieza debajo de ellos (como en las demás ventanas)
+    <div className="flex h-full min-h-0 flex-col bg-[#f6f8f9]">
+      <div className="sticky top-0 z-20 shrink-0 border-b border-slate-200 bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-[1400px] items-center justify-between gap-3 px-5 pt-4">
           <div>{top}<h1 className="text-xl font-semibold text-[#0b1f3a]">{title}</h1></div>
           {onClose && <XButton onClick={onClose} className="[.bp-settings-pane_&]:hidden" />}
@@ -42,6 +43,7 @@ export default function DesignGallery({ top, title, onClose, cats, items, curren
         </div>
       </div>
 
+      <div className="bp-scroll bp-scroll-below min-h-0 flex-1 overflow-y-auto">
       <div className="mx-auto max-w-[1400px] space-y-8 px-5 py-6">
         {cats.filter((c) => cat === "all" || c.id === cat).map((g) => (
           <section key={g.id}>
@@ -68,6 +70,7 @@ export default function DesignGallery({ top, title, onClose, cats, items, curren
             </div>
           </section>
         ))}
+      </div>
       </div>
 
       {see && (
