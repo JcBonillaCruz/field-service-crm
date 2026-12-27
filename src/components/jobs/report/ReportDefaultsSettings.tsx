@@ -1,10 +1,13 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useEffect, useMemo, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
+import { createClient } from "@/lib/supabase/client";
+import { useCompanyModule } from "@/components/module-ctx";
+import ReportGallery from "@/components/jobs/report/ReportTemplates";
 import { JobSettings } from "@/lib/jobs";
-import { SRTemplate, SR_TEMPLATES, tplColors } from "@/lib/service-report-pdf";
-import { SRShow, normalizeSROptions } from "@/lib/service-report";
-import SelectMenu from "@/components/ui/SelectMenu";
+import { SRTemplate, tplColors } from "@/lib/service-report-pdf";
+import { SRShow, logoBytes, normalizeSROptions } from "@/lib/service-report";
 
 // =====================================================================
 // Paso 7.7 · Ajustes de Trabajos → Reporte para el cliente
@@ -30,6 +33,20 @@ function Toggle({ on, onChange, label, text }: { on: boolean; onChange: (v: bool
 export default function ReportDefaultsSettings({ s, patch, cleaning }: { s: JobSettings; patch: (p: Partial<JobSettings>) => void; cleaning: boolean }) {
   const T = useTranslations("srDefaults");
   const tS = useTranslations("srStudio");
+  const mod = useCompanyModule();
+  const lang = useLocale() === "es" ? "es" as const : "en" as const;
+  // Paso P.3: nombre, datos y logo de la compañía para que la muestra se vea como saldrá
+  const [company, setCompany] = useState<{ name: string; lines: string[]; logo: Uint8Array | null }>({ name: "", lines: [], logo: null });
+  useEffect(() => {
+    let alive = true;
+    const sb = createClient();
+    Promise.all([sb.from("companies").select("name").eq("id", s.company_id).maybeSingle(), sb.from("sales_prefs").select("org_info").eq("company_id", s.company_id).maybeSingle(), logoBytes(s.company_id)]).then(([co, pr, logo]) => {
+      const o = (pr.data?.org_info ?? {}) as { phone?: string; email?: string; website?: string; address?: string };
+      if (alive) setCompany({ name: (co.data?.name as string | undefined) ?? "", lines: [o.phone, o.email, o.website, o.address].filter((x): x is string => Boolean(x?.trim())), logo });
+    }, () => undefined);
+    return () => { alive = false; };
+  }, [s.company_id]);
+  const sample = useMemo(() => ({ company, lang, mod }), [company, lang, mod]);
   const cur = normalizeSROptions((s.report_defaults ?? null) as never);
   const save = (p: Partial<{ template: SRTemplate; brand: string | null; show: SRShow; message: string }>) => {
     const next = { template: cur.template, brand: cur.brand, show: cur.show, message: cur.message, ...p };
@@ -46,10 +63,7 @@ export default function ReportDefaultsSettings({ s, patch, cleaning }: { s: JobS
       <section className={`${card} p-5`}>
         <h2 className="text-[16px] font-semibold text-[#0b1f3a]">{T("look")}</h2>
         <p className="text-[13px] text-slate-500">{T("lookText")}</p>
-        <div className="mt-4 grid gap-4 sm:grid-cols-2">
-          <label className="block"><span className="mb-1.5 block text-[13px] font-medium text-slate-600">{tS("template")}</span>
-            <SelectMenu value={cur.template} ariaLabel={tS("template")} options={SR_TEMPLATES.map((tp) => ({ value: tp, label: tS(`tpl.${tp}` as never) }))}
-              onChange={(v) => save({ template: v as SRTemplate })} /></label>
+        <div className="mt-4 space-y-5">
           <div><span className="mb-1.5 block text-[13px] font-medium text-slate-600">{tS("color")}</span>
             <div className="flex flex-wrap items-center gap-2">
               <button type="button" onClick={() => save({ brand: null })} aria-pressed={!cur.brand}
@@ -61,6 +75,7 @@ export default function ReportDefaultsSettings({ s, patch, cleaning }: { s: JobS
               ))}
             </div>
           </div>
+          <ReportGallery value={cur.template} brand={cur.brand} show={cur.show} message={cur.message} cleaning={cleaning} sample={sample} onPick={(v) => save({ template: v })} />
         </div>
       </section>
 

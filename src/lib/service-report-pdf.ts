@@ -393,7 +393,7 @@ export async function buildServiceReportPdf(doc: SRDoc): Promise<Uint8Array> {
         y -= 6;
       }
     } else if (s.kind === "table") {
-      heading(s.title);
+      heading(s.title, undefined, 80); // el título nunca se queda solo al final de la hoja
       const total = s.columns.reduce((a, c) => a + c.width, 0);
       const xs: number[] = []; let x = M;
       const ws = s.columns.map((c) => { xs.push(x); const w = (c.width / total) * CW; x += w; return w; });

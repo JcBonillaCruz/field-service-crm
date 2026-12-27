@@ -7,7 +7,8 @@ import { useTranslations } from "next-intl";
 import { createClient } from "@/lib/supabase/client";
 import { DocLang } from "@/lib/doc-lang";
 import { SRTemplate, SR_TEMPLATES, tplColors } from "@/lib/service-report-pdf";
-import { ART_FOOT, ART_W, artColor, artOf } from "@/lib/pdf-art";
+import { ReportPaper } from "@/components/jobs/report/ReportTemplates";
+import { useCompanyModule } from "@/components/module-ctx";
 import ColorPicker from "@/components/ui/ColorPicker";
 import {
   MAX_REPORT_PHOTOS, ReportSource, SROptions, SRShow, ServiceReport, defaultPhotoOrder, defaultSROptions, lastSROptions,
@@ -35,39 +36,6 @@ const I = {
   x: "M6 6l12 12M18 6 6 18", send: "M4 12 20 4l-4 16-4-6.5zM12 13.5 20 4", check: "m5 12.5 4.5 4.5L19 7", save: "M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6",
 };
 
-// Mini dibujo de cada plantilla (con el color de marca si se eligió)
-function TemplateArt({ t, brand }: { t: SRTemplate; brand: string | null }) {
-  const c = tplColors(t, brand);
-  const soft = `${c.primary}18`, art = c.art ? artOf(c.art) : null;
-  const bar = c.heading === "caps" ? "#334155" : c.accent;
-  return (
-    <svg viewBox="0 0 64 82" className="h-full w-full" aria-hidden="true">
-      <rect width="64" height="82" rx="4" fill="#fff" />
-      {c.header === "sidebar" && <rect width="3" height="82" fill={c.primary} />}
-      {c.header === "topbar" && <rect width="64" height="2.6" fill={c.primary} />}
-      {art ? <>
-        <g transform={`scale(${64 / ART_W})`}>{art.top.map((q, i) => <path key={i} d={q.d} fill={q.w ? "none" : artColor(q, c.primary)} stroke={q.w ? artColor(q, c.primary) : "none"} strokeWidth={q.w ?? 0} opacity={q.o ?? 1} />)}</g>
-        {art.bottom && <g transform={`translate(0 ${82 - (ART_FOOT * 64) / ART_W}) scale(${64 / ART_W})`}>{art.bottom.map((q, i) => <path key={i} d={q.d} fill={artColor(q, c.primary)} />)}</g>}
-        {art.mode === "band" ? <><rect x="6" y="3" width="16" height="2.6" rx="1" fill="#fff" /><rect x="42" y="3" width="16" height="2.6" rx="1" fill="#fff" /><rect x="6" y="16" width="14" height="5" rx="1.5" fill={c.primary} /></>
-          : <><rect x="7" y="7" width="14" height="6" rx="1.5" fill={c.primary} /><rect x="7" y="17" width="26" height="3.6" rx="1" fill={c.primary} /></>}</>
-        : c.header === "band" ? <><rect width="64" height="20" rx="4" fill={c.head} /><rect y="16" width="64" height="4" fill={c.head} /><rect y="20" width="64" height="1.6" fill={c.accent} />
-        <rect x="6" y="6" width="12" height="8" rx="2" fill="#fff" /><rect x="40" y="7" width="18" height="3" rx="1" fill="#fff" /></>
-        : c.header === "boxed" ? <><rect x="3" y="3" width="58" height="19" rx="4" fill={soft} /><rect x="7" y="6.5" width="12" height="5" rx="1.5" fill={c.primary} /><rect x="7" y="15" width="22" height="3" rx="1" fill={c.primary} /><rect x="44" y="7" width="13" height="2" rx="1" fill="#94a3b8" /></>
-        : c.header === "centered" ? <><rect x="26" y="5" width="12" height="5" rx="1.5" fill={c.primary} /><rect x="6" y="13" width="52" height="0.6" fill={c.accent} /><rect x="18" y="16" width="28" height="3" rx="1" fill="#0b1f3a" /><rect x="6" y="22" width="52" height="0.6" fill={c.accent} /></>
-        : <><rect x="7" y="6" width="14" height="7" rx="1.5" fill={c.primary} /><rect x="42" y="6" width="16" height="2.4" rx="1" fill="#94a3b8" /><rect x="46" y="10" width="12" height="2" rx="1" fill="#cbd5e1" />
-          <rect x="7" y="17" width="26" height="3.6" rx="1" fill={c.header === "topbar" ? c.primary : "#0b1f3a"} /><rect x="7" y="22.5" width="9" height="1.4" fill={c.accent} /></>}
-      <rect x="6" y="28" width="52" height="9" rx={c.facts === "lines" ? 0 : 2.5} fill={c.facts === "solid" ? c.primary : c.facts === "outline" ? "#fff" : c.facts === "lines" ? "#f1f5f9" : soft}
-        stroke={c.facts === "outline" ? "#e2e8f0" : "none"} strokeWidth="0.6" />
-      {[42, 54, 66].map((yy) => <g key={yy}>
-        {c.heading === "pill" ? <rect x="6" y={yy - 0.5} width="18" height="4" rx="2" fill={c.primary} />
-          : c.heading === "dot" ? <><circle cx="7.5" cy={yy + 1.5} r="1.5" fill={c.accent} /><rect x="11" y={yy} width="18" height="3" rx="1" fill="#334155" /></>
-          : c.heading === "underline" ? <><rect x="6" y={yy} width="20" height="3" rx="1" fill={c.primary} /><rect x="6" y={yy + 3.8} width="52" height="0.5" fill={c.accent} /></>
-          : <><rect x="6" y={yy} width="1.6" height="4" fill={bar} /><rect x="9.5" y={yy} width="20" height="3" rx="1" fill="#334155" /></>}
-        <rect x="9.5" y={yy + 6} width="44" height="1.8" rx="0.9" fill="#e2e8f0" /></g>)}
-    </svg>
-  );
-}
-
 const SWATCHES = ["#0f766e", "#15803d", "#0369a1", "#1d4ed8", "#1e3a8a", "#6d28d9", "#be185d", "#c2410c", "#b45309", "#1f2937"];
 
 function Switch({ on, onChange, disabled, label }: { on: boolean; onChange: (v: boolean) => void; disabled?: boolean; label: string }) {
@@ -85,6 +53,7 @@ export default function ServiceReportStudio({ jobId, onClose, mode = "view", ini
   onUse?: (r: ServiceReport) => void; // modo "send": regresa el reporte listo para adjuntarlo al correo
 }) {
   const t = useTranslations("srStudio");
+  const mod = useCompanyModule();
   const [src, setSrc] = useState<ReportSource | null>(null);
   const [err, setErr] = useState("");
   const [opts, setOpts] = useState<SROptions>(defaultSROptions());
@@ -243,11 +212,11 @@ export default function ServiceReportStudio({ jobId, onClose, mode = "view", ini
           <h3 className="text-[14px] font-semibold text-[#0b1f3a]">{t("template")}</h3>
           <span className="text-[12px] text-slate-400">{SR_TEMPLATES.length}</span>
         </div>
-        <div className="mt-3 grid max-h-[330px] grid-cols-3 gap-2 overflow-y-auto pr-1">
+        <div className="mt-3 grid max-h-[420px] grid-cols-3 gap-2 overflow-y-auto pr-1">
           {SR_TEMPLATES.map((tp) => (
             <button key={tp} type="button" onClick={() => setOpts((o) => ({ ...o, template: tp }))} aria-pressed={opts.template === tp}
               className={`group rounded-xl border p-1.5 text-center transition-all hover:-translate-y-0.5 ${opts.template === tp ? "border-[#0f766e] bg-[#f3fbf8] ring-2 ring-[#0f766e]/15" : "border-slate-200 bg-slate-50 hover:border-slate-300"}`}>
-              <span className="mx-auto block h-[70px] w-[54px] overflow-hidden rounded-md shadow-sm ring-1 ring-slate-200"><TemplateArt t={tp} brand={opts.brand} /></span>
+              <span className="block overflow-hidden rounded-md shadow-sm ring-1 ring-slate-200"><ReportPaper t={tp} brand={opts.brand} name={src?.companyName ?? ""} lang={lang} mod={mod} /></span>
               <span className={`mt-1 block truncate text-[12px] font-semibold ${opts.template === tp ? "text-[#0f766e]" : "text-slate-600"}`}>{t(`tpl.${tp}`)}</span>
             </button>
           ))}

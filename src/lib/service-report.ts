@@ -122,7 +122,7 @@ async function toJpg(url: string, max = 1000): Promise<Uint8Array | null> {
     return out ? new Uint8Array(await out.arrayBuffer()) : null;
   } catch { return null; }
 }
-async function logoBytes(companyId: string): Promise<Uint8Array | null> {
+export async function logoBytes(companyId: string): Promise<Uint8Array | null> {
   try {
     const { companyLogoPng } = await import("@/lib/count-pdf");
     const png = await companyLogoPng(companyId);

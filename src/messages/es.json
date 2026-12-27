@@ -11533,11 +11533,20 @@
     "withInvoice": "Incluir el reporte al mandar la factura",
     "withInvoiceText": "La casilla \"Incluir el reporte de servicio\" sale marcada en las facturas que vienen de un trabajo. Puedes quitarla en cada envío.",
     "look": "Apariencia",
-    "lookText": "Plantilla y color de cada reporte nuevo. Cada trabajo puede cambiarlo en su propio reporte.",
+    "lookText": "Toca un diseño para usarlo en cada reporte nuevo. Cada trabajo puede cambiarlo en su propio reporte.",
     "includeText": "Lo que sale encendido en el reporte de cada trabajo. Cada sección aparece solo si el trabajo tiene esa información.",
     "messageText": "Un mensaje fijo arriba de cada reporte.",
-    "note": "Para ver cómo se ve, abre un trabajo terminado → Reporte de servicio.",
-    "reset": "Restablecer"
+    "note": "Para verlo con datos reales, abre un trabajo terminado → Reporte de servicio.",
+    "reset": "Restablecer",
+    "tab": {
+      "art": "Con dibujo",
+      "plain": "Clásicos"
+    },
+    "selected": "Seleccionado",
+    "see": "Ver grande",
+    "use": "Usar este diseño",
+    "prev": "Diseño anterior",
+    "next": "Diseño siguiente"
   },
   "aiConsent": {
     "loading": "Revisando la solicitud…",
