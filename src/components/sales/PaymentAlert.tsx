@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import { playBeep } from "@/lib/beep";
 import { CoinArt } from "@/components/reports/PayBits";
 import { onLive } from "@/lib/live";
+import { TURN, calm } from "@/lib/calm";
 
 // =====================================================================
 // Paso 10h · Aviso de PAGO RECIBIDO: distinto al de leads (verde con $ arriba al centro, en todas las pantallas).
@@ -73,7 +74,7 @@ export default function PaymentAlert({ companyId }: { companyId: string }) {
   }, [companyId]);
 
   useEffect(() => {
-    load();
+    const first = calm(TURN.payments, load);
     let tm: ReturnType<typeof setTimeout>;
     const again = () => { clearTimeout(tm); tm = setTimeout(load, 500); };
     const off = onLive(["sales_activity", "alert_seen"], again, { op: "INSERT" }); // alert_seen: lo cerró en otro aparato → se quita aquí
@@ -81,7 +82,7 @@ export default function PaymentAlert({ companyId }: { companyId: string }) {
     const iv = setInterval(() => { if (document.visibilityState === "visible") load(); }, 180000);
     const onShow = () => { if (document.visibilityState === "visible") again(); };
     document.addEventListener("visibilitychange", onShow);
-    return () => { clearTimeout(tm); clearInterval(iv); off(); document.removeEventListener("visibilitychange", onShow); };
+    return () => { first(); clearTimeout(tm); clearInterval(iv); off(); document.removeEventListener("visibilitychange", onShow); };
   }, [companyId, load]);
 
   if (!list.length) return null;

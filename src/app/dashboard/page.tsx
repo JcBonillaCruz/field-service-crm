@@ -9,6 +9,7 @@ import JobsDashboard from "@/components/home/JobsDashboard";
 import MonthReportCard from "@/components/home/MonthReportCard";
 import { jobBasics } from "@/lib/jobs-basics";
 import { loadHome } from "@/lib/home-server";
+import { loadBoard } from "@/lib/ops-server";
 import { DEFAULT_SETTINGS } from "@/lib/jobs";
 import { canManageSales } from "@/lib/sales";
 import { dayKeyIn, safeTz } from "@/lib/finance-period";
@@ -43,9 +44,10 @@ export default async function DashboardPage({ searchParams }: { searchParams?: {
   const tz = safeTz(st?.timezone, headers().get("x-vercel-ip-timezone"));
   const today = dayKeyIn(tz)(new Date());
   const weekStartsOn = Number(st?.week_starts_on ?? DEFAULT_SETTINGS.week_starts_on) || 0;
-  const [basics, home] = await Promise.all([
+  const [basics, home, board] = await Promise.all([
     jobBasics(current.id),
     loadHome(supabase, current.id, { finance: canFinance, quotes: canQuotes, weekStartsOn, today }),
+    loadBoard(supabase, current.id).catch(() => null),
   ]);
   const marketing = canFinance ? <MarketingLazy companyId={current.id} tz={tz} today={today} /> : null;
   const daysLeft = Math.max(0, TRIAL_DAYS - Math.floor((Date.now() - new Date(current.createdAt).getTime()) / 86400000));
@@ -71,6 +73,7 @@ export default async function DashboardPage({ searchParams }: { searchParams?: {
           monthReport={home.month ? <MonthReportCard data={home.month} compact /> : null}
           marketing={marketing}
           alerts={home.alerts}
+          initial={board}
         />
       }
       finances={canFinance ? (

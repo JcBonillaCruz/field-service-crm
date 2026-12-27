@@ -1,5 +1,6 @@
 "use client";
 
+import { TURN, calm } from "@/lib/calm";
 import { lockScroll } from "@/lib/use-scroll-lock";
 import { createClient } from "@/lib/supabase/client";
 
@@ -182,7 +183,7 @@ const appArt = (id: AppId, size: number) =>
 // Inicio de cada app (el técnico va directo a lo suyo)
 const appHome = (id: AppId, role: Role | null) =>
   role === "technician" ? (id === "inventory" ? "/dashboard/inventory/van" : "/dashboard/jobs/mine")
-    : id === "finance" ? "/dashboard" : id === "construction" ? "/dashboard/construction" : id === "jobs" ? "/dashboard/jobs" : id === "inventory" ? "/dashboard/inventory/dashboard" : "/dashboard/tools/qr";
+    : id === "finance" ? "/dashboard" : id === "construction" ? "/dashboard/construction" : id === "jobs" ? "/dashboard/jobs/dashboard" : id === "inventory" ? "/dashboard/inventory/dashboard" : "/dashboard/tools/qr";
 const GLOBAL_SETTINGS = "/dashboard/settings";
 const GLOBAL_TEAM = "/dashboard/team";
 const GLOBAL_BILLING = "/dashboard/billing"; // Paso 10.4b: Facturación como una app más (dueño y gerente)
@@ -548,7 +549,7 @@ export default function AppShell({
   // Logo → inicio de la app donde estás (Finances, Inventory o QR Studio). El técnico va a su van.
   const appNow = appOf(pathname || "");
   const homeHref = role === "technician" ? (appNow === "inventory" ? "/dashboard/inventory/van" : "/dashboard/jobs/mine")
-    : appNow === "inventory" ? "/dashboard/inventory" : appNow === "construction" ? "/dashboard/construction" : appNow === "jobs" ? "/dashboard/jobs" : appNow === "qr" ? "/dashboard/tools/qr" : "/dashboard";
+    : appNow === "inventory" ? "/dashboard/inventory" : appNow === "construction" ? "/dashboard/construction" : appNow === "jobs" ? "/dashboard/jobs/dashboard" : appNow === "qr" ? "/dashboard/tools/qr" : "/dashboard";
 
   // Paso 6.17: al cerrar la ventana de Settings se regresa a la última pantalla de la app
   useEffect(() => {
@@ -582,9 +583,9 @@ export default function AppShell({
     evs.forEach((e) => window.addEventListener(e, mark, { passive: true }));
     const onVis = () => { if (document.visibilityState === "visible") { mark(); ping(); } };
     document.addEventListener("visibilitychange", onVis);
-    ping();
+    const first = calm(TURN.presence, ping);
     const t = setInterval(ping, 60000);
-    return () => { clearInterval(t); evs.forEach((e) => window.removeEventListener(e, mark)); document.removeEventListener("visibilitychange", onVis); };
+    return () => { first(); clearInterval(t); evs.forEach((e) => window.removeEventListener(e, mark)); document.removeEventListener("visibilitychange", onVis); };
   }, [currentId]);
 
   useEffect(() => setMenuOpen(false), [pathname]);

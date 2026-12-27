@@ -7,6 +7,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { createClient } from "@/lib/supabase/client";
 import { playBeep } from "@/lib/beep";
 import { onLive } from "@/lib/live";
+import { TURN, calm } from "@/lib/calm";
 
 // =====================================================================
 // Paso 11.2 · "Este cliente pidió reagendar": ventana flotante arriba a la derecha (como la de leads),
@@ -74,13 +75,13 @@ export default function RescheduleAlert({ companyId }: { companyId: string }) {
   }, [companyId]);
 
   useEffect(() => {
-    load();
+    const first = calm(TURN.reschedule, load);
     let tm: ReturnType<typeof setTimeout>;
     // Sonido solo cuando llega una en vivo (no al entrar)
     const again = () => { clearTimeout(tm); tm = setTimeout(() => { load(); playBeep(true); }, 500); };
     const off = onLive(["job_visits"], (m) => { if (m?.r) again(); else { clearTimeout(tm); tm = setTimeout(load, 500); } }, { op: "UPDATE" });
     const iv = setInterval(() => { if (document.visibilityState === "visible") load(); }, 180000); // respaldo; lo normal llega por tiempo real
-    return () => { clearTimeout(tm); clearInterval(iv); off(); };
+    return () => { first(); clearTimeout(tm); clearInterval(iv); off(); };
   }, [companyId, load]);
 
   const r = rows[i];

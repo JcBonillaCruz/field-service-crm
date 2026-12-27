@@ -7,6 +7,7 @@ import { Financed, financingNotices } from "@/lib/financing";
 import { today } from "@/lib/sales";
 import { Digest, JobAlertRow, JobNoticeRow, Notice, StockAlertRow, buildNotices, jobNotices, myJobNotices, stockNotices } from "@/lib/notifications";
 import { onLive } from "@/lib/live";
+import { TURN, calm } from "@/lib/calm";
 
 // =====================================================================
 // UN solo vigilante de avisos para toda la app (antes había dos campanitas
@@ -118,11 +119,11 @@ export default function NotificationsProvider({ companyId, userId, enabled, tech
 
   useEffect(() => {
     try { setLocalRead(JSON.parse(localStorage.getItem(SEEN) || "[]")); } catch { /* */ }
-    load(true);
+    const first = calm(TURN.bell, () => load(true));
     const t = setInterval(() => { if (document.visibilityState === "visible") load(true); }, EVERY);
     const onShow = () => { if (document.visibilityState === "visible") load(); };
     document.addEventListener("visibilitychange", onShow);
-    return () => { clearInterval(t); document.removeEventListener("visibilitychange", onShow); };
+    return () => { first(); clearInterval(t); document.removeEventListener("visibilitychange", onShow); };
   }, [load]);
 
   // Marcar como leído: desaparece al instante aquí y en todos tus dispositivos

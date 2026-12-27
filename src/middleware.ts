@@ -17,6 +17,21 @@ const OLD_HOSTS = ["field-service-crm-seven.vercel.app"];
 // Rutas que sí necesitan revisar la sesión aquí (las demás solo pasan por la redirección de arriba)
 const NEEDS_AUTH = (p: string) => p === "/" || p === "/signup" || p === "/set-password" || p.startsWith("/dashboard") || p.startsWith("/admin") || p.startsWith("/print") || p.startsWith("/api/");
 
+// Velocidad 5 (26 dic): el pase de la sesión se comprueba AQUÍ, con la llave pública de Supabase (firma ES256), sin viajar a la base.
+// Antes cada toque hacía ese viaje: en producción, de Virginia a Oregon, unos 0.3 s. Es la misma comprobación que hace la base en
+// cada consulta. Un pase vencido se renueva como siempre; uno falso o cambiado no pasa. Las membresías y roles se leen en vivo.
+// El panel /admin sigue preguntándole a Supabase en cada pantalla.
+const KEYS = (() => { try { return JSON.parse(process.env.BP_AUTH_KEYS || "[]"); } catch { return []; } })();
+type Who = { id: string; email?: string; user_metadata?: Record<string, unknown> };
+async function quickUser(sb: ReturnType<typeof createServerClient>): Promise<Who | null> {
+  try {
+    const { data } = await sb.auth.getClaims(undefined, KEYS.length ? { jwks: { keys: KEYS } } : {});
+    const c = data?.claims;
+    if (c?.sub && c.role === "authenticated") return { id: c.sub, email: c.email as string | undefined, user_metadata: c.user_metadata as Record<string, unknown> | undefined };
+  } catch { /* se pregunta a Supabase, como antes */ }
+  return (await sb.auth.getUser()).data.user;
+}
+
 export async function middleware(request: NextRequest) {
   const host = (request.headers.get("host") || "").toLowerCase();
   if (OLD_HOSTS.includes(host)) {
@@ -79,7 +94,10 @@ export async function middleware(request: NextRequest) {
     return response;
   }
   // Una sola verificación por petición (renueva el token si hace falta)
-  const user = (await sbFor(false).auth.getUser()).data.user;
+  const sb = sbFor(false);
+  let user = await quickUser(sb);
+  // La marca de "debe crear su contraseña" viaja en el pase y puede ser vieja: antes de mandarlo a cambiarla, se confirma con Supabase
+  if (user?.user_metadata?.must_change_password) user = (await sb.auth.getUser()).data.user;
   if (!user && (path.startsWith("/dashboard") || path.startsWith("/print"))) {
     return NextResponse.redirect(new URL("/", request.url));
   }

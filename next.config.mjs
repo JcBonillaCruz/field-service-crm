@@ -40,11 +40,16 @@ const securityHeaders = [
   { key: "X-DNS-Prefetch-Control", value: "off" },
 ];
 
+// Velocidad 5 (26 dic): llaves PÚBLICAS con las que Supabase firma las sesiones. Se leen al construir para que middleware.ts
+// compruebe la sesión sin viajar a la base. Si no se pueden leer, o si un día cambian, la app las pide sola.
+const authKeys = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/auth/v1/.well-known/jwks.json`, { signal: AbortSignal.timeout(8000) })
+  .then((r) => (r.ok ? r.json() : null)).then((j) => JSON.stringify(j?.keys ?? [])).catch(() => "[]");
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   poweredByHeader: false, // no anunciar con qué está hecha la app
   // Paso 10: el menú "Pagos en línea" solo aparece donde el servidor tiene la llave de Stripe (no se expone la llave, solo "1")
-  env: { NEXT_PUBLIC_ONLINE_PAY: process.env.STRIPE_SECRET_KEY ? "1" : "" },
+  env: { NEXT_PUBLIC_ONLINE_PAY: process.env.STRIPE_SECRET_KEY ? "1" : "", BP_AUTH_KEYS: authKeys },
   // Paso 6.22: imágenes servidas tal cual (sin el optimizador de Vercel). El plan gratis tiene un límite de
   // imágenes optimizadas al mes; al pasarlo, el logo salía roto (como en la pantalla de bienvenida).
   images: { unoptimized: true },
