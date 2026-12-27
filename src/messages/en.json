@@ -6213,6 +6213,8 @@
     "noTax": "no tax"
   },
   "docForm": {
+    "adjMinus": "Subtract (discount)",
+    "adjPlus": "Add",
     "eCustomer": "Select a customer.",
     "eNumber": "Enter the {kind, select, quote {quote} other {invoice}} number.",
     "eItems": "Add at least one item.",

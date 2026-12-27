@@ -130,7 +130,14 @@ export const money = (v: number | null | undefined, currency = "USD") => {
 export const num2 = (v: number) => (Number(v) || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 export const round2 = (v: number) => Math.round((Number(v) || 0) * 100) / 100;
 const pad = (n: number) => String(n).padStart(2, "0");
-export const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+// Fecha y hora en una zona horaria: "2026-12-26T20:41"
+export const nowIn = (tz: string) => {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).formatToParts(new Date()).map((x) => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
+};
+// Hoy. En el navegador, el día del aparato. En el servidor (hora universal: de noche ya es "mañana"), el de Texas;
+// donde se conoce la compañía se le pasa SU día a los estados de abajo (companyToday / useToday).
+export const today = () => { if (typeof window === "undefined") return nowIn("America/Chicago").slice(0, 10); const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 export const toISO = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 export const fromISO = (s: string) => { const [y, m, d] = s.slice(0, 10).split("-").map(Number); return new Date(y, m - 1, d); };
 // "20 Oct 2026" (como Zoho)
@@ -217,9 +224,9 @@ export const balanceOf = (d: Pick<SalesDoc, "total" | "amount_paid" | "written_o
 export type Tone = "draft" | "sent" | "viewed" | "accepted" | "declined" | "expired" | "invoiced" | "overdue" | "partial" | "paid" | "void" | "live" | "paused" | "cancelled" | "future";
 export type Status = { key: string; label: string; tone: Tone; quote?: boolean }; // quote = usa los colores de cotización de la compañía (Paso 6.4)
 
-export function quoteStatus(d: Pick<SalesDoc, "status" | "expiry_date">): Status {
+export function quoteStatus(d: Pick<SalesDoc, "status" | "expiry_date">, hoy = today()): Status {
   const s = d.status;
-  if (["draft", "sent", "viewed"].includes(s) && d.expiry_date && d.expiry_date < today()) return { key: "expired", label: "Expired", tone: "expired", quote: true };
+  if (["draft", "sent", "viewed"].includes(s) && d.expiry_date && d.expiry_date < hoy) return { key: "expired", label: "Expired", tone: "expired", quote: true };
   const map: Record<string, Status> = {
     draft: { key: "draft", label: "Draft", tone: "draft" }, sent: { key: "sent", label: "Sent", tone: "sent" },
     viewed: { key: "viewed", label: "Customer Viewed", tone: "viewed" }, accepted: { key: "accepted", label: "Accepted", tone: "accepted" },
@@ -229,14 +236,14 @@ export function quoteStatus(d: Pick<SalesDoc, "status" | "expiry_date">): Status
   return { ...(map[s] ?? map.draft), quote: true };
 }
 
-export function invoiceStatus(d: Pick<SalesDoc, "status" | "due_date" | "total" | "amount_paid" | "written_off">): Status & { days?: number } {
+export function invoiceStatus(d: Pick<SalesDoc, "status" | "due_date" | "total" | "amount_paid" | "written_off">, hoy = today()): Status & { days?: number } {
   const bal = balanceOf(d);
   if (d.status === "void") return { key: "void", label: "Void", tone: "void" };
   if (d.status === "draft") return { key: "draft", label: "Draft", tone: "draft" };
   if (d.status === "written_off") return { key: "written_off", label: "Written Off", tone: "paid" };
   if (bal <= 0 && Number(d.total) > 0) return { key: "paid", label: "Paid", tone: "paid" };
-  if (d.due_date && d.due_date < today() && bal > 0) {
-    const days = daysBetween(d.due_date, today());
+  if (d.due_date && d.due_date < hoy && bal > 0) {
+    const days = daysBetween(d.due_date, hoy);
     return { key: "overdue", label: `Overdue by ${days} ${days === 1 ? "day" : "days"}`, tone: "overdue", days };
   }
   if (Number(d.amount_paid) > 0) return { key: "partially_paid", label: "Partially Paid", tone: "partial" };
@@ -244,15 +251,15 @@ export function invoiceStatus(d: Pick<SalesDoc, "status" | "due_date" | "total" 
   return { key: "sent", label: "Sent", tone: "sent" };
 }
 
-export function subStatus(s: Pick<Subscription, "status" | "start_date" | "expires_after" | "invoices_generated">): Status {
+export function subStatus(s: Pick<Subscription, "status" | "start_date" | "expires_after" | "invoices_generated">, hoy = today()): Status {
   if (s.status === "cancelled") return { key: "cancelled", label: "Cancelled", tone: "cancelled" };
   if (s.status === "paused") return { key: "paused", label: "Paused", tone: "paused" };
   if (s.status === "expired" || (s.expires_after && s.invoices_generated >= s.expires_after)) return { key: "expired", label: "Expired", tone: "expired" };
-  if (s.start_date > today()) return { key: "future", label: "Future", tone: "future" };
+  if (s.start_date > hoy) return { key: "future", label: "Future", tone: "future" };
   return { key: "live", label: "Live", tone: "live" };
 }
 
-export const docStatus = (d: SalesDoc) => (d.kind === "quote" ? quoteStatus(d) : invoiceStatus(d));
+export const docStatus = (d: SalesDoc, hoy = today()) => (d.kind === "quote" ? quoteStatus(d, hoy) : invoiceStatus(d, hoy));
 
 // Colores del texto en la lista (como Zoho: azul enviado, verde pagado, naranja vencido…)
 export const TONE_TEXT: Record<Tone, string> = {
@@ -297,12 +304,12 @@ export const MODULE_META: Record<SalesModule, { singular: string; plural: string
 };
 
 // ---------- Campos para vistas, filtros y exportar ----------
-export function salesRaw(m: SalesModule, row: SalesDoc | Subscription, key: string): string | number | null {
+export function salesRaw(m: SalesModule, row: SalesDoc | Subscription, key: string, hoy?: string): string | number | null {
   if (m === "subscriptions") {
     const s = row as Subscription;
     switch (key) {
       case "name": return s.number; case "customer": return s.customer_name; case "profile": return s.profile_name;
-      case "status": return subStatus(s).key; case "amount": return Number(s.total); case "frequency": return s.bill_unit;
+      case "status": return subStatus(s, hoy).key; case "amount": return Number(s.total); case "frequency": return s.bill_unit;
       case "next": return s.next_billing_date; case "start": return s.start_date; case "salesperson": return s.salesperson;
       case "created": return s.created_at; case "updated": return s.updated_at;
     }
@@ -311,7 +318,7 @@ export function salesRaw(m: SalesModule, row: SalesDoc | Subscription, key: stri
   const d = row as SalesDoc;
   switch (key) {
     case "name": return d.number; case "date": return d.doc_date; case "reference": return d.reference; case "customer": return d.customer_name;
-    case "status": return d.kind === "quote" ? quoteStatus(d).key : invoiceStatus(d).key;
+    case "status": return d.kind === "quote" ? quoteStatus(d, hoy).key : invoiceStatus(d, hoy).key;
     case "amount": return Number(d.total); case "balance": return balanceOf(d); case "expiry": return d.expiry_date; case "due": return d.due_date;
     case "order": return d.order_number; case "salesperson": return d.salesperson; case "subject": return d.subject;
     case "created": return d.created_at; case "updated": return d.updated_at;

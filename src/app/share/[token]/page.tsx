@@ -1,6 +1,7 @@
+import { safeTz } from "@/lib/finance-period";
 import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
-import { DEFAULT_PREFS, PdfSettings, SalesDoc, SalesLine, docStatus, money, balanceOf, pdfOf } from "@/lib/sales";
+import { DEFAULT_PREFS, PdfSettings, SalesDoc, SalesLine, docStatus, money, balanceOf, nowIn, pdfOf } from "@/lib/sales";
 import DocPaper from "@/components/sales/DocPaper";
 import { docByToken, docUrl, pushToCompany } from "@/lib/push";
 import ShareActions from "@/components/sales/ShareActions";
@@ -64,7 +65,9 @@ export default async function SharePage({ params, searchParams }: { params: { to
     );
   }
   const doc = { ...p.doc, emails: p.doc.emails ?? [] } as SalesDoc;
-  const status = docStatus(doc);
+  // "Vencida" según el día de la compañía, no el del servidor (de noche ya es mañana)
+  const zone = before ? (await admin()?.from("job_settings").select("timezone").eq("company_id", before.company_id).maybeSingle())?.data?.timezone : null;
+  const status = docStatus(doc, nowIn(safeTz(zone)).slice(0, 10));
   const prefs = {
     logo_url: p.prefs?.logo_url ?? null, org_info: p.prefs?.org_info ?? {},
     quote_settings: { ...DEFAULT_PREFS.quote_settings, ...(p.prefs?.quote_settings ?? {}) }, invoice_settings: { ...DEFAULT_PREFS.invoice_settings, ...(p.prefs?.invoice_settings ?? {}) },

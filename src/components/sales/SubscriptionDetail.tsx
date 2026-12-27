@@ -1,5 +1,6 @@
 "use client";
 
+import { useToday } from "@/components/Clock";
 import { confirmDelete, askConfirm } from "@/lib/confirm";
 import { useState } from "react";
 import Link from "next/link";
@@ -26,7 +27,8 @@ export default function SubscriptionDetail({ data, prefs, actor }: {
   const FREQ_LABEL = sx.freq;
   const router = useRouter();
   const { sub, lines, invoices } = data;
-  const s = subStatus(sub);
+  const hoy = useToday();
+  const s = subStatus(sub, hoy);
   const base = "/dashboard/subscriptions";
   const [tab, setTabRaw] = useState(0);
   const [dir, setDir] = useState<"l" | "r">("l");
@@ -180,7 +182,7 @@ export default function SubscriptionDetail({ data, prefs, actor }: {
                   <thead><tr className="border-b border-slate-200 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500"><th className="py-2.5">{t("date")}</th><th>{t("invoiceNo")}</th><th>{t("status")}</th><th className="text-right">{t("amount")}</th><th className="text-right">{t("balance")}</th></tr></thead>
                   <tbody>{invoices.map((r) => (
                     <tr key={r.id} className="cursor-pointer border-b border-slate-100 hover:bg-[#f0faf7]" onClick={() => router.push(`/dashboard/invoices/${r.id}`)}>
-                      <td className="py-3">{fmtD(r.doc_date)}</td><td className="font-medium text-[#0f766e]">{r.number}</td><td><StatusPill s={invoiceStatus(r)} small /></td>
+                      <td className="py-3">{fmtD(r.doc_date)}</td><td className="font-medium text-[#0f766e]">{r.number}</td><td><StatusPill s={invoiceStatus(r, hoy)} small /></td>
                       <td className="text-right tabular-nums">{money(r.total)}</td><td className="text-right tabular-nums">{money(balanceOf(r))}</td></tr>))}</tbody>
                 </table>
               )}

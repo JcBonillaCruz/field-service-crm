@@ -604,7 +604,7 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
                       <AmountKind value={shipping} onValue={setShipping} kind={shipType} onKind={setShipType} label={t("shipType")} />
                     </TotRow>
                     <TotRow label={<LabelInput value={adjLabel} onChange={setAdjLabel} placeholder={t("adjustment")} />} amount={num2(totals.adjustment)}>
-                      <input inputMode="decimal" value={adjustment} onChange={(e) => setAdjustment(e.target.value.replace(/[^0-9.\-]/g, ""))} placeholder="+/-" aria-label={adjLabel || t("adjustment")} className={`${inputClass} !py-2 text-right`} />
+                      <SignedAmount value={adjustment} onChange={setAdjustment} label={adjLabel || t("adjustment")} minus={t("adjMinus")} plus={t("adjPlus")} />
                     </TotRow>
                   </div>
                 )}
@@ -838,6 +838,26 @@ function LabelInput({ value, onChange, placeholder }: { value: string; onChange:
   );
 }
 // Cantidad + $/% (descuento, recargos, envío)
+// Ajuste con signo: el teclado de números del celular no trae el "−", por eso el signo se escoge con un botón.
+// En la computadora también se puede escribir "-" o "+". El valor se guarda igual que siempre: "-25.50".
+function SignedAmount({ value, onChange, label, minus, plus }: { value: string; onChange: (v: string) => void; label: string; minus: string; plus: string }) {
+  const neg = value.startsWith("-"), digits = value.replace(/^-/, "");
+  const type = (raw: string) => {
+    const sign = /[-\u2212\u2013]/.test(raw) ? true : raw.includes("+") ? false : neg;
+    const [int, ...dec] = raw.replace(/[^0-9.]/g, "").split(".");
+    onChange((sign ? "-" : "") + int + (dec.length ? `.${dec.join("")}` : ""));
+  };
+  const side = (on: boolean, color: string) => `flex h-11 w-11 items-center justify-center text-[20px] font-bold leading-none transition-colors sm:h-10 sm:w-10 ${on ? `${color} text-white` : "bg-white text-slate-500 hover:bg-slate-50"}`;
+  return (
+    <div className="flex items-center gap-1.5">
+      <div role="radiogroup" aria-label={label} className="flex shrink-0 overflow-hidden rounded-lg border border-slate-200">
+        <button type="button" role="radio" aria-checked={neg} aria-label={minus} title={minus} onClick={() => onChange(`-${digits}`)} className={side(neg, "bg-[#e11d48]")}>−</button>
+        <button type="button" role="radio" aria-checked={!neg} aria-label={plus} title={plus} onClick={() => onChange(digits)} className={`border-l border-slate-200 ${side(!neg, "bg-[#0b1f3a]")}`}>+</button>
+      </div>
+      <input inputMode="decimal" value={digits} onChange={(e) => type(e.target.value)} placeholder="0.00" aria-label={label} className={`${inputClass} min-w-0 !py-2 text-right ${neg ? "!text-[#e11d48]" : ""}`} />
+    </div>
+  );
+}
 function AmountKind({ value, onValue, kind, onKind, label }: { value: string; onValue: (v: string) => void; kind: "flat" | "percent"; onKind: (k: "flat" | "percent") => void; label: string }) {
   return (
     <div className="flex items-center gap-1.5">

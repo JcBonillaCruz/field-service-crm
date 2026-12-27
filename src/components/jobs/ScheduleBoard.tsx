@@ -1,5 +1,6 @@
 "use client";
 
+import { useStartNow } from "@/components/Clock";
 import { openForm } from "@/lib/form-window";
 import { PermitStrip } from "@/components/permits/PermitsSummary"; // Paso M.0b
 import { loadPlanJobIds } from "@/lib/maintenance";
@@ -91,7 +92,8 @@ export default function ScheduleBoard({ companyId, settings, types, team, canSee
   const [offReady, setOffReady] = useState(true);
   const [ask, setAsk] = useState<{ v: CalVisit; start: Date } | null>(null);
   const [routeOpen, setRouteOpen] = useState(false); // Paso 11.3
-  const [anchor, setAnchor] = useState<Date>(() => (sp.get("date") ? fromIsoDay(sp.get("date") as string) : dayStart(new Date())));
+  const startNow = useStartNow(); // la hora de la compañía en el primer dibujo (el servidor va adelantado)
+  const [anchor, setAnchor] = useState<Date>(() => (sp.get("date") ? fromIsoDay(sp.get("date") as string) : dayStart(startNow())));
   const [visits, setVisits] = useState<CalVisit[]>([]);
   const [tray, setTray] = useState<JobRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -99,7 +101,7 @@ export default function ScheduleBoard({ companyId, settings, types, team, canSee
   const [statusF, setStatusF] = useState<StatusF>("all");
   const [techF, setTechF] = useState<string[]>(() => (sp.get("tech") ? [sp.get("tech") as string] : []));
   const [typeF, setTypeF] = useState("");
-  const [now, setNow] = useState(() => new Date());
+  const [now, setNow] = useState(startNow);
   const [toast, setToast] = useState<{ msg: string; tone: "ok" | "error" } | null>(null);
   const [preview, setPreview] = useState<Preview>(null);
   const [draggingId, setDraggingId] = useState<string | null>(null);
@@ -129,6 +131,7 @@ export default function ScheduleBoard({ companyId, settings, types, team, canSee
     const c = localStorage.getItem(COLOR_KEY) as ColorBy | null;
     if (c === "status" || c === "tech" || c === "type" || c === "priority") setColorBy(c);
     setTrayOpen(!small && localStorage.getItem(TRAY_KEY) !== "0");
+    setNow(new Date());
     const t = setInterval(() => setNow(new Date()), 60000);
     return () => clearInterval(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps

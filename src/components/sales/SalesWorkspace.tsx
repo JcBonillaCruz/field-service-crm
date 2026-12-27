@@ -1,5 +1,6 @@
 "use client";
 
+import { useToday } from "@/components/Clock";
 import { confirmDelete, askConfirm } from "@/lib/confirm";
 import RowActions from "@/components/ui/RowActions";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -32,9 +33,9 @@ const Star = ({ on }: { on: boolean }) => (
   </svg>
 );
 
-export function statusOf(module: SalesModule, r: Row) {
-  if (module === "subscriptions") return subStatus(r as Subscription);
-  return module === "quotes" ? quoteStatus(r as SalesDoc) : invoiceStatus(r as SalesDoc);
+export function statusOf(module: SalesModule, r: Row, hoy: string) {
+  if (module === "subscriptions") return subStatus(r as Subscription, hoy);
+  return module === "quotes" ? quoteStatus(r as SalesDoc, hoy) : invoiceStatus(r as SalesDoc, hoy);
 }
 
 export default function SalesWorkspace({ module, rows, customViews, companyId, prefs, children }: {
@@ -44,6 +45,7 @@ export default function SalesWorkspace({ module, rows, customViews, companyId, p
   const t = useTranslations("catalog");
   const ts = useTranslations("salesList");
   const vx = useViewTx(module);
+  const hoy = useToday();
   const sx = useSalesTx();
   const pathname = usePathname();
   const router = useRouter();
@@ -81,7 +83,7 @@ export default function SalesWorkspace({ module, rows, customViews, companyId, p
   const sort = sp.get("sort") || defaultSort(module);
   const dir = (sp.get("dir") as "asc" | "desc") || (sp.get("sort") ? "asc" : "desc");
   const q = sp.get("q") || "";
-  const list = useMemo(() => applyView(module, rows, view, q, sort, dir), [module, rows, view, q, sort, dir]);
+  const list = useMemo(() => applyView(module, rows, view, q, sort, dir, hoy), [module, rows, view, q, sort, dir, hoy]);
   const columns = useMemo(() => view.columns.map((k) => FIELDS[module].find((f) => f.key === k)).filter(Boolean) as typeof FIELDS["quotes"], [view, module]);
   const flash = useCallback((m: string) => { setToast(m); setTimeout(() => setToast(""), 2600); }, []);
 
@@ -427,6 +429,7 @@ export default function SalesWorkspace({ module, rows, customViews, companyId, p
 function Cell({ vx, sx, module, r, k, align, base }: { vx: ViewTx; sx: SalesTx; module: SalesModule; r: Row; k: string; align?: "right"; base: string }) {
   const td = `truncate border-b border-slate-100 px-3 py-3 ${align === "right" ? "text-right tabular-nums" : ""}`;
   const quoteColor = useQuoteColor();
+  const hoy = useToday();
   if (k === "name") {
     return (
       <td className={td}>
@@ -435,7 +438,7 @@ function Cell({ vx, sx, module, r, k, align, base }: { vx: ViewTx; sx: SalesTx; 
     );
   }
   if (k === "status") {
-    const s = statusOf(module, r);
+    const s = statusOf(module, r, hoy);
     const c = quoteColor(s);
     return <td className={`${td} text-[12px] font-semibold uppercase tracking-wide ${c ? "" : TONE_TEXT[s.tone]}`} style={c ? { color: quoteInk(c, 0.85) } : undefined}>{sx.status(s)}</td>;
   }
@@ -448,7 +451,7 @@ function CompactRow({ vx, sx, module, r, active, base, checked, onCheck }: {
 }) {
   const ref = useRef<HTMLLIElement>(null);
   useEffect(() => { if (active) ref.current?.scrollIntoView({ block: "nearest" }); }, [active]);
-  const s = statusOf(module, r);
+  const s = statusOf(module, r, useToday());
   const quoteColor = useQuoteColor();
   const isSub = module === "subscriptions";
   const d = r as SalesDoc; const sub = r as Subscription;

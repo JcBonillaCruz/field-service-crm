@@ -161,8 +161,8 @@ export const OPS: Record<FieldType, { value: string; label: string }[]> = {
 export const NO_VALUE_OPS = new Set(["empty", "not_empty"]);
 
 // Valor "crudo" de un campo (para filtrar, ordenar y exportar)
-export function rawValue(m: CatalogModule, row: Row, key: string): string | number | null {
-  if (isSales(m)) return salesRaw(m, row as SalesDoc | Subscription, key);
+export function rawValue(m: CatalogModule, row: Row, key: string, hoy?: string): string | number | null {
+  if (isSales(m)) return salesRaw(m, row as SalesDoc | Subscription, key, hoy);
   if (m === "items") {
     const it = row as Item;
     switch (key) {
@@ -185,15 +185,15 @@ export function rawValue(m: CatalogModule, row: Row, key: string): string | numb
 }
 
 // Texto que se ve en la tabla
-export function displayValue(m: CatalogModule, row: Row, key: string): string {
+export function displayValue(m: CatalogModule, row: Row, key: string, hoy?: string): string {
   const f = FIELDS[m].find((x) => x.key === key);
-  const raw = rawValue(m, row, key);
+  const raw = rawValue(m, row, key, hoy);
   if (raw == null || raw === "") return "";
   if (isSales(m)) {
     if (key === "amount" || key === "balance") return money(raw as number);
     if (key === "status") {
-      if (m === "subscriptions") return subStatus(row as Subscription).label;
-      return m === "quotes" ? quoteStatus(row as SalesDoc).label : invoiceStatus(row as SalesDoc).label;
+      if (m === "subscriptions") return subStatus(row as Subscription, hoy).label;
+      return m === "quotes" ? quoteStatus(row as SalesDoc, hoy).label : invoiceStatus(row as SalesDoc, hoy).label;
     }
     if (f?.type === "date") return fmtD(String(raw));
   }
@@ -205,10 +205,10 @@ export function displayValue(m: CatalogModule, row: Row, key: string): string {
   return String(raw);
 }
 
-function test(m: CatalogModule, row: Row, c: Criterion): boolean {
+function test(m: CatalogModule, row: Row, c: Criterion, hoy?: string): boolean {
   const f = FIELDS[m].find((x) => x.key === c.field);
   if (!f || !c.op) return true;
-  const raw = rawValue(m, row, c.field);
+  const raw = rawValue(m, row, c.field, hoy);
   const empty = raw == null || raw === "";
   if (c.op === "empty") return empty;
   if (c.op === "not_empty") return !empty;
@@ -254,12 +254,12 @@ export const SORTS: Record<CatalogModule, { value: string; label: string }[]> = 
   ],
 };
 
-export function applyView(m: CatalogModule, rows: Row[], view: ViewDef, q: string, sort: string, dir: "asc" | "desc") {
+export function applyView(m: CatalogModule, rows: Row[], view: ViewDef, q: string, sort: string, dir: "asc" | "desc", hoy?: string) {
   const crit = view.criteria.filter((c) => c.field && c.op);
   const terms = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const out = rows.filter((r) => {
     if (crit.length) {
-      const ok = view.match === "any" ? crit.some((c) => test(m, r, c)) : crit.every((c) => test(m, r, c));
+      const ok = view.match === "any" ? crit.some((c) => test(m, r, c, hoy)) : crit.every((c) => test(m, r, c, hoy));
       if (!ok) return false;
     }
     if (!terms.length) return true;
@@ -273,7 +273,7 @@ export function applyView(m: CatalogModule, rows: Row[], view: ViewDef, q: strin
   });
   const sign = dir === "desc" ? -1 : 1;
   return out.sort((a, b) => {
-    const x = rawValue(m, a, sort), y = rawValue(m, b, sort);
+    const x = rawValue(m, a, sort, hoy), y = rawValue(m, b, sort, hoy);
     if (x == null && y == null) return 0;
     if (x == null) return 1;
     if (y == null) return -1;

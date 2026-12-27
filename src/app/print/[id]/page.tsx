@@ -1,3 +1,4 @@
+import { companyToday } from "@/lib/company-day";
 import { notFound, redirect } from "next/navigation";
 import { getSession } from "@/lib/session";
 import { canManageSales, docStatus } from "@/lib/sales";
@@ -26,7 +27,7 @@ export default async function PrintPage({ params, searchParams }: { params: { id
     <div className="min-h-screen bg-[#eef1f4] print:bg-white">
       <PrintBar auto={searchParams.auto === "1"} title={`${label} ${d.doc.number} · ${d.doc.customer_name}`} />
       <div className="px-2 py-6 sm:px-6 print:p-0">
-        <DocPaper doc={d.doc} lines={d.lines} prefs={d.prefs} companyName={d.companyName} status={docStatus(d.doc)} variant={variant} ribbon={false} lang={lang} />
+        <DocPaper doc={d.doc} lines={d.lines} prefs={d.prefs} companyName={d.companyName} status={docStatus(d.doc, await companyToday(current.id))} variant={variant} ribbon={false} lang={lang} />
       </div>
     </div>
   );

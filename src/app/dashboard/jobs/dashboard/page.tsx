@@ -5,6 +5,7 @@ import { jobBasics } from "@/lib/jobs-basics";
 import { loadHomeAlerts } from "@/lib/home-dashboard";
 import JobsNeedSql from "@/components/jobs/JobsNeedSql";
 import JobsDashboard from "@/components/home/JobsDashboard";
+import { companyToday } from "@/lib/company-day";
 import JobsDashHeader from "@/components/home/JobsDashHeader";
 
 export const dynamic = "force-dynamic";
@@ -16,7 +17,7 @@ export default async function JobsDashboardPage() {
   if (!canManageJobs(current.role)) redirect("/dashboard/jobs/mine");
   const [basics, alerts] = await Promise.all([
     jobBasics(current.id),
-    loadHomeAlerts(supabase, current.id, { finances: false, inventory: false }).catch(() => []),
+    loadHomeAlerts(supabase, current.id, { finances: false, inventory: false, today: await companyToday(current.id) }).catch(() => []),
   ]);
   if (basics.needsSql) return <JobsNeedSql />;
   return (

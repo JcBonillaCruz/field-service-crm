@@ -1,7 +1,7 @@
 import type { Plan } from "@/lib/maintenance";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { DashboardData } from "@/lib/dashboard-data";
-import { daysBetween, today } from "@/lib/sales";
+import { daysBetween } from "@/lib/sales";
 
 // =====================================================================
 // Dashboard de inicio (Paso 5.3f): alertas de todas las apps + ingresos del dueño.
@@ -24,7 +24,7 @@ export const QUOTE_EXPIRING_DAYS = 3;
 export const QUOTE_DECLINED_DAYS = 14;
 
 // ---------- Alertas guardadas en la base (las de trabajos "en vivo" se calculan en el navegador) ----------
-export async function loadHomeAlerts(supabase: SupabaseClient, companyId: string, opts: { finances: boolean; inventory: boolean; quotes?: boolean }): Promise<HomeAlert[]> {
+export async function loadHomeAlerts(supabase: SupabaseClient, companyId: string, opts: { finances: boolean; inventory: boolean; quotes?: boolean; today: string }): Promise<HomeAlert[]> {
   const [jobs, stock, digest, plans, quotes, permits] = await Promise.all([
     supabase.from("job_alerts").select("id, job_id, kind, title, body, created_at").eq("company_id", companyId).is("resolved_at", null).order("created_at", { ascending: false }).limit(30),
     opts.inventory
@@ -40,13 +40,14 @@ export async function loadHomeAlerts(supabase: SupabaseClient, companyId: string
       .eq("company_id", companyId).in("status", ["failed", "scheduled"]).limit(200),
   ]);
   const ok = (r: { data: unknown; error?: unknown }) => (r.error ? null : r.data);
-  return buildAlerts({ jobs: ok(jobs), stock: ok(stock), digest: ok(digest), plans: ok(plans), quotes, permits: ok(permits) });
+  return buildAlerts({ jobs: ok(jobs), stock: ok(stock), digest: ok(digest), plans: ok(plans), quotes, permits: ok(permits) }, opts.today);
 }
 
 // Lo que llega de la base, ya leído (de las consultas de arriba o de home_page) → los avisos de la pantalla
 export type PoolAlertRow = { pool_id: string; kind: "pool_bad" | "pool_old"; title: string; at?: string; years?: number };
 export type AlertRows = { jobs: unknown; stock: unknown; digest: unknown; plans: unknown; quotes: unknown; permits: unknown; pool?: unknown };
-export function buildAlerts(src: AlertRows): HomeAlert[] {
+// hoy = el día de la compañía (esto corre en el servidor)
+export function buildAlerts(src: AlertRows, hoy: string): HomeAlert[] {
   const out: HomeAlert[] = [];
 
   // Jobs: quedó a medias (hay que re-agendar) · Tune-Up con lecturas fuera de rango
@@ -63,9 +64,9 @@ export function buildAlerts(src: AlertRows): HomeAlert[] {
   for (const p of (src.permits ?? []) as unknown as PR[]) {
     if (p.jobs?.cancelled_at || p.construction_projects?.status === "cancelled") continue;
     const failed = p.status === "failed", d = p.inspect_on;
-    if (!failed && (!d || d > today())) continue;
+    if (!failed && (!d || d > hoy)) continue;
     out.push({
-      id: `cp-${p.id}`, app: "jobs", level: failed ? "red" : "orange", kind: failed ? "permit_failed" : d === today() ? "permit_today" : "permit_late",
+      id: `cp-${p.id}`, app: "jobs", level: failed ? "red" : "orange", kind: failed ? "permit_failed" : d === hoy ? "permit_today" : "permit_late",
       title: p.construction_projects?.name ?? p.jobs?.customer_name ?? p.jobs?.title ?? p.jobs?.number ?? "", sub: [p.jobs?.number, p.number, p.city].filter(Boolean).join(" · "), pill: "",
       href: p.job_id ? `/dashboard/jobs/${p.job_id}#permits` : `/dashboard/construction/projects/${p.project_id}#permits`, at: p.updated_at,
     });
@@ -103,7 +104,7 @@ export function buildAlerts(src: AlertRows): HomeAlert[] {
   // Finanzas (solo dueño y manager): facturas vencidas o que vencen en los próximos 7 días (para llamar al cliente)
   type Inv = { id: string; number: string; customer_name: string; total: number; amount_paid: number; written_off: number; due_date: string; status: string };
   const invoices = ((src.digest as { invoices?: Inv[] } | null)?.invoices ?? []) as Inv[];
-  const t = today();
+  const t = hoy;
   const money = (v: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(v);
   for (const inv of invoices) {
     const bal = Math.round((Number(inv.total) - Number(inv.amount_paid) - Number(inv.written_off)) * 100) / 100;
@@ -124,7 +125,7 @@ export function buildAlerts(src: AlertRows): HomeAlert[] {
     id: `pool-${p.kind}-${p.pool_id}`, app: "pool", level: p.kind === "pool_bad" ? "red" : "orange", kind: p.kind,
     title: p.title, sub: "", pill: "", href: `/dashboard/jobs/pools/${p.pool_id}`, at: p.at ?? new Date().toISOString(), qty: p.years,
   });
-  return [...out, ...quoteAlerts((src.quotes ?? []) as QuoteRow[])];
+  return [...out, ...quoteAlerts((src.quotes ?? []) as QuoteRow[], hoy)];
 }
 
 // ---------- Cotizaciones en el Home (Paso 6.7) ----------
@@ -151,8 +152,7 @@ async function loadQuoteRows(supabase: SupabaseClient, companyId: string): Promi
   }
   return rows.map((q) => ({ ...q, has_job: withJob.has(q.id) }));
 }
-function quoteAlerts(rows: QuoteRow[]): HomeAlert[] {
-  const t = today();
+function quoteAlerts(rows: QuoteRow[], t: string): HomeAlert[] {
   const dayOf = (iso: string | null) => (iso ? iso.slice(0, 10) : null);
   const out: HomeAlert[] = [];
   for (const q of rows) {

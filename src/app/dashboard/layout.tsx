@@ -18,7 +18,9 @@ import LiveSync from "@/components/LiveSync";
 import HoverPrefetch from "@/components/HoverPrefetch";
 import TourHost from "@/components/help/TourHost";
 import { canManageJobs } from "@/lib/jobs";
-import { canManageSales } from "@/lib/sales";
+import { canManageSales, nowIn } from "@/lib/sales";
+import { safeTz } from "@/lib/finance-period";
+import { ClockProvider } from "@/components/Clock";
 import { Billing, accessOf, blocked } from "@/lib/billing";
 import { isPlatformAdmin, platformSettings } from "@/lib/platform";
 import PlanLock from "@/components/billing/PlanLock";
@@ -95,6 +97,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const tourAuto = mayTour && !prof.error && !(prof.data as { tour_done_at?: string | null } | null)?.tour_done_at;
 
   return (
+    <ClockProvider now={nowIn(safeTz((colors.data as { timezone?: string | null } | null)?.timezone, headers().get("x-vercel-ip-timezone")))}>
     <AppShell user={user} companies={companies} currentId={current?.id ?? null} access={access} pay={pay} isAdmin={isAdmin} theme={theme} themeSaved={Boolean(themeCookie)}>
       <NoticeBar notices={notices} />
       {access && current && <PlanBanner access={access} canPay={canPay} phone={settings.pay_phone} company={current.name} auto={auto} />}
@@ -120,5 +123,6 @@ export default async function DashboardLayout({ children }: { children: React.Re
       {/* Paso 6.1: en un aparato nuevo copia el idioma guardado en el perfil */}
       <LanguageSync saved={language} />
     </AppShell>
+    </ClockProvider>
   );
 }
