@@ -213,7 +213,7 @@ export default function TreeVisitForm({ companyId, customers: c0, prices: curren
             {warn}
             <section className={`${tCard} px-4 py-3.5`}>
               {who ? (
-                <div className="grid gap-3">
+                <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
                   <PayerPicker withSite companyId={companyId} people={customers} customerId={v.customer_id} name={typed} hint=" " onPick={(c) => pickCustomer(c?.id ?? null)} onType={setTyped} onCreated={(c) => { setCustomers((l) => [c, ...l]); pickCustomer(c.id); }} />
                   {v.customer_id && (v.site
                     ? <NewSiteBox value={v.site} onChange={(fn) => up({ site: fn(v.site) })} onCancel={() => up({ site: null, address_id: addrs?.[0]?.id ?? "" })} />

@@ -76,14 +76,7 @@ export default function PayerPicker({ companyId, people, customerId, name, onPic
   const lift = (el: HTMLElement) => [80, 380].forEach((ms) => setTimeout(() => liftUp(el), ms));
   const typed = query.trim();
   return (<>
-    {/* Se abre encima, sin salir de donde estaba, y siempre cabe (en una columna angosta el formulario quedaba tapado) */}
-    {creating !== null && (
-      <PopLayer onClose={() => setCreating(null)} label={t("newCustomer")} className="items-center justify-center bg-[#0b1f3a]/75 p-4">
-        <div className="max-h-full w-full max-w-[520px] overflow-y-auto rounded-[22px] bg-white p-3 shadow-[0_30px_80px_rgba(0,0,0,0.35)]">
-          <QuickCustomer withSite={withSite} companyId={companyId} initial={creating} onCancel={() => setCreating(null)} onSaved={(c) => { setCreating(null); setQuery(""); onCreated(c); }} />
-        </div>
-      </PopLayer>
-    )}
+    {creating !== null && <QuickCustomerPop withSite={withSite} companyId={companyId} initial={creating} onCancel={() => setCreating(null)} onSaved={(c) => { setCreating(null); setQuery(""); onCreated(c); }} />}
     <div data-payer className="min-w-0 scroll-mt-3">
       <Combobox value={null as string | null} immediate
         onChange={(v: string | null) => {
@@ -105,7 +98,7 @@ export default function PayerPicker({ companyId, people, customerId, name, onPic
               </div>
               {/* Botón SIEMPRE visible: así cualquiera sabe que puede crear el cliente */}
               <button type="button" onClick={() => setCreating(typed)}
-                className={big ? "flex shrink-0 items-center gap-1.5 rounded-[14px] bg-[#d3eee6] px-4 text-[14px] font-bold text-[#0b5a54] transition-colors hover:bg-[#bfe5da]" : "group flex shrink-0 items-center gap-1.5 rounded-lg border border-[#0f766e]/30 bg-[#e9f7f4] px-3 text-[14px] font-semibold text-[#0f766e] transition-all duration-150 hover:-translate-y-0.5 hover:border-[#0f766e] hover:shadow-sm active:scale-95"}>
+                className={big ? "flex shrink-0 items-center gap-1.5 rounded-[14px] bg-[#d3eee6] px-4 text-[14px] font-bold text-[#0b5a54] transition-colors hover:bg-[#bfe5da]" : "group flex min-h-[42px] shrink-0 items-center gap-1.5 rounded-lg border border-[#0f766e]/30 bg-[#e9f7f4] px-3 text-[14px] font-semibold text-[#0f766e] transition-all duration-150 hover:-translate-y-0.5 hover:border-[#0f766e] hover:shadow-sm active:scale-95"}>
                 <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#0f766e] text-white transition-transform duration-200 group-hover:rotate-90"><svg viewBox="0 0 20 20" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round"><path d="M10 5v10M5 10h10" /></svg></span>
                 {t("new")}<span className="hidden sm:inline"> {t("customerWord")}</span>
               </button>
@@ -143,8 +136,19 @@ export default function PayerPicker({ companyId, people, customerId, name, onPic
   </>);
 }
 
+// Cliente nuevo encima de lo que se está haciendo: siempre cabe (en una columna angosta quedaba tapado) y la lista de direcciones no se corta
+type QuickProps = { withSite?: boolean; companyId: string; initial: string; onCancel: () => void; onSaved: (c: PayerOption) => void };
+export function QuickCustomerPop(p: QuickProps) {
+  const t = useTranslations("payer");
+  return (
+    <PopLayer onClose={p.onCancel} label={t("newCustomer")} className="items-center justify-center bg-[#0b1f3a]/75 p-4">
+      <div className="max-h-full w-full max-w-[520px] overflow-y-auto rounded-[22px] bg-white p-3 shadow-[0_30px_80px_rgba(0,0,0,0.35)] [@media(min-height:640px)]:overflow-visible"><QuickCustomer {...p} /></div>
+    </PopLayer>
+  );
+}
+
 // Mini formulario: crea el cliente en Customers (misma función save_customer que el formulario completo)
-export function QuickCustomer({ companyId, initial, onCancel, onSaved, withSite }: { withSite?: boolean; companyId: string; initial: string; onCancel: () => void; onSaved: (c: PayerOption) => void }) {
+function QuickCustomer({ companyId, initial, onCancel, onSaved, withSite }: QuickProps) {
   const t = useTranslations("payer");
   const parts = initial.trim().split(/\s+/);
   const [type, setType] = useState<"residential" | "commercial">("residential");

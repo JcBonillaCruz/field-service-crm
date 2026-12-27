@@ -7,8 +7,7 @@ import type { CustomerOption } from "@/lib/sales-server";
 import { Chevron } from "@/components/ui/SearchSelect";
 import { useTranslations } from "next-intl";
 import { bringToTop } from "@/lib/bring-to-top";
-import FloatModal from "@/components/ui/FloatModal";
-import { QuickCustomer } from "@/components/expenses/PayerPicker";
+import { QuickCustomerPop } from "@/components/expenses/PayerPicker";
 import Nickname from "@/components/customers/Nickname";
 
 const fold = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -86,9 +85,7 @@ export default function CustomerSelect({ id, value, customers, onChange, company
         </>
       )}
     </Popover>
-    <FloatModal open={adding !== null} onClose={() => setAdding(null)} label={t("new")} width={520}>
-      <div className="overflow-y-auto p-3">{adding !== null && <QuickCustomer withSite companyId={companyId} initial={adding} onCancel={() => setAdding(null)}
-        onSaved={(c) => { setAdding(null); onCreated({ id: c.id, display_name: c.display_name, email: c.email ?? null, company_name: c.company_name ?? null, payment_terms: null, currency: null }); onChange(c.id); }} />}</div>
-    </FloatModal>
+    {adding !== null && <QuickCustomerPop withSite companyId={companyId} initial={adding} onCancel={() => setAdding(null)}
+      onSaved={(c) => { setAdding(null); onCreated({ id: c.id, display_name: c.display_name, email: c.email ?? null, company_name: c.company_name ?? null, payment_terms: null, currency: null }); onChange(c.id); }} />}
   </>);
 }
