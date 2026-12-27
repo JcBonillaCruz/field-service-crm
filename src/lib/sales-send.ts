@@ -1,3 +1,4 @@
+import { hidesBrand } from "@/lib/white-label";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { balanceOf, pdfOf } from "@/lib/sales";
 import { admin } from "@/lib/push";
@@ -72,7 +73,7 @@ export async function sendSalesDoc(i: SendInput): Promise<SendResult> {
   const accent = pdfOf(d.prefs.pdf_settings).accent === "#2f3437" ? "#0f766e" : pdfOf(d.prefs.pdf_settings).accent;
   // Paso 10.2: botón "Pagar ahora" si la empresa ya cobra en línea y la factura tiene saldo
   const payLink = online.active && balanceOf(d.doc) > 0 ? link : null;
-  const html = emailHtml({ body: i.body, link, pixel: `${i.origin}/api/track/${token}.gif`, doc: view.doc, companyName: d.companyName, logoUrl: d.prefs.logo_url, accent, whiteLabel: d.prefs.white_label, lang, payLink, logoSize: await logoSize(d.prefs.logo_url) });
+  const html = emailHtml({ body: i.body, link, pixel: `${i.origin}/api/track/${token}.gif`, doc: view.doc, companyName: d.companyName, logoUrl: d.prefs.logo_url, accent, whiteLabel: hidesBrand(d.prefs), lang, payLink, logoSize: await logoSize(d.prefs.logo_url) });
   // Sale con el nombre de la COMPAÑÍA (el cliente reconoce el negocio, no a una persona), desde la dirección de BrightPro
   const senderName = (d.companyName || "BrightPro").replace(/[<>"]/g, "");
 

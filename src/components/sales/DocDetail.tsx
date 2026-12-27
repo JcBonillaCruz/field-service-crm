@@ -1,9 +1,10 @@
 "use client";
 
+import { hidesBrand } from "@/lib/white-label";
 import { useToday } from "@/components/Clock";
 import { openForm } from "@/lib/form-window";
 import { confirmDelete, askConfirm } from "@/lib/confirm";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { OpenDeposit, applyDeposit, convertQuote, createDepositInvoice, db, logActivity, openDeposits, refreshInvoicePaid } from "@/lib/sales-client";
@@ -29,6 +30,7 @@ import { jobError } from "@/lib/jobs";
 import type { DocLang } from "@/lib/doc-lang";
 import { normalizeStaged } from "@/lib/staged-quote";
 import { isChangeOrder } from "@/lib/change-orders";
+import ConvertDialog from "@/components/prospects/ConvertDialog";
 
 // Ícono de "trabajo" (calendario con palomita) para Convert to Job — Paso 5.6
 const JOB_ICON = "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M9 15l2 2 4-4";
@@ -69,6 +71,12 @@ export default function DocDetail({ data, actor }: { data: DocData; actor: strin
   const [mActions, setMActions] = useState(false);
   const [toast, setToast] = useState("");
   const [busy, setBusy] = useState(false);
+  // Paso P.2: cotización de un prospecto. Trabajo, factura y proyecto son de un cliente: primero se convierte.
+  const tpr = useTranslations("prospects");
+  const lead = !doc.customer_id && doc.lead_id ? doc.lead_id : null;
+  const [asking, setAsking] = useState<null | (() => void)>(null);
+  const nowCustomer = useRef(false);
+  const first = (run: () => void) => { if (lead && !nowCustomer.current) { setAsking(() => run); return true; } return false; };
   const flash = (m: string) => { setToast(m); setTimeout(() => setToast(""), 2600); };
   const close = () => setModal(null);
   // Cotización aceptada (según preferencia) o factura pagada / anulada: ya no se edita
@@ -111,8 +119,8 @@ export default function DocDetail({ data, actor }: { data: DocData; actor: strin
     if (next === "accepted" && isQuote && depositAmount(Number(doc.total), doc.deposit_type, doc.deposit_value) > 0) {
       await db().rpc("quote_deposit_invoice", { p_quote: doc.id, p_actor: actor }).then(() => undefined, () => undefined);
     }
-    // Preferencia: convertir automáticamente al aceptar
-    if (next === "accepted" && prefs.quote_settings.auto_convert && prefs.quote_settings.auto_convert !== "none") {
+    // Preferencia: convertir automáticamente al aceptar (la de un prospecto espera a que se convierta en cliente)
+    if (next === "accepted" && !lead && prefs.quote_settings.auto_convert && prefs.quote_settings.auto_convert !== "none") {
       const id = await convertQuote({ ...doc, status: "accepted" }, lines, prefs.quote_settings, actor, prefs.quote_settings.auto_convert === "send");
       setBusy(false);
       if (id) { router.push(`/dashboard/invoices/${id}`); router.refresh(); return; }
@@ -133,6 +141,7 @@ export default function DocDetail({ data, actor }: { data: DocData; actor: strin
   const projCode = (n: number) => `P-${String(n).padStart(4, "0")}`;
   async function makeProject() {
     if (proj) { router.push(`/dashboard/construction/projects/${proj.id}`); return; }
+    if (first(makeProject)) return;
     setBusy(true);
     const { data: id, error } = await db().rpc("construction_quote_project", { p_quote: doc.id, p_actor: actor });
     if (error || !id) { setBusy(false); router.refresh(); return flash(tq("projectErr")); }
@@ -143,6 +152,7 @@ export default function DocDetail({ data, actor }: { data: DocData; actor: strin
     router.refresh();
   }
   async function convert() {
+    if (first(convert)) return;
     setBusy(true);
     const id = await convertQuote(doc, lines, prefs.quote_settings, actor);
     setBusy(false);
@@ -163,6 +173,7 @@ export default function DocDetail({ data, actor }: { data: DocData; actor: strin
   async function toJob() {
     if (job) { router.push(`/dashboard/jobs/${job.id}`); return; }
     if (!jobReady) return flash(t("eJobReady"));
+    if (first(toJob)) return;
     setBusy(true);
     const { data: id, error } = await db().rpc("job_from_quote", { p_quote: doc.id });
     if (error || !id) { setBusy(false); return flash(error?.hint || jobError(error) || t("eJob")); }
@@ -536,6 +547,13 @@ export default function DocDetail({ data, actor }: { data: DocData; actor: strin
       </div>
 
       <div className="flex-1 p-3 sm:p-5">
+        {lead && (
+          <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-[#fbdcc8] bg-[#fff8f3] px-4 py-3 text-[14px]">
+            <span className="min-w-0 flex-1 text-slate-600"><b className="text-[#0b1f3a]">{tpr("docBar", { name: doc.customer_name })}</b> {tpr(doc.status === "accepted" ? "docBarAccepted" : "docBarHint")}</span>
+            <Link prefetch={false} href={`/dashboard/prospects/${lead}`} className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">{tpr("openProspect")}</Link>
+            <button type="button" onClick={() => setAsking(() => () => undefined)} className="rounded-lg bg-[#0b1f3a] px-3 py-1.5 text-sm font-semibold text-white hover:bg-[#152b4d]">{tpr("convert")}</button>
+          </div>
+        )}
         <div className="hidden lg:block">{nextStep}</div>
         {depositBox}
         {co && doc.status !== "accepted" && (
@@ -607,6 +625,7 @@ export default function DocDetail({ data, actor }: { data: DocData; actor: strin
         </div>
       </div>
 
+      {asking && lead && <ConvertDialog leadId={lead} name={doc.customer_name} onClose={() => setAsking(null)} onDone={() => { const run = asking; nowCustomer.current = true; setAsking(null); flash(tpr("convertedToast")); router.refresh(); run(); }} />}
       <BottomSheet open={mActions} onClose={() => setMActions(false)} title={doc.number}>
         <ul className="space-y-0.5">
           {mobileActions.filter((a) => !a.hidden).map((a) => (
@@ -624,7 +643,7 @@ export default function DocDetail({ data, actor }: { data: DocData; actor: strin
         </ul>
       </BottomSheet>
 
-      <SendEmailModal open={modal === "email" || modal === "reminder"} reminder={modal === "reminder"} onClose={close} doc={doc} companyName={companyName} actor={actor} files={data.files} whiteLabel={prefs.white_label} lang={data.lang} />
+      <SendEmailModal open={modal === "email" || modal === "reminder"} reminder={modal === "reminder"} onClose={close} doc={doc} companyName={companyName} actor={actor} files={data.files} whiteLabel={hidesBrand(prefs)} lang={data.lang} />
       <ShareModal open={modal === "share"} onClose={close} doc={doc} actor={actor} companyName={companyName} lang={data.lang} />
       {!isQuote && (
         <Modal open={Boolean(refund)} onClose={() => setRefund(null)} title={t("refundTitle")} width="max-w-md"

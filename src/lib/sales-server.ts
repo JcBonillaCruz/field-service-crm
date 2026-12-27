@@ -1,3 +1,4 @@
+import { LEAD_OPTION_SELECT, LeadOption, leadOption } from "@/lib/prospects";
 import { whiteRow } from "@/lib/white-label";
 import { loadSurcharges, loadTaxRates } from "@/lib/tax";
 import { docLangOf } from "@/lib/doc-lang";
@@ -52,6 +53,12 @@ async function loadCatalogOptions(supabase: SupabaseClient, companyId: string) {
   return (uid ? cached(["catalog-options", companyId, uid], [TAG.catalog(companyId)], 120, load) : load()).catch(() => ({ items: [], coupons: [] }));
 }
 
+// Paso P.2: prospectos que se pueden cotizar (los que ya son clientes salen en Clientes)
+export async function loadProspects(supabase: SupabaseClient, companyId: string): Promise<LeadOption[]> {
+  const { data } = await supabase.from("leads").select(LEAD_OPTION_SELECT).eq("company_id", companyId).neq("stage", "converted").order("last_activity_at", { ascending: false }).limit(2000);
+  return ((data ?? []) as Parameters<typeof leadOption>[0][]).map(leadOption);
+}
+
 // Lo que necesita el formulario de Quote / Invoice / Subscription
 export async function loadFormData(supabase: SupabaseClient, companyId: string) {
   const [{ data: customers }, { items, coupons }, { data: people }, prefs, tax, surchargePresets] = await Promise.all([
@@ -89,8 +96,9 @@ export async function loadDoc(supabase: SupabaseClient, companyId: string, kind:
     loadPrefs(supabase, companyId),
     supabase.from("companies").select("name").eq("id", companyId).maybeSingle(),
   ]);
-  // Paso 6.2d: idioma del cliente (Customer Language) para el documento, el PDF y el correo
-  const { data: cust } = doc.customer_id ? await supabase.from("customers").select("language").eq("id", doc.customer_id).maybeSingle() : { data: null };
+  // Paso 6.2d: idioma del cliente (Customer Language) para el documento, el PDF y el correo. Paso P.2: o el del prospecto
+  const { data: cust } = doc.customer_id ? await supabase.from("customers").select("language").eq("id", doc.customer_id).maybeSingle()
+    : doc.lead_id ? await supabase.from("leads").select("language:lang").eq("id", doc.lead_id).maybeSingle() : { data: null };
   return {
     lang: docLangOf((cust as { language?: string | null } | null)?.language),
     doc: doc as SalesDoc, lines: (lines ?? []) as SalesLine[], activity: (activity ?? []) as Activity[], comments: (comments ?? []) as Comment[],

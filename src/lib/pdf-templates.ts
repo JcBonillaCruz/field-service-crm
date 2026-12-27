@@ -1,4 +1,6 @@
-// 30 diseños de PDF (Quotes / Invoices). Cada uno es una mezcla de piezas que entienden
+import type { ArtId } from "@/lib/pdf-art";
+
+// 49 diseños de PDF (Quotes / Invoices). Cada uno es una mezcla de piezas que entienden
 // tanto la vista en pantalla (DocPaper) como el PDF real (sales-pdf).
 export type TplCategory = "standard" | "spreadsheet" | "premium" | "universal" | "retail";
 export type TplDef = {
@@ -9,6 +11,7 @@ export type TplDef = {
   totals: "shade" | "accent" | "plain" | "box";
   meta: "right" | "row";
   border?: boolean; receipt?: boolean; titleWeight?: "light" | "bold"; icons?: boolean;
+  art?: ArtId; round?: boolean; // Paso P.2: dibujo SVG (pdf-art.ts) y esquinas redondas en la tabla y el total
 };
 
 export const CATEGORIES: { id: TplCategory; name: string }[] = [
@@ -35,6 +38,16 @@ export const TEMPLATE_DEFS: TplDef[] = [
   t("spreadsheet-lite", "Spreadsheet - Lite", "spreadsheet", "#6b7280", { table: "grid", totals: "box", titleWeight: "bold" }),
   t("spreadsheet-compact", "Spreadsheet - Compact", "spreadsheet", "#0f172a", { table: "grid", border: true, totals: "box", font: "mono" }),
   t("spreadsheet-ledger", "Spreadsheet - Ledger", "spreadsheet", "#14532d", { table: "grid", totals: "box", font: "serif" }),
+  // Paso P.2 · Premium con dibujo (14)
+  ...([
+    ["art-tide", "Tide ✦", "#0f4c81", "tide", {}], ["art-vector", "Vector ✦", "#e8713a", "vector", {}], ["art-arches", "Arches ✦", "#0f766e", "arches", {}],
+    ["art-prism", "Prism ✦", "#4338ca", "prism", {}], ["art-mosaic", "Mosaic ✦", "#1a2744", "mosaic", { table: "light" }], ["art-horizon", "Horizon ✦", "#9f1239", "horizon", {}],
+    ["art-gala", "Gala ✦", "#8a6a1f", "gala", { font: "serif", header: "centered", table: "lines", totals: "plain", round: false, icons: false, titleWeight: "light" }],
+    ["art-skyline", "Skyline ✦", "#33475b", "skyline", {}], ["art-hardwood", "Hardwood ✦", "#7a4a24", "hardwood", {}], ["art-garden", "Garden ✦", "#2f6b2f", "garden", {}],
+    ["art-water", "Water ✦", "#0369a1", "water", {}], ["art-voltage", "Voltage ✦", "#111827", "voltage", {}], ["art-climate", "Climate ✦", "#1d4e89", "climate", {}],
+    ["art-sparkle", "Sparkle ✦", "#0e7490", "sparkle", {}],
+  ] as [string, string, string, ArtId, Partial<TplDef>][]).map(([id, name, accent, art, o]) =>
+    t(id, name, "premium", accent, { art, table: "accent", totals: "accent", titleWeight: "bold", icons: true, round: true, ...o })),
   // Premium (8)
   t("modern", "Grand", "premium", "#1a2744", { header: "band", table: "accent", totals: "accent", titleWeight: "bold" }),
   t("minimal", "Minimalist", "premium", "#be123c", { table: "lines", totals: "accent", titleWeight: "bold" }),

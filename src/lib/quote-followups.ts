@@ -13,7 +13,7 @@ import { docLangOf } from "@/lib/doc-lang";
 // El mismo correo sale por /api/sales/send (Resend), con el nombre de la compañía como remitente.
 // =====================================================================
 type Row = {
-  id: string; company_id: string; number: string; customer_id: string | null; customer_name: string; emails: string[] | null;
+  id: string; company_id: string; number: string; lead_id: string | null; customer_id: string | null; customer_name: string; emails: string[] | null;
   status: string; total: number; sent_at: string | null; expiry_date: string | null; followups_sent: number | null;
 };
 
@@ -43,7 +43,7 @@ export async function processQuoteFollowups(db: SupabaseClient, origin: string) 
     const companyId = p.company_id as string;
     const days = followupDays(p.quote_settings as QuoteSettings);
     const { data: rows } = await db.from("sales_docs")
-      .select("id, company_id, number, customer_id, customer_name, emails, status, total, sent_at, expiry_date, followups_sent")
+      .select("id, company_id, number, lead_id, customer_id, customer_name, emails, status, total, sent_at, expiry_date, followups_sent")
       .eq("company_id", companyId).eq("kind", "quote").in("status", ["sent", "viewed"]).not("sent_at", "is", null).limit(1000);
     const due = ((rows ?? []) as Row[]).filter((q) => {
       const n = Number(q.followups_sent) || 0;
@@ -70,6 +70,9 @@ export async function processQuoteFollowups(db: SupabaseClient, origin: string) 
       if (q.customer_id) {
         const { data: c } = await db.from("customers").select("language, first_name").eq("id", q.customer_id).maybeSingle();
         lang = docLangOf((c as { language?: string | null } | null)?.language) === "es" ? "es" : "en";
+      } else if (q.lead_id) {
+        const { data: l } = await db.from("leads").select("lang").eq("id", q.lead_id).maybeSingle();
+        lang = (l as { lang?: string } | null)?.lang === "es" ? "es" : "en";
       }
       const txt = followupText(lang, { name: firstName(q.customer_name), number: q.number, company, n });
       const r = await sendSalesDoc({

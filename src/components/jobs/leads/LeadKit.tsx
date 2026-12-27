@@ -6,6 +6,8 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { createClient } from "@/lib/supabase/client";
+import { leadKey } from "@/lib/prospects";
+import ConvertDialog from "@/components/prospects/ConvertDialog";
 import { useJobsTx } from "@/i18n/useJobsTx";
 import { inputClass } from "@/components/customers/ui";
 import SelectMenu from "@/components/ui/SelectMenu";
@@ -127,6 +129,8 @@ export function useConvertLead() {
   const tb = useTranslations("booking");
   // Devuelve a dónde ir (o el error). Quien la usa cierra su ventana primero y luego navega.
   return async (l: Lead, kind: "job" | "quote"): Promise<{ href?: string; error?: string }> => {
+    // Paso P.2: cotizar NO crea un cliente; la cotización queda a nombre del prospecto
+    if (kind === "quote") return { href: `/dashboard/quotes/new?customer=${l.customer_id ?? leadKey(l.id)}&lead=${l.id}` };
     const sb = createClient();
     const { data, error } = await sb.rpc("lead_customer", { p_lead: l.id });
     if (error || !data) return { error: t("eConvert") };
@@ -138,9 +142,8 @@ export function useConvertLead() {
       const src = tb.has(`src.${l.source}` as never) ? tb(`src.${l.source}` as never) : l.source;
       q.set("description", [t("descFrom", { src, form: l.form_name ?? "" }), l.sqft ? t("descSqft", { n: l.sqft.toLocaleString() }) : "", l.note ?? ""].filter(Boolean).join("\n"));
       if (l.preferred_start && l.preferred_end) { q.set("start", l.preferred_start); q.set("end", l.preferred_end); }
-      return { href: `/dashboard/jobs/new?${q.toString()}` };
     }
-    return { href: `/dashboard/quotes/new?${q.toString()}` };
+    return { href: `/dashboard/jobs/new?${q.toString()}` };
   };
 }
 export const calendarHref = (l: Pick<Lead, "id" | "preferred_start">) =>
@@ -180,7 +183,11 @@ export default function LeadPanel({ lead, onClose, onChanged, alert, more = 0, o
   }, [lead.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const on = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); }; window.addEventListener("keydown", on); return () => window.removeEventListener("keydown", on); }, [onClose]);
 
-  async function doConvert(kind: "job" | "quote") {
+  // Paso P.2: un trabajo es de un cliente: primero se convierte (y se avisa si ya existe uno con el mismo teléfono o correo)
+  const tp = useTranslations("prospects");
+  const [ask, setAsk] = useState(false);
+  async function doConvert(kind: "job" | "quote", ready = false) {
+    if (kind === "job" && !lead.customer_id && !ready) return setAsk(true);
     setBusy(kind); setErr("");
     const r = await convert(lead, kind);
     if (r.error || !r.href) { setBusy(""); setErr(r.error ?? t("eConvert")); return; }
@@ -306,12 +313,14 @@ export default function LeadPanel({ lead, onClose, onChanged, alert, more = 0, o
             <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13.5px] font-semibold">
               {lead.status === "new" && <button type="button" onClick={contacted} disabled={Boolean(busy)} className="text-[#1d4ed8] hover:underline">{t("markContacted")}</button>}
               <button type="button" onClick={() => setDiscard({ reason: "", message: lead.lang === "es" ? t("discardMsgEs") : t("discardMsgEn"), send: false })} className="text-slate-500 hover:text-slate-700 hover:underline">{t("discard")}</button>
+              <button type="button" onClick={() => go(`/dashboard/prospects/${lead.id}`)} className="text-[#0f766e] hover:underline">{tp("openProspect")}</button>
               {alert && <button type="button" onClick={() => { snoozeLead(lead.id); onClose(); }} className="ml-auto text-slate-500 hover:text-slate-700 hover:underline">{t("later")}</button>}
               {alert && more > 0 && onNext && <button type="button" onClick={onNext} className="text-[#0f766e] hover:underline">{t("nextLead", { n: more })}</button>}
             </div>
           </div>
         )}
       </div>
+      {ask && <ConvertDialog leadId={lead.id} name={lead.name} onClose={() => setAsk(false)} onDone={() => { setAsk(false); doConvert("job", true); }} />}
     </div>
   );
 }

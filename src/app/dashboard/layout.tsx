@@ -1,3 +1,5 @@
+import { brandRow } from "@/lib/white-label";
+import BrandFlag from "@/components/BrandFlag";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { cookies, headers } from "next/headers";
@@ -44,7 +46,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const mayTour = Boolean(current && (current.role === "owner" || current.role === "manager") && Date.now() - new Date(current.createdAt).getTime() < 14 * 864e5);
   const nowIso = new Date().toISOString();
   const themeCookie = cookies().get(THEME_COOKIE)?.value;
-  const [colors, { data: bills }, settings, isAdmin, autoRaw, ns, ds, prof, themeRow] = await Promise.all([
+  const [colors, { data: bills }, settings, isAdmin, autoRaw, ns, ds, prof, themeRow, brand] = await Promise.all([
     // Paso 6.4: colores por estado de la compañía. Si la columna aún no existe (falta el SQL), se usan los de fábrica.
     current ? getJobSettings(current.id) : Promise.resolve({ data: null, error: null }),
     // Paso 6.25: acceso de cada empresa (prueba / plan / bloqueo a medianoche) y modo mantenimiento
@@ -62,6 +64,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
     mayTour ? supabase.from("profiles").select("tour_done_at").eq("id", user.id).maybeSingle() : Promise.resolve({ data: null, error: null }),
     // Paso M.1b: aparato sin cookie de tema → el que la persona guardó en su perfil
     themeCookie ? Promise.resolve({ data: null }) : supabase.from("profiles").select("theme").eq("id", user.id).maybeSingle(),
+    current ? brandRow(supabase, current.id).catch(() => ({ data: null })) : Promise.resolve({ data: null }), // Paso P.2
   ]);
   const savedTheme = themeCookie ?? (themeRow.data as { theme?: string } | null)?.theme;
   const theme = readTheme(savedTheme);
@@ -114,6 +117,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       {current && canManageJobs(current.role) && <RescheduleAlert companyId={current.id} />}
       {/* Paso 10h: "Entró un nuevo pago" / "El cliente dice que ya pagó" (verde con $, arriba al centro, en todas las pantallas) */}
       {current && canManageSales(current.role) && <PaymentAlert companyId={current.id} />}
+      <BrandFlag hide={Boolean(brand.data?.white_label)} />
       {current && <LiveSync companyId={current.id} />}
       {/* Velocidad (10 dic): las pantallas se piden al pasar el mouse / al tocar, antes del clic */}
       {current && <HoverPrefetch companyId={current.id} />}

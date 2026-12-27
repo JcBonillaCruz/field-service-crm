@@ -1,3 +1,4 @@
+import { hidesBrand } from "@/lib/white-label";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/session";
@@ -24,7 +25,7 @@ export default async function EmailSettingsPage() {
   const doc = { kind: "invoice", number: "INV-000123", total: 683.06, amount_paid: 0, written_off: 0, due_date: today(), expiry_date: null } as unknown as SalesDoc;
   // Paso 6.2d: la muestra en el idioma de quien la ve (al cliente le llega en SU idioma)
   const lang = (await getLocale()) === "es" ? "es" : "en";
-  const mail = { kind: "invoice" as const, number: "INV-000123", customer: "Rob & Joe Traders", amount: "$683.06", due: null, actor: user.fullName || current.name, company: current.name, whiteLabel: prefs.white_label };
+  const mail = { kind: "invoice" as const, number: "INV-000123", customer: "Rob & Joe Traders", amount: "$683.06", due: null, actor: user.fullName || current.name, company: current.name, whiteLabel: hidesBrand(prefs) };
   const html = emailHtml({
     body: docEmailBody(lang, mail).replace(/ (?:is due on|vence el) \./, lang === "es" ? " está lista." : " is ready."),
     link: "#", pixel: "", doc, companyName: current.name, logoUrl: prefs.logo_url, accent, whiteLabel: prefs.white_label, lang,

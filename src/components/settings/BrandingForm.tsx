@@ -118,7 +118,13 @@ export default function BrandingForm({ companyId, prefs, company, sample, sample
               {white ? (
                 <div className="mt-2 space-y-2.5 text-[14px] text-slate-700">
                   <p className="text-[13px] text-slate-500">{t("wlOnText")}</p>
-                  <label className="flex cursor-pointer items-center gap-2.5"><input type="checkbox" checked={!powered} onChange={(e) => setPowered(!e.target.checked)} className="h-4 w-4 accent-[#0f766e]" />{t("wlHide")}</label>
+                  <div role="radiogroup" aria-label={t("wlTitle")} className="grid gap-2 sm:grid-cols-2">
+                    {([[false, "wlHide", "wlHideSub"], [true, "wlKeep", "wlKeepSub"]] as const).map(([v, a, b]) => (
+                      <button key={a} type="button" role="radio" aria-checked={powered === v} onClick={() => setPowered(v)}
+                        className={`rounded-xl border p-3 text-left transition-colors ${powered === v ? "border-[#0f766e] bg-[#f3fbf8] ring-1 ring-[#0f766e]" : "border-slate-200 hover:border-slate-300"}`}>
+                        <span className="block font-semibold text-[#0b1f3a]">{t(a)}</span><span className="mt-0.5 block text-[12.5px] text-slate-500">{t(b)}</span></button>
+                    ))}
+                  </div>
                   <label className="flex cursor-pointer items-center gap-2.5"><input type="checkbox" checked={footLogo} onChange={(e) => setFootLogo(e.target.checked)} className="h-4 w-4 accent-[#0f766e]" />{t("wlLogo")}{!logo && <span className="text-[12px] text-slate-400">· {t("wlNeedLogo")}</span>}</label>
                 </div>
               ) : (

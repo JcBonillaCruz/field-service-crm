@@ -20,6 +20,7 @@ import { money } from "@/lib/finance-period";
 import { DraftGate, ResumeBar, SavedMark } from "@/components/sales/DraftBits";
 import { FormDraft, useFormDraft } from "@/lib/form-drafts";
 import CustomerSelect from "@/components/sales/CustomerSelect";
+import { LEAD_ADDR, LeadOption, leadIdOf, leadSnap, partyOf, partyRow } from "@/lib/prospects";
 import SelectMenu from "@/components/ui/SelectMenu";
 import SearchSelect from "@/components/ui/SearchSelect";
 import MoneyInput from "@/components/ui/MoneyInput";
@@ -62,12 +63,14 @@ export default function StagedQuoteForm({ draft = null, fresh = false, ...p }: O
     </DraftGate>
   );
 }
-function StagedInner({ resume, companyId, actor, customers: customersIn, templates, items, prefs, taxRates, canCost, doc, staged: stagedIn, costs: costsIn, clone, presetCustomer }: {
+function StagedInner({ resume, companyId, actor, customers: customersIn, templates, items, prefs, taxRates, canCost, doc, staged: stagedIn, costs: costsIn, clone, presetCustomer, prospects: prospectsIn }: {
+  prospects?: LeadOption[]; // Paso P.2
   resume?: FormDraft;
   companyId: string; actor: string; customers: CustomerOption[]; templates: StageTemplate[]; items: InvItem[]; prefs: SalesPrefs; taxRates: TaxRate[];
   canCost: boolean; doc?: SalesDoc | null; staged?: Staged | null; costs?: QuoteCosts | null; clone?: boolean; presetCustomer?: string;
 }) {
   const [customers, setCustomers] = useState(customersIn);
+  const [prospects, setProspects] = useState<LeadOption[]>(prospectsIn ?? []);
   const t = useTranslations("cquote");
   const tcm = useTranslations("common");
   const tc = useTranslations("construction");
@@ -76,7 +79,8 @@ function StagedInner({ resume, companyId, actor, customers: customersIn, templat
   const src = doc ?? null;
   const base = "/dashboard/quotes";
 
-  const [customerId, setCustomerId] = useState(src?.customer_id ?? presetCustomer ?? "");
+  const [customerId, setCustomerId] = useState(partyOf(src) ?? presetCustomer ?? "");
+  const leadSel = leadIdOf(customerId);
   const [addresses, setAddresses] = useState<Addr[]>([]);
   const [addressId, setAddressId] = useState(src?.address_id ?? "");
   const [emails, setEmails] = useState<string[]>(src?.emails ?? []);
@@ -117,6 +121,14 @@ function StagedInner({ resume, companyId, actor, customers: customersIn, templat
   // Cliente → sus direcciones (escoges dónde es el trabajo), correo e idioma del documento
   useEffect(() => {
     if (!customerId) { setAddresses([]); return; }
+    if (leadIdOf(customerId)) {
+      const p = prospects.find((x) => x.id === customerId), at = leadSnap(p?.lead.address ?? null);
+      setAddresses(at ? [{ ...at, id: LEAD_ADDR, is_primary: true } as unknown as Addr] : []);
+      setLang(p?.lead.lang === "es" ? "es" : "en");
+      setAddressId(at ? LEAD_ADDR : ""); keepAddr.current = null;
+      if (partyOf(src) !== customerId) setEmails(p?.email ? [p.email] : []);
+      return;
+    }
     let alive = true;
     (async () => {
       const s = db();
@@ -129,7 +141,7 @@ function StagedInner({ resume, companyId, actor, customers: customersIn, templat
       const list = (a ?? []) as Addr[];
       setAddresses(list);
       setLang(docLangOf((c as { language?: string | null } | null)?.language) === "es" ? "es" : "en");
-      if (!src || src.customer_id !== customerId) {
+      if (partyOf(src) !== customerId) {
         const mails = Array.from(new Set([...(e ?? []).map((x) => x.email as string), ...((c as { email?: string } | null)?.email ? [(c as { email: string }).email] : [])].filter(Boolean)));
         if (keepAddr.current !== null && list.some((x) => x.id === keepAddr.current)) { setAddressId(keepAddr.current); keepAddr.current = null; return; }
         keepAddr.current = null;
@@ -172,7 +184,7 @@ function StagedInner({ resume, companyId, actor, customers: customersIn, templat
   const tplHref = withBack(`/dashboard/construction/templates${tplId ? `?t=${tplId}` : ""}`, hereUrl);
 
   const tpl = templates.find((x) => x.id === tplId) ?? null;
-  const cust = customers.find((c) => c.id === customerId);
+  const cust: CustomerOption | undefined = customers.find((c) => c.id === customerId) ?? prospects.find((c) => c.id === customerId);
   async function pickTemplate(id: string) {
     const next = templates.find((x) => x.id === id);
     if (!next) return;
@@ -243,8 +255,8 @@ function StagedInner({ resume, companyId, actor, customers: customersIn, templat
     const site = addresses.find((a) => a.id === addressId) ?? null;
     const billing = addresses.find((a) => a.is_primary) ?? addresses[0] ?? null;
     return {
-      customer_id: customerId, customer_name: cust?.display_name ?? "", emails,
-      billing_address: snap(billing), site_address: snap(site), address_id: site?.id ?? null,
+      ...partyRow(customerId, src?.lead_id), customer_name: cust?.display_name ?? src?.customer_name ?? "", emails,
+      billing_address: snap(billing), site_address: snap(site), address_id: site && site.id !== LEAD_ADDR ? site.id : null,
       reference: reference.trim() || null, doc_date: date, expiry_date: expiry || null, due_date: null, payment_terms: null,
       project_name: title.trim() || null, subject: title.trim() || null,
       discount_value: 0, discount_type: "flat", coupon_code: null,
@@ -339,15 +351,16 @@ function StagedInner({ resume, companyId, actor, customers: customersIn, templat
 
             <section className={`${card} grid gap-3 p-4 sm:grid-cols-4 sm:p-5`}>
               <div className="min-w-0 sm:col-span-2"><span className={`${lbl} mb-1 block`}>{t("customer")}</span>
-                <CustomerSelect value={customerId} customers={customers} companyId={companyId} onCreated={(c) => setCustomers((l) => [c, ...l])} onChange={(v) => { dirty.current = true; setCustomerId(v); }} /></div>
+                <CustomerSelect value={customerId} customers={customers} companyId={companyId} onCreated={(c) => setCustomers((l) => [c, ...l])} onChange={(v) => { dirty.current = true; setCustomerId(v); }}
+                  prospects={prospects} onProspect={(p) => setProspects((l) => [p, ...l.filter((x) => x.id !== p.id)])} /></div>
               <div className="min-w-0 sm:col-span-2"><span className={`${lbl} mb-1 block`}>{t("where")}</span>
-                {customerId && addresses.length === 0 && !newSite
+                {customerId && !leadSel && addresses.length === 0 && !newSite
                   ? <p className="rounded-lg border border-dashed border-slate-200 px-3 py-2.5 text-[13px] text-[#5b6b80]">{t("noAddress")} <button type="button" onClick={() => setNewSite(true)} className="font-bold text-[#0f766e] hover:underline">+ {t("newSite")}</button></p>
                   : <SelectMenu value={addressId} ariaLabel={t("where")} placeholder={t("pickCustomer")}
                       onChange={(v) => { if (v === "__new") { if (customerId) setNewSite(true); return; } setAddressId(v); }}
                       options={[
                         ...addresses.map((a) => ({ value: a.id, label: `${a.is_primary ? `${t("homeAddr")} · ` : a.label ? `${a.label} · ` : ""}${addrText(a)}` })),
-                        ...(customerId ? [{ value: "__new", label: `+ ${t("newSite")}`, divider: true }] : []),
+                        ...(customerId && !leadSel ? [{ value: "__new", label: `+ ${t("newSite")}`, divider: true }] : []),
                       ]} />}
                 {newSite && customerId && (
                   <NewJobSite companyId={companyId} customerId={customerId} onCancel={() => setNewSite(false)}

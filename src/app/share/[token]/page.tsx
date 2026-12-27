@@ -1,3 +1,4 @@
+import { hidesBrand } from "@/lib/white-label";
 import { safeTz } from "@/lib/finance-period";
 import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
@@ -55,7 +56,7 @@ export default async function SharePage({ params, searchParams }: { params: { to
     await pushToCompany(before.company_id, { title: `👀 ${before.customer_name} is viewing your ${before.kind}`, body: `${before.kind === "quote" ? "Quote" : "Invoice"} ${before.number} was opened.`, url: docUrl(before), tag: `v-${before.id}` }).catch(() => 0);
   }
   const p = data as Payload | null;
-  const lang = await shareLang(p?.doc?.customer_id, searchParams?.lang, headers().get("accept-language"));
+  const lang = await shareLang(p?.doc?.customer_id, searchParams?.lang, headers().get("accept-language"), (p?.doc as { lead_id?: string | null } | undefined)?.lead_id);
   const L = docTx(lang);
   if (!p?.doc) {
     return (
@@ -156,7 +157,7 @@ export default async function SharePage({ params, searchParams }: { params: { to
           </div>
         </section>
       )}
-      {!prefs.white_label && <p className="pb-8 text-center text-xs text-slate-400 print:hidden">{L.share.sentWith}</p>}
+      {!hidesBrand(prefs) && <p className="pb-8 text-center text-xs text-slate-400 print:hidden">{L.share.sentWith}</p>}
     </main>
   );
 }

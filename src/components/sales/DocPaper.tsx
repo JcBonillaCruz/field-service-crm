@@ -4,6 +4,7 @@ import { cardView, cashDiscountLabel } from "@/lib/card-price";
 import { depositAmount } from "@/lib/templates";
 import { DocLang, docDateTime, docMeta, docRibbon, docTitle, docTx, metaIcon } from "@/lib/doc-lang";
 import { TPL_ICONS, tplOf } from "@/lib/pdf-templates";
+import { ART_FOOT, ART_W, Shape, artColor, artOf } from "@/lib/pdf-art";
 import { Ribbon } from "@/components/sales/SalesBits";
 import { isSnap, progressView, remainingText } from "@/lib/progress-invoice";
 import { scheduleView } from "@/lib/staged-quote";
@@ -136,6 +137,15 @@ export type PaperPrefs = {
   quote_settings?: { hide_zero_lines?: boolean }; invoice_settings?: { hide_zero_lines?: boolean }; pdf_settings?: PdfSettings; white_label?: boolean;
 };
 
+// Paso P.2: dibujo SVG de la plantilla (los mismos trazos que el PDF)
+function ArtSvg({ shapes, h, accent, className, fit }: { shapes: Shape[]; h: number; accent: string; className: string; fit: string }) {
+  return (
+    <svg viewBox={`0 0 ${ART_W} ${h}`} preserveAspectRatio={fit} aria-hidden className={`pointer-events-none absolute ${className}`}>
+      {shapes.map((q, i) => <path key={i} d={q.d} fill={q.w ? "none" : artColor(q, accent)} stroke={q.w ? artColor(q, accent) : "none"} strokeWidth={q.w ?? 0} opacity={q.o ?? 1} />)}
+    </svg>
+  );
+}
+
 // El documento como se ve en "PDF" (mismo diseño que el PDF real), en cualquiera de las 30 plantillas.
 // Paso 6.2d: `lang` = idioma del CLIENTE (Customer Language), no el de quien usa BrightPro.
 export default function DocPaper({ doc: docIn, lines: linesIn, prefs, companyName, status, variant = "full", ribbon = true, compact = false, stack = true, lang = "en", cardPct = 0 }: {
@@ -165,7 +175,7 @@ export default function DocPaper({ doc: docIn, lines: linesIn, prefs, companyNam
   const pad = s.margin === "narrow" ? "px-5 sm:px-8" : s.margin === "wide" ? "px-7 sm:px-16" : "px-6 sm:px-11";
   const padY = s.margin === "narrow" ? "pb-8" : s.margin === "wide" ? "pb-14" : "pb-11";
   // Con cinta, el contenido baja para que la cinta nunca tape el logo (como Zoho)
-  const top = tp.header === "band" ? "" : showRibbon ? "pt-20 sm:pt-24" : s.margin === "wide" ? "pt-14" : "pt-10";
+  const top = tp.header === "band" || (tp.art && artOf(tp.art).mode === "band") ? "" : showRibbon ? "pt-20 sm:pt-24" : s.margin === "wide" ? "pt-14" : "pt-10";
   const size = s.font_size === "small" ? "text-[12px]" : s.font_size === "large" ? "text-[14px]" : "text-[13px]";
   const fontCls = tp.font === "serif" ? "font-serif" : tp.font === "mono" ? "font-mono" : "";
   const logoH = s.logo_size === "small" ? "max-h-24" : s.logo_size === "large" ? "max-h-60" : "max-h-40";
@@ -178,13 +188,14 @@ export default function DocPaper({ doc: docIn, lines: linesIn, prefs, companyNam
   const logo = prefs.logo_url ? (
     // eslint-disable-next-line @next/next/no-img-element
     <img src={prefs.logo_url} alt={companyName} style={s.logo_px > 0 ? { maxHeight: s.logo_px, maxWidth: Math.max(320, s.logo_px * 2.2) } : undefined}
-      className={`mb-3 ${s.logo_px > 0 ? "" : `${logoH} max-w-[320px]`} object-contain ${tp.header === "centered" ? "mx-auto" : tp.header === "reversed" ? "sm:ml-auto" : ""}`} />
+      className={`mb-3 ${s.logo_px > 0 ? "" : `${tp.art && s.logo_size !== "large" ? "max-h-28" : logoH} ${tp.art ? "max-w-[280px]" : "max-w-[320px]"}`} object-contain ${tp.header === "centered" ? "mx-auto" : tp.header === "reversed" ? "sm:ml-auto" : ""}`} />
   ) : null;
+  const art0 = tp.art ? artOf(tp.art).mode : null;
   const ic = (d: string) => (tp.icons ? <TI d={d} accent={A} /> : null);
   const orgLine = (d: string, v?: string) => (v ? <p className={tp.icons ? "mt-1 flex items-start" : ""}>{ic(d)}<span className="whitespace-pre-line">{v}</span></p> : null);
   const orgBlock = (
     <>
-      {tp.header !== "band" && <p className="text-[1.08em] font-semibold text-[#0b1f3a]">{companyName}</p>}
+      {tp.header !== "band" && art0 !== "band" && <p className="text-[1.08em] font-semibold text-[#0b1f3a]">{companyName}</p>}
       {s.show_org_address && <>
         {orgLine(TPL_ICONS.pin, org.address)}{orgLine(TPL_ICONS.phone, org.phone)}{orgLine(TPL_ICONS.mail, org.email)}{orgLine(TPL_ICONS.globe, org.website)}
       </>}
@@ -201,8 +212,23 @@ export default function DocPaper({ doc: docIn, lines: linesIn, prefs, companyNam
     </div>
   );
 
+  const art = tp.art ? artOf(tp.art) : null;
   let header: React.ReactNode;
-  if (tp.header === "band") {
+  if (art && art.mode === "band") {
+    header = (
+      <>
+        <div className={`relative flex min-h-[8.75rem] items-start justify-between gap-4 pt-7 text-white sm:min-h-0 ${showRibbon ? "pl-24 pr-6 sm:pr-11" : pad}`} style={{ paddingBottom: 0, height: `${Math.round(art.h * 1.34)}px` }}>
+          <ArtSvg shapes={art.top} h={art.h} accent={A} className="inset-0 h-full w-full" fit="xMaxYMax slice" />
+          <p className="relative mt-1 line-clamp-2 min-w-0 text-[17px] font-bold leading-tight sm:text-[23px]">{companyName}</p>
+          <div className="relative shrink-0 text-right"><p className={`${titleCls} !text-[22px] leading-none sm:!text-[29px]`}>{title}</p><p className="mt-1.5 opacity-90"># {doc.number}</p></div>
+        </div>
+        <div className={`${pad} mt-4 flex flex-col-reverse gap-4 sm:flex-row sm:justify-between`}>
+          <div className="min-w-0">{logo}{orgBlock}</div>
+          <div className="sm:text-right">{balance}</div>
+        </div>
+      </>
+    );
+  } else if (tp.header === "band") {
     header = (
       <>
         <div className={`flex items-end justify-between gap-4 py-7 text-white ${showRibbon ? "pl-24 pr-6 sm:pr-11" : pad}`} style={{ background: A }}>
@@ -231,13 +257,20 @@ export default function DocPaper({ doc: docIn, lines: linesIn, prefs, companyNam
   const th: React.CSSProperties = tp.table === "dark" || tp.table === "accent" ? { background: A, color: "#fff" }
     : tp.table === "light" ? { background: `${A}1f`, color: "#0b1f3a" }
       : tp.table === "grid" ? { background: "#f1f5f9", color: "#0b1f3a" } : { color: "#0b1f3a", borderBottom: `2px solid ${A}` };
+  const rl = tp.round ? "first:rounded-l-lg last:rounded-r-lg" : "";
   const cellB = tp.table === "grid" ? "border border-slate-300" : "";
   const finalStyle: React.CSSProperties | undefined = tp.totals === "accent" ? { background: A, color: "#fff" } : tp.totals === "shade" || tp.totals === "box" ? { background: "#f5f4f3" } : undefined;
+  // Esquinas redondas: el fondo va en las celdas (un <tr> no se puede redondear)
+  const fin = tp.round && finalStyle ? ({ color: finalStyle.color, "--fin": finalStyle.background } as React.CSSProperties) : finalStyle;
+  const fl = tp.round ? "rounded-l-lg bg-[var(--fin)]" : "", fr = tp.round ? "rounded-r-lg bg-[var(--fin)]" : "";
 
   return (
     <div className={`bp-paper relative mx-auto w-full ${tp.receipt ? "max-w-[460px]" : compact ? "max-w-[740px]" : "max-w-[820px]"} bg-white ${size} ${fontCls} leading-relaxed text-slate-700 shadow-[0_2px_16px_rgba(15,40,60,0.08)] print:max-w-none print:shadow-none ${tp.border ? "border-2 border-slate-300" : "border border-slate-200"}`}>
       {showRibbon && <Ribbon label={docRibbon(lang, status!)} tone={status!.tone} status={status} />}
-      <div className={`${top} ${padY} ${signed ? "flex min-h-[1040px] flex-col" : ""}`}>
+      {art?.mode === "corner" && <ArtSvg shapes={art.top} h={art.h} accent={A} className="inset-x-0 top-0 w-full" fit="xMaxYMin meet" />}
+      {art?.frame && <><span className="pointer-events-none absolute inset-[26px] border-[1.5px]" style={{ borderColor: A }} /><span className="pointer-events-none absolute inset-[32px] border" style={{ borderColor: A, opacity: 0.6 }} /></>}
+      {art && Boolean(art.bottom?.length) && <ArtSvg shapes={art.bottom!} h={ART_FOOT} accent={A} className="inset-x-0 bottom-0 w-full" fit="xMidYMax meet" />}
+      <div style={art?.mode === "corner" ? { paddingTop: Math.round((30 + (art.drop ?? 0)) * 1.34) } : undefined} className={`relative ${top} ${padY} ${signed ? "flex min-h-[1040px] flex-col" : ""}`}>
         {header}
         {tp.header === "split" && <div className={`${pad} mt-6`}><div className="h-1 rounded-full" style={{ background: A }} /></div>}
         <div className={`${pad} ${signed ? "flex flex-1 flex-col" : ""}`}>
@@ -289,13 +322,13 @@ export default function DocPaper({ doc: docIn, lines: linesIn, prefs, companyNam
           <div className={`mt-6 overflow-x-auto ${stack ? "hidden sm:block print:block" : ""}`}>
             <table className={`w-full border-collapse ${tp.receipt ? "" : "min-w-[460px]"}`}>
               <thead>
-                <tr className="text-left text-[0.92em]" style={th}>
-                  {!tp.receipt && <th className={`w-10 px-3 py-2.5 text-center font-medium ${cellB}`}>#</th>}
-                  <th className={`px-3 py-2.5 font-medium ${cellB}`}>{tp.receipt ? L.item : L.itemDesc}</th>
-                  <th className={`w-16 px-3 py-2.5 text-right font-medium ${cellB}`}>{L.qty}</th>
-                  {priced && <th className={`w-24 px-3 py-2.5 text-right font-medium ${cellB}`}>{L.rate}</th>}
-                  {priced && <th className={`w-24 px-3 py-2.5 text-right font-medium ${cellB}`}>{L.amount}</th>}
-                  {variant === "packing" && <th className={`w-20 px-3 py-2.5 text-center font-medium ${cellB}`}>{L.packed}</th>}
+                <tr className={`text-left text-[0.92em] ${tp.round ? "[&>th]:bg-[var(--th)]" : ""}`} style={tp.round ? ({ ...th, background: undefined, "--th": th.background } as React.CSSProperties) : th}>
+                  {!tp.receipt && <th className={`w-10 px-3 py-2.5 text-center font-medium ${cellB} ${rl}`}>#</th>}
+                  <th className={`px-3 py-2.5 font-medium ${cellB} ${rl}`}>{tp.receipt ? L.item : L.itemDesc}</th>
+                  <th className={`w-16 px-3 py-2.5 text-right font-medium ${cellB} ${rl}`}>{L.qty}</th>
+                  {priced && <th className={`w-24 px-3 py-2.5 text-right font-medium ${cellB} ${rl}`}>{L.rate}</th>}
+                  {priced && <th className={`w-24 px-3 py-2.5 text-right font-medium ${cellB} ${rl}`}>{L.amount}</th>}
+                  {variant === "packing" && <th className={`w-20 px-3 py-2.5 text-center font-medium ${cellB} ${rl}`}>{L.packed}</th>}
                 </tr>
               </thead>
               <tbody>
@@ -325,15 +358,15 @@ export default function DocPaper({ doc: docIn, lines: linesIn, prefs, companyNam
                   {doc.tax_mode === "exempt" && <tr><td className="py-1.5 pr-6 text-right">{L.taxExempt}{doc.tax_cert_number && <span className="block text-[11px] text-slate-500">{L.cert(doc.tax_cert_number)}</span>}</td><td className="py-1.5 pr-3 text-right tabular-nums">{num2(0)}</td></tr>}
                   {Number(doc.shipping) !== 0 && <tr><td className="py-1.5 pr-6 text-right">{L.shipping}{doc.shipping_type === "percent" ? ` (${+Number(doc.shipping_value)}%)` : ""}</td><td className="py-1.5 pr-3 text-right tabular-nums">{num2(doc.shipping)}</td></tr>}
                   {Number(doc.adjustment) !== 0 && <tr><td className="py-1.5 pr-6 text-right">{doc.adjustment_label || L.adjustment}</td><td className="py-1.5 pr-3 text-right tabular-nums">{num2(doc.adjustment)}</td></tr>}
-                  <tr className={`font-semibold text-[#0b1f3a] ${tp.totals === "plain" ? "border-t-2 border-slate-800" : ""}`} style={isQuote ? finalStyle : undefined}>
-                    <td className="px-3 py-3 text-right">{L.total}</td><td className="px-3 py-3 text-right tabular-nums">${num2(doc.total)}</td></tr>
+                  <tr className={`font-semibold text-[#0b1f3a] ${tp.totals === "plain" ? "border-t-2 border-slate-800" : ""}`} style={isQuote ? fin : undefined}>
+                    <td className={`px-3 py-3 text-right ${isQuote ? fl : ""}`}>{L.total}</td><td className={`px-3 py-3 text-right tabular-nums ${isQuote ? fr : ""}`}>${num2(doc.total)}</td></tr>
                   {isQuote && depAmt > 0 && <tr><td className="py-2 pr-6 text-right">{L.depositDue(doc.deposit_type === "percent" ? `${+Number(doc.deposit_value)}%` : "")}</td><td className="py-2 pr-3 text-right font-semibold tabular-nums text-[#0b1f3a]">${num2(depAmt)}</td></tr>}
                   {isQuote && depAmt > 0 && depAmt < Number(doc.total) && <tr><td className="py-1.5 pr-6 text-right text-slate-500">{L.depositRest}</td><td className="py-1.5 pr-3 text-right tabular-nums text-slate-500">{num2(Number(doc.total) - depAmt)}</td></tr>}
                   {!isQuote && depApplied > 0 && <tr><td className="py-2 pr-6 text-right">{L.depositApplied("")}</td><td className="py-2 pr-3 text-right tabular-nums text-[#e11d48]">(-) {num2(depApplied)}</td></tr>}
                   {!isQuote && Number(doc.amount_paid) - depApplied > 0.004 && <tr><td className="py-2 pr-6 text-right">{L.paymentMade}</td><td className="py-2 pr-3 text-right tabular-nums text-[#e11d48]">(-) {num2(Number(doc.amount_paid) - depApplied)}</td></tr>}
                   {!isQuote && Number(doc.written_off) - Number(doc.cash_discount ?? 0) > 0.004 && <tr><td className="py-2 pr-6 text-right">{L.writtenOff}</td><td className="py-2 pr-3 text-right tabular-nums">(-) {num2(Number(doc.written_off) - Number(doc.cash_discount ?? 0))}</td></tr>}
                   {!isQuote && Number(doc.cash_discount ?? 0) > 0 && <tr><td className="py-2 pr-6 text-right">{cashDiscountLabel(lang)}</td><td className="py-2 pr-3 text-right tabular-nums text-[#e11d48]">(-) {num2(Number(doc.cash_discount))}</td></tr>}
-                  {!isQuote && <tr className="font-semibold text-[#0b1f3a]" style={finalStyle}><td className="px-3 py-3 text-right">{L.balanceDue}</td><td className="px-3 py-3 text-right tabular-nums">${num2(balanceOf(doc))}</td></tr>}
+                  {!isQuote && <tr className="font-semibold text-[#0b1f3a]" style={fin}><td className={`px-3 py-3 text-right ${fl}`}>{L.balanceDue}</td><td className={`px-3 py-3 text-right tabular-nums ${fr}`}>${num2(balanceOf(doc))}</td></tr>}
                 </tbody>
               </table>
             </div>

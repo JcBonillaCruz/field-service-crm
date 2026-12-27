@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 import { createClient } from "@/lib/supabase/client";
 import { DocLang } from "@/lib/doc-lang";
 import { SRTemplate, SR_TEMPLATES, tplColors } from "@/lib/service-report-pdf";
+import { ART_FOOT, ART_W, artColor, artOf } from "@/lib/pdf-art";
 import ColorPicker from "@/components/ui/ColorPicker";
 import {
   MAX_REPORT_PHOTOS, ReportSource, SROptions, SRShow, ServiceReport, defaultPhotoOrder, defaultSROptions, lastSROptions,
@@ -37,14 +38,19 @@ const I = {
 // Mini dibujo de cada plantilla (con el color de marca si se eligió)
 function TemplateArt({ t, brand }: { t: SRTemplate; brand: string | null }) {
   const c = tplColors(t, brand);
-  const soft = `${c.primary}18`;
+  const soft = `${c.primary}18`, art = c.art ? artOf(c.art) : null;
   const bar = c.heading === "caps" ? "#334155" : c.accent;
   return (
     <svg viewBox="0 0 64 82" className="h-full w-full" aria-hidden="true">
       <rect width="64" height="82" rx="4" fill="#fff" />
       {c.header === "sidebar" && <rect width="3" height="82" fill={c.primary} />}
       {c.header === "topbar" && <rect width="64" height="2.6" fill={c.primary} />}
-      {c.header === "band" ? <><rect width="64" height="20" rx="4" fill={c.head} /><rect y="16" width="64" height="4" fill={c.head} /><rect y="20" width="64" height="1.6" fill={c.accent} />
+      {art ? <>
+        <g transform={`scale(${64 / ART_W})`}>{art.top.map((q, i) => <path key={i} d={q.d} fill={q.w ? "none" : artColor(q, c.primary)} stroke={q.w ? artColor(q, c.primary) : "none"} strokeWidth={q.w ?? 0} opacity={q.o ?? 1} />)}</g>
+        {art.bottom && <g transform={`translate(0 ${82 - (ART_FOOT * 64) / ART_W}) scale(${64 / ART_W})`}>{art.bottom.map((q, i) => <path key={i} d={q.d} fill={artColor(q, c.primary)} />)}</g>}
+        {art.mode === "band" ? <><rect x="6" y="3" width="16" height="2.6" rx="1" fill="#fff" /><rect x="42" y="3" width="16" height="2.6" rx="1" fill="#fff" /><rect x="6" y="16" width="14" height="5" rx="1.5" fill={c.primary} /></>
+          : <><rect x="7" y="7" width="14" height="6" rx="1.5" fill={c.primary} /><rect x="7" y="17" width="26" height="3.6" rx="1" fill={c.primary} /></>}</>
+        : c.header === "band" ? <><rect width="64" height="20" rx="4" fill={c.head} /><rect y="16" width="64" height="4" fill={c.head} /><rect y="20" width="64" height="1.6" fill={c.accent} />
         <rect x="6" y="6" width="12" height="8" rx="2" fill="#fff" /><rect x="40" y="7" width="18" height="3" rx="1" fill="#fff" /></>
         : c.header === "boxed" ? <><rect x="3" y="3" width="58" height="19" rx="4" fill={soft} /><rect x="7" y="6.5" width="12" height="5" rx="1.5" fill={c.primary} /><rect x="7" y="15" width="22" height="3" rx="1" fill={c.primary} /><rect x="44" y="7" width="13" height="2" rx="1" fill="#94a3b8" /></>
         : c.header === "centered" ? <><rect x="26" y="5" width="12" height="5" rx="1.5" fill={c.primary} /><rect x="6" y="13" width="52" height="0.6" fill={c.accent} /><rect x="18" y="16" width="28" height="3" rx="1" fill="#0b1f3a" /><rect x="6" y="22" width="52" height="0.6" fill={c.accent} /></>

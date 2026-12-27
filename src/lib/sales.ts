@@ -41,6 +41,7 @@ export type SalesDoc = {
   sent_at: string | null; viewed_at: string | null; accepted_at: string | null; declined_at: string | null; voided_at: string | null;
   reminders_stopped: boolean; expected_payment_date: string | null; share_token: string | null; share_expires_on: string | null;
   created_by_name: string | null; created_at: string; updated_at: string;
+  lead_id?: string | null; // Paso P.2: prospecto (sin customer_id mientras no se convierta en cliente)
   // Paso 6.9 (requieren el SQL nuevo)
   tax_mode?: "rate" | "exempt" | "none" | null; tax_rate_id?: string | null; tax_source?: string | null;
   tax_exempt_reason?: string | null; tax_cert_number?: string | null; tax_breakdown?: TaxBreak[] | null;

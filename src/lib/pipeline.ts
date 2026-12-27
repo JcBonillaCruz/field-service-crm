@@ -25,13 +25,13 @@ export function followupDays(s: QuoteSettings | null | undefined): number[] {
 }
 
 export type PipeQuote = {
-  id: string; number: string; customer_id: string | null; customer_name: string; status: string; total: number;
+  id: string; number: string; lead_id?: string | null; customer_id: string | null; customer_name: string; status: string; total: number;
   doc_date: string; expiry_date: string | null; sent_at: string | null; viewed_at: string | null; email_opened_at: string | null;
   accepted_at: string | null; declined_at: string | null; created_at: string; updated_at: string; emails: string[] | null;
   followups_sent: number | null; last_followup_at: string | null; pipeline_followup: boolean | null; lost_reason: string | null;
   project_name: string | null; subject: string | null;
 };
-export const PIPE_QUOTE_SELECT = "id, number, customer_id, customer_name, status, total, doc_date, expiry_date, sent_at, viewed_at, email_opened_at, accepted_at, declined_at, created_at, updated_at, emails, followups_sent, last_followup_at, pipeline_followup, lost_reason, project_name, subject";
+export const PIPE_QUOTE_SELECT = "id, number, lead_id, customer_id, customer_name, status, total, doc_date, expiry_date, sent_at, viewed_at, email_opened_at, accepted_at, declined_at, created_at, updated_at, emails, followups_sent, last_followup_at, pipeline_followup, lost_reason, project_name, subject";
 
 export type Card = {
   key: string; kind: "lead" | "quote"; id: string; stage: Stage;
@@ -59,11 +59,13 @@ export function buildCards(leads: Lead[], quotes: PipeQuote[], settings: QuoteSe
   const first = followupDays(settings)[0];
   const leadByQuote = new Map<string, Lead>();
   leads.forEach((l) => { if (l.quote_id) leadByQuote.set(l.quote_id, l); });
+  const leadById = new Map(leads.map((l) => [l.id, l]));
   const quoteIds = new Set(quotes.map((q) => q.id));
+  const quoted = new Set(quotes.map((q) => q.lead_id).filter(Boolean)); // Paso P.2: prospectos con una o más cotizaciones
   const cards: Card[] = [];
   for (const q of quotes) {
     const stage = quoteStage(q, first, now);
-    const lead = leadByQuote.get(q.id);
+    const lead = (q.lead_id ? leadById.get(q.lead_id) : undefined) ?? leadByQuote.get(q.id);
     const expired = q.status !== "accepted" && q.status !== "invoiced" && q.status !== "declined" && Boolean(q.expiry_date && q.expiry_date < todayStr());
     const tags: Card["tags"] = [];
     if (q.status === "draft") tags.push("draft");
@@ -83,7 +85,7 @@ export function buildCards(leads: Lead[], quotes: PipeQuote[], settings: QuoteSe
     });
   }
   for (const l of leads) {
-    if (l.quote_id && quoteIds.has(l.quote_id)) continue; // ya está como cotización
+    if (quoted.has(l.id) || (l.quote_id && quoteIds.has(l.quote_id))) continue; // ya está como cotización
     let stage: Stage;
     if (l.status === "new") stage = "new";
     else if (l.status === "contacted") stage = "contacted";

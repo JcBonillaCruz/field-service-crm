@@ -41,6 +41,7 @@ import { PAIR_FORM_W, PAIR_LEFT } from "@/components/sales/pair-layout";
 import { useSubscriptionsOn } from "@/components/module-ctx";
 import { QuoteTypePicker } from "@/components/construction/QuoteTypePicker";
 import NewJobSite from "@/components/sales/NewJobSite";
+import { LEAD_ADDR, LeadOption, leadIdOf, leadSnap, partyOf, partyRow } from "@/lib/prospects";
 
 type Addr = { id: string; label: string | null; street: string; unit: string | null; city: string; state: string | null; zip: string | null; country: string | null; is_primary: boolean } & TaxSetting;
 const snap = (a?: Addr | null): AddressSnap => (a ? { label: a.label, street: a.street, unit: a.unit, city: a.city, state: a.state, zip: a.zip, country: a.country } : null);
@@ -61,7 +62,8 @@ export default function DocForm({ draft = null, fresh = false, ...p }: Omit<Prop
     </DraftGate>
   );
 }
-function DocFormInner({ resume, kind, companyId, actor, customers: customersIn, items, coupons, salespeople, prefs, doc, lines: initLines, clone, presetCustomer, presetSite, walkthroughId, treeVisitId, presetNotes, presetCoupon, leadId, taxRates: ratesIn = [], taxSql = false, surchargePresets = [] }: {
+function DocFormInner({ resume, kind, companyId, actor, customers: customersIn, items, coupons, salespeople, prefs, doc, lines: initLines, clone, presetCustomer, presetSite, walkthroughId, treeVisitId, presetNotes, presetCoupon, leadId, taxRates: ratesIn = [], taxSql = false, surchargePresets = [], prospects: prospectsIn }: {
+  prospects?: LeadOption[]; // Paso P.2
   resume?: FormDraft;
   kind: DocKind; companyId: string; actor: string; customers: CustomerOption[]; items: ItemOption[]; coupons: CouponOption[]; salespeople: string[];
   prefs: SalesPrefs; doc?: SalesDoc | null; lines?: SalesLine[]; clone?: boolean; presetCustomer?: string;
@@ -70,11 +72,13 @@ function DocFormInner({ resume, kind, companyId, actor, customers: customersIn, 
   taxRates?: TaxRate[]; taxSql?: boolean; surchargePresets?: SurchargePreset[]; // Paso 6.9
 }) {
   const [customers, setCustomers] = useState(customersIn);
+  const [prospects, setProspects] = useState<LeadOption[]>(prospectsIn ?? []);
   const subsOn = useSubscriptionsOn(); // Paso C.0m: pestaña "Subscription Quote" solo en marketing / SEO
   const tx = useTranslations("tax");
   const t = useTranslations("docForm");
   const tq = useTranslations("cquote");
   const tcm = useTranslations("common");
+  const tpr = useTranslations("prospects");
   const sx = useSalesTx();
   const num2 = sx.num2;
   const router = useRouter();
@@ -94,7 +98,8 @@ function DocFormInner({ resume, kind, companyId, actor, customers: customersIn, 
   const src = doc ?? null;
   const settings = isQuote ? prefs.quote_settings : prefs.invoice_settings;
 
-  const [customerId, setCustomerId] = useState(src?.customer_id ?? presetCustomer ?? "");
+  const [customerId, setCustomerId] = useState(partyOf(src) ?? presetCustomer ?? "");
+  const leadSel = leadIdOf(customerId); // Paso P.2: la cotización es de un prospecto, no de un cliente
   const [addresses, setAddresses] = useState<Addr[]>([]);
   const [siteId, setSiteId] = useState(src?.address_id ?? "");
   const [emailOpts, setEmailOpts] = useState<string[]>([]);
@@ -192,6 +197,21 @@ function DocFormInner({ resume, kind, companyId, actor, customers: customersIn, 
   // Cuando eliges cliente: direcciones (facturación + job sites), correos y términos
   useEffect(() => {
     if (!customerId) { setAddresses([]); setEmailOpts([]); return; }
+    if (leadIdOf(customerId)) {
+      // Paso P.2: los datos salen del prospecto (no hay ficha de cliente)
+      const p = prospects.find((x) => x.id === customerId), at = leadSnap(p?.lead.address ?? null);
+      setAddresses(at ? [{ ...at, id: LEAD_ADDR, is_primary: true, tax_mode: "inherit" } as unknown as Addr] : []);
+      setCustTax({ id: customerId, tax: {} as TaxSetting });
+      const opts = Array.from(new Set([...(p?.email ? [p.email] : []), ...(partyOf(src) === customerId ? src?.emails ?? [] : [])]));
+      setEmailOpts(opts);
+      if (partyOf(src) !== customerId) {
+        setEmails(opts.slice(0, 1)); setSiteId("");
+        // El servicio que pidió entra como primer renglón, con el precio del catálogo
+        const it = p?.lead.service_item_id ? items.find((x) => x.id === p.lead.service_item_id) : null;
+        if (it) setLines((ls) => (ls.some((l) => l.name.trim() || Number(l.rate)) ? ls : [{ ...blankLine(), item_id: it.id, name: it.name, description: it.description ?? "", unit: it.unit, quantity: 1, rate: Number(it.selling_price) || 0, amount: Number(it.selling_price) || 0, image_url: it.image_url }]));
+      }
+      return;
+    }
     let alive = true;
     (async () => {
       const s = db();
@@ -206,7 +226,7 @@ function DocFormInner({ resume, kind, companyId, actor, customers: customersIn, 
       const c = customers.find((x) => x.id === customerId);
       const opts = Array.from(new Set([...(e ?? []).map((x) => x.email as string), ...(c?.email ? [c.email] : [])].filter(Boolean)));
       setEmailOpts(opts);
-      if (!src || src.customer_id !== customerId) {
+      if (partyOf(src) !== customerId) {
         setEmails(opts.slice(0, 1));
         setSiteId(presetSite && customerId === presetCustomer ? presetSite : "");
         if (!isQuote && c?.payment_terms) { setTerms(c.payment_terms); setDue(dueFromTerms(date, c.payment_terms)); }
@@ -216,7 +236,7 @@ function DocFormInner({ resume, kind, companyId, actor, customers: customersIn, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [customerId]);
 
-  const customer = customers.find((c) => c.id === customerId);
+  const customer: CustomerOption | undefined = customers.find((c) => c.id === customerId) ?? prospects.find((c) => c.id === customerId);
   const billing = addresses.find((a) => a.is_primary) ?? addresses[0] ?? null;
   const site = addresses.find((a) => a.id === siteId) ?? null;
   const couponObj = coupons.find((c) => c.code === coupon);
@@ -244,7 +264,7 @@ function DocFormInner({ resume, kind, companyId, actor, customers: customersIn, 
   useEffect(() => {
     if (!taxReady || !custTax || custTax.id !== customerId) return;
     const key = `${customerId}|${siteId}`;
-    if (lastTaxKey.current === null && src && src.customer_id === customerId && (src.address_id ?? "") === siteId) { lastTaxKey.current = key; return; }
+    if (lastTaxKey.current === null && src && partyOf(src) === customerId && (src.address_id ?? "") === siteId) { lastTaxKey.current = key; return; }
     if (lastTaxKey.current === key) return;
     lastTaxKey.current = key;
     if (resolved) setDocTax(resolved);
@@ -301,8 +321,8 @@ function DocFormInner({ resume, kind, companyId, actor, customers: customersIn, 
   function onDate(d: string) { setDate(d); if (!isQuote && terms !== "Custom") setDue(dueFromTerms(d, terms)); }
 
   const buildRow = (real: SalesLine[], now: string) => ({
-    customer_id: customerId, customer_name: customer?.display_name ?? "", emails,
-    billing_address: snap(billing), site_address: snap(site), address_id: site?.id ?? null,
+    ...partyRow(customerId, src?.lead_id ?? (isQuote ? leadId : null)), customer_name: customer?.display_name ?? src?.customer_name ?? "", emails,
+    billing_address: snap(billing), site_address: snap(site), address_id: site && site.id !== LEAD_ADDR ? site.id : null,
     reference: reference.trim() || null, order_number: orderNo.trim() || null, doc_date: date,
     expiry_date: isQuote ? expiry || null : null, due_date: isQuote ? null : due || date, payment_terms: isQuote ? null : terms,
     salesperson: salesperson.trim() || null, subject: subject.trim() || null,
@@ -335,7 +355,7 @@ function DocFormInner({ resume, kind, companyId, actor, customers: customersIn, 
 
   async function submit(mode: "draft" | "send" | "sent") {
     setError("");
-    if (!customerId) return setError(t("eCustomer"));
+    if (!customerId) return setError(isQuote ? tpr("eParty") : t("eCustomer"));
     if (!auto && !editing && !number.trim()) return setError(t("eNumber", { kind }));
     if (editing && !number.trim()) return setError(t("eNumber", { kind }));
     // Paso 6.9: cada línea guarda su impuesto (en un documento exento, ninguna lleva)
@@ -372,8 +392,7 @@ function DocFormInner({ resume, kind, companyId, actor, customers: customersIn, 
       if (walkthroughId && isQuote) await supabase.from("cleaning_walkthroughs").update({ quote_id: id }).eq("id", walkthroughId);
       // Paso M.4a: la visita de árboles también
       if (treeVisitId && isQuote) await supabase.rpc("tree_visit_quoted", { p_visit: treeVisitId, p_quote: id });
-      // Paso 9.3: el lead de la reserva en línea queda "Convertido" con su cotización
-      if (leadId && isQuote) await fetch("/api/leads/converted", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lead: leadId, quote: id }) }).catch(() => null);
+      // Paso P.2: la cotización queda ligada al prospecto por lead_id; el estado del prospecto se mueve solo en la base
     }
     const le = await saveLines(companyId, { doc_id: id }, real);
     if (le) { setSaving(""); return setError(t("eLines")); }
@@ -400,7 +419,7 @@ function DocFormInner({ resume, kind, companyId, actor, customers: customersIn, 
         {isQuote ? (
           <div className="flex gap-6">
             <span className="relative py-2 text-xl font-semibold text-[#0b1f3a]">{editing ? t("editQuote") : t("quote")}<span className="absolute inset-x-0 bottom-0 h-[3px] rounded-full bg-[#0f766e]" /></span>
-            {!editing && subsOn && <Link prefetch={false} href={`/dashboard/subscriptions/new${customerId ? `?customer=${customerId}` : ""}`} className="py-2 text-xl text-slate-500 transition-colors hover:text-[#0b1f3a]">{t("subQuote")}</Link>}
+            {!editing && subsOn && <Link prefetch={false} href={`/dashboard/subscriptions/new${customerId && !leadSel ? `?customer=${customerId}` : ""}`} className="py-2 text-xl text-slate-500 transition-colors hover:text-[#0b1f3a]">{t("subQuote")}</Link>}
           </div>
         ) : (
           <div className="flex items-center gap-4">
@@ -434,10 +453,11 @@ function DocFormInner({ resume, kind, companyId, actor, customers: customersIn, 
         {/* Cliente */}
         <div className="border-b border-slate-200 bg-[#fafbfc] px-5 py-6 sm:px-8 max-sm:mx-3 max-sm:mt-3 max-sm:rounded-2xl max-sm:border max-sm:border-slate-200 max-sm:bg-white max-sm:px-4 max-sm:shadow-[0_1px_4px_rgba(15,40,60,0.06)]">
           <div className="max-w-[1100px] space-y-4">
-            <FormRow {...label(t("customer"), true)} htmlFor="d-cust" width="max-w-[560px]">
-              <CustomerSelect id="d-cust" value={customerId} customers={customers} companyId={companyId} onCreated={(c) => setCustomers((l) => [c, ...l])} onChange={setCustomerId} />
+            <FormRow {...label(isQuote ? tpr("party") : t("customer"), true)} htmlFor="d-cust" width="max-w-[560px]">
+              <CustomerSelect id="d-cust" value={customerId} customers={customers} companyId={companyId} onCreated={(c) => setCustomers((l) => [c, ...l])} onChange={setCustomerId}
+                prospects={isQuote ? prospects : undefined} onProspect={(p) => setProspects((l) => [p, ...l.filter((x) => x.id !== p.id)])} />
               <div className="mt-1 flex flex-wrap items-center gap-x-4">
-                <CustomerDrawer customerId={customerId || null} floating={floating} onFloatOpen={setSideOpen} />
+                <CustomerDrawer customerId={leadSel ? null : customerId || null} floating={floating} onFloatOpen={setSideOpen} />
               </div>
             </FormRow>
             {customerId && (
@@ -452,7 +472,7 @@ function DocFormInner({ resume, kind, companyId, actor, customers: customersIn, 
                     <Tip text={t("jobSiteTip")} side="top"><span className="cursor-help"><InfoIcon /></span></Tip>
                   </p>
                   <SelectMenu value={siteId} ariaLabel={t("jobSite")} placeholder={t("sameBilling")}
-                    options={[{ value: "", label: t("sameBilling") }, ...addresses.map((a) => ({ value: a.id, label: addrLabel(a, t("billingL"), t("siteL")) })), { value: "__new", label: `+ ${tq("newSite")}`, divider: true }]}
+                    options={[{ value: "", label: t("sameBilling") }, ...addresses.map((a) => ({ value: a.id, label: addrLabel(a, t("billingL"), t("siteL")) })), ...(leadSel ? [] : [{ value: "__new", label: `+ ${tq("newSite")}`, divider: true }])]}
                     onChange={(v) => { if (v === "__new") { setNewSite(true); return; } setSiteId(v); }} />
                   {newSite && (
                     <NewJobSite companyId={companyId} customerId={customerId} onCancel={() => setNewSite(false)}

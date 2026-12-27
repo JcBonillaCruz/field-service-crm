@@ -1,3 +1,4 @@
+import { noBrandNow } from "@/lib/report-pdf";
 // =====================================================================
 // PDF de inventario (pdf-lib, en el navegador) · Paso 6.12d → rediseño 6.12g
 //   · Reportes: SIEMPRE vertical. Hojas de conteo a mano: SIEMPRE horizontal.
@@ -60,7 +61,7 @@ export async function buildCountPdf(d: CountPdfInput): Promise<Uint8Array> {
   type Font = Awaited<ReturnType<typeof pdf.embedFont>>;
   type Color = ReturnType<typeof rgb>;
   const pdf = await PDFDocument.create();
-  pdf.setTitle(`${d.title} · ${d.company}`); pdf.setAuthor(d.company); pdf.setCreator("BrightPro");
+  pdf.setTitle(`${d.title} · ${d.company}`); pdf.setAuthor(d.company); pdf.setCreator(noBrandNow() ? d.company : "BrightPro");
   const ds = designOf(d.design);
   const T = PDF_TEMPLATES[ds.template];
   const FONTS = { sans: [StandardFonts.Helvetica, StandardFonts.HelveticaBold], serif: [StandardFonts.TimesRoman, StandardFonts.TimesRomanBold], mono: [StandardFonts.Courier, StandardFonts.CourierBold] } as const;

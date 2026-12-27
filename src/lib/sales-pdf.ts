@@ -2,6 +2,7 @@ import { permitNote } from "@/lib/sales";
 import { PDFDocument, PDFFont, PDFImage, PDFPage, StandardFonts, rgb } from "pdf-lib";
 import { cardView, cashDiscountLabel } from "@/lib/card-price";
 import { TPL_ICONS, tplOf } from "@/lib/pdf-templates";
+import { ART_FOOT, Shape, artColor, artOf } from "@/lib/pdf-art";
 import { AddressSnap, PdfSettings, SalesDoc, SalesLine, addressLines, balanceOf, discountSummary, num2, pdfOf, taxRows } from "@/lib/sales";
 import { DocLang, docDate, docMeta, docTitle, docTx } from "@/lib/doc-lang";
 import { depositAmount } from "@/lib/templates";
@@ -114,7 +115,28 @@ export async function buildSalesPdf(inputRaw: PdfInput): Promise<Uint8Array> {
     page.drawSvgPath(d, { x: x + 1.5, y: yy + 8.5, scale: 10 / 24, borderColor: accent, borderWidth: 2.2 });
     return 18;
   };
-  const newPage = () => { page = pdf.addPage([W, H]); pages.push(page); y = H - MV; };
+  // Paso P.2: dibujo SVG de la plantilla (arriba en la primera hoja, abajo en todas)
+  const art = tp.art ? artOf(tp.art) : null;
+  const drawArt = (p: PDFPage, shapes: Shape[], top: number) => shapes.forEach((q) => {
+    const c = hex(artColor(q, s.accent));
+    p.drawSvgPath(q.d, q.w ? { x: 0, y: top, borderColor: c, borderWidth: q.w, borderOpacity: q.o ?? 1 } : { x: 0, y: top, color: c, opacity: q.o ?? 1, borderWidth: 0 });
+  });
+  const artPage = (p: PDFPage) => {
+    if (!art) return;
+    if (art.bottom?.length) drawArt(p, art.bottom, ART_FOOT);
+    if (art.frame) {
+      p.drawRectangle({ x: 20, y: 20, width: W - 40, height: H - 40, borderColor: accent, borderWidth: 1.4 });
+      p.drawRectangle({ x: 25, y: 25, width: W - 50, height: H - 50, borderColor: accent, borderWidth: 0.5 });
+    }
+  };
+  artPage(page);
+  // Rectángulo con esquinas redondas (x, abajo)
+  const box = (x: number, yy: number, w: number, h: number, o: { color: ReturnType<typeof rgb>; opacity?: number }) => {
+    if (!tp.round) return page.drawRectangle({ x, y: yy, width: w, height: h, color: o.color, opacity: o.opacity });
+    const r = 6;
+    page.drawSvgPath(`M ${r} 0 H ${w - r} Q ${w} 0 ${w} ${r} V ${h - r} Q ${w} ${h} ${w - r} ${h} H ${r} Q 0 ${h} 0 ${h - r} V ${r} Q 0 0 ${r} 0 Z`, { x, y: yy + h, color: o.color, opacity: o.opacity ?? 1, borderWidth: 0 });
+  };
+  const newPage = () => { page = pdf.addPage([W, H]); pages.push(page); artPage(page); y = H - MV; };
   const ensure = (h: number) => { if (y - h < MV + 28) { newPage(); return true; } return false; };
 
   // ---------- Encabezado (izquierda y derecha se miden por separado para que nada se monte) ----------
@@ -126,9 +148,12 @@ export async function buildSalesPdf(inputRaw: PdfInput): Promise<Uint8Array> {
     ...(org.address ?? "").split("\n").filter((l) => l.trim()).map((l, i) => [l, i === 0 ? TPL_ICONS.pin : null] as [string, string | null]),
     [org.phone ?? "", TPL_ICONS.phone], [org.email ?? "", TPL_ICONS.mail], [org.website ?? "", TPL_ICONS.globe],
   ].filter(([l]) => (l as string).trim()) as [string, string | null][] : [];
+  // Con el título a la derecha, un logo ancho no lo puede tapar. En las plantillas con dibujo el logo va más discreto.
+  const titleRight = !tp.receipt && (tp.header === "classic" || tp.header === "split") && art?.mode !== "band";
+  const logoW = tp.receipt ? 220 : Math.min(art && !s.logo_px ? 210 : 400, titleRight ? right - M - Math.max(120, titleFont.widthOfTextAtSize(safe(title), titleSize)) - 24 : 400);
   const drawLogo = (x: number, yTop: number, align: "left" | "right" | "center") => {
     if (!logo) return yTop;
-    const sc = Math.min(logoMax / logo.height, (tp.receipt ? 220 : 400) / logo.width);
+    const sc = Math.min((art && !s.logo_px ? Math.min(logoMax, 92) : logoMax) / logo.height, logoW / logo.width);
     const w = logo.width * sc, h = logo.height * sc;
     const lx = align === "right" ? x - w : align === "center" ? x - w / 2 : x;
     page.drawImage(logo, { x: lx, y: yTop - h, width: w, height: h });
@@ -155,7 +180,26 @@ export async function buildSalesPdf(inputRaw: PdfInput): Promise<Uint8Array> {
     }
     return yy - 8;
   };
-  if (tp.header === "band") {
+  if (art && art.mode === "corner") { drawArt(page, art.top, H); y = Math.min(y, H - 30 - (art.drop ?? 0)); }
+  if (art && art.mode === "band") {
+    drawArt(page, art.top, H);
+    const WHITE = rgb(1, 1, 1);
+    const nameMax = right - M - Math.max(widthOf(title, titleFont, titleSize), widthOf(`# ${doc.number}`, font, base + 1)) - 24;
+    let ns = 17; while (ns > 10 && widthOf(companyName, bold, ns) > nameMax) ns -= 0.5;
+    text(wrap(companyName, bold, ns, nameMax)[0] ?? "", M, H - 46, { f: bold, size: ns, color: WHITE });
+    text(title, right, H - 42, { f: titleFont, size: titleSize, color: WHITE, align: "right" });
+    text(`# ${doc.number}`, right, H - 59, { size: base + 1, color: WHITE, align: "right" });
+    const t0 = H - art.h - 12;
+    let l = drawLogo(M, t0, "left");
+    l = drawOrg(M, l, "left", false);
+    let r = t0;
+    if (!isQuote && priced) {
+      text(L.balanceDue, right, r - base, { f: bold, size: base - 0.5, color: MUTED, align: "right" });
+      text(`$${num2(balanceOf(doc))}`, right, r - base - 18, { f: bold, size: base + 5, color: INK, align: "right" });
+      r -= base + 26;
+    }
+    y = Math.min(l, r) - 10;
+  } else if (tp.header === "band") {
     page.drawRectangle({ x: 0, y: H - 100, width: W, height: 100, color: accent });
     text(companyName, M, H - 58, { f: bold, size: 15, color: rgb(1, 1, 1) });
     text(title, right, H - 54, { f: titleFont, size: titleSize, color: rgb(1, 1, 1), align: "right" });
@@ -232,9 +276,9 @@ export async function buildSalesPdf(inputRaw: PdfInput): Promise<Uint8Array> {
     const h = base + 12;
     const filled = tp.table === "dark" || tp.table === "accent";
     if (tp.table === "lines") page.drawLine({ start: { x: M, y: y - h }, end: { x: right, y: y - h }, thickness: 1.5, color: accent });
-    else if (tp.table === "light") page.drawRectangle({ x: M, y: y - h, width: right - M, height: h, color: accent, opacity: 0.12 });
+    else if (tp.table === "light") box(M, y - h, right - M, h, { color: accent, opacity: 0.12 });
     else if (tp.table === "grid") page.drawRectangle({ x: M, y: y - h, width: right - M, height: h, color: rgb(0.945, 0.96, 0.976), borderColor: rgb(0.8, 0.82, 0.86), borderWidth: 0.8 });
-    else page.drawRectangle({ x: M, y: y - h, width: right - M, height: h, color: accent });
+    else box(M, y - h, right - M, h, { color: accent });
     const c = filled ? rgb(1, 1, 1) : INK;
     const ty = y - h + 7;
     if (!tp.receipt) text("#", M + 12, ty, { f: bold, color: c, align: "center" });
@@ -250,6 +294,8 @@ export async function buildSalesPdf(inputRaw: PdfInput): Promise<Uint8Array> {
     const descL = l.description && !tp.receipt ? wrap(l.description, font, base - 0.5, descMax) : [];
     const h = nameL.length * (base + 4) + descL.length * (base + 2) + 10;
     if (ensure(h)) head();
+    // El fondo del renglón va primero: dibujado después aclaraba las letras
+    if (tp.table === "accent" && i % 2) page.drawRectangle({ x: M, y: y - h, width: right - M, height: h, color: rgb(0.973, 0.98, 0.988) });
     let yy = y - base - 2;
     if (!tp.receipt) text(String(i + 1), M + 12, yy, { align: "center" });
     nameL.forEach((t) => { text(t, cName, yy, { size: base + 0.5, color: INK }); yy -= base + 4; });
@@ -261,7 +307,6 @@ export async function buildSalesPdf(inputRaw: PdfInput): Promise<Uint8Array> {
       text(num2((Number(l.quantity) || 0) * (Number(l.rate) || 0)), cAmt, y - base - 2, { align: "right" });
     }
     if (variant === "packing") page.drawRectangle({ x: cAmt - 12, y: y - base - 4, width: 10, height: 10, borderColor: MUTED, borderWidth: 0.8 });
-    if (tp.table === "accent" && i % 2) page.drawRectangle({ x: M, y: y - h, width: right - M, height: h, color: rgb(0.973, 0.98, 0.988), opacity: 0.6 });
     y -= h;
     if (tp.table === "grid") page.drawRectangle({ x: M, y, width: right - M, height: h, borderColor: rgb(0.8, 0.82, 0.86), borderWidth: 0.6 });
     else page.drawLine({ start: { x: M, y }, end: { x: right, y }, thickness: 0.6, color: LINE });
@@ -300,7 +345,7 @@ export async function buildSalesPdf(inputRaw: PdfInput): Promise<Uint8Array> {
     rows.forEach((r) => {
       const acc = r.shade && tp.totals === "accent";
       const tw = tp.receipt ? right - M : 230;
-      if (r.shade && tp.totals !== "plain") page.drawRectangle({ x: right - tw, y: y - 18, width: tw, height: 24, color: acc ? accent : SHADE });
+      if (r.shade && tp.totals !== "plain") box(right - tw, y - 18, tw, 24, { color: acc ? accent : SHADE });
       if (r.shade && tp.totals === "plain") page.drawLine({ start: { x: right - tw, y: y + 6 }, end: { x: right, y: y + 6 }, thickness: 1.2, color: INK });
       if (tp.totals === "box") page.drawRectangle({ x: right - tw, y: y - 18, width: tw, height: 24, borderColor: LINE, borderWidth: 0.6 });
       const white = rgb(1, 1, 1);

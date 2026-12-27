@@ -1,4 +1,5 @@
 import type { PDFFont, PDFImage, PDFPage, RGB } from "pdf-lib";
+import { ART_FOOT, ArtId, Shape, artColor, artOf } from "@/lib/pdf-art";
 
 // =====================================================================
 // Paso 7.5b · Dibujo del reporte de servicio (PDF real, tamaño carta) con 3 plantillas.
@@ -9,10 +10,10 @@ import type { PDFFont, PDFImage, PDFPage, RGB } from "pdf-lib";
 // Paso 7.5c: 13 plantillas. Cada una combina un estilo de encabezado, de títulos y de la banda de resumen,
 // con su color principal (primary) y su color de detalle (accent). Si la empresa elige su color de marca,
 // ese color reemplaza al principal (y al de detalle en las plantillas marcadas con brandAccent).
-export type SRHeader = "plain" | "band" | "centered" | "boxed" | "topbar" | "sidebar";
+export type SRHeader = "plain" | "band" | "centered" | "boxed" | "topbar" | "sidebar" | "art";
 export type SRHeading = "bar" | "underline" | "caps" | "pill" | "dot";
 export type SRFacts = "soft" | "outline" | "solid" | "lines";
-export type SRTplCfg = { header: SRHeader; heading: SRHeading; facts: SRFacts; primary: string; accent: string; head?: string; brandAccent?: boolean };
+export type SRTplCfg = { header: SRHeader; heading: SRHeading; facts: SRFacts; primary: string; accent: string; head?: string; brandAccent?: boolean; art?: ArtId };
 export const SR_TPL = {
   classic:   { header: "plain",    heading: "bar",       facts: "soft",    primary: "#0f766e", accent: "#14a39a", brandAccent: true },
   modern:    { header: "band",     heading: "bar",       facts: "soft",    primary: "#0f766e", accent: "#e8713a", head: "#0b1f3a" },
@@ -27,6 +28,19 @@ export const SR_TPL = {
   graphite:  { header: "band",     heading: "caps",      facts: "lines",   primary: "#1f2937", accent: "#f59e0b", head: "#111827" },
   royal:     { header: "centered", heading: "pill",      facts: "solid",   primary: "#5b21b6", accent: "#c4b5fd", brandAccent: true },
   sky:       { header: "topbar",   heading: "bar",       facts: "outline", primary: "#0369a1", accent: "#0ea5e9", brandAccent: true },
+  // Paso P.2: 12 con dibujo (los mismos de las cotizaciones y facturas)
+  tide: { header: "art", art: "tide", heading: "dot", facts: "soft", primary: "#0f4c81", accent: "#38bdf8" },
+  vector: { header: "art", art: "vector", heading: "bar", facts: "outline", primary: "#c2541f", accent: "#e8713a" },
+  arches: { header: "art", art: "arches", heading: "pill", facts: "soft", primary: "#0f766e", accent: "#2dd4bf" },
+  prism: { header: "art", art: "prism", heading: "underline", facts: "solid", primary: "#4338ca", accent: "#818cf8" },
+  horizon: { header: "art", art: "horizon", heading: "dot", facts: "soft", primary: "#9f1239", accent: "#fb7185" },
+  skyline: { header: "art", art: "skyline", heading: "bar", facts: "outline", primary: "#33475b", accent: "#e8713a" },
+  hardwood: { header: "art", art: "hardwood", heading: "underline", facts: "soft", primary: "#7a4a24", accent: "#c08a52" },
+  garden: { header: "art", art: "garden", heading: "dot", facts: "soft", primary: "#2f6b2f", accent: "#84cc16" },
+  water: { header: "art", art: "water", heading: "pill", facts: "soft", primary: "#0369a1", accent: "#38bdf8" },
+  voltage: { header: "art", art: "voltage", heading: "caps", facts: "solid", primary: "#111827", accent: "#eab308" },
+  climate: { header: "art", art: "climate", heading: "bar", facts: "outline", primary: "#1d4e89", accent: "#e8622c" },
+  sparkle: { header: "art", art: "sparkle", heading: "dot", facts: "soft", primary: "#0e7490", accent: "#22d3ee" },
 } satisfies Record<string, SRTplCfg>;
 export type SRTemplate = keyof typeof SR_TPL;
 export const SR_TEMPLATES = Object.keys(SR_TPL) as SRTemplate[];
@@ -63,6 +77,7 @@ export type SRDoc = {
   thanks: string;
   fileName: string;
   footer: string;
+  noBrand?: boolean; // marca blanca: el archivo no dice BrightPro por dentro
 };
 
 const safe = (t: unknown) => String(t ?? "").replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/−/g, "-").replace(/→/g, ">")
@@ -83,7 +98,7 @@ export async function buildServiceReportPdf(doc: SRDoc): Promise<Uint8Array> {
     head: hex(cfg.head), headInk: dark(cfg.head) ? hex("#ffffff") : hex("#0b1f3a"),
   };
   const pdf = await PDFDocument.create();
-  pdf.setTitle(`${doc.title} · ${doc.company.name}`); pdf.setAuthor(doc.company.name); pdf.setCreator("BrightPro");
+  pdf.setTitle(`${doc.title} · ${doc.company.name}`); pdf.setAuthor(doc.company.name); pdf.setCreator(doc.noBrand ? doc.company.name : "BrightPro");
   const font = await pdf.embedFont(StandardFonts.Helvetica), bold = await pdf.embedFont(StandardFonts.HelveticaBold);
   const W = 612, H = 792, M = 44, CW = W - M * 2, BOTTOM = M + 30;
   let page: PDFPage = pdf.addPage([W, H]);
@@ -121,7 +136,14 @@ export async function buildServiceReportPdf(doc: SRDoc): Promise<Uint8Array> {
       page.drawSvgPath("M 2.4 5.2 L 4.3 7.2 L 7.8 3", { x, y: top, borderColor: hex("#ffffff"), borderWidth: 1.4 });
     } else rr(x, top, 10, 10, 2.5, { border: P.light, bw: 0.9 });
   };
-  const newPage = () => { page = pdf.addPage([W, H]); y = H - M; if (cfg.header === "sidebar") page.drawRectangle({ x: 0, y: 0, width: 14, height: H, color: P.primary }); };
+  // Paso P.2: dibujo SVG de la plantilla (arriba en la primera hoja, abajo en todas)
+  const art = cfg.art ? artOf(cfg.art) : null;
+  const drawArt = (shapes: Shape[], top: number) => shapes.forEach((q) => {
+    const c = hex(artColor(q, cfg.primary));
+    page.drawSvgPath(q.d, q.w ? { x: 0, y: top, borderColor: c, borderWidth: q.w, borderOpacity: q.o ?? 1 } : { x: 0, y: top, color: c, opacity: q.o ?? 1, borderWidth: 0 });
+  });
+  if (art?.bottom?.length) drawArt(art.bottom, ART_FOOT);
+  const newPage = () => { page = pdf.addPage([W, H]); y = H - M; if (art?.bottom?.length) drawArt(art.bottom, ART_FOOT); if (cfg.header === "sidebar") page.drawRectangle({ x: 0, y: 0, width: 14, height: H, color: P.primary }); };
   const need = (h: number) => { if (y - h < BOTTOM) newPage(); };
   const imgCache = new Map<Uint8Array, PDFImage | null>();
   const jpg = async (b: Uint8Array) => {
@@ -164,7 +186,32 @@ export async function buildServiceReportPdf(doc: SRDoc): Promise<Uint8Array> {
     return x;
   };
 
-  if (cfg.header === "band") {
+  if (art) {
+    drawArt(art.top, H);
+    if (art.mode === "band") {
+      // Empresa y título en blanco sobre el dibujo; el logo y los datos, abajo en limpio
+      const tw = wOf(doc.title, 21, bold), room = W - M * 2 - tw - 20;
+      let ns = 17; while (ns > 10 && wOf(doc.company.name, ns, bold) > room) ns -= 0.5;
+      T(fit(doc.company.name, ns, room, bold), M, H - 44, ns, bold, white);
+      T(doc.title, W - M - tw, H - 42, 21, bold, white);
+      T(doc.headline.number, W - M - wOf(doc.headline.number, 9.5), H - 58, 9.5, font, white);
+      const top = H - art.h - 8;
+      const d = logo ? logoDims(150, 50) : { w: 0, h: 0 };
+      if (logo) page.drawImage(logo, { x: M, y: top - d.h, width: d.w, height: d.h });
+      const ls = doc.company.lines.slice(0, 3);
+      ls.forEach((l, i) => { const t = fit(l, 8.5, 260); T(t, logo ? W - M - wOf(t, 8.5) : M, top - 9 - i * 12.5, 8.5, font, P.gray); });
+      y = top - Math.max(d.h, ls.length * 12.5) - 24;
+    } else {
+      const top = H - 34 - (art.drop ?? 0);
+      const d = logoOrName(M, top, 130, 54, P.primary);
+      const rh = companyRight(top);
+      y = Math.min(top - d.h, top - rh) - 28;
+      titleLine(y, P.primary);
+      y -= 9; page.drawRectangle({ x: M, y: y - 2, width: 46, height: 3, color: P.accent });
+      T(doc.headline.number, W - M - wOf(doc.headline.number, 9.5, bold), y + 11, 9.5, bold, P.primary);
+      y -= 20;
+    }
+  } else if (cfg.header === "band") {
     // Banda de color arriba, a todo lo ancho
     const bandH = 118;
     page.drawRectangle({ x: 0, y: H - bandH, width: W, height: bandH, color: P.head });

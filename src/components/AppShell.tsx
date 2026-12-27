@@ -66,6 +66,8 @@ const SETTINGS: NavItem = { label: "Settings", href: "/dashboard/settings", icon
 const FINANCE_NAV: NavItem[] = [
   { label: "Home", href: "/dashboard", roles: ["owner", "manager", "office"], icon: "M4 10.2 12 4l8 6.2V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z" },
   { label: "Customers", href: "/dashboard/customers", addHref: "/dashboard/customers/new", icon: "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.3a3.5 3.5 0 0 1 0 6.4M18.5 14.2a6.5 6.5 0 0 1 3 5.8", roles: ["owner", "manager", "office"] },
+  // Paso P.2: prospectos (gente que pidió precio y todavía no es cliente), separados de Clientes
+  { label: "Prospect Leads", href: "/dashboard/prospects", addHref: "/dashboard/prospects?new=1", addLabel: "Prospect", icon: "M10 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3.5 20a6.5 6.5 0 0 1 7.5-6.4M17 20.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM19.5 19.5 22 22", roles: ["owner", "manager", "office"] },
   { label: "Product Catalog", icon: "M5 8.5h14l-1.2 11a1.5 1.5 0 0 1-1.5 1.3H7.7a1.5 1.5 0 0 1-1.5-1.3zM9 8.5V7a3 3 0 0 1 6 0v1.5M9.5 13h5", roles: ["owner", "manager", "office"],
     children: [
       { label: "Items", href: "/dashboard/items", addHref: "/dashboard/items/new", icon: "" },

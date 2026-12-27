@@ -163,7 +163,7 @@ export default function ScheduleBoard({ companyId, settings, types, team, canSee
       // Paso 6.5: días libres del equipo (si falta el SQL, el calendario sigue igual)
       sb.from("team_time_off").select(OFF_SELECT).eq("company_id", companyId)
         .lt("starts_at", rangeEnd.toISOString()).gt("ends_at", rangeStart.toISOString()).order("starts_at").limit(1000),
-      sb.from("leads").select(LEAD_SELECT).eq("company_id", companyId).in("status", ["new", "contacted"])
+      sb.from("leads").select(LEAD_SELECT).eq("company_id", companyId).neq("source", "manual").in("status", ["new", "contacted"])
         .lt("preferred_start", rangeEnd.toISOString()).gte("preferred_start", rangeStart.toISOString()).limit(300),
       isTrees ? sb.from("tree_visits").select("id, customer_name, visit_at, quote_id, address:customer_addresses(street)").eq("company_id", companyId)
         .lt("visit_at", rangeEnd.toISOString()).gte("visit_at", rangeStart.toISOString()).order("visit_at").limit(300) : null,

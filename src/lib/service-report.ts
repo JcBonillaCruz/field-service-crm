@@ -1,3 +1,4 @@
+import { noBrandNow } from "@/lib/report-pdf";
 import { createClient } from "@/lib/supabase/client";
 import { addressLine, SiteAddress } from "@/lib/jobs";
 import { DRAIN_PROBLEMS, OFFICE_NOTE, FormData, FormDef, FormKind, readSignature, FormTx, displayValue, formTitle, localizeSections, readFindings, readMedia, visibleSections } from "@/lib/job-forms";
@@ -315,6 +316,7 @@ export async function buildServiceReportDoc(src: ReportSource, opts: SROptions, 
 
   return {
     template: opts.template, brand: opts.brand, lang, title: R.title,
+    noBrand: noBrandNow(),
     company: { name: src.companyName, lines: src.companyLines, logo: src.logo },
     headline: { customer: j.customer_name, address: addressLine(j.site_address) || R.visit, number: R.jobNo(j.number) },
     facts, sections, thanks: R.thanks(src.companyName), footer: `${R.title} · ${R.jobNo(j.number)}`,

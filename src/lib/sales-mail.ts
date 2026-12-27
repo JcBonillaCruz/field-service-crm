@@ -89,7 +89,7 @@ ${isQuote && o.doc.expiry_date ? `<p style="margin:4px 0 0;color:#64748b;font-si
 }
 
 // Paso 6.2d · Idioma del enlace público /share: ?lang= (el cliente lo cambió) → el de su ficha → el de su navegador
-export async function shareLang(customerId: string | null | undefined, override: string | null | undefined, acceptLanguage: string | null): Promise<DocLang> {
+export async function shareLang(customerId: string | null | undefined, override: string | null | undefined, acceptLanguage: string | null, leadId?: string | null): Promise<DocLang> {
   if (override === "en" || override === "es") return override;
   const { admin } = await import("@/lib/push");
   const db = admin();
@@ -97,6 +97,9 @@ export async function shareLang(customerId: string | null | undefined, override:
     const { data } = await db.from("customers").select("language").eq("id", customerId).maybeSingle();
     const l = (data as { language?: string | null } | null)?.language;
     if (l) return docLangOf(l);
+  } else if (db && leadId) {
+    const { data } = await db.from("leads").select("lang").eq("id", leadId).maybeSingle();
+    if ((data as { lang?: string } | null)?.lang) return docLangOf((data as { lang: string }).lang);
   }
   return /^\s*es\b/i.test(acceptLanguage ?? "") ? "es" : "en";
 }

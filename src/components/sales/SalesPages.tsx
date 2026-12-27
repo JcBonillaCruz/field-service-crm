@@ -6,7 +6,8 @@ import { notFound, redirect } from "next/navigation";
 import { getSession } from "@/lib/session";
 import { DocKind, SalesDoc, SalesLine, SalesModule, Subscription, canManageSales } from "@/lib/sales";
 import { findView, loadViews } from "@/lib/catalog-server";
-import { loadDoc, loadFormData, loadPrefs, loadSubscription } from "@/lib/sales-server";
+import { loadDoc, loadFormData, loadPrefs, loadProspects, loadSubscription } from "@/lib/sales-server";
+import { leadKey } from "@/lib/prospects";
 import { Row } from "@/lib/catalog-views";
 import NoAccess from "@/components/customers/NoAccess";
 import ViewForm from "@/components/catalog/ViewForm";
@@ -78,7 +79,10 @@ async function openDraft(supabase: SupabaseClient, companyId: string, w: { id?: 
 export async function NewDocPage({ kind, searchParams }: { kind: DocKind; searchParams: { clone?: string; customer?: string; walkthrough?: string; trees?: string; coupon?: string; lead?: string; site?: string; staged?: string; draft?: string } }) {
   const { supabase, current, user } = await guard();
   if (!canManageSales(current.role)) return <NoAccess />;
-  const [form, draft] = await Promise.all([loadFormData(supabase, current.id), searchParams.draft ? openDraft(supabase, current.id, { id: searchParams.draft }) : null]);
+  const [form, draft, prospects] = await Promise.all([loadFormData(supabase, current.id), searchParams.draft ? openDraft(supabase, current.id, { id: searchParams.draft }) : null,
+    kind === "quote" ? loadProspects(supabase, current.id) : undefined]);
+  // Paso P.2: ?lead=… sin cliente → la cotización es del prospecto
+  const party = searchParams.customer ?? (kind === "quote" && searchParams.lead && isUuid(searchParams.lead) ? leadKey(searchParams.lead) : undefined);
   const fresh = !Object.keys(searchParams).some((k) => !["draft", "staged", "restore"].includes(k));
   let doc: SalesDoc | null = null; let lines: SalesLine[] = [];
   if (searchParams.clone) {
@@ -90,7 +94,7 @@ export async function NewDocPage({ kind, searchParams }: { kind: DocKind; search
   if (kind === "quote" && moduleOf(current.industry) === "construction" && (searchParams.staged === "1" || cloneStaged || draft?.kind === "staged")) {
     const sd = await stagedData(supabase, current.id, current.role, cloneStaged ? doc!.id : undefined);
     return <StagedQuoteForm draft={draft?.kind === "staged" ? draft : null} fresh={fresh} companyId={current.id} actor={actorOf(user)} customers={form.customers} prefs={form.prefs} taxRates={form.taxRates}
-      templates={sd.templates} items={sd.items} canCost={sd.canCost} costs={sd.costs} doc={doc} staged={cloneStaged} clone={Boolean(doc)} presetCustomer={searchParams.customer} />;
+      templates={sd.templates} items={sd.items} canCost={sd.canCost} costs={sd.costs} doc={doc} staged={cloneStaged} clone={Boolean(doc)} presetCustomer={party} prospects={prospects} />;
   }
   // Paso 7.2: cotización desde una revisión de casa (limpieza): cliente, dirección y renglones sugeridos
   type Walk = { id: string; customer_id: string | null; address_id: string | null };
@@ -118,14 +122,14 @@ export async function NewDocPage({ kind, searchParams }: { kind: DocKind; search
     }
   }
   return <DocForm draft={draft?.kind === kind ? draft : null} fresh={fresh} kind={kind} companyId={current.id} actor={actorOf(user)} {...form} doc={doc} lines={lines} clone={Boolean(doc)}
-    presetCustomer={walk?.customer_id ?? tree?.customer_id ?? searchParams.customer} presetSite={walk?.address_id ?? tree?.address_id ?? searchParams.site ?? undefined} treeVisitId={tree?.id} presetNotes={tree?.notes} walkthroughId={walk?.id} leadId={kind === "quote" && !doc ? searchParams.lead : undefined}
+    prospects={prospects} presetCustomer={walk?.customer_id ?? tree?.customer_id ?? party} presetSite={walk?.address_id ?? tree?.address_id ?? searchParams.site ?? undefined} treeVisitId={tree?.id} presetNotes={tree?.notes} walkthroughId={walk?.id} leadId={kind === "quote" && !doc ? searchParams.lead : undefined}
     presetCoupon={walk && searchParams.coupon ? form.coupons.find((c) => c.code === searchParams.coupon)?.code : undefined} />;
 }
 
 export async function EditDocPage({ kind, id }: { kind: DocKind; id: string }) {
   const { supabase, current, user } = await guard();
   if (!canManageSales(current.role)) return <NoAccess />;
-  const [d, form] = await Promise.all([loadDoc(supabase, current.id, kind, id), loadFormData(supabase, current.id)]);
+  const [d, form, prospects] = await Promise.all([loadDoc(supabase, current.id, kind, id), loadFormData(supabase, current.id), kind === "quote" ? loadProspects(supabase, current.id) : undefined]);
   if (!d) notFound();
   // Paso C.5: una orden de cambio se edita en su pantalla, dentro del proyecto
   if (kind === "quote" && d.doc.change_order && d.doc.construction_project_id) redirect(`/dashboard/construction/projects/${d.doc.construction_project_id}/change-orders/${d.doc.id}`);
@@ -135,9 +139,9 @@ export async function EditDocPage({ kind, id }: { kind: DocKind; id: string }) {
   if (staged) {
     const sd = await stagedData(supabase, current.id, current.role, d.doc.id);
     return <StagedQuoteForm draft={draft?.kind === "staged" ? draft : null} companyId={current.id} actor={actorOf(user)} customers={form.customers} prefs={form.prefs} taxRates={form.taxRates}
-      templates={sd.templates} items={sd.items} canCost={sd.canCost} costs={sd.costs} doc={d.doc} staged={staged} />;
+      templates={sd.templates} items={sd.items} canCost={sd.canCost} costs={sd.costs} doc={d.doc} staged={staged} prospects={prospects} />;
   }
-  return <DocForm draft={draft?.kind === kind ? draft : null} kind={kind} companyId={current.id} actor={actorOf(user)} {...form} doc={d.doc} lines={d.lines} />;
+  return <DocForm draft={draft?.kind === kind ? draft : null} kind={kind} companyId={current.id} actor={actorOf(user)} {...form} doc={d.doc} lines={d.lines} prospects={prospects} />;
 }
 
 export async function DocPage({ kind, id }: { kind: DocKind; id: string }) {

@@ -11,6 +11,6 @@ export default async function LeadsPage({ searchParams }: { searchParams?: { lea
   const { supabase, current } = await getSession();
   if (!current) redirect("/dashboard");
   if (!canManageJobs(current.role)) redirect("/dashboard/jobs/mine");
-  const { data } = await supabase.from("leads").select(LEAD_SELECT).eq("company_id", current.id).order("created_at", { ascending: false }).limit(500);
+  const { data } = await supabase.from("leads").select(LEAD_SELECT).eq("company_id", current.id).neq("source", "manual").order("created_at", { ascending: false }).limit(500);
   return <LeadsInbox companyId={current.id} initial={(data ?? []) as Lead[]} openId={searchParams?.lead} canSetup={current.role === "owner" || current.role === "manager"} />;
 }
