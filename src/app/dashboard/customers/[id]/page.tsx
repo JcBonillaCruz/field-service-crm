@@ -15,6 +15,7 @@ import { CustomerProfitPanel } from "@/components/expenses/ProfitPanels";
 import SiteEquipment from "@/components/jobs/forms/SiteEquipment";
 import { cityLine } from "@/lib/customers";
 import { canManageJobs } from "@/lib/jobs";
+import { canManageSales } from "@/lib/sales";
 import { Plan, loadPlans } from "@/lib/maintenance";
 import CustomerPlansList from "@/components/customers/CustomerPlansList";
 import { getLocale, getTranslations } from "next-intl/server";
@@ -71,6 +72,8 @@ export default async function CustomerPage({
     })).catch(() => ({ source: null, referrer: null, referrals: [] as { id: string; display_name: string; created_at: string }[] })),
   ]);
   // Paso P.2: prospecto(s) de donde viene este cliente
+  const { data: qRows } = canManageSales(current.role) ? await supabase.from("sales_docs").select("id, number, status, total, doc_date").eq("company_id", current.id).eq("customer_id", c.id).eq("kind", "quote").order("created_at", { ascending: false }).limit(20) : { data: [] };
+  const quotes = (qRows ?? []) as { id: string; number: string; status: string; total: number; doc_date: string }[];
   const { data: fromLeads } = await supabase.from("leads").select("id, name, created_at, converted_at").eq("company_id", current.id).eq("customer_id", c.id).order("created_at", { ascending: false }).limit(10);
   const origins = (fromLeads ?? []) as { id: string; name: string; created_at: string; converted_at: string | null }[];
   const day = (iso: string) => new Date(iso).toLocaleDateString(tag, { month: "short", day: "numeric", year: "numeric" });
@@ -260,6 +263,16 @@ export default async function CustomerPage({
                 {c.shipping_attention && <><dt className="text-slate-500">{t("shipAttn")}</dt><dd className="text-slate-800">{c.shipping_attention}</dd></>}
               </dl>
             </Accordion>
+
+            {quotes.length > 0 && (
+              <Accordion flat title={tPros("quotes")} count={quotes.length}>
+                <ul className="space-y-1">
+                  {quotes.map((q) => <li key={q.id}><Link prefetch={false} href={`/dashboard/quotes/${q.id}`} className="flex items-center justify-between gap-3 rounded-lg px-2 py-1.5 text-sm transition-colors hover:bg-[#f0faf7]">
+                    <span className="min-w-0"><span className="block font-medium text-[#0f766e]">{q.number}</span><span className="block text-[12.5px] text-slate-500">{day(`${q.doc_date}T12:00:00`)}</span></span>
+                    <span className="font-semibold tabular-nums text-[#0b1f3a]">{Number(q.total).toLocaleString("en-US", { style: "currency", currency: c.currency || "USD" })}</span></Link></li>)}
+                </ul>
+              </Accordion>
+            )}
 
             {/* Paso P.2: su historia como prospecto (notas, archivos y seguimiento siguen ahí) */}
             {origins.length > 0 && (

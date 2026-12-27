@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
@@ -11,11 +11,21 @@ import { savePdf } from "@/components/sales/TemplateModals";
 import { Toast, XButton } from "@/components/sales/SalesBits";
 
 // Miniatura real del documento con esa plantilla
-function Thumb({ tpl, doc, lines, prefs, company, scale }: { tpl: TplDef; doc: SalesDoc; lines: SalesLine[]; prefs: SalesPrefs; company: string; scale: number }) {
+function Thumb({ tpl, doc, lines, prefs, company }: { tpl: TplDef; doc: SalesDoc; lines: SalesLine[]; prefs: SalesPrefs; company: string }) {
   const lang = useLocale() === "es" ? "es" : "en";
   const p = { ...prefs, pdf_settings: { ...prefs.pdf_settings, template: tpl.id, accent: "" } };
+  // Se achica al ancho real de la tarjeta (antes era un tamaño fijo y se cortaba a la derecha)
+  const box = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(0.25);
+  useLayoutEffect(() => {
+    const el = box.current; if (!el) return;
+    const fit = () => setScale(el.clientWidth / 820);
+    fit();
+    const ro = new ResizeObserver(fit); ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   return (
-    <div className="pointer-events-none relative overflow-hidden bg-white" style={{ height: 1060 * scale }}>
+    <div ref={box} className="pointer-events-none relative aspect-[820/1000] overflow-hidden bg-white">
       <div className="absolute left-0 top-0 origin-top-left" style={{ width: 820, transform: `scale(${scale})` }}>
         <DocPaper doc={doc} lines={lines} prefs={p} companyName={company} ribbon={false} stack={false} lang={lang} />
       </div>
@@ -35,7 +45,7 @@ export default function TemplateGallery({ companyId, prefs, company, sample, sam
   const [preview, setPreview] = useState<TplDef | null>(null);
   const [busy, setBusy] = useState("");
   const [toast, setToast] = useState("");
-  const groups = useMemo(() => CATEGORIES.filter((c) => cat === "all" || c.id === cat).map((c) => ({ ...c, items: TEMPLATE_DEFS.filter((t) => t.category === c.id) })), [cat]);
+  const groups = useMemo(() => [...CATEGORIES].sort((a, b) => Number(b.id === "premium") - Number(a.id === "premium")).filter((c) => cat === "all" || c.id === cat).map((c) => ({ ...c, items: TEMPLATE_DEFS.filter((t) => t.category === c.id) })), [cat]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setPreview(null); };
     document.addEventListener("keydown", onKey); return () => document.removeEventListener("keydown", onKey);
@@ -81,14 +91,14 @@ export default function TemplateGallery({ companyId, prefs, company, sample, sam
         {groups.map((g) => (
           <section key={g.id}>
             <h2 className="mb-3 text-[13px] font-semibold uppercase tracking-wide text-slate-500">{catName(g.id)}</h2>
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-[repeat(auto-fill,minmax(210px,1fr))] sm:gap-5">
               {g.items.map((t) => {
                 const on = current === t.id;
                 return (
                   <div key={t.id} className="group">
                     <div role="button" tabIndex={0} onClick={() => setPreview(t)} onKeyDown={(e) => { if (e.key === "Enter") setPreview(t); }}
                       className={`relative cursor-pointer overflow-hidden rounded-xl border-2 bg-white transition-all group-hover:-translate-y-0.5 group-hover:shadow-lg ${on ? "border-[#0f766e] shadow-md" : "border-slate-200"}`}>
-                      <Thumb tpl={t} doc={sample} lines={sampleLines} prefs={prefs} company={company} scale={0.24} />
+                      <Thumb tpl={t} doc={sample} lines={sampleLines} prefs={prefs} company={company} />
                       {on && <span className="absolute left-2 top-2 rounded-full bg-[#0f766e] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white">★ {tr("selected")}</span>}
                       <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[#0b1f3a]/55 opacity-0 transition-opacity group-hover:opacity-100 [@media(hover:none)]:hidden">
                         <button type="button" onClick={(e) => { e.stopPropagation(); setPreview(t); }} className="w-28 rounded-lg bg-white py-1.5 text-sm font-medium text-[#0b1f3a] hover:bg-slate-100">{tr("preview")}</button>

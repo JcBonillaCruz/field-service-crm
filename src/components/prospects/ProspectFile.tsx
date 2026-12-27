@@ -127,7 +127,7 @@ export default function ProspectFile({ p, quotes, notes, files, activity, actor,
           <div className="min-w-0"><h1 className="truncate text-[20px] font-semibold tracking-tight text-[#0b1f3a] lg:text-2xl">{p.name}</h1>
             <p className="flex flex-wrap items-center gap-2 text-[13px] text-slate-500"><StagePill s={p.stage} />{p.source === "manual" ? t("byHand") : <SourceBadge source={p.source} />}</p></div></div>
         <div className="flex flex-wrap items-center gap-2">
-          {!done && <div className="w-[190px]"><SelectMenu value={p.stage} ariaLabel={t("stage")} options={PROSPECT_STAGES.map((s) => ({ value: s, label: t(`st.${s}`) }))} onChange={(v) => setStage(v as ProspectStage)} /></div>}
+          {!done && <div className="w-[215px]"><SelectMenu value={p.stage} ariaLabel={t("stage")} options={PROSPECT_STAGES.map((s) => ({ value: s, label: t(`st.${s}`) }))} onChange={(v) => setStage(v as ProspectStage)} /></div>}
           <Link prefetch={false} href={`/dashboard/quotes/new?customer=${done && p.customer_id ? p.customer_id : `lead:${p.id}`}`} className="flex min-h-[42px] items-center rounded-xl border border-[#0f766e] px-4 text-[14px] font-semibold text-[#0f766e] transition-colors hover:bg-[#f3fbf8]">{t("makeQuote")}</Link>
           {done ? (p.customer_id && <Link prefetch={false} href={`/dashboard/customers/${p.customer_id}`} className="flex min-h-[42px] items-center rounded-xl bg-[#0b1f3a] px-4 text-[14px] font-semibold text-white hover:bg-[#152b4d]">{t("openCustomer")}</Link>)
             : <button type="button" onClick={() => setConv(true)} className="min-h-[42px] rounded-xl bg-[#0b1f3a] px-4 text-[14px] font-semibold text-white transition-colors hover:bg-[#152b4d]">{t("convert")}</button>}

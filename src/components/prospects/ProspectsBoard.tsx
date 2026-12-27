@@ -78,7 +78,7 @@ export default function ProspectsBoard({ companyId, initial, initialQuotes, open
         <div className="flex items-center gap-3"><ProspectArt />
           <div><h1 className="text-[19px] font-semibold tracking-tight text-[#0b1f3a] lg:text-2xl">{t("title")}</h1><p className="text-[13.5px] text-slate-500">{t("intro")}</p></div></div>
         <div className="flex items-center gap-2">
-          <div className="w-[150px]"><SelectMenu value={period} ariaLabel={t("period")} options={PERIODS.map((p) => ({ value: p, label: t(`p.${p}`) }))} onChange={setPeriod} /></div>
+          <div className="w-[185px]"><SelectMenu value={period} ariaLabel={t("period")} options={PERIODS.map((p) => ({ value: p, label: t(`p.${p}`) }))} onChange={setPeriod} /></div>
           <button type="button" onClick={() => setAdding(true)} className="min-h-[42px] whitespace-nowrap rounded-xl bg-[#0b1f3a] px-4 text-[14px] font-semibold text-white transition-colors hover:bg-[#152b4d]">+ {t("newTitle")}</button>
         </div>
       </div>
@@ -117,7 +117,7 @@ export default function ProspectsBoard({ companyId, initial, initialQuotes, open
             const qs = byLead.get(r.id) ?? [], due = isDue(r);
             return (
               <Link key={r.id} prefetch={false} href={`/dashboard/prospects/${r.id}`}
-                className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 border-b border-slate-100 px-4 py-3 transition-colors last:border-b-0 hover:bg-[#f6fbfa] lg:grid-cols-[minmax(0,1.300fr)_minmax(0,1.200fr)_minmax(0,1fr)_170px_110px]">
+                className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 border-b border-slate-100 px-4 py-3 transition-colors last:border-b-0 hover:bg-[#f6fbfa] lg:grid-cols-[minmax(0,1.300fr)_minmax(0,1.200fr)_minmax(0,1fr)_170px_150px]">
                 <span className="min-w-0"><span className="block truncate text-[14.5px] font-semibold text-[#0b1f3a]">{r.name}</span><span className="block truncate text-[12.5px] text-slate-500">{[r.phone, r.email].filter(Boolean).join(" · ") || t("noContact")}</span></span>
                 <span className="row-start-2 min-w-0 lg:row-auto"><span className="block truncate text-[13.5px] text-[#0b1f3a]">{r.service || r.form_name || "—"}</span><span className="hidden truncate text-[12.5px] text-slate-500 lg:block">{leadAddress(r)}</span></span>
                 <span className="row-start-2 text-right text-[13px] text-slate-600 lg:row-auto lg:text-left">{qs.length ? <><b className="font-semibold tabular-nums text-[#0b1f3a]">{sx.money(Number(qs[0].total))}</b><span className="hidden lg:inline"> · {t("nQuotes", { n: qs.length })}</span></> : <span className="hidden text-slate-400 lg:inline">{t("noQuotes")}</span>}</span>
