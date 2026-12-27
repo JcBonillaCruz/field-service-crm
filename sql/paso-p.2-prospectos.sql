@@ -272,7 +272,7 @@ revoke all on function public.prospect_save(uuid, uuid, jsonb), public.prospect_
 grant execute on function public.prospect_save(uuid, uuid, jsonb), public.prospect_matches(uuid), public.prospect_convert(uuid, uuid, boolean) to authenticated;
 
 -- ---------- Marca blanca: también con acceso de por vida ----------
--- "De por vida" = cortesía sin fecha de fin (la que da el admin, también la de Fundador). La prueba y la cortesía por unos días no la tienen.
+-- "De por vida" = acceso a más de 20 años (cortesía o prueba sin fin que da el admin). La prueba normal y la cortesía por unos días no la tienen.
 create or replace function public.company_white_label(cid uuid) returns boolean language sql stable security definer set search_path to 'public' as $$
   select coalesce((select cp.white_label from public.company_plans cp where cp.company_id = cid), false)
     or exists (
@@ -280,7 +280,7 @@ create or replace function public.company_white_label(cid uuid) returns boolean 
       where b.company_id = cid and not coalesce(b.suspended, false)
         and (b.sub_status = 'active'
           or (b.plan in ('monthly', 'quarterly', 'semiannual', 'annual') and b.access_until >= now())
-          or (b.plan = 'courtesy' and b.access_until >= now() + interval '20 years'))
+          or (b.plan in ('courtesy', 'trial') and b.access_until >= now() + interval '20 years'))
     );
 $$;
 -- ¿Se quita "BrightPro" de lo que ve el cliente? Tiene marca blanca Y no pidió dejarlo a la vista
