@@ -6334,6 +6334,7 @@
     "import": "Importar"
   },
   "tplModal": {
+    "detail": "Detalle",
     "eLogoType": "Usa un logo PNG o JPG para que también salga en el PDF.",
     "eLogoSize": "El logo debe pesar menos de 2 MB.",
     "eLogoUp": "No se pudo subir el logo.",
@@ -8105,6 +8106,11 @@
     "wlKeepSub": "Aparece en letra pequeña al pie"
   },
   "tplGallery": {
+    "colors": "Colores",
+    "mainColor": "Principal",
+    "detailColor": "Detalle",
+    "saveColors": "Guardar colores",
+    "resetColors": "Volver a los colores del diseño",
     "eSave": "No se pudo guardar. ¿Corriste el SQL del Paso 3.31?",
     "nowYours": "\"{name}\" ya es tu plantilla.",
     "backQuote": "Volver a la cotización",
@@ -10828,6 +10834,7 @@
     "pending": "pendiente"
   },
   "srStudio": {
+    "detailColor": "Detalle",
     "title": "Reporte de servicio",
     "download": "Descargar",
     "print": "Imprimir",
@@ -10838,6 +10845,8 @@
     "preview": "Vista previa",
     "template": "Plantilla",
     "tpl": {
+      "signature": "Signature",
+      "signatureLight": "Signature Light",
       "classic": "Clásica",
       "modern": "Moderna",
       "minimal": "Minimal",

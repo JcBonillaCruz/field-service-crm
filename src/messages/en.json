@@ -6146,6 +6146,7 @@
     "import": "Import"
   },
   "tplModal": {
+    "detail": "Detail",
     "eLogoType": "Use a PNG or JPG logo so it also shows in the PDF.",
     "eLogoSize": "The logo must be smaller than 2 MB.",
     "eLogoUp": "The logo couldn't be uploaded.",
@@ -7917,6 +7918,11 @@
     "wlKeepSub": "Shown in small print in the footer"
   },
   "tplGallery": {
+    "colors": "Colors",
+    "mainColor": "Main",
+    "detailColor": "Detail",
+    "saveColors": "Save colors",
+    "resetColors": "Back to the design's colors",
     "eSave": "It couldn't be saved. Did you run the SQL for Paso 3.31?",
     "nowYours": "\"{name}\" is now your template.",
     "backQuote": "Back to quote",
@@ -10640,6 +10646,7 @@
     "pending": "pending"
   },
   "srStudio": {
+    "detailColor": "Detail",
     "title": "Service report",
     "download": "Download",
     "print": "Print",
@@ -10650,6 +10657,8 @@
     "preview": "Preview",
     "template": "Template",
     "tpl": {
+      "signature": "Signature",
+      "signatureLight": "Signature Light",
       "classic": "Classic",
       "modern": "Modern",
       "minimal": "Minimal",

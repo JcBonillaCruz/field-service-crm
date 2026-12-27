@@ -73,9 +73,13 @@ export const ARTS = {
 export type ArtId = keyof typeof ARTS;
 export const artOf = (id: ArtId): Art => ARTS[id];
 
+// Segundo color con el que viene el dibujo (null = solo usa el color de la compañía)
+export const artDetail = (id: ArtId): string | null => artOf(id).top.find((s) => s.c && s.c !== "#ffffff")?.c ?? null;
+
 // Color final de un trazo según el color de la compañía
-export function artColor(s: Shape, accent: string): string {
-  if (s.c) return s.c;
+// (detail = segundo color escogido por la compañía; los trazos blancos se quedan blancos)
+export function artColor(s: Shape, accent: string, detail?: string | null): string {
+  if (s.c) return detail && s.c !== "#ffffff" ? detail : s.c;
   const m = /^#?([0-9a-f]{6})$/i.exec(accent.trim());
   const v = parseInt(m ? m[1] : "1a2744", 16), t = s.t ?? 0;
   const f = (x: number) => Math.round(t >= 0 ? x + (255 - x) * t : x * (1 + t)).toString(16).padStart(2, "0");

@@ -1,5 +1,6 @@
 "use client";
 
+import ColorPicker from "@/components/ui/ColorPicker";
 import { useCompanyModule } from "@/components/module-ctx";
 import { licenseExample } from "@/lib/admin-data";
 import { bustCache } from "@/lib/cache-client";
@@ -10,7 +11,7 @@ import { createClient } from "@/lib/supabase/client";
 import Link from "next/link";
 import { PdfSettings, SalesDoc, SalesLine, SalesPrefs, TEMPLATES, pdfOf } from "@/lib/sales";
 import DocPaper from "@/components/sales/DocPaper";
-import { tplOf } from "@/lib/pdf-templates";
+import { detailOf, tplOf } from "@/lib/pdf-templates";
 import { inputClass } from "@/components/customers/ui";
 import { Modal, btnGhost, btnPrimary } from "@/components/sales/SalesBits";
 import { useLocale, useTranslations } from "next-intl";
@@ -29,7 +30,7 @@ export function TemplateThumb({ t, accent }: { t: string; accent: string }) {
   const d = tplOf(t);
   return (
     <div className={`space-y-1.5 bg-white p-3 ${d.border ? "border-2 border-slate-300" : ""} ${d.receipt ? "mx-auto w-2/3" : ""}`}>
-      {d.header === "band" ? <div className="-mx-3 -mt-3 mb-2 flex h-7 items-center justify-between px-3" style={{ background: accent }}><span className="h-2 w-10 rounded bg-white/80" /><span className="h-3 w-8 rounded bg-white" /></div>
+      {d.header === "band" || d.header === "panel" ? <div className="-mx-3 -mt-3 mb-2 flex h-7 items-center justify-between px-3" style={{ background: accent }}><span className="h-2 w-10 rounded bg-white/80" /><span className="h-3 w-8 rounded bg-white" /></div>
         : d.header === "centered" ? <div className="flex flex-col items-center gap-1"><span className="h-4 w-10 rounded" style={{ background: `${accent}55` }} /><span className="h-2.5 w-12 rounded bg-slate-400" /></div>
           : <div className={`flex justify-between ${d.header === "reversed" ? "flex-row-reverse" : ""}`}><span className="h-4 w-10 rounded" style={{ background: `${accent}55` }} /><span className="h-3 w-12 rounded" style={{ background: d.header === "split" ? accent : "#94a3b8" }} /></div>}
       {[...Array(4)].map((_, i) => <span key={i} className="block h-1.5 rounded bg-slate-200" style={{ width: `${90 - i * 12}%` }} />)}
@@ -125,6 +126,8 @@ export function EditTemplateModal({ open, onClose, companyId, pdf, whiteLabel, p
                 <input value={p.accent} onChange={(e) => set({ accent: e.target.value.slice(0, 7) })} className="w-20 bg-transparent text-sm focus:outline-none" />
               </label>
             </div>
+            {/* Paso P.5: color de detalle (solo en las plantillas que usan dos colores) */}
+            {detailOf(p.template) && <div className="mt-3"><ColorPicker label={t("detail")} value={p.accent2 || detailOf(p.template)!} onChange={(c) => set({ accent2: c })} /></div>}
           </div>
           <div className="flex flex-wrap gap-6">
             <div><p className="mb-2 text-sm font-medium text-slate-700">{t("margins")}</p>{seg(p.margin, [["narrow", t("narrow")], ["normal", t("normal")], ["wide", t("wide")]], (v) => set({ margin: v }))}</div>

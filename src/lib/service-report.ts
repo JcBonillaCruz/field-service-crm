@@ -17,7 +17,7 @@ import { SRDoc, SRSection, SRTemplate, SR_TEMPLATES, buildServiceReportPdf } fro
 // =====================================================================
 export const MAX_REPORT_PHOTOS = 24;
 export type SRShow = { reason: boolean; trade: boolean; arrival: boolean; checklist: boolean; checklistWho: boolean; forms: boolean; items: boolean; equipment: boolean; notes: boolean; final: boolean; signature: boolean; photos: boolean; message: boolean };
-export type SROptions = { template: SRTemplate; brand: string | null; show: SRShow; photoPaths: string[] | null; noteIds: string[] | null; message: string };
+export type SROptions = { template: SRTemplate; brand: string | null; accent?: string | null; show: SRShow; photoPaths: string[] | null; noteIds: string[] | null; message: string };
 const isHex = (v: unknown): v is string => typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v);
 export const defaultSROptions = (): SROptions => ({
   template: "classic", brand: null,
@@ -27,7 +27,7 @@ export const defaultSROptions = (): SROptions => ({
 export function normalizeSROptions(o: Partial<SROptions> | null | undefined): SROptions {
   const d = defaultSROptions();
   if (!o) return d;
-  return { template: SR_TEMPLATES.includes(o.template as SRTemplate) ? (o.template as SRTemplate) : d.template, brand: isHex(o.brand) ? o.brand : null,
+  return { template: SR_TEMPLATES.includes(o.template as SRTemplate) ? (o.template as SRTemplate) : d.template, brand: isHex(o.brand) ? o.brand : null, accent: isHex(o.accent) ? o.accent : null,
     show: { ...d.show, ...(o.show ?? {}) }, photoPaths: Array.isArray(o.photoPaths) ? o.photoPaths : null,
     noteIds: Array.isArray(o.noteIds) ? o.noteIds : null, message: typeof o.message === "string" ? o.message : "" };
 }
@@ -315,7 +315,7 @@ export async function buildServiceReportDoc(src: ReportSource, opts: SROptions, 
   }
 
   return {
-    template: opts.template, brand: opts.brand, lang, title: R.title,
+    template: opts.template, brand: opts.brand, accent: opts.accent, lang, title: R.title,
     noBrand: noBrandNow(),
     company: { name: src.companyName, lines: src.companyLines, logo: src.logo },
     headline: { customer: j.customer_name, address: addressLine(j.site_address) || R.visit, number: R.jobNo(j.number) },

@@ -22,7 +22,7 @@ export const sampleOf = (mod: string | null | undefined) => S[mod ?? ""] ?? S.ge
 
 export type ReportSample = { company: { name: string; lines: string[]; logo: Uint8Array | null }; lang: "en" | "es"; mod: string | null | undefined };
 
-export function reportSampleDoc(o: ReportSample & { template: SRTemplate; brand: string | null; show: SRShow; message: string; cleaning: boolean; photos?: Uint8Array[] }): SRDoc {
+export function reportSampleDoc(o: ReportSample & { template: SRTemplate; brand: string | null; accent?: string | null; show: SRShow; message: string; cleaning: boolean; photos?: Uint8Array[] }): SRDoc {
   const R = reportTx(o.lang), es = o.lang === "es", s = sampleOf(o.mod), i = es ? 0 : 1, sh = o.show;
   const tech = "Carlos M.", by = `${tech} · ${es ? "10:40 a. m." : "10:40 AM"}`;
   const sec: SRSection[] = [];
@@ -39,7 +39,7 @@ export function reportSampleDoc(o: ReportSample & { template: SRTemplate; brand:
   if (sh.final && o.cleaning) sec.push({ kind: "final", title: es ? "Revisión final" : "Final check", byLine: by });
   if (sh.photos && o.photos?.length) sec.push({ kind: "photos", title: R.photos, items: o.photos.map((jpg, n) => ({ jpg, caption: n % 2 ? R.photo.after : R.photo.before })) });
   return {
-    template: o.template, brand: o.brand, lang: o.lang, title: R.title, noBrand: noBrandNow(), company: o.company,
+    template: o.template, brand: o.brand, accent: o.accent, lang: o.lang, title: R.title, noBrand: noBrandNow(), company: o.company,
     headline: { customer: "Maria Lopez", address: "1420 Maple Street, Plano, TX 75074", number: R.jobNo("JOB-000123") },
     facts: [{ label: R.serviceDate, value: es ? "27 dic 2026" : "Dec 27, 2026" }, { label: R.tech, value: tech }, { label: R.type, value: s.type[i] }],
     sections: sec, thanks: R.thanks(o.company.name), footer: `${R.title} · ${R.jobNo("JOB-000123")}`, fileName: "sample.pdf",

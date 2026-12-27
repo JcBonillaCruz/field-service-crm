@@ -1,16 +1,17 @@
-import type { ArtId } from "@/lib/pdf-art";
+import { ArtId, artDetail } from "@/lib/pdf-art";
 
 // 49 diseños de PDF (Quotes / Invoices). Cada uno es una mezcla de piezas que entienden
 // tanto la vista en pantalla (DocPaper) como el PDF real (sales-pdf).
 export type TplCategory = "standard" | "spreadsheet" | "premium" | "universal" | "retail";
 export type TplDef = {
   id: string; name: string; category: TplCategory; accent: string;
-  header: "classic" | "reversed" | "centered" | "band" | "split";
+  header: "classic" | "reversed" | "centered" | "band" | "split" | "panel"; // panel = letrero a la derecha, franja de datos y pie de color (Signature)
   table: "dark" | "light" | "lines" | "grid" | "accent";
   font: "sans" | "serif" | "mono";
   totals: "shade" | "accent" | "plain" | "box";
   meta: "right" | "row";
   border?: boolean; receipt?: boolean; titleWeight?: "light" | "bold"; icons?: boolean;
+  accent2?: string; light?: boolean; // Paso P.5: color de detalle y versión clara de "Signature"
   art?: ArtId; round?: boolean; // Paso P.2: dibujo SVG (pdf-art.ts) y esquinas redondas en la tabla y el total
 };
 
@@ -38,6 +39,9 @@ export const TEMPLATE_DEFS: TplDef[] = [
   t("spreadsheet-lite", "Spreadsheet - Lite", "spreadsheet", "#6b7280", { table: "grid", totals: "box", titleWeight: "bold" }),
   t("spreadsheet-compact", "Spreadsheet - Compact", "spreadsheet", "#0f172a", { table: "grid", border: true, totals: "box", font: "mono" }),
   t("spreadsheet-ledger", "Spreadsheet - Ledger", "spreadsheet", "#14532d", { table: "grid", totals: "box", font: "serif" }),
+  // Signature (Paso P.5): basado en la factura de Excel de la compañía, en oscuro y en claro
+  t("signature", "Signature ✦", "premium", "#071d49", { header: "panel", accent2: "#f97316", table: "accent", totals: "accent", titleWeight: "bold", icons: true }),
+  t("signature-light", "Signature Light ✦", "premium", "#1a2744", { header: "panel", accent2: "#e8713a", light: true, table: "accent", totals: "accent", titleWeight: "bold", icons: true }),
   // Premium con dibujo (Paso P.4: quedaron Mosaic, Voltage y Climate, más cinco nuevos de esa familia)
   ...([
     ["art-mosaic", "Mosaic ✦", "#1a2744", "mosaic", { table: "light" }], ["art-voltage", "Voltage ✦", "#111827", "voltage", {}], ["art-climate", "Climate ✦", "#1d4e89", "climate", {}],
@@ -76,16 +80,11 @@ export const TEMPLATE_DEFS: TplDef[] = [
 
 export const tplOf = (id?: string | null) => TEMPLATE_DEFS.find((x) => x.id === id) ?? TEMPLATE_DEFS[0];
 
-// Íconos de línea (24×24) que usan las plantillas ✦ en pantalla y en el PDF
-export const TPL_ICONS = {
-  user: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 20c0-3.3 3.6-6 8-6s8 2.7 8 6",
-  pin: "M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",
-  phone: "M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A16 16 0 0 1 4 5a1 1 0 0 1 1-1z",
-  mail: "M3 6h18v12H3zM3 7l9 6 9-6",
-  globe: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3c2.5 2.7 2.5 15.3 0 18M12 3c-2.5 2.7-2.5 15.3 0 18",
-  calendar: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4",
-  note: "M6 3h9l4 4v14H6zM15 3v4h4M9 12h6M9 16h6",
-  shield: "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z M9 12l2 2 4-4",
-  wallet: "M3 7h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H3zM3 7l12-4v4M16 13h2",
-  hash: "M9 4 7 20M17 4l-2 16M4 9h16M3 15h16",
-};
+// Íconos de las plantillas ✦ en pantalla y en el PDF (Paso P.5: sólidos)
+export { DOC_ICONS as TPL_ICONS } from "@/lib/doc-icons";
+
+// Segundo color (detalle) con el que viene la plantilla; null = esa plantilla solo usa un color
+export function detailOf(id?: string | null): string | null {
+  const d = tplOf(id);
+  return d.accent2 ?? (d.art ? artDetail(d.art) : null);
+}

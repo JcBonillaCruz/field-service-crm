@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useLocale } from "next-intl";
 
 // =====================================================================
 // Selector de color propio (igual en celular y computadora):
@@ -63,6 +64,7 @@ export default function ColorPicker({ label, value, onChange, cmyk = false, swat
   official?: Record<string, string>; officialLabel?: string; // Paso QR.2: CMYK oficial de cada color de marca (hex → "100, 89, 36, 30")
 }) {
   const [open, setOpen] = useState(false);
+  const es = useLocale() === "es";
   const [mode, setMode] = useState<"rgb" | "cmyk">("rgb");
   const safe = isHex(value) ? (value.startsWith("#") ? value : `#${value}`) : "#000000";
   const [hsv, setHsv] = useState<HSV>(() => { const { r, g, b } = hexToRgb(safe); return rgbToHsv(r, g, b); });
@@ -199,7 +201,7 @@ export default function ColorPicker({ label, value, onChange, cmyk = false, swat
             ))}
           </div>
           )}
-          <button type="button" onClick={() => setOpen(false)} className="mt-2 w-full rounded-lg py-2 text-[13px] font-semibold text-[#0f766e] hover:bg-[#f0faf7]">Done</button>
+          <button type="button" onClick={() => setOpen(false)} className="mt-2 w-full rounded-lg py-2 text-[13px] font-semibold text-[#0f766e] hover:bg-[#f0faf7]">{es ? "Listo" : "Done"}</button>
         </div>
       )}
     </div>

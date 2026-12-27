@@ -167,8 +167,8 @@ export default function ServiceReportStudio({ jobId, onClose, mode = "view", ini
   async function makeDefault() {
     if (!src) return;
     setBusy("default");
-    const { template, brand, show, message } = opts;
-    const { error } = await createClient().from("job_settings").update({ report_defaults: { template, brand, show, message }, updated_at: new Date().toISOString() }).eq("company_id", src.raw.job.company_id).select("company_id").single();
+    const { template, brand, accent, show, message } = opts;
+    const { error } = await createClient().from("job_settings").update({ report_defaults: { template, brand, accent: accent ?? null, show, message }, updated_at: new Date().toISOString() }).eq("company_id", src.raw.job.company_id).select("company_id").single();
     setBusy("");
     flash(error ? t("eDefault") : t("defaultSaved"));
   }
@@ -216,7 +216,7 @@ export default function ServiceReportStudio({ jobId, onClose, mode = "view", ini
           {SR_TEMPLATES.map((tp) => (
             <button key={tp} type="button" onClick={() => setOpts((o) => ({ ...o, template: tp }))} aria-pressed={opts.template === tp}
               className={`group rounded-xl border p-1.5 text-center transition-all hover:-translate-y-0.5 ${opts.template === tp ? "border-[#0f766e] bg-[#f3fbf8] ring-2 ring-[#0f766e]/15" : "border-slate-200 bg-slate-50 hover:border-slate-300"}`}>
-              <span className="block overflow-hidden rounded-md shadow-sm ring-1 ring-slate-200"><ReportPaper t={tp} brand={opts.brand} name={src?.companyName ?? ""} lang={lang} mod={mod} /></span>
+              <span className="block overflow-hidden rounded-md shadow-sm ring-1 ring-slate-200"><ReportPaper t={tp} brand={opts.brand} accent={opts.accent} name={src?.companyName ?? ""} lang={lang} mod={mod} /></span>
               <span className={`mt-1 block truncate text-[12px] font-semibold ${opts.template === tp ? "text-[#0f766e]" : "text-slate-600"}`}>{t(`tpl.${tp}`)}</span>
             </button>
           ))}
@@ -228,7 +228,7 @@ export default function ServiceReportStudio({ jobId, onClose, mode = "view", ini
         <h3 className="text-[14px] font-semibold text-[#0b1f3a]">{t("color")}</h3>
         <p className="text-[12px] text-slate-500">{t("colorHint")}</p>
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <button type="button" onClick={() => setOpts((o) => ({ ...o, brand: null }))} aria-pressed={!opts.brand}
+          <button type="button" onClick={() => setOpts((o) => ({ ...o, brand: null, accent: null }))} aria-pressed={!opts.brand}
             className={`h-8 whitespace-nowrap rounded-full border px-3 text-[12.5px] font-semibold ${!opts.brand ? "border-[#0f766e] bg-[#e9f7f4] text-[#0f766e]" : "border-slate-200 text-slate-600"}`}>{t("colorAuto")}</button>
           {src?.brandColor && (
             <button type="button" onClick={() => setOpts((o) => ({ ...o, brand: src.brandColor }))} aria-pressed={opts.brand === src.brandColor}
@@ -244,6 +244,7 @@ export default function ServiceReportStudio({ jobId, onClose, mode = "view", ini
         </div>
         <div className="mt-3 border-t border-slate-100 pt-3">
           <ColorPicker label={t("colorCustom")} value={opts.brand ?? tplColors(opts.template, null).primary} onChange={(c) => setOpts((o) => ({ ...o, brand: c }))} />
+          <div className="mt-3"><ColorPicker label={t("detailColor")} value={opts.accent ?? tplColors(opts.template, opts.brand).accent} onChange={(c) => setOpts((o) => ({ ...o, accent: c }))} /></div>
         </div>
       </section>
 

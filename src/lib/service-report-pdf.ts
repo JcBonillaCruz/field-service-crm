@@ -1,4 +1,5 @@
 import type { PDFFont, PDFImage, PDFPage, RGB } from "pdf-lib";
+import { DOC_ICONS, panelColors } from "@/lib/doc-icons";
 import { ART_FOOT, ArtId, Shape, artColor, artOf } from "@/lib/pdf-art";
 
 // =====================================================================
@@ -10,10 +11,10 @@ import { ART_FOOT, ArtId, Shape, artColor, artOf } from "@/lib/pdf-art";
 // Paso 7.5c: 13 plantillas. Cada una combina un estilo de encabezado, de títulos y de la banda de resumen,
 // con su color principal (primary) y su color de detalle (accent). Si la empresa elige su color de marca,
 // ese color reemplaza al principal (y al de detalle en las plantillas marcadas con brandAccent).
-export type SRHeader = "plain" | "band" | "centered" | "boxed" | "topbar" | "sidebar" | "art";
+export type SRHeader = "plain" | "band" | "centered" | "boxed" | "topbar" | "sidebar" | "art" | "panel";
 export type SRHeading = "bar" | "underline" | "caps" | "pill" | "dot";
 export type SRFacts = "soft" | "outline" | "solid" | "lines";
-export type SRTplCfg = { header: SRHeader; heading: SRHeading; facts: SRFacts; primary: string; accent: string; head?: string; brandAccent?: boolean; art?: ArtId };
+export type SRTplCfg = { header: SRHeader; heading: SRHeading; facts: SRFacts; primary: string; accent: string; head?: string; brandAccent?: boolean; art?: ArtId; light?: boolean };
 export const SR_TPL = {
   classic:   { header: "plain",    heading: "bar",       facts: "soft",    primary: "#0f766e", accent: "#14a39a", brandAccent: true },
   modern:    { header: "band",     heading: "bar",       facts: "soft",    primary: "#0f766e", accent: "#e8713a", head: "#0b1f3a" },
@@ -28,6 +29,9 @@ export const SR_TPL = {
   graphite:  { header: "band",     heading: "caps",      facts: "lines",   primary: "#1f2937", accent: "#f59e0b", head: "#111827" },
   royal:     { header: "centered", heading: "pill",      facts: "solid",   primary: "#5b21b6", accent: "#c4b5fd", brandAccent: true },
   sky:       { header: "topbar",   heading: "bar",       facts: "outline", primary: "#0369a1", accent: "#0ea5e9", brandAccent: true },
+  // Paso P.5: el mismo "Signature" de las cotizaciones y facturas, en oscuro y en claro
+  signature: { header: "panel", heading: "bar", facts: "soft", primary: "#071d49", accent: "#f97316" },
+  signatureLight: { header: "panel", heading: "bar", facts: "outline", primary: "#1a2744", accent: "#e8713a", light: true },
   // Con dibujo (los mismos de las cotizaciones y facturas)
   mosaic: { header: "art", art: "mosaic", heading: "bar", facts: "soft", primary: "#1a2744", accent: "#64748b" },
   voltage: { header: "art", art: "voltage", heading: "caps", facts: "solid", primary: "#111827", accent: "#eab308" },
@@ -41,13 +45,14 @@ export const SR_TPL = {
 export type SRTemplate = keyof typeof SR_TPL;
 export const SR_TEMPLATES = Object.keys(SR_TPL) as SRTemplate[];
 // Color de marca aplicado a una plantilla
-export function tplColors(t: SRTemplate, brand?: string | null) {
+export function tplColors(t: SRTemplate, brand?: string | null, detail?: string | null) {
   const c: SRTplCfg = SR_TPL[t] ?? SR_TPL.classic;
   const ok = Boolean(brand && /^#[0-9a-f]{6}$/i.test(brand));
   const primary = ok ? (brand as string) : c.primary;
-  const accent = ok && c.brandAccent ? (brand as string) : c.accent;
+  const own = detail && /^#[0-9a-f]{6}$/i.test(detail) ? detail : null; // Paso P.5: color de detalle propio
+  const accent = own ?? (ok && c.brandAccent ? (brand as string) : c.accent);
   const head = c.head === "primary" ? primary : c.head ?? primary;
-  return { ...c, primary, accent, head };
+  return { ...c, primary, accent, head, own, icons: Boolean(c.art) || c.header === "panel", panel: panelColors(primary, accent, c.light) };
 }
 
 export type SRSection =
@@ -64,6 +69,7 @@ export type SRSection =
 export type SRDoc = {
   template: SRTemplate;
   brand?: string | null; // color de la marca (opcional)
+  accent?: string | null; // Paso P.5: color de detalle (opcional)
   lang: "en" | "es";
   title: string;
   company: { name: string; lines: string[]; logo: Uint8Array | null };
@@ -84,7 +90,7 @@ type Pal = { primary: RGB; accent: RGB; soft: RGB; head: RGB; headInk: RGB; ink:
 export async function buildServiceReportPdf(doc: SRDoc): Promise<Uint8Array> {
   const { PDFDocument, StandardFonts, rgb } = await import("pdf-lib");
   const hex = (h: string) => { const n = parseInt(h.slice(1), 16); return rgb(((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255); };
-  const cfg = tplColors(doc.template, doc.brand);
+  const cfg = tplColors(doc.template, doc.brand, doc.accent);
   // Mezcla con blanco (para los fondos suaves sacados del color principal)
   const mix = (h: string, k: number) => { const n = parseInt(h.slice(1), 16); const f = (v: number) => (v + (255 - v) * k) / 255; return rgb(f((n >> 16) & 255), f((n >> 8) & 255), f(n & 255)); };
   const dark = (h: string) => { const n = parseInt(h.slice(1), 16); return (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) < 150; };
@@ -135,7 +141,7 @@ export async function buildServiceReportPdf(doc: SRDoc): Promise<Uint8Array> {
   // Paso P.2: dibujo SVG de la plantilla (arriba en la primera hoja, abajo en todas)
   const art = cfg.art ? artOf(cfg.art) : null;
   const drawArt = (shapes: Shape[], top: number) => shapes.forEach((q) => {
-    const c = hex(artColor(q, cfg.primary));
+    const c = hex(artColor(q, cfg.primary, cfg.own));
     page.drawSvgPath(q.d, q.w ? { x: 0, y: top, borderColor: c, borderWidth: q.w, borderOpacity: q.o ?? 1 } : { x: 0, y: top, color: c, opacity: q.o ?? 1, borderWidth: 0 });
   });
   if (art?.bottom?.length) drawArt(art.bottom, ART_FOOT);
@@ -182,7 +188,32 @@ export async function buildServiceReportPdf(doc: SRDoc): Promise<Uint8Array> {
     return x;
   };
 
-  if (art) {
+  const pn = { bg: hex(cfg.panel.bg), ink: hex(cfg.panel.ink), pop: hex(cfg.panel.pop), main: hex(cfg.panel.main), detail: hex(cfg.panel.detail) };
+  const icon = (d: string, x: number, base: number, size: number, color: RGB) => page.drawSvgPath(d, { x, y: base + size * 0.82, scale: size / 24, color, borderWidth: 0 });
+  if (cfg.header === "panel") {
+    // Logo · datos de la empresa · letrero de color con el título y el número
+    const PW = 190, x3 = W - M - PW, x2 = M + 172, ls = doc.company.lines.slice(0, 4), h = Math.max(84, (ls.length + (logo ? 1 : 0)) * 14 + 22), top = H - M + 8;
+    page.drawRectangle({ x: M, y: top - h, width: x3 - M, height: h, color: P.card });
+    page.drawRectangle({ x: x3, y: top - h, width: PW, height: h, color: pn.bg });
+    if (logo) { const d = logoDims(146, h - 22); page.drawImage(logo, { x: M + 86 - d.w / 2, y: top - h / 2 - d.h / 2, width: d.w, height: d.h }); }
+    else {
+      let ns = 15; while (ns > 11 && wOf(doc.company.name, ns, bold) > 148) ns -= 0.5;
+      const nl = wrap(doc.company.name, ns, 148, bold).slice(0, 3);
+      nl.forEach((l, i) => { const t = fit(l, ns, 150, bold); T(t, M + 86 - wOf(t, ns, bold) / 2, top - h / 2 + (nl.length * (ns + 3)) / 2 - ns + 2 - i * (ns + 3), ns, bold, pn.detail); });
+    }
+    page.drawLine({ start: { x: x2, y: top - 12 }, end: { x: x2, y: top - h + 12 }, thickness: 0.7, color: P.line });
+    const all = [...(logo ? [doc.company.name] : []), ...ls];
+    let ry = top - h / 2 + (all.length * 14) / 2 - 10;
+    all.forEach((l, i) => {
+      if (logo && !i) T(fit(l, 9.5, x3 - x2 - 20, bold), x2 + 11, ry, 9.5, bold, P.ink);
+      else { icon(/@/.test(l) ? DOC_ICONS.mail : /^[\d\s()+.\-]{7,}$/.test(l) ? DOC_ICONS.phone : /^\S+\.\S+$/.test(l) ? DOC_ICONS.globe : DOC_ICONS.pin, x2 + 11, ry, 9, pn.detail); let z = 8.5; while (z > 7 && wOf(l, z) > x3 - x2 - 34) z -= 0.25; T(fit(l, z, x3 - x2 - 34), x2 + 25, ry, z, font, P.gray); }
+      ry -= 14;
+    });
+    let ts = 21; while (ts > 12 && wOf(doc.title, ts, bold) > PW - 24) ts -= 0.5;
+    T(doc.title, x3 + (PW - wOf(doc.title, ts, bold)) / 2, top - h / 2 + 2, ts, bold, pn.ink);
+    T(doc.headline.number, x3 + (PW - wOf(doc.headline.number, 11, bold)) / 2, top - h / 2 - 18, 11, bold, pn.pop);
+    y = top - h - 26;
+  } else if (art) {
     drawArt(art.top, H);
     if (art.mode === "band") {
       // Empresa y título en blanco sobre el dibujo; el logo y los datos, abajo en limpio
@@ -264,8 +295,10 @@ export async function buildServiceReportPdf(doc: SRDoc): Promise<Uint8Array> {
   }
 
   // Cliente y dirección
-  T(doc.headline.customer, M, y, 13, bold, P.ink); y -= 15;
-  for (const l of wrap(doc.headline.address, 9.5, CW).slice(0, 2)) { T(l, M, y, 9.5, font, P.gray); y -= 12; }
+  const hx = cfg.icons ? 19 : 0;
+  if (cfg.icons) { icon(DOC_ICONS.user, M, y, 13, pn.main); icon(DOC_ICONS.pin, M + 1, y - 15, 11, pn.main); }
+  T(doc.headline.customer, M + hx, y, 13, bold, P.ink); y -= 15;
+  for (const l of wrap(doc.headline.address, 9.5, CW - hx).slice(0, 2)) { T(l, M + hx, y, 9.5, font, P.gray); y -= 12; }
   y -= 10;
 
   // Banda de resumen (suave, con bordes, sólida o con líneas)
@@ -291,13 +324,20 @@ export async function buildServiceReportPdf(doc: SRDoc): Promise<Uint8Array> {
 
   // ---------------- Secciones ----------------
   // keep = espacio mínimo para el título y el arranque de su contenido (que el título no quede solo al final de la hoja)
+  const SEC_ICON: Record<SRSection["kind"], string> = { message: DOC_ICONS.note, text: DOC_ICONS.note, arrival: DOC_ICONS.pin, checklist: DOC_ICONS.check, table: DOC_ICONS.service, notes: DOC_ICONS.note, final: DOC_ICONS.award, signature: DOC_ICONS.user, photos: DOC_ICONS.camera };
+  let sec: SRSection["kind"] = "text";
   const heading = (text: string, extra?: string, keep = 54) => {
     need(keep);
     y -= 6;
+    // Paso P.5: en los diseños premium cada sección lleva su ícono sólido
+    const ix = cfg.icons ? 20 : 0;
+    if (cfg.icons) icon(SEC_ICON[sec], M, y - 11, 13, pn.main);
     if (cfg.heading === "caps") {
-      T(text.toUpperCase(), M, y - 10, 9.5, bold, P.ink);
+      T(text.toUpperCase(), M + ix, y - 10, 9.5, bold, P.ink);
+    } else if (cfg.icons && cfg.heading === "bar") {
+      T(text, M + ix, y - 10.5, 12, bold, cfg.header === "panel" ? pn.main : P.ink);
     } else if (cfg.heading === "underline") {
-      T(text, M, y - 10.5, 12, bold, P.primary);
+      T(text, M + ix, y - 10.5, 12, bold, P.primary);
       page.drawLine({ start: { x: M, y: y - 16 }, end: { x: W - M, y: y - 16 }, thickness: 0.7, color: P.accent });
       y -= 4;
     } else if (cfg.heading === "pill") {
@@ -336,6 +376,7 @@ export async function buildServiceReportPdf(doc: SRDoc): Promise<Uint8Array> {
   };
 
   for (const s of doc.sections) {
+    sec = s.kind;
     if (s.kind === "message" || s.kind === "text") {
       const lines = wrap(s.text, 9.8, CW - 28);
       heading(s.title);
@@ -395,8 +436,9 @@ export async function buildServiceReportPdf(doc: SRDoc): Promise<Uint8Array> {
       const ws = s.columns.map((c) => { xs.push(x); const w = (c.width / total) * CW; x += w; return w; });
       const header = () => {
         if (s.hideHeader) return;
-        rr(M, y, CW, 18, 5, { fill: P.card });
-        s.columns.forEach((c, i) => { const l = fit(c.label.toUpperCase(), 7, ws[i] - 12, bold); T(l, c.align === "right" ? xs[i] + ws[i] - 8 - wOf(l, 7, bold) : xs[i] + 8, y - 12, 7, bold, P.gray); });
+        const solid = cfg.header === "panel";
+        if (solid) page.drawRectangle({ x: M, y: y - 18, width: CW, height: 18, color: pn.bg }); else rr(M, y, CW, 18, 5, { fill: P.card });
+        s.columns.forEach((c, i) => { const l = fit(c.label.toUpperCase(), 7, ws[i] - 12, bold); T(l, c.align === "right" ? xs[i] + ws[i] - 8 - wOf(l, 7, bold) : xs[i] + 8, y - 12, 7, bold, solid ? pn.ink : P.gray); });
         y -= 22;
       };
       need(44); header();
@@ -464,6 +506,16 @@ export async function buildServiceReportPdf(doc: SRDoc): Promise<Uint8Array> {
   const pages = pdf.getPages();
   const es = doc.lang === "es";
   pages.forEach((p, i) => {
+    if (cfg.header === "panel") {
+      // Pie de color con el teléfono y el nombre de la empresa
+      page = p; p.drawRectangle({ x: M, y: M - 8, width: CW, height: 24, color: pn.bg });
+      const ph = doc.company.lines.find((l) => /^[\d\s()+.\-]{7,}$/.test(l)), r = safe(`${es ? "Página" : "Page"} ${i + 1} ${es ? "de" : "of"} ${pages.length}`);
+      if (ph) icon(DOC_ICONS.phone, M + 12, M + 0.5, 11, pn.ink);
+      T(ph ?? doc.company.name, M + (ph ? 28 : 12), M + 1, 9.5, bold, pn.ink);
+      T(r, W - M - 12 - wOf(r, 8, bold), M + 1.5, 8, bold, pn.ink);
+      const f = fit(doc.footer, 7.5, 230); T(f, (W - wOf(f, 7.5)) / 2, M + 1.5, 7.5, font, pn.ink);
+      return;
+    }
     p.drawLine({ start: { x: M, y: M + 12 }, end: { x: W - M, y: M + 12 }, thickness: 0.5, color: P.line });
     p.drawText(safe(`${doc.company.name} · ${doc.footer}`).slice(0, 100), { x: M, y: M, size: 7.5, font, color: P.light });
     const r = safe(`${es ? "Página" : "Page"} ${i + 1} ${es ? "de" : "of"} ${pages.length}`);

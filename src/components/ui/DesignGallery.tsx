@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import PopLayer from "@/components/jobs/forms/PopLayer";
+import TwoColors, { DocColors } from "@/components/ui/TwoColors";
 import { XButton } from "@/components/sales/SalesBits";
 
 // =====================================================================
@@ -10,14 +11,20 @@ import { XButton } from "@/components/sales/SalesBits";
 // Pestañas con cuántas hay, tarjetas con "Vista previa" y "Usar esta", y la vista previa grande con su barra arriba.
 // =====================================================================
 export type GalleryItem = { id: string; name: string; cat: string };
-export default function DesignGallery({ top, title, onClose, cats, items, current, busy, thumb, paper, onUse }: {
+export default function DesignGallery({ top, title, onClose, cats, items, current, busy, thumb, paper, onUse, base, start }: {
   top?: React.ReactNode; title: string; onClose?: () => void; cats: { id: string; name: string }[]; items: GalleryItem[]; current: string; busy: string;
-  thumb: (id: string) => React.ReactNode; paper: (id: string) => React.ReactNode; onUse: (id: string) => void;
+  thumb: (id: string) => React.ReactNode; paper: (id: string, c: DocColors) => React.ReactNode; onUse: (id: string, c: DocColors) => void;
+  base: (id: string) => { main: string; detail: string | null }; // colores con los que viene el diseño
+  start: (id: string) => DocColors; // colores con los que se abre la vista previa
 }) {
   const tr = useTranslations("tplGallery");
   const [cat, setCat] = useState("all");
-  const [see, setSee] = useState<GalleryItem | null>(null);
-  const use = (id: string) => { setSee(null); onUse(id); };
+  const [see, setSeeId] = useState<GalleryItem | null>(null);
+  const [colors, setColors] = useState<DocColors>({ main: "", detail: "" });
+  const [pal, setPal] = useState(false);
+  const setSee = (t: GalleryItem | null) => { setSeeId(t); if (t) { setColors(start(t.id)); setPal(window.innerWidth >= 640); } };
+  const use = (id: string, c: DocColors = start(id)) => { setSeeId(null); onUse(id, c); };
+  const s0 = see ? start(see.id) : null, changed = Boolean(s0 && (s0.main !== colors.main || s0.detail !== colors.detail));
   return (
     <div className="min-h-full bg-[#f6f8f9]">
       <div className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur">
@@ -68,12 +75,15 @@ export default function DesignGallery({ top, title, onClose, cats, items, curren
           <div className="flex flex-wrap items-center justify-between gap-3 bg-white px-4 py-3 shadow sm:px-5">
             <p className="font-semibold text-[#0b1f3a]">{see.name} <span className="text-sm font-normal text-slate-500">· {cats.find((c) => c.id === see.cat)?.name}</span></p>
             <div className="flex items-center gap-2">
-              {current !== see.id ? <button type="button" onClick={() => use(see.id)} disabled={!!busy} className="rounded-lg bg-[#0b1f3a] px-4 py-2 text-sm font-semibold text-white hover:bg-[#152b4d]">{busy ? tr("saving") : tr("useTpl")}</button>
+              <button type="button" onClick={() => setPal(!pal)} aria-expanded={pal} className={`flex items-center gap-2 whitespace-nowrap rounded-lg border px-3 py-2 text-sm font-semibold text-[#0b1f3a] ${pal ? "border-[#0b1f3a]" : "border-slate-200 hover:border-slate-400"}`}>
+                <span className="flex -space-x-1.5"><span className="h-4 w-4 rounded-full border border-white" style={{ background: colors.main || base(see.id).main }} />{base(see.id).detail && <span className="h-4 w-4 rounded-full border border-white" style={{ background: colors.detail || base(see.id).detail! }} />}</span>{tr("colors")}</button>
+              {current !== see.id || changed ? <button type="button" onClick={() => use(see.id, colors)} disabled={!!busy} className="rounded-lg bg-[#0b1f3a] px-4 py-2 text-sm font-semibold text-white hover:bg-[#152b4d]">{busy ? tr("saving") : tr(current === see.id ? "saveColors" : "useTpl")}</button>
                 : <span className="rounded-lg bg-[#e9f7f4] px-3 py-2 text-sm font-medium text-[#0f766e]">{tr("current")}</span>}
               <XButton onClick={() => setSee(null)} />
             </div>
           </div>
-          <div className="flex-1 overflow-y-auto px-3 py-6" onMouseDown={(e) => { if (e.target === e.currentTarget) setSee(null); }}>{paper(see.id)}</div>
+          {pal && <div className="max-h-[55vh] shrink-0 overflow-y-auto border-t border-slate-200 bg-white px-4 py-4 sm:px-5"><div className="mx-auto max-w-[820px]"><TwoColors value={colors} base={base(see.id)} onChange={setColors} /></div></div>}
+          <div className="flex-1 overflow-y-auto px-3 py-6" onMouseDown={(e) => { if (e.target === e.currentTarget) setSee(null); }}>{paper(see.id, colors)}</div>
         </PopLayer>
       )}
     </div>
