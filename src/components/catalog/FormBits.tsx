@@ -79,6 +79,19 @@ export function SaveBar({ saving, cancelHref, error, onDelete, deleteLabel, save
   );
 }
 
+// Interruptor sí / no con su texto (impuesto)
+export function Switch({ on, onChange, children }: { on: boolean; onChange: (v: boolean) => void; children: string }) {
+  return (
+    <div className="flex items-center gap-2.5 py-1.5 text-[15px] text-slate-700">
+      <button type="button" role="switch" aria-checked={on} aria-label={children} onClick={() => onChange(!on)}
+        className={`flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors duration-200 ${on ? "bg-[#14a39a]" : "bg-slate-300"}`}>
+        <span className={`h-5 w-5 rounded-full bg-white shadow transition-transform duration-200 ${on ? "translate-x-5" : ""}`} />
+      </button>
+      <span>{children}</span>
+    </div>
+  );
+}
+
 export function SectionTitle({ children }: { children: React.ReactNode }) {
   return <h2 className="mb-5 text-[17px] font-semibold text-[#0b1f3a]">{children}</h2>;
 }

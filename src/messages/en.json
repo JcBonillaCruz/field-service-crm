@@ -5593,6 +5593,14 @@
     }
   },
   "itemForm": {
+    "newProduct": "New product",
+    "newService": "New service",
+    "kGoods": "Product",
+    "kGoodsHint": "Something physical you sell and keep in inventory.",
+    "kService": "Service",
+    "kServiceHint": "Labor or a visit. No stock to track.",
+    "saveProduct": "Save product",
+    "saveService": "Save service",
     "eImgType": "Use a PNG, JPG or WEBP image.",
     "eImgSize": "The image must be 5 MB or smaller.",
     "eImgUp": "The image couldn't be uploaded. Try again.",

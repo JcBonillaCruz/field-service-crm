@@ -5781,6 +5781,14 @@
     }
   },
   "itemForm": {
+    "newProduct": "Nuevo producto",
+    "newService": "Nuevo servicio",
+    "kGoods": "Producto",
+    "kGoodsHint": "Algo físico que vendes y guardas en inventario.",
+    "kService": "Servicio",
+    "kServiceHint": "Mano de obra o visita. No lleva existencias.",
+    "saveProduct": "Guardar producto",
+    "saveService": "Guardar servicio",
     "eImgType": "Usa una imagen PNG, JPG o WEBP.",
     "eImgSize": "La imagen debe pesar 5 MB o menos.",
     "eImgUp": "No se pudo subir la imagen. Inténtalo de nuevo.",

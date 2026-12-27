@@ -9,30 +9,33 @@ import { createClient } from "@/lib/supabase/client";
 import { ACCOUNTS, Item, ItemType, UNITS } from "@/lib/catalog";
 import SearchSelect, { Check, Chevron, optionClass, panelClass } from "@/components/ui/SearchSelect";
 import { inputClass } from "@/components/customers/ui";
-import { FormHeader, FormRow, SaveBar, SectionTitle } from "@/components/catalog/FormBits";
+import KindPicker, { SalesMode } from "@/components/catalog/KindPicker";
+import { FormHeader, FormRow, SaveBar, SectionTitle, Switch } from "@/components/catalog/FormBits";
 import { readItemPrefs } from "@/lib/item-prefs";
 import { useTranslations } from "next-intl";
 import { useViewTx } from "@/i18n/useViewTx";
 
-export default function ItemForm({ companyId, item, clone, scannedSku }: { companyId: string; item?: Item; clone?: Item; scannedSku?: string }) {
+// Editar un artículo (completo) o, con "fresh", crear un Servicio desde Ventas (corto: sin SKU, foto ni existencias)
+export default function ItemForm({ companyId, item, fresh }: { companyId: string; item?: Item; fresh?: SalesMode }) {
   const t = useTranslations("itemForm");
   const vx = useViewTx("items");
   const ACCOUNT_OPTIONS = ACCOUNTS.map((a) => ({ value: a, label: vx.account(a) }));
   const router = useRouter();
-  const src = item ?? clone;
+  const src = item;
+  const d = fresh?.draft;
   const fileRef = useRef<HTMLInputElement>(null);
-  const [name, setName] = useState(src?.name ?? "");
-  const [type, setType] = useState<ItemType>(src?.item_type ?? "goods");
-  const [unit, setUnit] = useState(src?.unit ?? "");
-  const [sku, setSku] = useState(item?.sku ?? scannedSku ?? "");
+  const [name, setName] = useState(src?.name ?? d?.name ?? "");
+  const [type, setType] = useState<ItemType>(src?.item_type ?? "service");
+  const [unit, setUnit] = useState(src?.unit ?? d?.unit ?? "");
+  const [sku, setSku] = useState(item?.sku ?? "");
   // Inventario (Paso 4.1): el mismo item puede llevar stock en la app Inventory
   const [track, setTrack] = useState(Boolean(src?.track_inventory));
   const [cost, setCost] = useState(src?.cost_price ? String(src.cost_price) : "");
-  const [image, setImage] = useState(src?.image_url ?? "");
-  const [price, setPrice] = useState(src ? String(src.selling_price) : "");
-  const [account, setAccount] = useState(src?.account ?? "Sales");
-  const [description, setDescription] = useState(src?.description ?? "");
-  const [taxable, setTaxable] = useState(src?.taxable !== false); // Paso 6.9
+  const [image, setImage] = useState(src?.image_url ?? fresh?.cloneImage ?? "");
+  const [price, setPrice] = useState(src ? String(src.selling_price) : d?.price ?? "");
+  const [account, setAccount] = useState(src?.account ?? d?.accounts.service ?? "Sales");
+  const [description, setDescription] = useState(src?.description ?? d?.description ?? "");
+  const [taxable, setTaxable] = useState(src ? src.taxable !== false : d?.taxable !== false); // Paso 6.9
   const [drag, setDrag] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
@@ -41,12 +44,9 @@ export default function ItemForm({ companyId, item, clone, scannedSku }: { compa
   const [warnDup, setWarnDup] = useState(true);
   const back = item ? `/dashboard/items/${item.id}` : "/dashboard/items";
 
-  // Valores por defecto de las Preferencias (solo para un item nuevo)
   useEffect(() => {
     const p = readItemPrefs(companyId);
     setRequireSku(p.requireSku); setWarnDup(p.warnDuplicates);
-    if (src) return;
-    setType(p.defaultType); setUnit(p.defaultUnit); setAccount(p.defaultAccount);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -70,7 +70,7 @@ export default function ItemForm({ companyId, item, clone, scannedSku }: { compa
     const amount = Number(price.replace(/[^0-9.]/g, ""));
     if (!name.trim()) return setError(t("eName"));
     if (!price.trim() || Number.isNaN(amount)) return setError(t("ePrice"));
-    if (requireSku && !sku.trim()) return setError(t("eSkuPref"));
+    if (!fresh && requireSku && !sku.trim()) return setError(t("eSkuPref"));
     const tracking = track && type === "goods";
     if (tracking && !sku.trim()) return setError(t("eSkuInv"));
     const costNum = Number(cost.replace(/[^0-9.]/g, "") || 0);
@@ -113,7 +113,8 @@ export default function ItemForm({ companyId, item, clone, scannedSku }: { compa
 
   return (
     <form onSubmit={submit} noValidate autoComplete="off" className="flex min-h-[calc(100vh-4rem)] flex-col bg-white">
-      <FormHeader title={item ? t("editTitle") : clone ? t("cloneTitle") : t("newTitle")} closeHref={back} />
+      <FormHeader title={item ? t("editTitle") : t("newService")} closeHref={back} />
+      {fresh && d && <KindPicker value="service" onChange={(k) => fresh.onKind(k, { ...d, name, unit, price, description, taxable, accounts: { ...d.accounts, service: account } })} />}
 
       <div className="flex-1">
         {/* Datos principales + imagen (como Zoho) */}
@@ -123,7 +124,7 @@ export default function ItemForm({ companyId, item, clone, scannedSku }: { compa
               <FormRow label={t("name")} htmlFor="it-name" required width="max-w-[560px]" hint={t("nameHint")}>
                 <input id="it-name" autoFocus value={name} onChange={(e) => { setName(e.target.value); setError(""); }} className={inputClass} />
               </FormRow>
-              <FormRow label={t("type")} hint={t("typeHint")}>
+              {!fresh && <FormRow label={t("type")} hint={t("typeHint")}>
                 <div className="flex gap-6 py-1.5">
                   {(["goods", "service"] as ItemType[]).map((it) => (
                     <label key={it} className="flex cursor-pointer items-center gap-2 text-[15px] text-slate-700">
@@ -132,7 +133,7 @@ export default function ItemForm({ companyId, item, clone, scannedSku }: { compa
                     </label>
                   ))}
                 </div>
-              </FormRow>
+              </FormRow>}
               <FormRow label={t("unit")} htmlFor="it-unit" hint={t("unitHint")}>
                 <Combobox immediate value={unit} onChange={(v: string | null) => v != null && setUnit(v)}>
                   <div className="relative">
@@ -145,13 +146,12 @@ export default function ItemForm({ companyId, item, clone, scannedSku }: { compa
                   </ComboboxOptions>
                 </Combobox>
               </FormRow>
-              <FormRow label="SKU" htmlFor="it-sku" required={track && type === "goods"} hint={t("skuHint")}>
+              {!fresh && <FormRow label="SKU" htmlFor="it-sku" required={track && type === "goods"} hint={t("skuHint")}>
                 <input id="it-sku" value={sku} onChange={(e) => setSku(e.target.value)} className={inputClass} />
-                {scannedSku && !item && <p className="mt-1.5 text-[13px] text-[#0f766e]">{t("scanned")}</p>}
-              </FormRow>
+              </FormRow>}
             </div>
 
-            <div className="shrink-0">
+            {!fresh && <div className="shrink-0">
               <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => upload(e.target.files?.[0])} />
               <div onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)}
                 onDrop={(e) => { e.preventDefault(); setDrag(false); upload(e.dataTransfer.files?.[0]); }}
@@ -172,7 +172,7 @@ export default function ItemForm({ companyId, item, clone, scannedSku }: { compa
                   </>
                 )}
               </div>
-            </div>
+            </div>}
           </div>
         </div>
 
@@ -180,24 +180,18 @@ export default function ItemForm({ companyId, item, clone, scannedSku }: { compa
         <div className="px-5 py-7 sm:px-8">
           <SectionTitle>{t("salesInfo")}</SectionTitle>
           <div className="grid max-w-[1100px] gap-5 xl:grid-cols-2 xl:gap-x-10">
-            <FormRow label={t("price")} htmlFor="it-price" required width="max-w-[340px]" hint={t("priceHint")}>
+            <FormRow label={t("price")} htmlFor="it-price" required width={fresh ? "max-w-[200px]" : "max-w-[340px]"} hint={t("priceHint")}>
               <div className="flex">
                 <span className="flex items-center rounded-l-lg border border-r-0 border-slate-200 bg-slate-100 px-3 text-sm text-slate-600">USD</span>
                 <input id="it-price" inputMode="decimal" value={price} placeholder="0.00"
-                  onChange={(e) => { setPrice(e.target.value.replace(/[^0-9.]/g, "")); setError(""); }} className={`${inputClass} rounded-l-none`} />
+                  onChange={(e) => { setPrice(e.target.value.replace(/[^0-9.]/g, "")); setError(""); }} className={`${inputClass} rounded-l-none ${fresh ? "font-bold" : ""}`} />
               </div>
             </FormRow>
             <FormRow label={t("account")} htmlFor="it-account" required width="max-w-[340px]" hint={t("accountHint")}>
               <SearchSelect id="it-account" ariaLabel={t("account")} value={account} options={ACCOUNT_OPTIONS} onChange={setAccount} />
             </FormRow>
             <FormRow label={t("taxable")} hint={t("taxableHint")}>
-              <div className="flex items-center gap-2.5 py-1.5 text-[15px] text-slate-700">
-                <button type="button" role="switch" aria-checked={taxable} onClick={() => setTaxable((v) => !v)}
-                  className={`flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors duration-200 ${taxable ? "bg-[#14a39a]" : "bg-slate-300"}`}>
-                  <span className={`h-5 w-5 rounded-full bg-white shadow transition-transform duration-200 ${taxable ? "translate-x-5" : ""}`} />
-                </button>
-                <span>{taxable ? t("taxableOn") : t("taxableOff")}</span>
-              </div>
+              <Switch on={taxable} onChange={setTaxable}>{taxable ? t("taxableOn") : t("taxableOff")}</Switch>
             </FormRow>
             <FormRow label={t("desc")} htmlFor="it-desc" alignTop width="max-w-[460px]" hint={t("descHint")}>
               <textarea id="it-desc" rows={3} value={description} onChange={(e) => setDescription(e.target.value)}
@@ -232,7 +226,7 @@ export default function ItemForm({ companyId, item, clone, scannedSku }: { compa
         )}
       </div>
 
-      <SaveBar saving={saving} cancelHref={back} error={error} onDelete={item ? remove : undefined} deleteLabel={t("delete")} />
+      <SaveBar saving={saving} cancelHref={back} error={error} saveLabel={fresh ? t("saveService") : undefined} onDelete={item ? remove : undefined} deleteLabel={t("delete")} />
     </form>
   );
 }
