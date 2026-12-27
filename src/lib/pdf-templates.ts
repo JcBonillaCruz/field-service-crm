@@ -38,14 +38,11 @@ export const TEMPLATE_DEFS: TplDef[] = [
   t("spreadsheet-lite", "Spreadsheet - Lite", "spreadsheet", "#6b7280", { table: "grid", totals: "box", titleWeight: "bold" }),
   t("spreadsheet-compact", "Spreadsheet - Compact", "spreadsheet", "#0f172a", { table: "grid", border: true, totals: "box", font: "mono" }),
   t("spreadsheet-ledger", "Spreadsheet - Ledger", "spreadsheet", "#14532d", { table: "grid", totals: "box", font: "serif" }),
-  // Paso P.2 · Premium con dibujo (14)
+  // Premium con dibujo (Paso P.4: quedaron Mosaic, Voltage y Climate, más cinco nuevos de esa familia)
   ...([
-    ["art-tide", "Tide ✦", "#0f4c81", "tide", {}], ["art-vector", "Vector ✦", "#e8713a", "vector", {}], ["art-arches", "Arches ✦", "#0f766e", "arches", {}],
-    ["art-prism", "Prism ✦", "#4338ca", "prism", {}], ["art-mosaic", "Mosaic ✦", "#1a2744", "mosaic", { table: "light" }], ["art-horizon", "Horizon ✦", "#9f1239", "horizon", {}],
-    ["art-gala", "Gala ✦", "#8a6a1f", "gala", { font: "serif", header: "centered", table: "lines", totals: "plain", round: false, icons: false, titleWeight: "light" }],
-    ["art-skyline", "Skyline ✦", "#33475b", "skyline", {}], ["art-hardwood", "Hardwood ✦", "#7a4a24", "hardwood", {}], ["art-garden", "Garden ✦", "#2f6b2f", "garden", {}],
-    ["art-water", "Water ✦", "#0369a1", "water", {}], ["art-voltage", "Voltage ✦", "#111827", "voltage", {}], ["art-climate", "Climate ✦", "#1d4e89", "climate", {}],
-    ["art-sparkle", "Sparkle ✦", "#0e7490", "sparkle", {}],
+    ["art-mosaic", "Mosaic ✦", "#1a2744", "mosaic", { table: "light" }], ["art-voltage", "Voltage ✦", "#111827", "voltage", {}], ["art-climate", "Climate ✦", "#1d4e89", "climate", {}],
+    ["art-halftone", "Halftone ✦", "#0f766e", "halftone", { table: "light" }], ["art-blueprint", "Blueprint ✦", "#123a6b", "blueprint", {}], ["art-velocity", "Velocity ✦", "#111827", "velocity", {}],
+    ["art-contour", "Contour ✦", "#0f2f38", "contour", {}], ["art-hex", "Hexagon ✦", "#1e3a8a", "hex", { table: "light" }],
   ] as [string, string, string, ArtId, Partial<TplDef>][]).map(([id, name, accent, art, o]) =>
     t(id, name, "premium", accent, { art, table: "accent", totals: "accent", titleWeight: "bold", icons: true, round: true, ...o })),
   // Premium (8)

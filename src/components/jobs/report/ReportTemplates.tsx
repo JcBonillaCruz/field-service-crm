@@ -1,8 +1,9 @@
 "use client";
 
-import { memo, useEffect, useMemo, useState } from "react";
+import { memo, useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import PopLayer from "@/components/jobs/forms/PopLayer";
+import DesignGallery from "@/components/ui/DesignGallery";
 import PdfPages from "@/components/ui/PdfPages";
 import { ART_FOOT, ART_W, Shape, artColor, artOf } from "@/lib/pdf-art";
 import { SRTemplate, SR_TEMPLATES, SR_TPL, SRTplCfg, buildServiceReportPdf, tplColors } from "@/lib/service-report-pdf";
@@ -98,58 +99,33 @@ async function samplePhotos(): Promise<Uint8Array[]> {
   return two.flatMap((x) => (x ? [x] : []));
 }
 
-// ---------- Galería de diseños (Ajustes → Reporte para el cliente) ----------
-export default function ReportGallery({ value, brand, show, message, cleaning, sample, onPick }: {
-  value: SRTemplate; brand: string | null; show: SRShow; message: string; cleaning: boolean; sample: ReportSample; onPick: (t: SRTemplate) => void;
+// ---------- Galería del reporte: la misma pantalla que las plantillas PDF ----------
+export default function ReportGallery({ value, brand, show, message, cleaning, sample, onPick, onClose }: {
+  value: SRTemplate; brand: string | null; show: SRShow; message: string; cleaning: boolean; sample: ReportSample; onPick: (t: SRTemplate) => void; onClose: () => void;
 }) {
   const t = useTranslations("srStudio");
   const T = useTranslations("srDefaults");
-  const [tab, setTab] = useState<"art" | "plain">(HAS_ART(value) ? "art" : "plain");
-  const [see, setSee] = useState<SRTemplate | null>(null);
+  const items = [...ART, ...PLAIN].map((id) => ({ id, name: `${t(`tpl.${id}`)}${HAS_ART(id) ? " ✦" : ""}`, cat: HAS_ART(id) ? "premium" : "standard" }));
   return (
-    <div>
-      <div className="flex gap-1.5" role="tablist">
-        {([["art", ART.length], ["plain", PLAIN.length]] as const).map(([k, n]) => (
-          <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
-            className={`flex min-h-[38px] items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-[13.5px] font-semibold transition-colors ${tab === k ? "bg-[#0f766e] text-white" : "bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50"}`}>{T(`tab.${k}`)}<span className={`text-[12px] ${tab === k ? "text-white/75" : "text-slate-400"}`}>{n}</span></button>
-        ))}
+    <PopLayer onClose={onClose} label={T("choose")} z={110} className="items-center justify-center bg-[#0b1f3a]/60 p-0 sm:p-5">
+      <div className="h-full w-full max-w-[1400px] overflow-y-auto bg-[#f6f8f9] shadow-[0_30px_80px_rgba(0,0,0,0.35)] sm:rounded-[24px]">
+        <DesignGallery title={T("choose")} onClose={onClose} cats={[{ id: "premium", name: "Premium" }, { id: "standard", name: T("standard") }]} items={items} current={value} busy=""
+          onUse={(id) => { onPick(id as SRTemplate); onClose(); }}
+          top={<button type="button" onClick={onClose} className="text-[13px] font-medium text-[#0f766e] hover:underline">← {T("back")}</button>}
+          thumb={(id) => <ReportPaper t={id as SRTemplate} brand={brand} name={sample.company.name} lang={sample.lang} mod={sample.mod} />}
+          paper={(id) => <ReportPdf key={id} {...{ brand, show, message, cleaning, sample }} tp={id as SRTemplate} />} />
       </div>
-      <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-[repeat(auto-fill,minmax(168px,1fr))]">
-        {(tab === "art" ? ART : PLAIN).map((tp) => {
-          const on = value === tp;
-          return (
-            <div key={tp}>
-              <button type="button" onClick={() => onPick(tp)} aria-pressed={on} aria-label={t(`tpl.${tp}`)}
-                className={`relative block w-full overflow-hidden rounded-xl border-2 bg-white transition-[transform,box-shadow] hover:-translate-y-0.5 hover:shadow-lg ${on ? "border-[#0f766e] shadow-md" : "border-slate-200"}`}>
-                <ReportPaper t={tp} brand={brand} name={sample.company.name} lang={sample.lang} mod={sample.mod} />
-                {on && <span className="absolute left-2 top-2 rounded-full bg-[#0f766e] px-2.5 py-1 text-[11px] font-semibold text-white shadow">✓ {T("selected")}</span>}
-              </button>
-              <div className="mt-1.5 flex items-center justify-between gap-2">
-                <span className={`truncate text-[14px] font-medium ${on ? "text-[#0f766e]" : "text-[#0b1f3a]"}`}>{t(`tpl.${tp}`)}</span>
-                <button type="button" onClick={() => setSee(tp)} className="min-h-[32px] shrink-0 text-[13px] font-semibold text-[#0f766e] hover:underline">{T("see")}</button>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-      {see && <ReportPreview start={see} current={value} {...{ brand, show, message, cleaning, sample }} onClose={() => setSee(null)} onUse={(tp) => { onPick(tp); setTab(HAS_ART(tp) ? "art" : "plain"); setSee(null); }} />}
-    </div>
+    </PopLayer>
   );
 }
 
 // El PDF de verdad, con el logo de la compañía y lo que tiene encendido en "Qué incluir"
-function ReportPreview({ start, current, brand, show, message, cleaning, sample, onClose, onUse }: {
-  start: SRTemplate; current: SRTemplate; brand: string | null; show: SRShow; message: string; cleaning: boolean; sample: ReportSample; onClose: () => void; onUse: (t: SRTemplate) => void;
-}) {
+function ReportPdf({ tp, brand, show, message, cleaning, sample }: { tp: SRTemplate; brand: string | null; show: SRShow; message: string; cleaning: boolean; sample: ReportSample }) {
   const t = useTranslations("srStudio");
-  const T = useTranslations("srDefaults");
-  const all = useMemo(() => [...ART, ...PLAIN], []);
-  const [tp, setTp] = useState(start);
   const [bytes, setBytes] = useState<Uint8Array | null>(null);
   const [err, setErr] = useState(false);
   useEffect(() => {
     let alive = true;
-    setErr(false);
     (async () => {
       const photos = show.photos ? await samplePhotos() : [];
       const b = await buildServiceReportPdf(reportSampleDoc({ ...sample, template: tp, brand, show, message, cleaning, photos }));
@@ -157,21 +133,5 @@ function ReportPreview({ start, current, brand, show, message, cleaning, sample,
     })().catch(() => { if (alive) setErr(true); });
     return () => { alive = false; };
   }, [tp]); // eslint-disable-line react-hooks/exhaustive-deps
-  const move = (d: number) => setTp((x) => all[(all.indexOf(x) + d + all.length) % all.length]);
-  const nav = "flex h-11 w-11 items-center justify-center rounded-full border border-slate-200 bg-white text-[#0b1f3a] hover:bg-slate-50";
-  return (
-    <PopLayer onClose={onClose} label={T("see")} className="items-center justify-center bg-[#0b1f3a]/75 p-3 sm:p-6">
-      <div className="flex h-full max-h-[1400px] w-full max-w-[960px] flex-col overflow-hidden rounded-[22px] bg-[#eef2f5] shadow-[0_30px_80px_rgba(0,0,0,0.35)] animate-[bp-pop-in_0.2s_ease-out]">
-        <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-white px-4 py-3">
-          <button type="button" onClick={() => move(-1)} aria-label={T("prev")} className={nav}><svg viewBox="0 0 20 20" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m12 5-5 5 5 5" /></svg></button>
-          <button type="button" onClick={() => move(1)} aria-label={T("next")} className={nav}><svg viewBox="0 0 20 20" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m8 5 5 5-5 5" /></svg></button>
-          <span className="mr-auto min-w-0 truncate pl-1 text-[16px] font-semibold text-[#0b1f3a]">{t(`tpl.${tp}`)}</span>
-          {tp === current ? <span className="rounded-xl bg-[#e9f7f4] px-4 py-2.5 text-[14px] font-semibold text-[#0f766e]">✓ {T("selected")}</span>
-            : <button type="button" onClick={() => onUse(tp)} className="min-h-[44px] rounded-xl bg-[#0b1f3a] px-5 text-[14.5px] font-semibold text-white hover:bg-[#152b4d]">{T("use")}</button>}
-          <button type="button" onClick={onClose} className="min-h-[44px] rounded-xl px-3 text-[14.5px] font-medium text-slate-500 hover:bg-slate-50">{t("close")}</button>
-        </div>
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6">{err ? <p className="py-16 text-center text-[14px] text-slate-500">{t("eBuild")}</p> : <PdfPages bytes={bytes} />}</div>
-      </div>
-    </PopLayer>
-  );
+  return err ? <p className="mx-auto max-w-[720px] rounded-xl bg-white py-16 text-center text-[14px] text-slate-500">{t("eBuild")}</p> : <PdfPages bytes={bytes} />;
 }

@@ -4,9 +4,9 @@ import { useEffect, useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { createClient } from "@/lib/supabase/client";
 import { useCompanyModule } from "@/components/module-ctx";
-import ReportGallery from "@/components/jobs/report/ReportTemplates";
+import ReportGallery, { ReportPaper } from "@/components/jobs/report/ReportTemplates";
 import { JobSettings } from "@/lib/jobs";
-import { SRTemplate, tplColors } from "@/lib/service-report-pdf";
+import { SRTemplate, SR_TEMPLATES, tplColors } from "@/lib/service-report-pdf";
 import { SRShow, logoBytes, normalizeSROptions } from "@/lib/service-report";
 
 // =====================================================================
@@ -36,6 +36,7 @@ export default function ReportDefaultsSettings({ s, patch, cleaning }: { s: JobS
   const mod = useCompanyModule();
   const lang = useLocale() === "es" ? "es" as const : "en" as const;
   // Paso P.3: nombre, datos y logo de la compañía para que la muestra se vea como saldrá
+  const [open, setOpen] = useState(false);
   const [company, setCompany] = useState<{ name: string; lines: string[]; logo: Uint8Array | null }>({ name: "", lines: [], logo: null });
   useEffect(() => {
     let alive = true;
@@ -75,7 +76,17 @@ export default function ReportDefaultsSettings({ s, patch, cleaning }: { s: JobS
               ))}
             </div>
           </div>
-          <ReportGallery value={cur.template} brand={cur.brand} show={cur.show} message={cur.message} cleaning={cleaning} sample={sample} onPick={(v) => save({ template: v })} />
+          {/* Paso P.4: el diseño actual y el botón que abre la misma galería de las plantillas PDF */}
+          <div className="flex flex-wrap items-center gap-5 rounded-xl bg-[#f6f8f9] p-4">
+            <button type="button" onClick={() => setOpen(true)} aria-label={T("choose")} className="block w-[150px] shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-white transition-colors hover:border-[#0f766e]">
+              <ReportPaper t={cur.template} brand={cur.brand} name={company.name} lang={lang} mod={mod} /></button>
+            <div className="min-w-0">
+              <p className="text-[13px] text-slate-500">{T("now")}</p>
+              <p className="text-[18px] font-semibold text-[#0b1f3a]">{tS(`tpl.${cur.template}`)}</p>
+              <button type="button" onClick={() => setOpen(true)} className="mt-3 min-h-[42px] rounded-xl bg-[#0b1f3a] px-5 text-[14.5px] font-semibold text-white hover:bg-[#152b4d]">{T("seeAll", { n: SR_TEMPLATES.length })}</button>
+            </div>
+          </div>
+          {open && <ReportGallery value={cur.template} brand={cur.brand} show={cur.show} message={cur.message} cleaning={cleaning} sample={sample} onPick={(v) => save({ template: v })} onClose={() => setOpen(false)} />}
         </div>
       </section>
 

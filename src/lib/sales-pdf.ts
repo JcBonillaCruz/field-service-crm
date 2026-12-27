@@ -108,12 +108,11 @@ export async function buildSalesPdf(inputRaw: PdfInput): Promise<Uint8Array> {
     const xx = o.align === "right" ? x - w : o.align === "center" ? x - w / 2 : x;
     page.drawText(str, { x: xx, y: yy, size, font: f, color: o.color ?? TEXT });
   };
-  // Ícono en cuadrito suave (plantillas ✦). Devuelve cuánto hay que mover el texto
+  // Ícono solo, sin fondo (plantillas ✦). Devuelve cuánto hay que mover el texto
   const icon = (d: string, x: number, yy: number) => {
     if (!tp.icons) return 0;
-    page.drawRectangle({ x, y: yy - 3, width: 13, height: 13, color: accent, opacity: 0.12 });
-    page.drawSvgPath(d, { x: x + 1.5, y: yy + 8.5, scale: 10 / 24, borderColor: accent, borderWidth: 2.2 });
-    return 18;
+    page.drawSvgPath(d, { x, y: yy + 9, scale: 11 / 24, borderColor: accent, borderWidth: 2 });
+    return 17;
   };
   // Paso P.2: dibujo SVG de la plantilla (arriba en la primera hoja, abajo en todas)
   const art = tp.art ? artOf(tp.art) : null;
@@ -163,7 +162,7 @@ export async function buildSalesPdf(inputRaw: PdfInput): Promise<Uint8Array> {
     let yy = yTop;
     if (withName) { text(companyName, x, yy - base - 1, { f: bold, size: base + 1.5, color: INK, align }); yy -= base + 7; }
     orgLines.forEach(([l, d]) => {
-      const off = tp.icons && align === "left" ? 18 : 0;
+      const off = tp.icons && align === "left" ? 17 : 0;
       if (off && d) icon(d, x, yy - base);
       text(l, x + off, yy - base, { align }); yy -= base + (tp.icons ? 6 : 3);
     });

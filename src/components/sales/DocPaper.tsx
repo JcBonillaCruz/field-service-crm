@@ -122,11 +122,11 @@ function ProgressBlock({ snap, lang, amount }: { snap: unknown; lang: DocLang; a
   );
 }
 
-// Ícono dentro de un cuadrito suave del color de la plantilla (plantillas ✦)
+// Ícono solo, del color de la plantilla y sin fondo (plantillas ✦)
 function TI({ d, accent }: { d: string; accent: string }) {
   return (
-    <span className="mr-2 inline-flex h-[1.55em] w-[1.55em] shrink-0 items-center justify-center rounded-md align-middle" style={{ background: `${accent}1a`, color: accent }}>
-      <svg viewBox="0 0 24 24" className="h-[0.95em] w-[0.95em]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
+    <span className="mr-1.5 inline-flex h-[1.4em] w-[1.2em] shrink-0 items-center justify-center align-middle" style={{ color: accent }}>
+      <svg viewBox="0 0 24 24" className="h-[1.15em] w-[1.15em]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
     </span>
   );
 }

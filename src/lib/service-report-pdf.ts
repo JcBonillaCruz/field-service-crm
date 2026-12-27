@@ -28,19 +28,15 @@ export const SR_TPL = {
   graphite:  { header: "band",     heading: "caps",      facts: "lines",   primary: "#1f2937", accent: "#f59e0b", head: "#111827" },
   royal:     { header: "centered", heading: "pill",      facts: "solid",   primary: "#5b21b6", accent: "#c4b5fd", brandAccent: true },
   sky:       { header: "topbar",   heading: "bar",       facts: "outline", primary: "#0369a1", accent: "#0ea5e9", brandAccent: true },
-  // Paso P.2: 12 con dibujo (los mismos de las cotizaciones y facturas)
-  tide: { header: "art", art: "tide", heading: "dot", facts: "soft", primary: "#0f4c81", accent: "#38bdf8" },
-  vector: { header: "art", art: "vector", heading: "bar", facts: "outline", primary: "#c2541f", accent: "#e8713a" },
-  arches: { header: "art", art: "arches", heading: "pill", facts: "soft", primary: "#0f766e", accent: "#2dd4bf" },
-  prism: { header: "art", art: "prism", heading: "underline", facts: "solid", primary: "#4338ca", accent: "#818cf8" },
-  horizon: { header: "art", art: "horizon", heading: "dot", facts: "soft", primary: "#9f1239", accent: "#fb7185" },
-  skyline: { header: "art", art: "skyline", heading: "bar", facts: "outline", primary: "#33475b", accent: "#e8713a" },
-  hardwood: { header: "art", art: "hardwood", heading: "underline", facts: "soft", primary: "#7a4a24", accent: "#c08a52" },
-  garden: { header: "art", art: "garden", heading: "dot", facts: "soft", primary: "#2f6b2f", accent: "#84cc16" },
-  water: { header: "art", art: "water", heading: "pill", facts: "soft", primary: "#0369a1", accent: "#38bdf8" },
+  // Con dibujo (los mismos de las cotizaciones y facturas)
+  mosaic: { header: "art", art: "mosaic", heading: "bar", facts: "soft", primary: "#1a2744", accent: "#64748b" },
   voltage: { header: "art", art: "voltage", heading: "caps", facts: "solid", primary: "#111827", accent: "#eab308" },
   climate: { header: "art", art: "climate", heading: "bar", facts: "outline", primary: "#1d4e89", accent: "#e8622c" },
-  sparkle: { header: "art", art: "sparkle", heading: "dot", facts: "soft", primary: "#0e7490", accent: "#22d3ee" },
+  halftone: { header: "art", art: "halftone", heading: "underline", facts: "soft", primary: "#0f766e", accent: "#14a39a" },
+  blueprint: { header: "art", art: "blueprint", heading: "underline", facts: "outline", primary: "#123a6b", accent: "#3b82f6" },
+  velocity: { header: "art", art: "velocity", heading: "bar", facts: "solid", primary: "#111827", accent: "#06b6d4" },
+  contour: { header: "art", art: "contour", heading: "caps", facts: "soft", primary: "#0f2f38", accent: "#0d9488" },
+  hex: { header: "art", art: "hex", heading: "bar", facts: "outline", primary: "#1e3a8a", accent: "#3b82f6" },
 } satisfies Record<string, SRTplCfg>;
 export type SRTemplate = keyof typeof SR_TPL;
 export const SR_TEMPLATES = Object.keys(SR_TPL) as SRTemplate[];
