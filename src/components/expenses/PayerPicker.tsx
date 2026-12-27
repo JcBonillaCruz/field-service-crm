@@ -138,7 +138,7 @@ export default function PayerPicker({ companyId, people, customerId, name, onPic
 }
 
 // Cliente nuevo encima de lo que se está haciendo: siempre cabe (en una columna angosta quedaba tapado) y la lista de direcciones no se corta
-type QuickProps = { withSite?: boolean; siteRequired?: boolean; companyId: string; initial: string; onCancel: () => void; onSaved: (c: PayerOption) => void };
+type QuickProps = { business?: boolean; /* Paso M.5a: abre en Comercial con lo escrito como nombre del negocio */ withSite?: boolean; siteRequired?: boolean; companyId: string; initial: string; onCancel: () => void; onSaved: (c: PayerOption) => void };
 export function QuickCustomerPop(p: QuickProps) {
   const t = useTranslations("payer");
   return (
@@ -149,13 +149,13 @@ export function QuickCustomerPop(p: QuickProps) {
 }
 
 // Mini formulario: crea el cliente en Customers (misma función save_customer que el formulario completo)
-function QuickCustomer({ companyId, initial, onCancel, onSaved, withSite, siteRequired }: QuickProps) {
+function QuickCustomer({ companyId, initial, onCancel, onSaved, withSite, siteRequired, business }: QuickProps) {
   const t = useTranslations("payer");
-  const parts = initial.trim().split(/\s+/);
-  const [type, setType] = useState<"residential" | "commercial">("residential");
+  const parts = business ? [] : initial.trim().split(/\s+/);
+  const [type, setType] = useState<"residential" | "commercial">(business ? "commercial" : "residential");
   const [first, setFirst] = useState(parts[0] ?? "");
   const [last, setLast] = useState(parts.slice(1).join(" "));
-  const [company, setCompany] = useState("");
+  const [company, setCompany] = useState(business ? initial.trim() : "");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [site, setSite] = useState<NewSite>(EMPTY_SITE); // dirección opcional (cotización y factura)

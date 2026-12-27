@@ -26,7 +26,7 @@ export function Initials({ name, seed, size = 28 }: { name: string; seed: string
 
 // Selector de cliente: botón con iniciales + panel con buscador arriba y "+ New Customer" abajo (mint, no azul)
 // Paso P.2: con `prospects` (solo cotizaciones) se escoge entre Clientes y Prospectos. Un prospecto vale "lead:<id>".
-export default function CustomerSelect({ id, value, customers, onChange, companyId, onCreated, prospects, onProspect }: { prospects?: LeadOption[]; onProspect?: (p: LeadOption) => void; companyId: string; onCreated: (c: CustomerOption) => void; id?: string; value: string; customers: CustomerOption[]; onChange: (v: string) => void }) {
+export default function CustomerSelect({ id, value, customers, onChange, companyId, onCreated, prospects, onProspect, business }: { business?: boolean; prospects?: LeadOption[]; onProspect?: (p: LeadOption) => void; companyId: string; onCreated: (c: CustomerOption) => void; id?: string; value: string; customers: CustomerOption[]; onChange: (v: string) => void }) {
   const t = useTranslations("custSelect");
   const [query, setQuery] = useState("");
   const [hi, setHi] = useState(0);
@@ -104,7 +104,7 @@ export default function CustomerSelect({ id, value, customers, onChange, company
       )}
     </Popover>
     {addLead !== null && <ProspectPop companyId={companyId} initial={addLead} onCancel={() => setAddLead(null)} onSaved={(p) => { setAddLead(null); onProspect?.(p); onChange(p.id); }} />}
-    {adding !== null && <QuickCustomerPop withSite companyId={companyId} initial={adding} onCancel={() => setAdding(null)}
+    {adding !== null && <QuickCustomerPop withSite business={business} companyId={companyId} initial={adding} onCancel={() => setAdding(null)}
       onSaved={(c) => { setAdding(null); onCreated({ id: c.id, display_name: c.display_name, email: c.email ?? null, company_name: c.company_name ?? null, payment_terms: null, currency: null }); onChange(c.id); }} />}
   </>);
 }
