@@ -10,7 +10,7 @@ import type { Metadata, Viewport } from "next";
 
 export const dynamic = "force-dynamic";
 
-// Paso 10.8: el panel se instala como su propia app ("BrightPro Admin"), aparte de la app normal
+// Paso 10.8 / 10.8c: el panel se instala como su propia app ("BrightPro Admin", ícono negro), aparte de la app normal
 const BETA = /beta/i.test(process.env.NEXT_PUBLIC_APP_VERSION || "");
 export const metadata: Metadata = {
   title: BETA ? "Admin Beta | BrightPro" : "Admin | BrightPro",
@@ -30,7 +30,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     showsTestCompanies(env) ? db.from("companies").select("id", { count: "exact", head: true }) : db.from("companies").select("id", { count: "exact", head: true }).eq("is_demo", false), // Paso 10.4b: en la beta cuentan las de prueba
     admin()!.from("platform_admins").select("email"),
   ]);
-  const version = process.env.NEXT_PUBLIC_APP_VERSION || "1.2";
+  const version = process.env.NEXT_PUBLIC_APP_VERSION || "1.4";
   const envInfo = { env, betaReady: betaReady(), betaDeploy: isBetaDeploy(), version };
   return (
     <div className="min-h-screen bg-[#f6f7f9] text-[#0b1f3a]">
