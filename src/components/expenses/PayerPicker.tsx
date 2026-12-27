@@ -9,6 +9,7 @@ import { inputClass } from "@/components/customers/ui";
 import type { PayerOption } from "@/components/expenses/ExpensesWorkspace";
 import StreetAutocomplete from "@/components/customers/StreetAutocomplete";
 import { EMPTY_SITE, NewSite, insertSite, siteBlank, siteReady } from "@/components/jobs/NewSiteBox";
+import PopLayer from "@/components/jobs/forms/PopLayer";
 import Nickname from "@/components/customers/Nickname";
 
 // =====================================================================
@@ -34,7 +35,8 @@ function Dot({ name, seed, size = 30 }: { name: string; seed: string; size?: num
   return <span className="flex shrink-0 items-center justify-center rounded-full font-semibold" style={{ width: size, height: size, background: c.bg, color: c.text, fontSize: size * 0.38 }}>{initials(name)}</span>;
 }
 
-export default function PayerPicker({ companyId, people, customerId, name, onPick, onType, onCreated, hint, big }: {
+export default function PayerPicker({ companyId, people, customerId, name, onPick, onType, onCreated, hint, big, withSite }: {
+  withSite?: boolean; // también pide la dirección del trabajo (opcional)
   big?: boolean; // ventanas nuevas: buscador grande, sin texto de ayuda
   companyId: string; people: PayerOption[]; customerId: string | null; name: string; hint?: string;
   onPick: (c: PayerOption | null) => void; onType: (text: string) => void; onCreated: (c: PayerOption) => void;
@@ -50,11 +52,6 @@ export default function PayerPicker({ companyId, people, customerId, name, onPic
     return people.filter((p) => { const blob = fold(`${p.display_name} ${p.nickname ?? ""} ${p.company_name ?? ""} ${p.email ?? ""} ${p.phone ?? ""}`); return terms.every((w) => blob.includes(w)); }).slice(0, 50);
   }, [people, query]);
   const exact = list.some((p) => fold(p.display_name) === fold(query.trim()));
-
-  if (creating !== null) {
-    return <QuickCustomer companyId={companyId} initial={creating} onCancel={() => setCreating(null)}
-      onSaved={(c) => { setCreating(null); setQuery(""); onCreated(c); }} />;
-  }
 
   // Ya elegido: tarjetita con el cliente y una X para cambiarlo
   if (current) {
@@ -78,7 +75,15 @@ export default function PayerPicker({ companyId, people, customerId, name, onPic
   // Al tocar el buscador (y salir el teclado), el campo sube al TOPE del formulario para que la lista se vea completa debajo
   const lift = (el: HTMLElement) => [80, 380].forEach((ms) => setTimeout(() => liftUp(el), ms));
   const typed = query.trim();
-  return (
+  return (<>
+    {/* Se abre encima, sin salir de donde estaba, y siempre cabe (en una columna angosta el formulario quedaba tapado) */}
+    {creating !== null && (
+      <PopLayer onClose={() => setCreating(null)} label={t("newCustomer")} className="items-center justify-center bg-[#0b1f3a]/75 p-4">
+        <div className="max-h-full w-full max-w-[520px] overflow-y-auto rounded-[22px] bg-white p-3 shadow-[0_30px_80px_rgba(0,0,0,0.35)]">
+          <QuickCustomer withSite={withSite} companyId={companyId} initial={creating} onCancel={() => setCreating(null)} onSaved={(c) => { setCreating(null); setQuery(""); onCreated(c); }} />
+        </div>
+      </PopLayer>
+    )}
     <div data-payer className="min-w-0 scroll-mt-3">
       <Combobox value={null as string | null} immediate
         onChange={(v: string | null) => {
@@ -88,8 +93,8 @@ export default function PayerPicker({ companyId, people, customerId, name, onPic
         }}>
         {({ open }) => (
           <>
-            <div className="flex gap-2">
-              <div className="relative min-w-0 flex-1">
+            <div className="flex flex-wrap gap-2">
+              <div className="relative min-w-[170px] flex-1">
                 <svg viewBox="0 0 20 20" className={`pointer-events-none absolute top-1/2 -translate-y-1/2 ${big ? "left-4 h-[19px] w-[19px] text-[#0f766e]" : "left-3 h-4 w-4 text-slate-400"}`} fill="none" stroke="currentColor" strokeWidth="1.9"><circle cx="9" cy="9" r="6" /><path d="m14 14 4 4" strokeLinecap="round" /></svg>
                 <ComboboxInput autoComplete="off" placeholder={t("search")}
                   displayValue={() => query || name}
@@ -135,7 +140,7 @@ export default function PayerPicker({ companyId, people, customerId, name, onPic
       </Combobox>
       {!big && <p className="mt-1 text-[12px] text-slate-400">{hint ?? t.rich("hint", { b: (c) => <b className="font-semibold text-[#0f766e]">{c}</b> })}</p>}
     </div>
-  );
+  </>);
 }
 
 // Mini formulario: crea el cliente en Customers (misma función save_customer que el formulario completo)

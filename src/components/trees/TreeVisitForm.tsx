@@ -214,7 +214,7 @@ export default function TreeVisitForm({ companyId, customers: c0, prices: curren
             <section className={`${tCard} px-4 py-3.5`}>
               {who ? (
                 <div className="grid gap-3">
-                  <PayerPicker companyId={companyId} people={customers} customerId={v.customer_id} name={typed} hint=" " onPick={(c) => pickCustomer(c?.id ?? null)} onType={setTyped} onCreated={(c) => { setCustomers((l) => [c, ...l]); pickCustomer(c.id); }} />
+                  <PayerPicker withSite companyId={companyId} people={customers} customerId={v.customer_id} name={typed} hint=" " onPick={(c) => pickCustomer(c?.id ?? null)} onType={setTyped} onCreated={(c) => { setCustomers((l) => [c, ...l]); pickCustomer(c.id); }} />
                   {v.customer_id && (v.site
                     ? <NewSiteBox value={v.site} onChange={(fn) => up({ site: fn(v.site) })} onCancel={() => up({ site: null, address_id: addrs?.[0]?.id ?? "" })} />
                     : addrs?.length ? <div><SelectMenu value={v.address_id} ariaLabel={t("address")} placeholder={t("address")} options={addrs.map((a) => ({ value: a.id, label: addressLine(a as Parameters<typeof addressLine>[0]) }))} onChange={(x) => up({ address_id: x })} /></div> : null)}

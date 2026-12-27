@@ -293,7 +293,7 @@ export default function WalkthroughForm({ companyId, actor, customers: initialCu
           <div className="space-y-3">
             <div>
               <p className="mb-1.5 text-[13px] font-semibold text-slate-700">{t("customer")}</p>
-              <PayerPicker companyId={companyId} people={customers} customerId={customerId} name={typed}
+              <PayerPicker withSite companyId={companyId} people={customers} customerId={customerId} name={typed}
                 onPick={(c) => setCustomerId(c?.id ?? null)} onType={setTyped}
                 onCreated={(c) => { setCustomers((l) => [c, ...l]); setCustomerId(c.id); }} hint={t("pickerHint")} />
             </div>

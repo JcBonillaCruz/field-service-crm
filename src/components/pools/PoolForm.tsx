@@ -150,7 +150,7 @@ export default function PoolForm({ companyId, customers: c0, settings, pool, url
           <section className={pCard}><h2 className={`${pH2} mb-3`}>{t("customer")}</h2>
             <div className="grid gap-4">
               <div><p className={pLab}>{t("customer")}</p>
-                <PayerPicker companyId={companyId} people={customers} customerId={customerId} name={typed} onPick={(c) => setCustomerId(c?.id ?? null)} onType={setTyped}
+                <PayerPicker withSite companyId={companyId} people={customers} customerId={customerId} name={typed} onPick={(c) => setCustomerId(c?.id ?? null)} onType={setTyped}
                   onCreated={(c) => { setCustomers((l) => [c, ...l]); setCustomerId(c.id); }} /></div>
               {customerId && <div><p className={pLab}>{t("address")}</p>
                 {site ? (
