@@ -44,10 +44,10 @@ type Addr = { id: string; label: string | null; street: string; unit: string | n
 const snap = (a?: Addr | null): AddressSnap => (a ? { label: a.label, street: a.street, unit: a.unit, city: a.city, state: a.state, zip: a.zip, country: a.country } : null);
 const addrLabel = (a: Addr, billingL: string, siteL: string) => `${a.label || (a.is_primary ? billingL : siteL)} · ${[a.street, a.city].filter(Boolean).join(", ")}`;
 
-export default function DocForm({ kind, companyId, actor, customers, items, coupons, salespeople, prefs, doc, lines: initLines, clone, presetCustomer, presetSite, walkthroughId, presetCoupon, leadId, taxRates: ratesIn = [], taxSql = false, surchargePresets = [] }: {
+export default function DocForm({ kind, companyId, actor, customers, items, coupons, salespeople, prefs, doc, lines: initLines, clone, presetCustomer, presetSite, walkthroughId, treeVisitId, presetNotes, presetCoupon, leadId, taxRates: ratesIn = [], taxSql = false, surchargePresets = [] }: {
   kind: DocKind; companyId: string; actor: string; customers: CustomerOption[]; items: ItemOption[]; coupons: CouponOption[]; salespeople: string[];
   prefs: SalesPrefs; doc?: SalesDoc | null; lines?: SalesLine[]; clone?: boolean; presetCustomer?: string;
-  presetSite?: string; walkthroughId?: string; presetCoupon?: string; leadId?: string; // Paso 9.3: cotización desde un lead
+  presetSite?: string; walkthroughId?: string; treeVisitId?: string; presetNotes?: string; presetCoupon?: string; leadId?: string; // Paso 9.3: cotización desde un lead
   // Paso 7.6d: cupón puesto en la revisión // Paso 7.2: cotización armada desde una revisión de casa
   taxRates?: TaxRate[]; taxSql?: boolean; surchargePresets?: SurchargePreset[]; // Paso 6.9
 }) {
@@ -115,7 +115,7 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
   const [shipping, setShipping] = useState(String(src?.shipping_type === "percent" ? src?.shipping_value ?? "" : src?.shipping ?? ""));
   const [adjLabel, setAdjLabel] = useState(src?.adjustment_label ?? "Adjustment");
   const [adjustment, setAdjustment] = useState(String(src?.adjustment ?? ""));
-  const [notes, setNotes] = useState(src ? src.notes ?? "" : settings.default_notes ?? "");
+  const [notes, setNotes] = useState(src ? src.notes ?? "" : [presetNotes, settings.default_notes].filter(Boolean).join("\n"));
   // Paso 6.10: depósito que pide la cotización (vacío o 0 = sin depósito)
   const [depType, setDepType] = useState<"percent" | "flat">(src?.deposit_type === "flat" ? "flat" : "percent");
   const [depValue, setDepValue] = useState(src?.deposit_type && Number(src.deposit_value) ? String(+Number(src.deposit_value)) : "");
@@ -343,6 +343,8 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
       id = data.id;
       // Paso 7.2: la revisión de casa queda ligada a su cotización
       if (walkthroughId && isQuote) await supabase.from("cleaning_walkthroughs").update({ quote_id: id }).eq("id", walkthroughId);
+      // Paso M.4a: la visita de árboles también
+      if (treeVisitId && isQuote) await supabase.rpc("tree_visit_quoted", { p_visit: treeVisitId, p_quote: id });
       // Paso 9.3: el lead de la reserva en línea queda "Convertido" con su cotización
       if (leadId && isQuote) await fetch("/api/leads/converted", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lead: leadId, quote: id }) }).catch(() => null);
     }

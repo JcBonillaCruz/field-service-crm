@@ -29,7 +29,7 @@ async function decode(file: Blob): Promise<{ src: CanvasImageSource; w: number; 
 
 const toBlob = (c: HTMLCanvasElement, mime: string, q: number) => new Promise<Blob | null>((ok) => c.toBlob(ok, mime, q));
 
-export async function compressPhoto(file: Blob, opts: { label?: boolean; target?: number } = {}): Promise<Compressed> {
+export async function compressPhoto(file: Blob, opts: { label?: boolean; target?: number; jpeg?: boolean } = {}): Promise<Compressed> {
   const target = opts.target ?? PHOTO_TARGET;
   const img = await decode(file);
   try {
@@ -41,7 +41,7 @@ export async function compressPhoto(file: Blob, opts: { label?: boolean; target?
     const canvas = document.createElement("canvas");
     const ctx = canvas.getContext("2d");
     if (!ctx) throw new Error("This device can't prepare photos.");
-    let mime = "image/webp";
+    let mime = opts.jpeg ? "image/jpeg" : "image/webp"; // jpeg: fotos que van en un PDF (no acepta WebP)
     let best: Compressed | null = null;
     for (const side of sides) {
       const k = Math.min(1, side / long);

@@ -3,9 +3,11 @@ import { SalesDoc, SalesLine, SalesPrefs, money, balanceOf } from "@/lib/sales";
 import { logoImg } from "@/lib/email-logo";
 import { DocLang, docDate, docLangOf, docTx } from "@/lib/doc-lang";
 import { PdfInput } from "@/lib/sales-pdf";
+import { Tree, quotePhotos } from "@/lib/trees";
 
 // Descarga las fotos (JPG/PNG) adjuntas a la FACTURA para ponerlas en el PDF
-export async function loadPhotos(supabase: SupabaseClient, doc: SalesDoc, files: { name: string; path: string; mime: string | null }[]) {
+export async function loadPhotos(supabase: SupabaseClient, doc: SalesDoc, files: { name: string; path: string; mime: string | null }[], lines: SalesLine[] = []) {
+  if (doc.kind === "quote") return loadTreePhotos(supabase, doc.id, lines);
   if (doc.kind !== "invoice") return [];
   const imgs = files.filter((f) => /^image\/(jpe?g|png)$/i.test(f.mime ?? "") || /\.(jpe?g|png)$/i.test(f.name)).slice(0, 12);
   const out: { name: string; bytes: Uint8Array }[] = [];
@@ -14,6 +16,19 @@ export async function loadPhotos(supabase: SupabaseClient, doc: SalesDoc, files:
     if (data) out.push({ name: f.name, bytes: new Uint8Array(await data.arrayBuffer()) });
   }
   return out;
+}
+
+// Paso M.4a: una cotización hecha desde una visita de árboles lleva la foto de cada árbol
+export async function treePhotosOf(supabase: SupabaseClient, quoteId: string, lines: SalesLine[]) {
+  const { data } = await supabase.from("tree_visits").select("trees").eq("quote_id", quoteId).limit(1).maybeSingle();
+  return data ? quotePhotos({ trees: data.trees as Tree[] }, lines).slice(0, 12) : [];
+}
+async function loadTreePhotos(supabase: SupabaseClient, quoteId: string, lines: SalesLine[]): Promise<{ name: string; bytes: Uint8Array }[]> {
+  const got = await Promise.all((await treePhotosOf(supabase, quoteId, lines)).map(async (p) => {
+    const { data } = await supabase.storage.from("job-photos").download(p.path);
+    return data ? { name: p.name, bytes: new Uint8Array(await data.arrayBuffer()) } : null;
+  }));
+  return got.flatMap((x) => (x ? [x] : []));
 }
 
 // lang: idioma del cliente (Paso 6.2d); si no se pasa, el de su ficha (loadDoc lo trae)

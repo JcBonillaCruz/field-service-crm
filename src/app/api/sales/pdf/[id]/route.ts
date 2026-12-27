@@ -21,7 +21,7 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
   if (!d) return NextResponse.json({ error: "Not found" }, { status: 404 });
   const v = request.nextUrl.searchParams.get("v");
   const variant = v === "delivery" ? "delivery" : v === "packing" ? "packing" : "full";
-  const photos = variant === "full" ? await loadPhotos(supabase, d.doc, d.files) : [];
+  const photos = variant === "full" ? await loadPhotos(supabase, d.doc, d.files, d.lines) : [];
   const lq = request.nextUrl.searchParams.get("lang"); // Paso 6.2d: por defecto, el idioma del cliente
   const sdb = admin(); // Paso 10d: el PDF que se descarga es el que ve el cliente (precio normal)
   const pct = variant === "full" && (await cardPctFor(sdb, current.id)).active ? await docCardPct(sdb, d.doc) : 0;

@@ -1,3 +1,5 @@
+import { TreeLine, TreePermit, Wood, quoteNotes } from "@/lib/trees";
+import { docLangOf } from "@/lib/doc-lang";
 import { notFound, redirect } from "next/navigation";
 import { getSession } from "@/lib/session";
 import { DocKind, SalesDoc, SalesLine, SalesModule, Subscription, canManageSales } from "@/lib/sales";
@@ -63,7 +65,7 @@ async function stagedData(supabase: SupabaseClient, companyId: string, role: str
   return { canCost, templates: (tpls ?? []).map((r) => normalizeTemplate(r as Record<string, unknown>)), items, costs };
 }
 
-export async function NewDocPage({ kind, searchParams }: { kind: DocKind; searchParams: { clone?: string; customer?: string; walkthrough?: string; coupon?: string; lead?: string; site?: string; staged?: string } }) {
+export async function NewDocPage({ kind, searchParams }: { kind: DocKind; searchParams: { clone?: string; customer?: string; walkthrough?: string; trees?: string; coupon?: string; lead?: string; site?: string; staged?: string } }) {
   const { supabase, current, user } = await guard();
   if (!canManageSales(current.role)) return <NoAccess />;
   const form = await loadFormData(supabase, current.id);
@@ -93,8 +95,19 @@ export async function NewDocPage({ kind, searchParams }: { kind: DocKind; search
       }));
     }
   }
+  // Paso M.4a: cotización desde una visita de árboles (jardinería): cliente, dirección, un renglón por árbol y sus notas
+  let tree: { id: string; customer_id: string | null; address_id: string | null; notes: string } | null = null;
+  if (searchParams.trees && kind === "quote" && !doc && moduleOf(current.industry) === "landscaping") {
+    const { data } = await supabase.from("tree_visits").select("id, customer_id, address_id, note, wood, permit, lines, quote_id, customers ( language )").eq("company_id", current.id).eq("id", searchParams.trees).maybeSingle();
+    if (data?.quote_id) redirect(`/dashboard/quotes/${data.quote_id}`); // ya tiene la suya: no se hace otra
+    if (data) {
+      const lang = docLangOf((data.customers as unknown as { language: string | null } | null)?.language);
+      tree = { id: data.id, customer_id: data.customer_id, address_id: data.address_id, notes: quoteNotes({ note: data.note, wood: data.wood as Wood, permit: data.permit as TreePermit }, lang) };
+      lines = ((data.lines ?? []) as TreeLine[]).map((l, i) => ({ position: i, item_id: null, name: l.name, description: l.description ?? "", quantity: Number(l.quantity) || 1, unit: null, rate: Number(l.rate) || 0, discount: 0, discount_type: "percent", amount: Number(l.amount) || 0, image_url: null }));
+    }
+  }
   return <DocForm kind={kind} companyId={current.id} actor={actorOf(user)} {...form} doc={doc} lines={lines} clone={Boolean(doc)}
-    presetCustomer={walk?.customer_id ?? searchParams.customer} presetSite={walk?.address_id ?? searchParams.site ?? undefined} walkthroughId={walk?.id} leadId={kind === "quote" && !doc ? searchParams.lead : undefined}
+    presetCustomer={walk?.customer_id ?? tree?.customer_id ?? searchParams.customer} presetSite={walk?.address_id ?? tree?.address_id ?? searchParams.site ?? undefined} treeVisitId={tree?.id} presetNotes={tree?.notes} walkthroughId={walk?.id} leadId={kind === "quote" && !doc ? searchParams.lead : undefined}
     presetCoupon={walk && searchParams.coupon ? form.coupons.find((c) => c.code === searchParams.coupon)?.code : undefined} />;
 }
 

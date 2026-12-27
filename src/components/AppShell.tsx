@@ -132,6 +132,8 @@ const JOBS_NAV: NavItem[] = [
   { label: "Crews", href: "/dashboard/jobs/crews", addHref: "/dashboard/jobs/crews?new=1", addLabel: "Crew", roles: MANAGE, modules: ["cleaning"], icon: "M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2.5 19a5.5 5.5 0 0 1 11 0M10.5 19a5.5 5.5 0 0 1 11 0" },
   // Paso 7.2: revisión de la casa antes de cotizar (solo limpieza)
   { label: "Walkthroughs", href: "/dashboard/jobs/walkthroughs", addHref: "/dashboard/jobs/walkthroughs/new", addLabel: "Walkthrough", roles: MANAGE, modules: ["cleaning"], icon: "M3 10.5 12 4l9 6.5V20H3zM9 14l2 2 4-4" },
+  // Paso M.4a: visitas para cotizar árboles (solo jardinería)
+  { label: "Quote visits", href: "/dashboard/jobs/trees", addHref: "/dashboard/jobs/trees/new", addLabel: "Quote visit", roles: MANAGE, modules: ["landscaping"], icon: "M12 13a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM12 8v13M12 16l4-3M8 21h8" },
   // Paso M.0b: permisos e inspecciones de la ciudad
   { label: "City permits", href: "/dashboard/jobs/permits", roles: MANAGE, modules: ["hvac", "plumbing", "electrical", "construction", "restoration"], icon: "M7 3h8l4 4v14H7zM15 3v4h4M10 14l2 2 3.5-4" },
   // Paso M.3a: albercas (ficha, equipo) y fórmulas de químicos

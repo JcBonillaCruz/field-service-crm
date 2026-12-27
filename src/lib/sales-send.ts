@@ -58,7 +58,7 @@ export async function sendSalesDoc(i: SendInput): Promise<SendResult> {
   const pct = online.active ? await docCardPct(sdb, d.doc) : 0; // Paso 10d: el cliente ve el precio normal
   const view = cardView(d.doc, d.lines, pct);
   if (i.attachPdf !== false) {
-    const bytes = await buildSalesPdf({ ...pdfInputFrom(d, undefined, lang), photos: await loadPhotos(supabase, d.doc, d.files), cardPct: pct });
+    const bytes = await buildSalesPdf({ ...pdfInputFrom(d, undefined, lang), photos: await loadPhotos(supabase, d.doc, d.files, d.lines), cardPct: pct });
     attachments.push({ filename: pdfFileName(d.doc), content: Buffer.from(bytes).toString("base64") });
   }
   for (const f of d.files.filter((x) => (i.fileIds ?? []).includes(x.id))) {
