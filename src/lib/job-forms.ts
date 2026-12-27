@@ -39,6 +39,7 @@ export type Field = {
   own?: boolean;                        // texto escrito por la compañía: se muestra tal cual
 };
 // tasks = lista de tareas con palomita · photos/video/signature/plate = piezas nuevas de M.1b
+export const OFFICE_NOTE = "Notes for the office"; // las notas con este nombre nunca salen en el reporte del cliente
 export type FieldType = "number" | "choice" | "text" | "textarea" | "check" | "media" | "drain" | "made" | "tasks" | "photos" | "video" | "signature" | "plate";
 export type Section = { id: string; title: string; note?: string; showIf?: Cond[]; fields: Field[]; fx?: FormKind; own?: boolean };
 // Formulario de la compañía: base = el de BrightPro que se cambió (null = hecho por ella)
@@ -276,7 +277,7 @@ export const PLUMBING: Section[] = [
     ],
   },
   { id: "media", title: "Photos", fields: [MEDIA] },
-  { id: "notes", title: "", fields: [{ key: "notes", label: "Notes for the office", type: "textarea", placeholder: "What you did and what you recommend", wide: true }] },
+  { id: "notes", title: "", fields: [{ key: "notes", label: OFFICE_NOTE, type: "textarea", placeholder: "What you did and what you recommend", wide: true }] },
 ];
 export const WATER_HEATER: Section[] = [
   {
@@ -295,7 +296,7 @@ export const WATER_HEATER: Section[] = [
       { key: "drain_pan", label: "Drain pan", type: "choice", options: [{ value: "ok", label: "OK" }, { value: "none", label: "None" }, { value: "bad", label: "Rusted / leaking", bad: true }] },
     ],
   },
-  { id: "finish", title: "Finish", fields: [{ key: "media", label: "Photos of how it looks now", type: "media", shots: ["after"], video: true, required: true, wide: true }, { key: "notes", label: "Notes for the office", type: "textarea", placeholder: "What you did and what you recommend", wide: true }] },
+  { id: "finish", title: "Finish", fields: [{ key: "media", label: "Photos of how it looks now", type: "media", shots: ["after"], video: true, required: true, wide: true }, { key: "notes", label: OFFICE_NOTE, type: "textarea", placeholder: "What you did and what you recommend", wide: true }] },
 ];
 // ---------- Paso M.2 · Electricidad ----------
 // Las marcas en rojo son paneles con problemas conocidos; cada compañía las cambia en Trabajos → Formularios.
@@ -330,7 +331,7 @@ export const ELECTRICAL: Section[] = [
       { key: "ground", label: "Grounding", type: "choice", options: [{ value: "ok", label: "OK" }, { value: "bad", label: "Bad / missing", bad: true }] },
     ],
   },
-  { id: "finish", title: "Finish", fields: [{ key: "media", label: "Photos of how it looks now", type: "media", shots: ["after"], video: true, required: true, wide: true }, { key: "notes", label: "Notes for the office", type: "textarea", placeholder: "What you did and what you recommend", wide: true }] },
+  { id: "finish", title: "Finish", fields: [{ key: "media", label: "Photos of how it looks now", type: "media", shots: ["after"], video: true, required: true, wide: true }, { key: "notes", label: OFFICE_NOTE, type: "textarea", placeholder: "What you did and what you recommend", wide: true }] },
 ];
 export const DRAIN_PROBLEMS: Choice[] = [
   { value: "roots", label: "Roots" }, { value: "belly", label: "Belly (water sits)" }, { value: "crack", label: "Crack" },
@@ -349,7 +350,7 @@ export const DRAIN_CAMERA: Section[] = [
   {
     id: "notes", title: "", fields: [
       { key: "in_report", label: "Show in the customer report (line, photos and distances)", type: "check", wide: true },
-      { key: "notes", label: "Notes for the office", type: "textarea", placeholder: "What you found and what you recommend", wide: true },
+      { key: "notes", label: OFFICE_NOTE, type: "textarea", placeholder: "What you found and what you recommend", wide: true },
     ],
   },
 ];

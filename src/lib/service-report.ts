@@ -1,6 +1,6 @@
 import { createClient } from "@/lib/supabase/client";
 import { addressLine, SiteAddress } from "@/lib/jobs";
-import { DRAIN_PROBLEMS, FormData, FormDef, FormKind, readSignature, FormTx, displayValue, formTitle, localizeSections, readFindings, visibleSections } from "@/lib/job-forms";
+import { DRAIN_PROBLEMS, OFFICE_NOTE, FormData, FormDef, FormKind, readSignature, FormTx, displayValue, formTitle, localizeSections, readFindings, readMedia, visibleSections } from "@/lib/job-forms";
 import { DocLang, docLangOf, reportTx } from "@/lib/doc-lang";
 import { type ReportPool, type ReportTrade, tradeSections } from "@/lib/report-trade";
 import { signJobFiles } from "@/lib/job-storage";
@@ -168,6 +168,19 @@ export async function loadReportSource(jobId: string): Promise<ReportSource | { 
   const photos = (raw.photos ?? []).filter((p) => isImage(p.path) && p.file_type !== "pdf")
     // Paso 11.5: si la foto tiene marcas, al reporte va la versión marcada
     .map((p) => ({ path: p.marked_path || p.path, kind: p.kind, caption: p.caption, created_at: p.created_at, by: p.uploaded_by_name ?? null, marked: Boolean(p.marked_path) }));
+  // Paso M.3h: las fotos que el técnico puso dentro del formulario también son del trabajo (la cámara de drenaje, solo si la dejó marcada para el reporte)
+  const have = new Set(photos.map((p) => p.path));
+  for (const f of raw.forms ?? []) {
+    const fd = (f.data ?? {}) as FormData;
+    if (f.kind === "drain_camera" && !fd.in_report) continue;
+    for (const sec of visibleSections(f.kind, fd, f.def)) for (const y of sec.fields) {
+      if (y.type !== "photos" && y.type !== "media") continue;
+      for (const m of readMedia(fd[y.key]).photos) if (m.p && isImage(m.p) && !have.has(m.p)) {
+        have.add(m.p);
+        photos.push({ path: m.p, kind: m.t === "camera" ? "other" : m.t, caption: m.ft ? `${m.ft} ft` : null, created_at: f.submitted_at ?? "", by: f.submitted_by_name, marked: false });
+      }
+    }
+  }
   const notes = (raw.events ?? []).filter((e) => e.kind === "note" && (e.message || e.detail)).map((e) => ({ id: e.id, text: (e.detail || e.message || "").trim(), by: e.actor_name, at: e.created_at }));
   const paths = [...photos.map((p) => p.path), ...(clean.issues ?? []).flatMap((i) => i.photos), ...(clean.review?.sign_path ? [clean.review.sign_path] : [])];
   const urls = paths.length ? await signJobFiles(jobId, paths) : {};
@@ -252,8 +265,9 @@ export async function buildServiceReportDoc(src: ReportSource, opts: SROptions, 
       // Paso M.1: la cámara de drenaje sale en el reporte solo si el técnico lo dejó marcado
       if (f.kind === "drain_camera" && !fd.in_report) continue;
       const rows: { cells: string[]; section?: boolean }[] = [];
+      const office = new Set(visibleSections(f.kind, fd, f.def).flatMap((s) => s.fields).filter((y) => y.label === OFFICE_NOTE).map((y) => y.key)); // es para la oficina: el cliente nunca la ve
       for (const s of localizeSections(f.kind, visibleSections(f.kind, fd, f.def), ftx.tx)) {
-        const filled = s.fields.filter((y) => y.key !== "in_report").map((y) => [y.label, displayValue(y, fd[y.key], R.yes)] as const).filter(([, v]) => v);
+        const filled = s.fields.filter((y) => y.key !== "in_report" && !office.has(y.key)).map((y) => [y.label, displayValue(y, fd[y.key], R.yes)] as const).filter(([, v]) => v);
         // Problemas de la línea: "38 ft · Raíces"
         if (s.fields.some((y) => y.type === "drain")) for (const x of readFindings(fd.findings)) filled.push([`${x.ft} ft`, `${DRAIN_PROBLEMS.find((o) => o.value === x.problem)?.label ?? x.problem}${x.note ? ` · ${x.note}` : ""}`]);
         if (!filled.length) continue;
