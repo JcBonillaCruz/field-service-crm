@@ -1,5 +1,6 @@
 "use client";
 
+import { Unfinished } from "@/components/sales/DraftBits";
 import { useToday } from "@/components/Clock";
 import { confirmDelete, askConfirm } from "@/lib/confirm";
 import RowActions from "@/components/ui/RowActions";
@@ -285,6 +286,8 @@ export default function SalesWorkspace({ module, rows, customViews, companyId, p
           )}
         </div>
 
+        {/* Paso G.1: lo que se quedó a medias */}
+        {module !== "subscriptions" && <Unfinished companyId={companyId} module={module} />}
         {/* ====== Computadora ====== */}
         <div className={`hidden shrink-0 items-center justify-between gap-3 border-b border-slate-200 lg:flex ${selectedId ? "px-4 py-3" : "px-5 py-4 sm:px-6"}`}>
           {viewMenu}

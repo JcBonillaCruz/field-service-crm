@@ -4197,7 +4197,8 @@
     "savedIn": "Saved in Customers",
     "filter": "Filter by customer",
     "all": "All customers",
-    "noMatch": "No customer matches “{q}”."
+    "noMatch": "No customer matches “{q}”.",
+    "address": "Address (optional)"
   },
   "profit": {
     "collected": "Total collected",
@@ -5983,7 +5984,8 @@
     "ph": "Select or add a customer",
     "search": "Search by name, company or email",
     "none": "No customers found.",
-    "new": "New Customer"
+    "new": "New Customer",
+    "create": "Create “{name}”"
   },
   "custDrawer": {
     "outstanding": "Outstanding",
@@ -15804,5 +15806,17 @@
     "woodLoad": "Load of wood",
     "perTruck": "per truck",
     "riskUp": "What risks add"
+  },
+  "drafts": {
+    "title": "Unfinished",
+    "saved": "Autosaved · {time}",
+    "resume": "Picking up where you left off.",
+    "resumeEdit": "We recovered changes you didn't save.",
+    "discard": "Discard",
+    "discardQ": "Discard what you have so far?",
+    "deleteQ": "Discard the one for {name}?",
+    "noCustomer": "No customer",
+    "continue": "Continue",
+    "more": "Show {n} more"
   }
 }

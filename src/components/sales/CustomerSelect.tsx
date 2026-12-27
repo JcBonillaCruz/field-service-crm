@@ -1,13 +1,14 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Link from "next/link";
 import { Popover, PopoverButton, PopoverPanel } from "@headlessui/react";
 import { initials, softColor } from "@/lib/types";
 import type { CustomerOption } from "@/lib/sales-server";
 import { Chevron } from "@/components/ui/SearchSelect";
 import { useTranslations } from "next-intl";
 import { bringToTop } from "@/lib/bring-to-top";
+import FloatModal from "@/components/ui/FloatModal";
+import { QuickCustomer } from "@/components/expenses/PayerPicker";
 import Nickname from "@/components/customers/Nickname";
 
 const fold = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -23,16 +24,17 @@ export function Initials({ name, seed, size = 28 }: { name: string; seed: string
 }
 
 // Selector de cliente: botón con iniciales + panel con buscador arriba y "+ New Customer" abajo (mint, no azul)
-export default function CustomerSelect({ id, value, customers, onChange }: { id?: string; value: string; customers: CustomerOption[]; onChange: (v: string) => void }) {
+export default function CustomerSelect({ id, value, customers, onChange, companyId, onCreated }: { companyId: string; onCreated: (c: CustomerOption) => void; id?: string; value: string; customers: CustomerOption[]; onChange: (v: string) => void }) {
   const t = useTranslations("custSelect");
   const [query, setQuery] = useState("");
   const [hi, setHi] = useState(0);
+  const [adding, setAdding] = useState<string | null>(null); // Paso G.1: el cliente se crea aquí mismo, sin salir de lo que se está haciendo
   const current = customers.find((c) => c.id === value);
   const list = useMemo(() => {
     const q = fold(query.trim());
     return (q ? customers.filter((c) => fold(`${c.display_name} ${c.nickname ?? ""} ${c.company_name ?? ""} ${c.email ?? ""}`).includes(q)) : customers).slice(0, 300);
   }, [customers, query]);
-  return (
+  return (<>
     <Popover className="relative">
       {({ close }) => (
         <>
@@ -76,13 +78,17 @@ export default function CustomerSelect({ id, value, customers, onChange }: { id?
                 );
               })}
             </div>
-            <Link prefetch={false} href="/dashboard/customers/new" target="_blank" className="flex items-center gap-2 border-t border-slate-100 px-4 py-3 text-sm font-medium text-[#0f766e] hover:bg-[#f3fbf8]">
+            <button type="button" onClick={() => { setAdding(query.trim()); setQuery(""); close(); }} className="flex w-full items-center gap-2 border-t border-slate-100 px-4 py-3 text-sm font-medium text-[#0f766e] hover:bg-[#f3fbf8]">
               <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#0f766e] text-white"><svg viewBox="0 0 20 20" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M10 5v10M5 10h10" /></svg></span>
-              {t("new")}
-            </Link>
+              <span className="min-w-0 truncate">{query.trim() ? t("create", { name: query.trim() }) : t("new")}</span>
+            </button>
           </PopoverPanel>
         </>
       )}
     </Popover>
-  );
+    <FloatModal open={adding !== null} onClose={() => setAdding(null)} label={t("new")} width={520}>
+      <div className="overflow-y-auto p-3">{adding !== null && <QuickCustomer withSite companyId={companyId} initial={adding} onCancel={() => setAdding(null)}
+        onSaved={(c) => { setAdding(null); onCreated({ id: c.id, display_name: c.display_name, email: c.email ?? null, company_name: c.company_name ?? null, payment_terms: null, currency: null }); onChange(c.id); }} />}</div>
+    </FloatModal>
+  </>);
 }

@@ -24,10 +24,11 @@ const snap = (a?: Addr | null): AddressSnap => (a ? { label: a.label, street: a.
 type Mode = "none" | "item" | "transaction";
 type Apply = "one_time" | "every" | "cycles";
 
-export default function SubscriptionForm({ companyId, actor, customers, items, salespeople, prefs, sub, lines: initLines, clone, presetCustomer }: {
+export default function SubscriptionForm({ companyId, actor, customers: customersIn, items, salespeople, prefs, sub, lines: initLines, clone, presetCustomer }: {
   companyId: string; actor: string; customers: CustomerOption[]; items: ItemOption[]; coupons: CouponOption[]; salespeople: string[];
   prefs: SalesPrefs; sub?: Subscription | null; lines?: SalesLine[]; clone?: boolean; presetCustomer?: string;
 }) {
+  const [customers, setCustomers] = useState(customersIn);
   const t = useTranslations("subForm");
   const tcm = useTranslations("common");
   const sx = useSalesTx();
@@ -143,7 +144,7 @@ export default function SubscriptionForm({ companyId, actor, customers, items, s
           <div className="max-w-[1100px] space-y-4">
             <FormRow label={t("customer")} required htmlFor="s-cust" width="max-w-[620px]">
               <div className="flex items-center gap-2">
-                <div className="min-w-0 flex-1"><CustomerSelect id="s-cust" value={customerId} customers={customers} onChange={setCustomerId} /></div>
+                <div className="min-w-0 flex-1"><CustomerSelect id="s-cust" value={customerId} customers={customers} companyId={companyId} onCreated={(c) => setCustomers((l) => [c, ...l])} onChange={setCustomerId} /></div>
                 {customerId && <span className="flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-sm text-slate-700"><span className="h-2.5 w-2.5 rounded-full bg-[#16a34a]" />{customer?.currency || "USD"}</span>}
               </div>
               <div className="mt-1"><CustomerDrawer customerId={customerId || null} /></div>

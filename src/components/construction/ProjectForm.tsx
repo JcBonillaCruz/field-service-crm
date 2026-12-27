@@ -10,6 +10,7 @@ import { WHO_STYLE, newId, type StageTemplate } from "@/lib/construction";
 import { AddressOpt, addrText, fromTemplate, lastDay, paymentRows, normalizeProject, shortDay, tinyDay, todayStr, type ProjectPayment, type ProjectStage } from "@/lib/construction-projects";
 import { addDays, diffDays } from "@/lib/construction-projects";
 import { money } from "@/lib/finance-period";
+import NewJobSite from "@/components/sales/NewJobSite";
 import CustomerSelect from "@/components/sales/CustomerSelect";
 import SelectMenu from "@/components/ui/SelectMenu";
 import MoneyInput from "@/components/ui/MoneyInput";
@@ -25,15 +26,17 @@ import { Icon, btn, btnPri, card, fld, lbl } from "@/components/construction/Tem
 // (En C.4 el proyecto también se crea solo al firmar una cotización por etapas.)
 // =====================================================================
 
-export default function ProjectForm({ companyId, canCost, customers, templates, initialCustomer }: {
+export default function ProjectForm({ companyId, canCost, customers: customersIn, templates, initialCustomer }: {
   companyId: string; canCost: boolean; customers: CustomerOption[]; templates: StageTemplate[]; initialCustomer: string;
 }) {
+  const [customers, setCustomers] = useState(customersIn);
   const t = useTranslations("cproj");
   const tc = useTranslations("construction");
   const router = useRouter();
   const [customerId, setCustomerId] = useState(initialCustomer);
   const [addresses, setAddresses] = useState<AddressOpt[]>([]);
   const [addressId, setAddressId] = useState("");
+  const [newSite, setNewSite] = useState(false);
   const [tplId, setTplId] = useState(templates[0]?.id ?? "");
   const [name, setName] = useState("");
   const [start, setStart] = useState(todayStr());
@@ -152,10 +155,10 @@ export default function ProjectForm({ companyId, canCost, customers, templates, 
       <div className="mt-5 grid items-start gap-4 lg:grid-cols-2 2xl:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)_minmax(0,1fr)]">
         <div className={`${card} grid gap-3.5 p-4 sm:p-5`}>
           <div className="min-w-0"><span className={`${lbl} mb-1 block`}>{t("customer")}</span>
-            <CustomerSelect value={customerId} customers={customers} onChange={setCustomerId} /></div>
+            <CustomerSelect value={customerId} customers={customers} companyId={companyId} onCreated={(c) => setCustomers((l) => [c, ...l])} onChange={setCustomerId} /></div>
           <div className="min-w-0"><span className={`${lbl} mb-1 block`}>{t("jobAddress")}</span>
-            {customerId && addresses.length === 0
-              ? <p className="rounded-lg border border-dashed border-slate-200 px-3 py-2.5 text-[13px] text-[#5b6b80]">{t("noAddress")} <Link prefetch={false} href={`/dashboard/customers/${customerId}/edit`} className="font-bold text-[#0f766e] hover:underline">{t("addAddress")}</Link></p>
+            {customerId && newSite ? <NewJobSite companyId={companyId} customerId={customerId} onCancel={() => setNewSite(false)} onSaved={(a) => { setAddresses((l) => [...l, a as AddressOpt]); setAddressId(a.id); setNewSite(false); }} /> : customerId && addresses.length === 0
+              ? <p className="rounded-lg border border-dashed border-slate-200 px-3 py-2.5 text-[13px] text-[#5b6b80]">{t("noAddress")} <button type="button" onClick={() => setNewSite(true)} className="font-bold text-[#0f766e] hover:underline">{t("addAddress")}</button></p>
               : <SelectMenu value={addressId} onChange={setAddressId} ariaLabel={t("jobAddress")} placeholder={t("pickCustomerFirst")}
                   options={addresses.map((a) => ({ value: a.id, label: `${a.label ? `${a.label} · ` : ""}${addrText(a)}` }))} />}
           </div>

@@ -1,3 +1,5 @@
+import type { FormDraft } from "@/lib/form-drafts";
+import { isUuid } from "@/lib/pools";
 import { TreeLine, TreePermit, Wood, quoteNotes } from "@/lib/trees";
 import { docLangOf } from "@/lib/doc-lang";
 import { notFound, redirect } from "next/navigation";
@@ -65,10 +67,19 @@ async function stagedData(supabase: SupabaseClient, companyId: string, role: str
   return { canCost, templates: (tpls ?? []).map((r) => normalizeTemplate(r as Record<string, unknown>)), items, costs };
 }
 
-export async function NewDocPage({ kind, searchParams }: { kind: DocKind; searchParams: { clone?: string; customer?: string; walkthrough?: string; trees?: string; coupon?: string; lead?: string; site?: string; staged?: string } }) {
+// Paso G.1: lo que se quedó a medias. Al editar solo cuentan los cambios propios hechos después de la última vez que se guardó.
+async function openDraft(supabase: SupabaseClient, companyId: string, w: { id?: string; docId?: string; userId?: string; after?: string }): Promise<FormDraft | null> {
+  if (w.id && !isUuid(w.id)) return null;
+  let q = supabase.from("form_drafts").select("id, kind, doc_id, title, total, data, updated_at").eq("company_id", companyId);
+  q = w.id ? q.eq("id", w.id).is("doc_id", null) : q.eq("doc_id", w.docId!).eq("user_id", w.userId!).gt("updated_at", w.after!);
+  const { data } = await q.order("updated_at", { ascending: false }).limit(1).maybeSingle();
+  return data ? { id: data.id, at: data.updated_at, kind: data.kind, doc_id: data.doc_id, title: data.title ?? "", total: Number(data.total), data: data.data } : null;
+}
+export async function NewDocPage({ kind, searchParams }: { kind: DocKind; searchParams: { clone?: string; customer?: string; walkthrough?: string; trees?: string; coupon?: string; lead?: string; site?: string; staged?: string; draft?: string } }) {
   const { supabase, current, user } = await guard();
   if (!canManageSales(current.role)) return <NoAccess />;
-  const form = await loadFormData(supabase, current.id);
+  const [form, draft] = await Promise.all([loadFormData(supabase, current.id), searchParams.draft ? openDraft(supabase, current.id, { id: searchParams.draft }) : null]);
+  const fresh = !Object.keys(searchParams).some((k) => !["draft", "staged", "restore"].includes(k));
   let doc: SalesDoc | null = null; let lines: SalesLine[] = [];
   if (searchParams.clone) {
     const d = await loadDoc(supabase, current.id, kind, searchParams.clone);
@@ -76,9 +87,9 @@ export async function NewDocPage({ kind, searchParams }: { kind: DocKind; search
   }
   // Paso C.4: cotización por etapas (solo módulo Construcción) — nueva o clonada de otra por etapas
   const cloneStaged = doc ? normalizeStaged(doc.staged) : null;
-  if (kind === "quote" && moduleOf(current.industry) === "construction" && (searchParams.staged === "1" || cloneStaged)) {
+  if (kind === "quote" && moduleOf(current.industry) === "construction" && (searchParams.staged === "1" || cloneStaged || draft?.kind === "staged")) {
     const sd = await stagedData(supabase, current.id, current.role, cloneStaged ? doc!.id : undefined);
-    return <StagedQuoteForm companyId={current.id} actor={actorOf(user)} customers={form.customers} prefs={form.prefs} taxRates={form.taxRates}
+    return <StagedQuoteForm draft={draft?.kind === "staged" ? draft : null} fresh={fresh} companyId={current.id} actor={actorOf(user)} customers={form.customers} prefs={form.prefs} taxRates={form.taxRates}
       templates={sd.templates} items={sd.items} canCost={sd.canCost} costs={sd.costs} doc={doc} staged={cloneStaged} clone={Boolean(doc)} presetCustomer={searchParams.customer} />;
   }
   // Paso 7.2: cotización desde una revisión de casa (limpieza): cliente, dirección y renglones sugeridos
@@ -106,7 +117,7 @@ export async function NewDocPage({ kind, searchParams }: { kind: DocKind; search
       lines = ((data.lines ?? []) as TreeLine[]).map((l, i) => ({ position: i, item_id: null, name: l.name, description: l.description ?? "", quantity: Number(l.quantity) || 1, unit: null, rate: Number(l.rate) || 0, discount: 0, discount_type: "percent", amount: Number(l.amount) || 0, image_url: null }));
     }
   }
-  return <DocForm kind={kind} companyId={current.id} actor={actorOf(user)} {...form} doc={doc} lines={lines} clone={Boolean(doc)}
+  return <DocForm draft={draft?.kind === kind ? draft : null} fresh={fresh} kind={kind} companyId={current.id} actor={actorOf(user)} {...form} doc={doc} lines={lines} clone={Boolean(doc)}
     presetCustomer={walk?.customer_id ?? tree?.customer_id ?? searchParams.customer} presetSite={walk?.address_id ?? tree?.address_id ?? searchParams.site ?? undefined} treeVisitId={tree?.id} presetNotes={tree?.notes} walkthroughId={walk?.id} leadId={kind === "quote" && !doc ? searchParams.lead : undefined}
     presetCoupon={walk && searchParams.coupon ? form.coupons.find((c) => c.code === searchParams.coupon)?.code : undefined} />;
 }
@@ -118,14 +129,15 @@ export async function EditDocPage({ kind, id }: { kind: DocKind; id: string }) {
   if (!d) notFound();
   // Paso C.5: una orden de cambio se edita en su pantalla, dentro del proyecto
   if (kind === "quote" && d.doc.change_order && d.doc.construction_project_id) redirect(`/dashboard/construction/projects/${d.doc.construction_project_id}/change-orders/${d.doc.id}`);
+  const draft = await openDraft(supabase, current.id, { docId: d.doc.id, userId: user.id, after: d.doc.updated_at });
   // Paso C.4: una cotización por etapas se edita en su propia pantalla
   const staged = kind === "quote" ? normalizeStaged(d.doc.staged) : null;
   if (staged) {
     const sd = await stagedData(supabase, current.id, current.role, d.doc.id);
-    return <StagedQuoteForm companyId={current.id} actor={actorOf(user)} customers={form.customers} prefs={form.prefs} taxRates={form.taxRates}
+    return <StagedQuoteForm draft={draft?.kind === "staged" ? draft : null} companyId={current.id} actor={actorOf(user)} customers={form.customers} prefs={form.prefs} taxRates={form.taxRates}
       templates={sd.templates} items={sd.items} canCost={sd.canCost} costs={sd.costs} doc={d.doc} staged={staged} />;
   }
-  return <DocForm kind={kind} companyId={current.id} actor={actorOf(user)} {...form} doc={d.doc} lines={d.lines} />;
+  return <DocForm draft={draft?.kind === kind ? draft : null} kind={kind} companyId={current.id} actor={actorOf(user)} {...form} doc={d.doc} lines={d.lines} />;
 }
 
 export async function DocPage({ kind, id }: { kind: DocKind; id: string }) {

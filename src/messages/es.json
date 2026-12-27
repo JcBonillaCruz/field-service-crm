@@ -4385,7 +4385,8 @@
     "savedIn": "Se guarda en Clientes",
     "filter": "Filtrar por cliente",
     "all": "Todos los clientes",
-    "noMatch": "Ningún cliente coincide con “{q}”."
+    "noMatch": "Ningún cliente coincide con “{q}”.",
+    "address": "Dirección (opcional)"
   },
   "profit": {
     "collected": "Total cobrado",
@@ -6171,7 +6172,8 @@
     "ph": "Elige o agrega un cliente",
     "search": "Buscar por nombre, compañía o email",
     "none": "No se encontraron clientes.",
-    "new": "Nuevo cliente"
+    "new": "Nuevo cliente",
+    "create": "Crear “{name}”"
   },
   "custDrawer": {
     "outstanding": "Por cobrar",
@@ -15992,5 +15994,17 @@
     "woodLoad": "Carga de madera",
     "perTruck": "por camión",
     "riskUp": "Lo que suben los riesgos"
+  },
+  "drafts": {
+    "title": "Sin terminar",
+    "saved": "Guardado solo · {time}",
+    "resume": "Sigues donde te quedaste.",
+    "resumeEdit": "Recuperamos los cambios que no guardaste.",
+    "discard": "Descartar",
+    "discardQ": "¿Descartar lo que llevas?",
+    "deleteQ": "¿Descartar lo de {name}?",
+    "noCustomer": "Sin cliente",
+    "continue": "Continuar",
+    "more": "Ver {n} más"
   }
 }

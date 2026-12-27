@@ -17,6 +17,8 @@ import {
   stageCostTotals, stagePrice, stagesFromTemplate, stagesToLines, subToClient, unpriced, withWeights,
 } from "@/lib/staged-quote";
 import { money } from "@/lib/finance-period";
+import { DraftGate, ResumeBar, SavedMark } from "@/components/sales/DraftBits";
+import { FormDraft, useFormDraft } from "@/lib/form-drafts";
 import CustomerSelect from "@/components/sales/CustomerSelect";
 import SelectMenu from "@/components/ui/SelectMenu";
 import SearchSelect from "@/components/ui/SearchSelect";
@@ -47,10 +49,25 @@ const X_I = "M6 6l12 12M18 6 6 18";
 const UP_I = "m6 15 6-6 6 6", DOWN_I = "m6 9 6 6 6-6";
 const CHECK_I = "M5 12.5 10 17 19 7.5";
 
-export default function StagedQuoteForm({ companyId, actor, customers, templates, items, prefs, taxRates, canCost, doc, staged: stagedIn, costs: costsIn, clone, presetCustomer }: {
+type Props = Parameters<typeof StagedInner>[0];
+export default function StagedQuoteForm({ draft = null, fresh = false, ...p }: Omit<Props, "resume"> & { draft?: FormDraft | null; fresh?: boolean }) {
+  const editing = Boolean(p.doc && !p.clone);
+  return (
+    <DraftGate companyId={p.companyId} kind="staged" docId={editing ? p.doc!.id : null} draft={draft} fresh={fresh}>
+      {(d) => {
+        if (!d) return <StagedInner {...p} />;
+        const x = d.data as { row: Partial<SalesDoc>; costs: QuoteCosts | null; number?: string };
+        return <StagedInner {...p} resume={d} doc={{ ...(editing ? p.doc : {}), ...x.row, number: x.number ?? p.doc?.number ?? "" } as SalesDoc} staged={(x.row.staged ?? null) as Staged | null} costs={p.canCost ? x.costs ?? p.costs : null} clone={!editing} />;
+      }}
+    </DraftGate>
+  );
+}
+function StagedInner({ resume, companyId, actor, customers: customersIn, templates, items, prefs, taxRates, canCost, doc, staged: stagedIn, costs: costsIn, clone, presetCustomer }: {
+  resume?: FormDraft;
   companyId: string; actor: string; customers: CustomerOption[]; templates: StageTemplate[]; items: InvItem[]; prefs: SalesPrefs; taxRates: TaxRate[];
   canCost: boolean; doc?: SalesDoc | null; staged?: Staged | null; costs?: QuoteCosts | null; clone?: boolean; presetCustomer?: string;
 }) {
+  const [customers, setCustomers] = useState(customersIn);
   const t = useTranslations("cquote");
   const tc = useTranslations("construction");
   const router = useRouter();
@@ -63,14 +80,14 @@ export default function StagedQuoteForm({ companyId, actor, customers, templates
   const [addressId, setAddressId] = useState(src?.address_id ?? "");
   const [emails, setEmails] = useState<string[]>(src?.emails ?? []);
   const [lang, setLang] = useState<"en" | "es">("en");
-  const [number, setNumber] = useState(editing ? src!.number : "");
+  const [number, setNumber] = useState(editing || resume ? src!.number : "");
   // C.4e: el engranito del número (igual que en la cotización y la factura normales)
   const [livePrefs, setLivePrefs] = useState(prefs);
   const [auto, setAuto] = useState(prefs.quote_auto);
   const [numModal, setNumModal] = useState(false);
   const [newSite, setNewSite] = useState(false);
   const [reference, setReference] = useState(src?.reference ?? "");
-  const [date, setDate] = useState(editing ? src!.doc_date : today());
+  const [date, setDate] = useState(editing || resume ? src!.doc_date : today());
   const [expiry, setExpiry] = useState(src?.expiry_date ?? addDays(today(), 30));
   const [title, setTitle] = useState(src?.project_name ?? src?.subject ?? "");
   const firstTpl = templates[0] ?? null;
@@ -90,7 +107,7 @@ export default function StagedQuoteForm({ companyId, actor, customers, templates
   const [rateId, setRateId] = useState(src?.tax_rate_id ?? defRate?.id ?? "");
   const [saving, setSaving] = useState<"" | "draft" | "send" | "pdf">("");
   const [toast, setToast] = useState("");
-  const dirty = useRef(false);
+  const dirty = useRef(Boolean(resume));
   const dragFrom = useRef<number | null>(null);
   const [dragging, setDragging] = useState<string | null>(null); // C.4d: etapa que se va arrastrando
   const keepAddr = useRef<string | null>(null); // C.4b: dirección que se recupera al regresar de Editar plantillas
@@ -124,7 +141,7 @@ export default function StagedQuoteForm({ companyId, actor, customers, templates
 
   // ---------- C.4b: "Editar plantillas" y regresar aquí con todo lo que ya llevabas ----------
   const stashKey = `bp-staged-quote:${editing ? src!.id : clone ? `clone-${src!.id}` : "new"}`;
-  const hereUrl = editing ? `${base}/${src!.id}/edit?restore=1` : clone ? `${base}/new?clone=${src!.id}&restore=1` : `${base}/new?staged=1&restore=1`;
+  const hereUrl = resume && !editing ? `${base}/new?draft=${resume.id}&restore=1` : editing ? `${base}/${src!.id}/edit?restore=1` : clone ? `${base}/new?clone=${src!.id}&restore=1` : `${base}/new?staged=1&restore=1`;
   function stash() {
     try {
       sessionStorage.setItem(stashKey, JSON.stringify({ customerId, addressId, emails, reference, date, expiry, title, tplId, stages, payments, start, autoProject, costs, notes, terms, charge, rateId, dirty: dirty.current }));
@@ -219,6 +236,27 @@ export default function StagedQuoteForm({ companyId, actor, customers, templates
   function splitEven() { dirty.current = true; const v = evenSplit(payments.length); setPayments((l) => l.map((p, i) => ({ ...p, percent: v[i] }))); }
   const whenOpts = [{ value: "sign", label: t("whenSign") }, ...stages.map((s, i) => ({ value: s.id, label: t("whenStage", { n: i + 1, name: s.name || t("noName") }) }))];
 
+  const buildRow = (now: string) => {
+    const st = withWeights(stages);
+    const staged: Staged = { v: 1, template_id: tpl?.id ?? null, kind: tpl?.kind ?? "remodeling", start_date: start || null, auto_project: autoProject, stages: st, payments };
+    const site = addresses.find((a) => a.id === addressId) ?? null;
+    const billing = addresses.find((a) => a.is_primary) ?? addresses[0] ?? null;
+    return {
+      customer_id: customerId, customer_name: cust?.display_name ?? "", emails,
+      billing_address: snap(billing), site_address: snap(site), address_id: site?.id ?? null,
+      reference: reference.trim() || null, doc_date: date, expiry_date: expiry || null, due_date: null, payment_terms: null,
+      project_name: title.trim() || null, subject: title.trim() || null,
+      discount_value: 0, discount_type: "flat", coupon_code: null,
+      tax_mode: taxPct > 0 ? "rate" : "none", tax_rate_id: taxPct > 0 ? rate?.id ?? null : null, tax_source: "manual",
+      tax_name: taxPct > 0 ? rate?.name ?? "Tax" : null, tax_rate: taxPct, tax_amount: tax,
+      tax_breakdown: taxPct > 0 ? [{ name: rate?.name ?? "Tax", rate: taxPct, amount: tax }] : [],
+      shipping: 0, adjustment: 0, subtotal, total, notes: notes.trim() || null, terms: terms.trim() || null,
+      deposit_type: null, deposit_value: 0, staged, updated_at: now,
+    };
+  };
+  // Paso G.1: se guarda sola mientras se hace
+  const auto1 = useFormDraft({ companyId, kind: "staged", docId: editing ? src!.id : null, startId: resume?.id, title: cust?.display_name ?? title, total, data: { row: { ...buildRow(""), updated_at: undefined }, costs: canCost ? costs : null, number }, worth: editing || Boolean(customerId) || dirty.current });
+
   // ---------- Guardar ----------
   async function save(mode: "draft" | "send" | "pdf") {
     if (saving) return;
@@ -235,25 +273,11 @@ export default function StagedQuoteForm({ companyId, actor, customers, templates
     if (!editing && auto) { const n = await nextNumber(companyId, "quote"); if (!n) { setSaving(""); return setToast(t("e.save")); } num = n; }
     if (!num) { setSaving(""); return setToast(t("e.number")); }
     const st = withWeights(stages);
-    const staged: Staged = { v: 1, template_id: tpl?.id ?? null, kind: tpl?.kind ?? "remodeling", start_date: start || null, auto_project: autoProject, stages: st, payments };
     const lines: SalesLine[] = stagesToLines(st, lang).map((l) => (taxPct > 0
       ? { ...l, tax_rate_id: rate?.id ?? null, tax_name: rate?.name ?? "Tax", tax_rate: taxPct, tax_amount: round2((l.amount * taxPct) / 100) }
       : { ...l, tax_rate_id: null, tax_name: null, tax_rate: 0, tax_amount: 0 }));
-    const site = addresses.find((a) => a.id === addressId) ?? null;
-    const billing = addresses.find((a) => a.is_primary) ?? addresses[0] ?? null;
     const now = new Date().toISOString();
-    const row = {
-      customer_id: customerId, customer_name: cust?.display_name ?? "", emails,
-      billing_address: snap(billing), site_address: snap(site), address_id: site?.id ?? null,
-      reference: reference.trim() || null, doc_date: date, expiry_date: expiry || null, due_date: null, payment_terms: null,
-      project_name: title.trim() || null, subject: title.trim() || null,
-      discount_value: 0, discount_type: "flat", coupon_code: null,
-      tax_mode: taxPct > 0 ? "rate" : "none", tax_rate_id: taxPct > 0 ? rate?.id ?? null : null, tax_source: "manual",
-      tax_name: taxPct > 0 ? rate?.name ?? "Tax" : null, tax_rate: taxPct, tax_amount: tax,
-      tax_breakdown: taxPct > 0 ? [{ name: rate?.name ?? "Tax", rate: taxPct, amount: tax }] : [],
-      shipping: 0, adjustment: 0, subtotal, total, notes: notes.trim() || null, terms: terms.trim() || null,
-      deposit_type: null, deposit_value: 0, staged, updated_at: now,
-    };
+    const row = buildRow(now);
     let id = editing ? src!.id : "";
     if (editing) {
       const { error } = await sb.from("sales_docs").update({ ...row, number: num }).eq("id", id);
@@ -265,8 +289,9 @@ export default function StagedQuoteForm({ companyId, actor, customers, templates
     }
     if (await saveLines(companyId, { doc_id: id }, lines)) { setSaving(""); return setToast(t("e.save")); }
     if (canCost) await sb.from("construction_quote_costs").upsert({ quote_id: id, company_id: companyId, data: pruneCosts(st, costs), total_cost: ct.total, updated_at: now });
-    await logActivity(companyId, "quote", id, editing ? "Quote updated" : clone ? `Quote created (cloned from ${src!.number})` : `Staged quote created for ${money(total)}`, actor);
+    await logActivity(companyId, "quote", id, editing ? "Quote updated" : clone && !resume ? `Quote created (cloned from ${src!.number})` : `Staged quote created for ${money(total)}`, actor);
     dirty.current = false;
+    await auto1.clear();
     router.push(`${base}/${id}${mode === "send" ? "?send=1" : ""}`);
     router.refresh();
   }
@@ -282,6 +307,7 @@ export default function StagedQuoteForm({ companyId, actor, customers, templates
         </h1>
       </div>
       <div className="flex flex-wrap items-center gap-2">
+        <SavedMark at={auto1.savedAt} />
         <button type="button" className={btn} disabled={Boolean(saving)} onClick={() => save("pdf")}><Icon d={DOC_I} />{saving === "pdf" ? t("saving") : t("viewPdf")}</button>
         <button type="button" className={btn} disabled={Boolean(saving)} onClick={() => save("draft")}>{saving === "draft" ? t("saving") : t("saveDraft")}</button>
         <button type="button" className={btnPri} disabled={Boolean(saving)} onClick={() => save("send")}><Icon d="m22 2-7 20-4-9-9-4zM22 2 11 13" />{saving === "send" ? t("saving") : t("sendSign")}</button>
@@ -299,6 +325,7 @@ export default function StagedQuoteForm({ companyId, actor, customers, templates
           y la barra de scroll empieza debajo de él */}
       <div className={`min-h-[calc(100vh-4rem)] bg-[#f4f7f8] ${!editing ? "lg:flex lg:min-h-0 lg:w-full lg:max-w-[1840px] lg:flex-col lg:overflow-hidden lg:rounded-2xl lg:shadow-[0_24px_60px_rgba(11,31,58,0.25)] lg:animate-[bp-pop-in_0.2s_ease-out]" : ""}`}>
         {head}
+        {resume && <ResumeBar editing={editing} onDiscard={async () => { await auto1.clear(); window.location.href = editing ? `${base}/${src!.id}/edit` : `${base}/new?staged=1`; }} />}
         <div className={!editing ? "bp-scroll lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain" : ""}>
         <div className="flex flex-wrap items-start gap-4 px-4 pb-16 pt-4 sm:px-6">
           {/* ===================== Izquierda ===================== */}
@@ -307,7 +334,7 @@ export default function StagedQuoteForm({ companyId, actor, customers, templates
 
             <section className={`${card} grid gap-3 p-4 sm:grid-cols-4 sm:p-5`}>
               <div className="min-w-0 sm:col-span-2"><span className={`${lbl} mb-1 block`}>{t("customer")}</span>
-                <CustomerSelect value={customerId} customers={customers} onChange={(v) => { dirty.current = true; setCustomerId(v); }} /></div>
+                <CustomerSelect value={customerId} customers={customers} companyId={companyId} onCreated={(c) => setCustomers((l) => [c, ...l])} onChange={(v) => { dirty.current = true; setCustomerId(v); }} /></div>
               <div className="min-w-0 sm:col-span-2"><span className={`${lbl} mb-1 block`}>{t("where")}</span>
                 {customerId && addresses.length === 0 && !newSite
                   ? <p className="rounded-lg border border-dashed border-slate-200 px-3 py-2.5 text-[13px] text-[#5b6b80]">{t("noAddress")} <button type="button" onClick={() => setNewSite(true)} className="font-bold text-[#0f766e] hover:underline">+ {t("newSite")}</button></p>

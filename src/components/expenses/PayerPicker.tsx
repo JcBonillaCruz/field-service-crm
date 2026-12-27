@@ -7,6 +7,8 @@ import { createClient } from "@/lib/supabase/client";
 import { formatPhone, initials, softColor } from "@/lib/types";
 import { inputClass } from "@/components/customers/ui";
 import type { PayerOption } from "@/components/expenses/ExpensesWorkspace";
+import StreetAutocomplete from "@/components/customers/StreetAutocomplete";
+import { EMPTY_SITE, NewSite, insertSite, siteBlank, siteReady } from "@/components/jobs/NewSiteBox";
 import Nickname from "@/components/customers/Nickname";
 
 // =====================================================================
@@ -137,7 +139,7 @@ export default function PayerPicker({ companyId, people, customerId, name, onPic
 }
 
 // Mini formulario: crea el cliente en Customers (misma función save_customer que el formulario completo)
-function QuickCustomer({ companyId, initial, onCancel, onSaved }: { companyId: string; initial: string; onCancel: () => void; onSaved: (c: PayerOption) => void }) {
+export function QuickCustomer({ companyId, initial, onCancel, onSaved, withSite }: { withSite?: boolean; companyId: string; initial: string; onCancel: () => void; onSaved: (c: PayerOption) => void }) {
   const t = useTranslations("payer");
   const parts = initial.trim().split(/\s+/);
   const [type, setType] = useState<"residential" | "commercial">("residential");
@@ -146,6 +148,8 @@ function QuickCustomer({ companyId, initial, onCancel, onSaved }: { companyId: s
   const [company, setCompany] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
+  const [site, setSite] = useState<NewSite>(EMPTY_SITE); // dirección opcional (cotización y factura)
+  const ts = useTranslations("walk");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const display = (type === "commercial" && company.trim()) || [first.trim(), last.trim()].filter(Boolean).join(" ") || company.trim();
@@ -153,6 +157,7 @@ function QuickCustomer({ companyId, initial, onCancel, onSaved }: { companyId: s
   async function save() {
     if (!display) return setError(type === "commercial" ? t("eCompany") : t("eName"));
     if (email.trim() && !/^\S+@\S+\.\S+$/.test(email.trim())) return setError(t("eEmail"));
+    if (withSite && !siteBlank(site) && !siteReady(site)) return setError(ts("eSite"));
     setBusy(true); setError("");
     const s = createClient();
     const digits = phone.replace(/\D/g, "");
@@ -165,6 +170,7 @@ function QuickCustomer({ companyId, initial, onCancel, onSaved }: { companyId: s
     });
     if (e || !data) { setBusy(false); return setError(t("eCreate")); }
     await s.rpc("save_customer_extras", { p_customer_id: data, p_extras: { display_name: display } });
+    if (withSite && siteReady(site)) await insertSite(s, companyId, data as string, site, "", true);
     setBusy(false);
     onSaved({ id: data as string, display_name: display, company_name: company.trim() || null, email: email.trim().toLowerCase() || null, phone: digits ? formatPhone(digits) : null });
   }
@@ -188,6 +194,15 @@ function QuickCustomer({ companyId, initial, onCancel, onSaved }: { companyId: s
         {type === "commercial" && <input value={company} onChange={(e) => setCompany(e.target.value)} placeholder={t("company")} className={`${inputClass} sm:col-span-2`} />}
         <input inputMode="tel" value={phone} onChange={(e) => setPhone(formatPhone(e.target.value))} placeholder={t("phone")} className={inputClass} />
         <input inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={t("email")} className={inputClass} />
+        {withSite && <div className="grid gap-2.5 sm:col-span-2 sm:grid-cols-6">
+          <div className="sm:col-span-6"><StreetAutocomplete value={site.street} country="US" placeholder={t("address")} className={inputClass} inputProps={{ autoComplete: "bp-off", "data-lpignore": "true", "data-1p-ignore": "true" }}
+            onChange={(street) => setSite((x) => ({ ...x, street }))}
+            onPick={(p) => setSite((x) => ({ street: p.street || x.street, unit: p.unit || x.unit, city: p.city || x.city, state: (p.state || x.state).slice(0, 2).toUpperCase(), zip: (p.zip || x.zip).slice(0, 10) }))} /></div>
+          {site.street.trim() && <>
+            <input value={site.city} onChange={(e) => setSite({ ...site, city: e.target.value })} aria-label={ts("city")} placeholder={ts("city")} className={`${inputClass} sm:col-span-3`} />
+            <input value={site.state} onChange={(e) => setSite({ ...site, state: e.target.value })} aria-label={ts("state")} placeholder={ts("state")} maxLength={2} className={`${inputClass} uppercase sm:col-span-1`} />
+            <input value={site.zip} onChange={(e) => setSite({ ...site, zip: e.target.value })} aria-label={ts("zip")} placeholder={ts("zip")} inputMode="numeric" className={`${inputClass} sm:col-span-2`} /></>}
+        </div>}
       </div>
       {error && <p role="alert" className="mt-2 text-[13px] text-red-600">{error}</p>}
       <div className="mt-3 flex items-center gap-2">

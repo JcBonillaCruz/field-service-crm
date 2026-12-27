@@ -24,6 +24,8 @@ import { FormRow, Tip, InfoIcon } from "@/components/catalog/FormBits";
 import LineItems, { blankLine } from "@/components/sales/LineItems";
 import CleaningCalculator from "@/components/sales/CleaningCalculator";
 import CustomerDrawer from "@/components/sales/CustomerDrawer";
+import { DraftGate, ResumeBar, SavedMark } from "@/components/sales/DraftBits";
+import { FormDraft, useFormDraft } from "@/lib/form-drafts";
 import CustomerSelect from "@/components/sales/CustomerSelect";
 import { Modal, btnGhost, btnPrimary } from "@/components/sales/SalesBits";
 import { useTranslations } from "next-intl";
@@ -44,13 +46,30 @@ type Addr = { id: string; label: string | null; street: string; unit: string | n
 const snap = (a?: Addr | null): AddressSnap => (a ? { label: a.label, street: a.street, unit: a.unit, city: a.city, state: a.state, zip: a.zip, country: a.country } : null);
 const addrLabel = (a: Addr, billingL: string, siteL: string) => `${a.label || (a.is_primary ? billingL : siteL)} · ${[a.street, a.city].filter(Boolean).join(", ")}`;
 
-export default function DocForm({ kind, companyId, actor, customers, items, coupons, salespeople, prefs, doc, lines: initLines, clone, presetCustomer, presetSite, walkthroughId, treeVisitId, presetNotes, presetCoupon, leadId, taxRates: ratesIn = [], taxSql = false, surchargePresets = [] }: {
+type Props = Parameters<typeof DocFormInner>[0];
+// Paso G.1: abre lo que se quedó a medias (nuevo) o los cambios sin guardar (editando)
+export default function DocForm({ draft = null, fresh = false, ...p }: Omit<Props, "resume"> & { draft?: FormDraft | null; fresh?: boolean }) {
+  const editing = Boolean(p.doc && !p.clone);
+  return (
+    <DraftGate companyId={p.companyId} kind={p.kind} docId={editing ? p.doc!.id : null} draft={draft} fresh={fresh}>
+      {(d) => {
+        if (!d) return <DocFormInner {...p} />;
+        const x = d.data as { row: Partial<SalesDoc>; lines: SalesLine[]; meta: { number?: string; walkthroughId?: string; treeVisitId?: string; leadId?: string } };
+        return <DocFormInner {...p} resume={d} lines={x.lines} doc={{ ...(editing ? p.doc : {}), ...x.row, number: x.meta.number ?? p.doc?.number ?? "" } as SalesDoc} clone={!editing}
+          walkthroughId={x.meta.walkthroughId ?? p.walkthroughId} treeVisitId={x.meta.treeVisitId ?? p.treeVisitId} leadId={x.meta.leadId ?? p.leadId} />;
+      }}
+    </DraftGate>
+  );
+}
+function DocFormInner({ resume, kind, companyId, actor, customers: customersIn, items, coupons, salespeople, prefs, doc, lines: initLines, clone, presetCustomer, presetSite, walkthroughId, treeVisitId, presetNotes, presetCoupon, leadId, taxRates: ratesIn = [], taxSql = false, surchargePresets = [] }: {
+  resume?: FormDraft;
   kind: DocKind; companyId: string; actor: string; customers: CustomerOption[]; items: ItemOption[]; coupons: CouponOption[]; salespeople: string[];
   prefs: SalesPrefs; doc?: SalesDoc | null; lines?: SalesLine[]; clone?: boolean; presetCustomer?: string;
   presetSite?: string; walkthroughId?: string; treeVisitId?: string; presetNotes?: string; presetCoupon?: string; leadId?: string; // Paso 9.3: cotización desde un lead
   // Paso 7.6d: cupón puesto en la revisión // Paso 7.2: cotización armada desde una revisión de casa
   taxRates?: TaxRate[]; taxSql?: boolean; surchargePresets?: SurchargePreset[]; // Paso 6.9
 }) {
+  const [customers, setCustomers] = useState(customersIn);
   const subsOn = useSubscriptionsOn(); // Paso C.0m: pestaña "Subscription Quote" solo en marketing / SEO
   const tx = useTranslations("tax");
   const t = useTranslations("docForm");
@@ -81,12 +100,12 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
   const [emailOpts, setEmailOpts] = useState<string[]>([]);
   const [emails, setEmails] = useState<string[]>(src?.emails ?? []);
   const [auto, setAuto] = useState(isQuote ? prefs.quote_auto : prefs.invoice_auto);
-  const [number, setNumber] = useState(editing ? src!.number : "");
+  const [number, setNumber] = useState(editing || resume ? src!.number : "");
   const [numModal, setNumModal] = useState(false);
   const [livePrefs, setLivePrefs] = useState(prefs);
   const [reference, setReference] = useState(src?.reference ?? "");
   const [orderNo, setOrderNo] = useState(src?.order_number ?? "");
-  const [date, setDate] = useState(editing ? src!.doc_date : today());
+  const [date, setDate] = useState(editing || resume ? src!.doc_date : today());
   const [expiry, setExpiry] = useState(src?.expiry_date ?? "");
   const [terms, setTerms] = useState(src?.payment_terms ?? "Due on Receipt");
   const [due, setDue] = useState(src?.due_date ?? today());
@@ -281,6 +300,39 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
   function onTerms(v: string) { setTerms(v); if (v !== "Custom") setDue(dueFromTerms(date, v)); }
   function onDate(d: string) { setDate(d); if (!isQuote && terms !== "Custom") setDue(dueFromTerms(d, terms)); }
 
+  const buildRow = (real: SalesLine[], now: string) => ({
+    customer_id: customerId, customer_name: customer?.display_name ?? "", emails,
+    billing_address: snap(billing), site_address: snap(site), address_id: site?.id ?? null,
+    reference: reference.trim() || null, order_number: orderNo.trim() || null, doc_date: date,
+    expiry_date: isQuote ? expiry || null : null, due_date: isQuote ? null : due || date, payment_terms: isQuote ? null : terms,
+    salesperson: salesperson.trim() || null, subject: subject.trim() || null,
+    discount_value: effDisc.discount_value, discount_type: effDisc.discount_type, coupon_code: couponObj?.code ?? null,
+    ...(taxReady ? {
+      tax_mode: docTax.mode, tax_rate_id: docTax.mode === "rate" ? docTax.rate_id : null, tax_source: docTax.source,
+      tax_name: docTax.mode === "rate" ? docTax.name : docTax.mode === "exempt" ? "Exempt" : null, tax_rate: docTax.mode === "rate" ? docTax.rate : 0,
+      tax_exempt_reason: docTax.mode === "exempt" ? docTax.reason ?? null : null, tax_cert_number: docTax.mode === "exempt" ? docTax.cert_number?.trim() || null : null,
+      tax_breakdown: totals.taxes,
+      surcharges: totals.surcharges.filter((x) => x.name.trim() && x.amount !== 0).map((x) => ({ ...x, name: x.name.trim() })), surcharge_total: totals.surchargeTotal,
+    } : { tax_name: taxName.trim() || null, tax_rate: Number(taxRate) || 0 }),
+    tax_amount: totals.tax, shipping: totals.shipping,
+    // Paso 6.9c (SQL 6.9c): solo se manda si el envío es en % o si la columna ya existe
+    ...(shipType === "percent" || (src && "shipping_type" in src) ? { shipping_type: shipType, shipping_value: Number(shipping) || 0 } : {}),
+    adjustment: totals.adjustment, adjustment_label: adjLabel.trim() || "Adjustment", subtotal: totals.subtotal, total: totals.total,
+    notes: notes.trim() || null, terms: tc.trim() || null, updated_at: now,
+    // Paso M.0b: lo que el cliente lee del permiso (el renglón guarda su precio para pasarlo al trabajo)
+    ...(isQuote && (permitMod || src?.permit) && (permit || src?.permit) ? { permit: permitToSave(permit, real) } : {}),
+    // Paso 6.10: depósito (solo si lo pidieron o ya estaba guardado; sin el SQL 6.10 se guarda sin él)
+    ...(isQuote && (Number(depValue) > 0 || src?.deposit_type) ? { deposit_type: Number(depValue) > 0 ? depType : null, deposit_value: Number(depValue) > 0 ? round2(Number(depValue)) : 0 } : {}),
+    // Paso C.0 (SQL C.0): qué cubre el anticipo y qué cubre el pago final
+    ...(isQuote && (depNote.trim() || finalNote.trim() || src?.deposit_note || src?.final_note) ? { deposit_note: Number(depValue) > 0 ? depNote.trim() || null : null, final_note: Number(depValue) > 0 ? finalNote.trim() || null : null } : {}),
+  });
+  // Paso G.1: se guarda solo mientras se hace
+  const auto1 = useFormDraft({
+    companyId, kind, docId: editing ? src!.id : null, startId: resume?.id, title: customer?.display_name ?? "", total: totals.total,
+    data: { row: { ...buildRow(lines, ""), updated_at: undefined }, lines, meta: { number, walkthroughId, treeVisitId, leadId } },
+    worth: editing || Boolean(customerId) || lines.some((l) => l.name.trim() || Number(l.rate)),
+  });
+
   async function submit(mode: "draft" | "send" | "sent") {
     setError("");
     if (!customerId) return setError(t("eCustomer"));
@@ -301,32 +353,7 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
       num = n;
     }
     const now = new Date().toISOString();
-    const row = {
-      customer_id: customerId, customer_name: customer?.display_name ?? "", emails,
-      billing_address: snap(billing), site_address: snap(site), address_id: site?.id ?? null,
-      reference: reference.trim() || null, order_number: orderNo.trim() || null, doc_date: date,
-      expiry_date: isQuote ? expiry || null : null, due_date: isQuote ? null : due || date, payment_terms: isQuote ? null : terms,
-      salesperson: salesperson.trim() || null, subject: subject.trim() || null,
-      discount_value: effDisc.discount_value, discount_type: effDisc.discount_type, coupon_code: couponObj?.code ?? null,
-      ...(taxReady ? {
-        tax_mode: docTax.mode, tax_rate_id: docTax.mode === "rate" ? docTax.rate_id : null, tax_source: docTax.source,
-        tax_name: docTax.mode === "rate" ? docTax.name : docTax.mode === "exempt" ? "Exempt" : null, tax_rate: docTax.mode === "rate" ? docTax.rate : 0,
-        tax_exempt_reason: docTax.mode === "exempt" ? docTax.reason ?? null : null, tax_cert_number: docTax.mode === "exempt" ? docTax.cert_number?.trim() || null : null,
-        tax_breakdown: totals.taxes,
-        surcharges: totals.surcharges.filter((x) => x.name.trim() && x.amount !== 0).map((x) => ({ ...x, name: x.name.trim() })), surcharge_total: totals.surchargeTotal,
-      } : { tax_name: taxName.trim() || null, tax_rate: Number(taxRate) || 0 }),
-      tax_amount: totals.tax, shipping: totals.shipping,
-      // Paso 6.9c (SQL 6.9c): solo se manda si el envío es en % o si la columna ya existe
-      ...(shipType === "percent" || (src && "shipping_type" in src) ? { shipping_type: shipType, shipping_value: Number(shipping) || 0 } : {}),
-      adjustment: totals.adjustment, adjustment_label: adjLabel.trim() || "Adjustment", subtotal: totals.subtotal, total: totals.total,
-      notes: notes.trim() || null, terms: tc.trim() || null, updated_at: now,
-      // Paso M.0b: lo que el cliente lee del permiso (el renglón guarda su precio para pasarlo al trabajo)
-      ...(isQuote && (permitMod || src?.permit) && (permit || src?.permit) ? { permit: permitToSave(permit, real) } : {}),
-      // Paso 6.10: depósito (solo si lo pidieron o ya estaba guardado; sin el SQL 6.10 se guarda sin él)
-      ...(isQuote && (Number(depValue) > 0 || src?.deposit_type) ? { deposit_type: Number(depValue) > 0 ? depType : null, deposit_value: Number(depValue) > 0 ? round2(Number(depValue)) : 0 } : {}),
-      // Paso C.0 (SQL C.0): qué cubre el anticipo y qué cubre el pago final
-      ...(isQuote && (depNote.trim() || finalNote.trim() || src?.deposit_note || src?.final_note) ? { deposit_note: Number(depValue) > 0 ? depNote.trim() || null : null, final_note: Number(depValue) > 0 ? finalNote.trim() || null : null } : {}),
-    };
+    const row = buildRow(real, now);
     const noDep = (e: { message?: string } | null) => Boolean(e && /deposit_|final_note/i.test(e.message ?? ""));
     const strip = (r: Record<string, unknown>) => { const { deposit_type: _a, deposit_value: _b, deposit_note: _c, final_note: _d, ...rest } = r; return rest; };
     let id = editing ? src!.id : "";
@@ -355,8 +382,9 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
       const { error: ue } = await supabase.storage.from("sales-attachments").upload(path, f);
       if (!ue) await supabase.from("sales_files").insert({ company_id: companyId, entity: kind, entity_id: id, name: f.name, path, size: f.size, mime: f.type });
     }
-    await logActivity(companyId, kind, id, editing ? `${noun} updated` : clone ? `${noun} created (cloned from ${src!.number})` : `${noun} created for ${money2(totals.total)}`, actor);
+    await logActivity(companyId, kind, id, editing ? `${noun} updated` : clone && !resume ? `${noun} created (cloned from ${src!.number})` : `${noun} created for ${money2(totals.total)}`, actor);
     if (mode === "sent") await logActivity(companyId, kind, id, `${noun} marked as sent`, actor);
+    await auto1.clear();
     router.push(`${base}/${id}${mode === "send" ? "?send=1" : ""}`);
     router.refresh();
   }
@@ -378,7 +406,7 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
           <div className="flex items-center gap-4">
             <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight text-[#0b1f3a]">
               <svg viewBox="0 0 24 24" className="h-6 w-6 text-slate-600" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5" strokeLinejoin="round" /></svg>
-              {editing ? t("editInvoice") : clone ? t("cloneInvoice") : t("newInvoice")}
+              {editing ? t("editInvoice") : clone && !resume ? t("cloneInvoice") : t("newInvoice")}
             </h1>
             <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-700">
               {t("simple")}
@@ -388,11 +416,14 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
             </label>
           </div>
         )}
+        <span className="ml-auto max-sm:hidden"><SavedMark at={auto1.savedAt} /></span>
         <Link prefetch={false} href={editing ? `${base}/${src!.id}` : base} aria-label={tcm("close")} className="group/x flex h-10 w-10 items-center justify-center rounded-full text-slate-500 hover:bg-red-50 hover:text-red-600">
           <svg viewBox="0 0 20 20" className="h-5 w-5 transition-transform duration-300 group-hover/x:rotate-90" fill="currentColor"><path d="M5.3 5.3a1 1 0 0 1 1.4 0L10 8.6l3.3-3.3a1 1 0 1 1 1.4 1.4L11.4 10l3.3 3.3a1 1 0 0 1-1.4 1.4L10 11.4l-3.3 3.3a1 1 0 0 1-1.4-1.4L8.6 10 5.3 6.7a1 1 0 0 1 0-1.4z" /></svg>
         </Link>
       </div>
 
+      {resume && <ResumeBar editing={editing} onDiscard={async () => { await auto1.clear(); window.location.href = editing ? `${base}/${src!.id}/edit` : `${base}/new`; }} />}
+      {auto1.savedAt && <p className="px-5 pt-2 text-right sm:hidden"><SavedMark at={auto1.savedAt} /></p>}
       <div className="flex-1">
         {/* Paso C.4: en construcción se escoge el tipo de cotización (Sencilla / Por etapas) */}
         {isQuote && !editing && constr && (
@@ -404,7 +435,7 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
         <div className="border-b border-slate-200 bg-[#fafbfc] px-5 py-6 sm:px-8 max-sm:mx-3 max-sm:mt-3 max-sm:rounded-2xl max-sm:border max-sm:border-slate-200 max-sm:bg-white max-sm:px-4 max-sm:shadow-[0_1px_4px_rgba(15,40,60,0.06)]">
           <div className="max-w-[1100px] space-y-4">
             <FormRow {...label(t("customer"), true)} htmlFor="d-cust" width="max-w-[560px]">
-              <CustomerSelect id="d-cust" value={customerId} customers={customers} onChange={setCustomerId} />
+              <CustomerSelect id="d-cust" value={customerId} customers={customers} companyId={companyId} onCreated={(c) => setCustomers((l) => [c, ...l])} onChange={setCustomerId} />
               <div className="mt-1 flex flex-wrap items-center gap-x-4">
                 <CustomerDrawer customerId={customerId || null} floating={floating} onFloatOpen={setSideOpen} />
               </div>
