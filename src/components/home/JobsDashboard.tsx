@@ -143,7 +143,7 @@ function useDash() {
 }
 type JobAlert = { id: string; cat: JobCat; title: string; number: string; sub: string; tag: React.ReactNode; href: string; sort: number; job?: OpsJob };
 
-export default function JobsDashboard({ companyId, team, weekStartsOn, canSeePrice, canQuotes = false, actor = "", revenue, monthReport, marketing, alerts, header, sample, samplePresence, variant = "home", canDelete = false }: {
+export default function JobsDashboard({ companyId, team, weekStartsOn, canSeePrice, canQuotes = false, actor = "", revenue, monthReport, marketing, alerts, header, sample, samplePresence, variant = "home", canDelete = false, initial }: {
   companyId: string; team: TeamMember[]; weekStartsOn: number;
   canSeePrice: boolean;          // dueño y manager
   canQuotes?: boolean;           // Paso 6.7: dueño, manager y oficina ven la sección de cotizaciones
@@ -157,6 +157,7 @@ export default function JobsDashboard({ companyId, team, weekStartsOn, canSeePri
   samplePresence?: Member[];
   variant?: "home" | "jobs";      // "jobs" = el Dashboard propio de la app Jobs (sin inventario ni finanzas)
   canDelete?: boolean;           // dueño y manager: papelera en la lista de trabajos
+  initial?: { jobs: OpsJob[]; at: number } | null; // Velocidad 5: los trabajos llegan con la pantalla (antes se pedían después de abrirla)
 }) {
   const D = useDash();
   const TT = useTranslations("today");
@@ -192,7 +193,15 @@ export default function JobsDashboard({ companyId, team, weekStartsOn, canSeePri
     const { data, error: err } = await createClient().rpc("team_members", { p_company: companyId });
     if (!err) setMembers((data ?? []) as Member[]);
   }, [companyId, samplePresence]);
-  useEffect(() => { load(); loadPresence(); }, [load, loadPresence]);
+  // Se ponen aquí y no en el primer dibujo: las horas se escriben con la zona del aparato, no la del servidor.
+  // Si la pantalla sale de la memoria del navegador y ya tiene unos segundos, además se vuelve a pedir.
+  const first = useRef(initial ?? null);
+  useEffect(() => {
+    const got = first.current; first.current = null;
+    if (got) { setJobs(got.jobs); setLoading(false); }
+    if (!got || Math.abs(Date.now() - got.at) > 5000) load();
+    loadPresence();
+  }, [load, loadPresence]);
   useEffect(() => {
     if (sample) return;
     let t: ReturnType<typeof setTimeout>;

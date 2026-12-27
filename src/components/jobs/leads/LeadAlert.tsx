@@ -8,6 +8,7 @@ import { LEAD_SELECT, Lead } from "@/lib/booking";
 import { playBeep } from "@/lib/beep";
 import { useAgo } from "@/components/jobs/leads/LeadKit";
 import { onLive } from "@/lib/live";
+import { TURN, calm } from "@/lib/calm";
 
 // =====================================================================
 // Paso 9.3b · Aviso de lead nuevo: una burbuja abajo a la derecha que parpadea (como cuando llega un chat).
@@ -60,7 +61,7 @@ export default function LeadAlert({ companyId }: { companyId: string }) {
   }, [companyId]);
 
   useEffect(() => {
-    load();
+    const first = calm(TURN.leads, load);
     let tm: ReturnType<typeof setTimeout>;
     const again = () => { clearTimeout(tm); tm = setTimeout(load, 400); };
     const off = onLive(["leads"], again);
@@ -68,7 +69,7 @@ export default function LeadAlert({ companyId }: { companyId: string }) {
     const iv = setInterval(() => { if (document.visibilityState === "visible") load(); }, 180000);
     const onShow = () => { if (document.visibilityState === "visible") again(); };
     document.addEventListener("visibilitychange", onShow);
-    return () => { clearTimeout(tm); clearInterval(iv); off(); document.removeEventListener("visibilitychange", onShow); };
+    return () => { first(); clearTimeout(tm); clearInterval(iv); off(); document.removeEventListener("visibilitychange", onShow); };
   }, [companyId, load]);
 
   if (!list.length || snoozed || path.startsWith("/dashboard/jobs/leads") || path.startsWith("/dashboard/jobs/new") || path.startsWith("/dashboard/quotes/new")) return null;

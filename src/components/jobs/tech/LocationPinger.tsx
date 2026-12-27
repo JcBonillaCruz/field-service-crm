@@ -1,5 +1,6 @@
 "use client";
 
+import { TURN, calm } from "@/lib/calm";
 import { useTranslations } from "next-intl";
 import { useEffect, useSyncExternalStore } from "react";
 import { createClient } from "@/lib/supabase/client";
@@ -51,11 +52,11 @@ export default function LocationPinger({ companyId }: { companyId: string }) {
 
     const now = () => { clearTimeout(soon); soon = setTimeout(() => tick(true), 900); }; // deja que Clock in / On my way se guarden primero
     const onShow = () => { if (document.visibilityState === "visible") tick(true); };
-    tick(true);
+    const first = calm(TURN.location, () => tick(true));
     const iv = setInterval(() => tick(), 30_000);
     window.addEventListener(LOC_EVENT, now);
     document.addEventListener("visibilitychange", onShow);
-    return () => { stopped = true; clearInterval(iv); clearTimeout(soon); window.removeEventListener(LOC_EVENT, now); document.removeEventListener("visibilitychange", onShow); setSharing(false); };
+    return () => { stopped = true; first(); clearInterval(iv); clearTimeout(soon); window.removeEventListener(LOC_EVENT, now); document.removeEventListener("visibilitychange", onShow); setSharing(false); };
   }, [companyId]);
   return null;
 }
