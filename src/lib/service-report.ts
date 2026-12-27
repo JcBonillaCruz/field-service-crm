@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/client";
 import { addressLine, SiteAddress } from "@/lib/jobs";
 import { DRAIN_PROBLEMS, FormData, FormDef, FormKind, readSignature, FormTx, displayValue, formTitle, localizeSections, readFindings, visibleSections } from "@/lib/job-forms";
 import { DocLang, docLangOf, reportTx } from "@/lib/doc-lang";
+import { type ReportPool, type ReportTrade, tradeSections } from "@/lib/report-trade";
 import { signJobFiles } from "@/lib/job-storage";
 import { pdfFileName } from "@/lib/report-pdf";
 import { SRDoc, SRSection, SRTemplate, SR_TEMPLATES, buildServiceReportPdf } from "@/lib/service-report-pdf";
@@ -14,12 +15,12 @@ import { SRDoc, SRSection, SRTemplate, SR_TEMPLATES, buildServiceReportPdf } fro
 // Nunca lleva precios, costos, ganancias ni notas de la oficina.
 // =====================================================================
 export const MAX_REPORT_PHOTOS = 24;
-export type SRShow = { reason: boolean; arrival: boolean; checklist: boolean; checklistWho: boolean; forms: boolean; items: boolean; equipment: boolean; notes: boolean; final: boolean; signature: boolean; photos: boolean; message: boolean };
+export type SRShow = { reason: boolean; trade: boolean; arrival: boolean; checklist: boolean; checklistWho: boolean; forms: boolean; items: boolean; equipment: boolean; notes: boolean; final: boolean; signature: boolean; photos: boolean; message: boolean };
 export type SROptions = { template: SRTemplate; brand: string | null; show: SRShow; photoPaths: string[] | null; noteIds: string[] | null; message: string };
 const isHex = (v: unknown): v is string => typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v);
 export const defaultSROptions = (): SROptions => ({
   template: "classic", brand: null,
-  show: { reason: true, arrival: true, checklist: true, checklistWho: true, forms: true, items: true, equipment: true, notes: false, final: true, signature: true, photos: true, message: false },
+  show: { reason: true, trade: true, arrival: true, checklist: true, checklistWho: true, forms: true, items: true, equipment: true, notes: false, final: true, signature: true, photos: true, message: false },
   photoPaths: null, noteIds: null, message: "",
 });
 export function normalizeSROptions(o: Partial<SROptions> | null | undefined): SROptions {
@@ -47,6 +48,7 @@ type Clean = { enabled: boolean; review?: { arrival_status: "ok" | "issues" | nu
 
 // Todo lo necesario para armar el reporte las veces que haga falta (las fotos se convierten una sola vez)
 export type ReportSource = {
+  trade?: ReportTrade; // Paso M.3h: alberca o árboles
   raw: Raw; clean: Clean; companyName: string; companyLines: string[]; logo: Uint8Array | null; custLang: DocLang;
   brandColor: string | null; // color de marca de la empresa (el mismo de cotizaciones y facturas, si lo eligió)
   photos: { path: string; kind: string; caption: string | null; created_at: string; by: string | null; marked: boolean }[];
@@ -130,18 +132,36 @@ async function logoBytes(companyId: string): Promise<Uint8Array | null> {
   } catch { return null; }
 }
 
+// Alberca: la última visita guardada de cada alberca en este trabajo. Árboles: los de este trabajo. Si algo falla, el reporte sale sin eso.
+async function loadTrade(jobId: string, companyId: string): Promise<ReportTrade> {
+  const sb = createClient();
+  const [pv, st, tr] = await Promise.all([
+    sb.from("pool_visits").select("pool_id, readings, doses, tasks, done_at, pool:pools(name, water)").eq("job_id", jobId).order("done_at", { ascending: false }).limit(20),
+    sb.from("pool_settings").select("ranges").eq("company_id", companyId).maybeSingle(),
+    sb.rpc("tree_job_page", { p_job: jobId }),
+  ]);
+  const seen = new Set<string>(), pools: ReportPool[] = [];
+  for (const v of (pv.data ?? []) as unknown as (Omit<ReportPool, "name" | "water" | "settings"> & { pool_id: string; pool: { name: string | null; water: ReportPool["water"] } | null })[]) {
+    if (seen.has(v.pool_id)) continue;
+    seen.add(v.pool_id);
+    pools.push({ name: v.pool?.name ?? null, water: v.pool?.water ?? "chlorine", settings: st.data as ReportPool["settings"], readings: v.readings ?? {}, done_at: v.done_at, doses: (v.doses ?? []).map((d) => ({ ...d, amount: Number(d.amount) || 0 })), tasks: v.tasks ?? [] });
+  }
+  return { pools, trees: tr.error ? null : (tr.data as ReportTrade["trees"]) };
+}
+
 export async function loadReportSource(jobId: string): Promise<ReportSource | { error: string }> {
   const sb = createClient();
   const { data, error } = await sb.rpc("tech_job", { p_job: jobId });
   if (error || !data) return { error: "The job couldn't be loaded." };
   const raw = data as Raw;
   const companyId = raw.job.company_id;
-  const [cleanRes, co, prefs, logo, custLang] = await Promise.all([
+  const [cleanRes, co, prefs, logo, custLang, trade] = await Promise.all([
     sb.rpc("clean_review_get", { p_job: jobId, p_visit: null }),
     sb.from("companies").select("name").eq("id", companyId).maybeSingle(),
     sb.from("sales_prefs").select("org_info, pdf_settings").eq("company_id", companyId).maybeSingle(),
     logoBytes(companyId),
     customerLangOfJob(jobId),
+    loadTrade(jobId, companyId),
   ]);
   const clean = (cleanRes.error || !cleanRes.data ? { enabled: false } : cleanRes.data) as Clean;
   const org = ((prefs.data?.org_info ?? {}) as { address?: string; phone?: string; email?: string; website?: string });
@@ -154,7 +174,7 @@ export async function loadReportSource(jobId: string): Promise<ReportSource | { 
   const accent = (prefs.data?.pdf_settings as { accent?: string } | null)?.accent;
   return {
     brandColor: isHex(accent) ? accent : null,
-    raw, clean, companyName: (co.data?.name as string | undefined) ?? "", logo, custLang,
+    trade, raw, clean, companyName: (co.data?.name as string | undefined) ?? "", logo, custLang,
     companyLines: [org.phone, org.email, org.website, org.address].filter((x): x is string => Boolean(x && x.trim())),
     photos, notes, urls, jpgs: new Map(),
   };
@@ -194,6 +214,8 @@ export async function buildServiceReportDoc(src: ReportSource, opts: SROptions, 
   const sections: SRSection[] = [];
   if (show.message && opts.message.trim()) sections.push({ kind: "message", title: x.message, text: opts.message.trim() });
   if (show.reason && j.description?.trim()) sections.push({ kind: "text", title: R.reason, text: j.description.trim() });
+
+  if (show.trade) sections.push(...tradeSections(src.trade, lang));
 
   // Revisión al llegar
   const rv = src.clean.review;

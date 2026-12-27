@@ -10674,7 +10674,9 @@
       "notes": "Collaborator notes",
       "final": "Final check",
       "signature": "Customer signature",
-      "photos": "Photos"
+      "photos": "Photos",
+      "pool": "Pool: readings, chemicals and tasks",
+      "trees": "Finished trees"
     },
     "messagePh": "E.g. Thank you for trusting us. We left the windows open to air out the house.",
     "checklistWho": "Show who checked each item and when",

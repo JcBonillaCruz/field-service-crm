@@ -10862,7 +10862,9 @@
       "notes": "Notas del colaborador",
       "final": "Revisión final",
       "signature": "Firma del cliente",
-      "photos": "Fotos"
+      "photos": "Fotos",
+      "pool": "Alberca: lecturas, químicos y tareas",
+      "trees": "Árboles terminados"
     },
     "messagePh": "Ej. Gracias por su confianza. Dejamos las ventanas abiertas para ventilar la casa.",
     "checklistWho": "Mostrar quién marcó cada punto y a qué hora",

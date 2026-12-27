@@ -1,5 +1,6 @@
 "use client";
 
+import { hasTrade } from "@/lib/report-trade";
 import { lockScroll } from "@/lib/use-scroll-lock";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
@@ -200,6 +201,7 @@ export default function ServiceReportStudio({ jobId, onClose, mode = "view", ini
   const rv = src?.clean.review;
   const avail = src ? {
     reason: Boolean(src.raw.job.description?.trim()),
+    trade: hasTrade(src.trade),
     arrival: Boolean(src.clean.enabled && rv?.arrival_status),
     checklist: (src.raw.checklist ?? []).length > 0,
     forms: (src.raw.forms ?? []).length > 0,
@@ -214,6 +216,7 @@ export default function ServiceReportStudio({ jobId, onClose, mode = "view", ini
   type Row = { k: keyof SRShow & keyof NonNullable<typeof avail>; label: string; sub?: string };
   const rows: Row[] = src && avail ? ([
     { k: "reason", label: t("s.reason") },
+    { k: "trade", label: t(src.trade?.pools.length ? "s.pool" : "s.trees") },
     { k: "arrival", label: t("s.arrival"), sub: (src.clean.issues ?? []).length ? t("issues", { n: (src.clean.issues ?? []).length }) : t("allGood") },
     { k: "checklist", label: t("s.checklist"), sub: `${checklistDone}/${(src.raw.checklist ?? []).length}` },
     { k: "forms", label: t("s.forms") },
