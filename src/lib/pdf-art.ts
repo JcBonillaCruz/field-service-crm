@@ -55,7 +55,7 @@ export const ARTS = {
     bottom: [{ d: poly(0, 14, 612, 14, 612, 24, 0, 24) }, { d: poly(0, 11, 612, 11, 612, 14, 0, 14), c: "#facc15" }] },
   climate: { mode: "band", h: 104,
     top: [{ d: poly(0, 0, 612, 0, 612, 96, 0, 96) }, { d: poly(372, 0, 612, 0, 612, 96, 318, 96), c: "#e8622c" }, { d: poly(350, 0, 372, 0, 318, 96, 296, 96), t: 0.62 },
-      { d: "M 392 22 V 74 M 369.5 35 L 414.5 61 M 414.5 35 L 369.5 61 M 386 27 L 392 33 L 398 27 M 386 69 L 392 63 L 398 69", c: "#ffffff", w: 2, o: 0.24 }],
+      { d: "M 270 22 V 74 M 247.5 35 L 292.5 61 M 292.5 35 L 247.5 61 M 264 27 L 270 33 L 276 27 M 264 69 L 270 63 L 276 69", c: "#ffffff", w: 2, o: 0.24 }],
     bottom: [{ d: poly(0, 14, 372, 14, 362, 24, 0, 24) }, { d: poly(376, 14, 612, 14, 612, 24, 366, 24), c: "#e8622c" }] },
   // Paso P.4: cinco nuevos, de la misma familia de Mosaic, Voltage y Climate (geométricos y limpios)
   halftone: { mode: "corner", h: 92, drop: 46, top: HALFTONE, bottom: Array.from({ length: 16 }, (_, k) => ({ d: circle(8 + k * 11, 14, 3.4 * (1 - k / 16) + 0.3), t: k < 6 ? 0 : 0.3 })) },
