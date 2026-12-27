@@ -13214,7 +13214,9 @@
       "expiry": "The expiry date cannot be before the date",
       "save": "The quote could not be saved",
       "sql": "The Step C.4 SQL has not been run",
-      "number": "Type the quote number"
+      "number": "Type the quote number",
+      "costs": "Your costs were not saved",
+      "costsMsg": "The quote was saved. Open it again and check the “Only you” part of each stage."
     },
     "projectBar": "Staged quote",
     "projectMade": "Project {code} created on acceptance",

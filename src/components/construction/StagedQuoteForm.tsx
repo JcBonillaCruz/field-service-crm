@@ -69,6 +69,7 @@ function StagedInner({ resume, companyId, actor, customers: customersIn, templat
 }) {
   const [customers, setCustomers] = useState(customersIn);
   const t = useTranslations("cquote");
+  const tcm = useTranslations("common");
   const tc = useTranslations("construction");
   const router = useRouter();
   const editing = Boolean(doc && !clone);
@@ -288,7 +289,11 @@ function StagedInner({ resume, companyId, actor, customers: customersIn, templat
       id = data.id as string;
     }
     if (await saveLines(companyId, { doc_id: id }, lines)) { setSaving(""); return setToast(t("e.save")); }
-    if (canCost) await sb.from("construction_quote_costs").upsert({ quote_id: id, company_id: companyId, data: pruneCosts(st, costs), total_cost: ct.total, updated_at: now });
+    if (canCost) {
+      const { error: ce } = await sb.from("construction_quote_costs").upsert({ quote_id: id, company_id: companyId, data: pruneCosts(st, costs), total_cost: ct.total, updated_at: now });
+      // Antes fallaba callado y el proyecto nacía sin costos
+      if (ce && ct.total > 0) await askConfirm({ title: t("e.costs"), message: t("e.costsMsg"), confirmLabel: tcm("ok") });
+    }
     await logActivity(companyId, "quote", id, editing ? "Quote updated" : clone && !resume ? `Quote created (cloned from ${src!.number})` : `Staged quote created for ${money(total)}`, actor);
     dirty.current = false;
     await auto1.clear();

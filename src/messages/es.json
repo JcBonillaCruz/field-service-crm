@@ -13402,7 +13402,9 @@
       "expiry": "La fecha de vencimiento no puede ser antes de la fecha",
       "save": "No se pudo guardar la cotización",
       "sql": "Falta correr el SQL del Paso C.4",
-      "number": "Escribe el número de la cotización"
+      "number": "Escribe el número de la cotización",
+      "costs": "Tus costos no se guardaron",
+      "costsMsg": "La cotización sí quedó guardada. Ábrela otra vez y revisa la parte “Solo tú” de cada etapa."
     },
     "projectBar": "Cotización por etapas",
     "projectMade": "Proyecto {code} creado al aceptar",
