@@ -2792,7 +2792,8 @@
     "priceNeedSqft": "Escribe los pies cuadrados para guardar.",
     "crew": "Equipo de trabajo",
     "crewHint": "Elige un equipo de trabajo y sus miembros con app se agregan abajo (la encargada primero).",
-    "priceKeep": "Precio actual {amt} · toca para recalcular"
+    "priceKeep": "Precio actual {amt} · toca para recalcular",
+    "siteTitle": "Dirección del trabajo"
   },
   "jobDetail": {
     "steps": {

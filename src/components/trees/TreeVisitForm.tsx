@@ -196,8 +196,8 @@ export default function TreeVisitForm({ companyId, customers: c0, prices: curren
     : <button type="button" disabled={Boolean(busy || upping)} onClick={() => save("quote")} className={`${tPri} flex-[2] lg:min-w-[190px] lg:flex-none`}>{busy === "quote" ? tc("saving") : t("makeQuote")}</button>;
   const saveBtn = <button type="button" disabled={Boolean(busy || upping)} onClick={() => save("list")} className={`${tSec} flex-1 lg:min-w-[150px] lg:flex-none`}>{busy === "save" ? tc("saving") : tc("save")}</button>;
   return (
-    <div className="fixed inset-0 z-[70] flex justify-center bg-[#0b1f3a]/45 lg:p-7" onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
-      <div role="dialog" aria-modal="true" aria-label={t("one")} className="flex min-h-0 w-full max-w-[1320px] flex-col overflow-hidden bg-[#edf0f4] text-[14.5px] leading-[1.45] text-[#0b1f3a] shadow-2xl lg:rounded-[18px]">
+    <div className="fixed inset-0 z-[70] flex justify-center bg-[#0b1f3a]/45 lg:p-5" onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
+      <div role="dialog" aria-modal="true" aria-label={t("one")} className="flex min-h-0 w-full max-w-[1840px] flex-col overflow-hidden bg-[#edf0f4] text-[14.5px] leading-[1.45] text-[#0b1f3a] shadow-2xl lg:rounded-[18px]">
         <header className="flex h-16 shrink-0 items-center gap-1 border-b border-[#d9e1e9] bg-white pl-1.5 pr-4 lg:hidden">
           <button type="button" aria-label={tc("back")} onClick={() => (step === 1 ? close() : go(1))} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl"><svg aria-hidden="true" viewBox="0 0 24 24" className="h-[22px] w-[22px]" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 5l-7 7 7 7" /></svg></button>
           <div className="min-w-0"><h1 className="truncate text-[17px] font-bold leading-tight">{titles[step][0]}</h1><p className={`truncate ${tSub}`}>{titles[step][1]}</p></div>
@@ -206,7 +206,7 @@ export default function TreeVisitForm({ companyId, customers: c0, prices: curren
           <div className="min-w-0 flex-1"><h1 className="text-[19px] font-bold">{t("one")}</h1><p className={`truncate ${tSub}`}>{[name, place, when].filter(Boolean).join(" · ")}</p></div>
           <button type="button" onClick={close} aria-label={tc("close")} className="flex h-11 w-11 items-center justify-center rounded-xl transition-colors hover:bg-[#edf0f4]"><svg aria-hidden="true" viewBox="0 0 24 24" className="h-[22px] w-[22px]" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
         </header>
-        <div ref={box} className="bp-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3.5 lg:grid lg:grid-cols-[300px_minmax(0,1fr)_312px] lg:items-start lg:gap-4 lg:px-[22px] lg:py-[18px]">
+        <div ref={box} className="bp-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3.5 lg:grid lg:grid-cols-[340px_minmax(0,1fr)_270px] xl:grid-cols-[420px_minmax(0,1fr)_320px] min-[1700px]:grid-cols-[480px_minmax(0,1fr)_380px] lg:items-start lg:gap-4 lg:px-[22px] lg:py-[18px]">
 
           {/* 1 · La visita */}
           <div className={`${show(1)} min-w-0 flex-col gap-3 lg:flex`}>
@@ -214,9 +214,9 @@ export default function TreeVisitForm({ companyId, customers: c0, prices: curren
             <section className={`${tCard} px-4 py-3.5`}>
               {who ? (
                 <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
-                  <PayerPicker withSite companyId={companyId} people={customers} customerId={v.customer_id} name={typed} hint=" " onPick={(c) => pickCustomer(c?.id ?? null)} onType={setTyped} onCreated={(c) => { setCustomers((l) => [c, ...l]); pickCustomer(c.id); }} />
+                  <PayerPicker withSite siteRequired companyId={companyId} people={customers} customerId={v.customer_id} name={typed} hint=" " onPick={(c) => pickCustomer(c?.id ?? null)} onType={setTyped} onCreated={(c) => { setCustomers((l) => [c, ...l]); pickCustomer(c.id); }} />
                   {v.customer_id && (v.site
-                    ? <NewSiteBox value={v.site} onChange={(fn) => up({ site: fn(v.site) })} onCancel={() => up({ site: null, address_id: addrs?.[0]?.id ?? "" })} />
+                    ? <NewSiteBox narrow value={v.site} onChange={(fn) => up({ site: fn(v.site) })} onCancel={() => up({ site: null, address_id: addrs?.[0]?.id ?? "" })} />
                     : addrs?.length ? <div><SelectMenu value={v.address_id} ariaLabel={t("address")} placeholder={t("address")} options={addrs.map((a) => ({ value: a.id, label: addressLine(a as Parameters<typeof addressLine>[0]) }))} onChange={(x) => up({ address_id: x })} /></div> : null)}
                   {v.customer_id && !v.site && addrs && <button type="button" onClick={() => up({ site: EMPTY_SITE, address_id: "" })} className="h-10 justify-self-start text-[14px] font-semibold underline">{t("newAddress")}</button>}
                   <div className="grid grid-cols-[1.25fr_1fr] gap-2"><DatePicker value={v.day} onChange={(day) => up({ day })} /><SelectMenu value={String(v.min)} ariaLabel={tj("startTime")} options={TIMES.map((m) => ({ value: String(m), label: jt.time(new Date(2000, 0, 1, 0, m)) }))} onChange={(x) => up({ min: Number(x) })} /></div>

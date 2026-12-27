@@ -18,23 +18,25 @@ export async function insertSite(sb: SupabaseClient, companyId: string, customer
   }).select("id").single();
   return error || !data ? null : (data.id as string);
 }
-export default function NewSiteBox({ value: v, onChange, onCancel }: { value: NewSite; onChange: (fn: (s: NewSite | null) => NewSite | null) => void; onCancel: () => void }) {
+export default function NewSiteBox({ value: v, onChange, onCancel, narrow }: { narrow?: boolean; value: NewSite; onChange: (fn: (s: NewSite | null) => NewSite | null) => void; onCancel: () => void }) {
   const t = useTranslations("jobForm");
   const tc = useTranslations("common");
   const set = (p: Partial<NewSite>) => onChange((s) => (s ? { ...s, ...p } : s));
   return (
     <div className="rounded-xl border border-[#bfe7de] bg-[#f6fbfa] p-3.5 animate-[bp-pop-in_0.2s_ease-out]">
-      <div className="grid gap-2.5 sm:grid-cols-6">
+      {/* narrow: en una columna angosta la calle va sola en su renglón, para que se lea completa y la lista de Google no se corte */}
+      {narrow && <p className="mb-2 text-[13.5px] font-semibold text-[#0b1f3a]">{t("siteTitle")}</p>}
+      <div className={narrow ? "grid grid-cols-6 gap-2.5" : "grid gap-2.5 sm:grid-cols-6"}>
         {/* Paso 6.8: sugerencias de Google al escribir la calle */}
-        <div className="sm:col-span-4">
+        <div className={narrow ? "col-span-6" : "sm:col-span-4"}>
           <StreetAutocomplete autoFocus value={v.street} country="US" placeholder={t("street")} className={inputClass} inputProps={{ autoComplete: "bp-off", "data-lpignore": "true", "data-1p-ignore": "true" }}
             onChange={(street) => set({ street })}
             onPick={(p) => onChange((s) => (s ? { street: p.street || s.street, unit: p.unit || s.unit, city: p.city || s.city, state: (p.state || s.state).slice(0, 2).toUpperCase(), zip: (p.zip || s.zip).slice(0, 10) } : s))} />
         </div>
-        <input value={v.unit} onChange={(e) => set({ unit: e.target.value })} placeholder={t("unit")} className={`${inputClass} sm:col-span-2`} />
-        <input value={v.city} onChange={(e) => set({ city: e.target.value })} placeholder={t("city")} className={`${inputClass} sm:col-span-3`} />
-        <input value={v.state} onChange={(e) => set({ state: e.target.value })} placeholder={t("state")} maxLength={2} className={`${inputClass} uppercase sm:col-span-1`} />
-        <input value={v.zip} onChange={(e) => set({ zip: e.target.value })} placeholder={t("zip")} inputMode="numeric" className={`${inputClass} sm:col-span-2`} />
+        <input value={v.unit} onChange={(e) => set({ unit: e.target.value })} placeholder={t("unit")} className={`${inputClass} ${narrow ? "order-1 col-span-6" : "sm:col-span-2"}`} />
+        <input value={v.city} onChange={(e) => set({ city: e.target.value })} placeholder={t("city")} className={`${inputClass} ${narrow ? "col-span-6" : "sm:col-span-3"}`} />
+        <input value={v.state} onChange={(e) => set({ state: e.target.value })} placeholder={t("state")} maxLength={2} className={`${inputClass} uppercase ${narrow ? "col-span-2" : "sm:col-span-1"}`} />
+        <input value={v.zip} onChange={(e) => set({ zip: e.target.value })} placeholder={t("zip")} inputMode="numeric" className={`${inputClass} ${narrow ? "col-span-4" : "sm:col-span-2"}`} />
       </div>
       <div className="mt-2.5 flex items-center gap-2">
         <span className="text-[12px] text-slate-500">{t("savedToCustomer")}</span>

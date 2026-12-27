@@ -35,7 +35,8 @@ function Dot({ name, seed, size = 30 }: { name: string; seed: string; size?: num
   return <span className="flex shrink-0 items-center justify-center rounded-full font-semibold" style={{ width: size, height: size, background: c.bg, color: c.text, fontSize: size * 0.38 }}>{initials(name)}</span>;
 }
 
-export default function PayerPicker({ companyId, people, customerId, name, onPick, onType, onCreated, hint, big, withSite }: {
+export default function PayerPicker({ companyId, people, customerId, name, onPick, onType, onCreated, hint, big, withSite, siteRequired }: {
+  siteRequired?: boolean; // la dirección no se puede dejar en blanco (visita de árboles)
   withSite?: boolean; // también pide la dirección del trabajo (opcional)
   big?: boolean; // ventanas nuevas: buscador grande, sin texto de ayuda
   companyId: string; people: PayerOption[]; customerId: string | null; name: string; hint?: string;
@@ -76,7 +77,7 @@ export default function PayerPicker({ companyId, people, customerId, name, onPic
   const lift = (el: HTMLElement) => [80, 380].forEach((ms) => setTimeout(() => liftUp(el), ms));
   const typed = query.trim();
   return (<>
-    {creating !== null && <QuickCustomerPop withSite={withSite} companyId={companyId} initial={creating} onCancel={() => setCreating(null)} onSaved={(c) => { setCreating(null); setQuery(""); onCreated(c); }} />}
+    {creating !== null && <QuickCustomerPop withSite={withSite} siteRequired={siteRequired} companyId={companyId} initial={creating} onCancel={() => setCreating(null)} onSaved={(c) => { setCreating(null); setQuery(""); onCreated(c); }} />}
     <div data-payer className="min-w-0 scroll-mt-3">
       <Combobox value={null as string | null} immediate
         onChange={(v: string | null) => {
@@ -137,7 +138,7 @@ export default function PayerPicker({ companyId, people, customerId, name, onPic
 }
 
 // Cliente nuevo encima de lo que se está haciendo: siempre cabe (en una columna angosta quedaba tapado) y la lista de direcciones no se corta
-type QuickProps = { withSite?: boolean; companyId: string; initial: string; onCancel: () => void; onSaved: (c: PayerOption) => void };
+type QuickProps = { withSite?: boolean; siteRequired?: boolean; companyId: string; initial: string; onCancel: () => void; onSaved: (c: PayerOption) => void };
 export function QuickCustomerPop(p: QuickProps) {
   const t = useTranslations("payer");
   return (
@@ -148,7 +149,7 @@ export function QuickCustomerPop(p: QuickProps) {
 }
 
 // Mini formulario: crea el cliente en Customers (misma función save_customer que el formulario completo)
-function QuickCustomer({ companyId, initial, onCancel, onSaved, withSite }: QuickProps) {
+function QuickCustomer({ companyId, initial, onCancel, onSaved, withSite, siteRequired }: QuickProps) {
   const t = useTranslations("payer");
   const parts = initial.trim().split(/\s+/);
   const [type, setType] = useState<"residential" | "commercial">("residential");
@@ -158,7 +159,7 @@ function QuickCustomer({ companyId, initial, onCancel, onSaved, withSite }: Quic
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [site, setSite] = useState<NewSite>(EMPTY_SITE); // dirección opcional (cotización y factura)
-  const ts = useTranslations("walk");
+  const ts = useTranslations("walk"), tj = useTranslations("jobForm");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const display = (type === "commercial" && company.trim()) || [first.trim(), last.trim()].filter(Boolean).join(" ") || company.trim();
@@ -166,7 +167,7 @@ function QuickCustomer({ companyId, initial, onCancel, onSaved, withSite }: Quic
   async function save() {
     if (!display) return setError(type === "commercial" ? t("eCompany") : t("eName"));
     if (email.trim() && !/^\S+@\S+\.\S+$/.test(email.trim())) return setError(t("eEmail"));
-    if (withSite && !siteBlank(site) && !siteReady(site)) return setError(ts("eSite"));
+    if (withSite && (siteRequired || !siteBlank(site)) && !siteReady(site)) return setError(ts("eSite"));
     setBusy(true); setError("");
     const s = createClient();
     const digits = phone.replace(/\D/g, "");
@@ -204,7 +205,7 @@ function QuickCustomer({ companyId, initial, onCancel, onSaved, withSite }: Quic
         <input inputMode="tel" value={phone} onChange={(e) => setPhone(formatPhone(e.target.value))} placeholder={t("phone")} className={inputClass} />
         <input inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={t("email")} className={inputClass} />
         {withSite && <div className="grid gap-2.5 sm:col-span-2 sm:grid-cols-6">
-          <div className="sm:col-span-6"><StreetAutocomplete value={site.street} country="US" placeholder={t("address")} className={inputClass} inputProps={{ autoComplete: "bp-off", "data-lpignore": "true", "data-1p-ignore": "true" }}
+          <div className="sm:col-span-6"><StreetAutocomplete value={site.street} country="US" placeholder={siteRequired ? tj("siteTitle") : t("address")} className={inputClass} inputProps={{ autoComplete: "bp-off", "data-lpignore": "true", "data-1p-ignore": "true" }}
             onChange={(street) => setSite((x) => ({ ...x, street }))}
             onPick={(p) => setSite((x) => ({ street: p.street || x.street, unit: p.unit || x.unit, city: p.city || x.city, state: (p.state || x.state).slice(0, 2).toUpperCase(), zip: (p.zip || x.zip).slice(0, 10) }))} /></div>
           {site.street.trim() && <>
