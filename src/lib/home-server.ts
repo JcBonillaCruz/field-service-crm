@@ -24,14 +24,14 @@ export async function loadHome(supabase: SupabaseClient, companyId: string, o: {
   if (error || !data) return before(supabase, companyId, o);
   const d = data as AlertRows & { money: Money | null };
   const m = o.finance ? d.money : null;
-  if (!m) return { alerts: buildAlerts(d), revenue: null, month: null };
+  if (!m) return { alerts: buildAlerts(d, o.today), revenue: null, month: null };
   const purchases = m.financing ?? [];
   const nameOf = new Map(purchases.map((f) => [f.id, f.name]));
   const financing: Record<string, string> = {};
   for (const p of m.rep_finpays) financing[p.expense_id] = nameOf.get(p.purchase_id) ?? "Financed purchase";
   const [y, mo, day] = o.today.split("-").map(Number); // el "hoy" de la compañía, no el del servidor
   return {
-    alerts: buildAlerts(d),
+    alerts: buildAlerts(d, o.today),
     revenue: buildRevenue({ invoices: m.invoices, payments: m.payments, expenses: m.expenses, openInvoices: m.open }, o.weekStartsOn, new Date(y, mo - 1, day)),
     month: monthCard({ payments: m.rep_payments, docs: m.rep_docs, income: m.rep_income, expenses: m.rep_expenses, financing }, purchases, o.weekStartsOn, o.today),
   };
@@ -39,7 +39,7 @@ export async function loadHome(supabase: SupabaseClient, companyId: string, o: {
 
 async function before(supabase: SupabaseClient, companyId: string, o: { finance: boolean; quotes: boolean; weekStartsOn: number; today: string }): Promise<HomeData> {
   const [alerts, dash, month] = await Promise.all([
-    loadHomeAlerts(supabase, companyId, { finances: o.finance, inventory: true, quotes: o.quotes }).catch(() => []),
+    loadHomeAlerts(supabase, companyId, { finances: o.finance, inventory: true, quotes: o.quotes, today: o.today }).catch(() => []),
     o.finance ? loadDashboard(supabase, companyId).catch(() => null) : null,
     o.finance ? loadMonthCard(supabase, companyId, o.weekStartsOn, o.today).catch(() => null) : null,
   ]);

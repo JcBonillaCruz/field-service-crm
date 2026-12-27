@@ -1,5 +1,6 @@
 "use client";
 
+import { useToday } from "@/components/Clock";
 import PermitCard from "@/components/permits/PermitCard";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -165,7 +166,8 @@ export default function ProjectView({ project, addresses, canCost, canDelete, es
   const whoText = (w: Who) => tc(`who.${w}`);
   const stLabel = (s: StageStatus) => t(`st.${s}`);
   const invOf = (payId: string, invId: string | null) => invoices.find((x) => x.id === invId) ?? invoices.find((x) => x.construction_payment_id === payId) ?? null;
-  const invLabel = (x: ProjInvoice) => { const st = invoiceStatus(x); return t("invLine", { n: x.number, st: t.has(`invSt.${st.key}`) ? t(`invSt.${st.key}`) : st.label }); };
+  const hoy = useToday();
+  const invLabel = (x: ProjInvoice) => { const st = invoiceStatus(x, hoy); return t("invLine", { n: x.number, st: t.has(`invSt.${st.key}`) ? t(`invSt.${st.key}`) : st.label }); };
 
   // ---------- Paso C.3: factura de avance ----------
   // Crea la factura (o, si ya existe en borrador, le pone al día el avance) y la abre

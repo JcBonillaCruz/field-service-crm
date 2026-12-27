@@ -1,5 +1,6 @@
 "use client";
 
+import { useToday } from "@/components/Clock";
 import { openForm } from "@/lib/form-window";
 import { confirmDelete, askConfirm } from "@/lib/confirm";
 import { useEffect, useState } from "react";
@@ -49,7 +50,8 @@ export default function DocDetail({ data, actor }: { data: DocData; actor: strin
   const isQuote = doc.kind === "quote";
   const noun = isQuote ? "Quote" : "Invoice";
   const base = isQuote ? "/dashboard/quotes" : "/dashboard/invoices";
-  const status = docStatus(doc);
+  const hoy = useToday();
+  const status = docStatus(doc, hoy);
   // Paso C.4: cotización por etapas (construcción) → al aceptar se crea el proyecto, no una factura completa
   const staged = isQuote ? normalizeStaged(doc.staged) : null;
   // Paso C.5: orden de cambio de un proyecto → se edita en su pantalla y al aceptarse se suma al proyecto
@@ -337,7 +339,7 @@ export default function DocDetail({ data, actor }: { data: DocData; actor: strin
       ) : (
         <table className="w-full text-sm">
           <thead><tr className="border-b border-slate-200 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500"><th className="py-2.5">{t("date")}</th><th>{t("invoiceNo")}</th><th>{t("status")}</th><th className="text-right">{t("amount")}</th><th className="text-right">{t("balance")}</th></tr></thead>
-          <tbody>{data.related.map((r) => { const s = invoiceStatus(r); return (
+          <tbody>{data.related.map((r) => { const s = invoiceStatus(r, hoy); return (
             <tr key={r.id} className="cursor-pointer border-b border-slate-100 hover:bg-[#f0faf7]" onClick={() => router.push(`/dashboard/invoices/${r.id}`)}>
               <td className="py-3">{fmtD(r.doc_date)}</td><td className="font-medium text-[#0f766e]">{r.number}{r.is_deposit && <span className="ml-2 rounded-full bg-[#fff4ec] px-2 py-0.5 text-[11px] font-semibold text-[#c2410c]">{t("depositKind")}</span>}</td><td><StatusPill s={s} small /></td>
               <td className="text-right tabular-nums">{money(r.total)}</td><td className="text-right tabular-nums">{money(balanceOf(r))}</td></tr>); })}</tbody>
@@ -350,7 +352,7 @@ export default function DocDetail({ data, actor }: { data: DocData; actor: strin
         <p className="mb-4 text-sm text-slate-600">{t.rich("fromProject", { n: doc.reference || "", a: (c) => <Link prefetch={false} href={`/dashboard/construction/projects/${doc.construction_project_id}`} className="font-medium text-[#0f766e] hover:underline">{c}</Link> })}</p>
       )}
       {doc.quote_id && data.related[0] && (
-        <p className="mb-4 text-sm text-slate-600">{t.rich("fromQuote", { n: data.related[0].number, st: sx.status(quoteStatus(data.related[0])), a: (c) => <Link prefetch={false} href={`/dashboard/quotes/${data.related[0].id}`} className="font-medium text-[#0f766e] hover:underline">{c}</Link> })}</p>
+        <p className="mb-4 text-sm text-slate-600">{t.rich("fromQuote", { n: data.related[0].number, st: sx.status(quoteStatus(data.related[0], hoy)), a: (c) => <Link prefetch={false} href={`/dashboard/quotes/${data.related[0].id}`} className="font-medium text-[#0f766e] hover:underline">{c}</Link> })}</p>
       )}
       {data.payments.length === 0 ? (
         <div className="py-10 text-center">
@@ -415,7 +417,7 @@ export default function DocDetail({ data, actor }: { data: DocData; actor: strin
       <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#fff0e4] text-[#e8713a]"><Ico d={I.money} className="h-[18px] w-[18px]" /></span>
       <span className="min-w-0 flex-1 text-slate-700">
         <b className="text-[#0b1f3a]">{t("depReq", { amount: money(depAmt), pct: doc.deposit_type === "percent" ? ` (${+Number(doc.deposit_value)}%)` : "" })}</b>
-        {depInvoice ? <span className="block text-[13px] text-slate-500">{t("depInvoiceIs", { n: depInvoice.number, st: sx.status(invoiceStatus(depInvoice)) })}</span>
+        {depInvoice ? <span className="block text-[13px] text-slate-500">{t("depInvoiceIs", { n: depInvoice.number, st: sx.status(invoiceStatus(depInvoice, hoy)) })}</span>
           : <span className="block text-[13px] text-slate-500">{t("depHow")}</span>}
       </span>
       {depInvoice ? (

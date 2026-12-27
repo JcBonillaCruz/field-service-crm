@@ -6401,6 +6401,8 @@
     "noTax": "sin impuesto"
   },
   "docForm": {
+    "adjMinus": "Restar (descuento)",
+    "adjPlus": "Sumar",
     "eCustomer": "Elige un cliente.",
     "eNumber": "Escribe el número de la {kind, select, quote {cotización} other {factura}}.",
     "eItems": "Agrega al menos un artículo.",
