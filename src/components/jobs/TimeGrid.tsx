@@ -9,7 +9,9 @@ import { useTranslations } from "next-intl";
 import { useJobsTx } from "@/i18n/useJobsTx";
 import { TimeOff, offsOn } from "@/lib/time-off";
 import OffChips from "@/components/jobs/OffChips";
+import Link from "next/link";
 import type { Lead } from "@/lib/booking";
+import type { TreeCal } from "@/lib/tree-jobs";
 export const PX = 1; // 1 px por minuto → 60 px por hora
 
 type Placed = { v: CalVisit; s: number; e: number; start: Date; end: Date; lane: number; lanes: number };
@@ -31,13 +33,14 @@ function layout(items: { v: CalVisit; s: number; e: number; start: Date; end: Da
   return out;
 }
 
-export default function TimeGrid({ cols, visits, visStart, visEnd, workStart, workEnd, slot, preview, handlers, apiRef, now, dispatch, scrollTo, offs = [], team = [], onOff, leads = [], onLead, leadGlow }: {
+export default function TimeGrid({ cols, visits, visStart, visEnd, workStart, workEnd, slot, preview, handlers, apiRef, now, dispatch, scrollTo, offs = [], team = [], onOff, leads = [], onLead, leadGlow, trees = [] }: {
   cols: Col[]; visits: CalVisit[]; visStart: number; visEnd: number; workStart: number; workEnd: number; slot: number;
   preview: Preview; handlers: Handlers; apiRef: React.MutableRefObject<GridApi | null>; now: Date; dispatch: boolean; scrollTo: number;
   offs?: TimeOff[]; team?: TeamMember[]; onOff?: (o: TimeOff) => void; // Paso 6.5: quién está de descanso
-  leads?: Lead[]; onLead?: (l: Lead) => void; leadGlow?: string | null; // Paso 9.3: leads (bloque tentativo con borde punteado)
+  leads?: Lead[]; onLead?: (l: Lead) => void; leadGlow?: string | null; trees?: TreeCal[]; // Paso 9.3: leads (bloque tentativo con borde punteado)
 }) {
   const t = useTranslations("sched");
+  const tTree = useTranslations("treeJob");
   const { hour: fmtHour, time: fmtTime } = useJobsTx();
   const scroller = useRef<HTMLDivElement>(null);
   const area = useRef<HTMLDivElement>(null);
@@ -157,6 +160,19 @@ export default function TimeGrid({ cols, visits, visStart, visEnd, workStart, wo
                       <span className="truncate text-[12px] font-semibold text-[#0b1f3a]">{l.name}</span>
                       {(e0 - s0) * PX > 56 && <span className="truncate text-[11px] text-slate-500">{l.service}</span>}
                     </button>
+                  );
+                })}
+                {/* Paso M.4b: visita para cotizar árboles (1 hora; no ocupa a la cuadrilla) */}
+                {!dispatch && trees.filter((v) => sameDay(new Date(v.visit_at), c.day)).map((v) => {
+                  const s0 = Math.min(visEnd - 30, Math.max(visStart, minutesOf(new Date(v.visit_at)))), e0 = Math.min(visEnd, s0 + 60);
+                  return (
+                    <Link key={`tree-${v.id}`} prefetch={false} href={`/dashboard/jobs/trees/${v.id}`} draggable={false} onPointerDown={(e) => e.stopPropagation()} title={[v.customer_name, v.street].filter(Boolean).join(" · ")}
+                      className={`absolute right-[3px] z-[5] flex w-[46%] min-w-[4.5rem] flex-col overflow-hidden rounded-[10px] border-2 border-dashed border-[#86c79a] bg-[#eef8ef]/95 px-1.5 py-1 text-left transition-all hover:z-30 hover:w-[92%] hover:shadow-md ${v.todo ? "" : "opacity-70"}`}
+                      style={{ top: (s0 - visStart) * PX + 2, height: Math.max(26, (e0 - s0) * PX - 4) }}>
+                      <span className="truncate text-[11px] font-bold text-[#15803d]">{tTree("calTag")}</span>
+                      <span className="truncate text-[12px] font-semibold text-[#0b1f3a]">{v.customer_name}</span>
+                      {(e0 - s0) * PX > 56 && v.street && <span className="truncate text-[11px] text-slate-600">{v.street}</span>}
+                    </Link>
                   );
                 })}
                 {placed.map((p) => (

@@ -9,6 +9,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
+import { useCompanyModule } from "@/components/module-ctx";
+import TreeStrip from "@/components/trees/TreeStrip";
+import type { TreeCal } from "@/lib/tree-jobs";
 import LeadPanel from "@/components/jobs/leads/LeadKit";
 import { LEAD_SELECT, type Lead } from "@/lib/booking";
 import { Listbox, ListboxButton, ListboxOption, ListboxOptions, Popover, PopoverButton, PopoverPanel } from "@headlessui/react";
@@ -86,6 +89,8 @@ export default function ScheduleBoard({ companyId, settings, types, team, canSee
   const [offs, setOffs] = useState<TimeOff[]>([]);
   // Paso 9.3: leads con la hora que pidió el cliente (bloque tentativo; no ocupa al técnico)
   const [leads, setLeads] = useState<Lead[]>([]);
+  const isTrees = useCompanyModule() === "landscaping"; // Paso M.4b: las visitas para cotizar árboles también salen en la Agenda
+  const [treeCal, setTreeCal] = useState<TreeCal[]>([]);
   const [leadOpen, setLeadOpen] = useState<Lead | null>(null);
   const [leadGlow, setLeadGlow] = useState<string | null>(null);
   const leadParam = useRef(sp.get("lead"));
@@ -149,7 +154,7 @@ export default function ScheduleBoard({ companyId, settings, types, team, canSee
     if (drag.current?.active) { pendingReload.current = true; return; }
     const id = ++reqId.current;
     const sb = createClient();
-    const [cal, tr, planIds, off, lds] = await Promise.all([
+    const [cal, tr, planIds, off, lds, tvs] = await Promise.all([
       sb.from("v_job_calendar").select("*").eq("company_id", companyId)
         .lt("starts_at", rangeEnd.toISOString()).gt("ends_at", rangeStart.toISOString()).order("starts_at").limit(3000),
       sb.from("v_jobs").select("id, company_id, number, customer_id, customer_name, customer_phone, address_id, site_address, job_type_id, title, description, priority, status, estimated_total, visit_count, hold_reason, hold_note, hold_at, needs_followup, created_at, type_name, type_color, techs, tech_ids, tags")
@@ -160,6 +165,8 @@ export default function ScheduleBoard({ companyId, settings, types, team, canSee
         .lt("starts_at", rangeEnd.toISOString()).gt("ends_at", rangeStart.toISOString()).order("starts_at").limit(1000),
       sb.from("leads").select(LEAD_SELECT).eq("company_id", companyId).in("status", ["new", "contacted"])
         .lt("preferred_start", rangeEnd.toISOString()).gte("preferred_start", rangeStart.toISOString()).limit(300),
+      isTrees ? sb.from("tree_visits").select("id, customer_name, visit_at, quote_id, address:customer_addresses(street)").eq("company_id", companyId)
+        .lt("visit_at", rangeEnd.toISOString()).gte("visit_at", rangeStart.toISOString()).order("visit_at").limit(300) : null,
     ]);
     if (id !== reqId.current) return;
     if (cal.error) flash(jobError(cal.error), "error");
@@ -167,13 +174,15 @@ export default function ScheduleBoard({ companyId, settings, types, team, canSee
     if (!tr.error) setTray((tr.data ?? []) as unknown as JobRow[]);
     setOffs(off.error ? [] : ((off.data ?? []) as TimeOff[]));
     setOffReady(!off.error);
+    setTreeCal(((tvs?.data ?? []) as unknown as { id: string; customer_name: string; visit_at: string; quote_id: string | null; address: { street: string | null } | null }[])
+      .map((v) => ({ id: v.id, customer_name: v.customer_name, visit_at: v.visit_at, street: v.address?.street ?? null, todo: !v.quote_id })));
     const ls = lds.error ? [] : ((lds.data ?? []) as Lead[]);
     setLeads(ls);
     // "Ver en calendario": el lead se resalta unos segundos (sin abrir la ventana, para seguir trabajando en la agenda)
     if (leadParam.current) { const hit = ls.find((l) => l.id === leadParam.current); if (hit) { setLeadGlow(hit.id); setTimeout(() => setLeadGlow((g) => (g === hit.id ? null : g)), 6000); } leadParam.current = null; }
     setLoading(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [companyId, rangeKey, flash]);
+  }, [companyId, rangeKey, flash, isTrees]);
 
   useEffect(() => { setLoading(true); load(); }, [load]);
 
@@ -192,7 +201,7 @@ export default function ScheduleBoard({ companyId, settings, types, team, canSee
   useEffect(() => {
     let t: ReturnType<typeof setTimeout>;
     const again = () => { clearTimeout(t); t = setTimeout(() => load(), 450); };
-    const off = onLive(["job_visits", "jobs", "job_visit_techs", "team_time_off", "leads"], again);
+    const off = onLive(["job_visits", "jobs", "job_visit_techs", "team_time_off", "leads", "tree_visits"], again);
     const onShow = () => { if (document.visibilityState === "visible") again(); };
     document.addEventListener("visibilitychange", onShow);
     return () => { clearTimeout(t); off(); document.removeEventListener("visibilitychange", onShow); };
@@ -629,6 +638,7 @@ export default function ScheduleBoard({ companyId, settings, types, team, canSee
 
         <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
           <PermitStrip companyId={companyId} from={isoDay(days[0])} to={isoDay(days[days.length - 1])} />
+          {view !== "week" && view !== "map" && <TreeStrip rows={treeCal} />}
           <div className="relative min-h-0 min-w-0 flex-1">
           {view === "map" ? (
             <LiveMap companyId={companyId} day={anchor} visits={shown} team={team} />
@@ -642,7 +652,7 @@ export default function ScheduleBoard({ companyId, settings, types, team, canSee
           ) : (
             <TimeGrid cols={cols} visits={shown} visStart={visStart} visEnd={visEnd} workStart={workStart} workEnd={workEnd} slot={slot}
               preview={preview} handlers={handlers} apiRef={apiRef} now={now} dispatch={false} scrollTo={scrollTo} offs={offs} team={team} onOff={openOff}
-              leads={leads} onLead={setLeadOpen} leadGlow={leadGlow} />
+              leads={leads} onLead={setLeadOpen} leadGlow={leadGlow} trees={treeCal} />
           )}
           {!loading && visits.length === 0 && view !== "month" && view !== "map" && (
             <div className="pointer-events-none absolute left-1/2 top-24 -translate-x-1/2 rounded-full bg-white/90 px-4 py-2 text-[13px] text-slate-500 shadow-sm ring-1 ring-slate-200">
