@@ -33,7 +33,7 @@ export function reportSampleDoc(o: ReportSample & { template: SRTemplate; brand:
     const items = s.checks.map((c) => ({ label: c[i], done: true, who: sh.checklistWho ? by : undefined }));
     sec.push({ kind: "checklist", title: "Checklist", summary: es ? "4 de 4 listos" : "4 of 4 done", groups: [{ room: "General", count: "4/4", items }] });
   }
-  if (sh.items) sec.push({ kind: "table", title: R.items, columns: [{ label: R.desc, width: 4 }, { label: R.kind, width: 1.2 }, { label: R.qty, width: 0.7, align: "right" }], rows: s.items.map((x, n) => ({ cells: [x[i], n ? R.material : R.service, "1"] })) });
+  if (sh.items) sec.push({ kind: "table", title: R.items, columns: [{ label: R.desc, width: 4 }, { label: R.kind, width: 1.2 }, { label: R.qty, width: 0.7, align: "right" }], rows: s.items.map((x, n) => ({ cells: [x[i], n && !o.cleaning ? R.material : R.service, "1"] })) });
   if (sh.equipment && !o.cleaning && o.mod !== "landscaping") sec.push({ kind: "table", title: R.equipment, columns: [{ label: R.equip, width: 2 }, { label: R.model, width: 1.6 }, { label: R.serial, width: 1.6 }], rows: [{ cells: [s.equip[i], "XR-3040", "A1204587"] }] });
   if (sh.notes) sec.push({ kind: "notes", title: es ? "Notas" : "Notes", items: [{ text: s.note[i], byLine: by }] });
   if (sh.final && o.cleaning) sec.push({ kind: "final", title: es ? "Revisión final" : "Final check", byLine: by });

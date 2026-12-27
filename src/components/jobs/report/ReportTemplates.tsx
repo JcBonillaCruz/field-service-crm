@@ -161,7 +161,7 @@ function ReportPreview({ start, current, brand, show, message, cleaning, sample,
   const nav = "flex h-11 w-11 items-center justify-center rounded-full border border-slate-200 bg-white text-[#0b1f3a] hover:bg-slate-50";
   return (
     <PopLayer onClose={onClose} label={T("see")} className="items-center justify-center bg-[#0b1f3a]/75 p-3 sm:p-6">
-      <div className="flex h-full max-h-[920px] w-full max-w-[820px] flex-col overflow-hidden rounded-[22px] bg-[#eef2f5] shadow-[0_30px_80px_rgba(0,0,0,0.35)] animate-[bp-pop-in_0.2s_ease-out]">
+      <div className="flex h-full max-h-[1400px] w-full max-w-[960px] flex-col overflow-hidden rounded-[22px] bg-[#eef2f5] shadow-[0_30px_80px_rgba(0,0,0,0.35)] animate-[bp-pop-in_0.2s_ease-out]">
         <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-white px-4 py-3">
           <button type="button" onClick={() => move(-1)} aria-label={T("prev")} className={nav}><svg viewBox="0 0 20 20" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m12 5-5 5 5 5" /></svg></button>
           <button type="button" onClick={() => move(1)} aria-label={T("next")} className={nav}><svg viewBox="0 0 20 20" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m8 5 5 5-5 5" /></svg></button>
