@@ -11566,7 +11566,8 @@
       "whatsapp": "WhatsApp",
       "qr": "QR code",
       "nextdoor": "Nextdoor",
-      "other": "Other"
+      "other": "Other",
+      "manual": "Added by hand"
     },
     "secGeneral": "General",
     "nServices": "{n, plural, one {# option} other {# options}}",

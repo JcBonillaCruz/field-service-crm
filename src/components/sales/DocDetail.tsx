@@ -154,7 +154,9 @@ export default function DocDetail({ data, actor }: { data: DocData; actor: strin
   async function convert() {
     if (first(convert)) return;
     setBusy(true);
-    const id = await convertQuote(doc, lines, prefs.quote_settings, actor);
+    // Paso P.2: recién convertido → el cliente se lee otra vez (la pantalla todavía tiene los datos del prospecto)
+    const { data: now } = lead ? await db().from("sales_docs").select("customer_id, customer_name, address_id").eq("id", doc.id).maybeSingle() : { data: null };
+    const id = await convertQuote(now ? { ...doc, ...now } : doc, lines, prefs.quote_settings, actor);
     setBusy(false);
     if (!id) return flash(t("eInvoice"));
     router.push(`/dashboard/invoices/${id}/edit`);
