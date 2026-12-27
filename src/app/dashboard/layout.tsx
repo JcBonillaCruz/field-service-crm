@@ -46,7 +46,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
     // Paso 6.4: colores por estado de la compañía. Si la columna aún no existe (falta el SQL), se usan los de fábrica.
     current ? getJobSettings(current.id) : Promise.resolve({ data: null, error: null }),
     // Paso 6.25: acceso de cada empresa (prueba / plan / bloqueo a medianoche) y modo mantenimiento
-    ids.length ? supabase.from("company_billing").select("company_id, plan, access_until, suspended, suspended_reason, founder, notes").in("company_id", ids) : Promise.resolve({ data: [] as Billing[] }),
+    ids.length ? supabase.from("company_access").select("company_id, plan, access_until, suspended, suspended_reason, founder, notes").in("company_id", ids) : Promise.resolve({ data: [] as Billing[] }),
     // Ajustes de la plataforma y "¿es superusuario?": casi nunca cambian → caché corta del servidor
     cached(["platform-settings"], ["platform"], 60, () => platformSettings()),
     cached(["platform-admin", (user.email || "").toLowerCase()], ["platform"], 300, () => isPlatformAdmin(user.email)),
