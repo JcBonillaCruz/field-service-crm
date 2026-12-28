@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { intlTag } from "@/i18n/config";
 import { Icon, type IconName } from "@/components/seo/icons";
@@ -24,7 +24,11 @@ export { Icon };
 export type { IconName };
 
 // Fechas en palabras: Hoy, Mañana, 5 ene, Atrasada
+// El servidor corre en otra zona horaria: las horas se escriben ya en el navegador (si no, React vuelve a dibujar la pantalla entera)
+const never = () => () => {};
+export const useInBrowser = () => useSyncExternalStore(never, () => true, () => false);
 export function useSeoFmt(today: string) {
+  const here = useInBrowser();
   const t = useTranslations("seo");
   const tag = intlTag(useLocale());
   return useMemo(() => {
@@ -35,9 +39,9 @@ export function useSeoFmt(today: string) {
     const full = (d: string) => { const s = fmtDate(d, tag, { weekday: "long", day: "numeric", month: "long" }); return s.charAt(0).toUpperCase() + s.slice(1); };
     const money = (n: number) => `$${Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: Number(n) % 1 ? 2 : 0, maximumFractionDigits: 2 })}`;
     // Fecha y hora guardada en la base → día de quien lo ve
-    const stamp = (iso: string) => { const d = new Date(iso); return near(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`); };
-    return { t, tag, short, long, near, month, full, money, stamp };
-  }, [t, tag, today]);
+    const stamp = (iso: string) => { if (!here) return ""; const d = new Date(iso); return near(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`); };
+    return { t, tag, short, long, near, month, full, money, stamp, here };
+  }, [t, tag, today, here]);
 }
 
 export const waitDays = (x: SeoTask) => (x.waiting_since ? Math.max(0, Math.floor((Date.now() - new Date(x.waiting_since).getTime()) / 864e5)) : 0);
