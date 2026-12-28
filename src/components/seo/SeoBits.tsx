@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import RowActions from "@/components/ui/RowActions";
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { intlTag } from "@/i18n/config";
@@ -113,7 +114,9 @@ export function ClientDot({ id, name, size = 32 }: { id: string; name: string; s
 }
 
 // Clientes con su avance: tabla en la computadora, tarjetas en el celular
-export function ClientTable({ rows, today }: { rows: SeoClientRow[]; today: string }) {
+// onEdit y onDelete: el lápiz y la papelera de siempre (RowActions), al pasar el mouse; en el celular se ven siempre
+export function ClientTable({ rows, today, onEdit, onDelete }: { rows: SeoClientRow[]; today: string; onEdit: (id: string) => void; onDelete?: (id: string) => void }) {
+  const act = (r: SeoClientRow, c: string) => <RowActions label={r.name} onEdit={() => onEdit(r.id)} onDelete={onDelete && (() => onDelete(r.id))} className={c} />;
   const f = useSeoFmt(today), t = f.t;
   const report = (r: SeoClientRow) => (r.report_due ? f.near(r.report_due) : r.report_done ? t("sent") : "—");
   const prog = (r: SeoClientRow) => <div className="flex items-center gap-2.5"><Ring size={42} done={r.done} n={r.n} label={t("progress")} /><span className="whitespace-nowrap text-[13px] tabular-nums">{t("nOf", { a: r.done, b: r.n })}</span></div>;
@@ -121,20 +124,21 @@ export function ClientTable({ rows, today }: { rows: SeoClientRow[]; today: stri
   return (<>
     <div className="hidden md:block">
       <table className="w-full table-fixed border-separate border-spacing-0">
-        <thead><tr><th scope="col" className={`${th} w-[32%]`}>{t("client")}</th><th scope="col" className={`${th} w-[29%]`}>{t("progress")}</th><th scope="col" className={`${th} w-[14%]`}>{t("kind.report")}</th><th scope="col" className={th}>{t("stateCol")}</th></tr></thead>
+        <thead><tr><th scope="col" className={`${th} w-[32%]`}>{t("client")}</th><th scope="col" className={`${th} w-[29%]`}>{t("progress")}</th><th scope="col" className={`${th} w-[14%]`}>{t("kind.report")}</th><th scope="col" className={th}>{t("stateCol")}</th><th aria-hidden="true" className={`${th} w-[116px]`} /></tr></thead>
         <tbody>{rows.map((r) => (
           <tr key={r.id} className="group relative transition-colors hover:bg-[#f7fafb] [&:last-child>td]:border-b-0">
             <td className={td}><Link prefetch={false} href={clientHref(r.id)} className="flex min-w-0 items-center gap-2.5 outline-none focus-visible:underline"><ClientDot id={r.id} name={r.name} /><span className="min-w-0"><span className="block truncate text-[14px] font-semibold group-hover:text-[#0f766e]">{r.name}</span><span className={`block truncate ${sSub}`}>{r.package ?? t("noPackage")}</span></span></Link></td>
             <td className={td}><Link prefetch={false} tabIndex={-1} href={clientHref(r.id, "plan")} className="block">{prog(r)}</Link></td>
             <td className={`${td} whitespace-nowrap`}><Link prefetch={false} tabIndex={-1} href={clientHref(r.id, "plan")} className="block">{report(r)}</Link></td>
             <td className={td}><Link prefetch={false} tabIndex={-1} href={clientHref(r.id)} className="block"><StateTag s={r.state} /></Link></td>
+            <td className={`${td} !pl-0 !pr-4`}>{act(r, "justify-end")}</td>
           </tr>))}</tbody>
       </table>
     </div>
     <ul className="md:hidden">{rows.map((r) => (
-      <li key={r.id} className="border-t border-[#edf1f3] first:border-t-0"><Link prefetch={false} href={clientHref(r.id)} className="block px-4 py-3.5">
+      <li key={r.id} className="relative border-t border-[#edf1f3] first:border-t-0"><Link prefetch={false} href={clientHref(r.id)} className="block px-4 py-3.5">
         <div className="flex items-center gap-2.5"><ClientDot id={r.id} name={r.name} /><div className="min-w-0 flex-1"><p className="truncate text-[14.5px] font-semibold">{r.name}</p><p className={`truncate ${sSub}`}>{r.package ?? t("noPackage")}</p></div><StateTag s={r.state} /></div>
-        <div className="mt-2.5">{prog(r)}</div></Link></li>))}</ul>
+        <div className="mt-2.5">{prog(r)}</div></Link>{act(r, "absolute bottom-4 right-4")}</li>))}</ul>
   </>);
 }
 
