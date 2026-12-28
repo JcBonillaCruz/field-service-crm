@@ -37,5 +37,5 @@ export default function SeoGridMap({ points, none }: { points: Points; none: str
     ro.observe(box.current);
     return () => { ro.disconnect(); m.remove(); };
   }, [points, none]);
-  return <div ref={box} className="h-full w-full" />;
+  return <div ref={box} className="h-full w-full [&_.leaflet-tile-pane]:opacity-80 [&_.leaflet-tile-pane]:saturate-[.4]" />;
 }
