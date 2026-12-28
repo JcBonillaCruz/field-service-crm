@@ -148,6 +148,48 @@ do $$ declare f text; begin
   end loop;
 end $$;
 
+-- ---------- Todas las empresas que ya tiene en Local Falcon, de una vez ----------
+-- p: {ids:[place_id…], package_id|null}. Si ya está en Clientes (mismo teléfono o nombre, sin duda) se usa ese; si no, se crea. No crea mensualidad, no cobra ni manda nada.
+create or replace function public.seo_import(p_company uuid, p jsonb) returns int
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare l record; cu uuid; v_id uuid; v_n int := 0; hoy date; pk uuid; tel text; nom text; found_ids uuid[]; v_dup boolean;
+begin
+  if not seo_can(p_company) then raise exception 'NO_ACCESS'; end if;
+  if jsonb_typeof(p -> 'ids') is distinct from 'array' or jsonb_array_length(p -> 'ids') not between 1 and 200 then raise exception 'BAD_DATA'; end if;
+  hoy := seo_today(p_company);
+  if nullif(p ->> 'package_id', '') is not null then
+    select id into pk from seo_packages where id = (p ->> 'package_id')::uuid and company_id = p_company;
+    if pk is null then raise exception 'BAD_PACKAGE'; end if;
+  end if;
+  perform pg_advisory_xact_lock(hashtext('seo_import' || p_company)); -- dos clics no crean dos clientes
+  for l in select distinct on (e ->> 'id') e ->> 'id' id, left(btrim(e ->> 'name'), 160) name, nullif(btrim(e ->> 'sub'), '') address, nullif(btrim(e ->> 'url'), '') url, nullif(btrim(e ->> 'phone'), '') phone
+      from seo_connections x, jsonb_array_elements(coalesce(x.list -> 'lf', '[]'::jsonb)) e where x.company_id = p_company and x.tool = 'localfalcon' and p -> 'ids' ? (e ->> 'id') and coalesce(btrim(e ->> 'name'), '') <> '' loop
+    continue when exists (select 1 from seo_sources where company_id = p_company and lf = l.id);
+    tel := right(regexp_replace(coalesce(l.phone, ''), '\D', '', 'g'), 10); nom := regexp_replace(lower(l.name), '[^[:alnum:]]', '', 'g');
+    -- Dos ubicaciones de la misma empresa = dos clientes: la segunda lleva su dirección en el nombre
+    select array_agg(c.id) filter (where not u.lf), coalesce(bool_or(u.lf), false) into found_ids, v_dup from customers c
+      cross join lateral (select exists (select 1 from seo_clients a join seo_sources b on b.client_id = a.id where a.customer_id = c.id and nullif(b.lf, 'none') is not null) lf) u where c.company_id = p_company and not c.is_archived
+      and (regexp_replace(lower(coalesce(nullif(c.company_name, ''), c.display_name)), '[^[:alnum:]]', '', 'g') = nom or length(tel) = 10 and right(regexp_replace(coalesce(c.phone, ''), '\D', '', 'g'), 10) = tel);
+    cu := case when array_length(found_ids, 1) = 1 then found_ids[1] end;
+    if cu is null then
+      cu := save_customer(p_company, null, jsonb_build_object('customer_type', 'commercial', 'company_name', case when v_dup then left(l.name || coalesce(' · ' || l.address, ''), 160) else l.name end), case when length(tel) = 10 then jsonb_build_array(jsonb_build_object('number', '(' || left(tel, 3) || ') ' || substr(tel, 4, 3) || '-' || right(tel, 4), 'is_primary', true)) else '[]'::jsonb end, '[]'::jsonb, null);
+    end if;
+    select id into v_id from seo_clients where company_id = p_company and customer_id = cu;
+    if v_id is null then
+      insert into seo_clients (company_id, customer_id, package_id, owner_id, started_on, plan_from, nap, created_by_name)
+        values (p_company, cu, pk, auth.uid(), hoy, hoy, jsonb_strip_nulls(jsonb_build_object('name', l.name, 'address', left(l.address, 300), 'phone', left(l.phone, 60), 'web', left(l.url, 300))), job_actor_name()) returning id into v_id;
+      insert into seo_activity (company_id, client_id, what, detail, who) values (p_company, v_id, 'added', 'Local Falcon', job_actor_name());
+    end if;
+    insert into seo_sources (client_id, company_id, lf) values (v_id, p_company, l.id)
+      on conflict (client_id) do update set lf = excluded.lf, tried_at = null, synced_at = null where nullif(seo_sources.lf, 'none') is null;
+    if found then v_n := v_n + 1; end if;
+  end loop;
+  perform seo_ensure_month(p_company);
+  return v_n;
+end $$;
+revoke all on function public.seo_import(uuid, jsonb) from public, anon;
+grant execute on function public.seo_import(uuid, jsonb) to authenticated;
+
 -- ---------- Solo el servidor ----------
 -- Aparta los clientes que toca poner al día (así dos personas no los traen a la vez). p_force = "Traer datos ahora", como mucho una vez por minuto.
 create or replace function public.seo_sync_claim(p_company uuid default null, p_client uuid default null, p_force boolean default false, p_limit int default 6) returns jsonb

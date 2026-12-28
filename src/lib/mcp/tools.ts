@@ -1,6 +1,8 @@
 import { brandRow } from "@/lib/white-label";
 import { PROJECT_COLS, moneySummary, normalizeProject, projectProgress } from "@/lib/construction-projects";
 import { docEmailBody, docEmailSubject, docLangOf, docDate } from "@/lib/doc-lang";
+import { subsOn } from "@/lib/admin-data";
+import type { ConnectClient } from "@/lib/seo-data";
 import { DEFAULT_PREFS, dueFromTerms, lineAmount, money, round2 } from "@/lib/sales";
 import { sendSalesDoc, okEmail } from "@/lib/sales-send";
 import {
@@ -150,6 +152,19 @@ async function customerEmails(ctx: McpCtx, customerId: string | null, kind: "quo
   const tagged = list.filter((x) => x.label && want.test(x.label)).map((x) => x.email.toLowerCase());
   const primary = list.filter((x) => x.is_primary).map((x) => x.email.toLowerCase());
   return { all: Array.from(new Set(list.map((x) => x.email.toLowerCase()))), pick: tagged.length ? tagged : primary.length ? primary : list.slice(0, 1).map((x) => x.email.toLowerCase()) };
+}
+
+// Paso M.5c · Empresas de marketing: la que diga el usuario o, si no dice, la primera que sea de marketing
+function seoCompany(ctx: McpCtx, wanted: unknown) {
+  const c = str(wanted) ? pickCompany(ctx, wanted) : pickCompany(ctx, ctx.companies.find((x) => subsOn(x.industry) && isOffice(x.role) && !x.blocked && !x.aiOff)?.id);
+  needOffice(c);
+  if (!subsOn(c.industry)) throw new ToolError(`${c.name} isn't a marketing company: it has no SEO clients.`);
+  return c;
+}
+async function seoClients(ctx: McpCtx, c: McpCompany) {
+  const { data, error } = await ctx.supabase.rpc("seo_connect_get", { p_company: c.id });
+  if (error) throw new ToolError("Couldn't read the SEO clients.");
+  return (data as { clients: ConnectClient[] }).clients;
 }
 
 // =====================================================================
@@ -784,6 +799,34 @@ export const TOOLS: Tool[] = [
         ...(construction ? { construction } : {}),
         how_to_answer: "Lead with what needs action now (overdue money, late jobs, new leads, customers who said they paid), then good news (payments received), then the rest. Keep it short and give the links.",
       };
+    },
+  },
+
+  // Paso M.5c · Marketing: para que Claude pase a BrightPro lo que lee en otras herramientas (Ubersuggest y otras sin API)
+  {
+    name: "seo_clients", title: "SEO clients",
+    description: "For marketing/SEO agencies: lists the agency's SEO clients with their website and which tools are already connected (Search Console, Analytics, Local Falcon). Use it before save_seo_keywords, to match each client with its project in another tool by website.",
+    inputSchema: obj(companyArg), annotations: { readOnlyHint: true, openWorldHint: false },
+    run: async (ctx, a) => {
+      const c = seoCompany(ctx, a.company), l = await seoClients(ctx, c), on = (x: string | null) => Boolean(x && x !== "none");
+      return { company: c.name, count: l.length, clients: l.map((x) => ({ id: x.id, name: x.name, website: x.web, search_console: on(x.gsc), analytics: on(x.ga4), local_falcon: on(x.lf), link: link(ctx, `/dashboard/marketing/clients/${x.id}?tab=data`) })) };
+    },
+  },
+  {
+    name: "save_seo_keywords", title: "Save SEO keywords",
+    description: "For marketing/SEO agencies: saves keywords read from another tool (for example Ubersuggest) in ONE SEO client: monthly searches and/or Google position. Only save numbers that really came from the tool; leave out what's missing. The same keyword in the same month is replaced. It changes nothing else and sends nothing to the client.",
+    inputSchema: obj({ ...companyArg, client_id: { type: "string", description: "The client's id from seo_clients." }, source: { type: "string", description: "Tool the data came from, e.g. Ubersuggest." },
+      keywords: { type: "array", minItems: 1, maxItems: 500, items: obj({ keyword: { type: "string" }, monthly_searches: { type: "number" }, google_position: { type: "number", description: "1 = first result. Leave out if it isn't ranking." }, date: { type: "string", description: "Day of the data, YYYY-MM-DD. Default: today." } }, ["keyword"]) } }, ["client_id", "source", "keywords"]),
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    run: async (ctx, a) => {
+      const c = seoCompany(ctx, a.company), x = (await seoClients(ctx, c)).find((y) => y.id === str(a.client_id));
+      if (!x) throw new ToolError(`That client isn't in ${c.name}. Get the id with seo_clients.`);
+      const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : undefined);
+      const rows = (Array.isArray(a.keywords) ? a.keywords : []).slice(0, 500).map((k: Record<string, unknown>) => ({ k: str(k?.keyword).slice(0, 200), vol: n(k?.monthly_searches), pos: n(k?.google_position) || undefined, d: isISODate(k?.date) ? String(k.date) : undefined })).filter((k) => k.k && (k.vol !== undefined || k.pos !== undefined));
+      if (!rows.length) throw new ToolError("No keyword has monthly searches or a position. Nothing was saved.");
+      const { data, error } = await ctx.supabase.rpc("seo_file_save", { p_client: x.id, p: { name: str(a.source).slice(0, 60) || "Claude", rows } });
+      if (error) throw new ToolError("Couldn't save the keywords.");
+      return { company: c.name, client: x.name, saved: data, link: link(ctx, `/dashboard/marketing/clients/${x.id}?tab=data`) };
     },
   },
 ];

@@ -16813,7 +16813,26 @@
         "aA": "Ask them to add you: <b>Admin → Property access management → + → Add users</b>, with the <b>Viewer</b> role.",
         "msgEs": "Message in Spanish",
         "msgEn": "Message in English"
-      }
+      },
+      "imT": "In your Local Falcon, not yet in BrightPro",
+      "imS": "Add them all at once. If they're already in Customers, those are used; if not, they're created. Nothing is charged or sent.",
+      "imAll": "Select all",
+      "imPkg": "Package (optional)",
+      "imNone": "No package for now",
+      "imPkgS": "With a package, their tasks for the month are created automatically.",
+      "imAdd": "{n, plural, one {Add 1 company} other {Add # companies}}",
+      "imDone": "{n, plural, =0 {None added: they were already here, or the client has another location.} one {1 company added. Getting its data…} other {# companies added. Getting their data…}}",
+      "imFew": "{n} selected",
+      "imMore": "See all {n}",
+      "cl": "Through Claude",
+      "clS": "Tools that don't give a key. Claude reads the data with your account and saves it to each client.",
+      "ub": "Ubersuggest",
+      "ubS": "Keywords, monthly searches and position",
+      "ubW": "You need the Ubersuggest and BrightPro connectors in your Claude",
+      "ubGo": "Open in Claude",
+      "ubCopy": "Copy request",
+      "ubSet": "Connect BrightPro with Claude",
+      "ubQ": "Bring what I have in Ubersuggest into BrightPro. Company in BrightPro: {company}. 1) With the BrightPro connector use seo_clients to see my Marketing clients and their websites. 2) With the Ubersuggest connector use list_projects and find each client's project by its website. 3) From each project take its keywords, with monthly searches and Google position. 4) Save them with save_seo_keywords, client by client. Don't make up numbers: if a value is missing, leave it empty. At the end tell me which clients are done and which projects you didn't find in BrightPro."
     },
     "dt": {
       "loading": "Loading…",

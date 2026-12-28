@@ -12,10 +12,10 @@ import Link from "next/link";
 
 // Paso M.5c · Piezas de Conexiones y Datos.
 // El logo es el archivo oficial de cada empresa, sin redibujarlo (public/brands). Mientras no esté el archivo, va un dibujo propio de BrightPro.
-const LOGO: Record<Src, string | null> = { gsc: null, ga4: null, lf: "/brands/local-falcon.png" };
-export const ToolLogo = ({ s, size = 44 }: { s: Src; size?: number }) => (LOGO[s]
+const LOGO: Record<Src | "ub", string | null> = { gsc: null, ga4: null, ub: null, lf: "/brands/local-falcon.png" };
+export const ToolLogo = ({ s, size = 44 }: { s: Src | "ub"; size?: number }) => (LOGO[s]
   ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={LOGO[s]!} alt="" width={size} height={size} className="shrink-0 object-contain" />
-  : <KindArt k={s === "gsc" ? "web" : "report"} size={size} />);
+  : <KindArt k={s === "gsc" ? "web" : s === "ub" ? "citations" : "report"} size={size} />);
 
 // Traer datos: de un cliente o de todos
 export async function pullData(client?: string, force = true): Promise<{ done: number; errs: number } | null> {

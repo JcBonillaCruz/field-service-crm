@@ -17001,7 +17001,26 @@
         "aA": "Pídele que te agregue: <b>Administrar → Gestión de accesos de la propiedad → + → Añadir usuarios</b>, con el rol <b>Lector</b>.",
         "msgEs": "Mensaje en español",
         "msgEn": "Mensaje en inglés"
-      }
+      },
+      "imT": "En tu Local Falcon, y todavía no en BrightPro",
+      "imS": "Agrégalas todas de una vez. Si ya están en Clientes, se usan esas; si no, se crean. No se cobra ni se manda nada.",
+      "imAll": "Escoger todas",
+      "imPkg": "Paquete (opcional)",
+      "imNone": "Sin paquete por ahora",
+      "imPkgS": "Con paquete, sus tareas del mes se crean solas.",
+      "imAdd": "{n, plural, one {Agregar 1 empresa} other {Agregar # empresas}}",
+      "imDone": "{n, plural, =0 {No se agregó ninguna: ya estaban o el cliente ya tiene otra ubicación.} one {1 empresa agregada. Trayendo sus datos…} other {# empresas agregadas. Trayendo sus datos…}}",
+      "imFew": "{n} escogidas",
+      "imMore": "Ver las {n}",
+      "cl": "Por medio de Claude",
+      "clS": "Herramientas que no dan clave. Claude lee los datos con tu cuenta y los guarda en cada cliente.",
+      "ub": "Ubersuggest",
+      "ubS": "Palabras, búsquedas al mes y posición",
+      "ubW": "Necesitas los conectores de Ubersuggest y de BrightPro en tu Claude",
+      "ubGo": "Abrir en Claude",
+      "ubCopy": "Copiar petición",
+      "ubSet": "Conectar BrightPro con Claude",
+      "ubQ": "Trae a BrightPro lo que tengo en Ubersuggest. Empresa en BrightPro: {company}. 1) Con el conector de BrightPro usa seo_clients para ver mis clientes de Marketing y su página web. 2) Con el conector de Ubersuggest usa list_projects y busca el proyecto de cada cliente por su página. 3) De cada proyecto toma sus palabras, con búsquedas al mes y posición en Google. 4) Guárdalas con save_seo_keywords, cliente por cliente. No inventes números: si un dato no viene, déjalo vacío. Al final dime cuáles clientes quedaron y cuáles proyectos no encontraste en BrightPro."
     },
     "dt": {
       "loading": "Cargando…",

@@ -10,5 +10,6 @@ export const dynamic = "force-dynamic";
 export default async function Page({ searchParams: q }: { searchParams: { ok?: string; e?: string } }) {
   const { supabase, current, ok } = await seoSession();
   if (!ok) return <NoAccess />;
-  return <SeoConnect companyId={current.id} first={await seoRpc<ConnectData>(supabase, "seo_connect_get", { p_company: current.id })} google={googleReady()} ok={q.ok} e={q.e} />;
+  const [first, packages] = await Promise.all([seoRpc<ConnectData>(supabase, "seo_connect_get", { p_company: current.id }), supabase.from("seo_packages").select("id, name").eq("company_id", current.id).order("created_at")]);
+  return <SeoConnect companyId={current.id} company={current.name} packages={packages.data ?? []} first={first} google={googleReady()} ok={q.ok} e={q.e} />;
 }

@@ -8,8 +8,9 @@ import { confirmDelete } from "@/lib/confirm";
 import { useLive } from "@/lib/live";
 import FloatModal, { FloatClose } from "@/components/ui/FloatModal";
 import { OutlineTag } from "@/components/AppIcons";
-import { ConnectClient, ConnectData, SRCS, Src } from "@/lib/seo-data";
-import { ClientDot, Icon, PAGE, clientHref, sCard, sH2, sInput, sLabel, sLink, sPri, sSec, sSub, useSeoFmt, useSeoToast } from "@/components/seo/SeoBits";
+import { ConnectClient, ConnectData, Pick3, SRCS, Src } from "@/lib/seo-data";
+import SelectMenu from "@/components/ui/SelectMenu";
+import { ClientDot, Icon, PAGE, TickBox, useCopy, clientHref, sCard, sH2, sInput, sLabel, sLink, sPri, sSec, sSub, useSeoFmt, useSeoToast } from "@/components/seo/SeoBits";
 import { MapWindow, ToolLogo, connected, nameIn, useAutoPull, usePull } from "@/components/seo/ConnectBits";
 import UploadWords from "@/components/seo/UploadWords";
 
@@ -20,7 +21,7 @@ const post = async (b: Record<string, unknown>) => { const r = await fetch("/api
 // =====================================================================
 // Paso M.5c · Marketing → Conexiones. Solo sale lo que ya funciona: Google (Search Console y Analytics), Local Falcon y subir archivo.
 // =====================================================================
-export default function SeoConnect({ companyId, first, google, ok, e }: { companyId: string; first: ConnectData; google: boolean; ok?: string; e?: string }) {
+export default function SeoConnect({ companyId, company, packages, first, google, ok, e }: { companyId: string; company: string; packages: { id: string; name: string }[]; first: ConnectData; google: boolean; ok?: string; e?: string }) {
   const router = useRouter();
   const [d, setD] = useState(first);
   const [manage, setManage] = useState<ToolId | null>(null);
@@ -39,6 +40,8 @@ export default function SeoConnect({ companyId, first, google, ok, e }: { compan
   const back = useRef(ok === "google");
   useEffect(() => { if (ok || e) window.history.replaceState(null, "", "/dashboard/marketing/connections"); if (back.current) { back.current = false; pull(); } }, [ok, e, pull]);
   const [note, setNote] = useState<{ bad: boolean; text: string } | null>(() => { const bad = e && ["boss", "off", "state", "denied", "scopes", "again", "api", "list", "failed"].includes(e); return bad ? { bad: true, text: t(`e.${e}`) } : ok === "google" ? { bad: false, text: t("ok.google") } : null; });
+
+  const copy = useCopy(say), taken = new Set(d.clients.map((c) => c.lf)), fresh = d.tools.localfalcon ? (d.list.lf ?? []).filter((x) => !taken.has(x.id)) : [];
 
   const g = d.tools.google, lf = d.tools.localfalcon, any = Boolean(g || lf), using = SRCS.filter((s) => connected(d, s));
   const tagOf = (s: Src) => { const x = s === "lf" ? lf : g; return !x ? <OutlineTag tone="gray">{t("off")}</OutlineTag> : x.status === "error" ? <OutlineTag tone="red">{t("again")}</OutlineTag> : s !== "lf" && !x.parts[s] ? <OutlineTag tone="orange">{t("noPart")}</OutlineTag> : <OutlineTag tone="green">{t("on")}</OutlineTag>; };
@@ -67,9 +70,13 @@ export default function SeoConnect({ companyId, first, google, ok, e }: { compan
         {(google || g) && <section className={`${sCard} px-5 pb-1 pt-[18px]`}><h2 className={sH2}>{t("google")}</h2><p className="mb-3.5 mt-0.5 text-[13px] text-[#55657a]">{t("googleS")}</p><ul>{(["gsc", "ga4"] as const).map(row)}</ul></section>}
         <div className={`grid min-w-0 grid-cols-1 gap-5 ${google || g ? "" : "lg:grid-cols-2"}`}>
           <section className={`${sCard} px-5 pb-1 pt-[18px]`}><h2 className={sH2}>{t("tools")}</h2><p className="mb-3.5 mt-0.5 text-[13px] text-[#55657a]">{t("toolsS")}</p><ul>{row("lf")}</ul></section>
+          {d.clients.length > 0 && <section className={`${sCard} px-5 py-[18px]`}><h2 className={sH2}>{t("cl")}</h2><p className="mb-3.5 mt-0.5 text-[13px] text-[#55657a]">{t("clS")}</p>
+            <div className="flex items-start gap-3.5 border-t border-[#edf1f3] pt-4"><ToolLogo s="ub" /><div className="min-w-0 flex-1"><h3 className="text-[14.5px] font-semibold">{t("ub")}</h3><p className="mt-0.5 text-[13.5px]">{t("ubS")}</p><p className={sSub}>{t("ubW")}</p></div></div>
+            <div className="mt-3.5 flex flex-wrap items-center gap-2.5"><a href={`claude://claude.ai/new?q=${encodeURIComponent(t("ubQ", { company }))}`} className={`${sPri} max-sm:w-full`}>{t("ubGo")}</a><button type="button" onClick={() => copy(t("ubQ", { company }))} className={`${sSec} max-sm:w-full`}><Icon n="copy" />{t("ubCopy")}</button>{d.boss && <Link prefetch={false} href="/dashboard/settings/ai" className={sLink}>{t("ubSet")}</Link>}</div></section>}
           {d.clients.length > 0 && <section className={`${sCard} px-5 py-[18px]`}><h2 className={sH2}>{t("other")}</h2><p className="mb-3.5 mt-0.5 text-[13px] text-[#55657a]">{t("otherS")}</p><button type="button" onClick={() => setUpload(true)} className={`${sSec} max-sm:w-full`}><Icon n="up" />{t("upload")}</button></section>}
         </div>
       </div>
+      {fresh.length > 0 && <ImportAll key={fresh.map((x) => x.id).join()} list={fresh} packages={packages} companyId={companyId} t={t} onDone={(n) => { say(t("imDone", { n })); if (n) post({ do: "match" }).then(reload).then(() => pull()); else reload(); }} />}
       <section className={`${sCard} mt-5 overflow-hidden pt-[18px]`}>
         <div className="px-5 pb-3"><h2 className={sH2}>{t("who")}</h2><p className="mt-0.5 text-[13px] text-[#55657a]">{t("whoS")}</p></div>
         {!d.clients.length ? <p className="border-t border-[#edf1f3] px-5 py-8 text-center text-[13.5px] text-[#55657a]">{t("noClients")}</p> : <>
@@ -84,6 +91,23 @@ export default function SeoConnect({ companyId, first, google, ok, e }: { compan
       {upload && <UploadWords clients={d.clients} today={d.today} onClose={() => setUpload(false)} onSaved={(m, id) => { say(m); router.push(clientHref(id, "data")); }} />}
       {toast}
     </div>
+  );
+}
+
+// Las empresas de su Local Falcon que todavía no son clientes: se agregan todas juntas
+function ImportAll({ list, packages, companyId, t, onDone }: { list: Pick3[]; packages: { id: string; name: string }[]; companyId: string; t: T; onDone: (n: number) => void }) {
+  const [on, setOn] = useState<string[]>(() => list.map((x) => x.id)), [pkg, setPkg] = useState(""), [all, setAll] = useState(false), [busy, setBusy] = useState(false), [err, setErr] = useState("");
+  const flip = (id: string) => setOn((l) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id])), every = on.length === list.length;
+  async function add() { if (busy || !on.length) return; setBusy(true); setErr(""); const { data, error } = await createClient().rpc("seo_import", { p_company: companyId, p: { ids: on.slice(0, 200), package_id: pkg || null } }); setBusy(false); if (error) setErr(t("eFail")); else onDone(Number(data) || 0); }
+  return (
+    <section className={`${sCard} mt-5 px-5 py-[18px]`}><h2 className={sH2}>{t("imT")}</h2><p className="mb-3 mt-0.5 text-[13px] text-[#55657a]">{t("imS")}</p>
+      <div className="flex min-h-[44px] items-center gap-3.5 border-t border-[#edf1f3] pl-0.5"><TickBox on={every} label={t("imAll")} onClick={() => setOn(every ? [] : list.map((x) => x.id))} /><span className="flex-1 text-[14px] font-semibold">{t("imAll")}</span><span className={sSub}>{t("imFew", { n: on.length })}</span></div>
+      <ul className="grid grid-cols-1 gap-x-8 md:grid-cols-2">{(all ? list : list.slice(0, 12)).map((x) => <li key={x.id} className="flex min-h-[54px] items-center gap-3.5 border-t border-[#edf1f3] py-1.5 pl-0.5"><TickBox on={on.includes(x.id)} label={x.name} onClick={() => flip(x.id)} /><button type="button" tabIndex={-1} onClick={() => flip(x.id)} className="min-w-0 flex-1 text-left"><span className="block break-words text-[14px] font-medium">{x.name}</span>{x.sub && <span className={`block truncate ${sSub}`}>{x.sub}</span>}</button></li>)}</ul>
+      {!all && list.length > 12 && <button type="button" onClick={() => setAll(true)} className={`min-h-[44px] ${sLink}`}>{t("imMore", { n: list.length })}</button>}
+      {err && <p role="alert" className="mt-2 text-[13.5px] font-medium text-[#b91c30]">{err}</p>}
+      <div className="mt-3 flex flex-wrap items-end gap-3 border-t border-[#edf1f3] pt-4">{packages.length > 0 && <div className="w-full sm:w-[280px]"><p className={sLabel}>{t("imPkg")}</p><SelectMenu value={pkg} ariaLabel={t("imPkg")} options={[{ value: "", label: t("imNone") }, ...packages.map((p) => ({ value: p.id, label: p.name }))]} onChange={setPkg} /></div>}<button type="button" disabled={busy || !on.length} onClick={add} className={`${sPri} !h-11 max-sm:w-full`}><Icon n="plus" />{t("imAdd", { n: on.length })}</button></div>
+      {packages.length > 0 && <p className={`mt-1.5 ${sSub}`}>{t("imPkgS")}</p>}
+    </section>
   );
 }
 

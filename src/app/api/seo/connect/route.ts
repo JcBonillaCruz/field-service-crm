@@ -25,6 +25,11 @@ export async function POST(req: NextRequest) {
       if (error) throw new Error(error.message);
       return NextResponse.json({ ok: true, n: lf.length, matched: await autoMatch(db, id, { lf }) });
     }
+    // Clientes nuevos: se buscan sus cuentas en las listas que ya se tienen, sin volver a preguntarle a nadie
+    if (b.do === "match") {
+      const { data } = await db.from("seo_connections").select("list").eq("company_id", id);
+      return NextResponse.json({ ok: true, matched: await autoMatch(db, id, Object.assign({}, ...(data ?? []).map((x) => x.list))) });
+    }
     if (b.tool !== "google" && b.tool !== "localfalcon") return bad("BAD_DATA");
     const { data: c } = await db.from("seo_connections").select("secret, parts, list").eq("company_id", id).eq("tool", b.tool).maybeSingle();
     if (!c) return bad("NOT_FOUND", 404);
