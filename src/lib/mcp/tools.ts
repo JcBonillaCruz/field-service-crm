@@ -3,7 +3,8 @@ import { PROJECT_COLS, moneySummary, normalizeProject, projectProgress } from "@
 import { docEmailBody, docEmailSubject, docLangOf, docDate } from "@/lib/doc-lang";
 import { subsOn } from "@/lib/admin-data";
 import type { ConnectClient } from "@/lib/seo-data";
-import { Begin, SAVE_SCHEMA, briefOf, cleanExam } from "@/lib/mcp/seo-audit";
+import { Begin, SAVE_SCHEMA, briefOf, cleanExam, savedOf } from "@/lib/mcp/seo-audit";
+import type { ExamFull, ExamHomeData } from "@/lib/seo-exam";
 import { isUuid } from "@/lib/seo";
 import { DEFAULT_PREFS, dueFromTerms, lineAmount, money, round2 } from "@/lib/sales";
 import { sendSalesDoc, okEmail } from "@/lib/sales-send";
@@ -844,6 +845,23 @@ export const TOOLS: Tool[] = [
       const { data, error } = await ctx.supabase.rpc("seo_exam_begin", { p_client: hit[0].id });
       if (error || !data) throw new ToolError(error?.message.includes("NOT_ACTIVE") ? "That client is no longer active." : "Couldn't start the audit.");
       return briefOf(data as Begin, link(ctx, `/dashboard/marketing/audits?client=${hit[0].id}`));
+    },
+  },
+  {
+    name: "seo_audit_get", title: "Read a saved SEO audit",
+    description: "For marketing/SEO agencies: reads the latest saved audit of ONE SEO client: target keywords, each finding with where it is, how it was and exactly what to put, what can be changed today on the profile, and which ones are already in the plan or done. Use it when the user wants to fix what an audit found, or asks about it. Changes nothing.",
+    inputSchema: obj({ ...companyArg, client: { type: "string", description: "The client's name or id." }, audit_id: { type: "string", description: "Only for an older audit." } }, ["client"]),
+    annotations: { readOnlyHint: true, openWorldHint: false },
+    run: async (ctx, a) => {
+      const c = seoCompany(ctx, a.company), q = str(a.client).toLowerCase(), { data: h, error: e1 } = await ctx.supabase.rpc("seo_exam_home", { p_company: c.id }, { get: true });
+      if (e1 || !h) throw new ToolError("Couldn't read the audits.");
+      const home = h as ExamHomeData, same = home.clients.filter((x) => x.id === q || x.name.toLowerCase() === q), hit = same.length ? same : home.clients.filter((x) => q && x.name.toLowerCase().includes(q));
+      if (hit.length !== 1) throw new ToolError(hit.length ? `Several clients match: ${hit.map((x) => x.name).join("; ")}. Say which one.` : `That client isn't in ${c.name}. Its SEO clients: ${home.clients.map((x) => x.name).join("; ") || "none yet"}.`);
+      const mine = home.exams.filter((x) => x.client_id === hit[0].id), id = isUuid(a.audit_id) ? str(a.audit_id) : mine[0]?.id;
+      if (!id) throw new ToolError(`${hit[0].name} has no saved audit yet. Make one with seo_audit_start.`);
+      const { data, error } = await ctx.supabase.rpc("seo_exam_get", { p_id: id }, { get: true });
+      if (error || !data || (data as ExamFull).exam.client_id !== hit[0].id) throw new ToolError("Couldn't read that audit.");
+      return savedOf(data as ExamFull, true, link(ctx, `/dashboard/marketing/audits/${id}`));
     },
   },
   {

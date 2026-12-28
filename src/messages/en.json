@@ -17730,7 +17730,7 @@
       "areaS": {
         "gbp": "Categories, services, photos, posts and reviews",
         "web": "Titles, text, links and phone view, page by page",
-        "map": "Where it shows up and where it's lost. Uses no credits",
+        "map": "Where they show up and where they get lost",
         "rivals": "What the top 3 have that they don't",
         "cites": "Main directories with different or missing details",
         "ai": "If the site is ready to be quoted by ChatGPT and other AI"
@@ -17911,7 +17911,40 @@
       "cardNone": "Not audited yet.",
       "cardNew": "Run the audit",
       "cardSee": "See the audit",
-      "cardLeft": "{n, plural, =0 {All fixed} one {1 point to fix} other {# points to fix}}"
+      "cardLeft": "{n, plural, =0 {All fixed} one {1 point to fix} other {# points to fix}}",
+      "tgT": "Which keywords do you want to rank for?",
+      "tgS": "Up to 5. Claude checks each one separately: what holds it back and what to do first. Singular and plural are checked together.",
+      "tgAdd": "Add",
+      "tgDel": "Remove {x}",
+      "tgKnown": "Already measured:",
+      "tgH": "The keywords you want to rank for",
+      "tgHS": "Average spot on the map. Closer to 1 is better.",
+      "tgNone": "no scan",
+      "tgAvg": "average spot",
+      "tgBest": "best spot: {n}",
+      "tgUp": "up {n} spots",
+      "tgDown": "down {n} spots",
+      "tgMiss": "What's missing",
+      "tgGood": "What's already right",
+      "tgFirst": "Do this first",
+      "whT": "Changes to the profile",
+      "whS": "A few changes per day: many at once can get the profile suspended.",
+      "whNone": "Nothing for now.",
+      "whenW": "When to change it",
+      "when": {
+        "now": "Safe today",
+        "wait": "Better another day",
+        "ask": "Confirm with the owner"
+      },
+      "opt": {
+        "owner": "Open the profile as the owner",
+        "scan": "Run new scans in Local Falcon"
+      },
+      "optS": {
+        "owner": "With your Google session it sees services, description, products and posts. It only looks: it saves no changes.",
+        "scan": "Uses your credits. Claude tells you how many and waits for your yes.",
+        "scanOff": "First enter the keywords."
+      }
     }
   }
 }

@@ -21,16 +21,22 @@ export type CheckState = "ok" | "warn" | "bad" | "na";
 export const VS = ["reviews", "rating", "categories", "photos", "posts", "pages"] as const;
 export type VsKey = (typeof VS)[number];
 
-export type Find = { id: string; area: PartKey; group: GroupKey; sev: "bad" | "warn"; title: string; where: string; now: string; put: string; why?: string; impact: Impact; min?: number; src?: string; url?: string; stage: StageDay; pts: number; task: { es?: string; en?: string }; copy?: string };
+export type Find = { id: string; area: PartKey; group: GroupKey; sev: "bad" | "warn"; title: string; where: string; now: string; put: string; why?: string; impact: Impact; min?: number; src?: string; url?: string; stage: StageDay; pts: number; task: { es?: string; en?: string }; copy?: string; when?: WhenKey; whenWhy?: string };
+// Paso M.5f2 · Cambios de la ficha: se puede hoy, mejor otro día (para no hacer muchos juntos) o primero hay que confirmarlo con el dueño
+export const WHENS = ["now", "wait", "ask"] as const;
+export type WhenKey = (typeof WHENS)[number];
+// Una palabra que se quiere posicionar: dónde sale, qué ya está bien, qué falta y por dónde empezar
+export type Target = { k: string; rank: number | null; best?: number; say: string; good: string[]; miss: string[]; first?: string; finds: string[] };
+export type ExamOpts = { targets: string[]; owner: boolean; scan: boolean };
 export type Check = { group: GroupKey; item: string; state: CheckState; found?: string; url?: string };
 export type Redo = { id: string; title: string; ok: boolean; found?: string };
 export type Scores = Partial<Record<PartKey, number | null>>;
-export type ExamData = { head: string; sum: string; word?: string; scores: Partial<Record<PartKey, { s: number | null; why?: string }>>; vs: { k: VsKey; us: number; top: number }[]; finds: Find[]; checks: Check[]; redo: Redo[]; ask: string[]; back?: string[] };
-export type PastExam = { id: string; at: string; day: string; score: number; goal: number; scores: Scores; finds: { id: string; title: string; area: PartKey }[] | null };
+export type ExamData = { head: string; sum: string; word?: string; scores: Partial<Record<PartKey, { s: number | null; why?: string }>>; vs: { k: VsKey; us: number; top: number }[]; finds: Find[]; checks: Check[]; redo: Redo[]; ask: string[]; back?: string[]; targets?: Target[] };
+export type PastExam = { id: string; at: string; day: string; score: number; goal: number; scores: Scores; targets?: { k: string; rank: number | null }[] | null; finds: { id: string; title: string; area: PartKey }[] | null };
 export type ExamTask = SeoTask & { fid: string };
 export type ExamFull = { today: string; boss: boolean; exam: { id: string; company_id: string; client_id: string; client: string; at: string; day: string; by: string | null; score: number; goal: number; data: ExamData; confirmed: Record<string, { by: string; at: string }>; areas: AreaKey[]; last: boolean }; past: PastExam[]; tasks: ExamTask[] };
 export type OpenExam = { id: string; at: string; seen: string | null; by: string | null };
-export type ExamClient = { id: string; name: string; web: string | null; address: string | null; gsc: boolean; ga4: boolean; lf: string | null; words: number; site: string | null; open: OpenExam | null };
+export type ExamClient = { id: string; name: string; web: string | null; address: string | null; gsc: boolean; ga4: boolean; lf: string | null; words: number; site: string | null; open: OpenExam | null; targets?: string[]; known?: string[] };
 export type ExamRow = { id: string; client_id: string; client: string; at: string; score: number; n: number; ok: number; by: string | null };
 export type ExamHomeData = { today: string; ai: boolean; boss: boolean; clients: ExamClient[]; exams: ExamRow[] };
 
@@ -63,7 +69,11 @@ export function byDistance(s: Pick<ScanRow, "lat" | "lng">, points: [number, num
 }
 
 // ---------- Abrir el Claude del usuario con la petición ya escrita (support.claude.com, artículo 14729294) ----------
-export const askText = (name: string, id: string, es: boolean) => es
-  ? `Haz la auditoría SEO local en vivo de «${name}» con BrightPro. Empieza con la herramienta seo_audit_start (client_id: ${id}) y sigue sus pasos: revisa Google Maps y la página web en mi Chrome, solo mirando, sin cambiar nada. Al terminar, guárdala con seo_audit_save y dame la nota y el enlace.`
-  : `Run the live local SEO audit for “${name}” with BrightPro. Start with the seo_audit_start tool (client_id: ${id}) and follow its steps: check Google Maps and the website in my Chrome, look only, don't change anything. When you finish, save it with seo_audit_save and give me the score and the link.`;
+export const askText = (name: string, id: string, es: boolean, o: ExamOpts) => { const w = o.targets.map((k) => (es ? `«${k}»` : `“${k}”`)).join(", "); return (es
+  ? [`Haz la auditoría SEO local en vivo de «${name}» con BrightPro. Empieza con la herramienta seo_audit_start (client_id: ${id}) y sigue sus pasos: revisa Google Maps y la página web en mi Chrome, solo mirando, sin cambiar nada.`,
+    w && `Quiero posicionar: ${w}. Dime qué frena a cada una contra los 3 primeros y qué hago primero.`, o.owner && "Entra también a la ficha como dueño, con mi sesión de Google: mira servicios, descripción, productos y publicaciones, y dime qué se puede cambiar hoy y qué no.",
+    o.scan && "Haz también escaneos nuevos de esas palabras en Local Falcon. Antes dime cuántos créditos gastan y espera mi sí.", "Al terminar, guárdala con seo_audit_save y dame la nota y el enlace."]
+  : [`Run the live local SEO audit for “${name}” with BrightPro. Start with the seo_audit_start tool (client_id: ${id}) and follow its steps: check Google Maps and the website in my Chrome, look only, don't change anything.`,
+    w && `I want to rank for: ${w}. Tell me what holds each one back against the top 3 and what to do first.`, o.owner && "Also open the profile as the owner, with my Google session: look at services, description, products and posts, and tell me what can be changed today and what can't.",
+    o.scan && "Also run new scans of those keywords in Local Falcon. First tell me how many credits they use and wait for my yes.", "When you finish, save it with seo_audit_save and give me the score and the link."]).filter(Boolean).join(" "); };
 export const claudeLink = (text: string) => `claude://claude.ai/new?q=${encodeURIComponent(text)}`;

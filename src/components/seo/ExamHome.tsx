@@ -8,11 +8,25 @@ import { useLive } from "@/lib/live";
 import { confirmDelete } from "@/lib/confirm";
 import SelectMenu from "@/components/ui/SelectMenu";
 import { MarketingArt, OutlineTag } from "@/components/AppIcons";
-import { AREAS, AreaKey, ExamHomeData, askText, claudeLink, toneOf } from "@/lib/seo-exam";
+import { AREAS, AreaKey, ExamHomeData, ExamOpts, askText, claudeLink, toneOf } from "@/lib/seo-exam";
 import { hostOf } from "@/lib/seo-data";
 import { ClientDot, Icon, PAGE, TickBox, sCard, sH2, sLink, sPri, sSec, sSub, useCopy, useSeoFmt, useSeoToast } from "@/components/seo/SeoBits";
 
 const line = "border-t border-[#edf1f3]";
+const tidy = (s: string) => s.replace(/\s+/g, " ").trim().toLowerCase().slice(0, 80);
+type T = (k: string, v?: Record<string, string | number>) => string;
+// Paso M.5f2 · Qué palabras se quieren posicionar (hasta 5): se escriben o se tocan las que ya se han medido
+function Targets({ list, known, onChange, t }: { list: string[]; known: string[]; onChange: (l: string[]) => void; t: T }) {
+  const [v, setV] = useState(""), full = list.length >= 5, more = known.filter((k) => !list.includes(k)).slice(0, 6);
+  const add = (s: string) => { const l = [...list]; for (const x of s.split(/[,;\n]+/).map(tidy)) if (x.length > 1 && !l.includes(x) && l.length < 5) l.push(x); onChange(l); setV(""); };
+  return (
+    <div className="mt-4"><label htmlFor="exam-word" className="text-[14px] font-semibold">{t("tgT")}</label><p className="mt-0.5 text-[13px] text-[#55657a]">{t("tgS")}</p>
+      {list.length > 0 && <ul className="mt-2.5 flex flex-wrap gap-2">{list.map((k) => <li key={k} className="inline-flex max-w-full items-center rounded-[10px] border border-[#9fd3c8] bg-[#f0f8f6] pl-3 text-[13.5px] font-medium"><span className="min-w-0 break-words py-1.5">{k}</span><button type="button" onClick={() => onChange(list.filter((x) => x !== k))} aria-label={t("tgDel", { x: k })} className="flex h-9 w-9 shrink-0 items-center justify-center text-slate-500 transition-colors hover:text-[#b4123c]"><svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="m3 3 10 10M13 3 3 13" /></svg></button></li>)}</ul>}
+      {!full && <div className="mt-2.5 flex gap-2"><input id="exam-word" value={v} maxLength={200} onChange={(e) => setV(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === ",") { e.preventDefault(); add(v); } }} onBlur={() => v.trim() && add(v)} placeholder="house cleaning service" autoComplete="off" className="h-11 min-w-0 flex-1 rounded-[11px] border border-[#cfd8dd] bg-white px-3 text-[16px] outline-none transition-colors placeholder:text-[#8fa1ac] focus:border-[#0f766e]" /><button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => add(v)} disabled={!tidy(v)} className={`${sSec} !h-11`}>{t("tgAdd")}</button></div>}
+      {!full && more.length > 0 && <div className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-2"><span className="text-[13px] text-[#55657a]">{t("tgKnown")}</span>{more.map((k) => <button key={k} type="button" onClick={() => add(k)} className="min-h-[36px] max-w-full break-words rounded-[10px] border border-dashed border-[#a9b8c0] px-3 py-1.5 text-left text-[13px] transition-colors hover:border-[#0f766e] hover:text-[#0f766e]">+ {k}</button>)}</div>}
+    </div>
+  );
+}
 // =====================================================================
 // Paso M.5f · Marketing → Auditorías: hacer una nueva con el Claude del usuario y ver las anteriores.
 // BrightPro solo abre la app de Claude con la petición escrita; el usuario la manda. El resultado llega por el conector.
@@ -24,12 +38,15 @@ export default function ExamHome({ companyId, first, start }: { companyId: strin
   useEffect(() => { setD(first); turn.current++; }, [first]);
   const load = useCallback(async () => { const me = ++turn.current, { data, error } = await createClient().rpc("seo_exam_home", { p_company: companyId }); if (me === turn.current && !error && data) setD(data as ExamHomeData); }, [companyId]);
   useLive(["seo_exams", "seo_clients", "seo_sources"], () => { load(); });
-  const c = d.clients.find((x) => x.id === id) ?? null, open = c?.open ?? null, text = c ? askText(c.name, c.id, es) : "";
+  const c = d.clients.find((x) => x.id === id) ?? null, open = c?.open ?? null;
+  // Cada cliente recuerda las últimas palabras que se escogieron para él
+  const [words, setWords] = useState<Record<string, string[]>>({}), [owner, setOwner] = useState(false), [scan, setScan] = useState(false), targets = words[id] ?? c?.targets ?? [];
+  const opts: ExamOpts = { targets, owner, scan: scan && targets.length > 0 }, text = c ? askText(c.name, c.id, es, opts) : "";
   // La liga se abre en el mismo toque (si no, el navegador la bloquea); lo de la base va después
   const begin = async (how: "app" | "copy") => {
     if (!c) return; if (!on.length) return setErr(t("eOne")); setErr("");
     if (how === "app") window.location.href = claudeLink(text); else if (!(await copy(text))) return;
-    setBusy(true); const { error } = await createClient().rpc("seo_exam_open", { p_client: c.id, p_areas: on }); setBusy(false);
+    setBusy(true); const { error } = await createClient().rpc("seo_exam_open", { p_client: c.id, p_areas: on, p_opts: opts }); setBusy(false);
     if (error) setErr(t("eOpen")); load();
   };
   const cancel = async () => { if (!c) return; const { error } = await createClient().rpc("seo_exam_cancel", { p_client: c.id }); if (error) say(f.t("moveFail")); load(); };
@@ -50,7 +67,9 @@ export default function ExamHome({ companyId, first, start }: { companyId: strin
               <div className="mt-4 flex flex-wrap gap-2.5">{!open.seen && <><button type="button" disabled={busy} onClick={() => begin("app")} className={`${sPri} max-sm:w-full`}><Icon n="globe" />{t("again")}</button><button type="button" disabled={busy} onClick={() => begin("copy")} className={`${sSec} max-sm:flex-1`}><Icon n="copy" />{t("copy")}</button></>}<button type="button" onClick={cancel} className={`${sSec} max-sm:flex-1`}>{t("cancel")}</button></div>
             </> : <>
               <h2 className={sH2}>{t("newT")}</h2><p className="mt-0.5 text-[13px] text-[#55657a]">{t("newS")}</p>
-              <ul className="mt-3 space-y-2 text-[13.5px]">{["p1", "p2", "p3"].map((k) => <li key={k} className="flex items-start gap-2.5"><Icon n="check" size={17} color="#0f766e" width={2.4} /><span>{t(k)}</span></li>)}</ul>
+              <Targets list={targets} known={c?.known ?? []} onChange={(l) => setWords((o) => ({ ...o, [id]: l }))} t={t} />
+              <ul className="mt-4">{([["owner", owner, () => setOwner(!owner), false], ["scan", scan && targets.length > 0, () => setScan(!scan), !targets.length]] as const).map(([k, v, flip, off]) => <li key={k} className={`flex items-start gap-3.5 py-3 pl-0.5 ${line}`}><span className="mt-0.5"><TickBox on={v} label={t(`opt.${k}`)} onClick={flip} disabled={off} /></span><button type="button" tabIndex={-1} disabled={off} onClick={flip} className="min-w-0 flex-1 text-left"><span className="block text-[14px] font-medium">{t(`opt.${k}`)}</span><span className={`block ${sSub}`}>{t(off ? "optS.scanOff" : `optS.${k}`)}</span></button></li>)}</ul>
+              <ul className={`space-y-2 pt-3.5 text-[13.5px] ${line}`}>{["p1", "p2", "p3"].map((k) => <li key={k} className="flex items-start gap-2.5"><Icon n="check" size={17} color="#0f766e" width={2.4} /><span>{t(k)}</span></li>)}</ul>
               <div className="mt-4 flex flex-wrap gap-2.5"><button type="button" disabled={busy || !d.ai} onClick={() => begin("app")} className={`${sPri} max-sm:w-full`}><Icon n="globe" />{t("start")}</button><button type="button" disabled={busy || !d.ai} onClick={() => begin("copy")} className={`${sSec} max-sm:w-full`}><Icon n="copy" />{t("copy")}</button></div>
             </>}
             {err && <p role="alert" className="mt-3 text-[13.5px] font-medium text-[#b91c30]">{err}</p>}

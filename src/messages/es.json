@@ -17918,7 +17918,7 @@
       "areaS": {
         "gbp": "Categorías, servicios, fotos, publicaciones y reseñas",
         "web": "Títulos, textos, enlaces y celular, página por página",
-        "map": "Dónde sale y dónde se pierde. No gasta créditos",
+        "map": "Dónde sale y dónde se pierde",
         "rivals": "Qué tienen los 3 primeros que él no tiene",
         "cites": "Directorios principales con datos distintos o faltantes",
         "ai": "Si su página está lista para que la citen ChatGPT y otras IA"
@@ -18099,7 +18099,40 @@
       "cardNone": "Todavía no se ha auditado.",
       "cardNew": "Hacer la auditoría",
       "cardSee": "Ver la auditoría",
-      "cardLeft": "{n, plural, =0 {Todo arreglado} one {1 punto por arreglar} other {# puntos por arreglar}}"
+      "cardLeft": "{n, plural, =0 {Todo arreglado} one {1 punto por arreglar} other {# puntos por arreglar}}",
+      "tgT": "¿Qué palabras quieres posicionar?",
+      "tgS": "Hasta 5. Claude revisa cada una por separado: qué la frena y qué hacer primero. El singular y el plural se revisan juntos.",
+      "tgAdd": "Agregar",
+      "tgDel": "Quitar {x}",
+      "tgKnown": "Ya medidas:",
+      "tgH": "Las palabras que quieres posicionar",
+      "tgHS": "Lugar promedio en el mapa. Más cerca de 1 es mejor.",
+      "tgNone": "sin escaneo",
+      "tgAvg": "lugar promedio",
+      "tgBest": "mejor punto: {n}",
+      "tgUp": "subió {n} lugares",
+      "tgDown": "bajó {n} lugares",
+      "tgMiss": "Qué falta",
+      "tgGood": "Qué ya está bien",
+      "tgFirst": "Haz esto primero",
+      "whT": "Cambios en la ficha",
+      "whS": "Pocos cambios por día: muchos juntos pueden suspender la ficha.",
+      "whNone": "Nada por ahora.",
+      "whenW": "Cuándo cambiarlo",
+      "when": {
+        "now": "Se puede hoy",
+        "wait": "Mejor otro día",
+        "ask": "Confirma con el dueño"
+      },
+      "opt": {
+        "owner": "Entrar a la ficha como dueño",
+        "scan": "Hacer escaneos nuevos en Local Falcon"
+      },
+      "optS": {
+        "owner": "Con tu sesión de Google ve servicios, descripción, productos y publicaciones. Solo mira: no guarda cambios.",
+        "scan": "Gasta tus créditos. Claude te dice cuántos y espera tu sí.",
+        "scanOff": "Primero escribe las palabras."
+      }
     }
   }
 }

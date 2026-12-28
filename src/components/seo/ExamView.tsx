@@ -11,7 +11,7 @@ import FloatModal, { FloatClose } from "@/components/ui/FloatModal";
 import { SeoMember, SeoStatus, SeoTask, shiftDay } from "@/lib/seo";
 import type { LocalData } from "@/lib/seo-data";
 import { byDay, localOf, sameSpot } from "@/lib/seo-local";
-import { ExamFull, ExamTask, Find, GROUPS, GroupKey, PARTS, PartKey, STAGES, after, byDistance, diffOf, dueOf, kindOfFind, scoresOf, sortFinds, totalOf } from "@/lib/seo-exam";
+import { ExamFull, ExamTask, Find, GROUPS, GroupKey, PARTS, PartKey, STAGES, Target, WHENS, after, byDistance, diffOf, dueOf, kindOfFind, scoresOf, sortFinds, totalOf } from "@/lib/seo-exam";
 import { DueTag, Icon, PAGE, TickBox, Who, clientHref, sCard, sH2, sLink, sPri, sSec, sSub, useCopy, useSeoFmt, useSeoToast } from "@/components/seo/SeoBits";
 import { DistanceChart, RIVAL_COLOR, RaceChart, Radar, RankGrid, ScoreRing, ScoreSpark, SplitDonut, TrendChart } from "@/components/seo/ExamCharts";
 import { usePoints } from "@/components/seo/SeoScans";
@@ -59,6 +59,7 @@ export default function ExamView({ companyId, first, clients, team, tab: tabIn }
         <section className={`${sCard} grid grid-cols-1 items-center gap-x-10 gap-y-7 p-[22px] lg:grid-cols-2`}>
           <div className="flex flex-col items-center gap-x-7 gap-y-5 text-center sm:flex-row sm:text-left"><ScoreRing n={x.score} goal={x.goal} size={164} of={t("of100")} label={t("score")} /><div className="min-w-0"><h2 className="break-words text-[20px] font-bold leading-[1.35] [text-wrap:balance]">{e.head}</h2>{e.sum && <p className="mt-1.5 break-words text-[14px] leading-[1.55] text-[#55657a]">{e.sum}</p>}</div></div>
           <div className="min-w-0"><h3 className={sH2}>{t("trend")}</h3><p className="mb-1 mt-0.5 text-[13px] text-[#55657a]">{t("trendS")}</p><TrendChart pts={d.past.map((p) => ({ x: f.short(p.day), n: p.score }))} goal={x.goal} goalLabel={t("goalN", { n: x.goal })} goalDay={f.short(shiftDay(x.day, 30))} label={t("trend")} /></div></section>
+        <TargetPart d={d} t={t} onLook={setLook} />
         <section className={`${sCard} p-[22px]`}><div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2"><div><h2 className={sH2}>{t("six")}</h2><p className="mt-0.5 text-[13px] text-[#55657a]">{t(d.past.length > 1 ? "sixS" : "sixS1")}</p></div><p className="flex gap-5 text-[13px]"><span className="flex items-center gap-2"><i className="h-[3px] w-[18px] rounded bg-[#0f766e]" />{f.t("today")}</span><span className="flex items-center gap-2"><i className="w-[18px] border-t-[3px] border-dotted border-[#0b1f3a]" />{t("goal30")}</span></p></div>
           <div className="mt-4 grid grid-cols-1 items-center gap-x-8 gap-y-4 xl:grid-cols-[minmax(0,.62fr)_minmax(0,1fr)]"><Radar now={scoresOf(e)} goal={after(e, 30)} names={names} label={t("six")} />
             <ul className="grid grid-cols-1 gap-x-7 md:grid-cols-2">{PARTS.map((k) => { const q = e.scores[k], hist = d.past.map((p) => p.scores?.[k] ?? null), was = hist.length > 1 ? hist[hist.length - 2] : null, s = q?.s ?? null, diff = s !== null && was !== null ? s - was : null; return (
@@ -66,6 +67,7 @@ export default function ExamView({ companyId, first, clients, team, tab: tabIn }
         <MapPart d={d} f={f} t={t} />
         {e.vs.length > 0 && <section className={`${sCard} p-[22px]`}><h2 className={sH2}>{t("vsT")}</h2><div className="mt-3 grid grid-cols-1 gap-x-10 gap-y-5 border-t border-[#edf1f3] pt-4 sm:grid-cols-2 lg:grid-cols-3">{e.vs.map((v) => { const top = Math.max(v.us, v.top, 0.01); return <div key={v.k}><p className="mb-2 text-[13.5px] font-semibold">{t(`vs.${v.k}`)}</p>{([[v.us, "#0f766e"], [v.top, "#a9b5be"]] as const).map(([n, c], i) => <div key={i} className="mb-1.5 flex items-center gap-2.5"><span className="h-3 rounded-[4px]" style={{ width: `${Math.max(1.5, (n / top) * 82)}%`, background: c }} /><b className="text-[13px] font-semibold tabular-nums">{n}</b></div>)}</div>; })}</div><p className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-[12.5px]"><span className="flex items-center gap-2"><i className="h-[3px] w-[18px] rounded bg-[#0f766e]" />{x.client}</span><span className="flex items-center gap-2"><i className="h-[3px] w-[18px] rounded bg-[#a9b5be]" />{t("top3")}</span></p></section>}
         <Finds list={finds} confirmed={x.confirmed} taskOf={taskOf} t={t} f={f} onOk={ok} onLook={setLook} />
+        <WhenPart list={finds} t={t} es={es} onLook={setLook} />
         <Reviewed d={d} t={t} onAll={() => go("checks")} />
         <PlanCards d={d} f={f} t={t} es={es} taskOf={taskOf} inPlan={inPlan} onStart={() => setPick(true)} onSee={() => go("plan")} onLook={setLook} />
         {e.ask.length > 0 && <section className={`${sCard} px-5 pb-2 pt-[18px]`}><h2 className={`mb-2 ${sH2}`}>{t("askT")}</h2><ul>{e.ask.map((q, i) => <li key={i} className={`flex gap-3 py-2.5 text-[14px] ${line}`}><Icon n="quiz" size={18} color="#64748b" /><span className="min-w-0 break-words">{q}</span></li>)}</ul></section>}
@@ -77,6 +79,33 @@ export default function ExamView({ companyId, first, clients, team, tab: tabIn }
     </div>
   );
 }
+
+// ---------- Paso M.5f2 · Las palabras que se quieren posicionar ----------
+function TargetPart({ d, t, onLook }: { d: ExamFull; t: T; onLook: (q: Find) => void }) {
+  const l = d.exam.data.targets ?? [], old = d.past.filter((p) => p.id !== d.exam.id), byId = new Map(d.exam.data.finds.map((q) => [q.id, q]));
+  if (!l.length) return null;
+  const was = (k: string) => { for (let i = old.length - 1; i >= 0; i--) { const x = old[i].targets?.find((y) => y.k === k && y.rank !== null); if (x) return x.rank; } return null; };
+  const tone = (n: number | null) => (n === null ? "#55657a" : n <= 3.5 ? "#17803d" : n <= 10 ? "#b34a17" : "#cf1f1f");
+  const part = (h: string, x: string[], good: boolean) => x.length > 0 && <div><h4 className="text-[13px] font-semibold">{t(h)}</h4><ul className="mt-1.5 space-y-1.5">{x.map((q, i) => <li key={i} className="flex items-start gap-2 text-[13.5px] leading-[1.45]"><span className="mt-[2px] shrink-0"><Icon n={good ? "check" : "warn"} size={16} color={good ? "#17803d" : "#b34a17"} width={good ? 2.4 : 1.9} /></span><span className="min-w-0 break-words">{q}</span></li>)}</ul></div>;
+  const one = (k: Target) => { const o = was(k.k), diff = o !== null && k.rank !== null ? Math.round((o - k.rank) * 10) / 10 : null, fs = k.finds.flatMap((id) => byId.get(id) ?? []); return (
+    <li key={k.k} className={`grid grid-cols-1 gap-x-9 gap-y-4 py-5 first:border-t-0 first:pt-0 last:pb-0 lg:grid-cols-[minmax(0,.62fr)_minmax(0,1fr)] ${line}`}>
+      <div className="min-w-0"><h3 className="break-words text-[16px] font-bold leading-snug">{k.k}</h3>
+        <p className="mt-1.5 flex flex-wrap items-baseline gap-x-2.5 text-[13px] text-[#55657a]"><b className="text-[26px] font-bold leading-none tabular-nums" style={{ color: tone(k.rank) }}>{k.rank ?? "–"}</b><span>{t(k.rank === null ? "tgNone" : "tgAvg")}</span>{k.best !== undefined && <span>{t("tgBest", { n: k.best })}</span>}{diff !== null && <span className={diff ? `font-semibold ${change(diff)}` : ""}>{diff ? t(diff > 0 ? "tgUp" : "tgDown", { n: Math.abs(diff) }) : t("equal")}</span>}</p>
+        <p className="mt-2.5 break-words text-[14px] leading-[1.55]">{k.say}</p></div>
+      <div className="min-w-0 space-y-4"><div className="grid grid-cols-1 gap-x-7 gap-y-4 sm:grid-cols-2">{part("tgMiss", k.miss, false)}{part("tgGood", k.good, true)}</div>
+        {k.first && <div><h4 className="text-[13px] font-semibold text-[#0f766e]">{t("tgFirst")}</h4><p className="mt-0.5 break-words text-[14px] leading-[1.5]">{k.first}</p></div>}
+        {fs.length > 0 && <div className="flex flex-wrap gap-2">{fs.map((q) => <button key={q.id} type="button" onClick={() => onLook(q)} className="min-h-[36px] max-w-full break-words rounded-[10px] border border-[#cfd8dd] px-3 py-1.5 text-left text-[13px] font-medium transition-colors hover:border-[#0f766e] hover:text-[#0f766e]">{q.title}</button>)}</div>}</div></li>); };
+  return <section className={`${sCard} p-[22px]`}><h2 className={sH2}>{t("tgH")}</h2><p className="mb-5 mt-0.5 text-[13px] text-[#55657a]">{t("tgHS")}</p><ul>{l.map(one)}</ul></section>;
+}
+// Qué se puede cambiar hoy en la ficha y qué conviene dejar para otro día
+function WhenPart({ list, t, es, onLook }: { list: Find[]; t: T; es: boolean; onLook: (q: Find) => void }) {
+  const l = list.filter((q) => q.when); if (!l.length) return null;
+  return (
+    <section className={`${sCard} p-[22px]`}><h2 className={sH2}>{t("whT")}</h2><p className="mt-0.5 text-[13px] text-[#55657a]">{t("whS")}</p>
+      <div className="mt-4 grid grid-cols-1 gap-x-8 gap-y-6 md:grid-cols-3">{WHENS.map((w) => { const x = l.filter((q) => q.when === w); return <section key={w} aria-label={t(`when.${w}`)} className="min-w-0"><OutlineTag tone={WTONE[w]}>{t(`when.${w}`)}</OutlineTag><ul className="mt-2.5">{x.map((q) => <li key={q.id} className={line}><button type="button" onClick={() => onLook(q)} className="group w-full py-2.5 text-left"><span className="block break-words text-[14px] font-medium leading-[1.4] group-hover:text-[#0f766e]">{taskTitle(q, es)}</span>{q.whenWhy && <span className={`mt-0.5 block break-words ${sSub}`}>{q.whenWhy}</span>}</button></li>)}{!x.length && <li className={`py-2.5 ${line} ${sSub}`}>{t("whNone")}</li>}</ul></section>; })}</div></section>
+  );
+}
+const WTONE = { now: "green", wait: "orange", ask: "gray" } as const;
 
 // ---------- El mapa: dónde se pierde y contra quién ----------
 function MapPart({ d, f, t }: { d: ExamFull; f: F; t: T }) {
@@ -121,8 +150,8 @@ function FindWindow({ q, ok, task, t, f, onOk, copy, onClose }: { q: Find; ok: b
     <FloatModal open onClose={onClose} label={q.title} width={620}>
       <div className="flex shrink-0 items-start gap-3 border-b border-[#e3e9ec] px-5 py-3.5"><div className="min-w-0 flex-1"><h2 className="break-words text-[17px] font-bold leading-snug text-[#0b1f3a]">{q.title}</h2><p className={`mt-0.5 ${sSub}`}>{meta}</p></div><FloatClose onClick={onClose} label={tc("close")} /></div>
       <div className="bp-scroll min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4 text-[#0b1f3a]">
-        <div className="flex flex-wrap gap-2"><Impact q={q} t={t} full />{task && <OutlineTag tone={task.status === "done" ? "green" : "teal"}>{task.status === "done" ? f.t("st.done") : t("inPlan", { day: f.short(task.due) })}</OutlineTag>}</div>
-        {part("col.where", q.where)}{part("col.now", q.now)}{part("col.put", q.put)}{part("why", q.why)}
+        <div className="flex flex-wrap gap-2"><Impact q={q} t={t} full />{q.when && <OutlineTag tone={WTONE[q.when]}>{t(`when.${q.when}`)}</OutlineTag>}{task && <OutlineTag tone={task.status === "done" ? "green" : "teal"}>{task.status === "done" ? f.t("st.done") : t("inPlan", { day: f.short(task.due) })}</OutlineTag>}</div>
+        {part("col.where", q.where)}{part("col.now", q.now)}{part("col.put", q.put)}{part("why", q.why)}{part("whenW", q.whenWhy)}
         {q.copy && <div className="rounded-xl border border-[#dfe6ed] bg-[#f8fafb] px-4 py-3"><div className="flex items-center justify-between gap-3"><h3 className="text-[13px] font-semibold">{t("ready4")}</h3><button type="button" onClick={() => copy(q.copy!)} className={`inline-flex min-h-[36px] items-center gap-1.5 ${sLink}`}><Icon n="copy" />{t("copyT")}</button></div><p className="mt-1 whitespace-pre-line break-words text-[13.5px] leading-[1.6]">{q.copy}</p></div>}
         {q.url && <a href={q.url} target="_blank" rel="noreferrer" className={`inline-flex min-h-[36px] max-w-full items-center gap-1.5 ${sLink}`}><Icon n="link" /><span className="truncate">{t("openIt")}</span></a>}
       </div>
