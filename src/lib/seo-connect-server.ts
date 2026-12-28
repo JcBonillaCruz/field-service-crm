@@ -1,7 +1,7 @@
 import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from "crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { shiftDay, shiftMonth } from "@/lib/seo";
-import { Channel, Daily, Ga4Month, GscMonth, LfWord, Pair, Pick3, Recent, SRCS, Src, SrcErr, hostOf, wordKey } from "@/lib/seo-data";
+import { Channel, Daily, Ga4Month, GscMonth, GscWords, ScanRow, LfWord, Pair, Pick3, Recent, SRCS, Src, SrcErr, hostOf, wordKey } from "@/lib/seo-data";
 
 // =====================================================================
 // Paso M.5c · Solo servidor: hablar con Google y con Local Falcon con la cuenta de cada empresa.
@@ -109,7 +109,7 @@ export async function googleListsAgain(refresh: string, parts: { gsc?: boolean; 
 const r1 = (n: number) => Math.round(n * 10) / 10;
 type Rows = { rows?: { keys: string[]; clicks: number; impressions: number; position: number }[] };
 const gscAsk = (t: string, site: string, body: Record<string, unknown>) => ask<Rows>(`https://www.googleapis.com/webmasters/v3/sites/${encodeURIComponent(site)}/searchAnalytics/query`, { method: "POST", headers: bearer(t), body: JSON.stringify(body) });
-type Got = { metrics: { month: string; src: Src; data: unknown }[]; recent: Recent; daily?: Daily };
+type Got = { metrics: { month: string; src: Src; data: unknown }[]; recent: Recent; daily?: Daily; words?: GscWords; scans?: ScanRow[] };
 const span = (from: string, to: string) => { const l: string[] = []; for (let d = from; d <= to && l.length < 400; d = shiftDay(d, 1)) l.push(d); return l; };
 // Dos ventanas de 28 días que terminan el último día con datos
 const windows = (to: string) => ({ a: shiftDay(to, -27), b: shiftDay(to, -55), c: shiftDay(to, -28) });
@@ -132,7 +132,17 @@ async function pullGsc(t: string, site: string, today: string, have: string[]): 
   const to = days.reduce((a, d) => (d.keys[0] > a ? d.keys[0] : a), from), w = windows(to);
   const add = (k: "clicks" | "impressions"): Pair => [days.reduce((s, d) => s + (d.keys[0] >= w.a ? d[k] : 0), 0), days.reduce((s, d) => s + (d.keys[0] >= w.b && d.keys[0] <= w.c ? d[k] : 0), 0)];
   const first = days.reduce((a, d) => (d.keys[0] < a ? d.keys[0] : a), to), at = new Map(days.map((d) => [d.keys[0], d])), line = span(first, to).map((d) => at.get(d));
-  return { metrics, recent: { gsc: { to, clicks: add("clicks"), views: add("impressions") } },
+  // Cada palabra por semana, 13 semanas hacia atrás desde el último día con datos (las gráficas chicas de SEO local)
+  const W = 13, w0 = shiftDay(to, -W * 7 + 1), rows = (await gscAsk(t, site, { startDate: w0, endDate: to, dimensions: ["date", "query"], rowLimit: 25000 })).rows ?? [];
+  const by = new Map<string, { c: number[]; i: number[]; s: number[] }>(), slot = new Map(span(w0, to).map((d, n) => [d, Math.floor(n / 7)]));
+  for (const r of rows) {
+    const n = slot.get(r.keys[0]); if (n === undefined) continue;
+    const k = wordKey(r.keys[1]).slice(0, 200); let x = by.get(k); if (!x) { x = { c: Array(W).fill(0), i: Array(W).fill(0), s: Array(W).fill(0) }; by.set(k, x); }
+    x.c[n] += r.clicks; x.i[n] += r.impressions; x.s[n] += r.position * r.impressions;
+  }
+  const tot = (l: number[]) => l.reduce((a, x) => a + x, 0);
+  const words: GscWords = { from: w0, to, w: Array.from(by, ([k, x]) => ({ k, c: x.c, i: x.i, p: x.s.map((s, n) => (x.i[n] ? r1(s / x.i[n]) : null)) })).filter((x) => tot(x.i) > 1).sort((a, b) => tot(b.c) - tot(a.c) || tot(b.i) - tot(a.i)).slice(0, 200) };
+  return { metrics, words, recent: { gsc: { to, clicks: add("clicks"), views: add("impressions") } },
     daily: { gsc: { from: first, to, c: line.map((x) => x?.clicks ?? 0), i: line.map((x) => x?.impressions ?? 0), p: line.map((x) => (x?.impressions ? Math.round(x.position * 100) / 100 : null)) } } };
 }
 
@@ -193,29 +203,38 @@ const lfDay = (s: LfScan): string | null => {
   const l = /^(\d{4})-?(\d{2})-?(\d{2})/.exec(String(s.looker_date ?? "")); if (l) return `${l[1]}-${l[2]}-${l[3]}`;
   const d = Date.parse(String(s.date ?? "")); return Number.isNaN(d) ? null : new Date(d).toISOString().slice(0, 10);
 };
-async function lfBest(key: string, report: string, mine: string): Promise<LfWord["best"]> {
-  const j = await lfAsk<{ places?: Record<string, { place_id?: string; name?: string; atrp?: string | number }> | { place_id?: string; name?: string; atrp?: string | number }[] }>(key, `/v1/reports/${encodeURIComponent(report)}?fieldmask=${encodeURIComponent("places.*.place_id,places.*.name,places.*.atrp")}`);
-  const l = Object.entries(j?.places ?? {}).map(([k, p]) => ({ id: p?.place_id ?? k, n: p?.name ?? "", r: Number(p?.atrp) })).filter((p) => p.id !== mine && p.n && p.r > 0).sort((a, b) => a.r - b.r)[0];
-  return l ? { n: l.n.slice(0, 120), r: r1(l.r) } : null;
+// El detalle de un escaneo ya hecho: en qué lugar sale en cada punto, y los 10 que mejor salen
+type LfPlace = { place_id?: string; name?: string; atrp?: string | number; solv?: string | number };
+type LfPoint = { lat?: string | number; lng?: string | number; found?: boolean | string; rank?: string | number | false };
+export async function lfDetail(key: string, report: string, mine: string): Promise<Pick<ScanRow, "points" | "rivals">> {
+  const j = await lfAsk<{ places?: Record<string, LfPlace> | LfPlace[]; data_points?: LfPoint[] }>(key, `/v1/reports/${encodeURIComponent(report)}?fieldmask=${encodeURIComponent("places.*.place_id,places.*.name,places.*.atrp,places.*.solv,data_points.*.lat,data_points.*.lng,data_points.*.found,data_points.*.rank")}`);
+  const points = Object.values(j?.data_points ?? {}).flatMap((p): [number, number, number][] => { const a = Number(p?.lat), b = Number(p?.lng), n = Number(p?.rank); return Number.isFinite(a) && Number.isFinite(b) && (a || b) ? [[Math.round(a * 1e5) / 1e5, Math.round(b * 1e5) / 1e5, n > 0 && n <= 20 ? Math.round(n) : 0]] : []; });
+  const rivals = Object.entries(j?.places ?? {}).map(([k, p]) => ({ id: p?.place_id ?? k, n: (p?.name ?? "").slice(0, 120), r: r1(Number(p?.atrp)), s: r1(Number(p?.solv) || 0) })).filter((p) => p.id !== mine && p.n && p.r > 0).sort((a, b) => a.r - b.r).slice(0, 10);
+  return { points: points.length ? points : undefined, rivals };
 }
+export { pool };
 async function pullLf(key: string, place: string, today: string, started: string, known: Record<string, LfWord["best"]>): Promise<Got> {
-  const six = shiftMonth(`${today.slice(0, 7)}-01`, -5), begin = shiftDay(started, -60), floor = shiftDay(today, -400), from = begin < six ? (begin > floor ? begin : floor) : six;
+  const six = shiftMonth(`${today.slice(0, 7)}-01`, -5), begin = shiftDay(started, -60), floor = shiftDay(today, -400), from = floor;
   const raw: LfScan[] = []; let next = "";
   for (let i = 0; i < 10; i++) {
     const j = await lfAsk<{ reports?: LfScan[]; next_token?: string | false }>(key, "/v1/reports/", { place_id: place, platform: "google", start_date: from, end_date: today, limit: "100", fieldmask: [...["report_key", "date", "timestamp", "looker_date", "keyword", "atrp", "solv", "grid_size", "radius", "measurement"].map((f) => `reports.*.${f}`), "next_token"].join(","), ...(next ? { next_token: next } : {}) });
     raw.push(...(j?.reports ?? [])); next = j?.next_token ? String(j.next_token) : ""; if (!next) break;
   }
-  const scans = raw.flatMap((s): LfWord[] => { const d = lfDay(s), atrp = Number(s.atrp); return d && s.keyword && s.report_key && atrp > 0 ? [{ k: wordKey(s.keyword), key: s.report_key, atrp: r1(atrp), solv: s.solv == null ? null : r1(Number(s.solv) || 0), d, grid: `${Number(s.grid_size) || ""}·${Number(s.radius) || ""}${s.measurement ?? ""}` }] : []; }).sort((a, b) => a.d.localeCompare(b.d));
+  const cut = (s: LfScan) => ({ size: Number(s.grid_size) || null, radius: Number(s.radius) || null, unit: s.measurement ?? null });
+  const scans = raw.flatMap((s): (LfWord & ReturnType<typeof cut>)[] => { const d = lfDay(s), atrp = Number(s.atrp); return d && s.keyword && s.report_key && atrp > 0 ? [{ k: wordKey(s.keyword), key: s.report_key, atrp: r1(atrp), solv: s.solv == null ? null : r1(Number(s.solv) || 0), d, grid: `${Number(s.grid_size) || ""}·${Number(s.radius) || ""}${s.measurement ?? ""}`, ...cut(s) }] : []; }).sort((a, b) => a.d.localeCompare(b.d));
   if (!scans.length) return { metrics: [], recent: {} };
   const by = new Map<string, Map<string, LfWord>>(), last = new Map<string, LfWord>();
-  for (const s of scans) { const m = `${s.d.slice(0, 7)}-01`; if (!by.has(m)) by.set(m, new Map()); by.get(m)!.set(s.k, s); last.set(s.k, s); } // el más nuevo gana
+  for (const s of scans) { const m = `${s.d.slice(0, 7)}-01`; last.set(s.k, s); if (s.d < six && s.d < begin) continue; if (!by.has(m)) by.set(m, new Map()); by.get(m)!.set(s.k, s); } // el más nuevo gana
   for (const s of scans) if (s.key in known) s.best = known[s.key];
-  // Mejor competidor: una consulta por palabra, solo de escaneos nuevos
-  await pool(Array.from(last.values()).filter((s) => s.best === undefined).sort((a, b) => b.d.localeCompare(a.d)).slice(0, 15), 3, async (s) => { s.best = await lfBest(key, s.key, place).catch(() => undefined); });
+  // El detalle se lee una sola vez por escaneo: primero el último de cada palabra, después los viejos, de 20 en 20
+  const more = new Map<string, Pick<ScanRow, "points" | "rivals">>(), top = new Set(Array.from(last.values(), (s) => s.key));
+  await pool(scans.filter((s) => !(s.key in known)).sort((a, b) => Number(top.has(b.key)) - Number(top.has(a.key)) || b.d.localeCompare(a.d)).slice(0, 20), 4, async (s) => { const x = await lfDetail(key, s.key, place).catch(() => null); if (!x) return; more.set(s.key, x); const b = x.rivals?.[0]; s.best = b ? { n: b.n, r: b.r } : null; });
   // Cómo empezó contra cómo va: las mismas palabras, con la misma cuadrícula. Lo demás no se puede comparar.
-  const now = Array.from(last.values()), pairs = now.flatMap((n) => { const f = scans.find((s) => s.k === n.k && s.grid === n.grid && s.d >= begin); return f && f.key !== n.key ? [[f, n] as const] : []; });
+  const now = Array.from(last.values()).filter((s) => s.d >= six || s.d >= begin), pairs = now.flatMap((n) => { const f = scans.find((s) => s.k === n.k && s.grid === n.grid && s.d >= begin); return f && f.key !== n.key ? [[f, n] as const] : []; });
   const avg = (l: LfWord[]) => r1(l.reduce((a, x) => a + x.atrp, 0) / l.length), use = pairs.length ? pairs.map((p) => p[1]) : now;
-  return { metrics: Array.from(by, ([month, w]) => ({ month, src: "lf" as const, data: { words: Array.from(w.values()) } })),
+  if (!now.length) return { metrics: [], recent: {}, scans: rowsOf() };
+  function rowsOf(): ScanRow[] { return scans.map((s) => ({ key: s.key, k: s.k, d: s.d, atrp: s.atrp, solv: s.solv, size: s.size, radius: s.radius, unit: s.unit, ...more.get(s.key) })); }
+  return { metrics: Array.from(by, ([month, w]) => ({ month, src: "lf" as const, data: { words: Array.from(w.values(), ({ k, key: id, atrp, solv, d, grid, best }) => ({ k, key: id, atrp, solv, d, grid, best })) } })), scans: rowsOf(),
     recent: { lf: { now: avg(use), n: use.length, d: use.reduce((a, x) => (x.d > a ? x.d : a), ""), first: pairs.length ? avg(pairs.map((p) => p[0])) : null, first_d: pairs.length ? pairs.reduce((a, p) => (p[0].d < a ? p[0].d : a), today) : null } } };
 }
 
@@ -246,7 +265,7 @@ export async function syncSeo(db: SupabaseClient, o: { company?: string; client?
       await Promise.all(SRCS.map(async (s) => {
         const key = s === "lf" ? k.lf : k.google;
         if (!c[s] || !key) return;
-        try { if (typeof key !== "string") throw key; const g = await pull[s](key); got.metrics.push(...g.metrics); Object.assign(got.recent, g.recent); Object.assign(got.daily, g.daily); }
+        try { if (typeof key !== "string") throw key; const g = await pull[s](key); got.metrics.push(...g.metrics); Object.assign(got.recent, g.recent); Object.assign(got.daily, g.daily); if (g.words) got.words = g.words; if (g.scans) got.scans = g.scans; }
         catch (e) { errs[s] = codeOf(e); console.error(`seo-sync ${s}:`, e instanceof Error ? e.message : e); }
       }));
       // El permiso ya no sirve: la pantalla pide volver a conectar
