@@ -29,7 +29,7 @@ export default function SeoGridMap({ points, none }: { points: Points; none: str
       points.forEach((p) => {
         const c = rankColor(p[2]);
         L.marker([p[0], p[1]], { keyboard: false, interactive: false, icon: L.divIcon({ className: "", iconSize: [s, s], iconAnchor: [s / 2, s / 2],
-          html: `<span style="display:flex;align-items:center;justify-content:center;box-sizing:border-box;width:${s}px;height:${s}px;border-radius:99px;border:${s > 20 ? 2 : 1}px solid #fff;background:${c.bg};color:${c.ink};font:600 ${fs}px/1 Poppins,sans-serif;box-shadow:0 1px 3px rgba(11,31,58,.28)">${s >= 20 ? (p[2] || esc(none)) : ""}</span>` }) }).addTo(g);
+          html: `<span style="display:flex;align-items:center;justify-content:center;box-sizing:border-box;width:${s}px;height:${s}px;border-radius:99px;border:${s > 20 ? 2 : 1}px solid #fff;background:${c.bg};color:${c.ink};font:700 ${fs}px/1 Poppins,sans-serif;box-shadow:0 ${s > 20 ? "3px 8px" : "1px 3px"} rgba(11,31,58,.38),0 1px 2px rgba(11,31,58,.3)">${s >= 20 ? (p[2] || esc(none)) : ""}</span>` }) }).addTo(g);
       });
     };
     fit(); draw(); m.on("zoomend", draw);
@@ -38,5 +38,5 @@ export default function SeoGridMap({ points, none }: { points: Points; none: str
     ro.observe(box.current);
     return () => { ro.disconnect(); m.remove(); };
   }, [points, none]);
-  return <div ref={box} className="h-full w-full [&_.leaflet-tile-pane]:opacity-80 [&_.leaflet-tile-pane]:saturate-[.4]" />;
+  return <div ref={box} className="h-full w-full [&_.leaflet-tile-pane]:opacity-60 [&_.leaflet-tile-pane]:saturate-[.25]" />;
 }

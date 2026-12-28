@@ -16554,10 +16554,11 @@
     "tab": {
       "summary": "Resumen",
       "plan": "Plan del mes",
-      "billing": "Cobros",
       "work": "Plan de trabajo",
       "data": "Datos",
-      "local": "SEO local"
+      "local": "SEO local",
+      "strategy": "Estrategia",
+      "billing": "Cobros"
     },
     "account": "Cuenta",
     "sinceDay": "cliente desde el {day}",
@@ -17318,6 +17319,222 @@
         "clean": "limpieza",
         "other": "otros"
       }
+    },
+    "sg": {
+      "none": "Todavía no hay datos para armar la estrategia",
+      "noneS": "Conecta sus cuentas de Search Console y Local Falcon en «Datos». La estrategia sale de ahí.",
+      "noneWait": "Sus cuentas ya están. Toca «Traer datos ahora».",
+      "oneLine": "La estrategia en una frase",
+      "goodT": "Qué está bien",
+      "badT": "Qué está mal",
+      "touchT": "Qué sí se toca",
+      "keepT": "Qué no se toca",
+      "dontT": "Qué no hacer",
+      "pg": {
+        "home": "página de inicio",
+        "city": "página de {x}",
+        "svc": "página de {x}",
+        "path": "página {x}"
+      },
+      "first": {
+        "lead": "Primero asegurar «{x}», que ya tiene el mejor lugar en el mapa.",
+        "near": "Primero ganar «{x}», que está a {n} lugares de la primera empresa."
+      },
+      "then": {
+        "rival": "Después mejorar la {p} para quitarle terreno a {n}.",
+        "views": "Después mejorar la {p}, que ya sale en Google y casi no recibe clics.",
+        "new": "Después crear la {p}, porque ya la buscan y no hay una."
+      },
+      "only": {
+        "rival": "Mejorar la {p} para quitarle terreno a {n}.",
+        "views": "Mejorar la {p}, que ya sale en Google y casi no recibe clics.",
+        "new": "Crear la {p}, porque ya la buscan y no hay una."
+      },
+      "good": {
+        "leadUp": {
+          "t": "«{x}» ya tiene el mejor promedio",
+          "s": "Pasó de {a} a {b} entre el {d1} y el {d2}, desde el mismo punto. La siguiente empresa va en {n}."
+        },
+        "topUp": {
+          "t": "«{x}» va arriba en el mapa",
+          "s": "Pasó de {a} a {b} entre el {d1} y el {d2}, desde el mismo punto."
+        },
+        "lead": {
+          "t": "«{x}» ya tiene el mejor promedio",
+          "s": "Va en {b}. La siguiente empresa va en {n}."
+        },
+        "top": {
+          "t": "«{x}» va arriba en el mapa",
+          "s": "Va en {b} de promedio."
+        },
+        "clicks": {
+          "t": "Más clics de Google",
+          "s": "{a} en los últimos 28 días, contra {b} en los 28 anteriores."
+        },
+        "page": {
+          "t": "La {p} ya trae gente",
+          "s": "{c, plural, one {# clic} other {# clics}} y {i, plural, one {# impresión} other {# impresiones}} en {m}."
+        },
+        "visits": {
+          "t": "Más visitas a la página web",
+          "s": "{a} en los últimos 28 días, contra {b} en los 28 anteriores."
+        },
+        "rise": {
+          "t": "«{x}» empezó a subir",
+          "s": "Pasó de {a} a {b}, medido desde el mismo punto."
+        }
+      },
+      "bad": {
+        "top3": {
+          "t": "Falta entrar al top 3 del mapa",
+          "s": "{a} de {b} palabras no llegan al top 3 en ningún punto."
+        },
+        "rival": {
+          "t": "{n} nos gana por mucho",
+          "s": "En «{x}» va en {a} de promedio y nosotros en {b}."
+        },
+        "deep": {
+          "t": "En {x}, Google nos pone muy abajo",
+          "s": "{n} búsquedas salen entre el lugar {a} y el {b}."
+        },
+        "noClick": {
+          "t": "La {p} no recibe clics",
+          "s": "{i} impresiones y ningún clic en 28 días."
+        },
+        "noContacts": {
+          "t": "No se miden llamadas ni formularios",
+          "s": "Analytics no tiene eventos clave. No sabemos cuántos clientes llegan."
+        },
+        "noGa4": {
+          "t": "Analytics no está conectado",
+          "s": "No sabemos cuántas visitas ni contactos llegan."
+        },
+        "fell": {
+          "t": "«{x}» bajó en el mapa",
+          "s": "Pasó de {a} a {b}, medido desde el mismo punto."
+        },
+        "clicksDown": {
+          "t": "Menos clics de Google",
+          "s": "{a} en los últimos 28 días, contra {b} en los 28 anteriores."
+        }
+      },
+      "touch": {
+        "pageMap": {
+          "t": "{p}",
+          "s": "Ya existe: hay que mejorarla. Reforzar {w}, con fotos y reseñas reales."
+        },
+        "pageZero": {
+          "t": "{p}",
+          "s": "Ya existe: hay que mejorarla, no crear otra. {i} impresiones y ningún clic en 28 días."
+        },
+        "pageLow": {
+          "t": "{p}",
+          "s": "Ya existe: hay que mejorarla. {i} impresiones y {c, plural, one {# clic} other {# clics}} en 28 días."
+        },
+        "pageNew": {
+          "t": "{p}: crearla",
+          "s": "{i} impresiones en 28 días y no vimos una página para esto."
+        },
+        "gbp": {
+          "t": "Ficha de Google",
+          "s": "Fotos, publicaciones y reseñas para empujar {w}."
+        },
+        "links": {
+          "t": "Enlaces internos",
+          "s": "Desde el inicio y los servicios hacia la {p}."
+        }
+      },
+      "keep": {
+        "text": {
+          "t": "El texto que ya trae «{x}»",
+          "s": "Da {a} de los {b} clics de Google. Se agrega contenido nuevo, no se borra."
+        },
+        "textLead": {
+          "t": "Lo que ya funciona en «{x}»",
+          "s": "Va adelante en el mapa. Se agrega contenido nuevo, no se borra."
+        },
+        "catLock": {
+          "t": "Categoría principal de la ficha",
+          "s": "Se cambió hace poco. No tocarla antes del {d}."
+        },
+        "catUp": {
+          "t": "Categoría principal y horario de la ficha",
+          "s": "La ficha viene subiendo. Un cambio aquí puede tirarla."
+        },
+        "cat": {
+          "t": "Categoría principal y nombre de la ficha",
+          "s": "Un cambio sin motivo claro puede tirar los lugares que ya tiene."
+        },
+        "urls": {
+          "t": "Direcciones de las páginas (URL)",
+          "s": "Cambiarlas hace perder lo que ya ganaron."
+        }
+      },
+      "dont": {
+        "twice": {
+          "t": "Crear otra {p}",
+          "s": "Ya hay una. Dos páginas de lo mismo compiten entre ellas."
+        },
+        "far": {
+          "t": "Perseguir ciudades lejanas",
+          "s": "{w}: quedan a {n} millas o más de tu zona."
+        },
+        "many": {
+          "t": "Muchos cambios en la ficha el mismo día",
+          "s": "Uno por día, para no provocar una revisión de Google."
+        },
+        "name": {
+          "t": "Poner ciudades o palabras clave en el nombre de la ficha",
+          "s": "Google puede suspenderla."
+        }
+      },
+      "planT": "Plan para posicionar en 90 días",
+      "planS": "Las metas son propuestas que tú ajustas. No son una promesa de Google.",
+      "aims": "Ajustar metas",
+      "aimsS": "Si dejas una vacía, se usa la que propone el sistema.",
+      "move": "Pasar al plan de trabajo",
+      "moveS": "Cada paso se vuelve una tarea con su fecha. El cliente también las ve en su enlace.",
+      "moveN": "{n, plural, =0 {Crear tareas} one {Crear # tarea} other {Crear # tareas}}",
+      "moved": "{n, plural, =0 {Ya estaban en el plan} one {# tarea en el plan de trabajo} other {# tareas en el plan de trabajo}}",
+      "allIn": "Todo está en el plan de trabajo",
+      "eOne": "Escoge por lo menos un paso.",
+      "notYet": "Sin pasar",
+      "days": "Días {a} a {b}",
+      "goalW": "Meta:",
+      "stage": {
+        "0": "Poner la base",
+        "1": "Ganar lo cercano",
+        "2": "Rebasar competidores",
+        "3": "Crecer la zona"
+      },
+      "goal": {
+        "contacts": "Ver cuántos contactos llegan",
+        "base": "Los pasos de esta etapa terminados",
+        "word": "«{x}» en {n} o mejor",
+        "clicks": "{n} clics de Google en 28 días",
+        "done": "Los pasos de esta etapa terminados",
+        "ten": "{n, plural, one {# palabra} other {# palabras}} en el top 10 del mapa",
+        "stay": "Mantener todas las palabras en el top 10"
+      },
+      "note": {
+        "contacts": "Marcar como eventos clave las llamadas, los formularios y los mensajes.",
+        "ga4": "Pedir acceso y conectarlo en Datos.",
+        "nap": "Dirección, teléfono, horario y zonas, igual que en la ficha de Google.",
+        "improve": "La página ya existe: mejorarla, sin cambiar su dirección ni crear otra. Palabras:",
+        "create": "No vimos una página para esto. Antes de crearla, revisar que no exista. Palabras:",
+        "scan": "Mismo punto, mismo tamaño y mismas millas, para poder comparar. Palabras:",
+        "links": "Usar el nombre del servicio y la ciudad en el texto del enlace.",
+        "reviews": "Pedirla el mismo día, sin ofrecer nada a cambio.",
+        "word": "Agregar contenido en la página que ya la trabaja, sin borrar lo que funciona.",
+        "photos": "Fotos de trabajos reales. Un cambio por día en la ficha.",
+        "cites": "Nombre, dirección y teléfono iguales en todos los directorios.",
+        "again": "Escanear desde el mismo punto y comparar con el primer día."
+      },
+      "vsT": "Nosotros contra ellos en el mapa",
+      "vsS": "Los que más veces nos ganan. Es el promedio de cada palabra: menos es mejor.",
+      "vsWord": "Palabra",
+      "us": "Nosotros",
+      "out10": "No está entre los 10 mejores de ese escaneo"
     }
   }
 }

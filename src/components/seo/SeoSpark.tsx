@@ -1,7 +1,9 @@
 // Paso M.5d · Gráficas chicas: van al lado del número, nunca debajo. Sin datos suficientes no se dibuja nada (una raya plana solo estorba).
 export const TINT = { map: ["#0f766e", "#dff0ec"], google: ["#e8710a", "#fdeadb"], views: ["#5e35b1", "#ece7f7"], clicks: ["#4285f4", "#e3edfd"] } as const;
-export const RANK = ["#17803d", "#f2b705", "#e8710a", "#c5221f"] as const;
-export const rankColor = (n: number) => (n > 0 && n <= 3 ? { bg: RANK[0], ink: "#fff" } : n > 0 && n <= 10 ? { bg: RANK[1], ink: "#1f1f1f" } : n > 0 ? { bg: RANK[2], ink: "#1f1f1f" } : { bg: RANK[3], ink: "#fff" });
+// Colores del mapa, al estilo de Local Falcon: verdes arriba, luego amarillo, naranja y rojo. Dentro de cada grupo, más fuerte = mejor lugar.
+export const RANK = ["#1f9d3a", "#f5c518", "#f07a13", "#cf1f1f"] as const;
+const SHADE = ["#12862f", "#1f9d3a", "#3fae3c", "#c3d62f", "#d6d827", "#ead61f", "#f5d018", "#f8c516", "#f9ba15", "#f9ae14"];
+export const rankColor = (n: number) => (n > 0 && n <= 10 ? { bg: SHADE[Math.max(1, Math.round(n)) - 1], ink: n <= 3 ? "#fff" : "#1f1f1f" } : n > 0 ? { bg: n <= 15 ? "#f58a1f" : "#ea6a12", ink: "#1f1f1f" } : { bg: RANK[3], ink: "#fff" });
 
 // up = más arriba es mejor (impresiones, clics). En lugares, el 1 va arriba.
 export function Spark({ v, tint, up = false, w = 70, h = 28, min = 4, fill = true }: { v: (number | null)[]; tint: keyof typeof TINT; up?: boolean; w?: number; h?: number; min?: number; fill?: boolean }) {

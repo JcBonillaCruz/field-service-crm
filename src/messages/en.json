@@ -16366,10 +16366,11 @@
     "tab": {
       "summary": "Overview",
       "plan": "Month plan",
-      "billing": "Billing",
       "work": "Work plan",
       "data": "Data",
-      "local": "Local SEO"
+      "local": "Local SEO",
+      "strategy": "Strategy",
+      "billing": "Billing"
     },
     "account": "Account",
     "sinceDay": "client since {day}",
@@ -17130,6 +17131,222 @@
         "clean": "cleaning",
         "other": "other"
       }
+    },
+    "sg": {
+      "none": "There's no data yet to build the strategy",
+      "noneS": "Connect their Search Console and Local Falcon accounts in “Data”. The strategy comes from there.",
+      "noneWait": "Their accounts are set. Tap “Get data now”.",
+      "oneLine": "The strategy in one line",
+      "goodT": "What's going well",
+      "badT": "What's going wrong",
+      "touchT": "What we change",
+      "keepT": "What we leave alone",
+      "dontT": "What not to do",
+      "pg": {
+        "home": "home page",
+        "city": "{x} page",
+        "svc": "{x} page",
+        "path": "page {x}"
+      },
+      "first": {
+        "lead": "First, protect “{x}”, which already has the best spot on the map.",
+        "near": "First, win “{x}”, which is {n} spots from the first business."
+      },
+      "then": {
+        "rival": "Then improve the {p} to take ground from {n}.",
+        "views": "Then improve the {p}, which shows on Google but gets almost no clicks.",
+        "new": "Then create the {p}, because people search for it and there isn't one."
+      },
+      "only": {
+        "rival": "Improve the {p} to take ground from {n}.",
+        "views": "Improve the {p}, which shows on Google but gets almost no clicks.",
+        "new": "Create the {p}, because people search for it and there isn't one."
+      },
+      "good": {
+        "leadUp": {
+          "t": "“{x}” already has the best average",
+          "s": "It went from {a} to {b} between {d1} and {d2}, from the same spot. The next business is at {n}."
+        },
+        "topUp": {
+          "t": "“{x}” is at the top of the map",
+          "s": "It went from {a} to {b} between {d1} and {d2}, from the same spot."
+        },
+        "lead": {
+          "t": "“{x}” already has the best average",
+          "s": "It's at {b}. The next business is at {n}."
+        },
+        "top": {
+          "t": "“{x}” is at the top of the map",
+          "s": "It averages {b}."
+        },
+        "clicks": {
+          "t": "More clicks from Google",
+          "s": "{a} in the last 28 days, up from {b} in the 28 before."
+        },
+        "page": {
+          "t": "The {p} already brings people",
+          "s": "{c, plural, one {# click} other {# clicks}} and {i, plural, one {# impression} other {# impressions}} in {m}."
+        },
+        "visits": {
+          "t": "More website visits",
+          "s": "{a} in the last 28 days, up from {b} in the 28 before."
+        },
+        "rise": {
+          "t": "“{x}” started climbing",
+          "s": "It went from {a} to {b}, measured from the same spot."
+        }
+      },
+      "bad": {
+        "top3": {
+          "t": "Not in the map's top 3 yet",
+          "s": "{a} of {b} keywords don't reach the top 3 at any point."
+        },
+        "rival": {
+          "t": "{n} beats us by a lot",
+          "s": "For “{x}” they average {a} and we average {b}."
+        },
+        "deep": {
+          "t": "Google ranks us far down in {x}",
+          "s": "{n} searches show up between spots {a} and {b}."
+        },
+        "noClick": {
+          "t": "The {p} gets no clicks",
+          "s": "{i} impressions and no clicks in 28 days."
+        },
+        "noContacts": {
+          "t": "Calls and forms aren't tracked",
+          "s": "Analytics has no key events. We don't know how many customers come in."
+        },
+        "noGa4": {
+          "t": "Analytics isn't connected",
+          "s": "We don't know how many visits or contacts come in."
+        },
+        "fell": {
+          "t": "“{x}” dropped on the map",
+          "s": "It went from {a} to {b}, measured from the same spot."
+        },
+        "clicksDown": {
+          "t": "Fewer clicks from Google",
+          "s": "{a} in the last 28 days, down from {b} in the 28 before."
+        }
+      },
+      "touch": {
+        "pageMap": {
+          "t": "{p}",
+          "s": "It already exists, so we improve it. Strengthen {w}, with real photos and reviews."
+        },
+        "pageZero": {
+          "t": "{p}",
+          "s": "It already exists, so we improve it instead of making another. {i} impressions and no clicks in 28 days."
+        },
+        "pageLow": {
+          "t": "{p}",
+          "s": "It already exists, so we improve it. {i} impressions and {c, plural, one {# click} other {# clicks}} in 28 days."
+        },
+        "pageNew": {
+          "t": "{p}: create it",
+          "s": "{i} impressions in 28 days, and we found no page for this."
+        },
+        "gbp": {
+          "t": "Google profile",
+          "s": "Photos, posts and reviews to push {w}."
+        },
+        "links": {
+          "t": "Internal links",
+          "s": "From the home and service pages to the {p}."
+        }
+      },
+      "keep": {
+        "text": {
+          "t": "The text that already brings “{x}”",
+          "s": "It brings {a} of the {b} clicks from Google. We add new content and delete nothing."
+        },
+        "textLead": {
+          "t": "What already works for “{x}”",
+          "s": "It leads on the map. We add new content and delete nothing."
+        },
+        "catLock": {
+          "t": "The profile's main category",
+          "s": "It changed recently. Leave it alone until {d}."
+        },
+        "catUp": {
+          "t": "The profile's main category and hours",
+          "s": "The profile is climbing. A change here could bring it down."
+        },
+        "cat": {
+          "t": "The profile's main category and name",
+          "s": "A change without a clear reason could cost the spots it already has."
+        },
+        "urls": {
+          "t": "Page addresses (URLs)",
+          "s": "Changing them loses what they've already earned."
+        }
+      },
+      "dont": {
+        "twice": {
+          "t": "Create another {p}",
+          "s": "There's already one. Two pages about the same thing compete with each other."
+        },
+        "far": {
+          "t": "Chase faraway cities",
+          "s": "{w}: {n} miles or more from your area."
+        },
+        "many": {
+          "t": "Many profile changes on the same day",
+          "s": "One per day, so Google doesn't review the profile."
+        },
+        "name": {
+          "t": "Put cities or keywords in the profile name",
+          "s": "Google can suspend it."
+        }
+      },
+      "planT": "90-day plan to rank",
+      "planS": "The goals are suggestions you can adjust. They're not a promise from Google.",
+      "aims": "Adjust goals",
+      "aimsS": "Leave one blank to use the suggested goal.",
+      "move": "Move to the work plan",
+      "moveS": "Each step becomes a task with its date. The client also sees them in their link.",
+      "moveN": "{n, plural, =0 {Create tasks} one {Create # task} other {Create # tasks}}",
+      "moved": "{n, plural, =0 {They were already in the plan} one {# task in the work plan} other {# tasks in the work plan}}",
+      "allIn": "Everything is in the work plan",
+      "eOne": "Pick at least one step.",
+      "notYet": "Not moved yet",
+      "days": "Days {a} to {b}",
+      "goalW": "Goal:",
+      "stage": {
+        "0": "Set the base",
+        "1": "Win what's close",
+        "2": "Pass competitors",
+        "3": "Grow the area"
+      },
+      "goal": {
+        "contacts": "See how many contacts come in",
+        "base": "This stage's steps finished",
+        "word": "“{x}” at {n} or better",
+        "clicks": "{n} clicks from Google in 28 days",
+        "done": "This stage's steps finished",
+        "ten": "{n, plural, one {# keyword} other {# keywords}} in the map's top 10",
+        "stay": "Keep every keyword in the top 10"
+      },
+      "note": {
+        "contacts": "Mark calls, forms and messages as key events.",
+        "ga4": "Ask for access and connect it in Data.",
+        "nap": "Address, phone, hours and areas, exactly as on the Google profile.",
+        "improve": "The page already exists: improve it without changing its address or creating another. Keywords:",
+        "create": "We found no page for this. Before creating it, check that it doesn't exist. Keywords:",
+        "scan": "Same spot, same size and same miles, so they can be compared. Keywords:",
+        "links": "Use the service and city in the link text.",
+        "reviews": "Ask the same day, without offering anything in return.",
+        "word": "Add content to the page that already covers it, without deleting what works.",
+        "photos": "Photos of real jobs. One profile change per day.",
+        "cites": "Same name, address and phone in every directory.",
+        "again": "Scan from the same spot and compare with day one."
+      },
+      "vsT": "Us against them on the map",
+      "vsS": "The ones who beat us most often. It's each keyword's average: lower is better.",
+      "vsWord": "Keyword",
+      "us": "Us",
+      "out10": "Not among the 10 best in that scan"
     }
   }
 }

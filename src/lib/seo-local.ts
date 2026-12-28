@@ -27,8 +27,9 @@ const CITY: Record<string, [number, number]> = { "carrollton": [32.976, -96.89],
 const NAMES = Object.keys(CITY).sort((a, b) => b.length - a.length), BIG = new Set(["dallas", "fort worth"]);
 const has = (k: string, x: string) => new RegExp(`(^|[^a-z])${x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^a-z]|$)`).test(k);
 const FAR = 12;
+export const cityIn = (s: string, extra: string[] = []) => { const p = plain(s); return NAMES.find((x) => has(p, x)) ?? extra.find((x) => has(p, x)) ?? null; };
 export const cityName = (c: string) => c.replace(/(^|\s)\S/g, (x) => x.toUpperCase());
-const plain = (s: string) => wordKey(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+export const plain = (s: string) => wordKey(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 const areasOf = (s?: string | null) => plain(s ?? "").split(/[,;\n·|]+/).map((x) => x.replace(/\b(tx|texas)\b\.?/g, "").trim()).filter((x) => x.length > 2 && x.length < 40);
 
 const RULES = [
@@ -38,7 +39,7 @@ const RULES = [
   ["home", /house|home|maid|residential|casa/], ["clean", /clean|limpi/],
 ] as const;
 export type Service = (typeof RULES)[number][0] | "brand" | "other";
-const GENERIC = new Set<Service>(["clean", "home", "other", "brand"]);
+export const GENERIC = new Set<Service>(["clean", "home", "other", "brand"]);
 export const serviceOf = (k: string): Service => RULES.find(([, r]) => r.test(k))?.[0] ?? "other";
 const lev = (a: string, b: string) => { let p = Array.from({ length: b.length + 1 }, (_, i) => i); for (let i = 1; i <= a.length; i++) { const q = [i]; for (let j = 1; j <= b.length; j++) q[j] = Math.min(p[j] + 1, q[j - 1] + 1, p[j - 1] + Number(a[i - 1] !== b[j - 1])); p = q; } return p[b.length]; };
 // La buscan por su nombre, aunque lo escriban mal: "jenn's cleaning", "jenny clean"
@@ -47,6 +48,9 @@ const brandTest = (name?: string | null) => {
   if (!own) return () => false;
   return (k: string) => k.replace(/['’]s\b/g, "").split(/[^a-z0-9]+/).some((x) => x === own || (x.length > 2 && x.slice(0, 3) === own.slice(0, 3) && serviceOf(x) === "other" && lev(x, own) <= 2));
 };
+
+// La dirección de una página en palabras, sin el condado: "/service-areas/dallas-county/carrollton-tx/" → "service areas carrollton tx"
+export const slugOf = (u: string) => { let p = u; try { p = new URL(u).pathname; } catch { /* así viene */ } return plain(p.replace(/[-_/]+/g, " ")).replace(/\b\S+ county\b/g, " "); };
 
 // ---------- Una fila por palabra ----------
 export type Act = "defend" | "push" | "improve" | "create" | "watch" | "later" | "skip";
@@ -68,7 +72,7 @@ export function localOf(d: LocalData): Local {
   for (const s of d.scans) { const l = scans.get(s.k); if (l) l.push(s); else scans.set(s.k, [s]); }
   const last = d.scans.length ? d.scans[d.scans.length - 1].d : null, isBrand = brandTest(d.nap.name), areas = areasOf(d.nap.areas);
   const g = new Map((d.words?.w ?? ([] as GscWords["w"])).map((w) => [w.k, w])), home = mainOf(scans, last), rows: Row[] = [];
-  const slugs = d.pages.map((u) => { let p = u; try { p = new URL(u).pathname; } catch { /* así viene */ } return { u, p: plain(p.replace(/[-_/]+/g, " ")).replace(/\b\S+ county\b/g, " ") }; }).filter((x) => x.p);
+  const slugs = d.pages.map((u) => ({ u, p: slugOf(u) })).filter((x) => x.p);
   for (const k of Array.from(new Set([...Array.from(scans.keys()), ...Array.from(g.keys())]))) {
     const l = scans.get(k) ?? [], w = g.get(k), top = mainScan(l), fresh = Boolean(top && last && days(top.d, last) <= 30), i = w ? last4(w.i) : 0, c = w ? last4(w.c) : 0;
     if (!fresh && !i) continue; // ni se mide ahora ni la buscaron: sus escaneos viejos siguen en el mapa
