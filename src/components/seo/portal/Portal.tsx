@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Icon, IconName } from "@/components/seo/icons";
 import { Files } from "@/components/seo/Files";
 import { useSwipe } from "@/components/ui/useSwipe";
@@ -25,6 +25,7 @@ const TABS = ["home", "approve", "messages"] as const;
 type Tab = (typeof TABS)[number];
 type Act = (p: Record<string, unknown>) => Promise<boolean>;
 type Up = { list: SeoFile[]; busy: boolean; add: (f: FileList | File[] | Ready | null) => void; drop: (path: string) => void; clear: () => void; set: (l: SeoFile[]) => void };
+const never = () => () => {};
 const keep = { get: (k: string) => { try { return localStorage.getItem(k) ?? ""; } catch { return ""; } }, set: (k: string, v: string) => { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch { /* sin espacio o privado */ } } };
 
 export default function Portal({ token, lang, first, brand, preview, tab: tabIn }: { token: string; lang: Lang; first: PortalView; brand: PortalBrand; preview: boolean; tab?: string }) {
@@ -35,6 +36,7 @@ export default function Portal({ token, lang, first, brand, preview, tab: tabIn 
   const [open, setOpen] = useState<string | null>(null);
   const [err, setErr] = useState("");
   const [dead, setDead] = useState(false);
+  const here = useSyncExternalStore(never, () => true, () => false); // las horas se escriben con la zona del teléfono, no la del servidor
   const rev = useRef(first.rev);
   const put = useCallback((n: PortalView) => { rev.current = n.rev; setV((o) => ({ ...n, access_email: n.access_email ?? o.access_email })); }, []);
 
@@ -82,7 +84,7 @@ export default function Portal({ token, lang, first, brand, preview, tab: tabIn 
   const startQuiz = () => { setQuiz(true); setErr(""); window.scrollTo({ top: 0 }); };
   const step = (n: number) => { const i = TABS.indexOf(tab) + n; if (TABS[i]) go(TABS[i]); };
   const swipe = useSwipe(() => step(-1), () => step(1));
-  const day = (iso: string) => { const d = new Date(iso.length === 10 ? `${iso}T12:00:00` : iso), n = new Date(), same = (a: Date) => a.toDateString() === d.toDateString(); const y = new Date(n); y.setDate(n.getDate() - 1); return same(n) ? L.now : same(y) ? L.yest : d.toLocaleDateString(tag, { day: "numeric", month: "short" }).replace(".", ""); };
+  const day = (iso: string) => { if (!here) return ""; const d = new Date(iso.length === 10 ? `${iso}T12:00:00` : iso), n = new Date(), same = (a: Date) => a.toDateString() === d.toDateString(); const y = new Date(n); y.setDate(n.getDate() - 1); return same(n) ? L.now : same(y) ? L.yest : d.toLocaleDateString(tag, { day: "numeric", month: "short" }).replace(".", ""); };
   const waiting = v.approvals.filter((a) => a.status === "waiting");
   const one = v.approvals.find((a) => a.id === open) ?? null;
   const badge = (t: Tab) => (t === "approve" ? waiting.length : t === "messages" ? v.unread : 0);
@@ -253,7 +255,7 @@ function Chat({ v, L, tag, day, act, call, setErr, token, preview, go }: { v: Po
   const last = v.messages[v.messages.length - 1]?.id;
   useEffect(() => { setText(keep.get(key)); }, [key]);
   useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [last]);
-  const time = (iso: string) => `${day(iso)}, ${new Date(iso).toLocaleTimeString(tag, { hour: "numeric", minute: "2-digit" })}`;
+  const time = (iso: string) => !day(iso) ? "" : `${day(iso)}, ${new Date(iso).toLocaleTimeString(tag, { hour: "numeric", minute: "2-digit" })}`;
   async function send() {
     if (busy || up.busy || (!text.trim() && !up.list.length)) return;
     setBusy(true);

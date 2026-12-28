@@ -189,7 +189,7 @@ function Thread({ d, f, company, onBack, onAsk, onPending, onQuiz, nPend, toTask
   const signed = useSeoUrls(files), urls = useMemo(() => new Map(signed.map((x) => [x.path, x.url])), [signed]);
   const withUrl = (l: SeoFile[]) => l.map((x) => ({ ...x, url: urls.get(x.path) }));
   const by = useMemo(() => new Map(d.approvals.map((a) => [a.id, a])), [d.approvals]);
-  const time = (iso: string) => `${f.stamp(iso)}, ${new Date(iso).toLocaleTimeString(f.tag, { hour: "numeric", minute: "2-digit" })}`;
+  const time = (iso: string) => !f.here ? "" : `${f.stamp(iso)}, ${new Date(iso).toLocaleTimeString(f.tag, { hour: "numeric", minute: "2-digit" })}`;
   async function send() {
     if (busy || at.busy || (!text.trim() && !at.list.length)) return;
     setBusy(true);
