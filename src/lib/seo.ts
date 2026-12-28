@@ -31,7 +31,8 @@ export const hm = (secs: number) => { const m = Math.max(1, Math.round(secs / 60
 export type SeoClientState = "ok" | "late" | "waiting" | "finished" | "future" | "paused" | "ended";
 export type SeoClientRow = { id: string; customer_id: string; name: string; package: string | null; status: "active" | "paused" | "ended"; started_on: string; n: number; done: number; report_due: string | null; report_done: boolean; state: SeoClientState;
   // Tarjeta del cliente: avance por área, lo que hay que mejorar y lo que debe
-  late: number; waiting: number; areas: { k: SeoKind; n: number; done: number }[]; owed: number; owed_late: boolean; next_bill: string | null; no_nap: NapKey[]; no_access: number; no_category: boolean };
+  late: number; waiting: number; areas: { k: SeoKind; n: number; done: number }[]; owed: number; owed_late: boolean; next_bill: string | null; no_nap: NapKey[]; no_access: number; no_category: boolean;
+  audit?: { id: string; score: number; at: string; n: number } | null }; // Paso M.5f: la última auditoría y cuánto falta por arreglar
 export type SeoAlert = { k: "reply" | "overdue" | "waiting" | "bill" | "category"; client_id: string; client: string; detail: string | null; d: string; ref: string };
 export type SeoDeskData = {
   today: string; tasks: SeoTask[]; alerts: SeoAlert[]; clients: SeoClientRow[];
@@ -69,7 +70,7 @@ export type SeoClientFull = {
   client: { id: string; company_id: string; customer_id: string; package_id: string | null; subscription_id: string | null; owner_id: string | null; status: SeoClientRow["status"]; started_on: string;
     nap: Partial<Record<NapKey, string>>; categories: { main?: string; extra?: string[] }; category_changed_on: string | null; access: Partial<Record<AccessKey, { s: AccessState; on: string }>> };
   customer: { id: string; name: string; language: string | null; phone: string | null; email: string | null; first?: string | null; last?: string | null; number?: string | null };
-  package: string | null; board: SeoTask[];
+  package: string | null; board: SeoTask[]; audit?: { id: string; score: number; goal: number; at: string; head: string; n: number } | null;
   activity: { id: number; what: string; detail: string | null; who: string | null; at: string }[];
   subs: SeoSub[];
   invoices: { id: string; number: string; date: string; due_date: string | null; status: string; total: number; amount_paid: number; written_off: number }[];

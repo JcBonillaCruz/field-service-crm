@@ -172,11 +172,13 @@ const CONSTRUCTION_NAV: NavItem[] = [
 // Paso M.5a: Marketing y SEO local — solo agencias (marketing / SEO / diseño web). Cada opción entra cuando ya funciona.
 const MKT = "/dashboard/marketing";
 const MARKETING_NAV: NavItem[] = [
-  { label: "Work desk", href: MKT, exclude: [`${MKT}/clients`, `${MKT}/plan`, `${MKT}/messages`, `${MKT}/packages`, `${MKT}/reports`, `${MKT}/connections`], roles: MANAGE, icon: "M4 10.2 12 4l8 6.2V20h-5.5v-5.5h-5V20H4z" },
+  { label: "Work desk", href: MKT, exclude: [`${MKT}/clients`, `${MKT}/plan`, `${MKT}/messages`, `${MKT}/packages`, `${MKT}/audits`, `${MKT}/reports`, `${MKT}/connections`], roles: MANAGE, icon: "M4 10.2 12 4l8 6.2V20h-5.5v-5.5h-5V20H4z" },
   { label: "SEO clients", href: `${MKT}/clients`, addHref: `${MKT}/clients?new=1`, addLabel: "SEO client", roles: MANAGE, icon: "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14a6 6 0 0 1 3.5 6" },
   { label: "Month plan", href: `${MKT}/plan`, addHref: `${MKT}/plan?new=1`, addLabel: "Task", roles: MANAGE, icon: "M4 5h4.5v14H4zM10 5h4.5v9H10zM16 5h4v6h-4z" },
   // Paso M.5b: lo que se habla con cada cliente por su enlace
   { label: "Messages", href: `${MKT}/messages`, roles: MANAGE, badge: `${MKT}/messages`, icon: "M4 5h16v11H9l-5 4z" },
+  // Paso M.5f: auditoría en vivo con el Claude del usuario
+  { label: "Audits", href: `${MKT}/audits`, roles: MANAGE, icon: "M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.3 15.3 20 20M7.8 10.6l2 2 3.6-3.8" },
   // Paso M.5d4: reporte SEO en vivo con «Escanear ahora»
   { label: "Reports", href: `${MKT}/reports`, roles: MANAGE, icon: "M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6" },
   { label: "Packages", href: `${MKT}/packages`, roles: MANAGE, icon: "M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8" },

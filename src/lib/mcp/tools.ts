@@ -3,6 +3,8 @@ import { PROJECT_COLS, moneySummary, normalizeProject, projectProgress } from "@
 import { docEmailBody, docEmailSubject, docLangOf, docDate } from "@/lib/doc-lang";
 import { subsOn } from "@/lib/admin-data";
 import type { ConnectClient } from "@/lib/seo-data";
+import { Begin, SAVE_SCHEMA, briefOf, cleanExam } from "@/lib/mcp/seo-audit";
+import { isUuid } from "@/lib/seo";
 import { DEFAULT_PREFS, dueFromTerms, lineAmount, money, round2 } from "@/lib/sales";
 import { sendSalesDoc, okEmail } from "@/lib/sales-send";
 import {
@@ -827,6 +829,35 @@ export const TOOLS: Tool[] = [
       const { data, error } = await ctx.supabase.rpc("seo_file_save", { p_client: x.id, p: { name: str(a.source).slice(0, 60) || "Claude", rows } });
       if (error) throw new ToolError("Couldn't save the keywords.");
       return { company: c.name, client: x.name, saved: data, link: link(ctx, `/dashboard/marketing/clients/${x.id}?tab=data`) };
+    },
+  },
+  // Paso M.5f · Auditoría en vivo: Claude revisa en el Chrome del usuario y el resultado queda en BrightPro
+  {
+    name: "seo_audit_start", title: "Start a live SEO audit",
+    description: "For marketing/SEO agencies: starts the live local SEO audit of ONE SEO client. Returns everything BrightPro already knows (keywords, map ranks, website scan, previous audit, what was marked as done) plus the exact steps, scoring and rules. Call it first when the user asks to audit a client, then review Google Maps and the website in the user's Chrome, and finish with seo_audit_save. Changes nothing on the profile or the website.",
+    inputSchema: obj({ ...companyArg, client_id: { type: "string", description: "The client's id from seo_clients. If you only have the name, use client." }, client: { type: "string", description: "The client's name, if there is no id." } }),
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    run: async (ctx, a) => {
+      const c = seoCompany(ctx, a.company), l = await seoClients(ctx, c), id = str(a.client_id), q = str(a.client).toLowerCase();
+      const hit = isUuid(id) ? l.filter((x) => x.id === id) : q ? (l.filter((x) => x.name.toLowerCase() === q).length ? l.filter((x) => x.name.toLowerCase() === q) : l.filter((x) => x.name.toLowerCase().includes(q))) : [];
+      if (hit.length !== 1) throw new ToolError(hit.length ? `Several clients match: ${hit.map((x) => x.name).join("; ")}. Say which one.` : `That client isn't in ${c.name}. Its SEO clients: ${l.map((x) => x.name).join("; ") || "none yet"}. If it belongs to another company, pass company.`);
+      const { data, error } = await ctx.supabase.rpc("seo_exam_begin", { p_client: hit[0].id });
+      if (error || !data) throw new ToolError(error?.message.includes("NOT_ACTIVE") ? "That client is no longer active." : "Couldn't start the audit.");
+      return briefOf(data as Begin, link(ctx, `/dashboard/marketing/audits?client=${hit[0].id}`));
+    },
+  },
+  {
+    name: "seo_audit_save", title: "Save the live SEO audit",
+    description: "For marketing/SEO agencies: saves in BrightPro the audit started with seo_audit_start: the 6 scores, each finding with where it is, how it is today and exactly what to put, everything that was checked and what was verified again. Only save what you really saw. BrightPro computes the total. Nothing is sent to the client and no task is created: the user decides that in the app.",
+    inputSchema: obj(SAVE_SCHEMA, ["audit_id", "headline", "summary", "scores", "findings", "checks"]),
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    run: async (ctx, a) => {
+      if (!isUuid(a.audit_id)) throw new ToolError("audit_id is missing. Get it with seo_audit_start.");
+      const p = cleanExam(a); if (typeof p === "string") throw new ToolError(`Nothing was saved. ${p}`);
+      const { data, error } = await ctx.supabase.rpc("seo_exam_save", { p_id: a.audit_id, p });
+      if (error || !data) throw new ToolError(error?.message.includes("ALREADY_SAVED") ? "That audit was already saved. To make another one, call seo_audit_start again." : error?.message.includes("NO_ACCESS") ? "That audit no longer exists (it may have been canceled in BrightPro). Call seo_audit_start again and save with the new audit_id." : `Couldn't save the audit (${error?.message.slice(0, 80) ?? "no answer"}).`);
+      const r = data as { score: number; goal: number; back: string[]; href: string };
+      return { saved: true, score: r.score, goal_if_the_plan_is_done: r.goal, findings: p.finds.length, tasks_reopened_because_still_wrong: r.back, link: link(ctx, r.href), tell_the_user: "Give the score, the 3 most important things and the link. Say it must be checked by hand before showing it to the client, and that the plan starts with the button in BrightPro." };
     },
   },
 ];

@@ -6,6 +6,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { intlTag } from "@/i18n/config";
 import { Icon, type IconName } from "@/components/seo/icons";
 import { OutlineTag } from "@/components/AppIcons";
+import { ScoreRing } from "@/components/seo/ExamCharts";
 import { TechDot } from "@/components/jobs/EventBar";
 import { SeoClientRow, SeoClientState, SeoKind, SeoMember, SeoTask, dayDiff, fmtDate } from "@/lib/seo";
 
@@ -147,16 +148,18 @@ function ClientCard({ r, today }: { r: SeoClientRow; today: string }) {
   if (r.no_category) fix.push({ icon: "lock", text: t("fx.category"), href: clientHref(r.id), tone: "#55657a" });
   if (r.no_nap.length) fix.push({ icon: "store", text: t("fx.nap", { n: r.no_nap.length }), href: clientHref(r.id), tone: "#55657a" });
   if (r.no_access) fix.push({ icon: "tune", text: t("fx.access", { n: r.no_access }), href: clientHref(r.id), tone: "#55657a" });
+  if (r.audit && r.audit.n) fix.push({ icon: "search", text: t("xa.cardLeft", { n: r.audit.n }), href: `/dashboard/marketing/audits/${r.audit.id}?tab=plan`, tone: "#55657a" });
   const row = "-mx-2 flex min-h-[36px] items-center gap-2.5 rounded-lg px-2 text-[13px] transition-colors hover:bg-[#f4f7f8]";
   return (
     <article aria-label={r.name} className={`${sCard} flex min-w-0 flex-col p-[18px]`}>
       <Link prefetch={false} href={clientHref(r.id)} className="group flex min-w-0 items-center gap-2.5"><ClientDot id={r.id} name={r.name} size={36} /><span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-semibold group-hover:text-[#0f766e]">{r.name}</span><span className={`block truncate ${sSub}`}>{r.package ?? t("noPackage")}</span></span><StateTag s={r.state} /></Link>
-      <Link prefetch={false} href={plan} className="mt-4 flex items-center gap-[18px] rounded-xl transition-opacity hover:opacity-80">
+      <div className="mt-4 flex items-center gap-4"><Link prefetch={false} href={plan} className="flex min-w-0 flex-1 items-center gap-[18px] rounded-xl transition-opacity hover:opacity-80">
         <Ring done={r.done} n={r.n} size={92} label={t("progress")} sub={r.n ? t("nOf", { a: r.done, b: r.n }) : undefined} />
         <span className="min-w-0 flex-1 space-y-1">{r.areas.length ? r.areas.map((a) => (
           <span key={a.k} className="flex items-center justify-between gap-2 text-[13px]"><span className="truncate text-[#33445a]">{t(`kind.${a.k}`)}</span><span className={`flex shrink-0 items-center gap-1 tabular-nums ${a.done === a.n ? "font-semibold text-[#17803d]" : "font-medium"}`}>{a.done === a.n && <Icon n="check" size={13} width={2.6} />}{a.done}/{a.n}</span></span>
         )) : <span className={sSub}>{t("noTasksMonth")}</span>}</span>
       </Link>
+        {r.audit && <Link prefetch={false} href={`/dashboard/marketing/audits/${r.audit.id}`} className="flex shrink-0 flex-col items-center gap-1 rounded-xl transition-opacity hover:opacity-80"><ScoreRing n={r.audit.score} size={58} label={t("xa.card")} /><span className="text-[12px] text-[#55657a]">{t("xa.card")}</span></Link>}</div>
       <div className="mt-4 flex-1 border-t border-[#edf1f3] pt-3">
         <h3 className="text-[12.5px] font-semibold text-[#55657a]">{t("fx.title")}</h3>
         {fix.length ? <ul className="mt-0.5">{fix.map((x) => <li key={x.icon}><Link prefetch={false} href={x.href} className={row}><Icon n={x.icon} color={x.tone} /><span className="min-w-0 flex-1" style={{ color: x.tone === "#55657a" ? undefined : x.tone }}>{x.text}</span><span className="text-[#8fa1ac]"><Icon n="right" size={14} /></span></Link></li>)}</ul>

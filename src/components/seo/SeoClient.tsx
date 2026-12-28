@@ -26,6 +26,7 @@ import WorkPlan, { LinkStrip } from "@/components/seo/WorkPlan";
 import SeoDataTab from "@/components/seo/SeoDataTab";
 import SeoLocalTab from "@/components/seo/SeoLocalTab";
 import SeoStrategyTab from "@/components/seo/SeoStrategyTab";
+import { ScoreRing } from "@/components/seo/ExamCharts";
 import SeoSpeed from "@/components/seo/SeoSpeed";
 import { usePull } from "@/components/seo/ConnectBits";
 import { NowCard, useTimer } from "@/components/seo/Timer";
@@ -63,7 +64,7 @@ export default function SeoClient({ first, firstPlan, firstNow, packages, team, 
   const { pull } = usePull(setToast, reload); // al asignarle su ubicación de Local Falcon, llegan sus escaneos
   const tm = useTimer(c.company_id, firstNow, setToast, reload);
   const soon = useRef<ReturnType<typeof setTimeout>>();
-  useLive(["seo_tasks", "seo_clients", "seo_time", "sales_docs"], () => { clearTimeout(soon.current); soon.current = setTimeout(reload, 180); }); // varios avisos juntos = una sola recarga
+  useLive(["seo_tasks", "seo_clients", "seo_time", "sales_docs", "seo_exams"], () => { clearTimeout(soon.current); soon.current = setTimeout(reload, 180); }); // varios avisos juntos = una sola recarga
   const pick = (x: Tab) => { setTab(x); window.history.replaceState(null, "", `/dashboard/marketing/clients/${c.id}${x === "summary" ? "" : `?tab=${x}`}`); };
   const goSpeed = (on: boolean) => { setPs(on); if (!on) return pick(tab); window.history.replaceState(null, "", `/dashboard/marketing/clients/${c.id}?tab=pagespeed`); window.scrollTo({ top: 0 }); };
   const step = (n: number) => { const i = TABS.indexOf(tab) + n; if (TABS[i]) pick(TABS[i]); };
@@ -122,6 +123,9 @@ export default function SeoClient({ first, firstPlan, firstNow, packages, team, 
         </section>
       </div>
       <div className="grid min-w-0 grid-cols-1 gap-5">
+        <section className={`${sCard} px-5 py-[18px]`}><div className="flex items-center justify-between gap-3"><h2 className={sH2}>{t("xa.card")}</h2>{d.audit && <Link prefetch={false} href={`/dashboard/marketing/audits?client=${c.id}`} className={sLink}>{t("xa.redoB")}</Link>}</div>
+          {d.audit ? <Link prefetch={false} href={`/dashboard/marketing/audits/${d.audit.id}`} className="group mt-3 flex items-center gap-5"><ScoreRing n={d.audit.score} goal={d.audit.goal} size={92} label={t("xa.card")} /><span className="min-w-0 flex-1"><span className="block break-words text-[14.5px] font-semibold leading-[1.4] group-hover:text-[#0f766e]">{d.audit.head}</span><span className={`mt-1 block ${sSub}`}>{f.stamp(d.audit.at)} · {t("xa.cardLeft", { n: d.audit.n })}</span><span className={`mt-1 inline-block ${sLink}`}>{t("xa.cardSee")}</span></span></Link>
+            : <div className="mt-2 flex flex-wrap items-center justify-between gap-3"><p className="text-[13.5px] text-[#55657a]">{t("xa.cardNone")}</p><Link prefetch={false} href={`/dashboard/marketing/audits?client=${c.id}`} className={`${sSec} max-sm:w-full`}><Icon n="search" />{t("xa.cardNew")}</Link></div>}</section>
         <section className={`${sCard} px-5 py-[18px]`}>
           <div className="flex items-center justify-between gap-3"><h2 className={sH2}>{`${t("progress")}: ${f.month(d.today)}`}</h2><button type="button" onClick={() => pick("plan")} className={sLink}>{t("seePlan")}</button></div>
           <div className="my-4 flex justify-center"><Ring size={124} done={done} n={thisMonth.length} label={t("progress")} sub={thisMonth.length ? t("nOf", { a: done, b: thisMonth.length }) : undefined} /></div>

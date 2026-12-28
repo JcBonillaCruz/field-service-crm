@@ -13,7 +13,7 @@ import type { Points } from "@/components/seo/SeoGridMap";
 const SeoGridMap = dynamic(() => import("@/components/seo/SeoGridMap"), { ssr: false, loading: () => <div className="h-full w-full animate-pulse bg-[#eef3f5]" /> });
 const FEW = 8, STEP = 24;
 // Los puntos se piden solo de los mapas que se ven. Los que faltan se leen de Local Falcon una sola vez (sin créditos).
-function usePoints(clientId: string, keys: string[]) {
+export function usePoints(clientId: string, keys: string[]) {
   const [got, setGot] = useState<Record<string, Points | null>>({}), asked = useRef(new Set<string>()), here = useRef(true);
   useEffect(() => { here.current = true; return () => { here.current = false; }; }, []);
   const list = keys.join(",");
