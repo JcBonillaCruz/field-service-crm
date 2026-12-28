@@ -16,7 +16,7 @@ export type SeoClientState = "ok" | "late" | "waiting" | "finished" | "future" |
 export type SeoClientRow = { id: string; customer_id: string; name: string; package: string | null; status: "active" | "paused" | "ended"; started_on: string; n: number; done: number; report_due: string | null; report_done: boolean; state: SeoClientState;
   // Tarjeta del cliente: avance por área, lo que hay que mejorar y lo que debe
   late: number; waiting: number; areas: { k: SeoKind; n: number; done: number }[]; owed: number; owed_late: boolean; next_bill: string | null; no_nap: NapKey[]; no_access: number; no_category: boolean };
-export type SeoAlert = { k: "overdue" | "waiting" | "bill" | "category"; client_id: string; client: string; detail: string | null; d: string; ref: string };
+export type SeoAlert = { k: "reply" | "overdue" | "waiting" | "bill" | "category"; client_id: string; client: string; detail: string | null; d: string; ref: string };
 export type SeoDeskData = {
   today: string; tasks: SeoTask[]; alerts: SeoAlert[]; clients: SeoClientRow[];
   counts: { today: number; late: number; waiting: number; waiting_days: number; reports: number; report_due: string | null; mrr: number };

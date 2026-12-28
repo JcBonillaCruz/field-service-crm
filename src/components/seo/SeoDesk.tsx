@@ -31,7 +31,7 @@ export default function SeoDesk({ companyId, first, team, boss, me }: { companyI
     if (me === turn.current && !error && data) setD(data as SeoDeskData);
   }, [companyId]);
   const move = useMoveTask(setToast, f.near, reload);
-  useLive(["seo_tasks", "seo_clients", "seo_packages", "sales_docs"], () => reload());
+  useLive(["seo_tasks", "seo_clients", "seo_packages", "sales_docs", "seo_messages"], () => reload());
   const [allAlerts, setAllAlerts] = useState(false);
   const [saving, setSaving] = useState("");
   async function tick(x: SeoTask) {
@@ -53,6 +53,7 @@ export default function SeoDesk({ companyId, first, team, boss, me }: { companyI
     { n: f.money(c.mrr), label: t("kMrr"), href: "/dashboard/subscriptions" },
   ];
   const alertOf = (a: SeoAlert): { icon: IconName; color: string; title: string; sub: string; act: string; href: string } => {
+    if (a.k === "reply") return { icon: "chat", color: "#1f4f8f", title: t("al.reply", { x: a.client }), sub: a.detail ?? t("al.replySub"), act: t("al.answer"), href: `/dashboard/marketing/messages?client=${a.client_id}` };
     if (a.k === "overdue") return { icon: "card", color: "#a32020", title: t("al.overdue"), sub: `${a.client} · ${t("al.overdueSub", { no: a.detail ?? "", day: f.short(a.d) })}`, act: t("al.seeInvoice"), href: `/dashboard/invoices/${a.ref}` };
     if (a.k === "bill") return { icon: "card", color: "#97480c", title: t("al.bill"), sub: `${a.client} · ${t("al.billSub", { day: f.short(a.d) })}`, act: t("al.seeSub"), href: `/dashboard/subscriptions/${a.ref}` };
     if (a.k === "waiting") return { icon: "clock", color: "#97480c", title: t("al.waiting", { n: Math.max(3, dayDiff(d.today, a.d)) }), sub: `${a.client} · ${a.detail ?? ""}`, act: t("al.see"), href: `/dashboard/marketing/plan?client=${a.client_id}&status=waiting` };

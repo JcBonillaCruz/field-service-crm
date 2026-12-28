@@ -10,21 +10,22 @@ import { useLive } from "@/lib/live";
 import { invoiceStatus } from "@/lib/sales";
 import { docLangOf } from "@/lib/doc-lang";
 import { useSalesTx } from "@/i18n/useSalesTx";
-import FloatModal, { FloatClose } from "@/components/ui/FloatModal";
 import SelectMenu from "@/components/ui/SelectMenu";
 import DatePicker from "@/components/ui/DatePicker";
 import { useSwipe } from "@/components/ui/useSwipe";
 import { OutlineTag } from "@/components/AppIcons";
 import { ACCESS_KEYS, AccessKey, AccessState, NAP_KEYS, NapKey, SeoClientFull, SeoMember, SeoPackage, SeoStatus, SeoTask, dayDiff, lockUntil } from "@/lib/seo";
 import { ClientDot, Dots, Icon, IconName, PAGE, Ring, StateTag, TickBox, sCard, sH2, sInput, sLabel, sLink, sPri, sSec, sSub, useCopy, useSeoFmt, useSeoToast } from "@/components/seo/SeoBits";
+import { Save, Win, useWin } from "@/components/seo/SeoWin";
+import { accessHow } from "@/lib/seo-portal";
 import PlanBoard from "@/components/seo/PlanBoard";
 import TaskWindow, { TaskPreset } from "@/components/seo/TaskWindow";
 import { useMoveTask } from "@/components/seo/useTasks";
 
 const TABS = ["summary", "plan", "billing"] as const;
 type Tab = (typeof TABS)[number];
-type Win = "nap" | "cats" | "ask" | "account" | null;
-const ACT_ICON: Record<string, IconName> = { done: "check", undone: "left", waiting: "clock", nap: "store", category: "lock", access: "tune", package: "box", status: "tune", added: "people" };
+type WinName = "nap" | "cats" | "ask" | "account" | null;
+const ACT_ICON: Record<string, IconName> = { done: "check", undone: "left", waiting: "clock", nap: "store", category: "lock", access: "tune", package: "box", status: "tune", added: "people", ask: "eye", approved: "check", changes: "pencil", photos: "image", photos_ask: "image", quiz: "quiz", quiz_ask: "quiz", opened: "link" };
 
 // =====================================================================
 // Paso M.5a · Ficha del cliente: datos exactos (NAP), categorías con candado de 6 meses, accesos SIN contraseñas, su plan y sus cobros.
@@ -35,7 +36,7 @@ export default function SeoClient({ first, packages, team, boss, email, tab: tab
   const router = useRouter();
   const [d, setD] = useState(first);
   const [tab, setTab] = useState<Tab>(TABS.includes(tabIn as Tab) ? (tabIn as Tab) : "summary");
-  const [win, setWin] = useState<Win>(null);
+  const [win, setWin] = useState<WinName>(null);
   const [open, setOpen] = useState<{ task: SeoTask | null; preset?: TaskPreset } | null>(null);
   const [toast, setToast] = useSeoToast();
   const f = useSeoFmt(d.today), t = f.t, c = d.client;
@@ -126,7 +127,7 @@ export default function SeoClient({ first, packages, team, boss, email, tab: tab
       <Link prefetch={false} href="/dashboard/marketing/clients" className="-ml-1 mb-2 inline-flex h-8 items-center gap-1 text-[13px] font-semibold text-[#55657a] hover:text-[#0b1f3a]"><Icon n="left" size={15} />{t("clients")}</Link>
       <header className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-3">
         <div className="flex min-w-0 flex-1 basis-72 items-center gap-3"><ClientDot id={c.id} name={d.customer.name} size={42} /><div className="min-w-0"><h1 className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[20px] font-bold leading-tight tracking-tight">{d.customer.name}<StateTag s={state} /></h1><p className="mt-0.5 text-[13.5px] text-[#55657a]">{[d.package ?? t("noPackage"), t(c.started_on > d.today ? "startsDay" : "sinceDay", { day: f.long(c.started_on) }), speaks ? t(`speaks.${lang}`) : null, ownerName].filter(Boolean).join(" · ")}</p></div></div>
-        <div className="flex gap-2.5 max-sm:w-full"><button type="button" onClick={() => setWin("account")} className={`${sSec} max-sm:flex-1`}><Icon n="tune" />{t("account")}</button><button type="button" onClick={() => setOpen({ task: null, preset: { client_id: c.id } })} className={`${sPri} max-sm:flex-1`}><Icon n="plus" />{t("newTask")}</button></div>
+        <div className="flex gap-2.5 max-sm:w-full"><button type="button" onClick={() => setWin("account")} aria-label={t("account")} className={`${sSec} max-sm:w-11 max-sm:px-0`}><Icon n="tune" /><span className="max-sm:hidden">{t("account")}</span></button><Link prefetch={false} href={`/dashboard/marketing/messages?client=${c.id}`} className={`${sSec} max-sm:flex-1`}><Icon n="chat" />{t("msg.title")}</Link><button type="button" onClick={() => setOpen({ task: null, preset: { client_id: c.id } })} className={`${sPri} max-sm:flex-1`}><Icon n="plus" />{t("newTask")}</button></div>
       </header>
       <div role="tablist" className="-mx-4 mb-5 flex gap-6 overflow-x-auto border-b border-[#dfe6ea] px-4 sm:mx-0 sm:px-0">{TABS.map((x) => <button key={x} type="button" role="tab" aria-selected={tab === x} onClick={() => pick(x)} className={`h-11 shrink-0 whitespace-nowrap border-b-[3px] text-[14px] transition-colors ${tab === x ? "border-[#0f766e] font-semibold text-[#0f766e]" : "border-transparent font-medium text-[#55657a] hover:text-[#0b1f3a]"}`}>{t(`tab.${x}`)}</button>)}</div>
       {/* En el plan el dedo cambia de columna, no de pestaña */}
@@ -136,29 +137,11 @@ export default function SeoClient({ first, packages, team, boss, email, tab: tab
       {open && <TaskWindow key={open.task?.id ?? "new"} companyId={c.company_id} task={open.task} preset={open.preset} clients={names} team={team} today={d.today} onClose={() => setOpen(null)} onSaved={(m) => { setOpen(null); setToast(m); reload(); }} />}
       {win === "nap" && <NapWindow nap={c.nap} onSave={save} onClose={() => setWin(null)} />}
       {win === "cats" && <CatWindow d={d} locked={locked} lock={lock} boss={boss} onSave={save} onClose={() => setWin(null)} />}
-      {win === "ask" && <AskWindow keys={ACCESS_KEYS.filter((k) => acc(k) === "no" || acc(k) === "asked")} lang={lang} email={email} copy={copy} onSave={save} onClose={() => setWin(null)} />}
+      {win === "ask" && <AskWindow clientId={c.id} keys={ACCESS_KEYS.filter((k) => acc(k) === "no" || acc(k) === "asked")} lang={lang} email={email} copy={copy} onSave={save} onClose={() => setWin(null)} />}
       {win === "account" && <AccountWindow d={d} packages={packages} team={team} boss={boss} onSave={save} onClose={() => setWin(null)} onGone={() => { router.push("/dashboard/marketing/clients"); router.refresh(); }} />}
       {toast}
     </div>
   );
-}
-
-type Save = (p: Record<string, unknown>, force?: boolean) => Promise<string | null>;
-function Win({ title, sub, onClose, onSubmit, busy, err, save, children, left, width = 560 }: { title: string; sub?: string; onClose: () => void; onSubmit: () => void; busy: boolean; err: string; save: string; children: React.ReactNode; left?: React.ReactNode; width?: number }) {
-  const tc = useTranslations("common");
-  return (
-    <FloatModal open onClose={onClose} label={title} width={width}>
-      <div className="flex shrink-0 items-center gap-3 border-b border-[#e3e9ec] px-5 py-3.5"><div className="min-w-0 flex-1"><h2 className="text-[18px] font-bold text-[#0b1f3a]">{title}</h2>{sub && <p className={sSub}>{sub}</p>}</div><FloatClose onClick={onClose} label={tc("close")} /></div>
-      <form id="seo-win" onSubmit={(e) => { e.preventDefault(); onSubmit(); }} className="bp-scroll min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4 text-[#0b1f3a]">{children}</form>
-      <div className="flex shrink-0 flex-wrap items-center gap-2.5 border-t border-[#e3e9ec] px-5 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">{err && <p role="alert" className="w-full text-[13.5px] font-medium text-[#b91c30]">{err}</p>}{left}<span className="flex-1 max-sm:hidden" /><button type="button" onClick={onClose} disabled={busy} className={`${sSec} max-sm:flex-1`}>{tc("cancel")}</button><button type="submit" form="seo-win" disabled={busy} className={`${sPri} max-sm:flex-[1.5]`}>{busy ? tc("saving") : save}</button></div>
-    </FloatModal>
-  );
-}
-// Guardar desde una ventana: si sale bien se cierra; si no, dice por qué
-function useWin(onSave: Save, onClose: () => void) {
-  const [busy, setBusy] = useState(false), [err, setErr] = useState("");
-  const run = async (p: Record<string, unknown>, force = false) => { setBusy(true); setErr(""); const e = await onSave(p, force); setBusy(false); if (e) setErr(e); else onClose(); return e; };
-  return { busy, err, setErr, run };
 }
 
 function NapWindow({ nap, onSave, onClose }: { nap: SeoClientFull["client"]["nap"]; onSave: Save; onClose: () => void }) {
@@ -206,32 +189,20 @@ function CatWindow({ d, locked, lock, boss, onSave, onClose }: { d: SeoClientFul
   );
 }
 
-function AskWindow({ keys, lang, email, copy, onSave, onClose }: { keys: AccessKey[]; lang: "es" | "en"; email: string; copy: (s: string) => Promise<boolean>; onSave: Save; onClose: () => void }) {
+function AskWindow({ clientId, keys, lang, email, copy, onSave, onClose }: { clientId: string; keys: AccessKey[]; lang: "es" | "en"; email: string; copy: (s: string) => Promise<boolean>; onSave: Save; onClose: () => void }) {
   const t = useTranslations("seo");
   const [on, setOn] = useState<AccessKey[]>(keys);
   const w = useWin(onSave, onClose);
   // El mensaje sale en el idioma del cliente, no en el de quien lo manda
   const text = useMemo(() => {
-    const es = lang === "es", how: Record<AccessKey, string> = es ? {
-      gbp: `Ficha de Google: abre tu ficha, entra a "Configuración del perfil de negocio", luego "Personas y acceso", y agrega ${email} como administrador.`,
-      gsc: `Search Console: entra a Configuración, "Usuarios y permisos", y agrega ${email} con permiso completo.`,
-      ga4: `Analytics: entra a Administrar, "Gestión de accesos de la propiedad", y agrega ${email} como editor.`,
-      wp: `WordPress: entra a Usuarios, "Añadir nuevo", y crea un usuario para ${email} con perfil de administrador.`,
-      host: `Dominio y hosting: en tu cuenta busca "Compartir acceso" o "Delegar acceso" e invita a ${email}.`,
-    } : {
-      gbp: `Google Business Profile: open your profile, go to "Business Profile settings", then "People and access", and add ${email} as a manager.`,
-      gsc: `Search Console: go to Settings, "Users and permissions", and add ${email} with full permission.`,
-      ga4: `Analytics: go to Admin, "Property access management", and add ${email} as an editor.`,
-      wp: `WordPress: go to Users, "Add New", and create a user for ${email} with the administrator role.`,
-      host: `Domain and hosting: in your account look for "Share access" or "Delegate access" and invite ${email}.`,
-    };
-    const list = keys.filter((k) => on.includes(k)).map((k) => `• ${how[k]}`).join("\n\n");
+    const es = lang === "es", how = accessHow(lang, email);
+    const list = keys.filter((k) => on.includes(k)).map((k) => `• ${how[k].name}: ${how[k].how}`).join("\n\n");
     return es ? `Hola, para empezar a trabajar en tu negocio necesito que me des acceso a esto:\n\n${list}\n\nNo me mandes contraseñas: con esos pasos entro con mi propia cuenta y tú puedes quitarme el acceso cuando quieras.`
       : `Hi, to start working on your business I need access to the following:\n\n${list}\n\nPlease don't send me any passwords: with these steps I use my own account, and you can remove my access at any time.`;
   }, [keys, on, lang, email]);
   return (
     <Win title={t("acc.ask")} sub={t("acc.askSub")} onClose={onClose} busy={w.busy} err={w.err} save={t("acc.copyMark")} width={640}
-      onSubmit={async () => { if (!on.length) return w.setErr(t("acc.eOne")); if (await copy(text)) await w.run({ access: Object.fromEntries(on.map((k) => [k, { s: "asked" }])) }); else w.setErr(t("copyFail")); }}>
+      onSubmit={async () => { if (!on.length) return w.setErr(t("acc.eOne")); if (await copy(text)) { if (!(await w.run({ access: Object.fromEntries(on.map((k) => [k, { s: "asked" }])) }))) await createClient().rpc("seo_link_save", { p_client: clientId, p: { access: { keys: on, email } } }); } else w.setErr(t("copyFail")); }}>
       <div className="flex flex-wrap gap-x-6">{keys.map((k) => { const flip = () => setOn((l) => (l.includes(k) ? l.filter((x) => x !== k) : [...l, k])); return <span key={k} className="flex min-h-[40px] items-center gap-3.5 pl-0.5"><TickBox on={on.includes(k)} label={t(`acc.${k}`)} onClick={flip} /><button type="button" tabIndex={-1} onClick={flip} className="text-[14px] font-medium">{t(`acc.${k}`)}</button></span>; })}</div>
       <p className="whitespace-pre-wrap break-words rounded-xl border border-[#dfe6ed] bg-[#f8fafb] px-4 py-3 text-[13.5px] leading-relaxed">{text}</p>
     </Win>

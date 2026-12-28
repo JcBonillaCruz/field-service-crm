@@ -21,7 +21,7 @@ import type { Access } from "@/lib/billing";
 import type { PayInfo } from "@/components/billing/HeaderPlan";
 import ProfilePanel from "@/components/ProfilePanel";
 import Avatar from "@/components/Avatar";
-import NotificationsProvider from "@/components/NotificationsProvider";
+import NotificationsProvider, { useNotifications } from "@/components/NotificationsProvider";
 import { AppsGrid } from "@/components/AppsMenu";
 import { useInstallApp } from "@/components/InstallPrompt";
 import { BillingAppArt, ConstructionArt, FinanceArt, InventoryArt, JobsArt, MarketingArt, QrArt, SettingsArt, TeamAppArt } from "@/components/AppIcons";
@@ -44,6 +44,7 @@ type NavItem = {
   art?: "dashboard"; // ícono a color (el mismo de la pestaña Dashboard del inicio)
   subs?: boolean; // Paso C.0m: solo si la empresa usa Suscripciones (marketing / SEO)
   modules?: string[]; // Paso 7.2: solo para esos módulos (ej. Revisiones de casa → solo limpieza)
+  badge?: string; // Paso M.5b: número de avisos sin leer que llevan a esa pantalla (sale de la campana, no consulta nada)
   cabinet?: boolean; // Paso C.9: solo fábricas de gabinetes (giro "Cabinet making")
 };
 
@@ -171,9 +172,11 @@ const CONSTRUCTION_NAV: NavItem[] = [
 // Paso M.5a: Marketing y SEO local — solo agencias (marketing / SEO / diseño web). Cada opción entra cuando ya funciona.
 const MKT = "/dashboard/marketing";
 const MARKETING_NAV: NavItem[] = [
-  { label: "Work desk", href: MKT, exclude: [`${MKT}/clients`, `${MKT}/plan`, `${MKT}/packages`], roles: MANAGE, icon: "M4 10.2 12 4l8 6.2V20h-5.5v-5.5h-5V20H4z" },
+  { label: "Work desk", href: MKT, exclude: [`${MKT}/clients`, `${MKT}/plan`, `${MKT}/messages`, `${MKT}/packages`], roles: MANAGE, icon: "M4 10.2 12 4l8 6.2V20h-5.5v-5.5h-5V20H4z" },
   { label: "SEO clients", href: `${MKT}/clients`, addHref: `${MKT}/clients?new=1`, addLabel: "SEO client", roles: MANAGE, icon: "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14a6 6 0 0 1 3.5 6" },
   { label: "Month plan", href: `${MKT}/plan`, addHref: `${MKT}/plan?new=1`, addLabel: "Task", roles: MANAGE, icon: "M4 5h4.5v14H4zM10 5h4.5v9H10zM16 5h4v6h-4z" },
+  // Paso M.5b: lo que se habla con cada cliente por su enlace
+  { label: "Messages", href: `${MKT}/messages`, roles: MANAGE, badge: `${MKT}/messages`, icon: "M4 5h16v11H9l-5 4z" },
   { label: "Packages", href: `${MKT}/packages`, roles: MANAGE, icon: "M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8" },
 ];
 const NAV_BY_APP: Record<AppId, NavItem[]> = { finance: FINANCE_NAV, qr: QR_NAV, inventory: INVENTORY_NAV, jobs: JOBS_NAV, construction: CONSTRUCTION_NAV, marketing: MARKETING_NAV };
@@ -404,6 +407,7 @@ function NavList({ role, onNavigate, forApp, embedded = false }: { role: Role | 
     </span>
   );
 
+  const notices = useNotifications()?.items ?? [];
   const mobile = Boolean(onNavigate); // el menú de hamburguesa (celular)
   const size = mobile ? "text-[15px] py-2.5" : "text-[13px] py-2";
   // Paso 6.3: seleccionado = franja verde menta muy suave + texto/ícono verde oscuro (sin degradado)
@@ -422,6 +426,7 @@ function NavList({ role, onNavigate, forApp, embedded = false }: { role: Role | 
         {!child && caret()}
         {!child && (item.art ? <span className={`bp-nav-art ${active ? "bp-nav-art-on" : ""} ${mobile ? "!-mr-[7px] h-8 w-8" : "!-mr-[5px] h-7 w-7"}`}><span className="flex transition-transform duration-200 group-hover:scale-110"><DashboardArt size={mobile ? 23 : 20} /></span></span> : icon(item.icon))}
         <span className="min-w-0 flex-1 truncate">{tn(navName(item.label))}</span>
+        {item.badge && notices.some((n) => n.href.startsWith(item.badge!)) && <span className="shrink-0 text-[12px] font-semibold tabular-nums text-[#c2410c]">{notices.filter((n) => n.href.startsWith(item.badge!)).length}</span>}
         {!item.href && <span className="shrink-0 rounded-full bg-slate-200/70 px-1.5 py-0.5 text-[10px] font-medium text-slate-400">{tc("soon")}</span>}
       </>
     );
