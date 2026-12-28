@@ -68,7 +68,7 @@ export default function HomeTabs({ firstName, companyId, companyName, companyInd
         {agency ? ts("newTask") : t("createJob")}
       </Link>
       {canAddCustomer && (
-        <Link prefetch={false} href="/dashboard/customers/new"
+        <Link prefetch={false} href={agency ? "/dashboard/marketing/clients?new=1" : "/dashboard/customers/new"}
           className="group inline-flex h-10 items-center gap-1.5 rounded-lg bg-[#0b1f3a] px-3.5 text-[14px] font-semibold text-white shadow-sm transition-all duration-150 hover:-translate-y-px hover:bg-[#152b4d] hover:shadow-md lg:h-11 lg:px-4 lg:text-[15px]">
           <svg viewBox="0 0 20 20" className="h-4 w-4 transition-transform duration-200 group-hover:rotate-90" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M10 4.5v11M4.5 10h11" /></svg>
           {t("addCustomer")}

@@ -53,7 +53,7 @@ export function AppsGrid({ role, onPick, layout = "grid" }: { role?: Role | null
               <span className="flex items-center gap-2 text-[15px] font-semibold text-[#0b1f3a]">{t(`${a.id}.label`)}{on && <span className="rounded-full bg-[#0f766e] px-2 py-0.5 text-[10px] font-semibold text-white">{t("open")}</span>}</span>
               <span className="mt-0.5 block text-[12.5px] leading-snug text-slate-500">{t(`${a.id}.hint`)}</span>
               <span className={`mt-2 flex-wrap gap-1 ${stack ? "hidden" : "flex"}`}>
-                {a.parts.map((p, pi) => <span key={p} className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10.5px] font-medium text-slate-500">{t(`${a.id}.parts.${pi}`)}</span>)}
+                {a.parts.map((p, pi) => !(subs && a.id === "finance" && p === "Customers") && <span key={p} className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10.5px] font-medium text-slate-500">{t(`${a.id}.parts.${pi}`)}</span>)}
               </span>
             </span>
           </Link>
