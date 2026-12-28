@@ -205,7 +205,7 @@ async function pullLf(key: string, place: string, today: string, started: string
     const j = await lfAsk<{ reports?: LfScan[]; next_token?: string | false }>(key, "/v1/reports/", { place_id: place, platform: "google", start_date: from, end_date: today, limit: "100", fieldmask: [...["report_key", "date", "timestamp", "looker_date", "keyword", "atrp", "solv", "grid_size", "radius", "measurement"].map((f) => `reports.*.${f}`), "next_token"].join(","), ...(next ? { next_token: next } : {}) });
     raw.push(...(j?.reports ?? [])); next = j?.next_token ? String(j.next_token) : ""; if (!next) break;
   }
-  const scans = raw.flatMap((s): LfWord[] => { const d = lfDay(s), atrp = Number(s.atrp); return d && s.keyword && s.report_key && atrp > 0 ? [{ k: wordKey(s.keyword), key: s.report_key, atrp: r1(atrp), solv: s.solv == null ? null : r1(Number(s.solv) || 0), d, grid: `${s.grid_size ?? ""}·${s.radius ?? ""}${s.measurement ?? ""}` }] : []; }).sort((a, b) => a.d.localeCompare(b.d));
+  const scans = raw.flatMap((s): LfWord[] => { const d = lfDay(s), atrp = Number(s.atrp); return d && s.keyword && s.report_key && atrp > 0 ? [{ k: wordKey(s.keyword), key: s.report_key, atrp: r1(atrp), solv: s.solv == null ? null : r1(Number(s.solv) || 0), d, grid: `${Number(s.grid_size) || ""}·${Number(s.radius) || ""}${s.measurement ?? ""}` }] : []; }).sort((a, b) => a.d.localeCompare(b.d));
   if (!scans.length) return { metrics: [], recent: {} };
   const by = new Map<string, Map<string, LfWord>>(), last = new Map<string, LfWord>();
   for (const s of scans) { const m = `${s.d.slice(0, 7)}-01`; if (!by.has(m)) by.set(m, new Map()); by.get(m)!.set(s.k, s); last.set(s.k, s); } // el más nuevo gana
