@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { createClient } from "@/lib/supabase/client";
 import { askConfirm, confirmDelete } from "@/lib/confirm";
@@ -9,6 +9,8 @@ import { formatPhone } from "@/lib/types";
 import { docLangOf } from "@/lib/doc-lang";
 import type { NapKey, SeoClientFull } from "@/lib/seo";
 import type { ConnectData } from "@/lib/seo-data";
+import dynamic from "next/dynamic";
+import AddressLine from "@/components/AddressLine";
 import SearchSelect from "@/components/ui/SearchSelect";
 import { Dots, Icon, sInput, sLabel, sLink, sSub } from "@/components/seo/SeoBits";
 import { Win, useWin } from "@/components/seo/SeoWin";
@@ -19,6 +21,22 @@ import { Win, useWin } from "@/components/seo/SeoWin";
 // =====================================================================
 const digits = (s: string) => s.replace(/\D/g, "");
 const phone = (s: string) => (/^\+/.test(s.trim()) || digits(s).length > 11 ? s : digits(s).length >= 10 ? formatPhone(s) : s);
+
+// Paso M.5e3 · El mapa de la dirección. Solo busca cuando ya está completa (número, calle y estado o ZIP), no en cada letra
+const PinMap = dynamic(() => import("@/components/seo/PinMap"), { ssr: false, loading: () => <div className="h-[190px] animate-pulse rounded-[11px] bg-[#eef3f5]" /> });
+const whole = (s: string) => /\d/.test(s) && /,/.test(s) && /(\b[A-Z]{2}\b|\b\d{5}\b)/i.test(s.slice(s.indexOf(",")));
+function AddressMap({ line }: { line: string }) {
+  const t = useTranslations("seo"), q = line.replace(/\s+/g, " ").trim(), ok = whole(q), [hit, setHit] = useState<{ q: string; at: { lat: number; lng: number } | null } | null>(null), first = useRef(true);
+  useEffect(() => {
+    if (!ok) return; let on = true;
+    const go = setTimeout(async () => { const r = await fetch("/api/seo/point", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ line: q }) }).then((x) => x.json()).catch(() => null); if (on) setHit({ q, at: r?.point ?? null }); }, first.current ? 0 : 700);
+    first.current = false; return () => { on = false; clearTimeout(go); };
+  }, [q, ok]);
+  if (!ok) return null;
+  const now = hit?.q === q ? hit : null;
+  return <div className="mt-2.5">{now && !now.at ? <p className={sSub}>{t("ed.mapNo")}</p> : hit?.at ? <PinMap lat={hit.at.lat} lng={hit.at.lng} label={q} /> : <div className="h-[190px] animate-pulse rounded-[11px] bg-[#eef3f5]" />}
+    <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`} target="_blank" rel="noreferrer" className={`inline-flex min-h-[40px] items-center gap-1.5 ${sLink}`}><Icon n="link" size={15} />{t("ed.mapOpen")}</a></div>;
+}
 
 export function EditWindow({ d, boss, onDelete, onClose, onSaved }: { d: SeoClientFull; boss: boolean; onDelete: () => void; onClose: () => void; onSaved: (linked: boolean) => Promise<void> }) {
   const t = useTranslations("seo"), tc = useTranslations("common"), cu = d.customer, nap = d.client.nap;
@@ -72,7 +90,7 @@ export function EditWindow({ d, boss, onDelete, onClose, onSaved }: { d: SeoClie
       <h3 className={h}>{t("ed.biz")}</h3>
       <div className="grid gap-x-4 gap-y-3.5 sm:grid-cols-2">
         <div className={two ? "" : "sm:col-span-2"}>{box("name", t("ed.name"))}</div>{two && box("alias", t("ed.alias"))}
-        <div className="sm:col-span-2">{box("address", n("address"))}</div>
+        <div className="sm:col-span-2"><label htmlFor="ed-address" className={sLabel}>{n("address")}</label><AddressLine id="ed-address" value={v.address} onChange={(x) => { setV((o) => ({ ...o, address: x.slice(0, 300) })); w.setErr(""); }} placeholder={t("ed.addrPh")} className={sInput} /><AddressMap line={v.address} /></div>
         {box("phone", n("phone"), { mode: "tel" })}{box("web", n("web"), { mode: "url" })}
         {box("hours", n("hours"), { area: true, ph: t("nap.hoursPh") })}{box("areas", n("areas"), { area: true, ph: t("nap.areasPh") })}
       </div>

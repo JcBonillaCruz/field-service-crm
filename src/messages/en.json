@@ -17695,7 +17695,10 @@
       "eTaken": "That location belongs to {x}. Remove it from that client first.",
       "lfQ": "Change their location?",
       "lfMsg": "The scans from the previous location will be deleted.",
-      "lfYes": "Change"
+      "lfYes": "Change",
+      "addrPh": "Type the street and pick the address",
+      "mapNo": "We couldn't find this address on the map. Check the spelling.",
+      "mapOpen": "Open in Google Maps"
     },
     "xa": {
       "title": "Audits",

@@ -17883,7 +17883,10 @@
       "eTaken": "Esa ubicación ya es de {x}. Quítasela primero a ese cliente.",
       "lfQ": "¿Cambiar su ubicación?",
       "lfMsg": "Se borran los escaneos que venían de la ubicación anterior.",
-      "lfYes": "Cambiar"
+      "lfYes": "Cambiar",
+      "addrPh": "Escribe la calle y escoge la dirección",
+      "mapNo": "No encontramos esta dirección en el mapa. Revisa que esté bien escrita.",
+      "mapOpen": "Abrir en Google Maps"
     },
     "xa": {
       "title": "Auditorías",
