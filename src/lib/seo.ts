@@ -11,7 +11,23 @@ export const STATUS_COLOR: Record<SeoStatus, string> = { todo: "#7b8b9a", doing:
 export type SeoTask = {
   id: string; client_id: string; client: string; title: string; kind: SeoKind; qty: number; due: string; status: SeoStatus; assignee: string | null;
   approve: boolean; repeat_days: number | null; note: string | null; auto: boolean; waiting_since: string | null; done_at: string | null; month: string;
+  sees: boolean; tr: Tr; url: string | null; // Paso M.5b2: si el cliente la ve, su nombre en el otro idioma y el enlace de lo que se terminó
 };
+export type Tr = { en?: string; es?: string } | null;
+// ---------- Paso M.5b2 · Plan por etapas y cronómetro ----------
+export type SeoStep = SeoTask & { stage: number; secs: number };
+// Los pasos sin id van a nacer del paquete cuando empiece su mes: todavía no se pueden abrir
+export type SeoFutureStep = Pick<SeoTask, "title" | "kind" | "qty" | "due" | "repeat_days"> & { id: null; status: "todo"; sees: true; stage: number; secs: 0 };
+export type SeoPlanData = {
+  today: string; person: string; plan: { start: string; days: number; auto: boolean; names: string[] | null };
+  link: { token: string; is_on: boolean; seen_at: string | null; show_now: boolean };
+  steps: (SeoStep | SeoFutureStep)[]; now: { task_id: string; who: string | null; mine: boolean }[];
+};
+export type SeoNow = { task_id: string; title: string; client_id: string; client: string; started_at: string; note: string | null; url: string | null; at: string; before: number; seen: boolean } | null;
+export const PLAN_DAYS = [30, 60, 90, 180] as const;
+// Primer día de cada etapa (0, 1, 2) y el día siguiente al último (3). Igual que seo_steps en la base.
+export const stageStart = (p: { start: string; days: number }, i: number) => shiftDay(p.start, Math.floor((p.days * i) / 3));
+export const hm = (secs: number) => { const m = Math.max(1, Math.round(secs / 60)), h = Math.floor(m / 60); return h ? `${h} h${m % 60 ? ` ${m % 60} min` : ""}` : `${m} min`; };
 export type SeoClientState = "ok" | "late" | "waiting" | "finished" | "future" | "paused" | "ended";
 export type SeoClientRow = { id: string; customer_id: string; name: string; package: string | null; status: "active" | "paused" | "ended"; started_on: string; n: number; done: number; report_due: string | null; report_done: boolean; state: SeoClientState;
   // Tarjeta del cliente: avance por área, lo que hay que mejorar y lo que debe
@@ -25,7 +41,7 @@ export type SeoBoard = { today: string; month: string; tasks: SeoTask[] };
 
 // ---------- Paquetes ----------
 export type When = "weekday" | "every" | "week" | "day";
-export type PkgTask = { id: string; title: string; kind: SeoKind; qty: number; when: When; n: number; who: string | null; approve: boolean };
+export type PkgTask = { id: string; title: string; kind: SeoKind; qty: number; when: When; n: number; who: string | null; approve: boolean; tr?: Tr };
 export type SeoPackage = { id: string; name: string; price: number; tasks: PkgTask[]; clients: number };
 export const newTaskId = () => crypto.randomUUID().slice(0, 13);
 export const blankPkgTask = (): PkgTask => ({ id: newTaskId(), title: "", kind: "gbp", qty: 1, when: "week", n: 1, who: null, approve: false });

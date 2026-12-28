@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { createClient } from "@/lib/supabase/client";
 import { askConfirm, confirmDelete } from "@/lib/confirm";
 import { useLive } from "@/lib/live";
@@ -11,7 +11,7 @@ import SelectMenu from "@/components/ui/SelectMenu";
 import MoneyInput from "@/components/ui/MoneyInput";
 import { Toast } from "@/components/sales/SalesBits";
 import { MarketingArt, OutlineTag } from "@/components/AppIcons";
-import { EXAMPLES, PkgTask, SeoKind, SeoMember, SeoPackage, When, blankPkgTask, newTaskId } from "@/lib/seo";
+import { EXAMPLES, FIRST_MONTH, PkgTask, SeoKind, SeoMember, SeoPackage, When, blankPkgTask, newTaskId } from "@/lib/seo";
 import { Icon, PAGE, TickBox, kindOptions, sCard, sH2, sInput, sLabel, sLink, sPri, sSec, sSub, useSeoFmt } from "@/components/seo/SeoBits";
 
 type Draft = { id: string | null; name: string; price: number; tasks: PkgTask[]; clients: number };
@@ -76,6 +76,9 @@ function PackageWindow({ companyId, first, team, when, onClose, onSaved }: { com
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const up = (x: Partial<Draft>) => { setV((o) => ({ ...o, ...x })); setErr(""); };
+  // El nombre en el otro idioma solo se pide si la tarea es suya: las de ejemplo ya vienen traducidas
+  const alt = useLocale() === "es" ? "en" : "es";
+  const known = new Set([...EXAMPLES.flatMap((e) => e.tasks.map((x) => t(`ex.${x[0]}`))), ...FIRST_MONTH.map((x) => t(`first.${x.key}`))].map((x) => x.toLowerCase()));
   const task = (id: string, x: Partial<PkgTask>) => up({ tasks: v.tasks.map((y) => (y.id === id ? { ...y, ...x } : y)) });
   const dirty = JSON.stringify(v) !== start;
   const close = useCallback(async () => {
@@ -120,6 +123,7 @@ function PackageWindow({ companyId, first, team, when, onClose, onSaved }: { com
             <SelectMenu value={x.who ?? ""} ariaLabel={t("who")} options={[{ value: "", label: t("accountOwner") }, ...team.map((m) => ({ value: m.user_id, label: m.full_name }))]} onChange={(s) => task(x.id, { who: s || null })} />
             <span className="flex items-center gap-3 pl-2 lg:justify-center lg:pl-0"><TickBox on={x.approve} label={t("approve")} onClick={() => task(x.id, { approve: !x.approve })} /><span className="text-[13.5px] lg:hidden">{t("approveShort")}</span></span>
             <button type="button" aria-label={`${tc("delete")}: ${x.title}`} onClick={() => up({ tasks: v.tasks.filter((y) => y.id !== x.id) })} className="flex h-10 w-10 items-center justify-center justify-self-end rounded-lg text-slate-500 transition-colors hover:bg-[#fff1f2] hover:text-[#b4123c]"><Icon n="trash" size={18} /></button>
+            {x.title.trim() && !known.has(x.title.trim().toLowerCase()) && <input value={x.tr?.[alt] ?? ""} maxLength={120} aria-label={`${t(`tr.${alt}`)}: ${x.title}`} placeholder={t(`tr.${alt}`)} onChange={(e) => task(x.id, { tr: e.target.value ? { [alt]: e.target.value } : undefined })} className={`${sInput} col-span-2 !h-10 !text-[14px] lg:col-span-3`} autoComplete="off" />}
           </li>))}</ul>
         {v.tasks.length < 40 && <button type="button" onClick={() => up({ tasks: [...v.tasks, blankPkgTask()] })} className="mt-1 flex h-11 items-center gap-2 text-[14px] font-semibold text-[#0f766e] hover:text-[#0b1f3a]"><Icon n="plus" />{t("addTask")}</button>}
         {v.clients > 0 && <p className="mt-2 text-[13px] text-[#55657a]">{t("pkNextHint")}</p>}

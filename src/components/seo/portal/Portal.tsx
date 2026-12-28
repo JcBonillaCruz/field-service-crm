@@ -8,20 +8,21 @@ import { OutlineTag } from "@/components/AppIcons";
 import { Lang, PortalBrand, PortalView, QuizQ, Ready, SeoFile, accessHow, answered, isImg, prepare } from "@/lib/seo-portal";
 import type { AccessKey } from "@/lib/seo";
 import { Tx, portalText } from "@/components/seo/portal/text";
+import { Latest, NowCard, PlanCard, PlanTab } from "@/components/seo/portal/Progress";
 
 // =====================================================================
-// Paso M.5b · Lo que ve el cliente de la agencia en su celular: qué se necesita de él, qué se hizo este mes,
+// Paso M.5b · Lo que ve el cliente de la agencia: en qué se trabaja ahora, cuánto va su plan, qué se necesita de él,
 // aprobar o pedir un cambio, mensajes con fotos y el cuestionario (también con la voz).
 // Pregunta si hay algo nuevo con public_seo_ping (directo a la base, un número): no despierta al servidor.
 // =====================================================================
-const card = "rounded-2xl border border-[#e3e9ec] bg-white p-4 sm:p-5";
-const h2 = "text-[16px] font-semibold leading-snug";
+const card = "rounded-2xl border border-[#e3e9ec] bg-white p-4 sm:p-6";
+const h2 = "text-[17px] font-semibold leading-snug";
 const sub = "text-[12.5px] text-[#55657a]";
 const big = "flex min-h-[50px] w-full items-center justify-center gap-2 rounded-[11px] border px-4 text-[15px] font-semibold transition-colors disabled:opacity-60";
 const navy = `${big} border-[#0b1f3a] bg-[#0b1f3a] text-white hover:bg-[#152b4d]`;
 const line = `${big} border-[#cfd8dd] bg-white text-[#0b1f3a] hover:border-[#0b1f3a]`;
 const area = "block w-full rounded-xl border border-[#cfd8dd] bg-white px-3.5 py-3 text-[16px] leading-relaxed outline-none placeholder:text-[#5b6b80] focus:border-[#0b1f3a]";
-const TABS = ["home", "approve", "messages"] as const;
+const TABS = ["home", "plan", "approve", "messages"] as const;
 type Tab = (typeof TABS)[number];
 type Act = (p: Record<string, unknown>) => Promise<boolean>;
 type Up = { list: SeoFile[]; busy: boolean; add: (f: FileList | File[] | Ready | null) => void; drop: (path: string) => void; clear: () => void; set: (l: SeoFile[]) => void };
@@ -34,6 +35,7 @@ export default function Portal({ token, lang, first, brand, preview, tab: tabIn 
   const [tab, setTab] = useState<Tab>(TABS.includes(tabIn as Tab) ? (tabIn as Tab) : "home");
   const [quiz, setQuiz] = useState(tabIn === "quiz" && Boolean(first.quiz));
   const [open, setOpen] = useState<string | null>(null);
+  const [stage, setStage] = useState<number | null>(null);
   const [err, setErr] = useState("");
   const [dead, setDead] = useState(false);
   const here = useSyncExternalStore(never, () => true, () => false); // las horas se escriben con la zona del teléfono, no la del servidor
@@ -69,10 +71,10 @@ export default function Portal({ token, lang, first, brand, preview, tab: tabIn 
         if (r.ok) { const n = await r.json(); if (n === null) setDead(true); else if (Number(n) !== rev.current) { const j = await call({ do: "get" }); if (j?.view) put(j.view as PortalView); } }
       } catch { /* sin conexión */ } finally { busy = false; }
     };
-    const t = setInterval(ask, tab === "messages" ? 15000 : 60000);
+    const t = setInterval(ask, 15000);
     document.addEventListener("visibilitychange", ask);
     return () => { clearInterval(t); document.removeEventListener("visibilitychange", ask); };
-  }, [tab, token, call, put, dead]);
+  }, [token, call, put, dead]);
   // Abrir Mensajes = leídos
   const last = v.messages[v.messages.length - 1]?.id;
   useEffect(() => {
@@ -80,7 +82,7 @@ export default function Portal({ token, lang, first, brand, preview, tab: tabIn 
     call({ do: "read" }).then((j) => { if (j) setV((o) => ({ ...o, unread: 0 })); });
   }, [tab, quiz, last, v.unread, preview, call]);
 
-  const go = (t: Tab, id: string | null = null) => { setTab(t); setQuiz(false); setOpen(id); setErr(""); window.scrollTo({ top: 0 }); window.history.replaceState(null, "", `${window.location.pathname}?${new URLSearchParams({ t, ...(preview ? { preview: "1" } : {}), ...(new URLSearchParams(window.location.search).get("lang") ? { lang } : {}) })}`); };
+  const go = (t: Tab, id: string | null = null, s: number | null = null) => { setTab(t); setStage(s); setQuiz(false); setOpen(id); setErr(""); window.scrollTo({ top: 0 }); window.history.replaceState(null, "", `${window.location.pathname}?${new URLSearchParams({ t, ...(preview ? { preview: "1" } : {}), ...(new URLSearchParams(window.location.search).get("lang") ? { lang } : {}) })}`); };
   const startQuiz = () => { setQuiz(true); setErr(""); window.scrollTo({ top: 0 }); };
   const step = (n: number) => { const i = TABS.indexOf(tab) + n; if (TABS[i]) go(TABS[i]); };
   const swipe = useSwipe(() => step(-1), () => step(1));
@@ -88,8 +90,10 @@ export default function Portal({ token, lang, first, brand, preview, tab: tabIn 
   const waiting = v.approvals.filter((a) => a.status === "waiting");
   const one = v.approvals.find((a) => a.id === open) ?? null;
   const badge = (t: Tab) => (t === "approve" ? waiting.length : t === "messages" ? v.unread : 0);
-  const icon: Record<Tab, IconName> = { home: "home", approve: "check", messages: "chat" };
-  const title = quiz ? L.quizT : tab === "home" ? L.hi(v.first) : tab === "approve" ? one?.title ?? L.approve : L.messages;
+  const icon: Record<Tab, IconName> = { home: "home", plan: "board", approve: "check", messages: "chat" };
+  const title = quiz ? L.quizT : tab === "home" ? L.hi(v.first) : tab === "plan" ? L.planT(v.plan.days) : tab === "approve" ? one?.title ?? L.approve : L.messages;
+  const wide = !quiz && (tab === "home" || tab === "plan") ? "max-w-[1120px]" : "max-w-[680px]";
+  const toLang = (l: Lang) => `?${new URLSearchParams({ lang: l, t: quiz ? "quiz" : tab, ...(preview ? { preview: "1" } : {}) })}`;
   const Num = ({ n }: { n: number }) => (n > 0 ? <span className="flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#b34a17] px-1 text-[11px] font-bold leading-none text-white">{n}</span> : null);
 
   if (dead) return <main lang={lang} className="flex min-h-dvh items-center justify-center bg-[#f6f8f9] px-6 text-center text-[16px] font-medium text-[#0b1f3a]">{L.eOff}</main>;
@@ -97,22 +101,23 @@ export default function Portal({ token, lang, first, brand, preview, tab: tabIn 
     <main lang={lang} className="flex min-h-dvh flex-col bg-[#f6f8f9] text-[#0b1f3a]">
       {preview && <p className="bg-[#0b1f3a] px-4 py-2 text-center text-[13px] font-medium text-white">{L.preview}</p>}
       <header className="border-b border-[#e3e9ec] bg-white">
-        <div className="mx-auto w-full max-w-[680px] px-5 pb-3.5 pt-5">
+        <div className={`mx-auto w-full px-5 pb-3.5 pt-4 ${wide}`}>
           <div className="flex min-h-[32px] items-center justify-between gap-3">
             {brand.logo ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={brand.logo} alt={brand.company} className="max-h-14 max-w-[200px] object-contain object-left" /> : <span className="text-[13px] font-semibold text-[#55657a]">{brand.company}</span>}
-            <a href={`?${new URLSearchParams({ lang: lang === "es" ? "en" : "es", t: quiz ? "quiz" : tab, ...(preview ? { preview: "1" } : {}) })}`} className="-mr-2 flex min-h-[40px] items-center px-2 text-[13px] font-semibold text-[#0f766e]">{L.other}</a>
+            <nav aria-label={L.langs} className="-mr-2 flex shrink-0">{(["es", "en"] as Lang[]).map((l) => <a key={l} href={toLang(l)} hrefLang={l} lang={l} aria-current={l === lang ? "true" : undefined} onClick={() => { document.cookie = `bp_client_lang=${l}; path=/client; max-age=31536000; samesite=lax`; }} className={`flex min-h-[44px] items-center gap-1.5 px-2 text-[13.5px] ${l === lang ? "font-semibold text-[#0b1f3a]" : "font-medium text-[#55657a] hover:text-[#0b1f3a]"}`}><span aria-hidden="true" className={`flex h-4 w-4 items-center justify-center rounded-full border-[1.6px] ${l === lang ? "border-[#0f766e]" : "border-[#8fa1ac]"}`}>{l === lang && <span className="h-2 w-2 rounded-full bg-[#0f766e]" />}</span>{l === "es" ? "Español" : "English"}</a>)}</nav>
           </div>
           <div className="mt-1 flex items-center gap-1.5">
             {(quiz || one) && <button type="button" onClick={() => (quiz ? go("home") : setOpen(null))} aria-label={L.back} className="-ml-3 flex h-10 w-10 shrink-0 items-center justify-center rounded-full hover:bg-[#eef3f5]"><Icon n="left" size={20} width={2} /></button>}
-            <h1 className="min-w-0 break-words text-[20px] font-semibold leading-tight">{title}</h1>
+            <h1 className="min-w-0 break-words text-[22px] font-semibold leading-tight">{title}</h1>
           </div>
           <nav aria-label={L.menu} className="-mb-3.5 mt-3 hidden gap-6 sm:flex">{TABS.map((t) => <button key={t} type="button" onClick={() => go(t)} aria-current={tab === t && !quiz ? "page" : undefined} className={`flex h-11 items-center gap-1.5 border-b-[3px] text-[14px] ${tab === t && !quiz ? "border-[#0f766e] font-semibold text-[#0f766e]" : "border-transparent font-medium text-[#55657a] hover:text-[#0b1f3a]"}`}>{L[t]}<Num n={badge(t)} /></button>)}</nav>
         </div>
       </header>
-      <div {...(quiz ? {} : swipe)} className="mx-auto flex w-full max-w-[680px] flex-1 flex-col gap-3.5 px-4 pb-6 pt-4">
+      <div {...(quiz ? {} : swipe)} className={`mx-auto flex w-full flex-1 flex-col gap-4 px-4 pb-6 pt-4 sm:px-5 ${wide}`}>
         {err && <p role="alert" className="rounded-xl border border-[#e11d48] bg-white px-4 py-3 text-[14px] font-medium text-[#b4123c]">{err}</p>}
         {quiz && v.quiz ? <Quiz key="quiz" v={v} L={L} act={act} call={call} setErr={setErr} token={token} preview={preview} onHome={() => go("home")} />
           : tab === "home" ? <Home v={v} L={L} lang={lang} tag={tag} day={day} act={act} go={go} startQuiz={startQuiz} brand={brand} />
+          : tab === "plan" ? <PlanTab key={stage ?? "p"} v={v} L={L} lang={lang} tag={tag} when={day} start={stage} token={token} />
           : tab === "approve" ? (one ? <Approve key={one.id} a={one} L={L} act={act} call={call} setErr={setErr} preview={preview} token={token} onBack={() => setOpen(null)} /> : <Approvals v={v} L={L} day={day} onOpen={(id) => { setOpen(id); window.scrollTo({ top: 0 }); }} />)
           : <Chat v={v} L={L} tag={tag} day={day} act={act} call={call} setErr={setErr} token={token} preview={preview} go={go} />}
         {brand.powered && tab !== "messages" && <p className="mt-auto pt-3 text-center text-[12px] text-[#55657a]">{L.sentWith} <b className="text-[#0b1f3a]">Bright</b><b className="text-[#c2410c]">Pro</b></p>}
@@ -165,7 +170,7 @@ function Pick({ up, label, children, className, multiple = true, pdf }: { up: Up
 }
 
 // ---------- Inicio ----------
-function Home({ v, L, lang, tag, day, act, go, startQuiz, brand }: { v: PortalView; L: Tx; lang: Lang; tag: string; day: (s: string) => string; act: Act; go: (t: Tab, id?: string | null) => void; startQuiz: () => void; brand: PortalBrand }) {
+function Home({ v, L, lang, tag, day, act, go, startQuiz, brand }: { v: PortalView; L: Tx; lang: Lang; tag: string; day: (s: string) => string; act: Act; go: (t: Tab, id?: string | null, s?: number | null) => void; startQuiz: () => void; brand: PortalBrand }) {
   const [how, setHow] = useState<AccessKey | null>(null);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -174,9 +179,10 @@ function Home({ v, L, lang, tag, day, act, go, startQuiz, brand }: { v: PortalVi
   const n = waiting.length + v.access.length + (v.photos ? 1 : 0) + (quizOn ? 1 : 0);
   const row = (icon: IconName, a: string, b: string, onClick: () => void, key: string, expanded?: boolean) => (
     <button key={key} type="button" onClick={onClick} aria-expanded={expanded} className="group grid w-full grid-cols-[22px_minmax(0,1fr)_16px] items-center gap-3 border-t border-[#edf1f3] py-3 text-left"><Icon n={icon} size={20} color="#97480c" /><span className="min-w-0"><span className="block break-words text-[14px] font-medium group-hover:text-[#0f766e]">{a}</span><span className={`block ${sub}`}>{b}</span></span><span className={`text-[#7b8b9a] transition-transform ${expanded ? "rotate-90" : ""}`}><Icon n="right" /></span></button>);
-  const month = new Date(`${v.today}T12:00:00`).toLocaleDateString(tag, { month: "long" }), Month = month.charAt(0).toUpperCase() + month.slice(1);
-  const pct = v.month.n ? v.month.done / v.month.n : 0, C = 2 * Math.PI * 25;
   return (<>
+    <NowCard v={v} L={L} lang={lang} />
+    <PlanCard v={v} L={L} tag={tag} onStage={(i) => go("plan", null, i)} />
+    <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
     <section className={card}>
       <h2 className={`${h2} ${n ? "mb-2" : ""}`}>{n ? L.need(n) : L.needNone}</h2>
       {!n && <p className="mt-1 text-[13.5px] text-[#55657a]">{L.needNoneS}</p>}
@@ -190,14 +196,9 @@ function Home({ v, L, lang, tag, day, act, go, startQuiz, brand }: { v: PortalVi
       {v.photos && row("image", L.pho(left), [v.photos.got ? L.phoGot(v.photos.got, v.photos.want) : L.phoS, v.photos.note].filter(Boolean).join(" · "), () => go("messages"), "photos")}
       {quizOn && row("quiz", L.qz, L.qzS(v.quiz!.filter(answered).length, v.quiz!.length), startQuiz, "quiz")}
     </section>
-    <section className={card}>
-      <div className="flex items-center gap-4">
-        {v.month.n > 0 && <span role="img" aria-label={`${L.ring}: ${Math.round(pct * 100)}%`} className="relative flex h-[60px] w-[60px] shrink-0 items-center justify-center text-[14px] font-semibold tabular-nums"><svg aria-hidden="true" viewBox="0 0 60 60" className="absolute inset-0 -rotate-90" fill="none" strokeWidth="6"><circle cx="30" cy="30" r="25" stroke="#e8edf0" />{pct > 0 && <circle cx="30" cy="30" r="25" stroke="#0f766e" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - pct)} />}</svg>{Math.round(pct * 100)}%</span>}
-        <div className="min-w-0"><h2 className={h2}>{v.month.n ? L.month(Month, v.month.done, v.month.n) : L.did}</h2>{!v.did.length && <p className="mt-1 text-[13.5px] text-[#55657a]">{L.didNone}</p>}</div>
-      </div>
-      {v.did.length > 0 && <ul className="mt-3">{v.did.map((x, i) => <li key={i} className="grid grid-cols-[22px_minmax(0,1fr)] items-center gap-3 border-t border-[#edf1f3] py-2.5"><Icon n="check" size={20} color="#0f766e" width={2.2} /><span><span className="block text-[14px] font-medium">{x.title}{x.qty > 1 ? ` · ${x.qty}` : ""}</span><span className={sub}>{day(x.at)}</span></span></li>)}</ul>}
-    </section>
-    {v.quiz && v.quiz_done && <button type="button" onClick={startQuiz} className={line}><Icon n="pencil" />{L.edit}</button>}
+    <Latest v={v} L={L} lang={lang} when={day} onAll={() => go("plan")} />
+    </div>
+    {v.quiz && v.quiz_done && <button type="button" onClick={startQuiz} className={`${line} sm:mx-auto sm:max-w-[340px]`}><Icon n="pencil" />{L.edit}</button>}
   </>);
 }
 

@@ -1,4 +1,4 @@
-import type { AccessKey } from "@/lib/seo";
+import type { AccessKey, SeoKind, Tr } from "@/lib/seo";
 
 // =====================================================================
 // Paso M.5b · Enlace del cliente: tipos, preguntas de ejemplo y archivos. Lo usan la pantalla del cliente y la de la agencia.
@@ -13,12 +13,18 @@ export type ApprovalStatus = "waiting" | "approved" | "changes" | "canceled";
 // ---------- Lo que ve el cliente ----------
 export type PortalView = {
   rev: number; today: string; first: string; business: string;
-  month: { n: number; done: number }; did: { title: string; qty: number; at: string }[];
+  // Paso M.5b2: su plan por etapas, en qué estamos ahora y lo que se ha hecho. El tiempo trabajado nunca llega aquí.
+  plan: { start: string; days: number; day: number; names: string[] | null; on_time: boolean; steps: PortalStep[] };
+  now: { title: string; tr: Tr; kind: SeoKind; who: string; note: string | null }[];
+  did: { title: string; tr: Tr; qty: number; kind: SeoKind; at: string; url: string | null }[];
   approvals: { id: string; title: string; note: string | null; url: string | null; files: SeoFile[]; status: ApprovalStatus; answer: string | null; at: string; answered_at: string | null }[];
   access: AccessKey[]; access_email: string | null; photos: { want: number; got: number; note: string | null } | null;
   quiz: QuizQ[] | null; quiz_done: boolean; unread: number;
   messages: { id: number; mine: boolean; author: string | null; kind: MsgKind; body: string | null; files: SeoFile[]; approval_id: string | null; at: string }[];
 };
+export type PortalStep = { stage: number; title: string; tr: Tr; qty: number; kind: SeoKind; due: string; st: "todo" | "doing" | "waiting" | "done"; url: string | null };
+// El nombre de una tarea en el idioma que está leyendo el cliente
+export const inLang = (x: { title: string; tr: Tr; qty?: number }, lang: Lang) => `${x.tr?.[lang] || x.title}${(x.qty ?? 1) > 1 ? ` · ${x.qty}` : ""}`;
 export type PortalBrand = { company: string; logo: string | null; phone: string | null; powered: boolean };
 
 // ---------- Lo que ve la agencia ----------

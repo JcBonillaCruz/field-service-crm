@@ -27,7 +27,7 @@ type WinName = "approval" | "photos" | "quiz" | "remind" | "pending" | "new" | n
 // Paso M.5b · Mensajes: a la izquierda los clientes, en medio la conversación, a la derecha lo que falta de su parte.
 // En el celular: primero la lista y luego la conversación; "Pendiente" abre en ventana.
 // =====================================================================
-export default function SeoMessages({ companyId, company, inbox, first, clients, team, ask }: { companyId: string; company: string; inbox: InboxRow[]; first: SeoThreadData | null; clients: ClientName[]; team: SeoMember[]; ask?: string }) {
+export default function SeoMessages({ companyId, company, inbox, first, clients, team, ask, send }: { companyId: string; company: string; inbox: InboxRow[]; first: SeoThreadData | null; clients: ClientName[]; team: SeoMember[]; ask?: string; send?: boolean }) {
   const sel = clients.find((c) => c.id === useSearchParamsClient())?.id ?? null;
   const [rows, setRows] = useState(inbox);
   const [d, setD] = useState(first);
@@ -66,6 +66,7 @@ export default function SeoMessages({ companyId, company, inbox, first, clients,
   useEffect(() => { if (mine && markRead && document.visibilityState === "visible") markRead(mine.split(",")); }, [mine, markRead]);
   // Viene de una tarea: abre "Pedir aprobación" ya con ella
   const asked = useRef(false);
+  useEffect(() => { if (asked.current || !d || d.client.id !== sel || !send) return; asked.current = true; setWin("remind"); }, [send, d, sel]); // "Mandárselo" desde la ficha
   useEffect(() => { if (asked.current || !ask || !d || d.client.id !== sel) return; const x = d.tasks.find((y) => y.id === ask); asked.current = true; if (x) { setPreset({ task_id: x.id, title: x.title }); setWin("approval"); } }, [ask, d, sel]);
 
   const pick = (id: string | null) => { setWin(null); window.history[id && !sel ? "pushState" : "replaceState"](null, "", id ? `${URL_OF}?client=${id}` : URL_OF); };

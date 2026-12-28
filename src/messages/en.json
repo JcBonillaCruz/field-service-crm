@@ -16364,7 +16364,8 @@
     "tab": {
       "summary": "Overview",
       "plan": "Month plan",
-      "billing": "Billing"
+      "billing": "Billing",
+      "work": "Work plan"
     },
     "account": "Account",
     "sinceDay": "client since {day}",
@@ -16628,6 +16629,70 @@
       "apFiles": "Add photo or PDF",
       "eTitle": "Write what they're approving.",
       "eUrl": "That link doesn't look right. E.g. https://yoursite.com/plano"
+    },
+    "sees": "The client sees it in their plan",
+    "seesS": "They see the name, the date and when it was finished. Not the note or the time.",
+    "url": "Link to show the result (optional)",
+    "urlHint": "The page, post or profile. The client opens it from their progress.",
+    "tr": {
+      "en": "How it reads in English (optional)",
+      "es": "How it reads in Spanish (optional)",
+      "ph": "If your client uses their link in that language"
+    },
+    "lk": {
+      "copy": "Copy link",
+      "see": "View as client",
+      "send": "Send it"
+    },
+    "tm": {
+      "now": "Working on now",
+      "seen": "Your client sees it live",
+      "unseen": "Only you see it",
+      "total": "{x} in total.",
+      "onlyYou": "Only you see the time.",
+      "fix": "Correct",
+      "pause": "Pause",
+      "finish": "Finish",
+      "start": "Start",
+      "started": "Started. The clock is running.",
+      "note": "Tell your client how it's going (optional)",
+      "notePh": "E.g. The text is ready, photos are next",
+      "finishT": "Finish task",
+      "fixT": "Correct the time",
+      "fixS": "How long this session has really been.",
+      "h": "hours",
+      "m": "minutes",
+      "long": "It has been running for over 8 hours. If you forgot to pause it, correct the time. Your client no longer sees it as “right now”.",
+      "eUrl": "That link isn't valid.",
+      "eState": "That task is waiting on the client or already done.",
+      "eFix": "Up to 24 hours."
+    },
+    "wp": {
+      "title": "{n}-day plan",
+      "range": "{a} to {b}.",
+      "day": "Today is day {n}.",
+      "over": "It has ended.",
+      "change": "Change plan",
+      "next": "Start a new plan",
+      "changeS": "The plan is split into 3 equal stages. Task dates don't change.",
+      "showNow": "The client sees what I'm working on",
+      "s0": "Build the base",
+      "s1": "Grow",
+      "s2": "Maintain and climb",
+      "worked": "{x} of work",
+      "sees": "The client sees it",
+      "private": "Only you see it",
+      "timeHint": "The time is never shown to the client.",
+      "born": "Created automatically when its month starts",
+      "howLong": "How long",
+      "days": "{n} days",
+      "m6": "6 months",
+      "other": "Other",
+      "daysW": "days",
+      "names": "Stage names",
+      "namesS": "If you change them, the client reads them exactly as you write them, in both languages.",
+      "eDays": "Enter between 14 and 366 days.",
+      "eNames": "Name all 3 stages."
     }
   }
 }

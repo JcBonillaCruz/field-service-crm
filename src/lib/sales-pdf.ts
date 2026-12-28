@@ -33,7 +33,7 @@ const LINE = rgb(0.86, 0.88, 0.91);
 const RED = rgb(0.86, 0.15, 0.27);
 const SHADE = rgb(0.96, 0.957, 0.953);
 
-async function loadImage(pdf: PDFDocument, url: string | null): Promise<PDFImage | null> {
+export async function loadImage(pdf: PDFDocument, url: string | null): Promise<PDFImage | null> {
   if (!url) return null;
   try {
     let bytes: Uint8Array;

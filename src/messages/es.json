@@ -16552,7 +16552,8 @@
     "tab": {
       "summary": "Resumen",
       "plan": "Plan del mes",
-      "billing": "Cobros"
+      "billing": "Cobros",
+      "work": "Plan de trabajo"
     },
     "account": "Cuenta",
     "sinceDay": "cliente desde el {day}",
@@ -16816,6 +16817,70 @@
       "apFiles": "Agregar foto o PDF",
       "eTitle": "Escribe qué va a aprobar.",
       "eUrl": "Ese enlace no se ve bien. Ej. https://tupagina.com/plano"
+    },
+    "sees": "El cliente la ve en su plan",
+    "seesS": "Ve el nombre, la fecha y cuándo se terminó. La nota y el tiempo no.",
+    "url": "Enlace para que vea el resultado (opcional)",
+    "urlHint": "La página, el post o la ficha. El cliente lo abre desde su avance.",
+    "tr": {
+      "en": "Cómo la lee en inglés (opcional)",
+      "es": "Cómo la lee en español (opcional)",
+      "ph": "Si tu cliente ve su enlace en ese idioma"
+    },
+    "lk": {
+      "copy": "Copiar enlace",
+      "see": "Ver como cliente",
+      "send": "Mandárselo"
+    },
+    "tm": {
+      "now": "Trabajando ahora",
+      "seen": "Tu cliente lo ve en vivo",
+      "unseen": "Solo lo ves tú",
+      "total": "Lleva {x} en total.",
+      "onlyYou": "El tiempo solo lo ves tú.",
+      "fix": "Corregir",
+      "pause": "Pausar",
+      "finish": "Terminar",
+      "start": "Empezar",
+      "started": "Empezaste. El tiempo está corriendo.",
+      "note": "Cuéntale al cliente cómo vas (opcional)",
+      "notePh": "Ej. Ya está el texto, faltan las fotos",
+      "finishT": "Terminar tarea",
+      "fixT": "Corregir el tiempo",
+      "fixS": "Cuánto llevas de verdad esta vez.",
+      "h": "horas",
+      "m": "minutos",
+      "long": "Lleva más de 8 horas corriendo. Si se te olvidó pausarlo, corrige el tiempo. Tu cliente ya no lo ve como «en este momento».",
+      "eUrl": "Ese enlace no está bien escrito.",
+      "eState": "Esa tarea espera al cliente o ya se terminó.",
+      "eFix": "Hasta 24 horas."
+    },
+    "wp": {
+      "title": "Plan de {n} días",
+      "range": "Del {a} al {b}.",
+      "day": "Hoy es el día {n}.",
+      "over": "Ya terminó.",
+      "change": "Cambiar plan",
+      "next": "Empezar plan nuevo",
+      "changeS": "El plan se reparte en 3 etapas iguales. Las tareas no cambian de fecha.",
+      "showNow": "El cliente ve en qué estoy trabajando",
+      "s0": "Poner la base",
+      "s1": "Crecer",
+      "s2": "Mantener y subir",
+      "worked": "{x} de trabajo",
+      "sees": "El cliente la ve",
+      "private": "Solo tú la ves",
+      "timeHint": "El tiempo nunca se le muestra al cliente.",
+      "born": "Se crea sola cuando empiece su mes",
+      "howLong": "Cuánto dura",
+      "days": "{n} días",
+      "m6": "6 meses",
+      "other": "Otro",
+      "daysW": "días",
+      "names": "Nombre de las etapas",
+      "namesS": "Si los cambias, el cliente los lee tal como los escribas, en los dos idiomas.",
+      "eDays": "Pon entre 14 y 366 días.",
+      "eNames": "Ponle nombre a las 3 etapas."
     }
   }
 }

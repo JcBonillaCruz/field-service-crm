@@ -14,15 +14,17 @@ import SelectMenu from "@/components/ui/SelectMenu";
 import DatePicker from "@/components/ui/DatePicker";
 import { useSwipe } from "@/components/ui/useSwipe";
 import { OutlineTag } from "@/components/AppIcons";
-import { ACCESS_KEYS, AccessKey, AccessState, NAP_KEYS, NapKey, SeoClientFull, SeoMember, SeoPackage, SeoStatus, SeoTask, dayDiff, lockUntil } from "@/lib/seo";
+import { ACCESS_KEYS, AccessKey, AccessState, NAP_KEYS, NapKey, SeoClientFull, SeoMember, SeoNow, SeoPackage, SeoPlanData, SeoStatus, SeoTask, dayDiff, lockUntil } from "@/lib/seo";
 import { ClientDot, Dots, Icon, IconName, PAGE, Ring, StateTag, TickBox, sCard, sH2, sInput, sLabel, sLink, sPri, sSec, sSub, useCopy, useSeoFmt, useSeoToast } from "@/components/seo/SeoBits";
 import { Save, Win, useWin } from "@/components/seo/SeoWin";
 import { accessHow } from "@/lib/seo-portal";
 import PlanBoard from "@/components/seo/PlanBoard";
 import TaskWindow, { TaskPreset } from "@/components/seo/TaskWindow";
 import { useMoveTask } from "@/components/seo/useTasks";
+import WorkPlan, { LinkStrip } from "@/components/seo/WorkPlan";
+import { NowCard, useTimer } from "@/components/seo/Timer";
 
-const TABS = ["summary", "plan", "billing"] as const;
+const TABS = ["summary", "work", "plan", "billing"] as const;
 type Tab = (typeof TABS)[number];
 type WinName = "nap" | "cats" | "ask" | "account" | null;
 const ACT_ICON: Record<string, IconName> = { done: "check", undone: "left", waiting: "clock", nap: "store", category: "lock", access: "tune", package: "box", status: "tune", added: "people", ask: "eye", approved: "check", changes: "pencil", photos: "image", photos_ask: "image", quiz: "quiz", quiz_ask: "quiz", opened: "link" };
@@ -30,11 +32,12 @@ const ACT_ICON: Record<string, IconName> = { done: "check", undone: "left", wait
 // =====================================================================
 // Paso M.5a · Ficha del cliente: datos exactos (NAP), categorías con candado de 6 meses, accesos SIN contraseñas, su plan y sus cobros.
 // =====================================================================
-export default function SeoClient({ first, packages, team, boss, email, tab: tabIn }: { first: SeoClientFull; packages: Pick<SeoPackage, "id" | "name">[]; team: SeoMember[]; boss: boolean; email: string; tab?: string }) {
+export default function SeoClient({ first, firstPlan, firstNow, packages, team, boss, email, tab: tabIn }: { first: SeoClientFull; firstPlan: SeoPlanData; firstNow: SeoNow; packages: Pick<SeoPackage, "id" | "name">[]; team: SeoMember[]; boss: boolean; email: string; tab?: string }) {
   const tc = useTranslations("common");
   const sx = useSalesTx();
   const router = useRouter();
   const [d, setD] = useState(first);
+  const [wp, setWp] = useState(firstPlan);
   const [tab, setTab] = useState<Tab>(TABS.includes(tabIn as Tab) ? (tabIn as Tab) : "summary");
   const [win, setWin] = useState<WinName>(null);
   const [open, setOpen] = useState<{ task: SeoTask | null; preset?: TaskPreset } | null>(null);
@@ -42,13 +45,17 @@ export default function SeoClient({ first, packages, team, boss, email, tab: tab
   const f = useSeoFmt(d.today), t = f.t, c = d.client;
   const copy = useCopy(setToast);
   const turn = useRef(0);
-  useEffect(() => { setD(first); turn.current++; }, [first]);
+  useEffect(() => { setD(first); setWp(firstPlan); turn.current++; }, [first, firstPlan]);
   const reload = useCallback(async () => {
-    const me = ++turn.current, { data, error } = await createClient().rpc("seo_client_get", { p_id: c.id });
-    if (me === turn.current && !error && data) setD(data as SeoClientFull);
+    const me = ++turn.current, sb = createClient(), [a, b] = await Promise.all([sb.rpc("seo_client_get", { p_id: c.id }), sb.rpc("seo_plan_get", { p_client: c.id })]);
+    if (me !== turn.current) return;
+    if (!a.error && a.data) setD(a.data as SeoClientFull);
+    if (!b.error && b.data) setWp(b.data as SeoPlanData);
   }, [c.id]);
   const move = useMoveTask(setToast, f.near, reload);
-  useLive(["seo_tasks", "seo_clients", "sales_docs"], () => reload());
+  const tm = useTimer(c.company_id, firstNow, setToast, reload);
+  const soon = useRef<ReturnType<typeof setTimeout>>();
+  useLive(["seo_tasks", "seo_clients", "seo_time", "sales_docs"], () => { clearTimeout(soon.current); soon.current = setTimeout(reload, 180); }); // varios avisos juntos = una sola recarga
   const pick = (x: Tab) => { setTab(x); window.history.replaceState(null, "", `/dashboard/marketing/clients/${c.id}${x === "summary" ? "" : `?tab=${x}`}`); };
   const step = (n: number) => { const i = TABS.indexOf(tab) + n; if (TABS[i]) pick(TABS[i]); };
   const swipe = useSwipe(() => step(-1), () => step(1));
@@ -132,7 +139,8 @@ export default function SeoClient({ first, packages, team, boss, email, tab: tab
       <div role="tablist" className="-mx-4 mb-5 flex gap-6 overflow-x-auto border-b border-[#dfe6ea] px-4 sm:mx-0 sm:px-0">{TABS.map((x) => <button key={x} type="button" role="tab" aria-selected={tab === x} onClick={() => pick(x)} className={`h-11 shrink-0 whitespace-nowrap border-b-[3px] text-[14px] transition-colors ${tab === x ? "border-[#0f766e] font-semibold text-[#0f766e]" : "border-transparent font-medium text-[#55657a] hover:text-[#0b1f3a]"}`}>{t(`tab.${x}`)}</button>)}</div>
       {/* En el plan el dedo cambia de columna, no de pestaña */}
       <div {...(tab === "plan" ? {} : swipe)}>
-        {tab === "summary" ? summary : tab === "billing" ? billing : <PlanBoard tasks={d.board} today={d.today} team={team} showClient={false} onOpen={(task) => setOpen({ task })} onMove={onMove} onAdd={(status) => setOpen({ task: null, preset: { client_id: c.id, status } })} />}
+        {(tab === "summary" || tab === "work") && <LinkStrip d={wp} clientId={c.id} copy={copy} />}
+        {tab === "work" ? <div className="space-y-5"><NowCard tm={tm} showClient={tm.now?.client_id !== c.id} /><div><WorkPlan d={wp} clientId={c.id} tm={tm} onOpen={(task) => setOpen({ task })} onAdd={(due) => setOpen({ task: null, preset: { client_id: c.id, due } })} onChanged={(m) => { setToast(m); reload(); }} /></div></div> : tab === "summary" ? summary : tab === "billing" ? billing : <PlanBoard tasks={d.board} today={d.today} team={team} showClient={false} onOpen={(task) => setOpen({ task })} onMove={onMove} onAdd={(status) => setOpen({ task: null, preset: { client_id: c.id, status } })} />}
       </div>
       {open && <TaskWindow key={open.task?.id ?? "new"} companyId={c.company_id} task={open.task} preset={open.preset} clients={names} team={team} today={d.today} onClose={() => setOpen(null)} onSaved={(m) => { setOpen(null); setToast(m); reload(); }} />}
       {win === "nap" && <NapWindow nap={c.nap} onSave={save} onClose={() => setWin(null)} />}

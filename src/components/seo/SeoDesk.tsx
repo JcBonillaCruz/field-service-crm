@@ -6,17 +6,18 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { createClient } from "@/lib/supabase/client";
 import { useLive } from "@/lib/live";
-import { SeoAlert, SeoDeskData, SeoMember, SeoTask, dayDiff, lockUntil, taskName } from "@/lib/seo";
+import { SeoAlert, SeoDeskData, SeoMember, SeoNow, SeoTask, dayDiff, lockUntil, taskName } from "@/lib/seo";
 import { ClientCards, DueTag, Icon, IconName, PAGE, TickBox, Who, clientHref, sCard, sH2, sLink, sPri, sSec, sSub, useSeoFmt, useSeoToast } from "@/components/seo/SeoBits";
 import TaskWindow, { ClientName } from "@/components/seo/TaskWindow";
 import NewSeoClient from "@/components/seo/NewSeoClient";
 import { useMoveTask } from "@/components/seo/useTasks";
+import { NowCard, StartBtn, useTimer } from "@/components/seo/Timer";
 import { MarketingArt } from "@/components/AppIcons";
 
 // =====================================================================
 // Paso M.5a · Mesa de trabajo: lo que toca hoy en todas las cuentas. Todo llega en una sola llamada (seo_desk).
 // =====================================================================
-export default function SeoDesk({ companyId, first, team, boss, me }: { companyId: string; first: SeoDeskData; team: SeoMember[]; boss: boolean; me: string }) {
+export default function SeoDesk({ companyId, first, firstNow, team, boss, me }: { companyId: string; first: SeoDeskData; firstNow: SeoNow; team: SeoMember[]; boss: boolean; me: string }) {
   const tc = useTranslations("common");
   const router = useRouter();
   const [d, setD] = useState(first);
@@ -32,6 +33,7 @@ export default function SeoDesk({ companyId, first, team, boss, me }: { companyI
   }, [companyId]);
   const move = useMoveTask(setToast, f.near, reload);
   useLive(["seo_tasks", "seo_clients", "seo_packages", "sales_docs", "seo_messages"], () => reload());
+  const tm = useTimer(companyId, firstNow, setToast, reload);
   const [allAlerts, setAllAlerts] = useState(false);
   const [saving, setSaving] = useState("");
   async function tick(x: SeoTask) {
@@ -72,6 +74,7 @@ export default function SeoDesk({ companyId, first, team, boss, me }: { companyI
         <section className={`${sCard} flex flex-col items-center px-6 py-14 text-center`}><MarketingArt size={72} /><h2 className="mt-3 text-[17px] font-bold">{t("emptyT")}</h2><p className="mt-1 max-w-md text-[14px] text-[#55657a]">{t("emptyS")}</p>
           <div className="mt-5 flex flex-wrap justify-center gap-2.5"><Link prefetch={false} href="/dashboard/marketing/packages" className={sSec}>{t("goPackages")}</Link><button type="button" onClick={() => setAdding(true)} className={sPri}>{t("newClient")}</button></div></section>
       ) : (<div className="space-y-5">
+        <NowCard tm={tm} showClient />
         <section aria-label={t("desk")} className={`${sCard} grid grid-cols-2 overflow-hidden sm:grid-cols-3 lg:grid-cols-5`}>
           {kpis.map((k) => (
             <Link key={k.label} prefetch={false} href={k.href} className="-mb-px -mr-px border-b border-r border-[#edf1f3] px-[18px] py-3.5 transition-colors last:max-lg:col-span-full hover:bg-[#f7fafb] sm:last:max-lg:col-span-2">
@@ -86,7 +89,7 @@ export default function SeoDesk({ companyId, first, team, boss, me }: { companyI
                 <li key={x.id} className="flex items-center gap-3 border-t border-[#edf1f3] py-2.5">
                   <TickBox on={saving === x.id} disabled={saving === x.id} label={t("markDone", { name: x.title })} onClick={() => tick(x)} />
                   <button type="button" onClick={() => setOpen(x)} className="group min-w-0 flex-1 text-left"><span className={`block text-[14px] font-medium transition-colors ${saving === x.id ? "text-[#55657a] line-through" : "group-hover:text-[#0f766e]"}`}>{taskName(x)}</span><span className={`block truncate ${sSub}`}>{x.client} · {t(`kind.${x.kind}`)}</span></button>
-                  <DueTag task={x} today={d.today} /><span className="max-sm:hidden"><Who id={x.assignee} team={team} /></span>
+                  <DueTag task={x} today={d.today} /><span className="max-sm:hidden"><Who id={x.assignee} team={team} /></span><StartBtn tm={tm} id={x.id} name={x.title} on={tm.now?.task_id === x.id} />
                 </li>))}</ul>)}
           </section>
           <section className={`${sCard} px-5 pb-2 pt-[18px]`}>

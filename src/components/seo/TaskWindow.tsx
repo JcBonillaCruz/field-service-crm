@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { useCallback, useState } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { createClient } from "@/lib/supabase/client";
 import { askConfirm, confirmDelete } from "@/lib/confirm";
 import FloatModal, { FloatClose } from "@/components/ui/FloatModal";
 import SelectMenu from "@/components/ui/SelectMenu";
 import DatePicker from "@/components/ui/DatePicker";
 import { STATUSES, STATUS_COLOR, SeoKind, SeoMember, SeoStatus, SeoTask } from "@/lib/seo";
+import { withHttps } from "@/components/seo/Timer";
 import { Dots, Icon, TickBox, kindOptions, sInput, sLabel, sLink, sPri, sSec, sSub } from "@/components/seo/SeoBits";
 
 export type ClientName = { id: string; name: string; active: boolean };
@@ -20,8 +21,9 @@ export default function TaskWindow({ companyId, task, preset, clients, team, tod
 }) {
   const t = useTranslations("seo");
   const tc = useTranslations("common");
+  const alt = useLocale() === "es" ? "en" : "es"; // el otro idioma en que la puede leer el cliente
   const first = { title: task?.title ?? preset?.title ?? "", client_id: task?.client_id ?? preset?.client_id ?? (clients.length === 1 ? clients[0].id : ""), kind: (task?.kind ?? preset?.kind ?? "gbp") as SeoKind, qty: task?.qty ?? 1, due: task?.due ?? preset?.due ?? today,
-    status: (task?.status ?? preset?.status ?? "todo") as SeoStatus, assignee: task?.assignee ?? "", approve: task?.approve ?? false, note: task?.note ?? preset?.note ?? "" };
+    status: (task?.status ?? preset?.status ?? "todo") as SeoStatus, assignee: task?.assignee ?? "", approve: task?.approve ?? false, note: task?.note ?? preset?.note ?? "", sees: task?.sees ?? true, tr: task?.tr?.[alt] ?? "", url: task?.url ?? "" };
   const [v, setV] = useState(first);
   const [start] = useState(JSON.stringify(first));
   const [busy, setBusy] = useState(false);
@@ -38,11 +40,12 @@ export default function TaskWindow({ companyId, task, preset, clients, team, tod
     if (!v.client_id) return setErr(t("eClient"));
     if (!v.due) return setErr(t("eDue"));
     setBusy(true);
-    const row = { title: v.title.trim(), kind: v.kind, qty: Math.max(1, v.qty), due: v.due, status: v.status, assignee: v.assignee || null, approve: v.approve, note: v.note.trim() || null };
+    const row = { title: v.title.trim(), kind: v.kind, qty: Math.max(1, v.qty), due: v.due, status: v.status, assignee: v.assignee || null, approve: v.approve, note: v.note.trim() || null,
+      client_sees: v.sees || v.approve, tr: v.tr.trim() ? { ...task?.tr, [alt]: v.tr.trim() } : null, url: withHttps(v.url) || null };
     const sb = createClient();
     const { error } = task ? await sb.from("seo_tasks").update(row).eq("id", task.id) : await sb.from("seo_tasks").insert({ ...row, company_id: companyId, client_id: v.client_id });
     setBusy(false);
-    if (error) return setErr(tc("cantSave"));
+    if (error) return setErr(error.message.includes("url_check") ? t("tm.eUrl") : tc("cantSave"));
     onSaved(t("saved"));
   }
   async function remove() {
@@ -67,6 +70,9 @@ export default function TaskWindow({ companyId, task, preset, clients, team, tod
         </div>
         <div><p className={sLabel}>{t("stateCol")}</p><Dots label={t("stateCol")} value={v.status} options={STATUSES.map((s) => ({ value: s, label: t(`st.${s}`), color: STATUS_COLOR[s] }))} onChange={(status) => up({ status })} /></div>
         <div className="flex items-center gap-3.5 pl-0.5"><TickBox on={v.approve} label={t("approve")} onClick={() => up({ approve: !v.approve })} /><button type="button" tabIndex={-1} onClick={() => up({ approve: !v.approve })} className="text-left text-[14px] font-medium">{t("approve")}</button>{task && v.approve && v.status !== "done" && !dirty && <Link prefetch={false} href={`/dashboard/marketing/messages?client=${task.client_id}&ask=${task.id}`} className={`ml-auto ${sLink}`}>{t("msg.askYes")}</Link>}</div>
+        <div className="flex items-start gap-3.5 pl-0.5"><span className="mt-0.5"><TickBox on={v.sees || v.approve} disabled={v.approve} label={t("sees")} onClick={() => up({ sees: !v.sees })} /></span><button type="button" tabIndex={-1} disabled={v.approve} onClick={() => up({ sees: !v.sees })} className="text-left text-[14px] font-medium">{t("sees")}<span className={`block font-normal ${sSub}`}>{t("seesS")}</span></button></div>
+        {(v.sees || v.approve) && <div><label htmlFor="st-tr" className={sLabel}>{t(`tr.${alt}`)}</label><input id="st-tr" value={v.tr} maxLength={160} onChange={(e) => up({ tr: e.target.value })} placeholder={t("tr.ph")} className={sInput} autoComplete="off" /></div>}
+        {(v.sees || v.approve) && (v.status === "done" || v.url) && <div><label htmlFor="st-url" className={sLabel}>{t("url")}</label><input id="st-url" inputMode="url" autoCapitalize="none" value={v.url} maxLength={800} onChange={(e) => up({ url: e.target.value })} placeholder="https://" className={sInput} autoComplete="off" /><p className={`mt-1.5 ${sSub}`}>{t("urlHint")}</p></div>}
         <div><label htmlFor="st-note" className={sLabel}>{t("note")}</label><textarea id="st-note" rows={3} maxLength={2000} value={v.note} onChange={(e) => up({ note: e.target.value })} placeholder={t("notePh")} className={`${sInput} !h-auto resize-y py-2.5 font-normal`} /></div>
       </form>
       <div className="flex shrink-0 flex-wrap items-center gap-2.5 border-t border-[#e3e9ec] px-5 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
