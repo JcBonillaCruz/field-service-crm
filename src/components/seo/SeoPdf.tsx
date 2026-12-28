@@ -111,7 +111,7 @@ export default function SeoPdf({ companyId, clients, d, link, brand }: { company
         <div className="relative min-w-0" aria-busy={!pdf.fresh}>
           {!any ? <section className={`${sCard} flex flex-col items-center px-6 py-14 text-center`}><Icon n="file" size={40} color="#56708f" /><p className="mt-3 max-w-md text-[14px] text-[#55657a]">{t("empty")}</p><Link prefetch={false} href={clientHref(id, "data")} className={`mt-5 ${sPri}`}><Icon n="chart" />{t("goData")}</Link></section>
             : pdf.bad ? <p role="alert" className="py-16 text-center text-[14px] text-[#55657a]">{t("fail")} <button type="button" onClick={() => router.refresh()} className={sLink}>{f.t("msg.retry")}</button></p>
-              : <><p role="status" className="sr-only">{pdf.fresh ? "" : t("building")}</p><PdfPages bytes={pdf.bytes} className="[&>img]:max-w-[816px]" /></>}
+              : <><p role="status" className="sr-only">{pdf.fresh ? "" : t("building")}</p><PdfPages bytes={pdf.bytes} className="[&>img]:mx-0 [&>img]:max-w-[960px]" /></>}
         </div>
       </div>
       {win === "design" && <Gallery m={m} pts={pts.got} brand={brand} st={st} title={t("designT")} onClose={() => setWin(null)} onUse={(x) => { set({ tpl: x.tpl, c1: x.main, c2: x.detail }); setWin(null); }} />}

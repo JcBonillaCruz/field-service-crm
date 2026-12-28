@@ -97,7 +97,7 @@ export async function buildSeoPdf(m: Model, points: Record<string, Points | null
     }
     if (mosaic) MOSAIC[i % 3].forEach(([r, c, t]) => box(586 + c * 23, r * 23, 22, 22, t === 4 ? detail : tones[t]));
     else if (band) { box(0, 0, 816, 10, main); box(0, 10, 816, 4, detail); } else if (i === 0) drawArt(art.top, H); else box(0, 0, 816, 10, main);
-    const w = logo ? putLogo(L0, 34, 140, 48) : 0, x = logo ? L0 + Math.max(w, 90) + 18 : L0;
+    const w = logo ? (logo.width < logo.height * 1.6 ? putLogo(L0, 25, 140, 62) : putLogo(L0, 34, 140, 48)) : 0, x = logo ? L0 + w + 18 : L0; // un logo cuadrado va más alto, para que se lea
     if (logo) { put(m.client, x, 52, fit(m.client, 13, 566 - x, "Bold", 9), "Bold"); put(kind, x, 71, fit(kind, 12.5, 566 - x, "Regular", 9), "Regular", GRAY); }
     else { put(brand.company, x, 52, fit(brand.company, 17, 566 - x, "Bold", 10), "Bold"); const t = `${m.client} · ${kind}`; put(t, x, 73, fit(t, 12.5, 566 - x, "Regular", 8), "Regular", GRAY); }
     return 97;
