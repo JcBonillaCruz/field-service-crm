@@ -16806,7 +16806,7 @@
       "eUp": "No se pudo subir. Intenta de nuevo.",
       "askSub": "{x} lo ve en su enlace: aprueba o pide un cambio.",
       "ofTask": "¿De qué tarea es?",
-      "ofTaskS": "Mientras espera, la tarea queda en «Esperando al cliente». Cuando conteste, vuelve a tu mesa.",
+      "ofTaskS": "Mientras espera, la tarea queda en «Esperando al cliente». Cuando conteste, pasa a «En curso» y te avisamos.",
       "noTask": "De ninguna",
       "apTitle": "¿Qué va a aprobar?",
       "apTitlePh": "Ej. Página de Plano",

@@ -16618,7 +16618,7 @@
       "eUp": "It couldn't be uploaded. Try again.",
       "askSub": "{x} sees it on their link and approves it or asks for a change.",
       "ofTask": "Which task is it for?",
-      "ofTaskS": "While you wait, the task shows as “Waiting on client”. When they answer, it goes back to your desk.",
+      "ofTaskS": "While you wait, the task shows as “Waiting on client”. When they answer, it moves to “In progress” and we let you know.",
       "noTask": "None",
       "apTitle": "What are they approving?",
       "apTitlePh": "E.g. Plano page",

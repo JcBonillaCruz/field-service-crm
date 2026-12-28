@@ -97,7 +97,7 @@ export default function Portal({ token, lang, first, brand, preview, tab: tabIn 
       <header className="border-b border-[#e3e9ec] bg-white">
         <div className="mx-auto w-full max-w-[680px] px-5 pb-3.5 pt-5">
           <div className="flex min-h-[32px] items-center justify-between gap-3">
-            {brand.logo ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={brand.logo} alt={brand.company} className="max-h-9 max-w-[180px] object-contain object-left" /> : <span className="text-[13px] font-semibold text-[#55657a]">{brand.company}</span>}
+            {brand.logo ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={brand.logo} alt={brand.company} className="max-h-14 max-w-[200px] object-contain object-left" /> : <span className="text-[13px] font-semibold text-[#55657a]">{brand.company}</span>}
             <a href={`?${new URLSearchParams({ lang: lang === "es" ? "en" : "es", t: quiz ? "quiz" : tab, ...(preview ? { preview: "1" } : {}) })}`} className="-mr-2 flex min-h-[40px] items-center px-2 text-[13px] font-semibold text-[#0f766e]">{L.other}</a>
           </div>
           <div className="mt-1 flex items-center gap-1.5">

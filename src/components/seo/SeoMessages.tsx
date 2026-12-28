@@ -52,7 +52,10 @@ export default function SeoMessages({ companyId, company, inbox, first, clients,
     setFail(Boolean(error));
     if (!error && data) { setD(data as SeoThreadData); setRows((l) => l.map((r) => (r.id === id ? { ...r, unread: 0 } : r))); }
   }, []);
-  const reload = useCallback(() => { loadInbox(); loadThread(); }, [loadInbox, loadThread]);
+  // Una acción mueve varias tablas y cada una avisa: se juntan en una sola petición
+  const soon = useRef<ReturnType<typeof setTimeout>>();
+  const reload = useCallback(() => { clearTimeout(soon.current); soon.current = setTimeout(() => { loadInbox(); loadThread(); }, 180); }, [loadInbox, loadThread]);
+  useEffect(() => () => clearTimeout(soon.current), []);
   // Cambiar de cliente: se pide su conversación (y queda leída)
   useEffect(() => { limit.current = 100; setFail(false); setWin(null); loadThread(); }, [sel, loadThread]);
   useLive(["seo_messages", "seo_approvals", "seo_links", "seo_clients", "seo_tasks"], reload);
