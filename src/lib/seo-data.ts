@@ -37,6 +37,9 @@ export type Daily = {
 export type GscWords = { from: string; to: string; w: { k: string; c: number[]; i: number[]; p: (number | null)[] }[] }; // por semana, la última termina en "to"
 export type Rival = { id: string; n: string; r: number; s: number };
 export type ScanRow = { key: string; k: string; d: string; atrp: number; solv: number | null; size: number | null; radius: number | null; unit: string | null; lat: number | null; lng: number | null; points?: [number, number, number][]; rivals?: Rival[] };
+// Lo que da la base para la pestaña SEO local. o = lugar de los 10 mejores en ese escaneo, por id; sus nombres van una sola vez en "names"
+export type LocalScan = Omit<ScanRow, "points" | "rivals"> & { o?: Record<string, number> };
+export type LocalData = { today: string; nap: { name?: string | null; address?: string | null; areas?: string | null }; gsc: string | null; lf: string | null; synced_at: string | null; words: GscWords | null; scans: LocalScan[]; names: Record<string, string>; pages: string[] };
 export type SeoData = {
   today: string; month: string; months: string[]; series: { m: string; n: number }[];
   data: { gsc?: GscMonth & { month: string }; ga4?: Ga4Month & { month: string }; lf?: LfMonth & { month: string }; file?: { name: string; words: FileWord[]; month: string } };

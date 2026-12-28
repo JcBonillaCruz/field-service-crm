@@ -32,17 +32,22 @@ language sql security definer set search_path = public, pg_temp as $$
   on conflict (client_id, key) do update set k = excluded.k, d = excluded.d, atrp = excluded.atrp, solv = excluded.solv, size = excluded.size, radius = excluded.radius, unit = excluded.unit, lat = excluded.lat, lng = excluded.lng,
     points = coalesce(excluded.points, seo_scans.points), rivals = coalesce(excluded.rivals, seo_scans.rivals);
 $$;
--- Pestaña SEO local: palabras de Google y la lista de escaneos, sin los puntos. Los competidores completos, solo del último de cada palabra.
+-- Pestaña SEO local: palabras de Google, la lista de escaneos (sin los puntos) y sus páginas. Los nombres de los competidores van una sola vez.
 create or replace function public.seo_local_get(p_client uuid) returns jsonb
 language plpgsql stable security definer set search_path = public, pg_temp as $$
-declare c seo_clients := seo_mine(p_client); s seo_sources;
+declare c seo_clients := seo_mine(p_client); s seo_sources; v_scans jsonb; v_names jsonb;
 begin
   select * into s from seo_sources where client_id = c.id;
-  return jsonb_build_object('today', seo_today(c.company_id), 'nap', jsonb_build_object('name', c.nap ->> 'name', 'address', c.nap ->> 'address', 'areas', c.nap ->> 'areas'),
-    'gsc', s.gsc, 'lf', s.lf, 'synced_at', s.synced_at, 'words', s.words,
-    'scans', coalesce((select jsonb_agg(jsonb_strip_nulls(jsonb_build_object('key', q.key, 'k', q.k, 'd', q.d, 'atrp', q.atrp, 'solv', q.solv, 'size', q.size, 'radius', q.radius, 'unit', q.unit, 'lat', q.lat, 'lng', q.lng,
-        'r', case when q.n = 1 then q.rivals end, 'o', case when q.n > 1 then (select jsonb_object_agg(x ->> 'id', x -> 'r') from jsonb_array_elements(q.rivals) x) end)) order by q.d, q.key)
-      from (select t.*, row_number() over (partition by t.k order by t.d desc, t.key desc) n from (select * from seo_scans where client_id = c.id order by d desc limit 600) t) q), '[]'::jsonb));
+  with t as (select * from seo_scans where client_id = c.id order by d desc, key desc limit 600),
+    r as (select t.key, t.d, x ->> 'id' id, x ->> 'n' n, x -> 'r' r from t, jsonb_array_elements(case when t.d >= seo_today(c.company_id) - 120 then t.rivals end) x)
+  select (select jsonb_agg(jsonb_strip_nulls(jsonb_build_object('key', t.key, 'k', t.k, 'd', t.d, 'atrp', t.atrp, 'solv', t.solv, 'size', t.size, 'radius', t.radius, 'unit', t.unit, 'lat', t.lat, 'lng', t.lng,
+      'o', (select jsonb_object_agg(r.id, r.r) from r where r.key = t.key and r.id is not null))) order by t.d, t.key) from t),
+    (select jsonb_object_agg(q.id, q.n) from (select distinct on (r.id) r.id, r.n from r where r.id is not null order by r.id, r.d desc) q)
+  into v_scans, v_names;
+  return jsonb_build_object('today', seo_today(c.company_id), 'nap', jsonb_build_object('name', coalesce(nullif(c.nap ->> 'name', ''), (select display_name from customers where id = c.customer_id)), 'address', c.nap ->> 'address', 'areas', c.nap ->> 'areas'),
+    'gsc', nullif(s.gsc, 'none'), 'lf', nullif(s.lf, 'none'), 'synced_at', s.synced_at, 'words', s.words, 'scans', coalesce(v_scans, '[]'::jsonb), 'names', coalesce(v_names, '{}'::jsonb),
+    -- Las páginas suyas que Google ha mostrado, para no decir "crear" cuando ya existe
+    'pages', coalesce((select jsonb_agg(q.u) from (select distinct split_part(split_part(e ->> 'u', '?', 1), '#', 1) u from seo_metrics m, jsonb_array_elements(coalesce(m.data -> 'pages', '[]'::jsonb)) e where m.client_id = c.id and m.src = 'gsc' and e ->> 'u' not like '%/wp-content/%' limit 300) q), '[]'::jsonb));
 end $$;
 -- Los puntos de unos escaneos, para pintar sus mapas
 create or replace function public.seo_scan_points(p_client uuid, p_keys text[]) returns jsonb
