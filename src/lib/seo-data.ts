@@ -36,7 +36,7 @@ export type Daily = {
 // ---------- SEO local (Paso M.5d) ----------
 export type GscWords = { from: string; to: string; w: { k: string; c: number[]; i: number[]; p: (number | null)[] }[] }; // por semana, la última termina en "to"
 export type Rival = { id: string; n: string; r: number; s: number };
-export type ScanRow = { key: string; k: string; d: string; atrp: number; solv: number | null; size: number | null; radius: number | null; unit: string | null; points?: [number, number, number][]; rivals?: Rival[] };
+export type ScanRow = { key: string; k: string; d: string; atrp: number; solv: number | null; size: number | null; radius: number | null; unit: string | null; lat: number | null; lng: number | null; points?: [number, number, number][]; rivals?: Rival[] };
 export type SeoData = {
   today: string; month: string; months: string[]; series: { m: string; n: number }[];
   data: { gsc?: GscMonth & { month: string }; ga4?: Ga4Month & { month: string }; lf?: LfMonth & { month: string }; file?: { name: string; words: FileWord[]; month: string } };

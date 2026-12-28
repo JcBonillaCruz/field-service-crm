@@ -197,8 +197,10 @@ export async function lfLocations(key: string): Promise<Pick3[]> {
   }
   return Array.from(new Map(out.map((x) => [x.id, x])).values()).sort((a, b) => a.name.localeCompare(b.name));
 }
-type LfScan = { report_key?: string; date?: string; timestamp?: string | number; looker_date?: string; keyword?: string; atrp?: string | number; solv?: string | number; grid_size?: string | number; radius?: string | number; measurement?: string };
+type LfScan = { lat?: string | number; lng?: string | number; report_key?: string; date?: string; timestamp?: string | number; looker_date?: string; keyword?: string; atrp?: string | number; solv?: string | number; grid_size?: string | number; radius?: string | number; measurement?: string };
 const lfDay = (s: LfScan): string | null => {
+  // La fecha del reporte ya viene en la hora de la cuenta: "12/17/2026 7:40 PM". La marca de tiempo es UTC y en la noche daría el día siguiente.
+  const u = /^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(String(s.date ?? "")); if (u) return `${u[3]}-${u[1].padStart(2, "0")}-${u[2].padStart(2, "0")}`;
   const t = Number(s.timestamp); if (t > 1e9) return new Date(t > 1e12 ? t : t * 1000).toISOString().slice(0, 10);
   const l = /^(\d{4})-?(\d{2})-?(\d{2})/.exec(String(s.looker_date ?? "")); if (l) return `${l[1]}-${l[2]}-${l[3]}`;
   const d = Date.parse(String(s.date ?? "")); return Number.isNaN(d) ? null : new Date(d).toISOString().slice(0, 10);
@@ -217,11 +219,13 @@ async function pullLf(key: string, place: string, today: string, started: string
   const six = shiftMonth(`${today.slice(0, 7)}-01`, -5), begin = shiftDay(started, -60), floor = shiftDay(today, -400), from = floor;
   const raw: LfScan[] = []; let next = "";
   for (let i = 0; i < 10; i++) {
-    const j = await lfAsk<{ reports?: LfScan[]; next_token?: string | false }>(key, "/v1/reports/", { place_id: place, platform: "google", start_date: from, end_date: today, limit: "100", fieldmask: [...["report_key", "date", "timestamp", "looker_date", "keyword", "atrp", "solv", "grid_size", "radius", "measurement"].map((f) => `reports.*.${f}`), "next_token"].join(","), ...(next ? { next_token: next } : {}) });
+    const j = await lfAsk<{ reports?: LfScan[]; next_token?: string | false }>(key, "/v1/reports/", { place_id: place, platform: "google", start_date: from, end_date: today, limit: "100", fieldmask: [...["report_key", "date", "timestamp", "looker_date", "keyword", "atrp", "solv", "grid_size", "radius", "measurement", "lat", "lng"].map((f) => `reports.*.${f}`), "next_token"].join(","), ...(next ? { next_token: next } : {}) });
     raw.push(...(j?.reports ?? [])); next = j?.next_token ? String(j.next_token) : ""; if (!next) break;
   }
-  const cut = (s: LfScan) => ({ size: Number(s.grid_size) || null, radius: Number(s.radius) || null, unit: s.measurement ?? null });
-  const scans = raw.flatMap((s): (LfWord & ReturnType<typeof cut>)[] => { const d = lfDay(s), atrp = Number(s.atrp); return d && s.keyword && s.report_key && atrp > 0 ? [{ k: wordKey(s.keyword), key: s.report_key, atrp: r1(atrp), solv: s.solv == null ? null : r1(Number(s.solv) || 0), d, grid: `${Number(s.grid_size) || ""}·${Number(s.radius) || ""}${s.measurement ?? ""}`, ...cut(s) }] : []; }).sort((a, b) => a.d.localeCompare(b.d));
+  const cut = (s: LfScan) => ({ size: Number(s.grid_size) || null, radius: Number(s.radius) || null, unit: s.measurement ?? null, lat: Number(s.lat) || null, lng: Number(s.lng) || null });
+  // Solo se comparan escaneos hechos desde el mismo lugar (a unos 500 metros), con el mismo tamaño
+  const spot = (n: unknown) => (Math.round((Number(n) || 0) * 200) / 200).toFixed(3);
+  const scans = raw.flatMap((s): (LfWord & ReturnType<typeof cut>)[] => { const d = lfDay(s), atrp = Number(s.atrp); return d && s.keyword && s.report_key && atrp > 0 ? [{ k: wordKey(s.keyword), key: s.report_key, atrp: r1(atrp), solv: s.solv == null ? null : r1(Number(s.solv) || 0), d, grid: `${Number(s.grid_size) || ""}·${Number(s.radius) || ""}${s.measurement ?? ""}·${spot(s.lat)},${spot(s.lng)}`, ...cut(s) }] : []; }).sort((a, b) => a.d.localeCompare(b.d));
   if (!scans.length) return { metrics: [], recent: {} };
   const by = new Map<string, Map<string, LfWord>>(), last = new Map<string, LfWord>();
   for (const s of scans) { const m = `${s.d.slice(0, 7)}-01`; last.set(s.k, s); if (s.d < six && s.d < begin) continue; if (!by.has(m)) by.set(m, new Map()); by.get(m)!.set(s.k, s); } // el más nuevo gana
@@ -233,7 +237,7 @@ async function pullLf(key: string, place: string, today: string, started: string
   const now = Array.from(last.values()).filter((s) => s.d >= six || s.d >= begin), pairs = now.flatMap((n) => { const f = scans.find((s) => s.k === n.k && s.grid === n.grid && s.d >= begin); return f && f.key !== n.key ? [[f, n] as const] : []; });
   const avg = (l: LfWord[]) => r1(l.reduce((a, x) => a + x.atrp, 0) / l.length), use = pairs.length ? pairs.map((p) => p[1]) : now;
   if (!now.length) return { metrics: [], recent: {}, scans: rowsOf() };
-  function rowsOf(): ScanRow[] { return scans.map((s) => ({ key: s.key, k: s.k, d: s.d, atrp: s.atrp, solv: s.solv, size: s.size, radius: s.radius, unit: s.unit, ...more.get(s.key) })); }
+  function rowsOf(): ScanRow[] { return scans.map((s) => ({ key: s.key, k: s.k, d: s.d, atrp: s.atrp, solv: s.solv, size: s.size, radius: s.radius, unit: s.unit, lat: s.lat, lng: s.lng, ...more.get(s.key) })); }
   return { metrics: Array.from(by, ([month, w]) => ({ month, src: "lf" as const, data: { words: Array.from(w.values(), ({ k, key: id, atrp, solv, d, grid, best }) => ({ k, key: id, atrp, solv, d, grid, best })) } })), scans: rowsOf(),
     recent: { lf: { now: avg(use), n: use.length, d: use.reduce((a, x) => (x.d > a ? x.d : a), ""), first: pairs.length ? avg(pairs.map((p) => p[0])) : null, first_d: pairs.length ? pairs.reduce((a, p) => (p[0].d < a ? p[0].d : a), today) : null } } };
 }

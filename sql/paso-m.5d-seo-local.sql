@@ -8,7 +8,7 @@ create table if not exists public.seo_scans (
   key text not null check (char_length(key) between 6 and 40),
   company_id uuid not null references public.companies(id) on delete cascade,
   k text not null check (char_length(k) <= 200), d date not null,
-  atrp numeric(4,1) not null, solv numeric(4,1), size int, radius numeric(6,2), unit text check (char_length(unit) <= 4),
+  atrp numeric(4,1) not null, solv numeric(4,1), size int, radius numeric(6,2), unit text check (char_length(unit) <= 4), lat numeric(9,6), lng numeric(9,6), -- desde qué punto se hizo: solo se comparan los del mismo lugar
   points jsonb check (points is null or jsonb_typeof(points) = 'array' and pg_column_size(points) < 40000),   -- [[lat,lng,lugar]…] · 0 = no sale
   rivals jsonb check (rivals is null or jsonb_typeof(rivals) = 'array' and pg_column_size(rivals) < 8000),    -- [{id,n,r,s}…] los 10 mejores
   primary key (client_id, key)
@@ -26,10 +26,10 @@ alter table public.seo_sources add constraint seo_sources_words_size check (word
 -- Guarda escaneos: los datos se ponen al día y los puntos que ya estaban se quedan
 create or replace function public.seo_scans_put(p_client uuid, p_company uuid, p jsonb) returns void
 language sql security definer set search_path = public, pg_temp as $$
-  insert into seo_scans (client_id, company_id, key, k, d, atrp, solv, size, radius, unit, points, rivals)
-    select p_client, p_company, e ->> 'key', left(e ->> 'k', 200), (e ->> 'd')::date, (e ->> 'atrp')::numeric, (e ->> 'solv')::numeric, (e ->> 'size')::int, (e ->> 'radius')::numeric, left(e ->> 'unit', 4), nullif(e -> 'points', 'null'::jsonb), nullif(e -> 'rivals', 'null'::jsonb)
+  insert into seo_scans (client_id, company_id, key, k, d, atrp, solv, size, radius, unit, lat, lng, points, rivals)
+    select p_client, p_company, e ->> 'key', left(e ->> 'k', 200), (e ->> 'd')::date, (e ->> 'atrp')::numeric, (e ->> 'solv')::numeric, (e ->> 'size')::int, (e ->> 'radius')::numeric, left(e ->> 'unit', 4), (e ->> 'lat')::numeric, (e ->> 'lng')::numeric, nullif(e -> 'points', 'null'::jsonb), nullif(e -> 'rivals', 'null'::jsonb)
     from jsonb_array_elements(case when jsonb_typeof(p) = 'array' then p else '[]'::jsonb end) e
-  on conflict (client_id, key) do update set k = excluded.k, d = excluded.d, atrp = excluded.atrp, solv = excluded.solv, size = excluded.size, radius = excluded.radius, unit = excluded.unit,
+  on conflict (client_id, key) do update set k = excluded.k, d = excluded.d, atrp = excluded.atrp, solv = excluded.solv, size = excluded.size, radius = excluded.radius, unit = excluded.unit, lat = excluded.lat, lng = excluded.lng,
     points = coalesce(excluded.points, seo_scans.points), rivals = coalesce(excluded.rivals, seo_scans.rivals);
 $$;
 -- Pestaña SEO local: palabras de Google y la lista de escaneos, sin los puntos. Los competidores completos, solo del último de cada palabra.
@@ -40,7 +40,7 @@ begin
   select * into s from seo_sources where client_id = c.id;
   return jsonb_build_object('today', seo_today(c.company_id), 'nap', jsonb_build_object('name', c.nap ->> 'name', 'address', c.nap ->> 'address', 'areas', c.nap ->> 'areas'),
     'gsc', s.gsc, 'lf', s.lf, 'synced_at', s.synced_at, 'words', s.words,
-    'scans', coalesce((select jsonb_agg(jsonb_strip_nulls(jsonb_build_object('key', q.key, 'k', q.k, 'd', q.d, 'atrp', q.atrp, 'solv', q.solv, 'size', q.size, 'radius', q.radius, 'unit', q.unit,
+    'scans', coalesce((select jsonb_agg(jsonb_strip_nulls(jsonb_build_object('key', q.key, 'k', q.k, 'd', q.d, 'atrp', q.atrp, 'solv', q.solv, 'size', q.size, 'radius', q.radius, 'unit', q.unit, 'lat', q.lat, 'lng', q.lng,
         'r', case when q.n = 1 then q.rivals end, 'o', case when q.n > 1 then (select jsonb_object_agg(x ->> 'id', x -> 'r') from jsonb_array_elements(q.rivals) x) end)) order by q.d, q.key)
       from (select t.*, row_number() over (partition by t.k order by t.d desc, t.key desc) n from (select * from seo_scans where client_id = c.id order by d desc limit 600) t) q), '[]'::jsonb));
 end $$;
