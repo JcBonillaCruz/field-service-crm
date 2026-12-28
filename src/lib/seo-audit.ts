@@ -17,13 +17,13 @@ export type LinkRef = [key: string, zone: Zone, text: string];
 // Lo que se saca de cada página. "k" (la ruta sin diagonal final) va aparte.
 export type PageRead = {
   u: string; st: number; to?: string; // to = a qué ruta la manda
-  t: string; d: string; h1: string[]; w: number; faq: number; canon: string | null; noindex: boolean; post: boolean; js: boolean; lang: string;
+  t: string; d: string; h1: string[]; w: number; faq: number; canon: string | null; away?: string; noindex: boolean; post: boolean; js: boolean; lang: string;
   links: LinkRef[]; bad: [text: string, href: string][]; imgs: number; noalt: string[]; badalt: [alt: string, file: string][]; tel: string[]; ld: string[]; typos: [string, string][];
 };
 export type Speed = { k: string; dev: "m" | "d"; s: number; lcp: number | null; cls: number | null; tbt: number | null; big: [file: string, kb: number][] };
-export type SiteMap = { host: string; https: boolean; robotsAll: boolean; sm: { ok: boolean; unsure?: boolean; keys: string[] } }; // unsure = no contestó: no se sabe si hay o no
+export type SiteMap = { host: string; https: boolean; robotsAll: boolean; sm: { ok: boolean; unsure?: boolean; other?: string; keys: string[] } }; // unsure = no contestó: no se sabe si hay o no
 export type LinkCheck = Record<string, { s: number; to?: string }>;
-export type UnitKey = "robots" | "noindex" | "http" | "dead" | "js" | "sm_none" | "sm_miss" | "broken" | "moved" | "badlink" | "t_none" | "t_dup" | "t_zone" | "thin" | "h1_none" | "h1_many" | "d_none" | "canon" | "phone" | "typo" | "alt_none" | "alt_bad" | "schema" | "slow" | "heavy";
+export type UnitKey = "robots" | "noindex" | "http" | "dead" | "js" | "sm_none" | "sm_host" | "sm_miss" | "broken" | "moved" | "badlink" | "t_none" | "t_dup" | "t_zone" | "thin" | "h1_none" | "h1_many" | "d_none" | "canon" | "phone" | "typo" | "alt_none" | "alt_bad" | "schema" | "slow" | "heavy";
 type V = Record<string, string | number | string[] | [string, string][]>;
 export type Unit = { k: UnitKey; u: string; sev: Sev; at: string[]; v: V };
 export type ReadPage = { k: string; u: string; w: number; h1: number; faq: number; t: string; post?: boolean };
@@ -80,7 +80,8 @@ export function unitsOf(pages: Map<string, PageRead>, site: SiteMap, links: Link
   const all = Array.from(pages), ok = all.filter(([, p]) => p.st === 200), inMap = new Set(site.sm.keys), home = pages.get("/");
   if (site.robotsAll) add("robots", "site", "u", ["/"]);
   if (!site.https) add("http", "site", "u", ["/"]);
-  if (!site.sm.ok && !site.sm.unsure) add("sm_none", "site", "i", ["/"]);
+  if (site.sm.other) add("sm_host", "site", "u", ["/"], { to: site.sm.other, b: site.host });
+  else if (!site.sm.ok && !site.sm.unsure) add("sm_none", "site", "i", ["/"]);
   // Las que están en el mapa del sitio, o que Google muestra, y ya no abren. Un 410 es "la quité a propósito": solo es falla si sigue en el mapa.
   for (const [k, p] of all) if (((p.st === 404 || p.st === 410) && inMap.has(k)) || (p.st === 404 && seen.has(k))) add("dead", k, "i", [k], { s: p.st });
   const { city, st } = homeCity(nap, all.map(([k]) => k)), extra = [...areasOf(nap.areas), ...(city ? [plain(city)] : [])];
@@ -92,6 +93,7 @@ export function unitsOf(pages: Map<string, PageRead>, site: SiteMap, links: Link
   const titles = new Map<string, string[]>(), miss: string[] = [], noalt: [string, number][] = [], badalt: [string, string][] = [], badAt = new Set<string>(), typo = new Map<string, { a: string; right: string; at: string[] }>();
   for (const [k, p] of ok) {
     if (p.noindex) { if (k === "/" || inMap.has(k) || ["svc", "city", "index", "zones"].includes(kindOf(k))) add("noindex", k, k === "/" ? "u" : "i", [k]); continue; } // a propósito no sale en Google: lo demás no importa
+    if (p.away) add("canon", k, "i", [k], { to: p.away }); // su "canonical" es de otro dominio
     const canon = p.canon ? keyOf(p.canon) : k;
     if (canon !== k) { if (inMap.has(k)) add("canon", k, "i", [k], { to: canon }); continue; }
     const kind = isHowTo(k) || p.post ? "other" : kindOf(k), sells = kind === "home" || kind === "svc" || kind === "city";
@@ -164,14 +166,14 @@ export const uid = (u: Pick<Unit, "k" | "u">) => `${u.k}:${u.u}`;
 export function diffOf(prev: { at: string; units: Unit[] } | null, now: Unit[], read: (k: string) => boolean, site: SiteMap, speed: Speed[]): AuditResult["diff"] {
   if (!prev) return null;
   const ids = new Set(now.map(uid)), old = new Set(prev.units.map(uid)), gone = prev.units.filter((u) => !ids.has(uid(u)));
-  const sure = (u: Unit) => (u.k === "slow" || u.k === "heavy" ? u.at.every((k) => speed.some((s) => s.k === k && s.dev === "m")) : (u.k === "sm_none" || u.k === "sm_miss" || u.k === "canon" || u.k === "dead" ? site.sm.ok : true) && u.at.every(read));
+  const sure = (u: Unit) => (u.k === "slow" || u.k === "heavy" ? u.at.every((k) => speed.some((s) => s.k === k && s.dev === "m")) : (u.k === "sm_none" || u.k === "sm_host" || u.k === "sm_miss" || u.k === "canon" || u.k === "dead" ? site.sm.ok : true) && u.at.every(read));
   const fixed = gone.filter(sure);
   return { at: prev.at, fixed, same: now.filter((u) => old.has(uid(u))).map(uid), fresh: now.filter((u) => !old.has(uid(u))).map(uid), unsure: gone.length - fixed.length };
 }
 
 // ---------- Cómo se juntan para leerlas ----------
 export type Finding = { id: string; k: UnitKey; sev: Sev; units: Unit[] };
-const ORDER: UnitKey[] = ["robots", "http", "noindex", "js", "dead", "broken", "t_none", "t_zone", "thin", "sm_none", "sm_miss", "t_dup", "canon", "h1_none", "phone", "slow", "heavy", "typo", "badlink", "moved", "d_none", "h1_many", "schema", "alt_bad", "alt_none"], RANK: Record<Sev, number> = { u: 0, i: 1, d: 2 };
+const ORDER: UnitKey[] = ["robots", "http", "sm_host", "noindex", "js", "dead", "broken", "t_none", "t_zone", "thin", "sm_none", "sm_miss", "t_dup", "canon", "h1_none", "phone", "slow", "heavy", "typo", "badlink", "moved", "d_none", "h1_many", "schema", "alt_bad", "alt_none"], RANK: Record<Sev, number> = { u: 0, i: 1, d: 2 };
 // Hasta 3 iguales salen una por una; más de 3 son un solo renglón
 export function findingsOf(units: Unit[]): Finding[] {
   const by = new Map<UnitKey, Unit[]>(); for (const u of units) by.set(u.k, [...(by.get(u.k) ?? []), u]);

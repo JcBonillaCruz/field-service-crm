@@ -97,7 +97,7 @@ async function enter(c: Claim, D: Deps, until: number): Promise<{ map: NonNullab
   const maps = [...sm.urls].sort((a, b) => Number(a.post) - Number(b.post) || Number(kindOf(keyOf(a.u)) === "other") - Number(kindOf(keyOf(b.u)) === "other"));
   for (const u of [...c.seen.slice(0, 30).map((x) => x.u), ...maps.map((x) => x.u), ...home.links.map((l) => abs(encodeURI(l[0])))]) { const k = keyOf(u); if (u && isPage(k) && !q.has(k) && q.size < 1500 && bare(hostOf(u)) === host && !robots.blocked(k)) q.set(k, abs(u) || u); }
   const all = Array.from(q); // de las que no se van a leer solo importa cuántas son
-  return { home, map: { origin, robots: txt, q: all.slice(0, MAX_PAGES), known: all.slice(MAX_PAGES).map(([k]) => k), post: sm.urls.filter((x) => x.post).map((x) => keyOf(x.u)).slice(0, 600), site: { host, https: at.protocol === "https:", robotsAll: robots.all, sm: { ok: sm.ok, unsure: sm.unsure || (!sm.ok && !rb), keys: Array.from(new Set(sm.urls.map((x) => keyOf(x.u)))).slice(0, 1500) } } } };
+  return { home, map: { origin, robots: txt, q: all.slice(0, MAX_PAGES), known: all.slice(MAX_PAGES).map(([k]) => k), post: sm.urls.filter((x) => x.post).map((x) => keyOf(x.u)).slice(0, 600), site: { host, https: at.protocol === "https:", robotsAll: robots.all, sm: { ok: sm.ok, unsure: !sm.other && (sm.unsure || (!sm.ok && !rb)), ...(sm.other ? { other: sm.other } : {}), keys: Array.from(new Set(sm.urls.map((x) => keyOf(x.u)))).slice(0, 1500) } } } };
 }
 
 async function web(db: SupabaseClient, c: Claim, st: State, D: Deps, save: (p: { step?: Step; state?: State; pages?: { k: string; data: PageRead }[] }) => Promise<void>, until: number): Promise<boolean> {

@@ -88,7 +88,7 @@ export function readPage(html: string, url: string, st: number, headRobots = "")
   const root = parse(html, { comment: false, blockTextElements: { script: true, noscript: false, style: false, pre: true } }), base = new URL(url), host = bare(base.hostname), attr = (e: HTMLElement | null, a: string) => clean(e?.getAttribute(a) ?? "", 1200);
   const meta = (n: string) => root.querySelectorAll("meta").filter((m) => (m.getAttribute("name") ?? "").toLowerCase() === n).map((m) => attr(m, "content")).filter(Boolean);
   const head = root.querySelector("head"), title = head?.querySelector("title") ?? root.querySelectorAll("title").find((x) => !x.closest("svg")) ?? null, out: PageRead = { u: url, st, t: clean(title?.text ?? "", 300), d: meta("description")[0]?.slice(0, 400) ?? "", h1: [], w: 0, faq: 0, canon: null, noindex: hidden([...meta("robots"), ...meta("googlebot")].join(",")) || hidden(headRobots.replace(/\b(googlebot|\*)\s*:/g, ",")), post: false, js: false, lang: (root.querySelector("html")?.getAttribute("lang") ?? "en").toLowerCase(), links: [], bad: [], imgs: 0, noalt: [], badalt: [], tel: [], ld: [], typos: [] };
-  const can = attr(root.querySelectorAll("link").find((l) => (l.getAttribute("rel") ?? "").toLowerCase() === "canonical") ?? null, "href"); if (can) { try { const c = new URL(can, url); if (bare(c.hostname) === host) out.canon = c.href.slice(0, 600); } catch { /* mal escrita */ } }
+  const can = attr(root.querySelectorAll("link").find((l) => (l.getAttribute("rel") ?? "").toLowerCase() === "canonical") ?? null, "href"); if (can) { try { const c = new URL(can, url); if (bare(c.hostname) === host) out.canon = c.href.slice(0, 600); else out.away = c.hostname; } catch { /* mal escrita */ } }
   // Los datos schema: qué tipos trae, y cuántas preguntas
   const asked = new Set<string>(); let scripts = 0, formal = false;
   const walkLd = (x: unknown, deep = 0): void => { if (deep > 8 || !x || typeof x !== "object") return; if (Array.isArray(x)) return x.slice(0, 200).forEach((y) => walkLd(y, deep + 1)); const o = x as Record<string, unknown>; for (const t of [o["@type"]].flat()) if (typeof t === "string" && out.ld.length < 60) { out.ld.push(t.replace(/^.*[/:]/, "")); if (/Question$/.test(t) && typeof o.name === "string") { formal = true; asked.add(clean(o.name, 200).toLowerCase()); } } for (const v of Object.values(o)) walkLd(v, deep + 1); };
@@ -164,15 +164,17 @@ export function readRobots(txt: string): { all: boolean; maps: string[]; blocked
 }
 const locs = (xml: string) => Array.from(xml.matchAll(/<loc>\s*(?:<!\[CDATA\[)?\s*([^<\]\s]+)/gi), (m) => m[1].replace(/&amp;/g, "&"));
 // Devuelve la lista de direcciones. Un mapa puede ser una lista de mapas: se leen hasta 12.
-export async function readSitemap(get: Get, origin: string, maps: string[], until: number): Promise<{ ok: boolean; unsure: boolean; urls: { u: string; post: boolean }[] }> {
-  const host = new URL(origin).hostname, tries = Array.from(new Set([...maps, `${origin}/sitemap_index.xml`, `${origin}/sitemap.xml`, `${origin}/wp-sitemap.xml`])).slice(0, 8), urls = new Map<string, boolean>(); let ok = false, unsure = false, left = 12;
+export async function readSitemap(get: Get, origin: string, maps: string[], until: number): Promise<{ ok: boolean; unsure: boolean; other?: string; urls: { u: string; post: boolean }[] }> {
+  const host = new URL(origin).hostname, tries = Array.from(new Set([...maps, `${origin}/sitemap_index.xml`, `${origin}/sitemap.xml`, `${origin}/wp-sitemap.xml`])).slice(0, 8), urls = new Map<string, boolean>(); let other = "", ok = false, unsure = false, left = 12;
   const same = (u: string) => { try { return bare(new URL(u).hostname) === bare(host); } catch { return false; } };
   const one = async (u: string, deep: number): Promise<boolean> => {
     if (!same(u)) return false; if (left-- <= 0 || Date.now() > until - 1000) { unsure = true; return false; }
     const r = await get(u, { ms: Math.min(15000, until - Date.now()), max: 4_000_000, host }).catch(() => null); if (!r || ![200, 301, 302, 307, 308, 404, 410].includes(r.st)) unsure = true; if (!r || r.st !== 200 || !/<(urlset|sitemapindex)[\s>]/i.test(r.body.slice(0, 5000))) return false;
+    // Un mapa que solo trae direcciones de otro dominio (el temporal del hospedaje, casi siempre): Google no lo toma en cuenta
+    const l = locs(r.body); if (l.length && !l.some(same)) { try { other = new URL(l[0]).hostname; } catch { /* mal escrita */ } return false; }
     if (/<sitemapindex[\s>]/i.test(r.body.slice(0, 5000))) { if (deep > 1) return true; for (const s of locs(r.body).filter((x) => !/(tag|author|category|product_cat|elementor|attachment|user)s?[-_]?.*sitemap|sitemap-(taxonomies|users)|taxonomies-|users-/i.test(x)).slice(0, 10)) await one(s, deep + 1); return true; }
     const post = /post[-_]?sitemap|posts-post-|blog/i.test(u); for (const x of locs(r.body).slice(0, 3000)) if (same(x) && isPage(keyOf(x)) && !urls.has(x)) urls.set(x, post); return true;
   };
-  for (const u of tries) { if (await one(u, 0)) { ok = true; break; } }
-  return { ok: ok && urls.size > 0, unsure: !(ok && urls.size > 0) && unsure, urls: Array.from(urls, ([u, post]) => ({ u, post })) };
+  for (const u of tries) { if (await one(u, 0)) { ok = true; break; } if (other) break; }
+  return { ok: ok && urls.size > 0, unsure: !(ok && urls.size > 0) && unsure, ...(!(ok && urls.size > 0) && other ? { other } : {}), urls: Array.from(urls, ([u, post]) => ({ u, post })) };
 }
