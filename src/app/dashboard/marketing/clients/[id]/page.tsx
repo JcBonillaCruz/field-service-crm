@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import NoAccess from "@/components/customers/NoAccess";
 import SeoClient from "@/components/seo/SeoClient";
+import { speedReady } from "@/lib/seo-audit-server";
 import { getSession } from "@/lib/session";
 import { loadSeoTeam, seoRpc, seoSession } from "@/lib/seo-server";
 import { SeoClientFull, SeoNow, SeoPlanData, isUuid } from "@/lib/seo";
@@ -15,5 +16,5 @@ export default async function Page({ params, searchParams }: { params: { id: str
     supabase.from("seo_packages").select("id, name").eq("company_id", current.id).order("created_at")]);
   // De otra de mis compañías (o que ya no existe): aquí no se abre
   if (!first || !firstPlan || first.client.company_id !== current.id) notFound();
-  return <SeoClient key={params.id} first={first} firstPlan={firstPlan} firstNow={firstNow} packages={packages.data ?? []} team={team} boss={boss} email={user.email} tab={searchParams.tab} />;
+  return <SeoClient key={params.id} first={first} firstPlan={firstPlan} firstNow={firstNow} packages={packages.data ?? []} team={team} boss={boss} email={user.email} tab={searchParams.tab} speed={speedReady()} />;
 }

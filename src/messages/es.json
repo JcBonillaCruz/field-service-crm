@@ -17713,6 +17713,67 @@
       "removed": "Quitada a propósito (410): Google la va a dejar de mostrar",
       "g404": "Ya no abre (404)",
       "noMap": "El mapa del sitio no contestó a tiempo, así que esa parte no se revisó."
+    },
+    "ps": {
+      "sub": "Así ve Google esta página",
+      "url": "Dirección de la página",
+      "go": "Analizar",
+      "busy": "Analizando…",
+      "device": "Aparato",
+      "m": "Celular",
+      "d": "Computadora",
+      "again": "Volver a analizar",
+      "firstT": "Todavía no se ha analizado",
+      "firstS": "Toca Analizar para ver cómo mide Google la página en el celular y en la computadora.",
+      "pagesT": "Sus páginas",
+      "pagesS": "En el celular, con lo que tarda en salir lo principal. Toca una para analizarla.",
+      "oldT": "Análisis anteriores",
+      "oldS": "Para ver si una mejora sirvió.",
+      "seeing": "lo estás viendo",
+      "waitT": "Google está abriendo la página",
+      "waitS": "Tarda menos de un minuto. El resultado aparece aquí solo.",
+      "ready": "Lista: {n} de 100",
+      "noData": "Google no pudo medirla",
+      "measuring": "Midiendo",
+      "approx": "Los números son aproximados y pueden cambiar un poco cada vez.",
+      "shotM": "{page}, como se ve en un celular",
+      "shotD": "{page}, como se ve en una computadora",
+      "metrics": "Medidas",
+      "howM": "Celular mediano, internet 4G lento",
+      "howD": "Computadora, internet rápido",
+      "by": "Medido por Google (Lighthouse)",
+      "impT": "Qué mejorar",
+      "impS": "Primero la velocidad y después lo demás que señaló Google.",
+      "impNone": "Google no señaló nada importante en esta página.",
+      "goal": "Para Google está bien en {v} o menos.",
+      "task": "Crear tarea",
+      "more": "Ver {n} más",
+      "cat": {
+        "performance": "Rendimiento",
+        "accessibility": "Accesibilidad",
+        "best-practices": "Buenas prácticas",
+        "seo": "SEO"
+      },
+      "met": {
+        "fcp": "Sale lo primero",
+        "lcp": "Sale lo principal",
+        "tbt": "Se traba al tocar",
+        "cls": "Se mueve al cargar",
+        "si": "Rapidez con que se llena"
+      },
+      "err": {
+        "NOT_ACTIVE": "Este cliente está en pausa.",
+        "NO_WEB": "Falta la página web de este cliente. Agrégala en sus datos.",
+        "BAD_URL": "Esa dirección no está bien escrita. Ejemplo: https://sunegocio.com/servicios",
+        "OTHER_SITE": "Esa página no es de la web de este cliente.",
+        "BUSY": "Ya hay 3 análisis corriendo. Espera a que termine uno.",
+        "DAY_LIMIT": "Llegaron al tope de 100 análisis en un día.",
+        "NO_ACCESS": "No tienes permiso para analizar.",
+        "SERVER": "No se pudo empezar. Intenta de nuevo.",
+        "DOWN": "Google no pudo abrir la página. Revisa que abra y vuelve a intentar.",
+        "SLOW": "Google tardó demasiado y no terminó. Intenta de nuevo.",
+        "FAILED": "Google no pudo medir la página. Intenta de nuevo."
+      }
     }
   }
 }

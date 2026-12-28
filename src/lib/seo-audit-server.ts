@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from "crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { syncSeo } from "@/lib/seo-connect-server";
 import { hostOf } from "@/lib/seo-data";
+import { askPsi } from "@/lib/seo-psi";
 import { AuditErr, AuditResult, LinkCheck, MAX_PAGES, PageRead, SiteMap, Speed, Step, Unit, bare, diffOf, goodOf, isPage, keyOf, kindOf, sameIds, unitsOf } from "@/lib/seo-audit";
 import { Get, get as realGet, readPage, readRobots, readSitemap } from "@/lib/seo-audit-read";
 
@@ -23,14 +24,9 @@ export type Deps = { get: Get; psi: (url: string, dev: "m" | "d", ms: number) =>
 
 // Medición de laboratorio de Google (la de usuarios reales la van a quitar de esta API)
 async function psi(url: string, dev: "m" | "d", ms: number): Promise<Omit<Speed, "k" | "dev"> | null> {
-  const q = new URLSearchParams({ url, strategy: dev === "m" ? "mobile" : "desktop", category: "performance", key: process.env.PAGESPEED_API_KEY ?? "" }), stop = AbortSignal.timeout(ms);
-  const ask = (fields?: string) => fetch(`https://www.googleapis.com/pagespeedonline/v5/runPagespeed?${q}${fields ? `&fields=${encodeURIComponent(fields)}` : ""}`, { cache: "no-store", signal: stop });
-  // Google rechaza (400) el filtro que nombra audits con guion: se piden todos. Si tampoco acepta este, se pide la respuesta completa.
-  let r = await ask("lighthouseResult(categories/performance/score,audits)");
-  if (r.status === 400) r = await ask();
-  if (!r.ok) { console.error("pagespeed:", r.status, (await r.text().catch(() => "")).replace(/key=[\w-]+/g, "key=…").slice(0, 200)); return null; }
+  const r = await askPsi(url, dev, ["performance"], ms); if (!r.ok) return null;
   type A = { numericValue?: number; details?: { items?: { url?: string; totalBytes?: number }[] } };
-  const j = (await r.json()) as { lighthouseResult?: { categories?: { performance?: { score?: number | null } }; audits?: Record<string, A> } }, l = j.lighthouseResult, s = l?.categories?.performance?.score, n = (k: string) => { const x = l?.audits?.[k]?.numericValue; return typeof x === "number" ? x : null; };
+  const l = r.l as { categories?: { performance?: { score?: number | null } }; audits?: Record<string, A> }, s = l?.categories?.performance?.score, n = (k: string) => { const x = l?.audits?.[k]?.numericValue; return typeof x === "number" ? x : null; };
   if (typeof s !== "number") return null;
   const cls = n("cumulative-layout-shift"), lcp = n("largest-contentful-paint"), tbt = n("total-blocking-time");
   return { s: Math.round(s * 100), lcp: lcp === null ? null : Math.round(lcp), cls: cls === null ? null : Math.round(cls * 100) / 100, tbt: tbt === null ? null : Math.round(tbt),

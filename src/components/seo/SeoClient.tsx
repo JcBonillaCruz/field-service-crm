@@ -25,6 +25,7 @@ import WorkPlan, { LinkStrip } from "@/components/seo/WorkPlan";
 import SeoDataTab from "@/components/seo/SeoDataTab";
 import SeoLocalTab from "@/components/seo/SeoLocalTab";
 import SeoStrategyTab from "@/components/seo/SeoStrategyTab";
+import SeoSpeed from "@/components/seo/SeoSpeed";
 import { NowCard, useTimer } from "@/components/seo/Timer";
 
 const TABS = ["summary", "work", "plan", "data", "local", "strategy", "billing"] as const;
@@ -35,13 +36,14 @@ const ACT_ICON: Record<string, IconName> = { done: "check", undone: "left", wait
 // =====================================================================
 // Paso M.5a · Ficha del cliente: datos exactos (NAP), categorías con candado de 6 meses, accesos SIN contraseñas, su plan y sus cobros.
 // =====================================================================
-export default function SeoClient({ first, firstPlan, firstNow, packages, team, boss, email, tab: tabIn }: { first: SeoClientFull; firstPlan: SeoPlanData; firstNow: SeoNow; packages: Pick<SeoPackage, "id" | "name">[]; team: SeoMember[]; boss: boolean; email: string; tab?: string }) {
+export default function SeoClient({ first, firstPlan, firstNow, packages, team, boss, email, tab: tabIn, speed }: { first: SeoClientFull; firstPlan: SeoPlanData; firstNow: SeoNow; packages: Pick<SeoPackage, "id" | "name">[]; team: SeoMember[]; boss: boolean; email: string; tab?: string; speed: boolean }) {
   const tc = useTranslations("common");
   const sx = useSalesTx();
   const router = useRouter();
   const [d, setD] = useState(first);
   const [wp, setWp] = useState(firstPlan);
   const [tab, setTab] = useState<Tab>(TABS.includes(tabIn as Tab) ? (tabIn as Tab) : "summary");
+  const [ps, setPs] = useState(speed && tabIn === "pagespeed"); // PageSpeed ocupa la ficha completa y al volver regresa a la misma pestaña
   const [win, setWin] = useState<WinName>(null);
   const [open, setOpen] = useState<{ task: SeoTask | null; preset?: TaskPreset } | null>(null);
   const [toast, setToast] = useSeoToast();
@@ -60,6 +62,7 @@ export default function SeoClient({ first, firstPlan, firstNow, packages, team, 
   const soon = useRef<ReturnType<typeof setTimeout>>();
   useLive(["seo_tasks", "seo_clients", "seo_time", "sales_docs"], () => { clearTimeout(soon.current); soon.current = setTimeout(reload, 180); }); // varios avisos juntos = una sola recarga
   const pick = (x: Tab) => { setTab(x); window.history.replaceState(null, "", `/dashboard/marketing/clients/${c.id}${x === "summary" ? "" : `?tab=${x}`}`); };
+  const goSpeed = (on: boolean) => { setPs(on); if (!on) return pick(tab); window.history.replaceState(null, "", `/dashboard/marketing/clients/${c.id}?tab=pagespeed`); window.scrollTo({ top: 0 }); };
   const step = (n: number) => { const i = TABS.indexOf(tab) + n; if (TABS[i]) pick(TABS[i]); };
   const swipe = useSwipe(() => step(-1), () => step(1));
   // Guarda y vuelve a pedir la ficha. Devuelve el error para que la ventana lo muestre.
@@ -134,10 +137,11 @@ export default function SeoClient({ first, firstPlan, firstNow, packages, team, 
   );
   return (
     <div className={PAGE}>
+      {ps ? <SeoSpeed clientId={c.id} name={d.customer.name} today={d.today} onBack={() => goSpeed(false)} onTask={(preset) => setOpen({ task: null, preset })} /> : <>
       <Link prefetch={false} href="/dashboard/marketing/clients" className="-ml-1 mb-2 inline-flex h-8 items-center gap-1 text-[13px] font-semibold text-[#55657a] hover:text-[#0b1f3a]"><Icon n="left" size={15} />{t("clients")}</Link>
       <header className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-3">
         <div className="flex min-w-0 flex-1 basis-72 items-center gap-3"><ClientDot id={c.id} name={d.customer.name} size={42} /><div className="min-w-0"><h1 className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[20px] font-bold leading-tight tracking-tight">{d.customer.name}<StateTag s={state} /></h1><p className="mt-0.5 text-[13.5px] text-[#55657a]">{[d.package ?? t("noPackage"), t(c.started_on > d.today ? "startsDay" : "sinceDay", { day: f.long(c.started_on) }), speaks ? t(`speaks.${lang}`) : null, ownerName].filter(Boolean).join(" · ")}</p></div></div>
-        <div className="flex gap-2.5 max-sm:w-full"><button type="button" onClick={() => setWin("account")} aria-label={t("account")} className={`${sSec} max-sm:w-11 max-sm:px-0`}><Icon n="tune" /><span className="max-sm:hidden">{t("account")}</span></button><Link prefetch={false} href={`/dashboard/marketing/messages?client=${c.id}`} className={`${sSec} max-sm:flex-1`}><Icon n="chat" />{t("msg.title")}</Link><button type="button" onClick={() => setOpen({ task: null, preset: { client_id: c.id } })} className={`${sPri} max-sm:flex-1`}><Icon n="plus" />{t("newTask")}</button></div>
+        <div className="flex flex-wrap gap-2.5 max-sm:w-full"><button type="button" onClick={() => setWin("account")} aria-label={t("account")} className={`${sSec} max-sm:w-11 max-sm:px-0`}><Icon n="tune" /><span className="max-sm:hidden">{t("account")}</span></button><Link prefetch={false} href={`/dashboard/marketing/messages?client=${c.id}`} className={`${sSec} max-sm:flex-1`}><Icon n="chat" />{t("msg.title")}</Link>{speed && <button type="button" onClick={() => goSpeed(true)} className={`${sSec} max-sm:flex-1`}><Icon n="gauge" size={18} />PageSpeed</button>}<button type="button" onClick={() => setOpen({ task: null, preset: { client_id: c.id } })} className={`${sPri} max-sm:flex-1`}><Icon n="plus" />{t("newTask")}</button></div>
       </header>
       <div role="tablist" className="-mx-4 mb-5 flex gap-6 overflow-x-auto border-b border-[#dfe6ea] px-4 sm:mx-0 sm:px-0">{TABS.map((x) => <button key={x} type="button" role="tab" aria-selected={tab === x} onClick={() => pick(x)} className={`h-11 shrink-0 whitespace-nowrap border-b-[3px] text-[14px] transition-colors ${tab === x ? "border-[#0f766e] font-semibold text-[#0f766e]" : "border-transparent font-medium text-[#55657a] hover:text-[#0b1f3a]"}`}>{t(`tab.${x}`)}</button>)}</div>
       {/* En el plan el dedo cambia de columna, no de pestaña */}
@@ -145,6 +149,7 @@ export default function SeoClient({ first, firstPlan, firstNow, packages, team, 
         {(tab === "summary" || tab === "work") && <LinkStrip d={wp} clientId={c.id} copy={copy} />}
         {tab === "work" ? <div className="space-y-5"><NowCard tm={tm} showClient={tm.now?.client_id !== c.id} /><div><WorkPlan d={wp} clientId={c.id} tm={tm} onOpen={(task) => setOpen({ task })} onAdd={(due) => setOpen({ task: null, preset: { client_id: c.id, due } })} onChanged={(m) => { setToast(m); reload(); }} /></div></div> : tab === "summary" ? summary : tab === "billing" ? billing : tab === "data" ? <SeoDataTab companyId={c.company_id} clientId={c.id} name={d.customer.name} today={d.today} say={setToast} onTask={(preset) => setOpen({ task: null, preset })} /> : tab === "local" ? <SeoLocalTab companyId={c.company_id} clientId={c.id} today={d.today} say={setToast} goData={() => pick("data")} onTask={(preset) => setOpen({ task: null, preset })} /> : tab === "strategy" ? <SeoStrategyTab companyId={c.company_id} clientId={c.id} today={d.today} say={setToast} goData={() => pick("data")} onMoved={reload} onTask={(id) => { const x = wp.steps.find((y) => y.id === id) ?? d.board.find((y) => y.id === id); if (x?.id) setOpen({ task: x as SeoTask }); else pick("work"); }} /> : <PlanBoard tasks={d.board} today={d.today} team={team} showClient={false} onOpen={(task) => setOpen({ task })} onMove={onMove} onAdd={(status) => setOpen({ task: null, preset: { client_id: c.id, status } })} />}
       </div>
+      </>}
       {open && <TaskWindow key={open.task?.id ?? "new"} companyId={c.company_id} task={open.task} preset={open.preset} clients={names} team={team} today={d.today} onClose={() => setOpen(null)} onSaved={(m) => { setOpen(null); setToast(m); reload(); }} />}
       {win === "nap" && <NapWindow nap={c.nap} onSave={save} onClose={() => setWin(null)} />}
       {win === "cats" && <CatWindow d={d} locked={locked} lock={lock} boss={boss} onSave={save} onClose={() => setWin(null)} />}

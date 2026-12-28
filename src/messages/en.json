@@ -17525,6 +17525,67 @@
       "removed": "Removed on purpose (410): Google will stop showing it",
       "g404": "No longer opens (404)",
       "noMap": "The sitemap didn't respond in time, so that part wasn't checked."
+    },
+    "ps": {
+      "sub": "How Google sees this page",
+      "url": "Page address",
+      "go": "Analyze",
+      "busy": "Analyzing…",
+      "device": "Device",
+      "m": "Mobile",
+      "d": "Desktop",
+      "again": "Analyze again",
+      "firstT": "Not analyzed yet",
+      "firstS": "Tap Analyze to see how Google measures the page on mobile and desktop.",
+      "pagesT": "Their pages",
+      "pagesS": "On mobile, with how long the main content takes to show. Tap one to analyze it.",
+      "oldT": "Past analyses",
+      "oldS": "To see if a fix worked.",
+      "seeing": "viewing now",
+      "waitT": "Google is opening the page",
+      "waitS": "It takes less than a minute. The result will show up here.",
+      "ready": "Ready: {n} out of 100",
+      "noData": "Google couldn't measure it",
+      "measuring": "Measuring",
+      "approx": "Numbers are estimates and may change a little each time.",
+      "shotM": "{page}, as seen on a phone",
+      "shotD": "{page}, as seen on a computer",
+      "metrics": "Metrics",
+      "howM": "Mid-range phone, slow 4G",
+      "howD": "Computer, fast internet",
+      "by": "Measured by Google (Lighthouse)",
+      "impT": "What to improve",
+      "impS": "Speed first, then everything else Google flagged.",
+      "impNone": "Google didn't flag anything important on this page.",
+      "goal": "Google considers {v} or less good.",
+      "task": "Create task",
+      "more": "See {n} more",
+      "cat": {
+        "performance": "Performance",
+        "accessibility": "Accessibility",
+        "best-practices": "Best practices",
+        "seo": "SEO"
+      },
+      "met": {
+        "fcp": "First content shows",
+        "lcp": "Main content shows",
+        "tbt": "Freezes when tapped",
+        "cls": "Moves while loading",
+        "si": "How fast it fills in"
+      },
+      "err": {
+        "NOT_ACTIVE": "This client is paused.",
+        "NO_WEB": "This client's website is missing. Add it to their details.",
+        "BAD_URL": "That address isn't written correctly. Example: https://theirbusiness.com/services",
+        "OTHER_SITE": "That page isn't on this client's website.",
+        "BUSY": "3 analyses are already running. Wait for one to finish.",
+        "DAY_LIMIT": "You reached the limit of 100 analyses in a day.",
+        "NO_ACCESS": "You don't have permission to analyze.",
+        "SERVER": "Couldn't start. Try again.",
+        "DOWN": "Google couldn't open the page. Check that it opens and try again.",
+        "SLOW": "Google took too long and didn't finish. Try again.",
+        "FAILED": "Google couldn't measure the page. Try again."
+      }
     }
   }
 }
