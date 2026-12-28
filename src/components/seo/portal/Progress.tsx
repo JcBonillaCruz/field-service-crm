@@ -74,6 +74,20 @@ export function PlanCard({ v, L, tag, onStage }: Omit<P, "lang"> & { onStage: (i
   );
 }
 
+// ---------- Paso M.5c · Cómo va tu negocio: pocos números, con lo de antes al lado. Verde solo si mejoró. ----------
+export function BizCard({ v, L, tag }: Omit<P, "lang">) {
+  if (!v.biz) return null;
+  const { items, to } = v.biz, fmt = (n: number) => n.toLocaleString(tag);
+  return (
+    <section className={card}>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4"><h2 className={h2}>{L.biz}</h2>{to && items.some((x) => x.k !== "map") && <p className={sub}>{L.bizS(fmtDate(to, tag, { day: "numeric", month: "long" }))}</p>}</div>
+      <ul className={`mt-3 grid grid-cols-2 gap-x-5 border-t border-[#edf1f3] ${items.length > 2 ? "lg:grid-cols-4" : ""}`}>{items.map((x) => { const up = x.was !== null && x.now !== x.was && (x.k === "map" ? x.now < x.was : x.now > x.was); return (
+        <li key={x.k} className="pt-4"><span className="block text-[26px] font-semibold leading-none tabular-nums">{fmt(x.now)}</span><span className="mt-1.5 block text-[13.5px] font-medium leading-snug">{L.bizK[x.k]}</span>{x.was !== null && <span className={`mt-0.5 block text-[13px] ${up ? "font-medium text-[#17803d]" : "text-[#55657a]"}`}>{(x.k === "map" ? L.bizStart : L.bizWas)(fmt(x.was))}</span>}</li>); })}</ul>
+      {items.some((x) => x.k === "map") && <p className={`mt-4 ${sub}`}>{L.bizMap}</p>}
+    </section>
+  );
+}
+
 // ---------- Lo que se ha hecho ----------
 function Did({ x, L, lang, right }: { x: PortalView["did"][number]; L: Tx; lang: Lang; right: string }) {
   return (

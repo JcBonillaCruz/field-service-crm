@@ -22,9 +22,10 @@ import PlanBoard from "@/components/seo/PlanBoard";
 import TaskWindow, { TaskPreset } from "@/components/seo/TaskWindow";
 import { useMoveTask } from "@/components/seo/useTasks";
 import WorkPlan, { LinkStrip } from "@/components/seo/WorkPlan";
+import SeoDataTab from "@/components/seo/SeoDataTab";
 import { NowCard, useTimer } from "@/components/seo/Timer";
 
-const TABS = ["summary", "work", "plan", "billing"] as const;
+const TABS = ["summary", "work", "plan", "data", "billing"] as const;
 type Tab = (typeof TABS)[number];
 type WinName = "nap" | "cats" | "ask" | "account" | null;
 const ACT_ICON: Record<string, IconName> = { done: "check", undone: "left", waiting: "clock", nap: "store", category: "lock", access: "tune", package: "box", status: "tune", added: "people", ask: "eye", approved: "check", changes: "pencil", photos: "image", photos_ask: "image", quiz: "quiz", quiz_ask: "quiz", opened: "link" };
@@ -140,7 +141,7 @@ export default function SeoClient({ first, firstPlan, firstNow, packages, team, 
       {/* En el plan el dedo cambia de columna, no de pestaña */}
       <div {...(tab === "plan" ? {} : swipe)}>
         {(tab === "summary" || tab === "work") && <LinkStrip d={wp} clientId={c.id} copy={copy} />}
-        {tab === "work" ? <div className="space-y-5"><NowCard tm={tm} showClient={tm.now?.client_id !== c.id} /><div><WorkPlan d={wp} clientId={c.id} tm={tm} onOpen={(task) => setOpen({ task })} onAdd={(due) => setOpen({ task: null, preset: { client_id: c.id, due } })} onChanged={(m) => { setToast(m); reload(); }} /></div></div> : tab === "summary" ? summary : tab === "billing" ? billing : <PlanBoard tasks={d.board} today={d.today} team={team} showClient={false} onOpen={(task) => setOpen({ task })} onMove={onMove} onAdd={(status) => setOpen({ task: null, preset: { client_id: c.id, status } })} />}
+        {tab === "work" ? <div className="space-y-5"><NowCard tm={tm} showClient={tm.now?.client_id !== c.id} /><div><WorkPlan d={wp} clientId={c.id} tm={tm} onOpen={(task) => setOpen({ task })} onAdd={(due) => setOpen({ task: null, preset: { client_id: c.id, due } })} onChanged={(m) => { setToast(m); reload(); }} /></div></div> : tab === "summary" ? summary : tab === "billing" ? billing : tab === "data" ? <SeoDataTab companyId={c.company_id} clientId={c.id} name={d.customer.name} today={d.today} say={setToast} onTask={(preset) => setOpen({ task: null, preset })} /> : <PlanBoard tasks={d.board} today={d.today} team={team} showClient={false} onOpen={(task) => setOpen({ task })} onMove={onMove} onAdd={(status) => setOpen({ task: null, preset: { client_id: c.id, status } })} />}
       </div>
       {open && <TaskWindow key={open.task?.id ?? "new"} companyId={c.company_id} task={open.task} preset={open.preset} clients={names} team={team} today={d.today} onClose={() => setOpen(null)} onSaved={(m) => { setOpen(null); setToast(m); reload(); }} />}
       {win === "nap" && <NapWindow nap={c.nap} onSave={save} onClose={() => setWin(null)} />}

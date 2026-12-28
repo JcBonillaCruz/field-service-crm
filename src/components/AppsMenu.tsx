@@ -17,7 +17,7 @@ type App = { id: "finance" | "qr" | "inventory" | "jobs" | "construction" | "mar
 export const APPS: App[] = [
   // Paso M.5a: solo agencias de marketing / SEO / diseño web
   { id: "marketing", label: "Marketing", href: "/dashboard/marketing", icon: "M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z",
-    tone: ["#fff3ea", "#ffe2cc", "#b34a17"], hint: "Your SEO clients and this month's work", parts: ["Work desk", "Clients", "Month plan", "Packages"] },
+    tone: ["#fff3ea", "#ffe2cc", "#b34a17"], hint: "Your SEO clients and this month's work", parts: ["Work desk", "Clients", "Month plan", "Packages", "Connections"] },
   // Paso C.1: solo empresas de construcción (remodelación, pintura, gabinetes…)
   { id: "construction", label: "Construction", href: "/dashboard/construction", icon: "M3 21h18M5 21V7l7-4 7 4v14M9 21v-5h6v5",
     tone: ["#fff3ea", "#ffe2cc", "#c2410c"], hint: "Projects by stages and payments by stage", parts: ["Projects", "Stage templates", "Payment schedule"] },

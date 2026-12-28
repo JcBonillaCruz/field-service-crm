@@ -1,4 +1,5 @@
 import type { AccessKey, SeoKind, Tr } from "@/lib/seo";
+import type { Biz } from "@/lib/seo-data";
 
 // =====================================================================
 // Paso M.5b · Enlace del cliente: tipos, preguntas de ejemplo y archivos. Lo usan la pantalla del cliente y la de la agencia.
@@ -17,6 +18,7 @@ export type PortalView = {
   plan: { start: string; days: number; day: number; names: string[] | null; on_time: boolean; steps: PortalStep[] };
   now: { title: string; tr: Tr; kind: SeoKind; who: string; note: string | null }[];
   did: { title: string; tr: Tr; qty: number; kind: SeoKind; at: string; url: string | null }[];
+  biz: Biz | null; // Paso M.5c: «Cómo va tu negocio»
   approvals: { id: string; title: string; note: string | null; url: string | null; files: SeoFile[]; status: ApprovalStatus; answer: string | null; at: string; answered_at: string | null }[];
   access: AccessKey[]; access_email: string | null; photos: { want: number; got: number; note: string | null } | null;
   quiz: QuizQ[] | null; quiz_done: boolean; unread: number;

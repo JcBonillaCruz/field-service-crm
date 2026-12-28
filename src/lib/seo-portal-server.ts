@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { PortalView, SeoFile } from "@/lib/seo-portal";
 import type { Tr } from "@/lib/seo";
+import { bizOf, type Recent } from "@/lib/seo-data";
 import en from "@/messages/en.json";
 import es from "@/messages/es.json";
 
@@ -18,10 +19,13 @@ for (const g of ["ex", "first"] as const) for (const k of Object.keys(en.seo[g])
 const both = (x: { title: string; tr: Tr }) => { x.tr = { ...FACTORY.get(x.title.trim().toLowerCase()), ...x.tr }; };
 
 export async function loadPortal(db: SupabaseClient, token: string, seen: boolean): Promise<{ ids: { company: string; client: string; customer: string }; view: PortalView } | null> {
-  const { data, error } = await db.rpc("seo_portal_get", { p_token: token, p_seen: seen });
+  // Paso M.5c: los números de su negocio van aparte; si fallan, lo demás se ve igual
+  const [{ data, error }, biz] = await Promise.all([db.rpc("seo_portal_get", { p_token: token, p_seen: seen }), db.rpc("seo_portal_biz", { p_token: token })]);
   if (error) throw new Error(error.message);
   if (!data) return null;
   const { company_id, client_id, customer_id, ...view } = data as Raw;
+  const b = biz.data as { recent: Recent; events: string[] | null } | null;
+  view.biz = b ? bizOf(b.recent, b.events) : null; // al cliente solo le llegan los números que va a ver
   [...view.plan.steps, ...view.now, ...view.did].forEach(both);
   const all: SeoFile[] = [...view.messages.flatMap((m) => m.files), ...view.approvals.flatMap((a) => a.files), ...(view.quiz ?? []).flatMap((q) => q.files)];
   const paths = Array.from(new Set(all.map((f) => f.path)));

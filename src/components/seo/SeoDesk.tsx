@@ -12,6 +12,7 @@ import TaskWindow, { ClientName } from "@/components/seo/TaskWindow";
 import NewSeoClient from "@/components/seo/NewSeoClient";
 import { useMoveTask } from "@/components/seo/useTasks";
 import { NowCard, StartBtn, useTimer } from "@/components/seo/Timer";
+import { useAutoPull } from "@/components/seo/ConnectBits";
 import { MarketingArt } from "@/components/AppIcons";
 
 // =====================================================================
@@ -33,6 +34,7 @@ export default function SeoDesk({ companyId, first, firstNow, team, boss, me }: 
   }, [companyId]);
   const move = useMoveTask(setToast, f.near, reload);
   useLive(["seo_tasks", "seo_clients", "seo_packages", "sales_docs", "seo_messages"], () => reload());
+  useAutoPull(companyId); // Paso M.5c: si los datos de alguien tienen más de 20 horas, se traen solos
   const tm = useTimer(companyId, firstNow, setToast, reload);
   const [allAlerts, setAllAlerts] = useState(false);
   const [saving, setSaving] = useState("");
