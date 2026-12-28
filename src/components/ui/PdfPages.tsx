@@ -18,7 +18,7 @@ function pdfjs(): Promise<PdfJs> {
   return lib;
 }
 
-export default function PdfPages({ bytes, className = "" }: { bytes: Uint8Array | null; className?: string }) {
+export default function PdfPages({ bytes, className = "", only }: { bytes: Uint8Array | null; className?: string; only?: number }) {
   const box = useRef<HTMLDivElement>(null);
   const [pages, setPages] = useState<string[]>([]);
   const [error, setError] = useState(false);
@@ -32,7 +32,7 @@ export default function PdfPages({ bytes, className = "" }: { bytes: Uint8Array 
         const doc = await x.getDocument({ data: bytes.slice() }).promise;
         const width = Math.min(1400, Math.max(600, (box.current?.clientWidth ?? 800) * Math.min(2, window.devicePixelRatio || 1)));
         const out: string[] = [];
-        for (let i = 1; i <= doc.numPages; i++) {
+        for (let i = 1; i <= Math.min(doc.numPages, only ?? doc.numPages); i++) {
           const p = await doc.getPage(i);
           const v0 = p.getViewport({ scale: 1 });
           const vp = p.getViewport({ scale: width / v0.width });
@@ -48,7 +48,7 @@ export default function PdfPages({ bytes, className = "" }: { bytes: Uint8Array 
       } catch { if (alive) setError(true); }
     })();
     return () => { alive = false; };
-  }, [bytes]);
+  }, [bytes, only]);
 
   return (
     <div ref={box} className={`space-y-4 ${className}`}>

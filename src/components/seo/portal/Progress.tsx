@@ -140,3 +140,15 @@ export function PlanTab({ v, L, lang, tag, when, start, token }: P & { when: (s:
     </div>
   );
 }
+
+// Paso M.5e · Los reportes que ya se le mandaron, del más nuevo al más viejo
+export function ReportsCard({ v, L, tag }: Omit<P, "lang">) {
+  const [all, setAll] = useState(false), list = all ? v.reports : v.reports.slice(0, 4);
+  if (!v.reports?.length) return null;
+  const name = (m: string) => { const s = fmtDate(m, tag, { month: "long", year: "numeric" }); return s.charAt(0).toUpperCase() + s.slice(1); };
+  return (
+    <section className={card}><h2 className={h2}>{L.reps}</h2><p className={sub}>{L.repsS}</p>
+      <ul className="mt-2 sm:grid sm:grid-cols-2 sm:gap-x-8">{list.map((r) => <li key={r.month} className="border-t border-[#edf1f3]"><a href={r.url} target="_blank" rel="noreferrer" className="group flex min-h-[48px] items-center gap-3"><Icon n="file" size={20} color="#64748b" /><span className="min-w-0 flex-1 truncate text-[14px] font-medium group-hover:text-[#0f766e]">{name(r.month)}</span><span className="shrink-0 text-[13px] font-semibold text-[#0f766e]">{L.seePdf}</span></a></li>)}</ul>
+      {!all && v.reports.length > 4 && <button type="button" onClick={() => setAll(true)} className="mt-1 min-h-[40px] text-[13px] font-semibold text-[#0f766e]">+{v.reports.length - 4}</button>}
+    </section>);
+}

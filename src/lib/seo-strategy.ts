@@ -24,9 +24,9 @@ export type Stage = { from: string; to: string; a: number; b: number; steps: Ste
 export type Versus = { rivals: { id: string; n: string }[]; rows: { k: string; me: number; them: (number | null)[] }[] };
 export type Strategy = { first: Item | null; then: Item | null; good: Item[]; bad: Item[]; touch: Item[]; keep: Item[]; dont: Item[]; start: string; stages: Stage[]; left: Step[]; vs: Versus | null };
 
-type Group = { url: string | null; page: Page; rows: Row[]; i: number; c: number; map: Row[]; score: number };
+export type Group = { url: string | null; page: Page; rows: Row[]; i: number; c: number; map: Row[]; score: number };
 // Las palabras juntas por la página que las trabaja: una página = un trabajo
-function groupsOf(rows: Row[]): Group[] {
+export function groupsOf(rows: Row[]): Group[] {
   const m = new Map<string, Group>();
   for (const r of rows) {
     if (r.act === "skip" || r.svc === "brand" || (!r.url && r.act !== "create")) continue;
@@ -137,7 +137,7 @@ export function strategyOf(d: StrategyData, l: Local): Strategy {
 }
 
 // ---------- Nombre de cada tarea, en los dos idiomas: el cliente la lee en el suyo ----------
-const SVC: Partial<Record<Service, [es: string, en: string]>> = { move: ["mudanza", "moving"], water: ["daño por agua", "water damage"], fire: ["incendio", "fire damage"], mold: ["moho", "mold"], restore: ["restauración", "restoration"], out: ["vaciar casas", "clean-outs"], office: ["oficinas", "office"], apartment: ["apartamentos", "apartment"], kitchen: ["cocina", "kitchen"], deep: ["limpieza profunda", "deep cleaning"], carpet: ["alfombras", "carpet"], window: ["ventanas", "window"], duct: ["ductos", "duct"], heat: ["calefacción", "heating"], ac: ["aire acondicionado", "AC"], plumb: ["plomería", "plumbing"], electric: ["electricidad", "electrical"], tree: ["árboles", "tree service"], lawn: ["jardín", "lawn care"], pool: ["albercas", "pool"], roof: ["techos", "roofing"] };
+export const SVC: Partial<Record<Service, [es: string, en: string]>> = { move: ["mudanza", "moving"], water: ["daño por agua", "water damage"], fire: ["incendio", "fire damage"], mold: ["moho", "mold"], restore: ["restauración", "restoration"], out: ["vaciar casas", "clean-outs"], office: ["oficinas", "office"], apartment: ["apartamentos", "apartment"], kitchen: ["cocina", "kitchen"], deep: ["limpieza profunda", "deep cleaning"], carpet: ["alfombras", "carpet"], window: ["ventanas", "window"], duct: ["ductos", "duct"], heat: ["calefacción", "heating"], ac: ["aire acondicionado", "AC"], plumb: ["plomería", "plumbing"], electric: ["electricidad", "electrical"], tree: ["árboles", "tree service"], lawn: ["jardín", "lawn care"], pool: ["albercas", "pool"], roof: ["techos", "roofing"] };
 export const pageText = (p: Page, es: boolean) => { const x = p.k === "svc" ? SVC[p.x as Service]?.[es ? 0 : 1] ?? p.x : p.x; return p.k === "home" ? (es ? "página de inicio" : "home page") : p.k === "path" ? (es ? `página ${x}` : `page ${x}`) : es ? `página de ${x}` : `${x} page`; };
 export function stepTitle(s: Pick<Step, "key" | "page" | "x" | "task">, es: boolean): string {
   const p = s.page ? pageText(s.page, es) : "", x = s.x ?? "";

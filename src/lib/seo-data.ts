@@ -22,7 +22,7 @@ export type FileWord = { k: string; vol?: number; pos?: number; d: string };
 export type Pair = [now: number, before: number];
 export type Recent = {
   gsc?: { to: string; clicks: Pair; views: Pair };
-  ga4?: { to: string; visits: Pair; ev: Record<string, Pair> };
+  ga4?: { to: string; visits: Pair; ev: Record<string, Pair>; ch?: Partial<Record<Channel, number>> }; // ch = de dónde llegaron en esos 28 días (Paso M.5e)
   lf?: { now: number; d: string; n: number; first: number | null; first_d: string | null }; // first = las mismas palabras y cuadrícula, la primera vez
 };
 // Día por día desde "from" hasta "to": c clics, i veces que salió, p posición · s visitas, u usuarios, n nuevos, e segundos de interacción.

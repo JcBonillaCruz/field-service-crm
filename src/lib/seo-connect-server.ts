@@ -160,7 +160,7 @@ async function pullGa4(t: string, prop: string, today: string): Promise<Got> {
   const cur = `${today.slice(0, 7)}-01`, from = shiftMonth(cur, -5), yest = shiftDay(today, -1);
   const run = (dims: string[], metrics: string | string[], ranges = [{ startDate: from, endDate: today }]) => ask<Report>(`https://analyticsdata.googleapis.com/v1beta/${prop}:runReport`, { method: "POST", headers: bearer(t), body: JSON.stringify({ dateRanges: ranges, dimensions: dims.map((name) => ({ name })), metrics: [metrics].flat().map((name) => ({ name })), limit: 50000 }) });
   const four = ["sessions", "activeUsers", "newUsers", "userEngagementDuration"], back: Record<string, string> = { "7": shiftDay(yest, -6), "28": shiftDay(yest, -27), "91": shiftDay(yest, -90), all: from };
-  const [v, tot, e, c] = await Promise.all([run(["date"], four), run([], four, Object.entries(back).map(([name, startDate]) => ({ name: `r_${name}`, startDate, endDate: yest }))), run(["date", "eventName"], "keyEvents"), run(["yearMonth", "sessionDefaultChannelGroup", "sessionCampaignName"], "sessions")]);
+  const [v, tot, e, c] = await Promise.all([run(["date"], four), run([], four, Object.entries(back).map(([name, startDate]) => ({ name: `r_${name}`, startDate, endDate: yest }))), run(["date", "eventName"], "keyEvents"), run(["date", "sessionDefaultChannelGroup", "sessionCampaignName"], "sessions")]);
   const iso = (d: string) => `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}`, val = (r: NonNullable<Report["rows"]>[number]) => Number(r.metricValues[0].value) || 0;
   const by = new Map<string, Ga4Month>(), of = (d: string) => { const m = `${d.slice(0, 7)}-01`; let x = by.get(m); if (!x) { x = { visits: 0, to: d, ev: {}, ch: {} }; by.set(m, x); } if (d > x.to) x.to = d; return x; };
   const daily = (): { daily?: Daily } => {
@@ -174,8 +174,9 @@ async function pullGa4(t: string, prop: string, today: string): Promise<Got> {
   const w = windows(yest), visits: Pair = [0, 0], ev: Record<string, Pair> = {}, slot = (d: string): 0 | 1 | null => (d >= w.a && d <= yest ? 0 : d >= w.b && d <= w.c ? 1 : null);
   for (const r of v.rows ?? []) { const d = iso(r.dimensionValues[0].value), n = val(r), i = slot(d); of(d).visits += n; if (i !== null) visits[i] += n; }
   for (const r of e.rows ?? []) { const d = iso(r.dimensionValues[0].value), k = r.dimensionValues[1].value.slice(0, 80), n = val(r), i = slot(d); if (!n) continue; const m = of(d); m.ev[k] = (m.ev[k] ?? 0) + n; ev[k] ??= [0, 0]; if (i !== null) ev[k][i] += n; }
-  for (const r of c.rows ?? []) { const ym = r.dimensionValues[0].value, m = by.get(`${ym.slice(0, 4)}-${ym.slice(4, 6)}-01`); if (!m) continue; const k = channelOf(r.dimensionValues[1].value, r.dimensionValues[2].value); m.ch[k] = (m.ch[k] ?? 0) + val(r); }
-  return { metrics: Array.from(by, ([month, data]) => ({ month, src: "ga4" as const, data })), recent: by.size ? { ga4: { to: yest, visits, ev } } : {}, ...daily() };
+  const ch: Partial<Record<Channel, number>> = {}; // los mismos 28 días, para el reporte en PDF
+  for (const r of c.rows ?? []) { const d = iso(r.dimensionValues[0].value), m = by.get(`${d.slice(0, 7)}-01`), n = val(r); if (!m || !n) continue; const k = channelOf(r.dimensionValues[1].value, r.dimensionValues[2].value); m.ch[k] = (m.ch[k] ?? 0) + n; if (slot(d) === 0) ch[k] = (ch[k] ?? 0) + n; }
+  return { metrics: Array.from(by, ([month, data]) => ({ month, src: "ga4" as const, data })), recent: by.size ? { ga4: { to: yest, visits, ev, ch } } : {}, ...daily() };
 }
 
 // ---------- Local Falcon (solo lectura) ----------

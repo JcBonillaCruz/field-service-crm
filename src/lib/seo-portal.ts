@@ -19,6 +19,7 @@ export type PortalView = {
   now: { title: string; tr: Tr; kind: SeoKind; who: string; note: string | null }[];
   did: { title: string; tr: Tr; qty: number; kind: SeoKind; at: string; url: string | null }[];
   biz: Biz | null; // Paso M.5c: «Cómo va tu negocio»
+  reports: { month: string; at: string; url: string }[]; // Paso M.5e: los reportes en PDF que ya se le mandaron
   approvals: { id: string; title: string; note: string | null; url: string | null; files: SeoFile[]; status: ApprovalStatus; answer: string | null; at: string; answered_at: string | null }[];
   access: AccessKey[]; access_email: string | null; photos: { want: number; got: number; note: string | null } | null;
   quiz: QuizQ[] | null; quiz_done: boolean; unread: number;

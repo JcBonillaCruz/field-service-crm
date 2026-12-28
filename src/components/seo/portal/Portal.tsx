@@ -8,7 +8,7 @@ import { OutlineTag } from "@/components/AppIcons";
 import { Lang, PortalBrand, PortalView, QuizQ, Ready, SeoFile, accessHow, answered, isImg, prepare } from "@/lib/seo-portal";
 import type { AccessKey } from "@/lib/seo";
 import { Tx, portalText } from "@/components/seo/portal/text";
-import { BizCard, Latest, NowCard, PlanCard, PlanTab } from "@/components/seo/portal/Progress";
+import { BizCard, Latest, NowCard, PlanCard, PlanTab, ReportsCard } from "@/components/seo/portal/Progress";
 
 // =====================================================================
 // Paso M.5b · Lo que ve el cliente de la agencia: en qué se trabaja ahora, cuánto va su plan, qué se necesita de él,
@@ -183,6 +183,7 @@ function Home({ v, L, lang, tag, day, act, go, startQuiz, brand }: { v: PortalVi
     <NowCard v={v} L={L} lang={lang} />
     <PlanCard v={v} L={L} tag={tag} onStage={(i) => go("plan", null, i)} />
     <BizCard v={v} L={L} tag={tag} />
+    <ReportsCard v={v} L={L} tag={tag} />
     <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
     <section className={card}>
       <h2 className={`${h2} ${n ? "mb-2" : ""}`}>{n ? L.need(n) : L.needNone}</h2>

@@ -69,6 +69,7 @@ export default function SeoReport({ companyId, clients, first, google, speed }: 
       <header className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-3">
         <div className="min-w-0 flex-1 basis-72"><h1 className="text-[20px] font-bold tracking-tight">{t("title")}</h1>{d && <p className="mt-0.5 break-words text-[13px] text-[#55657a]">{[host || t("noWeb"), audit ? at(audit.at) : t("never"), audit && (d.gsc || d.rep.ga4) && t("last28")].filter(Boolean).join(" · ")}</p>}</div>
         <div className="flex flex-wrap gap-2.5 max-sm:w-full"><div className="w-[240px] max-sm:w-full"><SelectMenu value={id} ariaLabel={t("client")} options={clients.map((c) => ({ value: c.id, label: c.name }))} onChange={pick} /></div>
+          <Link prefetch={false} href={`/dashboard/marketing/reports/pdf?client=${id}`} className={`${sSec} !h-11 max-sm:w-full`}><Icon n="file" size={17} />{f.t("pdf.open")}</Link>
           {d && (audit || running) && host && <button type="button" disabled={running} onClick={scan} className={`${sPri} !h-11 max-sm:w-full`}><Icon n="refresh" size={17} />{running ? `${t("runT")}…` : t("scan")}</button>}</div>
       </header>
       {err && <p role="alert" className="mb-4 rounded-xl border border-[#e8713a] bg-white px-4 py-3 text-[13.5px] font-medium text-[#97480c]">{err}</p>}
