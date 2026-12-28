@@ -16640,7 +16640,8 @@
       "quiz": "{who} contestó el cuestionario",
       "quiz_ask": "Se le mandó el cuestionario ({x} preguntas)",
       "opened": "{who} abrió su enlace por primera vez",
-      "scan_back": "{x}: seguía igual en la web y regresó al plan"
+      "scan_back": "{x}: seguía igual en la web y regresó al plan",
+      "contact": "{who} cambió los datos de la persona encargada"
     },
     "everyN": "cada {n} {u}",
     "unit": {
@@ -17832,6 +17833,42 @@
         "NOT_ACTIVE": "Este cliente ya no está activo en Marketing.",
         "FAILED": "No se pudo enviar. Intenta de nuevo."
       }
+    },
+    "ed": {
+      "edit": "Editar cliente",
+      "sub": "Lo que cambies aquí cambia en todo BrightPro.",
+      "biz": "El negocio",
+      "who": "Quién lo administra",
+      "whoS": "A esta persona le llegan los mensajes, los reportes y las facturas.",
+      "name": "Nombre del negocio",
+      "alias": "Cómo lo ves en BrightPro",
+      "first": "Nombre",
+      "last": "Apellido",
+      "phone": "Su teléfono",
+      "email": "Su correo",
+      "lang": "Idioma en que le escribimos",
+      "es": "Español",
+      "en": "Inglés",
+      "more": "Dirección de facturas y otros teléfonos",
+      "eName": "Pon el nombre del negocio.",
+      "ePhone": "Revisa el teléfono: faltan números.",
+      "eEmail": "Revisa el correo.",
+      "del": "Borrar cliente",
+      "delT": "Borrar a {name}",
+      "delSeo": "Solo quitarlo de Marketing",
+      "delSeoS": "Se borran su ficha SEO, sus tareas, mensajes y reportes. Sigue en Clientes con sus facturas.",
+      "delAll": "Borrarlo por completo",
+      "delAllS": "También se borra de Clientes, con sus teléfonos, correos y direcciones.",
+      "delInv": "Sus facturas se quedan en Finanzas, pero ya sin cliente. Su mensualidad también se queda: cancélala antes si ya no le cobras.",
+      "next": "Continuar",
+      "lf": "Su ubicación en Local Falcon",
+      "lfNone": "Sin asignar",
+      "lfS": "Al escogerla se llenan los datos que falten arriba, y al guardar llegan sus escaneos.",
+      "lfTaken": "Ya es de {x}",
+      "eTaken": "Esa ubicación ya es de {x}. Quítasela primero a ese cliente.",
+      "lfQ": "¿Cambiar su ubicación?",
+      "lfMsg": "Se borran los escaneos que venían de la ubicación anterior.",
+      "lfYes": "Cambiar"
     }
   }
 }

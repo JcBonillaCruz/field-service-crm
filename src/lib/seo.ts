@@ -68,7 +68,7 @@ export type SeoClientFull = {
   today: string;
   client: { id: string; company_id: string; customer_id: string; package_id: string | null; subscription_id: string | null; owner_id: string | null; status: SeoClientRow["status"]; started_on: string;
     nap: Partial<Record<NapKey, string>>; categories: { main?: string; extra?: string[] }; category_changed_on: string | null; access: Partial<Record<AccessKey, { s: AccessState; on: string }>> };
-  customer: { id: string; name: string; language: string | null; phone: string | null; email: string | null };
+  customer: { id: string; name: string; language: string | null; phone: string | null; email: string | null; first?: string | null; last?: string | null; number?: string | null };
   package: string | null; board: SeoTask[];
   activity: { id: number; what: string; detail: string | null; who: string | null; at: string }[];
   subs: SeoSub[];

@@ -17,6 +17,7 @@ import { OutlineTag } from "@/components/AppIcons";
 import { ACCESS_KEYS, AccessKey, AccessState, NAP_KEYS, NapKey, SeoClientFull, SeoMember, SeoNow, SeoPackage, SeoPlanData, SeoStatus, SeoTask, dayDiff, lockUntil } from "@/lib/seo";
 import { ClientDot, Dots, Icon, IconName, PAGE, Ring, StateTag, TickBox, sCard, sH2, sInput, sLabel, sLink, sPri, sSec, sSub, useCopy, useSeoFmt, useSeoToast } from "@/components/seo/SeoBits";
 import { Save, Win, useWin } from "@/components/seo/SeoWin";
+import { DeleteWindow, EditWindow } from "@/components/seo/SeoClientEdit";
 import { accessHow } from "@/lib/seo-portal";
 import PlanBoard from "@/components/seo/PlanBoard";
 import TaskWindow, { TaskPreset } from "@/components/seo/TaskWindow";
@@ -26,12 +27,13 @@ import SeoDataTab from "@/components/seo/SeoDataTab";
 import SeoLocalTab from "@/components/seo/SeoLocalTab";
 import SeoStrategyTab from "@/components/seo/SeoStrategyTab";
 import SeoSpeed from "@/components/seo/SeoSpeed";
+import { usePull } from "@/components/seo/ConnectBits";
 import { NowCard, useTimer } from "@/components/seo/Timer";
 
 const TABS = ["summary", "work", "plan", "data", "local", "strategy", "billing"] as const;
 type Tab = (typeof TABS)[number];
-type WinName = "nap" | "cats" | "ask" | "account" | null;
-const ACT_ICON: Record<string, IconName> = { done: "check", undone: "left", waiting: "clock", nap: "store", category: "lock", access: "tune", package: "box", status: "tune", added: "people", ask: "eye", approved: "check", changes: "pencil", photos: "image", photos_ask: "image", quiz: "quiz", quiz_ask: "quiz", opened: "link", scan_back: "refresh" };
+type WinName = "edit" | "delete" | "cats" | "ask" | "account" | null;
+const ACT_ICON: Record<string, IconName> = { done: "check", undone: "left", waiting: "clock", nap: "store", contact: "people", category: "lock", access: "tune", package: "box", status: "tune", added: "people", ask: "eye", approved: "check", changes: "pencil", photos: "image", photos_ask: "image", quiz: "quiz", quiz_ask: "quiz", opened: "link", scan_back: "refresh" };
 
 // =====================================================================
 // Paso M.5a · Ficha del cliente: datos exactos (NAP), categorías con candado de 6 meses, accesos SIN contraseñas, su plan y sus cobros.
@@ -58,6 +60,7 @@ export default function SeoClient({ first, firstPlan, firstNow, packages, team, 
     if (!b.error && b.data) setWp(b.data as SeoPlanData);
   }, [c.id]);
   const move = useMoveTask(setToast, f.near, reload);
+  const { pull } = usePull(setToast, reload); // al asignarle su ubicación de Local Falcon, llegan sus escaneos
   const tm = useTimer(c.company_id, firstNow, setToast, reload);
   const soon = useRef<ReturnType<typeof setTimeout>>();
   useLive(["seo_tasks", "seo_clients", "seo_time", "sales_docs"], () => { clearTimeout(soon.current); soon.current = setTimeout(reload, 180); }); // varios avisos juntos = una sola recarga
@@ -96,11 +99,16 @@ export default function SeoClient({ first, firstPlan, firstNow, packages, team, 
     <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
       <div className="grid min-w-0 grid-cols-1 gap-5">
         <section className={`${sCard} px-5 pb-2 pt-[18px]`}>
-          <div className="flex items-center justify-between gap-3"><h2 className={sH2}>{t("nap.title")}</h2><button type="button" onClick={() => setWin("nap")} className={sLink}>{tc("edit")}</button></div><p className="mb-2 mt-0.5 text-[13px] text-[#55657a]">{t("nap.sub")}</p>
+          <div className="flex items-center justify-between gap-3"><h2 className={sH2}>{t("nap.title")}</h2><button type="button" onClick={() => setWin("edit")} className={sLink}>{tc("edit")}</button></div><p className="mb-2 mt-0.5 text-[13px] text-[#55657a]">{t("nap.sub")}</p>
           {NAP_KEYS.map((k) => { const v = c.nap[k]; return (
-            <div key={k} className={row}><span className="py-2.5 text-[#55657a]">{t(`nap.${k}`)}</span>{v ? <span className="whitespace-pre-line break-words py-2.5">{v}</span> : <button type="button" onClick={() => setWin("nap")} className="py-2.5 text-left font-medium text-[#b34a17]">{t("missing")}</button>}
+            <div key={k} className={row}><span className="py-2.5 text-[#55657a]">{t(`nap.${k}`)}</span>{v ? <span className="whitespace-pre-line break-words py-2.5">{v}</span> : <button type="button" onClick={() => setWin("edit")} className="py-2.5 text-left font-medium text-[#b34a17]">{t("missing")}</button>}
               {v ? <button type="button" aria-label={t("copyX", { x: t(`nap.${k}`) })} title={t("copyX", { x: t(`nap.${k}`) })} onClick={() => copy(v)} className="flex h-10 w-10 items-center justify-center rounded-lg text-[#0f766e] transition-colors hover:bg-[#eef3f5]"><Icon n="copy" /></button> : <span />}</div>); })}
           {(["name", "address", "phone"] as NapKey[]).every((k) => c.nap[k]) && <div className="border-t border-[#edf1f3] py-2.5"><button type="button" onClick={() => copy(NAP_KEYS.filter((k) => k !== "areas" && c.nap[k]).map((k) => c.nap[k]).join("\n"))} className={sLink}>{t("copyAll")}</button></div>}
+        </section>
+        <section className={`${sCard} px-5 pb-2 pt-[18px]`}>
+          <div className="flex items-center justify-between gap-3"><h2 className={sH2}>{t("ed.who")}</h2><button type="button" onClick={() => setWin("edit")} className={sLink}>{tc("edit")}</button></div><p className="mb-2 mt-0.5 text-[13px] text-[#55657a]">{t("ed.whoS")}</p>
+          {([["first", [d.customer.first, d.customer.last].filter(Boolean).join(" "), ""], ["phone", d.customer.phone, "tel:"], ["email", d.customer.email, "mailto:"]] as const).map(([k, v, go]) => (
+            <div key={k} className={row}><span className="py-2.5 text-[#55657a]">{t(`ed.${k}`)}</span>{!v ? <button type="button" onClick={() => setWin("edit")} className="py-2.5 text-left font-medium text-[#b34a17]">{t("missing")}</button> : go ? <a href={`${go}${v}`} className="break-words py-2.5 hover:text-[#0f766e]">{v}</a> : <span className="break-words py-2.5">{v}</span>}<span /></div>))}
         </section>
         <section className={`${sCard} px-5 py-[18px]`}>
           <div className="flex items-center justify-between gap-3"><h2 className={sH2}>{t("cat.title")}</h2><button type="button" onClick={() => setWin("cats")} className={sLink}>{tc("edit")}</button></div>
@@ -141,7 +149,7 @@ export default function SeoClient({ first, firstPlan, firstNow, packages, team, 
       <Link prefetch={false} href="/dashboard/marketing/clients" className="-ml-1 mb-2 inline-flex h-8 items-center gap-1 text-[13px] font-semibold text-[#55657a] hover:text-[#0b1f3a]"><Icon n="left" size={15} />{t("clients")}</Link>
       <header className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-3">
         <div className="flex min-w-0 flex-1 basis-72 items-center gap-3"><ClientDot id={c.id} name={d.customer.name} size={42} /><div className="min-w-0"><h1 className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[20px] font-bold leading-tight tracking-tight">{d.customer.name}<StateTag s={state} /></h1><p className="mt-0.5 text-[13.5px] text-[#55657a]">{[d.package ?? t("noPackage"), t(c.started_on > d.today ? "startsDay" : "sinceDay", { day: f.long(c.started_on) }), speaks ? t(`speaks.${lang}`) : null, ownerName].filter(Boolean).join(" · ")}</p></div></div>
-        <div className="flex flex-wrap gap-2.5 max-sm:w-full"><button type="button" onClick={() => setWin("account")} aria-label={t("account")} className={`${sSec} max-sm:w-11 max-sm:px-0`}><Icon n="tune" /><span className="max-sm:hidden">{t("account")}</span></button><Link prefetch={false} href={`/dashboard/marketing/messages?client=${c.id}`} className={`${sSec} max-sm:flex-1`}><Icon n="chat" />{t("msg.title")}</Link><Link prefetch={false} href={`/dashboard/marketing/reports/pdf?client=${c.id}`} className={`${sSec} max-sm:flex-1`}><Icon n="file" />{t("pdf.open")}</Link>{speed && <button type="button" onClick={() => goSpeed(true)} className={`${sSec} max-sm:flex-1`}><Icon n="gauge" size={18} />PageSpeed</button>}<button type="button" onClick={() => setOpen({ task: null, preset: { client_id: c.id } })} className={`${sPri} max-sm:flex-1`}><Icon n="plus" />{t("newTask")}</button></div>
+        <div className="flex flex-wrap gap-2.5 max-sm:w-full"><button type="button" onClick={() => setWin("edit")} aria-label={t("ed.edit")} className={`${sSec} max-sm:w-11 max-sm:px-0`}><Icon n="pencil" /><span className="max-sm:hidden">{tc("edit")}</span></button><button type="button" onClick={() => setWin("account")} aria-label={t("account")} className={`${sSec} max-sm:w-11 max-sm:px-0`}><Icon n="tune" /><span className="max-sm:hidden">{t("account")}</span></button><Link prefetch={false} href={`/dashboard/marketing/messages?client=${c.id}`} className={`${sSec} max-sm:flex-1`}><Icon n="chat" />{t("msg.title")}</Link><Link prefetch={false} href={`/dashboard/marketing/reports/pdf?client=${c.id}`} className={`${sSec} max-sm:flex-1`}><Icon n="file" />{t("pdf.open")}</Link>{speed && <button type="button" onClick={() => goSpeed(true)} className={`${sSec} max-sm:flex-1`}><Icon n="gauge" size={18} />PageSpeed</button>}<button type="button" onClick={() => setOpen({ task: null, preset: { client_id: c.id } })} className={`${sPri} max-sm:flex-1`}><Icon n="plus" />{t("newTask")}</button></div>
       </header>
       <div role="tablist" className="-mx-4 mb-5 flex gap-6 overflow-x-auto border-b border-[#dfe6ea] px-4 sm:mx-0 sm:px-0">{TABS.map((x) => <button key={x} type="button" role="tab" aria-selected={tab === x} onClick={() => pick(x)} className={`h-11 shrink-0 whitespace-nowrap border-b-[3px] text-[14px] transition-colors ${tab === x ? "border-[#0f766e] font-semibold text-[#0f766e]" : "border-transparent font-medium text-[#55657a] hover:text-[#0b1f3a]"}`}>{t(`tab.${x}`)}</button>)}</div>
       {/* En el plan el dedo cambia de columna, no de pestaña */}
@@ -151,23 +159,13 @@ export default function SeoClient({ first, firstPlan, firstNow, packages, team, 
       </div>
       </>}
       {open && <TaskWindow key={open.task?.id ?? "new"} companyId={c.company_id} task={open.task} preset={open.preset} clients={names} team={team} today={d.today} onClose={() => setOpen(null)} onSaved={(m) => { setOpen(null); setToast(m); reload(); }} />}
-      {win === "nap" && <NapWindow nap={c.nap} onSave={save} onClose={() => setWin(null)} />}
+      {win === "edit" && <EditWindow d={d} boss={boss} onDelete={() => setWin("delete")} onClose={() => setWin(null)} onSaved={async (linked) => { setToast(t(linked ? "cx.savedPull" : "saved")); await reload(); router.refresh(); if (linked) pull(c.id); }} />}
+      {win === "delete" && <DeleteWindow d={d} onClose={() => setWin(null)} onGone={() => { router.push("/dashboard/marketing/clients"); router.refresh(); }} />}
       {win === "cats" && <CatWindow d={d} locked={locked} lock={lock} boss={boss} onSave={save} onClose={() => setWin(null)} />}
       {win === "ask" && <AskWindow clientId={c.id} keys={ACCESS_KEYS.filter((k) => acc(k) === "no" || acc(k) === "asked")} lang={lang} email={email} copy={copy} onSave={save} onClose={() => setWin(null)} />}
       {win === "account" && <AccountWindow d={d} packages={packages} team={team} boss={boss} onSave={save} onClose={() => setWin(null)} onGone={() => { router.push("/dashboard/marketing/clients"); router.refresh(); }} />}
       {toast}
     </div>
-  );
-}
-
-function NapWindow({ nap, onSave, onClose }: { nap: SeoClientFull["client"]["nap"]; onSave: Save; onClose: () => void }) {
-  const t = useTranslations("seo"), tc = useTranslations("common");
-  const [v, setV] = useState(nap);
-  const w = useWin(onSave, onClose);
-  return (
-    <Win title={t("nap.title")} sub={t("nap.sub")} onClose={onClose} busy={w.busy} err={w.err} save={tc("save")} onSubmit={() => w.run({ nap: v })}>
-      {NAP_KEYS.map((k) => <div key={k}><label htmlFor={`nap-${k}`} className={sLabel}>{t(`nap.${k}`)}</label>{k === "hours" || k === "areas" ? <textarea id={`nap-${k}`} rows={2} maxLength={600} value={v[k] ?? ""} placeholder={t(`nap.${k}Ph`)} onChange={(e) => setV({ ...v, [k]: e.target.value })} className={`${sInput} !h-auto resize-y py-2.5`} /> : <input id={`nap-${k}`} maxLength={300} value={v[k] ?? ""} inputMode={k === "phone" ? "tel" : k === "web" ? "url" : "text"} autoComplete="off" onChange={(e) => setV({ ...v, [k]: e.target.value })} className={sInput} />}</div>)}
-    </Win>
   );
 }
 
