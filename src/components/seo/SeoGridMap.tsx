@@ -17,7 +17,8 @@ export default function SeoGridMap({ points, none }: { points: Points; none: str
     L.control.zoom({ position: "topright" }).addTo(m);
     L.tileLayer(TILE_URL, { maxZoom: 18, attribution: TILE_ATTR }).addTo(m);
     const g = L.layerGroup().addTo(m), all = L.latLngBounds(points.map((p) => [p[0], p[1]] as L.LatLngTuple));
-    const fit = () => { const w = box.current?.clientWidth ?? 400, pad = Math.max(16, Math.min(34, w / 16)); m.fitBounds(all, { padding: [pad, pad], animate: false }); };
+    // En mapas angostos se deja lugar a la derecha para que los botones no tapen un punto
+    const fit = () => { const w = box.current?.clientWidth ?? 400, pad = Math.max(16, Math.min(34, w / 16)); m.fitBounds(all, { paddingTopLeft: [pad, pad], paddingBottomRight: [w < 700 ? 60 : pad, pad], animate: false }); };
     const draw = () => {
       g.clearLayers();
       const xy = points.map((p) => m.latLngToLayerPoint([p[0], p[1]]));
