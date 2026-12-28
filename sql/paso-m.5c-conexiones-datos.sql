@@ -27,6 +27,10 @@ create table if not exists public.seo_sources (
   errs jsonb not null default '{}'::jsonb,                           -- {gsc:'NO_ACCESS'}…
   tried_at timestamptz, synced_at timestamptz
 );
+-- Día por día, para las gráficas de línea: {gsc:{from,to,c:[],i:[],p:[]}, ga4:{from,to,s:[],u:[],n:[],e:[],tot:{…}}} (hasta 6 meses)
+alter table public.seo_sources add column if not exists daily jsonb not null default '{}'::jsonb;
+alter table public.seo_sources drop constraint if exists seo_sources_daily_size;
+alter table public.seo_sources add constraint seo_sources_daily_size check (pg_column_size(daily) < 60000);
 create index if not exists seo_sources_company_idx on public.seo_sources (company_id);
 create table if not exists public.seo_metrics (
   client_id uuid not null references public.seo_clients(id) on delete cascade,
@@ -78,7 +82,7 @@ begin
       if v is distinct from (to_jsonb(s) ->> k) then
         -- Otra cuenta = otros datos: los de antes no se mezclan
         delete from seo_metrics where client_id = c.id and src = k;
-        execute format('update public.seo_sources set %I = $1, recent = recent - %L, errs = errs - %L, tried_at = null, synced_at = null where client_id = $2', k, k, k) using v, c.id;
+        execute format('update public.seo_sources set %I = $1, recent = recent - %L, daily = daily - %L, errs = errs - %L, tried_at = null, synced_at = null where client_id = $2', k, k, k, k) using v, c.id;
         if k = 'ga4' then update seo_sources set ga4_events = null where client_id = c.id; end if;
         update seo_links set rev = rev + 1 where client_id = c.id;
       end if;
@@ -108,6 +112,7 @@ begin
     'data', coalesce((select jsonb_object_agg(q.src, q.data || jsonb_build_object('month', q.month)) from (
       select distinct on (src) src, month, data from seo_metrics where client_id = c.id and (month = m or (src in ('lf', 'file') and month < m)) order by src, month desc) q), '{}'::jsonb),
     'src', jsonb_build_object('gsc', s.gsc, 'ga4', s.ga4, 'lf', s.lf, 'ga4_events', s.ga4_events, 'show_biz', coalesce(s.show_biz, true), 'recent', coalesce(s.recent, '{}'::jsonb), 'errs', coalesce(s.errs, '{}'::jsonb), 'synced_at', s.synced_at),
+    'daily', coalesce(s.daily, '{}'::jsonb),
     'tools', coalesce((select jsonb_object_agg(tool, jsonb_build_object('status', status, 'parts', parts)) from seo_connections where company_id = c.company_id), '{}'::jsonb));
 end $$;
 
@@ -214,20 +219,21 @@ end $$;
 -- p: {src:{gsc,ga4,lf} con las que se pidieron, metrics:[{month,src,data}], recent:{…}, errs:{…}}. Si alguien cambió la cuenta mientras se traían, esos datos se tiran.
 create or replace function public.seo_sync_save(p_client uuid, p jsonb) returns void
 language plpgsql security definer set search_path = public, pg_temp as $$
-declare s seo_sources; k text; v_recent jsonb;
+declare s seo_sources; k text; v_recent jsonb; v_daily jsonb;
 begin
   select * into s from seo_sources where client_id = p_client for update;
   if s.client_id is null then return; end if;
-  v_recent := s.recent;
+  v_recent := s.recent; v_daily := s.daily;
   foreach k in array array['gsc', 'ga4', 'lf'] loop
     if p -> 'src' ->> k is not null and p -> 'src' ->> k = to_jsonb(s) ->> k then
       insert into seo_metrics (client_id, company_id, month, src, data)
         select s.client_id, s.company_id, (e ->> 'month')::date, k, e -> 'data' from jsonb_array_elements(p -> 'metrics') e where e ->> 'src' = k
         on conflict (client_id, month, src) do update set data = excluded.data, updated_at = now();
       if p -> 'recent' ? k then v_recent := v_recent || jsonb_build_object(k, p -> 'recent' -> k); end if;
+      if p -> 'daily' ? k then v_daily := v_daily || jsonb_build_object(k, p -> 'daily' -> k); end if;
     end if;
   end loop;
-  update seo_sources set recent = v_recent, errs = coalesce(p -> 'errs', '{}'::jsonb), synced_at = now() where client_id = s.client_id;
+  update seo_sources set recent = v_recent, daily = v_daily, errs = coalesce(p -> 'errs', '{}'::jsonb), synced_at = now() where client_id = s.client_id;
   if v_recent is distinct from s.recent and s.show_biz then update seo_links set rev = rev + 1 where client_id = s.client_id; end if;
 end $$;
 -- «Cómo va tu negocio» en el enlace del cliente: los números sin arreglar; el servidor los prepara antes de mandarlos

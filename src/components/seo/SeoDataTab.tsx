@@ -7,10 +7,11 @@ import { createClient } from "@/lib/supabase/client";
 import { confirmDelete } from "@/lib/confirm";
 import { useLive } from "@/lib/live";
 import SelectMenu from "@/components/ui/SelectMenu";
-import { CHANNELS, ConnectData, SRCS, SeoData, Src, bizOf, contactsOf, ideasOf, mapAvg, wordsOf } from "@/lib/seo-data";
+import { ConnectData, SRCS, SeoData, Src, bizOf, contactsOf, ideasOf, mapAvg, wordsOf } from "@/lib/seo-data";
 import { Icon, IconName, TickBox, sCard, sH2, sLink, sPri, sSec, sSub, useSeoFmt } from "@/components/seo/SeoBits";
 import { MapWindow, useAutoPull, usePull, useSourceSave } from "@/components/seo/ConnectBits";
 import { Win, useWin } from "@/components/seo/SeoWin";
+import { ChannelChart, Ga4Chart, GscChart } from "@/components/seo/SeoCharts";
 import UploadWords from "@/components/seo/UploadWords";
 import type { TaskPreset } from "@/components/seo/TaskWindow";
 
@@ -65,7 +66,7 @@ export default function SeoDataTab({ companyId, clientId, name, today, say, onTa
   if (gsc) kpis.push({ v: n(gsc.clicks), label: t("clicks"), src: "gsc", hint: t("upTo", { day: f.short(gsc.to) }) }, { v: n(gsc.views), label: t("views"), src: "gsc", hint: t("upTo", { day: f.short(gsc.to) }) });
   if (ga4) kpis.push({ v: n(ga4.visits), label: t("visits"), src: "ga4", hint: t("upTo", { day: f.short(ga4.to) }) }, { v: contacts === null ? "—" : n(contacts), label: t("contacts"), src: "ga4", hint: contacts === null ? t("noKey") : undefined, act: { label: t("pickEv"), go: () => setWin("events") } });
   if (lf && avg !== null) kpis.push({ v: String(avg), label: t("map"), src: "lf", hint: t("asOf", { day: f.short(lf.words.reduce((a, w) => (w.d > a ? w.d : a), "")) }) });
-  const top = Math.max(1, ...d.series.map((x) => x.n)), ch = ga4 ? CHANNELS.map((c) => ({ c, n: ga4.ch[c] ?? 0 })).filter((x) => x.n > 0).sort((a, b) => b.n - a.n) : [], total = ch.reduce((a, x) => a + x.n, 0);
+  const hasCh = Object.values(ga4?.ch ?? {}).some((x) => x > 0);
   const cols = [words.some((w) => w.vol !== null) && "vol", "inG", (lf || words.some((w) => w.map !== null)) && "inM", words.some((w) => w.best) && "rival"].filter(Boolean) as ("vol" | "inG" | "inM" | "rival")[];
   const val = (w: (typeof words)[number], c: (typeof cols)[number]) => (c === "vol" ? (w.vol === null ? "—" : n(w.vol)) : c === "inG" ? w.google ?? "—" : c === "inM" ? w.map ?? "—" : w.best ? <><span className="tabular-nums">{w.best.r}</span> <span className="text-[#55657a]">{w.best.n}</span></> : "—");
   const taskOf = (k: string) => onTask({ client_id: clientId, title: t("wordT", { x: k }).slice(0, 160), kind: "web" });
@@ -81,12 +82,9 @@ export default function SeoDataTab({ companyId, clientId, name, today, say, onTa
       {problems}
       {kpis.length > 0 && <section aria-label={f.t("tab.data")} className={`${sCard} grid grid-cols-2 overflow-hidden sm:grid-cols-3 ${kpis.length > 4 ? "xl:grid-cols-5" : kpis.length === 4 ? "xl:grid-cols-4" : ""}`}>{kpis.map((k) => (
         <div key={k.label} title={k.src === "lf" ? t("mapHint") : undefined} className="-mb-px -mr-px border-b border-r border-[#edf1f3] px-[18px] py-3.5"><span className="block text-[21px] font-semibold tabular-nums leading-tight">{k.v}</span><span className="block text-[13px]">{k.label}</span><span className="block text-[12.5px] font-medium text-[#b34a17]">{f.t(`cx.${k.src}`)}</span>{k.hint && <span className={`block ${sSub}`}>{k.hint}</span>}{k.act && <button type="button" onClick={k.act.go} className={`min-h-[32px] text-left !whitespace-normal ${sLink}`}>{k.act.label}</button>}</div>))}</section>}
-      {(d.series.length > 0 || ch.length > 0) && <div className={`grid grid-cols-1 items-start gap-5 ${d.series.length && ch.length ? "lg:grid-cols-2" : ""}`}>
-        {d.series.length > 0 && <section className={`${sCard} px-5 py-[18px]`}><div className="flex items-baseline justify-between gap-3"><h2 className={sH2}>{t("clicks")}</h2><span className={sSub}>{f.t("cx.gsc")}</span></div>
-          <ul className="mt-4 flex h-[190px] max-w-[620px] items-end gap-3 sm:gap-6">{d.series.map((x) => { const on = x.m === d.month, m = f.month(x.m).slice(0, 3); return <li key={x.m} className="flex h-full min-w-0 flex-1"><button type="button" aria-label={`${f.month(x.m)}: ${n(x.n)}`} aria-pressed={on} onClick={() => setMonth(x.m)} className="group flex h-full w-full flex-col items-center justify-end"><span className="text-[13px] font-semibold tabular-nums">{n(x.n)}</span><span className={`mt-1 w-full max-w-[46px] rounded-[6px] transition-colors ${on ? "bg-[#0f766e]" : "bg-[#9fcfc6] group-hover:bg-[#6fb5a8]"}`} style={{ height: Math.max(3, Math.round((x.n / top) * 130)) }} /><span className={`mt-1.5 text-[12.5px] ${on ? "font-semibold" : "text-[#55657a]"}`}>{m}</span></button></li>; })}</ul></section>}
-        {ch.length > 0 && <section className={`${sCard} px-5 pb-3 pt-[18px]`}><div className="mb-2.5 flex items-baseline justify-between gap-3"><h2 className={sH2}>{t("where")}</h2><span className={sSub}>{f.t("cx.ga4")}</span></div>
-          <ul>{ch.map((x) => { const p = Math.round((x.n / total) * 100); return <li key={x.c} className="border-t border-[#edf1f3] py-2.5"><div className="flex justify-between gap-3 text-[13.5px]"><span>{t(`ch.${x.c}`)}</span><b className="font-semibold tabular-nums">{p < 1 ? "<1" : p}%</b></div><div className="mt-1.5 h-[7px] overflow-hidden rounded-full bg-[#e8edf0]"><div className="h-full rounded-full bg-[#0f766e]" style={{ width: `${Math.max(1, p)}%` }} /></div></li>; })}</ul>{!ga4!.ch.gbp && <p className={`border-t border-[#edf1f3] pt-2.5 ${sSub}`}>{t("gbpHint")}</p>}</section>}
-      </div>}
+      {d.daily?.gsc && <GscChart d={d.daily.gsc} f={f} />}
+      {(d.daily?.ga4 || hasCh) && <div className={`grid grid-cols-1 gap-5 ${d.daily?.ga4 && hasCh ? "xl:grid-cols-[minmax(0,1.75fr)_minmax(0,1fr)]" : ""}`}>
+        {d.daily?.ga4 && <Ga4Chart d={d.daily.ga4} f={f} />}{hasCh && <ChannelChart ch={ga4!.ch} month={d.month} f={f} />}</div>}
       <section className={`${sCard} overflow-hidden pt-[18px]`}>
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-5 pb-1.5"><h2 className={sH2}>{t("words")}</h2><span className={`min-w-0 break-words ${sSub}`}>{names}</span></div>
         {!words.length ? <p className="border-t border-[#edf1f3] px-5 py-8 text-center text-[13.5px] text-[#55657a]">{t("noWords")}</p> : <>

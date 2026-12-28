@@ -1,7 +1,7 @@
 import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from "crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { shiftDay, shiftMonth } from "@/lib/seo";
-import { Channel, Ga4Month, GscMonth, LfWord, Pair, Pick3, Recent, SRCS, Src, SrcErr, hostOf, wordKey } from "@/lib/seo-data";
+import { Channel, Daily, Ga4Month, GscMonth, LfWord, Pair, Pick3, Recent, SRCS, Src, SrcErr, hostOf, wordKey } from "@/lib/seo-data";
 
 // =====================================================================
 // Paso M.5c · Solo servidor: hablar con Google y con Local Falcon con la cuenta de cada empresa.
@@ -109,7 +109,8 @@ export async function googleListsAgain(refresh: string, parts: { gsc?: boolean; 
 const r1 = (n: number) => Math.round(n * 10) / 10;
 type Rows = { rows?: { keys: string[]; clicks: number; impressions: number; position: number }[] };
 const gscAsk = (t: string, site: string, body: Record<string, unknown>) => ask<Rows>(`https://www.googleapis.com/webmasters/v3/sites/${encodeURIComponent(site)}/searchAnalytics/query`, { method: "POST", headers: bearer(t), body: JSON.stringify(body) });
-type Got = { metrics: { month: string; src: Src; data: unknown }[]; recent: Recent };
+type Got = { metrics: { month: string; src: Src; data: unknown }[]; recent: Recent; daily?: Daily };
+const span = (from: string, to: string) => { const l: string[] = []; for (let d = from; d <= to && l.length < 400; d = shiftDay(d, 1)) l.push(d); return l; };
 // Dos ventanas de 28 días que terminan el último día con datos
 const windows = (to: string) => ({ a: shiftDay(to, -27), b: shiftDay(to, -55), c: shiftDay(to, -28) });
 
@@ -130,7 +131,9 @@ async function pullGsc(t: string, site: string, today: string, have: string[]): 
   });
   const to = days.reduce((a, d) => (d.keys[0] > a ? d.keys[0] : a), from), w = windows(to);
   const add = (k: "clicks" | "impressions"): Pair => [days.reduce((s, d) => s + (d.keys[0] >= w.a ? d[k] : 0), 0), days.reduce((s, d) => s + (d.keys[0] >= w.b && d.keys[0] <= w.c ? d[k] : 0), 0)];
-  return { metrics, recent: { gsc: { to, clicks: add("clicks"), views: add("impressions") } } };
+  const first = days.reduce((a, d) => (d.keys[0] < a ? d.keys[0] : a), to), at = new Map(days.map((d) => [d.keys[0], d])), line = span(first, to).map((d) => at.get(d));
+  return { metrics, recent: { gsc: { to, clicks: add("clicks"), views: add("impressions") } },
+    daily: { gsc: { from: first, to, c: line.map((x) => x?.clicks ?? 0), i: line.map((x) => x?.impressions ?? 0), p: line.map((x) => (x?.impressions ? Math.round(x.position * 100) / 100 : null)) } } };
 }
 
 type Report = { rows?: { dimensionValues: { value: string }[]; metricValues: { value: string }[] }[] };
@@ -145,16 +148,24 @@ const channelOf = (group: string, campaign: string): Channel => {
 };
 async function pullGa4(t: string, prop: string, today: string): Promise<Got> {
   const cur = `${today.slice(0, 7)}-01`, from = shiftMonth(cur, -5), yest = shiftDay(today, -1);
-  const run = (dims: string[], metric: string) => ask<Report>(`https://analyticsdata.googleapis.com/v1beta/${prop}:runReport`, { method: "POST", headers: bearer(t), body: JSON.stringify({ dateRanges: [{ startDate: from, endDate: today }], dimensions: dims.map((name) => ({ name })), metrics: [{ name: metric }], limit: 50000 }) });
-  const [v, e, c] = await Promise.all([run(["date"], "sessions"), run(["date", "eventName"], "keyEvents"), run(["yearMonth", "sessionDefaultChannelGroup", "sessionCampaignName"], "sessions")]);
+  const run = (dims: string[], metrics: string | string[], ranges = [{ startDate: from, endDate: today }]) => ask<Report>(`https://analyticsdata.googleapis.com/v1beta/${prop}:runReport`, { method: "POST", headers: bearer(t), body: JSON.stringify({ dateRanges: ranges, dimensions: dims.map((name) => ({ name })), metrics: [metrics].flat().map((name) => ({ name })), limit: 50000 }) });
+  const four = ["sessions", "activeUsers", "newUsers", "userEngagementDuration"], back: Record<string, string> = { "7": shiftDay(yest, -6), "28": shiftDay(yest, -27), "91": shiftDay(yest, -90), all: from };
+  const [v, tot, e, c] = await Promise.all([run(["date"], four), run([], four, Object.entries(back).map(([name, startDate]) => ({ name: `r_${name}`, startDate, endDate: yest }))), run(["date", "eventName"], "keyEvents"), run(["yearMonth", "sessionDefaultChannelGroup", "sessionCampaignName"], "sessions")]);
   const iso = (d: string) => `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}`, val = (r: NonNullable<Report["rows"]>[number]) => Number(r.metricValues[0].value) || 0;
   const by = new Map<string, Ga4Month>(), of = (d: string) => { const m = `${d.slice(0, 7)}-01`; let x = by.get(m); if (!x) { x = { visits: 0, to: d, ev: {}, ch: {} }; by.set(m, x); } if (d > x.to) x.to = d; return x; };
+  const daily = (): { daily?: Daily } => {
+    const at = new Map((v.rows ?? []).map((r) => [iso(r.dimensionValues[0].value), r.metricValues.map((x) => Math.round(Number(x.value) || 0))])), first = Array.from(at.keys()).sort()[0];
+    if (!first || first > yest) return {};
+    const line = span(first, yest), col = (i: number) => line.map((d) => at.get(d)?.[i] ?? 0);
+    const sums = Object.fromEntries((tot.rows ?? []).map((r) => [r.dimensionValues[0]?.value.replace("r_", ""), r.metricValues.map((x) => Math.round(Number(x.value) || 0))]));
+    return { daily: { ga4: { from: first, to: yest, s: col(0), u: col(1), n: col(2), e: col(3), tot: sums } } };
+  };
   // Hoy todavía no termina: para comparar 28 días contra 28 se llega hasta ayer
   const w = windows(yest), visits: Pair = [0, 0], ev: Record<string, Pair> = {}, slot = (d: string): 0 | 1 | null => (d >= w.a && d <= yest ? 0 : d >= w.b && d <= w.c ? 1 : null);
   for (const r of v.rows ?? []) { const d = iso(r.dimensionValues[0].value), n = val(r), i = slot(d); of(d).visits += n; if (i !== null) visits[i] += n; }
   for (const r of e.rows ?? []) { const d = iso(r.dimensionValues[0].value), k = r.dimensionValues[1].value.slice(0, 80), n = val(r), i = slot(d); if (!n) continue; const m = of(d); m.ev[k] = (m.ev[k] ?? 0) + n; ev[k] ??= [0, 0]; if (i !== null) ev[k][i] += n; }
   for (const r of c.rows ?? []) { const ym = r.dimensionValues[0].value, m = by.get(`${ym.slice(0, 4)}-${ym.slice(4, 6)}-01`); if (!m) continue; const k = channelOf(r.dimensionValues[1].value, r.dimensionValues[2].value); m.ch[k] = (m.ch[k] ?? 0) + val(r); }
-  return { metrics: Array.from(by, ([month, data]) => ({ month, src: "ga4" as const, data })), recent: by.size ? { ga4: { to: yest, visits, ev } } : {} };
+  return { metrics: Array.from(by, ([month, data]) => ({ month, src: "ga4" as const, data })), recent: by.size ? { ga4: { to: yest, visits, ev } } : {}, ...daily() };
 }
 
 // ---------- Local Falcon (solo lectura) ----------
@@ -230,12 +241,12 @@ export async function syncSeo(db: SupabaseClient, o: { company?: string; client?
     const list = (data ?? []) as Claim[];
     if (!list.length) break;
     await Promise.all(list.map(async (c) => {
-      const k = await keysOf(c.company_id), errs: Partial<Record<Src, SrcErr>> = {}, got: Got = { metrics: [], recent: {} };
+      const k = await keysOf(c.company_id), errs: Partial<Record<Src, SrcErr>> = {}, got: Got & { daily: Daily } = { metrics: [], recent: {}, daily: {} };
       const pull: Record<Src, (key: string) => Promise<Got>> = { gsc: (t) => pullGsc(t, c.gsc!, c.today, c.have), ga4: (t) => pullGa4(t, c.ga4!, c.today), lf: (t) => pullLf(t, c.lf!, c.today, c.started, c.best) };
       await Promise.all(SRCS.map(async (s) => {
         const key = s === "lf" ? k.lf : k.google;
         if (!c[s] || !key) return;
-        try { if (typeof key !== "string") throw key; const g = await pull[s](key); got.metrics.push(...g.metrics); Object.assign(got.recent, g.recent); }
+        try { if (typeof key !== "string") throw key; const g = await pull[s](key); got.metrics.push(...g.metrics); Object.assign(got.recent, g.recent); Object.assign(got.daily, g.daily); }
         catch (e) { errs[s] = codeOf(e); console.error(`seo-sync ${s}:`, e instanceof Error ? e.message : e); }
       }));
       // El permiso ya no sirve: la pantalla pide volver a conectar

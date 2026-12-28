@@ -25,10 +25,19 @@ export type Recent = {
   ga4?: { to: string; visits: Pair; ev: Record<string, Pair> };
   lf?: { now: number; d: string; n: number; first: number | null; first_d: string | null }; // first = las mismas palabras y cuadrícula, la primera vez
 };
+// Día por día desde "from" hasta "to": c clics, i veces que salió, p posición · s visitas, u usuarios, n nuevos, e segundos de interacción.
+// Los usuarios de un rango no son la suma de los días: por eso Analytics manda el total de cada rango en "tot".
+export const RANGES = ["7", "28", "91", "all"] as const;
+export type Range = (typeof RANGES)[number];
+export type Daily = {
+  gsc?: { from: string; to: string; c: number[]; i: number[]; p: (number | null)[] };
+  ga4?: { from: string; to: string; s: number[]; u: number[]; n: number[]; e: number[]; tot: Partial<Record<Range, [s: number, u: number, n: number, e: number]>> };
+};
 export type SeoData = {
   today: string; month: string; months: string[]; series: { m: string; n: number }[];
   data: { gsc?: GscMonth & { month: string }; ga4?: Ga4Month & { month: string }; lf?: LfMonth & { month: string }; file?: { name: string; words: FileWord[]; month: string } };
   src: Record<Src, string | null> & { ga4_events: string[] | null; show_biz: boolean; recent: Recent; errs: Partial<Record<Src, SrcErr>>; synced_at: string | null };
+  daily?: Daily;
   tools: { google?: Pick<Tool, "status" | "parts">; localfalcon?: Pick<Tool, "status" | "parts"> };
 };
 
