@@ -2,13 +2,14 @@
 
 import { useTranslations } from "next-intl";
 import { playBeep, primeBeep } from "@/lib/beep";
+import { BAR_FORMATS, wasmReader } from "@/lib/barcode-reader";
 
 import { useEffect, useRef, useState } from "react";
 
 type Detector = { detect: (src: HTMLVideoElement) => Promise<{ rawValue: string }[]> };
 
 type DetectorCtor = new (o?: object) => Detector;
-const FORMATS = ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "code_93", "itf", "codabar", "qr_code", "data_matrix"];
+const FORMATS = BAR_FORMATS;
 
 // Lector: el del navegador si existe y lee códigos de barras (Android/Chrome);
 // si no (iPhone, Safari, Firefox, Chrome en Windows), el lector compatible "barcode-detector" (se descarga solo la primera vez).
@@ -21,8 +22,7 @@ async function getDetector(): Promise<Detector> {
       if (formats.includes("ean_13") || formats.includes("upc_a") || formats.includes("code_128")) return new Native({ formats });
     } catch { /* usa el compatible */ }
   }
-  const mod = await import("barcode-detector/ponyfill");
-  return new (mod.BarcodeDetector as unknown as DetectorCtor)({ formats: FORMATS });
+  return wasmReader(FORMATS) as Promise<Detector>;
 }
 
 // Escáner de código de barras con la cámara (celular; con "everywhere" también en computadora con cámara).

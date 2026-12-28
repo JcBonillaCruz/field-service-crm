@@ -49,7 +49,7 @@ export function useEquipText() {
       kindOptions: kinds.map((k) => ({ value: k, label: full(k) })),
       kindLabel: short,
       equipmentName: (e: { kind: string; brand: string | null; model: string | null }) => [short(e.kind), [e.brand, e.model].filter(Boolean).join(" ")].filter(Boolean).join(" · "),
-      warranty: (w: "active" | "expiring" | "expired" | "unknown") => t(`warranty.${w}`),
+      warranty: (w: "active" | "expiring" | "expired" | "check" | "unknown") => t(`warranty.${w}`),
     };
   }, [t, mod]);
 }
