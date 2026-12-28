@@ -97,7 +97,7 @@ async function enter(c: Claim, D: Deps, until: number): Promise<{ map: NonNullab
   const maps = [...sm.urls].sort((a, b) => Number(a.post) - Number(b.post) || Number(kindOf(keyOf(a.u)) === "other") - Number(kindOf(keyOf(b.u)) === "other"));
   for (const u of [...c.seen.slice(0, 30).map((x) => x.u), ...maps.map((x) => x.u), ...home.links.map((l) => abs(encodeURI(l[0])))]) { const k = keyOf(u); if (u && isPage(k) && !q.has(k) && q.size < 1500 && bare(hostOf(u)) === host && !robots.blocked(k)) q.set(k, abs(u) || u); }
   const all = Array.from(q); // de las que no se van a leer solo importa cuántas son
-  return { home, map: { origin, robots: txt, q: all.slice(0, MAX_PAGES), known: all.slice(MAX_PAGES).map(([k]) => k), post: sm.urls.filter((x) => x.post).map((x) => keyOf(x.u)).slice(0, 600), site: { host, https: at.protocol === "https:", robotsAll: robots.all, sm: { ok: sm.ok, keys: Array.from(new Set(sm.urls.map((x) => keyOf(x.u)))).slice(0, 1500) } } } };
+  return { home, map: { origin, robots: txt, q: all.slice(0, MAX_PAGES), known: all.slice(MAX_PAGES).map(([k]) => k), post: sm.urls.filter((x) => x.post).map((x) => keyOf(x.u)).slice(0, 600), site: { host, https: at.protocol === "https:", robotsAll: robots.all, sm: { ok: sm.ok, unsure: sm.unsure || (!sm.ok && !rb), keys: Array.from(new Set(sm.urls.map((x) => keyOf(x.u)))).slice(0, 1500) } } } };
 }
 
 async function web(db: SupabaseClient, c: Claim, st: State, D: Deps, save: (p: { step?: Step; state?: State; pages?: { k: string; data: PageRead }[] }) => Promise<void>, until: number): Promise<boolean> {
@@ -170,7 +170,7 @@ async function wrap(db: SupabaseClient, c: Claim, st: State): Promise<Record<str
   const read = (k: string) => { const s = pages.get(k)?.st; return s === 200 || s === 301 || s === 404 || s === 410; };
   const diff = before && before.host === m.site.host ? diffOf({ at: old!.started_at as string, units: before.units as Unit[] }, units, read, m.site, sp) : null;
   const result: AuditResult = { host: m.site.host, read: ok.length, known: Math.max(ok.length, m.q.filter(([k]) => { const p = pages.get(k); return !p || ![301, 404, 410, 415].includes(p.st); }).length + m.known.length), units, speed: sp, good: goodOf(pages, m.site, links, sp, units, c.nap), diff,
-    gone: all.filter(([, p]) => [301, 404, 410].includes(p.st)).map(([k, p]): [string, number, string?] => (p.to ? [k, p.st, p.to] : [k, p.st])),
+    ...(m.site.sm.unsure ? { noMap: true } : {}), gone: all.filter(([, p]) => [301, 404, 410].includes(p.st)).map(([k, p]): [string, number, string?] => (p.to ? [k, p.st, p.to] : [k, p.st])),
     pages: ok.map(([k, p]) => ({ k, u: p.u, w: p.w, h1: p.h1.length, faq: p.faq, t: p.t, ...(p.post ? { post: true } : {}) })) };
   const n = units.length, body = (es: boolean) => (diff && (diff.fixed.length || diff.fresh.length) ? (es ? `${diff.fixed.length} arregladas, ${diff.fresh.length} nuevas` : `${diff.fixed.length} fixed, ${diff.fresh.length} new`) : es ? `${ok.length} páginas leídas` : `${ok.length} pages read`), name = c.nap.name || m.site.host;
   return { result, same: diff ? sameIds(units, diff.same) : [], es: n ? `Escaneo listo: ${name}` : `Escaneo listo, sin fallas: ${name}`, en: n ? `Scan ready: ${name}` : `Scan ready, no issues: ${name}`, body_es: body(true), body_en: body(false) };

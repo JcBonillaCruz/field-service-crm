@@ -31,7 +31,7 @@ export type Text = { t: string; s: string; where: { label: string; k?: string }[
 type Ctx = { es: boolean; seen?: Map<string, GPage>; month?: string; asked?: Map<string, Asked> };
 export function findingText(f: Pick<Finding, "k" | "units">, { es, seen, month, asked }: Ctx): Text {
   const L = (a: string, b: string) => (es ? a : b), us = f.units, u = us[0], v = u.v, n = us.length, one = n === 1, name = (k: string) => pageName(k, es), num = (k: string) => Number(v[k] ?? 0), str = (k: string) => String(v[k] ?? ""), arr = (k: string) => (Array.isArray(v[k]) ? (v[k] as string[]) : []), prs = (k: string) => (Array.isArray(v[k]) ? (v[k] as [string, string][]) : []);
-  const at = Array.from(new Set(us.flatMap((x) => x.at))), short = (k: string) => shortName(k, es), names = list(at.map(short), es), P = short(u.at[0] ?? "/"), pages = many(n, L("página", "page"), L("páginas", "pages"));
+  const at = Array.from(new Set(us.flatMap((x) => x.at))), short = (k: string) => shortName(k, es), names = list(Array.from(new Set(at.map(short))), es), P = short(u.at[0] ?? "/"), pages = many(n, L("página", "page"), L("páginas", "pages"));
   const lines = (g: (x: Unit) => string) => us.slice(0, 12).map((x) => `${short(x.at[0])}: ${g(x)}`).join("\n");
   const urls = L("La dirección de la página. Cambiarla hace perder lo que ya ganó.", "The page address. Changing it loses what it already earned.");
   // Si Google ya la muestra, el motivo lleva su número

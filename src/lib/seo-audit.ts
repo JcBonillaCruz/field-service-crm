@@ -21,7 +21,7 @@ export type PageRead = {
   links: LinkRef[]; bad: [text: string, href: string][]; imgs: number; noalt: string[]; badalt: [alt: string, file: string][]; tel: string[]; ld: string[]; typos: [string, string][];
 };
 export type Speed = { k: string; dev: "m" | "d"; s: number; lcp: number | null; cls: number | null; tbt: number | null; big: [file: string, kb: number][] };
-export type SiteMap = { host: string; https: boolean; robotsAll: boolean; sm: { ok: boolean; keys: string[] } };
+export type SiteMap = { host: string; https: boolean; robotsAll: boolean; sm: { ok: boolean; unsure?: boolean; keys: string[] } }; // unsure = no contestó: no se sabe si hay o no
 export type LinkCheck = Record<string, { s: number; to?: string }>;
 export type UnitKey = "robots" | "noindex" | "http" | "dead" | "js" | "sm_none" | "sm_miss" | "broken" | "moved" | "badlink" | "t_none" | "t_dup" | "t_zone" | "thin" | "h1_none" | "h1_many" | "d_none" | "canon" | "phone" | "typo" | "alt_none" | "alt_bad" | "schema" | "slow" | "heavy";
 type V = Record<string, string | number | string[] | [string, string][]>;
@@ -29,7 +29,7 @@ export type Unit = { k: UnitKey; u: string; sev: Sev; at: string[]; v: V };
 export type ReadPage = { k: string; u: string; w: number; h1: number; faq: number; t: string; post?: boolean };
 export type Good = { k: "basics" | "strong" | "phone" | "links" | "sitemap" | "fast"; v: Record<string, string | number> };
 export type AuditResult = {
-  host: string; read: number; known: number; units: Unit[]; pages: ReadPage[]; speed: Speed[]; good: Good[]; gone?: [k: string, st: number, to?: string][];
+  host: string; read: number; known: number; units: Unit[]; pages: ReadPage[]; speed: Speed[]; good: Good[]; gone?: [k: string, st: number, to?: string][]; noMap?: boolean;
   diff: { at: string; fixed: Unit[]; same: string[]; fresh: string[]; unsure: number } | null; back?: string[];
 };
 export type Step = { data?: "on" | "ok"; map?: "on" | "ok"; web?: { n: number; of: number; now?: string }; speed?: { n: number; of: number }; end?: "on" };
@@ -46,7 +46,7 @@ export type ReportData = StrategyData & { rep: {
 // La misma página escrita distinto (con www, con diagonal al final, con ?utm) es una sola: se compara por su ruta
 export const keyOf = (u: string): string => { let p = u; try { p = new URL(u).pathname; } catch { /* ya es ruta */ } try { p = decodeURI(p); } catch { /* así viene */ } return p.replace(/\/{2,}/g, "/").replace(/\/+$/, "") || "/"; };
 export const bare = (h: string) => h.toLowerCase().replace(/^www\./, "");
-const SKIP = /\.(jpe?g|png|gif|webp|avif|svg|ico|pdf|zip|docx?|xlsx?|mp[34]|webm|mov|css|js|json|xml|txt|woff2?|ics|vcf)$|^\/(wp-json|wp-admin|wp-content|wp-includes|wp-login|xmlrpc|cdn-cgi|cart|checkout|my-account)(\/|$|\.)|\/(feed|embed|amp)$|\/page\/\d+$|^\/(tag|author|category)\//i;
+const SKIP = /\.(jpe?g|png|gif|webp|avif|svg|ico|pdf|zip|docx?|xlsx?|mp[34]|webm|mov|css|js|json|xml|txt|woff2?|ics|vcf)$|^\/(wp-json|wp-admin|wp-content|wp-includes|wp-login|xmlrpc|cdn-cgi|cart|checkout|my-account)(\/|$|\.)|\/(feed|embed|amp)$|^\/\d{4}\/\d{2}(\/\d{2})?$|\/page\/\d+$|^\/(tag|author|category)\//i;
 export const isPage = (k: string) => k.length <= 400 && !SKIP.test(k);
 
 // ---------- Qué es cada página ----------
@@ -80,12 +80,14 @@ export function unitsOf(pages: Map<string, PageRead>, site: SiteMap, links: Link
   const all = Array.from(pages), ok = all.filter(([, p]) => p.st === 200), inMap = new Set(site.sm.keys), home = pages.get("/");
   if (site.robotsAll) add("robots", "site", "u", ["/"]);
   if (!site.https) add("http", "site", "u", ["/"]);
-  if (!site.sm.ok) add("sm_none", "site", "i", ["/"]);
+  if (!site.sm.ok && !site.sm.unsure) add("sm_none", "site", "i", ["/"]);
   // Las que están en el mapa del sitio, o que Google muestra, y ya no abren. Un 410 es "la quité a propósito": solo es falla si sigue en el mapa.
   for (const [k, p] of all) if (((p.st === 404 || p.st === 410) && inMap.has(k)) || (p.st === 404 && seen.has(k))) add("dead", k, "i", [k], { s: p.st });
   const { city, st } = homeCity(nap, all.map(([k]) => k)), extra = [...areasOf(nap.areas), ...(city ? [plain(city)] : [])];
   const hasZone = (t: string) => Boolean(cityIn(t, extra)) || new RegExp(`\\b(tx|texas|dfw|metroplex|near me|cerca de|county|condado|${st.toLowerCase()})\\b`).test(plain(t));
-  const biz = (nap.name ?? "").trim();
+  const biz = (nap.name ?? "").trim(), own = new Set(plain(biz).split(/[^a-z0-9]+/));
+  // Lo que va después de la raya y es el nombre del negocio no cuenta: «Services | Air Texas» no dice la zona
+  const noBrand = (t: string) => t.split(/\s+[|–—·-]\s+/).filter((x, i) => !i || !plain(x).split(/[^a-z0-9]+/).filter(Boolean).every((w) => own.has(w))).join(" | ");
 
   const titles = new Map<string, string[]>(), miss: string[] = [], noalt: [string, number][] = [], badalt: [string, string][] = [], badAt = new Set<string>(), typo = new Map<string, { a: string; right: string; at: string[] }>();
   for (const [k, p] of ok) {
@@ -98,11 +100,11 @@ export function unitsOf(pages: Map<string, PageRead>, site: SiteMap, links: Link
     if (!p.t) add("t_none", k, "i", [k]);
     else {
       const tk = plain(p.t); titles.set(tk, [...(titles.get(tk) ?? []), k]);
-      if ((sells || kind === "index") && !hasZone(p.t)) add("t_zone", k, "i", [k], { t: p.t, put: titleFor(p, kind, city, st, biz) });
+      if ((sells || kind === "index") && !hasZone(noBrand(p.t))) add("t_zone", k, "i", [k], { t: p.t, put: titleFor(p, kind, city, st, biz) });
     }
-    if (sells && p.w < 300) add("thin", k, "i", [k], { w: round10(p.w), faq: p.faq, t: p.t, put: p.t && hasZone(p.t) ? "" : titleFor(p, kind, city, st, biz) });
+    if (sells && p.w < 300) add("thin", k, "i", [k], { w: round10(p.w), faq: p.faq, t: p.t, put: p.t && hasZone(noBrand(p.t)) ? "" : titleFor(p, kind, city, st, biz) });
     if (!p.h1.length) add("h1_none", k, "i", [k]); else if (p.h1.length > 1) add("h1_many", k, "d", [k], { n: p.h1.length, l: p.h1.slice(0, 5) });
-    if (!p.d) add("d_none", k, "d", [k]);
+    if (!p.d && !/(sitemap|accessib|privac|terms|cookie|thank|disclaimer|gracias)/i.test(k)) add("d_none", k, "d", [k]);
     if (p.bad.length) add("badlink", k, "d", [k], { n: p.bad.length, l: p.bad.slice(0, 6) });
     if (p.noalt.length) noalt.push([k, p.noalt.length]);
     for (const [a, f] of p.badalt) if (!badalt.some((x) => x[0] === a)) { badalt.push([a, f]); badAt.add(k); }
@@ -162,7 +164,7 @@ export const uid = (u: Pick<Unit, "k" | "u">) => `${u.k}:${u.u}`;
 export function diffOf(prev: { at: string; units: Unit[] } | null, now: Unit[], read: (k: string) => boolean, site: SiteMap, speed: Speed[]): AuditResult["diff"] {
   if (!prev) return null;
   const ids = new Set(now.map(uid)), old = new Set(prev.units.map(uid)), gone = prev.units.filter((u) => !ids.has(uid(u)));
-  const sure = (u: Unit) => (u.k === "slow" || u.k === "heavy" ? u.at.every((k) => speed.some((s) => s.k === k && s.dev === "m")) : (u.k === "sm_miss" || u.k === "canon" || u.k === "dead" ? site.sm.ok : true) && u.at.every(read));
+  const sure = (u: Unit) => (u.k === "slow" || u.k === "heavy" ? u.at.every((k) => speed.some((s) => s.k === k && s.dev === "m")) : (u.k === "sm_none" || u.k === "sm_miss" || u.k === "canon" || u.k === "dead" ? site.sm.ok : true) && u.at.every(read));
   const fixed = gone.filter(sure);
   return { at: prev.at, fixed, same: now.filter((u) => old.has(uid(u))).map(uid), fresh: now.filter((u) => !old.has(uid(u))).map(uid), unsure: gone.length - fixed.length };
 }

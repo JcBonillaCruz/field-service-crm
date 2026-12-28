@@ -164,15 +164,15 @@ export function readRobots(txt: string): { all: boolean; maps: string[]; blocked
 }
 const locs = (xml: string) => Array.from(xml.matchAll(/<loc>\s*(?:<!\[CDATA\[)?\s*([^<\]\s]+)/gi), (m) => m[1].replace(/&amp;/g, "&"));
 // Devuelve la lista de direcciones. Un mapa puede ser una lista de mapas: se leen hasta 12.
-export async function readSitemap(get: Get, origin: string, maps: string[], until: number): Promise<{ ok: boolean; urls: { u: string; post: boolean }[] }> {
-  const host = new URL(origin).hostname, tries = Array.from(new Set([...maps, `${origin}/sitemap_index.xml`, `${origin}/sitemap.xml`, `${origin}/wp-sitemap.xml`])).slice(0, 8), urls = new Map<string, boolean>(); let ok = false, left = 12;
+export async function readSitemap(get: Get, origin: string, maps: string[], until: number): Promise<{ ok: boolean; unsure: boolean; urls: { u: string; post: boolean }[] }> {
+  const host = new URL(origin).hostname, tries = Array.from(new Set([...maps, `${origin}/sitemap_index.xml`, `${origin}/sitemap.xml`, `${origin}/wp-sitemap.xml`])).slice(0, 8), urls = new Map<string, boolean>(); let ok = false, unsure = false, left = 12;
   const same = (u: string) => { try { return bare(new URL(u).hostname) === bare(host); } catch { return false; } };
   const one = async (u: string, deep: number): Promise<boolean> => {
-    if (left-- <= 0 || !same(u) || Date.now() > until) return false;
-    const r = await get(u, { ms: 9000, max: 4_000_000, host }).catch(() => null); if (!r || r.st !== 200 || !/<(urlset|sitemapindex)[\s>]/i.test(r.body.slice(0, 5000))) return false;
+    if (!same(u)) return false; if (left-- <= 0 || Date.now() > until - 1000) { unsure = true; return false; }
+    const r = await get(u, { ms: Math.min(15000, until - Date.now()), max: 4_000_000, host }).catch(() => null); if (!r || ![200, 301, 302, 307, 308, 404, 410].includes(r.st)) unsure = true; if (!r || r.st !== 200 || !/<(urlset|sitemapindex)[\s>]/i.test(r.body.slice(0, 5000))) return false;
     if (/<sitemapindex[\s>]/i.test(r.body.slice(0, 5000))) { if (deep > 1) return true; for (const s of locs(r.body).filter((x) => !/(tag|author|category|product_cat|elementor|attachment|user)s?[-_]?.*sitemap|sitemap-(taxonomies|users)|taxonomies-|users-/i.test(x)).slice(0, 10)) await one(s, deep + 1); return true; }
     const post = /post[-_]?sitemap|posts-post-|blog/i.test(u); for (const x of locs(r.body).slice(0, 3000)) if (same(x) && isPage(keyOf(x)) && !urls.has(x)) urls.set(x, post); return true;
   };
   for (const u of tries) { if (await one(u, 0)) { ok = true; break; } }
-  return { ok: ok && urls.size > 0, urls: Array.from(urls, ([u, post]) => ({ u, post })) };
+  return { ok: ok && urls.size > 0, unsure: !(ok && urls.size > 0) && unsure, urls: Array.from(urls, ([u, post]) => ({ u, post })) };
 }
