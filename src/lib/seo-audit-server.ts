@@ -164,12 +164,13 @@ async function speed(c: Claim, st: State, D: Deps, save: (p: { step?: Step; stat
 }
 
 async function wrap(db: SupabaseClient, c: Claim, st: State): Promise<Record<string, unknown>> {
-  const m = st.map!, all = await readAll(db, c.id), pages = new Map(all), sp = st.speed ?? [], links = st.links ?? {}, units = unitsOf(pages, m.site, links, sp, c.nap), ok = all.filter(([, p]) => p.st === 200);
+  const m = st.map!, all = await readAll(db, c.id), pages = new Map(all), sp = st.speed ?? [], links = st.links ?? {}, units = unitsOf(pages, m.site, links, sp, c.nap, new Set(c.seen.map((x) => keyOf(x.u)))), ok = all.filter(([, p]) => p.st === 200);
   const { data: old } = await db.from("seo_audits").select("started_at, result").eq("client_id", c.client).eq("status", "done").order("started_at", { ascending: false }).limit(1).maybeSingle(), before = old?.result as AuditResult | undefined;
   // "Se volvió a leer" = abrió, o ya no existe, o ahora manda a otra. Un error pasajero no cuenta.
   const read = (k: string) => { const s = pages.get(k)?.st; return s === 200 || s === 301 || s === 404 || s === 410; };
   const diff = before && before.host === m.site.host ? diffOf({ at: old!.started_at as string, units: before.units as Unit[] }, units, read, m.site, sp) : null;
   const result: AuditResult = { host: m.site.host, read: ok.length, known: Math.max(ok.length, m.q.filter(([k]) => { const p = pages.get(k); return !p || ![301, 404, 410, 415].includes(p.st); }).length + m.known.length), units, speed: sp, good: goodOf(pages, m.site, links, sp, units, c.nap), diff,
+    gone: all.filter(([, p]) => [301, 404, 410].includes(p.st)).map(([k, p]): [string, number, string?] => (p.to ? [k, p.st, p.to] : [k, p.st])),
     pages: ok.map(([k, p]) => ({ k, u: p.u, w: p.w, h1: p.h1.length, faq: p.faq, t: p.t, ...(p.post ? { post: true } : {}) })) };
   const n = units.length, body = (es: boolean) => (diff && (diff.fixed.length || diff.fresh.length) ? (es ? `${diff.fixed.length} arregladas, ${diff.fresh.length} nuevas` : `${diff.fixed.length} fixed, ${diff.fresh.length} new`) : es ? `${ok.length} páginas leídas` : `${ok.length} pages read`), name = c.nap.name || m.site.host;
   return { result, same: diff ? sameIds(units, diff.same) : [], es: n ? `Escaneo listo: ${name}` : `Escaneo listo, sin fallas: ${name}`, en: n ? `Scan ready: ${name}` : `Scan ready, no issues: ${name}`, body_es: body(true), body_en: body(false) };

@@ -29,7 +29,7 @@ export type Unit = { k: UnitKey; u: string; sev: Sev; at: string[]; v: V };
 export type ReadPage = { k: string; u: string; w: number; h1: number; faq: number; t: string; post?: boolean };
 export type Good = { k: "basics" | "strong" | "phone" | "links" | "sitemap" | "fast"; v: Record<string, string | number> };
 export type AuditResult = {
-  host: string; read: number; known: number; units: Unit[]; pages: ReadPage[]; speed: Speed[]; good: Good[];
+  host: string; read: number; known: number; units: Unit[]; pages: ReadPage[]; speed: Speed[]; good: Good[]; gone?: [k: string, st: number, to?: string][];
   diff: { at: string; fixed: Unit[]; same: string[]; fresh: string[]; unsure: number } | null; back?: string[];
 };
 export type Step = { data?: "on" | "ok"; map?: "on" | "ok"; web?: { n: number; of: number; now?: string }; speed?: { n: number; of: number }; end?: "on" };
@@ -61,7 +61,7 @@ export function kindOf(k: string): Kind {
   const p = slugOf(k), page = pageOf(k);
   return page.k === "svc" ? "svc" : page.k === "city" ? "city" : serviceOf(p) !== "other" ? "svc" : "other";
 }
-export const isHowTo = (k: string) => /^\/(blog|news|noticias|articles?|tips|consejos)\//i.test(k) || /(^|\/)(how-to|como-|why-|what-|when-|top-\d|\d+-(tips|ways|signs|reasons))/i.test(k);
+export const isHowTo = (k: string) => /^\/(blog|news|noticias|articles?|tips|consejos)\//i.test(k) || /(^|\/)(how-to|como-|why-|what-|when-|top-\d|\d+-(tips|ways|signs|reasons))/i.test(k) || (last(k).match(/-/g)?.length ?? 0) >= 9; // un título así de largo es un artículo
 
 type Nap = { name?: string | null; address?: string | null; phone?: string | null; areas?: string | null };
 const stateOf = (a: string) => /,?\s([A-Z]{2})\.?\s+\d{5}/.exec(a)?.[1] ?? null;
@@ -72,17 +72,17 @@ export function homeCity(nap: Nap, keys: string[]): { city: string | null; st: s
   return { city: own ? cityName(own) : null, st: st ?? "TX" };
 }
 const digits = (s: string) => s.replace(/\D/g, "").slice(-10);
-const round10 = (n: number) => (n < 20 ? n : Math.round(n / 10) * 10);
+const round10 = (n: number) => (n < 20 ? n : Math.floor(n / 10) * 10);
 
 // ---------- Las fallas ----------
-export function unitsOf(pages: Map<string, PageRead>, site: SiteMap, links: LinkCheck, speed: Speed[], nap: Nap): Unit[] {
+export function unitsOf(pages: Map<string, PageRead>, site: SiteMap, links: LinkCheck, speed: Speed[], nap: Nap, seen: Set<string> = new Set()): Unit[] {
   const out: Unit[] = [], add = (k: UnitKey, u: string, sev: Sev, at: string[], v: V = {}) => out.push({ k, u: u.replace(/\|/g, " ").slice(0, 200), sev, at: at.slice(0, 12), v });
   const all = Array.from(pages), ok = all.filter(([, p]) => p.st === 200), inMap = new Set(site.sm.keys), home = pages.get("/");
   if (site.robotsAll) add("robots", "site", "u", ["/"]);
   if (!site.https) add("http", "site", "u", ["/"]);
   if (!site.sm.ok) add("sm_none", "site", "i", ["/"]);
-  // Las que están en la lista de Google o en el mapa del sitio y ya no abren
-  for (const [k, p] of all) if ((p.st === 404 || p.st === 410) && inMap.has(k)) add("dead", k, "i", [k], { s: p.st });
+  // Las que están en el mapa del sitio, o que Google muestra, y ya no abren. Un 410 es "la quité a propósito": solo es falla si sigue en el mapa.
+  for (const [k, p] of all) if (((p.st === 404 || p.st === 410) && inMap.has(k)) || (p.st === 404 && seen.has(k))) add("dead", k, "i", [k], { s: p.st });
   const { city, st } = homeCity(nap, all.map(([k]) => k)), extra = [...areasOf(nap.areas), ...(city ? [plain(city)] : [])];
   const hasZone = (t: string) => Boolean(cityIn(t, extra)) || new RegExp(`\\b(tx|texas|dfw|metroplex|near me|cerca de|county|condado|${st.toLowerCase()})\\b`).test(plain(t));
   const biz = (nap.name ?? "").trim();

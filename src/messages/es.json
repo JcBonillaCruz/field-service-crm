@@ -17708,7 +17708,10 @@
         "NO_ACCESS": "No tienes permiso para escanear.",
         "SERVER": "No se pudo empezar. Intenta de nuevo."
       },
-      "lastBad": "El último escaneo no terminó."
+      "lastBad": "El último escaneo no terminó.",
+      "goesTo": "Manda a {x}",
+      "removed": "Quitada a propósito (410): Google la va a dejar de mostrar",
+      "g404": "Ya no abre (404)"
     }
   }
 }

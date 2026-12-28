@@ -90,8 +90,8 @@ export function readPage(html: string, url: string, st: number, headRobots = "")
   const head = root.querySelector("head"), title = head?.querySelector("title") ?? root.querySelectorAll("title").find((x) => !x.closest("svg")) ?? null, out: PageRead = { u: url, st, t: clean(title?.text ?? "", 300), d: meta("description")[0]?.slice(0, 400) ?? "", h1: [], w: 0, faq: 0, canon: null, noindex: hidden([...meta("robots"), ...meta("googlebot")].join(",")) || hidden(headRobots.replace(/\b(googlebot|\*)\s*:/g, ",")), post: false, js: false, lang: (root.querySelector("html")?.getAttribute("lang") ?? "en").toLowerCase(), links: [], bad: [], imgs: 0, noalt: [], badalt: [], tel: [], ld: [], typos: [] };
   const can = attr(root.querySelectorAll("link").find((l) => (l.getAttribute("rel") ?? "").toLowerCase() === "canonical") ?? null, "href"); if (can) { try { const c = new URL(can, url); if (bare(c.hostname) === host) out.canon = c.href.slice(0, 600); } catch { /* mal escrita */ } }
   // Los datos schema: qué tipos trae, y cuántas preguntas
-  const asked = new Set<string>(); let scripts = 0;
-  const walkLd = (x: unknown, deep = 0): void => { if (deep > 8 || !x || typeof x !== "object") return; if (Array.isArray(x)) return x.slice(0, 200).forEach((y) => walkLd(y, deep + 1)); const o = x as Record<string, unknown>; for (const t of [o["@type"]].flat()) if (typeof t === "string" && out.ld.length < 60) { out.ld.push(t.replace(/^.*[/:]/, "")); if (/Question$/.test(t) && typeof o.name === "string") asked.add(clean(o.name, 200).toLowerCase()); } for (const v of Object.values(o)) walkLd(v, deep + 1); };
+  const asked = new Set<string>(); let scripts = 0, formal = false;
+  const walkLd = (x: unknown, deep = 0): void => { if (deep > 8 || !x || typeof x !== "object") return; if (Array.isArray(x)) return x.slice(0, 200).forEach((y) => walkLd(y, deep + 1)); const o = x as Record<string, unknown>; for (const t of [o["@type"]].flat()) if (typeof t === "string" && out.ld.length < 60) { out.ld.push(t.replace(/^.*[/:]/, "")); if (/Question$/.test(t) && typeof o.name === "string") { formal = true; asked.add(clean(o.name, 200).toLowerCase()); } } for (const v of Object.values(o)) walkLd(v, deep + 1); };
   for (const s of root.querySelectorAll("script")) { scripts++; if (/ld\+json/i.test(s.getAttribute("type") ?? "")) { try { walkLd(JSON.parse(s.rawText.replace(/^\s*<!\[CDATA\[|\]\]>\s*$/g, ""))); } catch { /* schema roto */ } } }
   out.ld = Array.from(new Set(out.ld));
   const og = root.querySelectorAll("meta").find((m) => m.getAttribute("property") === "og:type"); out.post = out.ld.some((x) => /^(Blog|News)?(Posting|Article)$|Article$/.test(x)) && attr(og ?? null, "content") === "article" && out.ld.some((x) => /BlogPosting|NewsArticle/.test(x));
@@ -139,7 +139,7 @@ export function readPage(html: string, url: string, st: number, headRobots = "")
     const id = `${z}|${k}`; if (!links.has(id) && links.size < 220) links.set(id, [k, z, text]);
   };
   walk(root.querySelector("body") ?? root, "main", false);
-  out.links = Array.from(links.values()); out.faq = asked.size;
+  out.links = Array.from(links.values()); out.faq = formal || asked.size > 1 ? asked.size : 0; // una sola pregunta suelta es un letrero («¿Listo para empezar?»)
   const words = (l: string[]) => (l.join("").match(WORD) ?? []).length;
   out.w = words(body); out.typos = typosIn(`${out.t}\n${out.d}\n${every.join("")}`.replace(/[ \t\u00a0]+/g, " "));
   // Casi sin texto y con muchos programas: la página se arma en el navegador

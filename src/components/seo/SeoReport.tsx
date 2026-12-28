@@ -219,7 +219,7 @@ function Words({ r, d, f, t, es }: { r: Report; d: ReportData; f: F; t: T; es: b
 // ---------- Páginas ----------
 function Pages({ r, res, f, t, es }: { r: Report; res: AuditResult; f: F; t: T; es: boolean }) {
   const [all, setAll] = useState(false), list = all ? r.pages : r.pages.slice(0, 6), rest = r.pages.length - 6, read = new Map(res.pages.map((p) => [p.k, p]));
-  const note = (k: string) => { const p = read.get(k); return pageNote(k, res.units, es) || (p ? (p.h1 ? t("cleanH", { h: p.h1, f: p.faq }) : t("clean")) : t("notRead")); }, label = (p: Report["pages"][number]) => shortName(p.k, es);
+  const note = (k: string) => { const p = read.get(k); return pageNote(k, res.units, es) || (p ? (p.h1 ? t("cleanH", { h: p.h1, f: p.faq }) : t("clean")) : gone.has(k) ? goneText(gone.get(k)!) : t("notRead")); }, gone = new Map((res.gone ?? []).map((x) => [x[0], x])), goneText = (x: NonNullable<AuditResult["gone"]>[number]) => (x[2] ? t("goesTo", { x: x[2] }) : t(x[1] === 410 ? "removed" : "g404")), label = (p: Report["pages"][number]) => shortName(p.k, es);
   return (
     <section className={`${sCard} pb-1.5 pt-[18px]`}><div className="px-5 pb-1.5"><h2 className={sH2}>{t("pagesT")}</h2><p className={sTitle}>{t("pagesS", { m: cap(f.month(r.pm!)) })}</p></div>
       <div className="hidden px-2.5 md:block"><table className="w-full table-fixed border-separate border-spacing-0"><thead><tr><th scope="col" className={`w-[26%] text-left ${th}`}>{t("page")}</th><th scope="col" className={`w-[12%] text-right ${th}`}>{t("views")}</th><th scope="col" className={`w-[9%] text-right ${th}`}>{t("clicks")}</th><th scope="col" className={`w-[9%] text-right ${th}`}>{t("pos")}</th><th scope="col" className={`text-left ${th}`}>{t("found")}</th></tr></thead>

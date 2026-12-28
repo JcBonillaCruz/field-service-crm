@@ -17520,7 +17520,10 @@
         "NO_ACCESS": "You don't have permission to scan.",
         "SERVER": "Couldn't start. Try again."
       },
-      "lastBad": "The last scan didn't finish."
+      "lastBad": "The last scan didn't finish.",
+      "goesTo": "Goes to {x}",
+      "removed": "Removed on purpose (410): Google will stop showing it",
+      "g404": "No longer opens (404)"
     }
   }
 }
