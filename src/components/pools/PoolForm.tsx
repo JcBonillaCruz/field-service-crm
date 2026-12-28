@@ -9,6 +9,7 @@ import { useEquipText } from "@/i18n/useFormTx";
 import { createClient } from "@/lib/supabase/client";
 import { addressLine } from "@/lib/jobs";
 import { scanNameplate } from "@/lib/nameplate-scan-client";
+import PhotoSource from "@/components/ui/PhotoSource";
 import { compressPhoto, fileId, uploadReason } from "@/lib/photo-compress";
 import { poolGallons } from "@/lib/pool-chem";
 import { Billing, Dims, EQUIP_ROWS, PHOTO_SLOTS, PhotoSlot, Pool, PoolSettings, SHAPES, SURFACES, Shape, Water, numOf } from "@/lib/pools";
@@ -61,7 +62,7 @@ export default function PoolForm({ companyId, customers: c0, settings, pool, url
   const [photos, setPhotos] = useState<Partial<Record<PhotoSlot, Photo>>>(() => Object.fromEntries(PHOTO_SLOTS.filter((k) => pool?.photos[k]).map((k) => [k, { path: pool!.photos[k]!, url: urls[pool!.photos[k]!] ?? "" }])));
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
-  const plate = useRef<HTMLInputElement>(null), pic = useRef<HTMLInputElement>(null);
+  const [source, setSource] = useState(false), pic = useRef<HTMLInputElement>(null);
   const plateRow = useRef(0), slot = useRef<PhotoSlot>("pool");
   const back = pool ? `/dashboard/jobs/pools/${pool.id}` : "/dashboard/jobs/pools";
 
@@ -188,11 +189,11 @@ export default function PoolForm({ companyId, customers: c0, settings, pool, url
         </div>
         <div className="grid min-w-0 gap-4">
           {!pool && <section className={pCard}><h2 className={pH2}>{t("equipment")}</h2><p className="mb-1 text-[13px] text-slate-600">{t("equipHint")}</p>
-            <input ref={plate} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => { readPlate(e.target.files?.[0]); e.target.value = ""; }} />
+            <PhotoSource open={source} onClose={() => setSource(false)} onFile={readPlate} />
             {rows.map((r, i) => { const k = eq.kindLabel(r.kind); return (
               <div key={r.kind} className="border-t border-slate-100 py-3 first-of-type:border-0">
                 <div className="mb-1.5 flex items-center justify-between gap-2"><b className="text-[14px] font-semibold text-[#0b1f3a]">{k}</b>
-                  <button type="button" disabled={reading !== null} onClick={() => { plateRow.current = i; plate.current?.click(); }} aria-label={t("scanOf", { name: k })} className="flex h-10 items-center gap-1.5 rounded-lg px-2 text-[13.5px] font-semibold text-[#0f766e] hover:bg-[#e9f7f4] disabled:opacity-50">{cam}{reading === i ? te("readingPlate") : t("scan")}</button></div>
+                  <button type="button" disabled={reading !== null} onClick={() => { plateRow.current = i; setSource(true); }} aria-label={t("scanOf", { name: k })} className="flex h-10 items-center gap-1.5 rounded-lg px-2 text-[13.5px] font-semibold text-[#0f766e] hover:bg-[#e9f7f4] disabled:opacity-50">{cam}{reading === i ? te("readingPlate") : t("scan")}</button></div>
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-[1fr_1.3fr_1.2fr_76px]">
                   <input aria-label={`${k}, ${te("brand")}`} placeholder={te("brand")} value={r.brand} maxLength={60} onChange={(e) => setRow(i, { brand: e.target.value })} className={small} />
                   <input aria-label={`${k}, ${te("model")}`} placeholder={te("model")} value={r.model} maxLength={60} onChange={(e) => setRow(i, { model: e.target.value })} className={small} />

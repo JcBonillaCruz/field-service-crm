@@ -537,21 +537,35 @@ export const EQUIPMENT_KINDS: { value: string; label: string }[] = [
 export const kindLabel = (k: string) => EQUIPMENT_KINDS.find((x) => x.value === k)?.label.replace(/ \(.*\)$/, "") ?? "Equipment";
 export const equipmentName = (e: Pick<Equipment, "kind" | "brand" | "model">) => [kindLabel(e.kind), [e.brand, e.model].filter(Boolean).join(" ")].filter(Boolean).join(" · ");
 
-export type Warranty = "active" | "expiring" | "expired" | "unknown";
+export type Warranty = "active" | "expiring" | "expired" | "check" | "unknown";
 const dayOf = (s: string) => { const [y, m, d] = s.slice(0, 10).split("-").map(Number); return new Date(y, (m || 1) - 1, d || 1); };
 export const fmtDate = (s: string | null) => (s ? dayOf(s).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "");
-// Estado de la garantía: la que dure más (piezas o mano de obra). "Por vencer" = le quedan menos de 60 días
-export function warrantyOf(e: Pick<Equipment, "parts_warranty_until" | "labor_warranty_until">, today = new Date()): { status: Warranty; until: string | null } {
-  const dates = [e.parts_warranty_until, e.labor_warranty_until].filter(Boolean) as string[];
-  if (!dates.length) return { status: "unknown", until: null };
-  const until = dates.sort()[dates.length - 1];
-  const t = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime(), end = dayOf(until).getTime();
-  if (end < t) return { status: "expired", until };
-  return { status: end < t + 60 * 86400000 ? "expiring" : "active", until };
+// Garantía de piezas de HVAC. Lo normal del fabricante: 5 años desde la instalación, 10 si se registró a tiempo (Carrier: 90 días).
+export const PARTS_YEARS = (registered: boolean) => (registered ? 10 : 5);
+const AUTO_KINDS = ["condenser", "air_handler", "furnace", "heat_pump", "package_unit", "mini_split", "coil"];
+export const addYears = (s: string, n: number) => { const [y, m, d] = s.slice(0, 10).split("-").map(Number), last = new Date(Date.UTC(y + n, m, 0)).getUTCDate(); return `${y + n}-${String(m).padStart(2, "0")}-${String(Math.min(d, last)).padStart(2, "0")}`; };
+type WarrantyIn = Pick<Equipment, "parts_warranty_until" | "labor_warranty_until"> & Partial<Pick<Equipment, "kind" | "install_date" | "mfg_year" | "registered">>;
+// until = hasta cuándo · auto = la calculó BrightPro (nadie escribió la fecha) · guess = estimada con el año de fabricación, porque falta la fecha de instalación
+// Manda la fecha escrita a mano (la que dure más, piezas o mano de obra). "Por vencer" = le quedan menos de 60 días.
+export function warrantyOf(e: WarrantyIn, today = new Date()): { status: Warranty; until: string | null; auto: boolean; guess: boolean; years: number } {
+  const years = PARTS_YEARS(Boolean(e.registered)), base = { auto: false, guess: false, years }, autoOk = Boolean(e.kind && AUTO_KINDS.includes(e.kind));
+  const typed = [e.parts_warranty_until, e.labor_warranty_until].filter(Boolean) as string[], calc = autoOk && !e.parts_warranty_until && e.install_date ? addYears(e.install_date, years) : null;
+  const dates = [...typed, ...(calc ? [calc] : [])].sort();
+  if (dates.length) {
+    const until = dates[dates.length - 1], t = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime(), end = dayOf(until).getTime();
+    return { ...base, status: end < t ? "expired" : end < t + 60 * 86400000 ? "expiring" : "active", until, auto: until === calc };
+  }
+  // Sin fecha de instalación: casi siempre se instala el año en que se fabricó o el siguiente. Si con eso no se puede saber, "por confirmar".
+  if (autoOk && e.mfg_year) {
+    const left = e.mfg_year + years - today.getFullYear();
+    return { ...base, auto: true, guess: true, until: null, status: left < -1 ? "expired" : left < 1 ? "check" : left === 1 && today.getMonth() >= 10 ? "expiring" : "active" };
+  }
+  return { ...base, status: "unknown", until: null };
 }
 export const WARRANTY_META: Record<Warranty, { label: string; cls: string }> = {
   active: { label: "Under warranty", cls: "bg-[#e7f6f1] text-[#0f766e]" },
   expiring: { label: "Warranty ends soon", cls: "bg-[#fff6e6] text-[#b45309]" },
+  check: { label: "Warranty to confirm", cls: "bg-[#fff6e6] text-[#b45309]" },
   expired: { label: "Warranty expired", cls: "bg-[#fff1f2] text-[#be123c]" },
   unknown: { label: "Warranty not on file", cls: "bg-slate-100 text-slate-500" },
 };

@@ -3,13 +3,14 @@
 import { useTranslations } from "next-intl";
 import { useDayFmt, useJobError } from "@/i18n/useFmt";
 import { useEquipText } from "@/i18n/useFormTx";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import SelectMenu from "@/components/ui/SelectMenu";
 import DatePicker from "@/components/ui/DatePicker";
 import BarcodeScanner from "@/components/catalog/BarcodeScanner";
 import { scanNameplate } from "@/lib/nameplate-scan-client";
-import type { NameplateScan } from "@/lib/nameplate-parse";
+import { CameraIcon, GalleryIcon, PhotoInputs } from "@/components/ui/PhotoSource";
+import { readSerialCode, type NameplateScan, type PlateField } from "@/lib/nameplate-parse";
 import { confirmDelete } from "@/lib/confirm";
 import { EQUIPMENT_COLS, Equipment, WARRANTY_META, warrantyOf } from "@/lib/job-forms";
 import { useCompanyModule } from "@/components/module-ctx";
@@ -91,7 +92,7 @@ function SiteEquipmentInner({ companyId, jobId, addressId, customerId, sites, va
           <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
             <span className="text-[14.5px] font-semibold text-[#0b1f3a]">{eq.equipmentName(e)}</span>
             {!e.is_active ? <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-500">{t("replaced")}</span>
-              : <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${meta.cls}`}>{eq.warranty(w.status)}{w.until && w.status !== "unknown" ? ` · ${fmtDate(w.until)}` : ""}</span>}
+              : <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${meta.cls}`}>{eq.warranty(w.status)}{w.until && w.status !== "unknown" ? ` · ${fmtDate(w.until)}` : ""}{w.guess && w.status !== "check" ? ` · ${t("estimated")}` : ""}</span>}
           </span>
           <span className="block truncate text-[12.5px] text-slate-500">{sub}</span>
         </span>
@@ -159,20 +160,21 @@ export function EquipmentEditor({ draft: d, setDraft, companyId, jobId, customer
   const eq = useEquipText();
   const pool = useCompanyModule() === "pool"; // sin toneladas, SEER ni refrigerante
   const jobErr = useJobError();
+  const fmtDate = useDayFmt();
   const REFRIGERANTS = [{ value: "", label: t("notSet") }, ...["R-410A", "R-454B", "R-32", "R-22", "R-407C", "R-134A", "Other"].map((v) => ({ value: v, label: v === "Other" ? t("other") : v }))];
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [scan, setScan] = useState(false);
   const [more, setMore] = useState(Boolean(d.tonnage || d.seer || d.refrigerant || d.notes));
   // Paso 11.8: foto de la placa del equipo → Google Vision llena marca, modelo, serie, año, refrigerante, tipo y tonelaje
-  const plate = useRef<HTMLInputElement>(null);
   const [reading, setReading] = useState<string | null>(null);
-  const [readNote, setReadNote] = useState<"ok" | "partial" | "fail" | null>(null);
+  const [readNote, setReadNote] = useState<"ok" | "doubt" | "partial" | "fail" | null>(null);
+  const [doubt, setDoubt] = useState<PlateField[]>([]); // lo que se leyó sin poder comprobarlo: se marca hasta que lo revisen
   const [fromSerial, setFromSerial] = useState(false);
   async function readPlate(file?: File) {
     if (!file) return;
     const url = URL.createObjectURL(file);
-    setReading(url); setReadNote(null); setErr("");
+    setReading(url); setReadNote(null); setErr(""); setDoubt([]);
     const res = await scanNameplate(file);
     setReading(null); URL.revokeObjectURL(url);
     if (!res.ok) return setReadNote("fail");
@@ -181,17 +183,28 @@ export function EquipmentEditor({ draft: d, setDraft, companyId, jobId, customer
     if (s.brand) p.brand = s.brand;
     if (s.model) p.model = s.model;
     if (s.serial) p.serial = s.serial;
-    if (s.mfgYear) p.mfg_year = String(s.mfgYear);
+    if (s.mfgYear) p.mfg_year = String(s.mfgYear); else if (s.serial && s.serial !== d.serial) p.mfg_year = ""; // el año de otra serie no se queda
     if (s.kind && eq.kindOptions.some((o) => o.value === s.kind)) p.kind = s.kind;
     if (s.refrigerant && !pool) p.refrigerant = REFRIGERANTS.some((o) => o.value === s.refrigerant) ? s.refrigerant : "Other";
-    if (s.tonnage && !pool) p.tonnage = s.tonnage; // lo de la placa / el modelo manda sobre lo que estaba escrito
+    if (!pool && (s.tonnage || (s.model && s.model !== d.model))) p.tonnage = s.tonnage ?? ""; // lo de la placa / el modelo manda sobre lo que estaba escrito
     if (p.refrigerant || p.tonnage) setMore(true);
     setFromSerial(Boolean(s.mfgYear && s.yearFromSerial));
     setDraft({ ...d, ...p });
-    setReadNote(s.brand && s.model && s.serial ? "ok" : "partial");
+    setDoubt(s.doubt ?? []);
+    setReadNote(!(s.brand && s.model && s.serial) ? "partial" : s.doubt?.length ? "doubt" : "ok");
   }
-  const set = (p: Partial<Draft>) => { setErr(""); setDraft({ ...d, ...p }); };
-  const w = warrantyOf(d.parts_warranty_until || d.labor_warranty_until ? { parts_warranty_until: d.parts_warranty_until || null, labor_warranty_until: d.labor_warranty_until || null } : { parts_warranty_until: null, labor_warranty_until: null });
+  const set = (p: Partial<Draft>) => { setErr(""); setDoubt((l) => (l.some((k) => k in p) ? l.filter((k) => !(k in p)) : l)); setDraft({ ...d, ...p }); };
+  // El código de barras trae claves pegadas (una "S" antes de la serie en Carrier): se quitan, y de la serie sale el año
+  function onSerialCode(code: string) {
+    setScan(false);
+    const c = readSerialCode(code, d.brand), v = c.value.slice(0, 60);
+    if (c.kind === "model") { set({ model: v }); return setErr(t("wasModel")); }
+    if (c.year) setFromSerial(true);
+    set({ serial: v, ...(c.year ? { mfg_year: String(c.year) } : {}) });
+  }
+  const year = /^\d{4}$/.test(d.mfg_year) ? Number(d.mfg_year) : null;
+  const w = warrantyOf({ kind: d.kind, registered: d.registered, install_date: d.install_date || null, mfg_year: year, parts_warranty_until: d.parts_warranty_until || null, labor_warranty_until: d.labor_warranty_until || null });
+  const wNote = !w.auto ? "" : w.guess ? t(w.status === "check" ? "wCheck" : w.status === "expired" ? "wGuessExpired" : "wGuess", { n: w.years, y: year!, a: year! + w.years, b: year! + w.years + 1 }) : t("wAuto", { n: w.years, date: fmtDate(w.until!) });
 
   async function save() {
     if (busy) return;
@@ -235,6 +248,8 @@ export function EquipmentEditor({ draft: d, setDraft, companyId, jobId, customer
   }
 
   const lab = "mb-1 block text-[12px] font-medium text-slate-500";
+  const mark = (k: PlateField) => (doubt.includes(k) ? " !border-[#e8713a] !bg-[#fff8f1]" : "");
+  const chk = (k: PlateField) => doubt.includes(k) && <span className="mt-1 block text-[12px] font-medium text-[#97480c]">{t(k === "brand" ? "brandMade" : "checkIt")}</span>;
   const inp = "w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-[16px] text-[#0b1f3a] outline-none transition-colors placeholder:text-slate-400 focus:border-[#0f766e] focus:bg-white";
   const date = (key: "install_date" | "parts_warranty_until" | "labor_warranty_until", label: string) => (
     <div>
@@ -264,18 +279,18 @@ export function EquipmentEditor({ draft: d, setDraft, companyId, jobId, customer
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3">
-          <input ref={plate} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => { readPlate(e.target.files?.[0]); e.target.value = ""; }} />
-          <button type="button" onClick={() => plate.current?.click()} disabled={Boolean(reading)}
-            className="group mb-3 flex w-full items-center gap-3 rounded-2xl border border-[#cfe9e2] bg-[#f3faf8] px-3.5 py-3 text-left transition-colors hover:border-[#14a39a] disabled:opacity-60">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#0f766e] text-white transition-transform duration-150 group-hover:scale-105">
-              <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 10h8M8 14h5" /></svg>
-            </span>
-            <span className="min-w-0 flex-1"><span className="block text-[14.5px] font-semibold text-[#0b1f3a]">{t("scanPlate")}</span>
-              <span className="block text-[12.5px] leading-snug text-slate-500">{t("scanPlateHint")}</span></span>
-          </button>
+          <PhotoInputs onFile={readPlate}>{(camera, gallery) => (
+            <div className="mb-3 rounded-2xl border border-[#cfe9e2] bg-[#f3faf8] p-3.5">
+              <p className="text-[14.5px] font-semibold text-[#0b1f3a]">{t("scanPlate")}</p>
+              <p className="text-[12.5px] leading-snug text-slate-500">{t("scanPlateHint")}</p>
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                <button type="button" onClick={camera} disabled={Boolean(reading)} className="flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#0f766e] px-2 text-[14px] font-semibold text-white transition-colors hover:bg-[#0b5f58] disabled:opacity-60"><CameraIcon />{t("takePhoto")}</button>
+                <button type="button" onClick={gallery} disabled={Boolean(reading)} className="flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[#9fd3c8] bg-white px-2 text-[14px] font-semibold text-[#0f766e] transition-colors hover:bg-[#e9f7f4] disabled:opacity-60"><GalleryIcon />{t("uploadPhoto")}</button>
+              </div>
+            </div>)}</PhotoInputs>
           {readNote && (
             <p role="status" className={`mb-3 rounded-xl border px-3 py-2 text-[13px] leading-snug ${readNote === "ok" ? "border-[#cfe9e2] bg-[#f3faf8] text-[#0b3f3b]" : "border-[#f1e2c4] bg-[#fffbf2] text-[#7a4b07]"}`}>
-              {t(readNote === "ok" ? "readOk" : readNote === "partial" ? "readPartial" : "readFail")}
+              {t(readNote === "ok" ? "readOk" : readNote === "doubt" ? "readDoubt" : readNote === "partial" ? "readPartial" : "readFail")}
             </p>
           )}
           <div className="grid grid-cols-2 gap-x-3 gap-y-3">
@@ -285,16 +300,17 @@ export function EquipmentEditor({ draft: d, setDraft, companyId, jobId, customer
             )}
             <div className="col-span-2"><span className={lab}>{t("type")}</span>
               <SelectMenu value={d.kind} ariaLabel={t("type")} options={eq.kindOptions} onChange={(v) => set({ kind: v })} /></div>
-            <label className="block"><span className={lab}>{t("brand")}</span><input value={d.brand} maxLength={60} onChange={(e) => set({ brand: e.target.value })} placeholder={pool ? "Pentair" : "Trane"} className={inp} /></label>
-            <label className="block"><span className={lab}>{t("model")}</span><input value={d.model} maxLength={60} autoCapitalize="characters" onChange={(e) => set({ model: e.target.value })} placeholder={pool ? "IntelliFlo VSF" : "4TTR4036"} className={inp} /></label>
+            <label className="block"><span className={lab}>{t("brand")}</span><input value={d.brand} maxLength={60} onChange={(e) => set({ brand: e.target.value })} placeholder={pool ? "Pentair" : "Trane"} className={inp + mark("brand")} />{chk("brand")}</label>
+            <label className="block"><span className={lab}>{t("model")}</span><input value={d.model} maxLength={60} autoCapitalize="characters" onChange={(e) => set({ model: e.target.value })} placeholder={pool ? "IntelliFlo VSF" : "4TTR4036"} className={inp + mark("model")} />{chk("model")}</label>
             <div className="col-span-2">
               <label htmlFor="eq-serial" className={lab}>{t("serial")}</label>
               <div className="flex gap-2">
-                <input id="eq-serial" value={d.serial} maxLength={60} autoCapitalize="characters" onChange={(e) => set({ serial: e.target.value })} placeholder={t("serialPh")} className={inp} />
+                <input id="eq-serial" value={d.serial} maxLength={60} autoCapitalize="characters" onChange={(e) => set({ serial: e.target.value })} placeholder={t("serialPh")} className={inp + mark("serial")} />
                 <button type="button" onClick={() => setScan(true)} className="flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 px-3 text-[13.5px] font-semibold text-[#0f766e] transition-colors hover:bg-[#e9f7f4]">
                   <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 8v8M11 8v8M14 8v8M17 8v8" /></svg>{t("scan")}
                 </button>
               </div>
+              {chk("serial")}
             </div>
             <label className="block"><span className={lab}>{t("mfgYear")}</span>
               <input inputMode="numeric" value={d.mfg_year} maxLength={4} onChange={(e) => { setFromSerial(false); set({ mfg_year: e.target.value.replace(/\D/g, "").slice(0, 4) }); }} placeholder="2021" className={inp} />
@@ -304,12 +320,14 @@ export function EquipmentEditor({ draft: d, setDraft, companyId, jobId, customer
 
           <p className="mb-2 mt-5 flex flex-wrap items-center gap-2 text-[12.5px] font-semibold uppercase tracking-wide text-slate-500"><span className="h-1.5 w-1.5 rounded-full bg-[#e8713a]" />{t("warrantyTitle")}
             <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold normal-case tracking-normal ${WARRANTY_META[w.status].cls}`}>{eq.warranty(w.status)}</span></p>
+          {!pool && <div className="mb-1">{check(d.registered, t("registered"), () => set({ registered: !d.registered }))}</div>}
+          {wNote && <p className="mb-3 text-[13px] leading-snug text-slate-600">{wNote}{` ${t(d.registered ? "wOwner" : "wIfReg")}`}</p>}
           <div className="grid gap-x-3 gap-y-3 sm:grid-cols-3">
             {date("install_date", t("installedLbl"))}
             {date("parts_warranty_until", t("partsUntil"))}
             {date("labor_warranty_until", t("laborUntil"))}
           </div>
-          <div className="mt-2">{check(d.registered, t("registered"), () => set({ registered: !d.registered }))}</div>
+          {pool && <div className="mt-2">{check(d.registered, t("registered"), () => set({ registered: !d.registered }))}</div>}
 
           <button type="button" onClick={() => setMore((v) => !v)} aria-expanded={more} className="mt-3 flex items-center gap-1 text-[13px] font-semibold text-[#0f766e]">
             <svg viewBox="0 0 20 20" className={`h-4 w-4 transition-transform duration-150 ${more ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m5 8 5 5 5-5" /></svg>{t("moreDetails")}
@@ -354,7 +372,7 @@ export function EquipmentEditor({ draft: d, setDraft, companyId, jobId, customer
         </div>
       )}
       <span onClick={(e) => e.stopPropagation()}>
-        <BarcodeScanner open={scan} everywhere onClose={() => setScan(false)} onCode={(code) => { setScan(false); set({ serial: code.trim().slice(0, 60) }); }} />
+        <BarcodeScanner open={scan} everywhere onClose={() => setScan(false)} onCode={onSerialCode} />
       </span>
     </div>
   );

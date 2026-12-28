@@ -1,4 +1,5 @@
 import { rowsFromWords, type VisionWord } from "@/lib/receipt-parse";
+import { uprightRows } from "@/lib/plate-rows";
 
 // =====================================================================
 // Paso 11.8 · Lectura de texto con Google Cloud Vision (lado del servidor).
@@ -10,7 +11,8 @@ export type VisionRead = { ok: true; rows: string[]; plain: string } | { ok: fal
 type Page = { blocks?: { paragraphs?: { words?: { boundingBox?: { vertices?: { x?: number; y?: number }[] }; symbols?: { text?: string }[] }[] }[] }[] };
 type Resp = { fullTextAnnotation?: { text?: string; pages?: Page[] } };
 
-export async function visionRead(key: string, data: string, mime: string): Promise<VisionRead> {
+// upright: la placa puede venir de lado o de cabeza; se endereza con la dirección en que están escritas las palabras
+export async function visionRead(key: string, data: string, mime: string, upright = false): Promise<VisionRead> {
   const pdf = mime === "application/pdf";
   const url = `https://vision.googleapis.com/v1/${pdf ? "files" : "images"}:annotate?key=${encodeURIComponent(key)}`;
   const feature = [{ type: "DOCUMENT_TEXT_DETECTION" }];
@@ -39,7 +41,7 @@ export async function visionRead(key: string, data: string, mime: string): Promi
         const box = (w.boundingBox?.vertices ?? []).map((v) => ({ x: v.x ?? 0, y: v.y ?? 0 }));
         if (text && box.length) words.push({ text, box });
       }
-      rows.push(...rowsFromWords(words));
+      rows.push(...(upright ? uprightRows(words) : rowsFromWords(words)));
     }
   }
   if (!plain.trim()) return { ok: false, off: "unreadable" };

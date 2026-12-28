@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { Field, Plate, plateMade, readPlate, readSignature, readTasks } from "@/lib/job-forms";
 import { HEATER_BRANDS, heaterMadeFromSerial } from "@/lib/heater-serial";
 import { scanNameplate } from "@/lib/nameplate-scan-client";
+import PhotoSource from "@/components/ui/PhotoSource";
 import { removeJobFiles, signJobFiles, uploadJobFile } from "@/lib/job-storage";
 import { MadeField } from "@/components/jobs/forms/TradeFields";
 
@@ -37,7 +38,7 @@ export function PlateField({ f, value, onChange, readOnly, bad }: { f: Field; va
   const t = useTranslations("tradeForms");
   const tf = useTranslations("customForms");
   const p = readPlate(value);
-  const pick = useRef<HTMLInputElement>(null);
+  const [source, setSource] = useState(false);
   const [busy, setBusy] = useState(false), [err, setErr] = useState("");
   const set = (x: Partial<Plate>) => { const n = { ...p, ...x }; onChange(Object.values(n).some(Boolean) ? JSON.stringify(n) : ""); };
   const auto = heaterMadeFromSerial(p.brand ?? null, p.serial ?? null), made = plateMade(p);
@@ -54,12 +55,12 @@ export function PlateField({ f, value, onChange, readOnly, bad }: { f: Field; va
   return (
     <div className="space-y-2.5">
       {!readOnly && (
-        <button type="button" onClick={() => pick.current?.click()} disabled={busy} className="flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 text-[14px] font-semibold text-[#0b1f3a] hover:border-[#0b1f3a] disabled:opacity-60">
+        <button type="button" onClick={() => setSource(true)} disabled={busy} className="flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 text-[14px] font-semibold text-[#0b1f3a] hover:border-[#0b1f3a] disabled:opacity-60">
           <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 9v6M12 9v6M16 9v6" /></svg>
           {busy ? t("reading") : t("scanLabel")}
         </button>
       )}
-      <input ref={pick} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { scan(e.target.files?.[0]); e.target.value = ""; }} />
+      <PhotoSource open={source} onClose={() => setSource(false)} onFile={scan} />
       <div className="grid gap-2.5 sm:grid-cols-3">
         {(["brand", "model", "serial"] as const).map((k) => (
           <label key={k} className="block"><span className="mb-1 block text-[12px] font-medium text-slate-500">{tf(k)}</span>

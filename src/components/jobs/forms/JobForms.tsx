@@ -15,6 +15,7 @@ import { AlertBeacon, AlertNav, DrainField, DrainLine, MadeField, MediaField, Me
 import { PlateField, SignatureField, SignatureView, TasksField } from "@/components/jobs/forms/CustomFields";
 import { heaterMadeFromSerial } from "@/lib/heater-serial";
 import { scanNameplate } from "@/lib/nameplate-scan-client";
+import PhotoSource from "@/components/ui/PhotoSource";
 import { onLive } from "@/lib/live";
 
 // =====================================================================
@@ -294,7 +295,7 @@ export function FormEditor({ ed, setEd, jobId, companyId = "", visitId, ranges, 
     }, 30);
   };
   // Escanear la etiqueta del calentador: marca, modelo y serie (y el año sale de la serie)
-  const scanRef = useRef<HTMLInputElement>(null);
+  const [source, setSource] = useState(false);
   const [scanning, setScanning] = useState(false);
   const tf = useTranslations("tradeForms");
   const cf = useTranslations("customForms");
@@ -462,7 +463,7 @@ export function FormEditor({ ed, setEd, jobId, companyId = "", visitId, ranges, 
                 <h3 className={stepped ? "mb-3 flex items-center gap-2 text-[20px] font-bold text-[#0b1f3a]" : "mb-2 flex items-center gap-2 text-[12.5px] font-semibold uppercase tracking-wide text-slate-500"}>{!stepped && <span className="h-1.5 w-1.5 rounded-full bg-[#e8713a]" />}{s.title}
                   {/* Paso M.1: leer la etiqueta del calentador con la cámara */}
                   {s.fields.some((f) => f.key === "heater_serial") && !readOnly && (
-                    <button type="button" onClick={() => scanRef.current?.click()} disabled={scanning} className="ml-auto rounded-lg px-2 py-1 text-[12px] font-semibold normal-case tracking-normal text-[#0f766e] hover:bg-[#e9f7f4] disabled:opacity-60">
+                    <button type="button" onClick={() => setSource(true)} disabled={scanning} className="ml-auto rounded-lg px-2 py-1 text-[12px] font-semibold normal-case tracking-normal text-[#0f766e] hover:bg-[#e9f7f4] disabled:opacity-60">
                       {scanning ? tf("reading") : tf("scanLabel")}
                     </button>
                   )}
@@ -488,7 +489,7 @@ export function FormEditor({ ed, setEd, jobId, companyId = "", visitId, ranges, 
           {stepped && lacking(shown).length > 0 && (
             <p className="text-[13.5px] font-semibold text-[#a8470f]">{cf("missingHere", { list: lacking(shown).map((f) => { const left = f.type === "tasks" ? (f.options ?? []).length - readTasks(ed.data[f.key]).length : 0; return left ? `${f.label} (${left})` : f.label; }).join(", ") })}</p>
           )}
-          <input ref={scanRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { scanHeater(e.target.files?.[0]); e.target.value = ""; }} />
+          <PhotoSource open={source} onClose={() => setSource(false)} onFile={scanHeater} />
           {rv.alerts.length > 0 && !trade && last && (
             <div className="mt-5 rounded-xl border border-[#fecdd3] bg-[#fff1f2] px-3.5 py-3">
               <p className="text-[13px] font-semibold text-[#9f1239]">{t("officeWillSee")}</p>
