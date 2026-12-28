@@ -30,7 +30,7 @@ const FAR = 12;
 export const cityIn = (s: string, extra: string[] = []) => { const p = plain(s); return NAMES.find((x) => has(p, x)) ?? extra.find((x) => has(p, x)) ?? null; };
 export const cityName = (c: string) => c.replace(/(^|\s)\S/g, (x) => x.toUpperCase());
 export const plain = (s: string) => wordKey(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-const areasOf = (s?: string | null) => plain(s ?? "").split(/[,;\n·|]+/).map((x) => x.replace(/\b(tx|texas)\b\.?/g, "").trim()).filter((x) => x.length > 2 && x.length < 40);
+export const areasOf = (s?: string | null) => plain(s ?? "").split(/[,;\n·|]+/).map((x) => x.replace(/\b(tx|texas)\b\.?/g, "").trim()).filter((x) => x.length > 2 && x.length < 40);
 
 const RULES = [
   ["move", /\bmov(e|ing)\b|mudanza/], ["water", /water (damage|removal|extraction|mitigation)|flood|agua|inunda/], ["fire", /\bfire\b|smoke|incendio|humo/], ["mold", /mold|moho/], ["restore", /restoration|restauraci/], ["out", /hoard|clean ?outs?\b|junk/],

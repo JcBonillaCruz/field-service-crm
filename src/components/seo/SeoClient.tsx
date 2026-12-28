@@ -30,7 +30,7 @@ import { NowCard, useTimer } from "@/components/seo/Timer";
 const TABS = ["summary", "work", "plan", "data", "local", "strategy", "billing"] as const;
 type Tab = (typeof TABS)[number];
 type WinName = "nap" | "cats" | "ask" | "account" | null;
-const ACT_ICON: Record<string, IconName> = { done: "check", undone: "left", waiting: "clock", nap: "store", category: "lock", access: "tune", package: "box", status: "tune", added: "people", ask: "eye", approved: "check", changes: "pencil", photos: "image", photos_ask: "image", quiz: "quiz", quiz_ask: "quiz", opened: "link" };
+const ACT_ICON: Record<string, IconName> = { done: "check", undone: "left", waiting: "clock", nap: "store", category: "lock", access: "tune", package: "box", status: "tune", added: "people", ask: "eye", approved: "check", changes: "pencil", photos: "image", photos_ask: "image", quiz: "quiz", quiz_ask: "quiz", opened: "link", scan_back: "refresh" };
 
 // =====================================================================
 // Paso M.5a · Ficha del cliente: datos exactos (NAP), categorías con candado de 6 meses, accesos SIN contraseñas, su plan y sus cobros.

@@ -3,6 +3,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { shiftDay } from "@/lib/seo";
 import { CHANNELS, Channel, Daily, RANGES, Range } from "@/lib/seo-data";
+import type { G28 } from "@/lib/seo-audit";
 import { sCard, sH2, sSub, useSeoFmt } from "@/components/seo/SeoBits";
 
 // =====================================================================
@@ -85,6 +86,23 @@ export function GscChart({ d, f }: { d: NonNullable<Daily["gsc"]>; f: F }) {
           <span className="flex items-center gap-2 text-[13px] font-medium"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true" className="shrink-0"><rect x="1.75" y="1.75" width="12.5" height="12.5" rx="2" />{x && <path d="m4.5 8.2 2.4 2.4 4.7-5" strokeWidth="1.8" />}</svg><span className="min-w-0">{lines[g.k].name}</span></span>
           <span className="mt-1 block text-[26px] font-medium tabular-nums leading-tight">{tot[g.k]}</span></button>); })}</div>
       <div className="px-3 pb-2 pt-4 sm:px-5"><LineChart from={from} lines={shown} side="left" label={f.t("cx.gsc")} f={f} /></div>
+    </section>
+  );
+}
+
+// Paso M.5d4 · Reporte en vivo: 28 días contra los 28 de antes, con los mismos cuadros que se prenden y apagan
+export function Gsc28({ d, f, more }: { d: G28; f: F; more: React.ReactNode }) {
+  const [on, setOn] = useState<GKey[]>(["c", "i"]), one = (n: number | null) => (n === null ? "—" : String(n)), pct = (n: number | null) => (n === null ? "—" : `${n}%`);
+  const val = (t: G28["now"], k: GKey) => (k === "ctr" ? pct(t.ctr) : k === "p" ? one(t.p) : big(t[k]));
+  const vals: Record<GKey, (number | null)[]> = { c: d.c, i: d.i, p: d.p, ctr: d.c.map((x, k) => (d.i[k] ? (x / d.i[k]) * 100 : 0)) };
+  const lines = G.filter((g) => on.includes(g.k)).map((g): Line => ({ key: g.k, name: f.t(`dt.g.${g.k}`), color: g.color, vals: vals[g.k], fmt: g.k === "ctr" ? (n) => `${n.toFixed(1)}%` : g.k === "p" ? (n) => n.toFixed(1).replace(/\.0$/, "") : big, invert: g.k === "p", whole: g.k !== "ctr" }));
+  return (
+    <section id="rep-gsc" className={`${sCard} scroll-mt-4 overflow-hidden`}>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-5 py-4"><div><h2 className={sH2}>{f.t("cx.gsc")}</h2><p className="mt-0.5 text-[13px] text-[#55657a]">{f.t(d.was ? "au.vs28" : "au.r28")}</p></div>{more}</div>
+      <div className="grid grid-cols-2 border-y border-[#e8eaed] sm:grid-cols-4">{G.map((g) => { const x = on.includes(g.k); return (
+        <button key={g.k} type="button" role="checkbox" aria-checked={x} onClick={() => setOn((l) => (x ? (l.length > 1 ? l.filter((k) => k !== g.k) : l) : [...l, g.k]))} className={`min-w-0 border-r border-[#e8eaed] px-4 py-3 text-left transition-colors last:border-r-0 max-sm:[&:nth-child(2)]:border-r-0 max-sm:[&:nth-child(n+3)]:border-t ${x ? "" : "bg-white hover:bg-[#f8f9fa]"}`} style={x ? { background: g.k === "c" ? "#1f63d6" : g.color, color: g.ink } : undefined}>
+          <span className="block text-[13px] font-medium">{f.t(`dt.g.${g.k}`)}</span><span className="block text-[25px] font-medium tabular-nums leading-tight">{val(d.now, g.k)}</span>{d.was && <span className="block text-[12px]">{f.t("au.before", { x: val(d.was, g.k) })}</span>}</button>); })}</div>
+      <div className="px-3 pb-2 pt-4 sm:px-5"><LineChart from={d.from} lines={lines} side="left" label={f.t("cx.gsc")} f={f} /></div>
     </section>
   );
 }

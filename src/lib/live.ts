@@ -15,7 +15,7 @@ import { createClient } from "@/lib/supabase/client";
 // =====================================================================
 export type LiveTable =
   | "sales_docs" | "sales_payments" | "sales_activity" | "jobs" | "job_visits" | "job_visit_techs" | "job_phases" | "job_photos" | "job_reports"
-  | "job_file_comments" | "job_forms" | "job_messages" | "job_notices" | "alert_seen" | "team_time_off" | "leads" | "tech_last_location" | "tech_time_entries" | "city_permits" | "job_alerts" | "inventory_alerts" | "pools" | "pool_visits" | "tree_visits" | "tree_jobs" | "seo_packages" | "seo_clients" | "seo_tasks" | "seo_links" | "seo_messages" | "seo_approvals" | "seo_time" | "seo_sources";
+  | "job_file_comments" | "job_forms" | "job_messages" | "job_notices" | "alert_seen" | "team_time_off" | "leads" | "tech_last_location" | "tech_time_entries" | "city_permits" | "job_alerts" | "inventory_alerts" | "pools" | "pool_visits" | "tree_visits" | "tree_jobs" | "seo_packages" | "seo_clients" | "seo_tasks" | "seo_links" | "seo_messages" | "seo_approvals" | "seo_time" | "seo_sources" | "seo_audits";
 // t = tabla · o = INSERT/UPDATE/DELETE · j = trabajo · p = proyecto · u = persona · r = el cliente acaba de pedir otra fecha
 export type LiveMsg = { t: LiveTable; o?: string; j?: string; p?: string; u?: string; r?: boolean };
 type Only = { job?: string | null; project?: string | null; user?: string | null; op?: string };

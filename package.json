@@ -19,6 +19,7 @@
     "leaflet": "1.9.4",
     "next": "^14.2.0",
     "next-intl": "4.15.3",
+    "node-html-parser": "7.0.1",
     "pdf-lib": "1.17.1",
     "pdfjs-dist": "3.11.174",
     "qrcode": "1.5.4",
