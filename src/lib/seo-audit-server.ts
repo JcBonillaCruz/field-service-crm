@@ -23,8 +23,11 @@ export type Deps = { get: Get; psi: (url: string, dev: "m" | "d", ms: number) =>
 
 // Medición de laboratorio de Google (la de usuarios reales la van a quitar de esta API)
 async function psi(url: string, dev: "m" | "d", ms: number): Promise<Omit<Speed, "k" | "dev"> | null> {
-  const q = new URLSearchParams({ url, strategy: dev === "m" ? "mobile" : "desktop", category: "performance", key: process.env.PAGESPEED_API_KEY ?? "", fields: "lighthouseResult(categories/performance/score,audits(largest-contentful-paint/numericValue,cumulative-layout-shift/numericValue,total-blocking-time/numericValue,total-byte-weight/details/items))" });
-  const r = await fetch(`https://www.googleapis.com/pagespeedonline/v5/runPagespeed?${q}`, { cache: "no-store", signal: AbortSignal.timeout(ms) });
+  const q = new URLSearchParams({ url, strategy: dev === "m" ? "mobile" : "desktop", category: "performance", key: process.env.PAGESPEED_API_KEY ?? "" }), stop = AbortSignal.timeout(ms);
+  const ask = (fields?: string) => fetch(`https://www.googleapis.com/pagespeedonline/v5/runPagespeed?${q}${fields ? `&fields=${encodeURIComponent(fields)}` : ""}`, { cache: "no-store", signal: stop });
+  // Google rechaza (400) el filtro que nombra audits con guion: se piden todos. Si tampoco acepta este, se pide la respuesta completa.
+  let r = await ask("lighthouseResult(categories/performance/score,audits)");
+  if (r.status === 400) r = await ask();
   if (!r.ok) { console.error("pagespeed:", r.status, (await r.text().catch(() => "")).replace(/key=[\w-]+/g, "key=…").slice(0, 200)); return null; }
   type A = { numericValue?: number; details?: { items?: { url?: string; totalBytes?: number }[] } };
   const j = (await r.json()) as { lighthouseResult?: { categories?: { performance?: { score?: number | null } }; audits?: Record<string, A> } }, l = j.lighthouseResult, s = l?.categories?.performance?.score, n = (k: string) => { const x = l?.audits?.[k]?.numericValue; return typeof x === "number" ? x : null; };
