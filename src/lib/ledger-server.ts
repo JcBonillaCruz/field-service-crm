@@ -38,7 +38,7 @@ export async function loadLedger(kind: LedgerKind, sp?: { range?: string; from?:
   // Paso F.1 · Próximos pagos: las cuotas de Financiamiento y los gastos fijos, juntos y por fecha
   const [fin, rec] = await ready;
   const bills: Bill[] = [
-    ...fin.filter((f) => f.next_due).map((f) => ({ id: f.id, kind: "fin" as const, name: f.name, category: f.category, amount: f.monthly, due: f.next_due!, auto: false, owed: f.owed, mode: null })),
+    ...fin.filter((f) => f.next_due).map((f) => ({ id: f.id, kind: "fin" as const, name: f.name, category: f.category, amount: f.monthly, due: f.next_due!, auto: false, owed: f.owed, mode: null, vendor: f.vendor })),
     ...rec.map((r) => ({ id: r.id, kind: "rec" as const, name: r.vendor || "", category: r.category, amount: Number(r.amount), due: r.next_date, auto: r.auto_pay !== false, owed: null, mode: r.payment_mode })),
   ].sort((a, b) => a.due.localeCompare(b.due));
   const base = `id, company_id, ${s.date}, category, ${s.party}, amount, payment_mode, reference, notes, receipt_path, receipt_name, created_by_name, created_at`;
