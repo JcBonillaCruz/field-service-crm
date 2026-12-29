@@ -169,7 +169,9 @@
     "packages": "Packages",
     "messages": "Messages",
     "connections": "Connections",
-    "audits": "Audits"
+    "audits": "Audits",
+    "businessReport": "Business report",
+    "seoReports": "SEO reports"
   },
   "navAdd": {
     "customers": "New Customer",
@@ -2362,7 +2364,9 @@
       "trees": "Tree prices"
     },
     "lunchPaid": "Pay for lunch",
-    "lunchPaidText": "Off: lunch is recorded but taken out of the hours that get paid. On: lunch counts as paid time. Breaks are always paid. Applies to lunches from now on."
+    "lunchPaidText": "Off: lunch is recorded but taken out of the hours that get paid. On: lunch counts as paid time. Breaks are always paid. Applies to lunches from now on.",
+    "titleAgency": "Settings",
+    "menuSubAgency": "Forms, notices, hours and team"
   },
   "teamTime": {
     "sAll": "Everyone",
@@ -2978,7 +2982,8 @@
       "sql": "Run paso-5.10-reports.sql in Supabase first."
     },
     "onlyLosses": "Show the {n} losing money",
-    "showAllJobs": "Show all"
+    "showAllJobs": "Show all",
+    "otherDate": "Other date"
   },
   "ops": {
     "w": {
@@ -3999,7 +4004,8 @@
     "reference": "Reference",
     "confNumber": "Confirmation number",
     "note": "Note",
-    "addsAs": "This adds the expense to Expenses as {cat}, so you don't write it twice."
+    "addsAs": "This adds the expense to Expenses as {cat}, so you don't write it twice.",
+    "move": "Move"
   },
   "recurring": {
     "eSql": "Run paso-5.10d-financing.sql in Supabase first.",
@@ -4013,12 +4019,12 @@
     "e_yearly": "year",
     "paused": "Paused. No more expenses will be created.",
     "activeAgain": "Active again.",
-    "delTitle": "Delete the recurring expense \"{name}\"?",
+    "delTitle": "Delete the fixed expense \"{name}\"?",
     "delMsg": "The expenses it already created stay in Expenses.",
-    "deleted": "Recurring expense deleted.",
-    "title": "Recurring expenses",
-    "subtitle": "Rent, insurance, software, the phone bill. Save it once and BrightPro adds the expense by itself on its date.",
-    "newBtn": "New recurring expense",
+    "deleted": "Fixed expense deleted.",
+    "title": "Fixed expenses",
+    "subtitle": "Rent, power, phone, software. Save it once: what's charged automatically records itself, and we remind you about what you pay.",
+    "newBtn": "New fixed expense",
     "oneStep": "One step left",
     "runSql": "Run <b>paso-5.10d-financing.sql</b> in Supabase → SQL Editor, then reload this page.",
     "kFixed": "Fixed per month",
@@ -4028,8 +4034,8 @@
     "kActiveHint": "Created by themselves on their date",
     "kNext": "Next one",
     "kNothing": "Nothing scheduled",
-    "emptyTitle": "No recurring expenses yet",
-    "emptyText": "Add the shop rent or the insurance once. Each month it shows up in Expenses and in Reports without you writing it again.",
+    "emptyTitle": "No fixed expenses yet",
+    "emptyText": "Add the rent, power, phone or software you pay every month. They show in Expenses and Reports without typing them again.",
     "addFirst": "Add the first one",
     "expense": "Expense",
     "amount": "Amount",
@@ -4043,13 +4049,13 @@
     "resume": "Resume",
     "edit": "Edit",
     "delete": "Delete",
-    "footer": "Each one is created in <ex>Expenses</ex> on its date, marked \"Recurring\". There you can change the amount of one month or delete it like any other expense. For something you pay off (a truck, a machine), use Financing instead.",
+    "footer": "Automatic ones go into <ex>Expenses</ex> on their date; manual ones, when you record the payment. There you can change one month or delete it. For something you pay until it is done (a truck, a machine), use Financing.",
     "eAmount": "Enter the amount.",
     "eDate": "Choose the date of the next expense.",
     "eEnd": "The end date must be after the next date.",
     "savedBack": "Saved. {n, plural, one {# expense was} other {# expenses were}} added to Expenses.",
     "savedLater": "Saved. The expense will be created on its date.",
-    "editTitle": "Edit recurring expense",
+    "editTitle": "Edit fixed expense",
     "formSub": "Save it once. BrightPro creates the expense by itself every {every}.",
     "category": "Category",
     "paidTo": "Paid to",
@@ -4067,7 +4073,22 @@
     "saving": "Saving…",
     "save": "Save",
     "cancel": "Cancel",
-    "leadSource": "Lead source"
+    "leadSource": "Lead source",
+    "howPaid": "How is it paid?",
+    "autoT": "Charged automatically",
+    "autoD": "Same amount each time. BrightPro records it in Expenses on the charge date.",
+    "manualT": "I pay it, or the amount changes",
+    "manualD": "We remind you 2 days before, 1 day before and that day. You record how much it was.",
+    "autoTag": "Automatic",
+    "manualTag": "Manual",
+    "record": "Record payment",
+    "move": "Move",
+    "about": "estimate, you confirm it when paying",
+    "chargeDate": "Next charge date",
+    "payDate": "Next payment date",
+    "savedManual": "Saved. We'll remind you when it's time to pay.",
+    "kSplit": "{a} automatic · {m} manual",
+    "formSub2": "Save it once and it repeats."
   },
   "ledger": {
     "title": "{kind, select, income {Money In} other {Expenses}}",
@@ -4192,7 +4213,16 @@
     "scanShoot": "Take photo",
     "receiptTime": "Time",
     "scanDupSure": "This receipt was already scanned: {vendor} · {amt} · {date}. If you save it, it will be duplicated.",
-    "dupBlocked": "This expense already exists: {vendor} · {amt} · {date}. It can’t be created again (avoids duplicates for taxes)."
+    "dupBlocked": "This expense already exists: {vendor} · {amt} · {date}. It can’t be created again (avoids duplicates for taxes).",
+    "showing": "Now showing {month}.",
+    "moveMenu": "Move to another company",
+    "nPicked": "{n, plural, one {1 selected} other {# selected}}",
+    "pickHelp": "Choose the ones to move",
+    "pickAll": "All",
+    "pickNone": "None",
+    "moveBtn": "Move",
+    "tagFin": "Financing",
+    "tagRec": "Fixed"
   },
   "ledgerCharts": {
     "sub": "{verb} by {unit, select, day {day} week {week} month {month} other {year}} · {range}. Hover a bar to see that {unit, select, day {day} week {week} month {month} other {year}}.",
@@ -11597,13 +11627,15 @@
       "emergency": "Emergency call",
       "service": "Book a service",
       "cleaning": "Book a cleaning",
-      "general": "Request a quote"
+      "general": "Request a quote",
+      "agency": "Free SEO audit"
     },
     "tplText": {
       "emergency": "Name, phone, ZIP — we call right back",
       "service": "Tune-up, repair, estimate… with a time",
       "cleaning": "Cleaning type, size and a day",
-      "general": "Simple contact form"
+      "general": "Simple contact form",
+      "agency": "Business, service they want and best time to call"
     },
     "src": {
       "google": "Google Business",
@@ -11715,7 +11747,9 @@
     "hide": "Hide",
     "openLead": "Open lead",
     "bubble": "{n, plural, one {# new lead} other {# new leads}}",
-    "pipeline": "Pipeline"
+    "pipeline": "Pipeline",
+    "introAgency": "Requests from your online forms and where each one came from. Call back fast, then turn them into a quote or a customer.",
+    "toClient": "Make customer"
   },
   "onlinePay": {
     "title": "Online payments",
@@ -11947,7 +11981,9 @@
       "pay": "labor this month",
       "mine": "your hours on the clock"
     },
-    "thisWeek": "This week"
+    "thisWeek": "This week",
+    "spent": "Expenses",
+    "spentHint": "everything that went out this month"
   },
   "payAlert": {
     "paid": "New payment received",
@@ -12160,7 +12196,7 @@
     "financing": "Financing",
     "reports": "Reports",
     "oneTime": "Expenses",
-    "recurring": "Recurring",
+    "recurring": "Fixed expenses",
     "accountant": "Accountant"
   },
   "ledgerSummary": {
@@ -12437,7 +12473,16 @@
     "pvSubjectEs": "Seguimiento de su cotización QT-000123",
     "pvBodyEs": "Hola María,\n\nQueremos dar seguimiento a la cotización QT-000123 que le enviamos. Si tiene alguna pregunta o quiere ajustar algo, con gusto le ayudamos.\n\nPuede verla y aceptarla aquí:\n[Ver cotización]\n\nGracias,\nTu compañía",
     "pvSubjectEn": "Following up on your quote QT-000123",
-    "pvBodyEn": "Hi Maria,\n\nWe wanted to follow up on quote QT-000123 we sent you. If you have any questions or would like to adjust anything, we're happy to help.\n\nYou can view and accept it here:\n[View quote]\n\nThank you,\nYour company"
+    "pvBodyEn": "Hi Maria,\n\nWe wanted to follow up on quote QT-000123 we sent you. If you have any questions or would like to adjust anything, we're happy to help.\n\nYou can view and accept it here:\n[View quote]\n\nThank you,\nYour company",
+    "srcTitle": "Where do they come from?",
+    "srcOpen": "Open",
+    "srcNone": "Direct quote",
+    "srcCount": "{n} came in",
+    "srcWon": "{n} won",
+    "srcLost": "{n} lost",
+    "srcRate": "{n}% closed",
+    "srcNoClosed": "None closed yet",
+    "srcAll": "See all"
   },
   "adminOnline": {
     "nav": "Online payments",
@@ -17986,5 +18031,61 @@
         "sentOn": "Sent: {day}"
       }
     }
+  },
+  "periodPick": {
+    "open": "Choose date",
+    "week": "Week",
+    "2weeks": "2 wks",
+    "month": "Month",
+    "quarter": "Quarter",
+    "year": "Year",
+    "q1": "Jan – Mar",
+    "q2": "Apr – Jun",
+    "q3": "Jul – Sep",
+    "q4": "Oct – Dec",
+    "prev": "Previous",
+    "next": "Next",
+    "today": "Go to today"
+  },
+  "finMove": {
+    "title": "Move to another company",
+    "note": "It keeps its date, amount, category, notes and receipt. Any link to a customer, invoice or job of this company is removed.",
+    "noteFin": "Everything goes: the purchase, what you owe, its dates, every payment recorded here and its expenses. Nothing is duplicated.",
+    "noteRec": "The next ones are recorded in the other company. Expenses it already created stay here; move them from Expenses.",
+    "cancel": "Cancel",
+    "move": "Move",
+    "moving": "Moving…",
+    "pickOne": "Choose the company.",
+    "eAccess": "You must be owner or manager in both companies.",
+    "eGeneric": "Couldn't move it. Everything stays as it was.",
+    "done": "{n, plural, one {1 moved} other {# moved}} to {name}.",
+    "skipped": "{n, plural, one {1 wasn't moved} other {# weren't moved}}: they belong to payroll, financing or another record, and move from there.",
+    "receipts": "{n, plural, one {1 receipt stayed} other {# receipts stayed}} stored in the previous company."
+  },
+  "bills": {
+    "title": "Upcoming payments",
+    "fixed": "Fixed expenses",
+    "autoOn": "Recorded by itself on {date}",
+    "late": "Was due {date} and isn't recorded",
+    "today": "Due today",
+    "on": "Due {date}",
+    "owed": "{amt} still owed",
+    "record": "Record payment",
+    "more": "See {n} more",
+    "less": "See less",
+    "dueOn": "Due {date}",
+    "amount": "How much did you pay?",
+    "date": "Date paid",
+    "mode": "Paid with",
+    "goesTo": "Goes to Expenses as {cat}.",
+    "cancel": "Cancel",
+    "saving": "Saving…",
+    "paid": "{name}: {amt} payment recorded.",
+    "eAmount": "Enter the amount.",
+    "eDate": "Choose the date.",
+    "eOwed": "It can't be more than what is owed ({amt}).",
+    "eAlready": "That payment was already recorded. Refresh the screen.",
+    "eAccess": "You don't have permission to record this payment.",
+    "eGeneric": "Couldn't save. Try again."
   }
 }

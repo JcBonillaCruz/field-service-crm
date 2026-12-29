@@ -8,6 +8,7 @@ import { createClient } from "@/lib/supabase/client";
 import { locCheck } from "@/lib/live-map";
 import { SharingBadge } from "@/components/jobs/tech/LocationPinger";
 import { dayStart, isoDay, sameDay } from "@/lib/jobs";
+import PeriodPick from "@/components/ui/PeriodPick";
 import { KIND_META, RemovedTime, TimeEntry, byDay, fmtClock, hm, moveAnchor, needsTimeSql, rangeLabel, rangeOf, sumDay, timeError, totalOf } from "@/lib/timesheets";
 import { useSwipe } from "@/components/ui/useSwipe";
 import { Arrow, Chevron, EntryLine, RemovedLine, SplitBar, TimeNeedSql, TimesheetArt } from "@/components/jobs/time/TimeBits";
@@ -116,7 +117,8 @@ export default function MyTimesheet({ companyId, userId, weekStartsOn }: { compa
       {/* Semana: flechas (o deslizar con el dedo) */}
       <div className="mt-3 flex items-center gap-1 rounded-2xl border border-slate-200 bg-white p-1.5">
         <button type="button" aria-label={t("prevWeek")} onClick={() => go(-1)} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-slate-500 transition-colors hover:bg-slate-100"><Arrow dir="left" /></button>
-        <p className="flex-1 text-center text-[14px] font-semibold text-[#0b1f3a]">{thisWeek ? `${t("thisWeek")} · ` : ""}<span className={thisWeek ? "font-medium text-slate-500" : ""}>{rangeLabel("week", from, to, fmt.tag)}</span></p>
+        <div className="flex min-w-0 flex-1 justify-center"><PeriodPick period="week" from={isoDay(from)} to={isoDay(new Date(to.getTime() - 43200000))} today={isoDay(new Date())} label={`${thisWeek ? `${t("thisWeek")} · ` : ""}${rangeLabel("week", from, to, fmt.tag)}`} periods={["week"]} weekStartsOn={weekStartsOn}
+          onPick={(_, d) => { setAnchor(dayStart(new Date(`${d}T12:00:00`))); setOpenDay(null); }} /></div>
         <button type="button" aria-label={t("nextWeek")} onClick={() => go(1)} disabled={thisWeek} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-slate-500 transition-colors hover:bg-slate-100 disabled:opacity-30"><Arrow dir="right" /></button>
       </div>
       {!thisWeek && <button type="button" onClick={() => { setAnchor(dayStart(new Date())); setOpenDay(isoDay(new Date())); }} className="mt-2 text-[13px] font-semibold text-[#0f766e]">{t("backThisWeek")}</button>}

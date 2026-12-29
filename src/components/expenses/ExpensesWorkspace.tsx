@@ -1,6 +1,9 @@
 "use client";
 
-import type { FinBrief } from "@/lib/financing-server";
+import type { Bill, MoveTo } from "@/lib/financing";
+import { MonthGrid } from "@/components/ui/PeriodPick";
+import BillPay from "@/components/finances/BillPay";
+import MoveDialog from "@/components/finances/MoveDialog";
 import { confirmDelete, askConfirm } from "@/lib/confirm";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
@@ -146,9 +149,16 @@ function CatIcon({ cats, name, size = 36 }: { cats: readonly Cat[]; name: string
   );
 }
 
+// Paso F.1: un mes completo se llama por su nombre ("octubre de 2026"), no "1 – 31 oct"
+const wholeMonth = (r: { from: string; to: string }) => {
+  if (r.from.slice(0, 7) !== r.to.slice(0, 7) || !r.from.endsWith("-01")) return false;
+  const [y, m] = r.to.split("-").map(Number);
+  return Number(r.to.slice(8)) === new Date(y, m, 0).getDate();
+};
+const periodName = (fx: ReturnType<typeof useFinTx>, r: { key: RangeKey; from: string; to: string }) => (r.key === "custom" && wholeMonth(r) ? fx.monthLong(r.from) : fx.rangeLabel(r));
+
 // Selector de periodo: un solo botón desplegable (no choca con la búsqueda)
 function PeriodPicker({ range, onPick }: { range: { key: RangeKey; from: string; to: string; label: string }; onPick: (k: RangeKey, from?: string, to?: string) => void }) {
-  const [month, setMonth] = useState(range.from.slice(0, 7));
   const [day, setDay] = useState("");
   const [from, setFrom] = useState(range.from);
   const [to, setTo] = useState(range.to);
@@ -164,7 +174,7 @@ function PeriodPicker({ range, onPick }: { range: { key: RangeKey; from: string;
     <Popover className="min-w-0 flex-1 sm:max-w-xs">
       <PopoverButton className="group flex h-10 w-full items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-left text-[14px] font-semibold text-[#0b1f3a] hover:border-[#14a39a] focus:outline-none data-[open]:border-[#0f766e]">
         <svg viewBox="0 0 20 20" className="h-4 w-4 shrink-0 text-[#0f766e]" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="3" y="4.5" width="14" height="12" rx="2" /><path d="M3 8h14M7 3v3M13 3v3" strokeLinecap="round" /></svg>
-        <span className="min-w-0 flex-1 truncate">{fx.rangeLabel(range)}</span>
+        <span className="min-w-0 flex-1 truncate first-letter:uppercase">{periodName(fx, range)}</span>
         <svg viewBox="0 0 20 20" className="h-4 w-4 shrink-0 text-slate-400 transition-transform group-data-[open]:rotate-180" fill="currentColor"><path d="M5.3 7.3a1 1 0 0 1 1.4 0L10 10.6l3.3-3.3a1 1 0 1 1 1.4 1.4l-4 4a1 1 0 0 1-1.4 0l-4-4a1 1 0 0 1 0-1.4z" /></svg>
       </PopoverButton>
       <PopoverPanel anchor="bottom start" transition className="z-[80] mt-1 max-h-[75vh] w-[min(20rem,calc(100vw-2rem))] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-[0_16px_44px_rgba(15,40,60,0.18)] transition duration-150 data-[closed]:scale-95 data-[closed]:opacity-0">
@@ -180,10 +190,7 @@ function PeriodPicker({ range, onPick }: { range: { key: RangeKey; from: string;
             <div className="mt-2 space-y-3 border-t border-slate-100 px-2 pb-2 pt-3">
               <div>
                 <p className={sub}>{t("aMonth")}</p>
-                <div className="flex gap-2">
-                  <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} className={`${inputClass} min-w-0 flex-1`} />
-                  <button type="button" onClick={() => { pickMonth(month); close(); }} className="shrink-0 rounded-lg border border-[#0f766e] px-3 text-[13px] font-semibold text-[#0f766e] hover:bg-[#f0faf7]">{t("show")}</button>
-                </div>
+                <MonthGrid value={wholeMonth(range) ? range.from.slice(0, 7) : ""} today={today()} onPick={(ym) => { pickMonth(ym); close(); }} />
               </div>
               <div>
                 <p className={sub}>{t("aDate")}</p>
@@ -210,16 +217,16 @@ function PeriodPicker({ range, onPick }: { range: { key: RangeKey; from: string;
   );
 }
 
-export default function ExpensesWorkspace({ kind = "expense", companyId, actor, rows, needsSql, range, customers = [], linkReady = false, filterCustomer = null, profit = null, financing = [], today: todayIso = "" }: {
+export default function ExpensesWorkspace({ kind = "expense", companyId, actor, rows, needsSql, range, customers = [], linkReady = false, filterCustomer = null, profit = null, bills = [], moveTo = [], today: todayIso = "" }: {
   kind?: LedgerKind; companyId: string; actor: string; rows: Entry[]; needsSql: boolean; range: { key: RangeKey; from: string; to: string; label: string };
   customers?: PayerOption[]; linkReady?: boolean; filterCustomer?: PayerOption | null; profit?: Profit | null;
-  financing?: FinBrief[]; today?: string; // Paso 5.12: compras a pagos abiertas (solo en Expenses, dueño y manager)
+  bills?: Bill[]; moveTo?: MoveTo[]; today?: string; // Paso F.1: próximos pagos (cuotas y gastos fijos) y las otras compañías a donde se puede mover
 }) {
   const cfg = LEDGER[kind];
   const L = useLedgerTx(kind);
   const { t, fx, k } = L;
   const money = fx.money, fmtD = fx.fmtD;
-  const rangeLabel = fx.rangeLabel(range);
+  const rangeLabel = periodName(fx, range);
   const cats = cfg.cats;
   const router = useRouter();
   const pathname = usePathname();
@@ -265,7 +272,23 @@ export default function ExpensesWorkspace({ kind = "expense", companyId, actor, 
     list.forEach((r) => m.set(r.date, [...(m.get(r.date) ?? []), r]));
     return Array.from(m.entries());
   }, [list]);
-  const flash = (m: string) => { setToast(m); setTimeout(() => setToast(""), 2600); };
+  const flash = (m: string, ms = m.length > 40 ? 4500 : 2600) => { setToast(m); setTimeout(() => setToast(""), ms); };
+  // Paso F.1 · Escoger varios para moverlos a otra compañía (null = apagado)
+  const [picked, setPicked] = useState<string[] | null>(null);
+  const [moving, setMoving] = useState(false);
+  const [pay, setPay] = useState<Bill | null>(null);
+  const canPick = (r: Entry) => !r.readonly && r.category !== "Card price";
+  const pickable = list.filter(canPick).map((r) => r.id);
+  // Al guardar con una fecha de otro mes, la pantalla se va a ese mes para que se vea lo que se anotó
+  const fresh = useRef(false);
+  useEffect(() => { if (fresh.current) { fresh.current = false; router.refresh(); } }, [range.from, range.to]); // eslint-disable-line react-hooks/exhaustive-deps
+  function showDate(d?: string) {
+    if (!d || (d >= range.from && d <= range.to)) { router.refresh(); return ""; }
+    const [y, m] = d.split("-").map(Number);
+    fresh.current = true;
+    go("custom", `${d.slice(0, 7)}-01`, `${d.slice(0, 7)}-${String(new Date(y, m, 0).getDate()).padStart(2, "0")}`);
+    return ` ${t("showing", { month: fx.monthLong(d) })}`;
+  }
   const [removing, setRemoving] = useState<string | null>(null);
   // Borrar directo desde la lista (con la advertencia de siempre)
   async function removeEntry(r: Entry) {
@@ -366,6 +389,7 @@ export default function ExpensesWorkspace({ kind = "expense", companyId, actor, 
             <MenuItems anchor="bottom end" transition className="z-[80] mt-1 w-56 rounded-xl border border-slate-200 bg-white p-1.5 shadow-[0_12px_40px_rgba(15,40,60,0.16)] transition duration-150 data-[closed]:scale-95 data-[closed]:opacity-0 focus:outline-none">
               <MenuItem><button type="button" onClick={exportCsv} className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm text-slate-700 data-[focus]:bg-[#e3f4ef]">{t("exportCsv")}</button></MenuItem>
               <MenuItem><button type="button" onClick={() => importRef.current?.click()} className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm text-slate-700 data-[focus]:bg-[#e3f4ef]">{t("importCsv")}</button></MenuItem>
+              {moveTo.length > 0 && <MenuItem><button type="button" onClick={() => setPicked([])} className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm text-slate-700 data-[focus]:bg-[#e3f4ef]">{t("moveMenu")}</button></MenuItem>}
               <MenuItem><button type="button" onClick={templateCsv} className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm text-slate-500 data-[focus]:bg-[#e3f4ef]">{t("template")}</button></MenuItem>
             </MenuItems>
           </Menu>
@@ -402,8 +426,16 @@ export default function ExpensesWorkspace({ kind = "expense", companyId, actor, 
           {/* Paso 10l: resumen elegante (celular y computadora): total, barras delgadas y un mini reporte en frases */}
           <LedgerSummary kind={kind} rows={list} range={{ ...range, label: rangeLabel }} total={total} />
 
-          <div className={`mt-4 grid grid-cols-[minmax(0,1fr)] gap-4 ${kind === "expense" && financing.length > 0 ? "lg:grid-cols-[minmax(0,1fr)_340px] 2xl:grid-cols-[minmax(0,1fr)_420px]" : ""}`}>
+          <div className={`mt-4 grid grid-cols-[minmax(0,1fr)] gap-4 ${kind === "expense" && bills.length > 0 ? "lg:grid-cols-[minmax(0,1fr)_340px] 2xl:grid-cols-[minmax(0,1fr)_420px]" : ""}`}>
             <div className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white">
+              {picked && (
+                <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 px-4 py-3">
+                  <span className="mr-auto text-[13.5px] font-semibold text-[#0b1f3a]">{picked.length ? t("nPicked", { n: picked.length }) : t("pickHelp")}</span>
+                  <button type="button" onClick={() => setPicked(picked.length === pickable.length ? [] : pickable)} className="h-9 rounded-lg px-2.5 text-[13px] font-semibold text-slate-600 hover:bg-slate-100">{picked.length && picked.length === pickable.length ? t("pickNone") : t("pickAll")}</button>
+                  <button type="button" onClick={() => setPicked(null)} className="h-9 rounded-lg px-2.5 text-[13px] font-semibold text-slate-600 hover:bg-slate-100">{t("cancel")}</button>
+                  <button type="button" disabled={!picked.length} onClick={() => setMoving(true)} className="h-9 whitespace-nowrap rounded-lg bg-[#0b1f3a] px-3.5 text-[13px] font-semibold text-white hover:bg-[#152b4d] disabled:opacity-40">{t("moveBtn")}</button>
+                </div>
+              )}
               {list.length === 0 ? (
                 <div className="px-6 py-16 text-center">
                   <p className="text-lg font-semibold text-[#0b1f3a]">{q ? t("noMatch", k) : t("noneFor", { ...k, range: rangeLabel.toLowerCase() })}</p>
@@ -422,7 +454,9 @@ export default function ExpensesWorkspace({ kind = "expense", companyId, actor, 
                       <ul className="divide-y divide-slate-100">
                         {items.map((r) => (
                           <li key={r.id} className={`group/row flex items-center transition-colors hover:bg-[#f6fbfa] ${removing === r.id ? "pointer-events-none opacity-40" : ""}`}>
-                            <button type="button" onClick={() => (r.href ? router.push(r.href) : setEdit(r))} className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-4 text-left active:bg-[#e9f7f4]">
+                            {picked && <input type="checkbox" disabled={!canPick(r)} checked={picked.includes(r.id)} aria-label={`${fx.cat(r.category)} ${money(r.amount)}`}
+                              onChange={() => setPicked(picked.includes(r.id) ? picked.filter((x) => x !== r.id) : [...picked, r.id])} className="ml-4 h-[18px] w-[18px] shrink-0 accent-[#0b1f3a] disabled:opacity-30" />}
+                            <button type="button" onClick={() => (picked ? canPick(r) && setPicked(picked.includes(r.id) ? picked.filter((x) => x !== r.id) : [...picked, r.id]) : r.href ? router.push(r.href) : setEdit(r))} className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-4 text-left active:bg-[#e9f7f4]">
                               <CatIcon cats={cats} name={r.category} />
                               <span className="min-w-0 flex-1">
                                 <span className="block truncate text-[15px] font-medium text-[#0b1f3a]">{fx.cat(r.category)}</span>
@@ -430,6 +464,7 @@ export default function ExpensesWorkspace({ kind = "expense", companyId, actor, 
                                   {kind === "expense" && r.cost_type && r.cost_type !== "other" && (
                                     <span className="shrink-0 rounded-md bg-slate-100 px-1.5 py-px text-[10.5px] font-bold uppercase tracking-wide text-slate-500">{fx.costShort(r.cost_type)}</span>
                                   )}
+                                  {kind === "expense" && (isFin(r) || isRec(r)) && <span className="shrink-0 rounded-md border border-slate-300 px-1.5 text-[11px] font-semibold text-slate-600">{t(isFin(r) ? "tagFin" : "tagRec")}</span>}
                                   {kind === "expense" && r.scanned_at && (
                                     <span title={t("scannedTip")} className="flex h-4 w-4 shrink-0 items-center justify-center rounded text-[#0f766e]">
                                       <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 9h8M8 12h8M8 15h5" /></svg>
@@ -461,7 +496,7 @@ export default function ExpensesWorkspace({ kind = "expense", companyId, actor, 
                 </div>
               )}
             </div>
-            {kind === "expense" && financing.length > 0 && <div className="grid h-fit min-w-0 gap-4"><FinancingPanel list={financing} today={todayIso} /></div>}
+            {kind === "expense" && bills.length > 0 && <div className="order-first grid h-fit min-w-0 gap-4 lg:order-none"><BillsPanel list={bills} today={todayIso} onPay={setPay} /></div>}
           </div>
         </div>
       </div>
@@ -470,7 +505,9 @@ export default function ExpensesWorkspace({ kind = "expense", companyId, actor, 
       <ExpenseModal cfg={cfg} kind={kind} open={edit !== null} expense={edit === "new" ? null : edit} onClose={() => { setEdit(null); setNewCat(null); setSeed(null); }} companyId={companyId} actor={actor} seed={edit === "new" ? seed : null}
         people={people} onPersonCreated={(c) => setPeople((p) => [...p, c].sort((a, b) => a.display_name.localeCompare(b.display_name)))} linkReady={linkReady}
         defaultCustomer={filterCustomer?.id ?? null} defaultCategory={newCat}
-        onSaved={(m) => { setEdit(null); setNewCat(null); setSeed(null); router.refresh(); flash(m); }} />
+        onSaved={(m, d) => { setEdit(null); setNewCat(null); setSeed(null); flash(m + showDate(d)); }} />
+      {pay && <BillPay bill={{ ...pay, name: pay.name || fx.cat(pay.category) }} today={todayIso || today()} onClose={() => setPay(null)} onDone={(m, d) => { setPay(null); flash(m + showDate(d)); }} />}
+      {moving && picked && <MoveDialog kind={kind} ids={picked} what={t("nPicked", { n: picked.length })} companies={moveTo} onClose={() => setMoving(false)} onDone={(m) => { setMoving(false); setPicked(null); router.refresh(); flash(m, 6000); }} />}
       <Toast text={toast} />
     </div>
   );
@@ -555,37 +592,44 @@ function ReadingCard({ src }: { src: string }) {
   );
 }
 
-// Paso 5.12 · Compras a pagos dentro de Expenses: qué cuota viene y si entra sola
-function FinancingPanel({ list, today }: { list: FinBrief[]; today: string }) {
-  const t = useTranslations("ledger");
+// Lo que anotó Financiamiento (su cuota se cambia o se mueve desde allá) y lo que viene de un gasto fijo
+const isFin = (r: Entry) => (r.notes ?? "").startsWith("Financing · ");
+const isRec = (r: Entry) => /^Recurring( ·|$)/.test(r.notes ?? "");
+
+// Paso F.1 · Próximos pagos dentro de Gastos: cuotas de Financiamiento y gastos fijos, por fecha.
+// Lo que se paga a mano se anota aquí mismo; lo automático solo dice cuándo entra.
+function BillsPanel({ list, today, onPay }: { list: Bill[]; today: string; onPay: (b: Bill) => void }) {
+  const t = useTranslations("bills");
   const fx = useFinTx();
-  const money = fx.money;
-  const d = (iso: string | null) => (iso ? fx.fmtD(iso) : "—");
+  const [all, setAll] = useState(false);
+  const shown = all ? list : list.slice(0, 6);
   return (
     <div className="h-fit rounded-2xl border border-slate-200 bg-white p-4 lg:p-5">
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <p className="text-[13px] font-semibold uppercase tracking-wide text-slate-500">{t("financed")}</p>
-        <Link prefetch={false} href="/dashboard/financing" className="text-[12.5px] font-semibold text-[#0f766e] hover:underline">{t("openFinancing")}</Link>
+      <div className="mb-1 flex items-center justify-between gap-2">
+        <p className="text-[15px] font-semibold text-[#0b1f3a]">{t("title")}</p>
+        <Link prefetch={false} href="/dashboard/recurring" className="text-[12.5px] font-semibold text-[#0f766e] hover:underline">{t("fixed")}</Link>
       </div>
-      <ul className="space-y-3">
-        {list.map((f) => (
-          <li key={f.id} className="flex items-start gap-2.5">
-            <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#eef4ff] text-[#2563eb]">
-              <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7zM7 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM17.5 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z" /></svg>
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="flex items-baseline gap-2"><span className="min-w-0 flex-1 truncate text-[14px] font-medium text-[#0b1f3a]">{f.name}</span><span className="shrink-0 text-[14px] font-semibold tabular-nums text-[#0b1f3a]">{money(f.monthly)}</span></span>
-              {f.needsManual ? (
-                <Link prefetch={false} href="/dashboard/financing" className="mt-0.5 block text-[12.5px] font-semibold text-[#be123c] hover:underline">{f.next_due && f.next_due < today ? t("notRecorded", { date: d(f.next_due) }) : t("dueToday")} · {t("recordIt")}</Link>
-              ) : (
-                <span className="mt-0.5 block text-[12.5px] text-slate-500">{t("nextPay", { date: d(f.next_due) })} · {f.auto ? t("addedItself") : t("recordInFin")}</span>
-              )}
-              <span className="block text-[12px] text-slate-400">{t("stillOwed", { amt: money(f.owed) })}</span>
-            </span>
-          </li>
-        ))}
+      <ul className="divide-y divide-slate-100">
+        {shown.map((b) => {
+          const late = b.due < today, now = b.due === today, c = CATEGORIES.find((x) => x.name === b.category) ?? CATEGORIES[CATEGORIES.length - 1];
+          return (
+            <li key={`${b.kind}-${b.id}`} className="flex items-start gap-2.5 py-3">
+              <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center text-slate-500">
+                <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={c.icon} /></svg>
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="flex items-baseline gap-2"><Link prefetch={false} href={b.kind === "fin" ? "/dashboard/financing" : "/dashboard/recurring"} className="min-w-0 flex-1 truncate text-[14px] font-semibold text-[#0b1f3a] hover:underline">{b.name || fx.cat(b.category)}</Link>
+                  <span className="shrink-0 text-[14px] font-semibold tabular-nums text-[#0b1f3a]">{fx.money(b.amount)}</span></span>
+                <span className={`mt-0.5 block text-[12.5px] ${!b.auto && (late || now) ? "font-semibold text-[#be123c]" : "text-slate-500"}`}>
+                  {b.auto ? t("autoOn", { date: fx.fmtD(b.due) }) : late ? t("late", { date: fx.fmtD(b.due) }) : now ? t("today") : t("on", { date: fx.fmtD(b.due) })}</span>
+                {b.owed != null && <span className="block text-[12px] text-slate-500">{t("owed", { amt: fx.money(b.owed) })}</span>}
+                {!b.auto && <button type="button" onClick={() => onPay(b)} className={`mt-1.5 h-8 whitespace-nowrap rounded-lg px-3 text-[12.5px] font-semibold transition-colors ${late || now ? "bg-[#0b1f3a] text-white hover:bg-[#152b4d]" : "border border-slate-200 text-[#0b1f3a] hover:bg-slate-50"}`}>{t("record")}</button>}
+              </span>
+            </li>
+          );
+        })}
       </ul>
-      <p className="mt-3 border-t border-slate-100 pt-3 text-[12px] leading-relaxed text-slate-500">{t("finNote")}</p>
+      {list.length > 6 && <button type="button" onClick={() => setAll(!all)} className="mt-1 text-[12.5px] font-semibold text-[#0f766e] hover:underline">{all ? t("less") : t("more", { n: list.length - 6 })}</button>}
     </div>
   );
 }
@@ -594,7 +638,7 @@ function FinancingPanel({ list, today }: { list: FinBrief[]; today: string }) {
 const guessType = (cat: string): CostType => (/material|supplies|equipment|tools/i.test(cat) ? "material" : /payroll|labor|subcontract/i.test(cat) ? "labor" : "other");
 
 function ExpenseModal({ cfg, kind, open, expense, onClose, companyId, actor, onSaved, people, onPersonCreated, linkReady, defaultCustomer, defaultCategory = null, seed = null }: {
-  cfg: Cfg; kind: LedgerKind; open: boolean; expense: Entry | null; onClose: () => void; companyId: string; actor: string; onSaved: (msg: string) => void; seed?: Seed | null;
+  cfg: Cfg; kind: LedgerKind; open: boolean; expense: Entry | null; onClose: () => void; companyId: string; actor: string; onSaved: (msg: string, date?: string) => void; seed?: Seed | null;
   people: PayerOption[]; onPersonCreated: (c: PayerOption) => void; linkReady: boolean; defaultCustomer: string | null; defaultCategory?: string | null;
 }) {
   const L = useLedgerTx(kind);
@@ -783,7 +827,7 @@ function ExpenseModal({ cfg, kind, open, expense, onClose, companyId, actor, onS
     if (e && link && /customer_id|doc_id|cost_type/i.test(e.message)) ({ error: e } = await write(row));
     setBusy(false);
     if (e) return setError(`${t("cantSave")} ${L.sql}`);
-    onSaved(expense ? t("saved") : t("added", k));
+    onSaved(expense ? t("saved") : t("added", k), date);
   }
   async function remove() {
     if (!expense || !(await confirmDelete({ title: t("delThisQ", k), download: { filename: `${cfg.folder}-${expense.date}`, data: expense } }))) return;

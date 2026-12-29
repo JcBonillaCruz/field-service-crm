@@ -12,7 +12,10 @@ import PaymentsReport from "@/components/reports/PaymentsReport";
 import { REPORT_PERIODS, finRange, pickPeriod, tzMidnight } from "@/lib/finance-period";
 import { canSeeCompanyMoney, financeContext } from "@/lib/payroll-server";
 import { loadOverview, loadReceived } from "@/lib/payments-report-server";
-import { NEW_TRADES, moduleOf } from "@/lib/admin-data";
+import { NEW_TRADES, moduleOf, subsOn } from "@/lib/admin-data";
+import CompanyReportView from "@/components/finances/CompanyReportView";
+import { loadCompanyReport, loadMonthCard } from "@/lib/company-report-server";
+import { loadMarketingRaw } from "@/lib/marketing-roi-server";
 import { lastMonths, loadMonthReports, loadTradeReport } from "@/lib/trade-report-server";
 import TradeReport from "@/components/reports/TradeReport";
 
@@ -34,6 +37,18 @@ export default async function JobReportsPage({ searchParams }: { searchParams?: 
     const r = await loadReceived(supabase, current.id, range.from, range.to);
     return <><TimeTabs tab="payments" canPay={canPay} canMoney={canMoney} /><PaymentsReport rows={r.rows} ok={r.ok} range={range} today={ctx.today} /></>;
   }
+  // Paso F.1: una agencia no tiene trabajos; sus ganancias salen de facturas, entradas y gastos (la misma cuenta de Finanzas → Reportes)
+  const agency = subsOn(current.industry);
+  if (tab === "pnl" && agency && canMoney) {
+    const ctx = await financeContext();
+    const range = finRange(pickPeriod(searchParams?.p, REPORT_PERIODS, "month"), searchParams?.d ?? ctx.today, ctx.weekStartsOn, ctx.today);
+    const [r, marketing] = await Promise.all([
+      loadCompanyReport(supabase, current.id, range, ctx.tz, ctx.weekStartsOn, ctx.today),
+      loadMarketingRaw(supabase, current.id, range.from, range.to, ctx.tz).catch(() => null),
+    ]);
+    return <><TimeTabs tab="pnl" canPay={canPay} canMoney={canMoney} /><CompanyReportView range={range} today={ctx.today} report={r.report} extras={r.extras} buckets={r.buckets} base="/dashboard/jobs/reports?tab=pnl&"
+      needsExpensesSql={r.needsExpensesSql} needsPayrollSql={r.needsPayrollSql} companyName={current.name} preparedBy={user.fullName || user.email || ""} marketing={marketing} /></>;
+  }
   if (tab === "team" || tab === "parts" || (tab === "pnl" && canPay)) {
     // Velocidad (25 dic): los datos de este mes ya vienen con la pantalla (y con la precarga al pasar el mouse). Antes abría vacía y los pedía después.
     const [data, initial] = await Promise.all([jobBasics(current.id), loadMonthRaw(supabase, current.id).catch(() => null)]);
@@ -50,12 +65,14 @@ export default async function JobReportsPage({ searchParams }: { searchParams?: 
   const basicsP = jobBasics(current.id), monthsP = loadMonthReports(supabase, current.id, months);
   basicsP.catch(() => null); monthsP.catch(() => null); // si algo falla, cada tarjeta lo maneja abajo
   const ctx = await financeContext();
-  const [ov, minis, tr] = await Promise.all([
+  const [ov, minis, tr, mc] = await Promise.all([
     canMoney ? loadOverview(supabase, current.id, ctx.today, ctx.weekStartsOn).catch(() => null) : Promise.resolve(null),
     monthsP.then((raws) => loadMinis(raws[raws.length - 1], current.id, user.id, canPay)).catch(() => null),
     trade ? Promise.all([jobBasics(current.id), monthsP]).then(([b, raws]) => loadTradeReport(supabase, current.id, b.team, mod, months, raws)).catch(() => null) : Promise.resolve(null),
+    agency && canMoney ? loadMonthCard(supabase, current.id, ctx.weekStartsOn, ctx.today).catch(() => null) : Promise.resolve(null),
   ]);
-  return <><TimeTabs tab="overview" canPay={canPay} canMoney={canMoney} />{tr && <TradeReport data={tr} />}<ReportsOverview ov={ov} minis={minis} canMoney={canMoney} canPay={canPay} /></>;
+  if (mc && minis) minis.pnl = { revenue: mc.income, profit: mc.net, margin: mc.margin, lossJobs: 0 };
+  return <><TimeTabs tab="overview" canPay={canPay} canMoney={canMoney} />{tr && <TradeReport data={tr} />}<ReportsOverview ov={ov} minis={minis} canMoney={canMoney} canPay={canPay} spent={mc ? mc.expenses : null} /></>;
 }
 
 // El mes actual, con la medianoche de la zona horaria de la compañía

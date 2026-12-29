@@ -7,6 +7,7 @@ import {
   DaySum, Period, RemovedTime, TimeEntry, Totals, byDay, fmtClock as fmtClockEn, hm, isStale, moveAnchor, needsTimeSql, rangeLabel as rangeLabelEn, rangeOf, totalOf,
 } from "@/lib/timesheets";
 import SelectMenu from "@/components/ui/SelectMenu";
+import PeriodPick from "@/components/ui/PeriodPick";
 import ExportModal from "@/components/customers/ExportModal";
 import { TechDot } from "@/components/jobs/EventBar";
 import { Arrow, Chevron, EntryLine, KpiArt, KpiKind, Legend, RemovedLine, SplitBar, TimeNeedSql, TimesheetArt } from "@/components/jobs/time/TimeBits";
@@ -216,7 +217,8 @@ export default function TeamTimesheets({ companyId, team, weekStartsOn, canDelet
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <div className="flex items-center gap-1 rounded-xl border border-slate-200 bg-white p-1">
           <button type="button" aria-label={t("prev")} onClick={() => go(-1)} className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100"><Arrow dir="left" /></button>
-          <p className="min-w-[10.5rem] px-1 text-center text-[14px] font-semibold text-[#0b1f3a]">{label}</p>
+          <PeriodPick period={period} from={isoDay(from)} to={isoDay(new Date(to.getTime() - 43200000))} today={isoDay(today)} label={label} periods={["week", "2weeks", "month"]} weekStartsOn={weekStartsOn} className="min-w-[10.5rem]"
+            onPick={(p, d) => { setPeriod(p as Period); setAnchor(dayStart(new Date(`${d}T12:00:00`))); }} />
           <button type="button" aria-label={t("next")} onClick={() => go(1)} disabled={current} className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 disabled:opacity-30"><Arrow dir="right" /></button>
         </div>
         {!current && <button type="button" onClick={() => setAnchor(dayStart(new Date()))} className="text-[13px] font-semibold text-[#0f766e]">{tc("today")}</button>}

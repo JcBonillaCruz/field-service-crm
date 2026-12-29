@@ -8,6 +8,7 @@ import { createClient } from "@/lib/supabase/client";
 import { LEAD_SELECT, Lead, LeadStatus, leadAddress } from "@/lib/booking";
 import LeadPanel, { LeadArt, SourceBadge, StatusPill, useAgo, useRequested } from "@/components/jobs/leads/LeadKit";
 import { onLive } from "@/lib/live";
+import { useSubscriptionsOn } from "@/components/module-ctx";
 
 // =====================================================================
 // Paso 9.3 · Bandeja de Leads: Nuevo → Contactado → Convertido (trabajo / cotización) → Descartado
@@ -18,6 +19,7 @@ const TABS: Tab[] = ["new", "contacted", "converted", "discarded", "all"];
 export default function LeadsInbox({ companyId, initial, openId, canSetup }: { companyId: string; initial: Lead[]; openId?: string; canSetup: boolean }) {
   const t = useTranslations("leads");
   const tc = useTranslations("common");
+  const agency = useSubscriptionsOn(); // Paso F.1: una agencia cotiza o lo hace cliente; no agenda trabajos
   const router = useRouter();
   const ago = useAgo();
   const requested = useRequested();
@@ -61,13 +63,13 @@ export default function LeadsInbox({ companyId, initial, openId, canSetup }: { c
           <LeadArt size={46} />
           <div>
             <h1 className="text-[19px] font-semibold tracking-tight text-[#0b1f3a] lg:text-2xl">{t("title")}</h1>
-            <p className="text-[13.5px] text-slate-500">{t("intro")}</p>
+            <p className="text-[13.5px] text-slate-500">{t(agency ? "introAgency" : "intro")}</p>
           </div>
         </div>
         <div className="flex items-center gap-2">
         <Link prefetch={false} href="/dashboard/prospects" className="inline-flex h-10 items-center whitespace-nowrap rounded-xl bg-[#0b1f3a] px-4 text-[14px] font-semibold text-white transition-colors hover:bg-[#152b4d]">{tp("title")}</Link>
         <Link prefetch={false} href="/dashboard/pipeline" className="inline-flex h-10 items-center gap-2 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-4 text-[14px] font-semibold text-slate-700 transition-colors hover:border-[#0f766e] hover:text-[#0f766e]">{t("pipeline")}</Link>
-        {canSetup && <Link prefetch={false} href="/dashboard/jobs/settings?sec=booking" className="inline-flex h-10 items-center gap-2 rounded-xl border border-[#0f766e] px-4 text-[14px] font-semibold text-[#0f766e] transition-colors hover:bg-[#f3fbf8]">{t("forms")}</Link>}
+        {canSetup && <Link prefetch={false} href="/dashboard/jobs/settings?sec=booking&back=/dashboard/jobs/leads" className="inline-flex h-10 items-center gap-2 rounded-xl border border-[#0f766e] px-4 text-[14px] font-semibold text-[#0f766e] transition-colors hover:bg-[#f3fbf8]">{t("forms")}</Link>}
         </div>
       </div>
 
@@ -89,7 +91,7 @@ export default function LeadsInbox({ companyId, initial, openId, canSetup }: { c
           <div className="mx-auto w-fit"><LeadArt size={56} /></div>
           <p className="mt-3 text-[15px] font-semibold text-[#0b1f3a]">{rows.length ? t("emptyTab") : t("empty")}</p>
           {!rows.length && <p className="mx-auto mt-1 max-w-md text-[13.5px] text-slate-500">{t("emptyText")}</p>}
-          {!rows.length && canSetup && <Link prefetch={false} href="/dashboard/jobs/settings?sec=booking" className="mt-4 inline-flex h-10 items-center rounded-xl bg-[#0b1f3a] px-4 text-[14px] font-semibold text-white hover:bg-[#152b4d]">{t("createForm")}</Link>}
+          {!rows.length && canSetup && <Link prefetch={false} href="/dashboard/jobs/settings?sec=booking&back=/dashboard/jobs/leads" className="mt-4 inline-flex h-10 items-center rounded-xl bg-[#0b1f3a] px-4 text-[14px] font-semibold text-white hover:bg-[#152b4d]">{t("createForm")}</Link>}
         </div>
       ) : (
         <div className="mt-4 overflow-hidden rounded-2xl border border-slate-200 bg-white">

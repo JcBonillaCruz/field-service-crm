@@ -9,5 +9,5 @@ export default async function ExpensesPage({ searchParams }: { searchParams?: { 
   const r = await loadLedger("expense", searchParams);
   if (r.denied) return <NoAccess />;
   const MONEY = canSeeCompanyMoney((await getSession()).current?.role);
-  return <><MoneyTabs active="expenses" canMoney={MONEY} sub="one" /><ExpensesWorkspace kind="expense" companyId={r.companyId} actor={r.actor} rows={r.rows} needsSql={r.needsSql} range={r.range} customers={r.customers} linkReady={r.linkReady} filterCustomer={r.filterCustomer} profit={r.profit} financing={r.financing} today={r.today} /></>;
+  return <><MoneyTabs active="expenses" canMoney={MONEY} sub="one" /><ExpensesWorkspace kind="expense" companyId={r.companyId} actor={r.actor} rows={r.rows} needsSql={r.needsSql} range={r.range} customers={r.customers} linkReady={r.linkReady} filterCustomer={r.filterCustomer} profit={r.profit} bills={r.bills} moveTo={r.moveTo} today={r.today} /></>;
 }

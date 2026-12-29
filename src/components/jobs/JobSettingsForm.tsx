@@ -5,6 +5,7 @@ import { hasPermits } from "@/lib/permits";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Popover, PopoverButton, PopoverPanel } from "@headlessui/react";
+import { useSubscriptionsOn } from "@/components/module-ctx";
 import { createClient } from "@/lib/supabase/client";
 import { inputClass } from "@/components/customers/ui";
 import PhaseTemplates from "@/components/jobs/PhaseTemplates";
@@ -83,6 +84,7 @@ export default function JobSettingsForm({ companyId, settings, types: t0, tags: 
 }) {
   const T = useTranslations("jobSettings");
   const mod = useCompanyModule();
+  const agency = useSubscriptionsOn(); // Paso F.1: en Marketing no salen los tipos de trabajo ni las checklists de los oficios
   const cleaning = mod === "cleaning"; // Paso 7.2: Limpieza no usa el Tune-Up de HVAC
   // Paso M.0: cada oficio escoge entre SUS formularios; el Tune-Up y sus rangos solo en HVAC
   const tune = usesTuneUp(mod);
@@ -124,11 +126,11 @@ export default function JobSettingsForm({ companyId, settings, types: t0, tags: 
     ...(trees ? [{ k: "trees" as Sec, d: "M12 13a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM12 8v13M12 16l4-3M8 21h8" }] : []),
     { k: "tags", d: "M3.5 8.5V5A1.5 1.5 0 0 1 5 3.5h3.5l11 11-5 5-11-11zM7.5 7.5h.01" },
     { k: "checklists", d: "M9 6.5h11M9 12h11M9 17.5h11M4 6.5l1 1 2-2M4 12l1 1 2-2M4 17.5l1 1 2-2" },
-  ];
+  ].filter((x) => !agency || !["types", "tags", "checklists"].includes(x.k)) as { k: Sec; d: string }[];
   const [sec, setSec] = useState<Sec>(initialSec === "booking" ? "booking" : initialSec === "pools" && pools ? "pools" : initialSec === "trees" && trees ? "trees" : cleaning ? "prices" : "general");
   const scrollBox = useRef<HTMLDivElement>(null);
   useEffect(() => { scrollBox.current?.scrollTo({ top: 0 }); document.querySelector(`[data-sec="${sec}"]`)?.scrollIntoView({ inline: "center", block: "nearest" }); }, [sec]);
-  const close = () => router.push(back ?? "/dashboard/jobs/dashboard");
+  const close = () => router.push(back ?? (agency ? "/dashboard/marketing" : "/dashboard/jobs/dashboard"));
   useEffect(() => { const on = (e: KeyboardEvent) => { if (e.key === "Escape") close(); }; window.addEventListener("keydown", on); return () => window.removeEventListener("keydown", on); }); // eslint-disable-line react-hooks/exhaustive-deps
   // Paso M.0b: costo normal del permiso de cada tipo (solo dueño y gerente)
   const [permitCosts, setPermitCosts] = useState<Record<string, number | null> | null>(null);
@@ -198,7 +200,7 @@ export default function JobSettingsForm({ companyId, settings, types: t0, tags: 
         {/* Paso 7.3f · Configuración de Trabajos en ventana emergente: menú a la izquierda, contenido a la derecha */}
         <aside className="shrink-0 border-b border-slate-200 bg-white lg:w-64 lg:border-b-0 lg:border-r">
           <div className="flex items-center justify-between gap-3 px-5 pb-3 pt-5">
-            <div className="min-w-0"><h1 className="truncate text-[19px] font-semibold text-[#0b1f3a]">{T("title")}</h1><p className="truncate text-[12.5px] text-slate-500">{T("menuSub")}</p></div>
+            <div className="min-w-0"><h1 className="truncate text-[19px] font-semibold text-[#0b1f3a]">{T(agency ? "titleAgency" : "title")}</h1><p className="truncate text-[12.5px] text-slate-500">{T(agency ? "menuSubAgency" : "menuSub")}</p></div>
             <button type="button" onClick={close} aria-label={tc("close")} className="group/x flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-500 hover:bg-red-50 hover:text-red-600 lg:hidden">
               <svg viewBox="0 0 20 20" className="h-5 w-5 transition-transform duration-300 group-hover/x:rotate-90" fill="currentColor"><path d="M5.3 5.3a1 1 0 0 1 1.4 0L10 8.6l3.3-3.3a1 1 0 1 1 1.4 1.4L11.4 10l3.3 3.3a1 1 0 0 1-1.4 1.4L10 11.4l-3.3 3.3a1 1 0 0 1-1.4-1.4L8.6 10 5.3 6.7a1 1 0 0 1 0-1.4z" /></svg>
             </button>
@@ -215,14 +217,14 @@ export default function JobSettingsForm({ companyId, settings, types: t0, tags: 
         </aside>
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           <div className="hidden items-center justify-between border-b border-slate-200 bg-white px-7 py-4 lg:flex">
-            <div><h2 className="text-[18px] font-semibold text-[#0b1f3a]">{T(`sec.${sec}` as never)}</h2><p className="text-[13px] text-slate-500">{T("intro")}</p></div>
+            <div><h2 className="text-[18px] font-semibold text-[#0b1f3a]">{T(`sec.${sec}` as never)}</h2><p className="text-[13px] text-slate-500">{T(agency ? "menuSubAgency" : "intro")}</p></div>
             <button type="button" onClick={close} aria-label={tc("close")} className="group/x flex h-10 w-10 items-center justify-center rounded-full text-slate-500 hover:bg-red-50 hover:text-red-600">
               <svg viewBox="0 0 20 20" className="h-5 w-5 transition-transform duration-300 group-hover/x:rotate-90" fill="currentColor"><path d="M5.3 5.3a1 1 0 0 1 1.4 0L10 8.6l3.3-3.3a1 1 0 1 1 1.4 1.4L11.4 10l3.3 3.3a1 1 0 0 1-1.4 1.4L10 11.4l-3.3 3.3a1 1 0 0 1-1.4-1.4L8.6 10 5.3 6.7a1 1 0 0 1 0-1.4z" /></svg>
             </button>
           </div>
           <div ref={scrollBox} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-4 py-5 sm:px-7 sm:py-6">
           <div className="grid min-w-0 max-w-[920px] grid-cols-1 gap-5 [&>*]:min-w-0">
-            {sec === "booking" && <BookingSettings companyId={companyId} module={mod} settings={s} patch={patch} canEdit />}
+            {sec === "booking" && <BookingSettings companyId={companyId} module={agency ? "marketing" : mod} settings={s} patch={patch} canEdit />}
             {sec === "prices" && (<>
         {/* Paso 7.1c: precios de limpieza (solo sale en empresas de limpieza) */}
         <CleaningPricesEditor companyId={companyId} />

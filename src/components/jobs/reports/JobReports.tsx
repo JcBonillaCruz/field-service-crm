@@ -12,6 +12,8 @@ import {
 } from "@/lib/job-reports";
 import SelectMenu from "@/components/ui/SelectMenu";
 import ExportModal from "@/components/customers/ExportModal";
+import PeriodPick from "@/components/ui/PeriodPick";
+import { finRange, type FinPeriod } from "@/lib/finance-period";
 import PdfViewer from "@/components/ui/PdfViewer";
 import type { PdfDoc } from "@/lib/report-pdf";
 import { TechDot } from "@/components/jobs/EventBar";
@@ -93,7 +95,13 @@ export default function JobReports({ companyId, team, weekStartsOn, initialTab =
   const [openIds, setOpenIds] = useState<string[]>([]);
   const [exportOpen, setExportOpen] = useState(false);
   const [pdf, setPdf] = useState<PdfDoc | null>(null); // el Profit & loss como PDF real, en el visor
-  const { from, to } = useMemo(() => reportRange(period, weekStartsOn), [period, weekStartsOn]);
+  // Paso F.1: cualquier semana, mes, trimestre o año del calendario (manda sobre el selector de la derecha)
+  const [pick, setPick] = useState<{ p: FinPeriod; d: string } | null>(null);
+  const { from, to } = useMemo(() => {
+    if (!pick) return reportRange(period, weekStartsOn);
+    const r = finRange(pick.p, pick.d, weekStartsOn, pick.d), at = (iso: string) => { const [y, m, d] = iso.split("-").map(Number); return new Date(y, m - 1, d); };
+    return { from: at(r.from), to: addDays(at(r.to), 1) };
+  }, [period, weekStartsOn, pick]);
 
   const load = useCallback(async () => {
     // Si el servidor ya trajo justo este periodo, no se vuelve a pedir
@@ -119,7 +127,8 @@ export default function JobReports({ companyId, team, weekStartsOn, initialTab =
   const oldSql = Boolean(raw && raw.money && raw.costs === undefined); // falta correr paso-5.10b
   const tabs: Tab[] = owner ? ["team", "parts", "pnl"] : ["team", "parts"];
   const shown: Tab = tabs.includes(tab) ? tab : "team";
-  const periodLabel = PERIODS.find((p) => p.value === period)?.label ?? t("thisPeriod");
+  const periodLabel = pick ? rangeText(from, to) : PERIODS.find((p) => p.value === period)?.label ?? t("thisPeriod");
+  const shape: FinPeriod = pick?.p ?? (period === "week" || period === "last_week" ? "week" : period === "month" || period === "last_month" || period === "3months" ? "month" : "year");
   // PDF real en el visor (imprimir o descargar): lo que el manager le entrega al dueño
   const printPnl = () => { if (pnl) setPdf(pnlPdf(pnl, { company: companyName, period: periodLabel, range: rangeText(from, to), by: preparedBy || t("theManager") }, P)); };
   const toggle = (id: string) => setOpenIds((o) => (o.includes(id) ? o.filter((x) => x !== id) : [...o, id]));
@@ -312,7 +321,9 @@ export default function JobReports({ companyId, team, weekStartsOn, initialTab =
             {!hideTabs && <p className="text-[13px] text-slate-500">{t("intro")}</p>}
           </div>
         </div>
-        <div className="w-40"><SelectMenu ariaLabel={t("period")} value={period} onChange={(v) => { setPeriod(v as ReportPeriod); setOpenIds([]); }} options={PERIODS} /></div>
+        <PeriodPick period={shape} from={period === "3months" && !pick ? "" : isoDay(from)} to={isoDay(addDays(to, -1))} today={isoDay(new Date())} label={rangeText(from, to)} periods={["week", "month", "quarter", "year"]} weekStartsOn={weekStartsOn}
+          onPick={(p, d) => { setPick({ p, d }); setOpenIds([]); }} className="h-10 border border-slate-200 bg-white" />
+        <div className="w-40"><SelectMenu ariaLabel={t("period")} value={pick ? "" : period} placeholder={t("otherDate")} onChange={(v) => { setPick(null); setPeriod(v as ReportPeriod); setOpenIds([]); }} options={PERIODS} /></div>
         <button type="button" onClick={() => setExportOpen(true)}
           className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 text-[13.5px] font-semibold text-slate-700 transition-colors hover:bg-slate-50">
           <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M10 3v9M6.5 8.5 10 12l3.5-3.5M4 15.5h12" /></svg>{t("export")}

@@ -15,11 +15,11 @@ export const canSeeCompanyMoney = (role: string | null | undefined) => role === 
 
 // Compañía, zona horaria y primer día de la semana (los mismos de Jobs → Settings)
 export async function financeContext() {
-  const { supabase, current, user } = await getSession();
-  if (!current) return { supabase, current: null, user, tz: "America/Chicago", weekStartsOn: 0, today: "" };
+  const { supabase, current, user, companies } = await getSession();
+  if (!current) return { supabase, current: null, user, companies, tz: "America/Chicago", weekStartsOn: 0, today: "" };
   const { data } = await getJobSettings(current.id);
   const tz = safeTz(data?.timezone as string | undefined, headers().get("x-vercel-ip-timezone"));
-  return { supabase, current, user, tz, weekStartsOn: Number(data?.week_starts_on ?? 0) || 0, today: dayKeyIn(tz)(new Date()) };
+  return { supabase, current, user, companies, tz, weekStartsOn: Number(data?.week_starts_on ?? 0) || 0, today: dayKeyIn(tz)(new Date()) };
 }
 
 // Los tiempos del periodo. Supabase entrega máximo 1000 filas por llamada: si llega justo a ese tope, se pide por páginas.

@@ -4,7 +4,6 @@ import type { AutoFlags } from "@/lib/financing-server";
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
 import { createClient } from "@/lib/supabase/client";
 import { askConfirm, confirmDelete } from "@/lib/confirm";
 import { useTranslations } from "next-intl";
@@ -15,6 +14,8 @@ import { CATEGORIES } from "@/components/expenses/ExpensesWorkspace";
 import SelectMenu from "@/components/ui/SelectMenu";
 import DatePicker from "@/components/ui/DatePicker";
 import { Kpi, card, ghostBtn, tealBtn } from "@/components/finances/FinBits";
+import MoveDialog from "@/components/finances/MoveDialog";
+import type { MoveTo } from "@/lib/financing";
 
 const inputClass = "w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-[15px] placeholder:text-slate-400 focus:border-[#0f766e] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#14a39a]/15";
 const num = (v: string) => r2(Number(String(v).replace(/[^0-9.]/g, "")));
@@ -49,7 +50,8 @@ function useFinanceTx() {
 
 // Finances → Financing (Paso 5.10d): compras a pagos. Siempre a la vista: total, pagado, lo que se debe, cuotas que faltan y la próxima fecha.
 // Cada pago registrado entra solo a Expenses. Dueño y manager.
-export default function FinancingWorkspace({ companyId, today, list, needsSql, error, auto = null }: {
+export default function FinancingWorkspace({ companyId, today, list, needsSql, error, auto = null, moveTo = [] }: {
+  moveTo?: MoveTo[]; // Paso F.1: otras compañías a donde se puede mover
   companyId: string; today: string; list: Financed[]; needsSql: boolean; error: string;
   auto?: AutoFlags | null; // Paso 5.12: qué compras anotan sola su cuota (null = falta el SQL)
 }) {
@@ -58,10 +60,11 @@ export default function FinancingWorkspace({ companyId, today, list, needsSql, e
   const [pending, start] = useTransition();
   const [form, setForm] = useState<Financed | "new" | null>(null);
   const [pay, setPay] = useState<Financed | null>(null);
+  const [move, setMove] = useState<Financed | null>(null);
   const [openIds, setOpenIds] = useState<string[]>([]);
   const [note, setNote] = useState("");
   const [fail, setFail] = useState("");
-  const refresh = (msg: string) => { setForm(null); setPay(null); setNote(msg); setFail(""); start(() => router.refresh()); };
+  const refresh = (msg: string) => { setForm(null); setPay(null); setMove(null); setNote(msg); setFail(""); start(() => router.refresh()); };
   useEffect(() => { if (!note) return; const t = setTimeout(() => setNote(""), 4000); return () => clearTimeout(t); }, [note]);
   const t = financingTotals(list, today);
 
@@ -102,15 +105,6 @@ export default function FinancingWorkspace({ companyId, today, list, needsSql, e
               <span className={`mt-1.5 inline-block rounded-full px-2.5 py-1 text-[12px] font-semibold sm:hidden ${DUE_PILL[due.tone]}`}>{due.label}</span>
             </div>
             <span className={`hidden shrink-0 rounded-full px-2.5 py-1 text-[12px] font-semibold sm:inline-block ${DUE_PILL[due.tone]}`}>{due.label}</span>
-            <Menu>
-              <MenuButton aria-label={tt("moreFor", { name: f.name })} className="-mr-1.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 focus:outline-none">
-                <svg viewBox="0 0 20 20" className="h-5 w-5" fill="currentColor"><circle cx="4.5" cy="10" r="1.6" /><circle cx="10" cy="10" r="1.6" /><circle cx="15.5" cy="10" r="1.6" /></svg>
-              </MenuButton>
-              <MenuItems anchor="bottom end" transition className="z-[80] mt-1 w-44 rounded-xl border border-slate-200 bg-white p-1.5 shadow-[0_12px_40px_rgba(15,40,60,0.16)] transition duration-150 data-[closed]:scale-95 data-[closed]:opacity-0 focus:outline-none">
-                <MenuItem><button type="button" onClick={() => setForm(f)} className="flex w-full rounded-lg px-3 py-2 text-left text-sm text-slate-700 data-[focus]:bg-[#e3f4ef]">{tt("edit")}</button></MenuItem>
-                <MenuItem><button type="button" onClick={() => remove(f)} className="flex w-full rounded-lg px-3 py-2 text-left text-sm text-[#be123c] data-[focus]:bg-[#fff1f2]">{tt("delete")}</button></MenuItem>
-              </MenuItems>
-            </Menu>
           </div>
 
           {/* Barra de avance: lo pagado contra el total */}
@@ -140,7 +134,12 @@ export default function FinancingWorkspace({ companyId, today, list, needsSql, e
             <button type="button" aria-expanded={open} onClick={() => setOpenIds((o) => (open ? o.filter((x) => x !== f.id) : [...o, f.id]))} className="inline-flex h-9 items-center rounded-lg px-2.5 text-[13px] font-semibold text-[#0f766e] hover:bg-[#e9f7f4]">
               {open ? tt("hidePayments") : tt("payments", { n: f.payments.length })}
             </button>
-            {f.owed > 0.004 && <span className="ml-auto hidden text-[12px] text-slate-400 sm:inline">{tt("paidOn", { day: payDay(f.first_due) })}</span>}
+            {/* Paso F.1: a la vista (antes estaban escondidos en los tres puntos) */}
+            <span className="ml-auto flex items-center gap-0.5">
+              <button type="button" onClick={() => setForm(f)} className="rounded-lg px-2.5 py-1.5 text-[12.5px] font-semibold text-slate-600 hover:bg-slate-100">{tt("edit")}</button>
+              {moveTo.length > 0 && <button type="button" onClick={() => setMove(f)} className="rounded-lg px-2.5 py-1.5 text-[12.5px] font-semibold text-slate-600 hover:bg-slate-100">{tt("move")}</button>}
+              <button type="button" onClick={() => remove(f)} className="rounded-lg px-2.5 py-1.5 text-[12.5px] font-semibold text-[#be123c] hover:bg-[#fff1f2]">{tt("delete")}</button>
+            </span>
           </div>
         </div>
 
@@ -211,6 +210,7 @@ export default function FinancingWorkspace({ companyId, today, list, needsSql, e
           </p>
         </div>
       )}
+      {move && <MoveDialog kind="financing" ids={[move.id]} what={move.name} companies={moveTo} onClose={() => setMove(null)} onDone={refresh} />}
       {pay && <PayDialog purchase={pay} today={today} onClose={() => setPay(null)} onDone={refresh} />}
       {editPay && <PayDialog companyId={companyId} purchase={editPay.f} edit={editPay.p} today={today} onClose={() => setEditPay(null)} onDone={(m) => { setEditPay(null); refresh(m); }} />}
     </div>
