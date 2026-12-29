@@ -4,6 +4,7 @@ import { TEMPLATE_DEFS, detailOf } from "@/lib/pdf-templates";
 import type { Cat } from "@/lib/seo-speed";
 import { Model, Part, Points, mapDay, rankOf, topPct } from "@/lib/seo-pdf";
 import { pdfText } from "@/lib/seo-pdf-text";
+import type { Lang } from "@/lib/seo-portal";
 
 // =====================================================================
 // Paso M.5e · El dibujo del reporte: PDF de verdad, hoja carta, letra Poppins, círculos y colores sólidos.
@@ -19,12 +20,12 @@ export const FIRST_TPL = "art-mosaic";
 export const seoTpl = (id?: string | null) => SEO_TPLS.find((t) => t.id === id) ?? SEO_TPLS.find((t) => t.id === FIRST_TPL)!;
 export const seoBase = (id?: string | null) => { const t = seoTpl(id); return { main: t.accent, detail: detailOf(t.id) ?? "#e8713a" }; };
 
-const INK = "#1a2744", GRAY = "#55606e", TEXT = "#3c4657", LINE = "#dfe3e8", TRACK = "#eef1f4", BACK = "#9aa6b5", BLUE = "#2f6fe0", PURPLE = "#6d3fc0", GREEN = "#1f9d57", DEEP = "#157f3c", RED = "#c92f2f", MINT = "#dcf2e5";
-const BAND = [DEEP, "#f5c518", "#f08a24", RED];
+export const INK = "#1a2744", GRAY = "#55606e", TEXT = "#3c4657", LINE = "#dfe3e8", TRACK = "#eef1f4", BACK = "#9aa6b5", BLUE = "#2f6fe0", PURPLE = "#6d3fc0", GREEN = "#1f9d57", DEEP = "#157f3c", RED = "#c92f2f", MINT = "#dcf2e5";
+export const BAND = [DEEP, "#f5c518", "#f08a24", RED];
 const rgbOf = (h: string) => { const m = /^#?([0-9a-f]{6})$/i.exec(h.trim()), n = parseInt(m ? m[1] : "1a2744", 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
-const tint = (h: string, k: number) => `#${rgbOf(h).map((v) => Math.round(v + (255 - v) * k).toString(16).padStart(2, "0")).join("")}`;
+export const tint = (h: string, k: number) => `#${rgbOf(h).map((v) => Math.round(v + (255 - v) * k).toString(16).padStart(2, "0")).join("")}`;
 // Letra blanca o azul marino, la que mejor se lea encima de un color
-const on = (h: string) => { const [r, g, b] = rgbOf(h).map((v) => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }), l = 0.2126 * r + 0.7152 * g + 0.0722 * b; return 1.05 / (l + 0.05) >= (l + 0.05) / 0.071 ? "#ffffff" : INK; };
+export const on = (h: string) => { const [r, g, b] = rgbOf(h).map((v) => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }), l = 0.2126 * r + 0.7152 * g + 0.0722 * b; return 1.05 / (l + 0.05) >= (l + 0.05) / 0.071 ? "#ffffff" : INK; };
 
 // La esquina Mosaic del diseño aprobado, una distinta por hoja: [fila, columna, tono] · 4 = color de detalle
 const MOSAIC = ["02 0,05 1,06 0,07 3,08 0,09 1,11 4,12 1,15 4,16 1,18 4,19 0,23 3,24 0,25 3,26 1,27 3,28 2,29 2", "00 0,01 0,03 1,04 4,05 1,06 4,07 2,08 4,09 1,12 4,13 1,16 3,17 0,18 0,19 0,22 1,23 1,26 4,27 3,28 0,29 0", "00 1,02 0,03 0,04 2,05 1,06 3,07 0,08 0,09 0,12 0,13 3,14 0,15 0,17 2,18 0,19 0,24 2,25 2,28 3,29 0"].map((s) => s.split(",").map((x) => [Number(x[0]), Number(x[1]), Number(x[3])]));
@@ -37,16 +38,20 @@ export function seoFonts(): Promise<FontFiles> {
   return cache;
 }
 
-const L0 = 56, R0 = 760, W0 = R0 - L0, END = 985, GAP = 15; // margen, ancho y hasta dónde llega el contenido
-type Block = { h: number; draw: (y: number) => void };
+export const L0 = 56, R0 = 760, W0 = R0 - L0, END = 985, GAP = 15; // margen, ancho y hasta dónde llega el contenido
+export const CHECK = "M 6.5 11.5 L 9.5 14.5 L 15.5 8", PLUS = "M 11 6.5 V 15.5 M 6.5 11 H 15.5", MINUS = "M 7 11 H 15";
+export type Col = { t: string; c: string; d: string; list: string[]; more?: string };
+export type Block = { h: number; draw: (y: number) => void };
 
-export async function buildSeoPdf(m: Model, points: Record<string, Points | null>, style: SeoStyle, brand: SeoBrand, files: FontFiles, off: Part[] = []): Promise<Uint8Array> {
+// Los pinceles, el encabezado y el pie de cualquier documento de Marketing (el reporte del mes y la auditoría)
+export type Sheet = { lang: Lang; kind: string; client: string; when: string };
+export async function sheetKit(m: Sheet, style: SeoStyle, brand: SeoBrand, files: FontFiles) {
   const [{ PDFDocument, rgb, LineCapStyle }, fk, { loadImage }] = await Promise.all([import("pdf-lib"), import("@pdf-lib/fontkit"), import("@/lib/sales-pdf")]); // se bajan solo al armar el PDF
   const L = pdfText(m.lang), tpl = seoTpl(style.tpl), art = artOf(tpl.art!), base = seoBase(tpl.id), main = style.main || base.main, detail = style.detail || base.detail, mosaic = tpl.art === "mosaic";
   const pdf = await PDFDocument.create(); pdf.registerFontkit((fk as unknown as { default?: Parameters<typeof pdf.registerFontkit>[0] }).default ?? (fk as unknown as Parameters<typeof pdf.registerFontkit>[0]));
-  pdf.setTitle(`${L.kind} · ${m.client} · ${m.period}`, { showInWindowTitleBar: true }); pdf.setAuthor(brand.company); pdf.setCreator(brand.powered ? "BrightPro" : brand.company); pdf.setLanguage(m.lang === "es" ? "es-US" : "en-US");
+  pdf.setTitle(`${m.kind} · ${m.client} · ${m.when}`, { showInWindowTitleBar: true }); pdf.setAuthor(brand.company); pdf.setCreator(brand.powered ? "BrightPro" : brand.company); pdf.setLanguage(m.lang === "es" ? "es-US" : "en-US");
   const F = {} as Record<Weight, PDFFont>; for (const w of ["Regular", "Medium", "SemiBold", "Bold"] as Weight[]) F[w] = await pdf.embedFont(files[w]);
-  const known = new Set(F.Regular.getCharacterSet()), logo = await loadImage(pdf, brand.logo), K = 0.75, H = 792, use = (p: Part) => m.has[p] && !off.includes(p);
+  const known = new Set(F.Regular.getCharacterSet()), logo = await loadImage(pdf, brand.logo), K = 0.75, H = 792;
   let page: PDFPage;
 
   // ---------- Pinceles ----------
@@ -77,7 +82,7 @@ export async function buildSeoPdf(m: Model, points: Record<string, Points | null
     for (let i = 0; i < q; i++) { const u = t + step; d += ` C ${n2(r * Math.sin(t) + k * Math.cos(t))} ${n2(-r * Math.cos(t) + k * Math.sin(t))} ${n2(r * Math.sin(u) - k * Math.cos(u))} ${n2(-r * Math.cos(u) - k * Math.sin(u))} ${n2(r * Math.sin(u))} ${n2(-r * Math.cos(u))}`; t = u; }
     path(d, x, y, c, w, K, cap);
   };
-  const ring = (x: number, y: number, r: number, w: number, part: number, c: string, track: string) => { arc(x, y, r, 0, 1, track, w); if (part > 0) arc(x, y, r, 0, Math.max(0.004, part), c, w); };
+  const ring = (x: number, y: number, r: number, w: number, part: number, c: string, track: string) => { if (track !== "none") arc(x, y, r, 0, 1, track, w); if (part > 0) arc(x, y, r, 0, Math.max(0.004, part), c, w); };
   const head = (y: number, t: string, sub: string) => { put(t, L0, y + 18, 18, "Bold"); lines(wrap(sub, 12.5, W0), L0, y + 24.5, 12.5, 18, "Regular", GRAY); };
   const HEAD = 43;
   const legend = (y: number, l: [string, string][]) => { let x = L0; for (const [c, t] of l) { dot(x + 6, y + 9, 6, c); put(t, x + 18, y + 13.2, 12, "Regular", TEXT); x += 18 + wide(t, 12) + 18; } };
@@ -87,7 +92,7 @@ export async function buildSeoPdf(m: Model, points: Record<string, Points | null
   const band = art.mode === "band", footUp = !mosaic && art.bottom ? 8 : 0, tones = main.toLowerCase() === "#1a2744" ? ["#1a2744", "#3a4a6b", "#6b7a96", "#aab4c5"] : [main, tint(main, 0.15), tint(main, 0.38), tint(main, 0.64)];
   const putLogo = (x: number, y: number, w: number, h: number): number => { if (!logo) return 0; const k = Math.min(w / logo.width, h / logo.height), a = logo.width * k, b = logo.height * k; page.drawImage(logo, { x: x * K, y: H - (y + (h + b) / 2) * K, width: a * K, height: b * K }); return a; };
   const newPage = (): number => { // devuelve dónde empieza el contenido
-    page = pdf.addPage([612, H]); const i = pdf.getPageCount() - 1, kind = `${L.kind} · ${m.period}`;
+    page = pdf.addPage([612, H]); const i = pdf.getPageCount() - 1, kind = `${m.kind} · ${m.when}`;
     if (!mosaic && art.bottom) drawArt(art.bottom, ART_FOOT);
     if (band && i === 0) {
       drawArt(art.top, H); const ink = on(main);
@@ -103,8 +108,40 @@ export async function buildSeoPdf(m: Model, points: Record<string, Points | null
     return 97;
   };
 
+  const grid = (p: Points, x: number, y: number, size: number) => {
+    const lat = p.map((q) => q[0]), lng = p.map((q) => q[1]), a = Math.min(...lat), b = Math.max(...lat), c = Math.min(...lng), d = Math.max(...lng), n = Math.max(2, Math.round(Math.sqrt(p.length))), step = size / n, r = step * 0.454;
+    for (const q of p) { const px = x + step / 2 + (d > c ? (q[1] - c) / (d - c) : 0.5) * (size - step), py = y + step / 2 + (b > a ? (b - q[0]) / (b - a) : 0.5) * (size - step), k = rankOf(q[2]), t = k === 3 ? "20+" : String(q[2]), z = step * (k === 3 ? 0.34 : 0.39);
+      dot(px, py, r, BAND[k]); if (z >= 6) put(t, px, py + z * 0.35, z, "SemiBold", k === 1 || k === 2 ? INK : "#ffffff", "m"); }
+  };
+
+  const mark = (x: number, y: number, c: string, d: string) => { dot(x + 11, y + 11, 11, c); path(d, x, y, "#ffffff", 2.2); };
+  const cols = (l: Col[]) => { const two = l.length > 1, w = two ? 338 : W0, rows = l.map((c) => c.list.map((x) => wrap(x, 13, w - 32))), one = (r: string[]) => Math.max(22, r.length * 20) + 10, h = 32 + Math.max(...rows.map((r, i) => r.reduce((a, x) => a + one(x), 0) + (l[i].more ? 24 : 0)));
+    return { h, draw: (y: number) => l.forEach((c, i) => { const x = L0 + i * 366; put(c.t, x, y + 16, 15, "Bold"); let yy = y + 32; rows[i].forEach((r) => { mark(x, yy + 5, c.c, c.d); lines(r, x + 32, yy + (r.length === 1 ? 6 : 5), 13, 20); yy += one(r); }); if (c.more) put(c.more, x + 32, yy + 14, 12.5, "Regular", GRAY); }) }; };
+  const some = (l: string[], extra: number, max: number) => { const n = extra + Math.max(0, l.length - max); return { list: l.slice(0, max), more: n ? L.more(n) : "" }; };
+  const start = band ? art.h / K + 18 : 97, MIN = 9, sum = (l: Block[]) => l.reduce((a, b) => a + b.h, 0), tall = (l: Block[]) => sum(l) + Math.max(0, l.length - 1) * MIN;
+  // Acomoda los grupos en hojas, pone el pie y entrega el archivo
+  const finish = (groups: Block[][]): Promise<Uint8Array> => {
+  const sheets: Block[][] = [[]]; const room = (i: number) => END - footUp - (i ? 97 : start);
+  for (const g of groups) {
+    if (!g.length) continue;
+    const now = sheets[sheets.length - 1]; if (now.length && tall([...now, ...g]) <= room(sheets.length - 1)) { now.push(...g); continue; }
+    if (now.length) sheets.push([]);
+    for (const b of g) { const s = sheets[sheets.length - 1]; if (s.length && tall([...s, b]) > room(sheets.length - 1)) sheets.push([b]); else s.push(b); }
+  }
+  sheets.forEach((s, i) => { let y = newPage(); const g = Math.min(GAP + 12, Math.max(MIN, (room(i) - sum(s)) / Math.max(1, s.length - 1))); for (const b of s) { b.draw(y); y += b.h + g; } });
+  pdf.getPages().forEach((p, i, all) => { page = p; const y = 1021 - footUp; page.drawLine({ start: { x: L0 * K, y: H - (y - 24) * K }, end: { x: R0 * K, y: H - (y - 24) * K }, thickness: 0.75, color: col(LINE) });
+    put([brand.site, brand.phone].filter(Boolean).join(" · ") || brand.company, L0, y, 12, "Regular", GRAY); put(`${brand.powered ? `${L.by} · ` : ""}${L.page(i + 1, all.length)}`, R0, y, 12, "Regular", GRAY, "r"); });
+  return pdf.save();
+  };
+  return { L, F, K, H, main, detail, mosaic, corner: art.mode === "corner", start, footUp, MIN, sum, tall, col, wide, put, wrap, fit, lines, box, dot, path, arc, ring, head, HEAD, legend, grid, cols, some, n2, finish, get page() { return page; } };
+}
+
+export async function buildSeoPdf(m: Model, points: Record<string, Points | null>, style: SeoStyle, brand: SeoBrand, files: FontFiles, off: Part[] = []): Promise<Uint8Array> {
+  const kit = await sheetKit({ lang: m.lang, kind: pdfText(m.lang).kind, client: m.client, when: m.period }, style, brand, files), use = (p: Part) => m.has[p] && !off.includes(p);
+  const { L, K, H, main, detail, mosaic, start, footUp, tall, col, wide, put, wrap, fit, lines, box, dot, path, arc, ring, head, HEAD, legend, grid, cols, some, n2 } = kit;
+
   // ---------- Hoja 1 ----------
-  const title = (): Block => { const t = wrap(m.title, 28, art.mode === "corner" && !mosaic ? 560 : W0, "Bold"), s = wrap(m.note, 14, W0); return { h: t.length * 34 + 6 + s.length * 22, draw: (y) => { lines(t, L0, y, 28, 34, "Bold"); lines(s, L0, y + t.length * 34 + 6, 14, 22, "Regular", TEXT); } }; };
+  const title = (): Block => { const t = wrap(m.title, 28, kit.corner && !mosaic ? 560 : W0, "Bold"), s = wrap(m.note, 14, W0); return { h: t.length * 34 + 6 + s.length * 22, draw: (y) => { lines(t, L0, y, 28, 34, "Bold"); lines(s, L0, y + t.length * 34 + 6, 14, 22, "Regular", TEXT); } }; };
   const COLOR = { clicks: BLUE, views: PURPLE, visits: detail, map: GREEN };
   const rings = (): Block => ({ h: 181, draw: (y) => { const w = W0 / m.rings.length; m.rings.forEach((r, i) => {
     const x = L0 + w * (i + 0.5), c = COLOR[r.k], s = 136 / 150;
@@ -114,11 +151,6 @@ export async function buildSeoPdf(m: Model, points: Record<string, Points | null
     // La palabra sale solo si cabe con letra legible (abajo, en el mapa, sale completa)
     const was = r.was !== null ? L.before(r.was) : "", full = r.word ? [m.lang === "es" ? `«${r.word}»` : `“${r.word}”`, was].filter(Boolean).join(", ") : was, sub = wide(full, 10.5) <= w - 4 ? full : was; put(sub, x, y + 175.5, fit(sub, 12, w - 4, "Regular", 8.5), "Regular", GRAY, "m");
   }); } });
-  const grid = (p: Points, x: number, y: number, size: number) => {
-    const lat = p.map((q) => q[0]), lng = p.map((q) => q[1]), a = Math.min(...lat), b = Math.max(...lat), c = Math.min(...lng), d = Math.max(...lng), n = Math.max(2, Math.round(Math.sqrt(p.length))), step = size / n, r = step * 0.454;
-    for (const q of p) { const px = x + step / 2 + (d > c ? (q[1] - c) / (d - c) : 0.5) * (size - step), py = y + step / 2 + (b > a ? (b - q[0]) / (b - a) : 0.5) * (size - step), k = rankOf(q[2]), t = k === 3 ? "20+" : String(q[2]), z = step * (k === 3 ? 0.34 : 0.39);
-      dot(px, py, r, BAND[k]); if (z >= 6) put(t, px, py + z * 0.35, z, "SemiBold", k === 1 || k === 2 ? INK : "#ffffff", "m"); }
-  };
   const map = (size: number): Block | null => {
     const now = m.map && points[m.map.now.key]; if (!m.map || !now?.length) return null;
     const was = m.map.was ? points[m.map.was.key] ?? null : null, hh = HEAD + 15 + 26, h = hh + size + 15 + 18, cap = (b: string, s: typeof m.map.now, x0: number, y: number) => { const t = ` · ${mapDay(s, m.lang)} · ${L.avg(s.atrp)}`, bw = wide(b, 13, "Bold"), x = Math.min(x0, R0 - bw - wide(t, 13)); put(b, x, y + 14, 13, "Bold"); put(t, x + bw, y + 14, 13, "Regular", GRAY); };
@@ -136,8 +168,8 @@ export async function buildSeoPdf(m: Model, points: Record<string, Points | null
       put(L.dayT, L0, y + 18, 18, "Bold"); put(L.dayS, L0, y + 37.5, 12.5, "Regular", GRAY);
       const wd = c ? 384 : W0 - 16, x0 = L0 + 8, y0 = y + 49, top = Math.max(...g.views, 1), px = (i: number) => x0 + (wd * i) / Math.max(1, g.views.length - 1), py = (v: number, t = top) => y0 + 112 - (90 * v) / t;
       const line = (l: number[], t: number) => l.map((v, i) => `${i ? "L" : "M"} ${n2(px(i))} ${n2(py(v, t))}`).join(" ");
-      page.drawSvgPath(`${line(g.views, top)} L ${n2(px(g.views.length - 1))} ${n2(y0 + 112)} L ${n2(x0)} ${n2(y0 + 112)} Z`, { x: 0, y: H, scale: K, color: col("#e9e1f8"), borderWidth: 0 });
-      path(line(g.views, top), 0, 0, PURPLE, 2.4); page.drawLine({ start: { x: x0 * K, y: H - (y0 + 112) * K }, end: { x: (x0 + wd) * K, y: H - (y0 + 112) * K }, thickness: 0.75, color: col("#c9d0d8") });
+      kit.page.drawSvgPath(`${line(g.views, top)} L ${n2(px(g.views.length - 1))} ${n2(y0 + 112)} L ${n2(x0)} ${n2(y0 + 112)} Z`, { x: 0, y: H, scale: K, color: col("#e9e1f8"), borderWidth: 0 });
+      path(line(g.views, top), 0, 0, PURPLE, 2.4); kit.page.drawLine({ start: { x: x0 * K, y: H - (y0 + 112) * K }, end: { x: (x0 + wd) * K, y: H - (y0 + 112) * K }, thickness: 0.75, color: col("#c9d0d8") });
       // Pocos clics: un círculo por día con su número. Muchos: su propia línea azul
       const many = g.clicks.filter((v) => v > 0).length > 16 || Math.max(...g.clicks) > 99, ct = Math.max(...g.clicks, 1);
       if (many) path(line(g.clicks, ct * 1.6), 0, 0, BLUE, 2.2); else g.clicks.forEach((v, i) => { if (v > 0) { dot(px(i), y0 + 112, 8.5, BLUE, 1.5); put(String(v), px(i), y0 + 116, 11, "Bold", "#ffffff", "m"); } });
@@ -157,13 +189,13 @@ export async function buildSeoPdf(m: Model, points: Record<string, Points | null
   const rivals = (): Block => ({ h: HEAD + 15 + 18 + 15 + 20 + m.rivals.length * 48 + 6, draw: (y) => {
     head(y, L.winT, `${L.winS} · ${L.scanOf(m.scanDay)}`); legend(y + HEAD + 15, [[main, L.you], [detail, L.them]]);
     const y0 = y + HEAD + 48, sx = 704 / 716, X = (v: number) => L0 + (250 + (Math.min(21, Math.max(1, v)) - 1) * 22) * sx, bottom = y0 + 20 + m.rivals.length * 48;
-    for (const v of [1, 5, 10, 15, 20]) { page.drawLine({ start: { x: X(v) * K, y: H - (y0 + 20) * K }, end: { x: X(v) * K, y: H - bottom * K }, thickness: 0.75, color: col("#e6eaee") }); put(String(v), X(v), y0 + 12.5, 12, "SemiBold", GRAY, "m"); }
+    for (const v of [1, 5, 10, 15, 20]) { kit.page.drawLine({ start: { x: X(v) * K, y: H - (y0 + 20) * K }, end: { x: X(v) * K, y: H - bottom * K }, thickness: 0.75, color: col("#e6eaee") }); put(String(v), X(v), y0 + 12.5, 12, "SemiBold", GRAY, "m"); }
     m.rivals.forEach((r, i) => {
       const cy = y0 + 49 + i * 48 - 6, sub = r.first ? L.first(r.name) : r.tie ? L.tie(r.name) : L.above(r.name), max = Math.min(X(Math.min(r.me, r.them)) - 26 - L0, 330);
       box(L0, cy - 17, Math.max(wide(sub, fit(sub, 12, Math.max(max, 224), "Medium", 7.5), "Medium"), 236) + 5, 38, "#ffffff");
       put(r.k, L0, cy - 2, fit(r.k, 13.5, 236, "Bold", 8), "Bold"); put(sub, L0, cy + 15, fit(sub, 12, Math.max(max, 224), "Medium", 7.5), "Medium", r.first ? DEEP : GRAY);
       let a = X(r.me), b = X(r.them); const near = Math.abs(a - b) < 38; if (near) { const mid = (a + b) / 2, s = r.me <= r.them ? -1 : 1; a = mid + s * 19; b = mid - s * 19; }
-      if (!near) page.drawLine({ start: { x: b * K, y: H - cy * K }, end: { x: a * K, y: H - cy * K }, thickness: 7 * K, color: col(tint(detail, 0.62)) });
+      if (!near) kit.page.drawLine({ start: { x: b * K, y: H - cy * K }, end: { x: a * K, y: H - cy * K }, thickness: 7 * K, color: col(tint(detail, 0.62)) });
       dot(b, cy, 17.7, detail); put(r.them.toFixed(1), b, cy + 4.3, 11.8, "Bold", on(detail), "m"); dot(a, cy, r.first ? 19.5 : 17.7, main); put(r.me.toFixed(1), a, cy + 4.3, r.first ? 12.8 : 11.8, "Bold", on(main), "m");
     });
   } });
@@ -176,12 +208,6 @@ export async function buildSeoPdf(m: Model, points: Record<string, Points | null
     const x = L0 + w * (i + 0.5), t = c.n >= 90 ? GREEN : c.n >= 50 ? "#f08a24" : RED; ring(x, y0 + 42, 43 * 0.84, 9 * 0.84, c.n / 100, t, tint(t, 0.84)); put(String(c.n), x, y0 + 49.4, 21, "Bold", INK, "m"); put(L.cats[c.k as Cat], x, y0 + 103, 12.5, "SemiBold", INK, "m"); }); } });
 
   // ---------- Hoja 3 ----------
-  const mark = (x: number, y: number, c: string, d: string) => { dot(x + 11, y + 11, 11, c); path(d, x, y, "#ffffff", 2.2); };
-  const CHECK = "M 6.5 11.5 L 9.5 14.5 L 15.5 8", PLUS = "M 11 6.5 V 15.5 M 6.5 11 H 15.5", MINUS = "M 7 11 H 15";
-  type Col = { t: string; c: string; d: string; list: string[]; more?: string };
-  const cols = (l: Col[]) => { const two = l.length > 1, w = two ? 338 : W0, rows = l.map((c) => c.list.map((x) => wrap(x, 13, w - 32))), one = (r: string[]) => Math.max(22, r.length * 20) + 10, h = 32 + Math.max(...rows.map((r, i) => r.reduce((a, x) => a + one(x), 0) + (l[i].more ? 24 : 0)));
-    return { h, draw: (y: number) => l.forEach((c, i) => { const x = L0 + i * 366; put(c.t, x, y + 16, 15, "Bold"); let yy = y + 32; rows[i].forEach((r) => { mark(x, yy + 5, c.c, c.d); lines(r, x + 32, yy + (r.length === 1 ? 6 : 5), 13, 20); yy += one(r); }); if (c.more) put(c.more, x + 32, yy + 14, 12.5, "Regular", GRAY); }) }; };
-  const some = (l: string[], extra: number, max: number) => { const n = extra + Math.max(0, l.length - max); return { list: l.slice(0, max), more: n ? L.more(n) : "" }; };
   const did = (max: number): Block => { const c = cols([...(m.did.length ? [{ t: L.done, c: GREEN, d: CHECK, ...some(m.did, m.didMore, max) }] : []), ...(m.doing.length ? [{ t: L.doing, c: BLUE, d: PLUS, ...some(m.doing, m.doingMore, max) }] : [])]); return { h: HEAD + 12 + c.h, draw: (y) => { head(y, L.didT, L.didS); c.draw(y + HEAD + 12); } }; };
   const plan = (air: number): Block => { const p = m.plan!, sub = wrap(p.line, 12.5, W0), rows = p.stages.map((s) => ({ s, steps: s.steps.flatMap((x) => wrap(x, 14, 370, "SemiBold")), goal: wrap(s.goal, 14, 190, "Bold") })), hs = rows.map((r) => Math.max(94, 20 + r.steps.length * 21, 20 + r.goal.length * 20)), COL = [main, BLUE, PURPLE, GREEN], top = 25 + sub.length * 18 + 15;
     return { h: top + hs.reduce((a, x) => a + x, 0) + (rows.length - 1) * air, draw: (y) => { put(L.planT, L0, y + 18, 18, "Bold"); lines(sub, L0, y + 24.5, 12.5, 18, "Regular", GRAY); let yy = y + top; rows.forEach((r, i) => {
@@ -193,7 +219,7 @@ export async function buildSeoPdf(m: Model, points: Record<string, Points | null
   const note = (): Block => { const l = wrap([use("plan") ? L.note : "", use("rings") && m.rings.some((r) => r.back !== null && r.k !== "map") ? L.noteB(m.days) : "", m.sources.length ? `${L.src}: ${m.sources.join(", ")}.` : ""].filter(Boolean).join(" "), 12, W0); return { h: l.length * 18, draw: (y) => { lines(l, L0, y, 12, 18, "Regular", GRAY); } }; };
 
   // ---------- Acomodar en hojas ----------
-  const start = band ? art.h / K + 18 : 97, MIN = 9, sum = (l: Block[]) => l.reduce((a, b) => a + b.h, 0), tall = (l: Block[]) => sum(l) + Math.max(0, l.length - 1) * MIN, ok = (l: (Block | null | false)[]) => l.filter((b): b is Block => Boolean(b));
+  const ok = (l: (Block | null | false)[]) => l.filter((b): b is Block => Boolean(b));
   const page1 = (size: number) => ok([title(), use("rings") && rings(), use("map") && map(size), use("google") && google()]);
   // El mapa se achica un poco si el mensaje es largo o la plantilla lleva franja
   let one = page1(266); for (let s = 262; s >= 198 && tall(one) > END - footUp - start; s -= 4) one = page1(s);
@@ -203,15 +229,5 @@ export async function buildSeoPdf(m: Model, points: Record<string, Points | null
   // Ni así cabe: se usan dos hojas completas, y la nota va junto con lo que necesitamos, nunca sola
   if (tall(end) > END - footUp - 97 && end.length > 1) { end = page3(7, 16, 3); const b = end.pop()!, a = end.pop()!; end.push({ h: a.h + 24 + b.h, draw: (y) => { a.draw(y); b.draw(y + a.h + 24); } }); }
   const groups = [one, ok([use("rivals") && rivals(), use("chance") && chance(), use("speed") && speed()]), end];
-  const sheets: Block[][] = [[]]; const room = (i: number) => END - footUp - (i ? 97 : start);
-  for (const g of groups) {
-    if (!g.length) continue;
-    const now = sheets[sheets.length - 1]; if (now.length && tall([...now, ...g]) <= room(sheets.length - 1)) { now.push(...g); continue; }
-    if (now.length) sheets.push([]);
-    for (const b of g) { const s = sheets[sheets.length - 1]; if (s.length && tall([...s, b]) > room(sheets.length - 1)) sheets.push([b]); else s.push(b); }
-  }
-  sheets.forEach((s, i) => { let y = newPage(); const g = Math.min(GAP + 12, Math.max(MIN, (room(i) - sum(s)) / Math.max(1, s.length - 1))); for (const b of s) { b.draw(y); y += b.h + g; } });
-  pdf.getPages().forEach((p, i, all) => { page = p; const y = 1021 - footUp; page.drawLine({ start: { x: L0 * K, y: H - (y - 24) * K }, end: { x: R0 * K, y: H - (y - 24) * K }, thickness: 0.75, color: col(LINE) });
-    put([brand.site, brand.phone].filter(Boolean).join(" · ") || brand.company, L0, y, 12, "Regular", GRAY); put(`${brand.powered ? `${L.by} · ` : ""}${L.page(i + 1, all.length)}`, R0, y, 12, "Regular", GRAY, "r"); });
-  return pdf.save();
+  return kit.finish(groups);
 }

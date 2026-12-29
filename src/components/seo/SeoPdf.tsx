@@ -3,23 +3,20 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useTranslations } from "next-intl";
 import { createClient } from "@/lib/supabase/client";
 import { useLive } from "@/lib/live";
 import { docLangOf } from "@/lib/doc-lang";
 import { pdfFileName } from "@/lib/report-pdf";
 import { fmtDate } from "@/lib/seo";
-import { Lang, portalPath } from "@/lib/seo-portal";
-import { Model, PARTS, Part, PdfOpts, Points, RepData, firstMonth, modelOf, monthsOf } from "@/lib/seo-pdf";
-import { SEO_TPLS, SeoBrand, SeoStyle, buildSeoPdf, seoBase, seoFonts, seoTpl } from "@/lib/seo-pdf-draw";
+import type { Lang } from "@/lib/seo-portal";
+import { PARTS, Part, PdfOpts, Points, RepData, firstMonth, modelOf, monthsOf } from "@/lib/seo-pdf";
+import { SeoBrand, SeoStyle, buildSeoPdf, seoFonts, seoTpl } from "@/lib/seo-pdf-draw";
+import { PdfGallery, SendPdf, downPdf, printPdf, useBuilt } from "@/components/seo/PdfKit";
 import { pdfText } from "@/lib/seo-pdf-text";
-import DesignGallery from "@/components/ui/DesignGallery";
-import FloatModal, { FloatClose } from "@/components/ui/FloatModal";
 import PdfPages from "@/components/ui/PdfPages";
-import PopLayer from "@/components/jobs/forms/PopLayer";
 import SelectMenu from "@/components/ui/SelectMenu";
 import { useAutoPull } from "@/components/seo/ConnectBits";
-import { Dots, Icon, PAGE, TickBox, clientHref, sCard, sH2, sInput, sLink, sPri, sSec, sSub, useCopy, useSeoFmt, useSeoToast } from "@/components/seo/SeoBits";
+import { Dots, Icon, PAGE, TickBox, clientHref, sCard, sH2, sInput, sLink, sPri, sSec, sSub, useSeoFmt, useSeoToast } from "@/components/seo/SeoBits";
 
 type Pts = Record<string, Points | null>;
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -37,17 +34,6 @@ function usePoints(client: string, keys: string[]) {
   }, [client, list]);
   return { got, ready: keys.every((k) => k in got) };
 }
-// Arma el PDF de verdad. Si algo cambia mientras se arma, solo cuenta el último
-function useBuilt(m: Model, pts: Pts, ready: boolean, st: SeoStyle, brand: SeoBrand, off: Part[]) {
-  const [out, setOut] = useState<{ key: string; bytes: Uint8Array } | null>(null), [bad, setBad] = useState(""), key = JSON.stringify([m, st, off, brand, Object.keys(pts)]), input = useRef({ m, pts, st, brand, off }); input.current = { m, pts, st, brand, off };
-  useEffect(() => {
-    if (!ready) return; let on = true;
-    const w = setTimeout(() => { const x = input.current; seoFonts().then((f) => buildSeoPdf(x.m, x.pts, x.st, x.brand, f, x.off)).then((bytes) => { if (on) { setOut({ key, bytes }); setBad(""); } }).catch((e) => { console.error("seo pdf:", e); if (on) setBad(key); }); }, 220);
-    return () => { on = false; clearTimeout(w); };
-  }, [key, ready]);
-  return { bytes: out?.bytes ?? null, fresh: out?.key === key, bad: bad === key };
-}
-
 // =====================================================================
 // Paso M.5e · Reporte PDF del mes: qué incluye, mensaje, diseño, bajar, imprimir y mandar. A la derecha se ve el PDF de verdad.
 // Las cuentas están en lib/seo-pdf.ts, el dibujo en lib/seo-pdf-draw.ts y los textos del PDF en lib/seo-pdf-text.ts.
@@ -58,7 +44,7 @@ export default function SeoPdf({ companyId, clients, d, link, brand }: { company
   const [all, setAll] = useState<Record<string, PdfOpts>>(() => Object.fromEntries(Object.entries(d.rep.saved).map(([k, v]) => [k, v.opts]))), [win, setWin] = useState<"design" | "send" | null>(null), [sentNow, setSentNow] = useState<Record<string, string>>({});
   const o = useMemo(() => all[month] ?? {}, [all, month]), lang: Lang = o.lang ?? docLangOf(d.rep.who.language), off = useMemo(() => o.off ?? [], [o]), sentAt = sentNow[month] ?? d.rep.saved[month]?.sent_at ?? null;
   const st: SeoStyle = useMemo(() => { const own = o.tpl ? o : d.rep.style; return { tpl: seoTpl(own?.tpl).id, main: own?.c1 ?? "", detail: own?.c2 ?? "" }; }, [o, d]);
-  const m = useMemo(() => modelOf(d, month, o, lang), [d, month, o, lang]), pts = usePoints(id, off.includes("map") || !m.map ? [] : [m.map.now.key, ...(m.map.was ? [m.map.was.key] : [])]), pdf = useBuilt(m, pts.got, pts.ready, st, brand, off);
+  const m = useMemo(() => modelOf(d, month, o, lang), [d, month, o, lang]), pts = usePoints(id, off.includes("map") || !m.map ? [] : [m.map.now.key, ...(m.map.was ? [m.map.was.key] : [])]), pdf = useBuilt(() => seoFonts().then((x) => buildSeoPdf(m, pts.got, st, brand, x, off)), JSON.stringify([m, st, off, brand, Object.keys(pts.got)]), pts.ready);
   const mon = (x: string) => fmtDate(x, f.tag, { month: "long" }), have = PARTS.filter((p) => m.has[p]), none = PARTS.filter((p) => !m.has[p]), any = have.some((p) => !off.includes(p)), file = pdfFileName(pdfText(lang).file, m.client.normalize("NFD").replace(/[\u0300-\u036f]/g, "").slice(0, 50), month.slice(0, 7));
 
   // ---------- Guardar solo: un momento después del último cambio, y también al salirse ----------
@@ -73,15 +59,6 @@ export default function SeoPdf({ companyId, clients, d, link, brand }: { company
   const soon = useRef<ReturnType<typeof setTimeout>>(), fresh = useCallback(() => { clearTimeout(soon.current); soon.current = setTimeout(() => router.refresh(), 400); }, [router]);
   useLive(["seo_sources", "seo_tasks"], fresh); useAutoPull(companyId, fresh); useEffect(() => () => clearTimeout(soon.current), []);
 
-  const blob = () => URL.createObjectURL(new File([pdf.bytes as BlobPart], file, { type: "application/pdf" }));
-  const down = () => { const a = document.createElement("a"), u = blob(); a.href = u; a.download = file; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); };
-  // Celular: el navegador abre el PDF y desde ahí se imprime. Computadora: sale la ventana de imprimir aquí mismo
-  const print = () => {
-    const u = blob(); setTimeout(() => URL.revokeObjectURL(u), 300000);
-    if (window.matchMedia("(pointer: coarse)").matches || (navigator as Navigator & { pdfViewerEnabled?: boolean }).pdfViewerEnabled === false) { if (!window.open(u, "_blank")) down(); return; }
-    document.getElementById("seo-pdf-print")?.remove(); const x = document.createElement("iframe"); x.id = "seo-pdf-print"; x.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0"; x.src = u;
-    x.onload = () => setTimeout(() => { try { x.contentWindow!.focus(); x.contentWindow!.print(); } catch { window.open(u, "_blank"); } }, 150); document.body.appendChild(x);
-  };
   const ok = Boolean(pdf.bytes && pdf.fresh && any);
   return (
     <div className={PAGE}>
@@ -89,8 +66,8 @@ export default function SeoPdf({ companyId, clients, d, link, brand }: { company
         <div className="min-w-0 flex-1 basis-64"><h1 className="text-[20px] font-bold tracking-tight">{t("title", { m: f.tag.startsWith("es") ? mon(month) : cap(mon(month)) })}</h1><p className="mt-0.5 text-[13px] text-[#55657a]">{sentAt ? t("sentOn", { day: f.stamp(sentAt).toLowerCase() }) : t("sub")}</p></div>
         <div className="flex flex-wrap gap-2.5 max-sm:grid max-sm:w-full max-sm:grid-cols-2">
           <button type="button" onClick={() => setWin("design")} className={sSec}><Icon n="pencil" />{t("design")}</button>
-          <button type="button" disabled={!ok} onClick={print} className={sSec}><Icon n="file" />{t("print")}</button>
-          <button type="button" disabled={!ok} onClick={down} className={sSec}><Icon n="down" />{t("down")}</button>
+          <button type="button" disabled={!ok} onClick={() => printPdf(pdf.bytes!, file)} className={sSec}><Icon n="file" />{t("print")}</button>
+          <button type="button" disabled={!ok} onClick={() => downPdf(pdf.bytes!, file)} className={sSec}><Icon n="down" />{t("down")}</button>
           <button type="button" disabled={!ok || !d.rep.active} onClick={() => setWin("send")} className={sPri}><Icon n="send" />{t("sendTo")}</button></div>
       </header>
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(300px,416px)_minmax(0,1fr)]">
@@ -114,57 +91,9 @@ export default function SeoPdf({ companyId, clients, d, link, brand }: { company
               : <><p role="status" className="sr-only">{pdf.fresh ? "" : t("building")}</p><PdfPages bytes={pdf.bytes} className="[&>img]:mx-0 [&>img]:max-w-[960px]" /></>}
         </div>
       </div>
-      {win === "design" && <Gallery m={m} pts={pts.got} brand={brand} st={st} title={t("designT")} onClose={() => setWin(null)} onUse={(x) => { set({ tpl: x.tpl, c1: x.main, c2: x.detail }); setWin(null); }} />}
-      {win === "send" && pdf.bytes && <SendWindow d={d} bytes={pdf.bytes} file={file} month={month} lang={lang} note={m.note} companyId={companyId} link={link} sentAt={sentAt} t={t} f={f} mon={mon(month)} say={say} before={flush} onSent={() => setSentNow((x) => ({ ...x, [month]: new Date().toISOString() }))} onClose={() => setWin(null)} />}
+      {win === "design" && <PdfGallery id={`${id}-${month}`} make={(x) => seoFonts().then((q) => buildSeoPdf(m, pts.got, x, brand, q, []))} st={st} title={t("designT")} onClose={() => setWin(null)} onUse={(x) => { set({ tpl: x.tpl, c1: x.main, c2: x.detail }); setWin(null); }} />}
+      {win === "send" && pdf.bytes && <SendPdf who={d.rep.who} client={id} bytes={pdf.bytes} file={file} name={`r-${month}`} body={{ month, lang, note: m.note }} companyId={companyId} link={link} sentAt={sentAt} t={(k, v) => t(k, { m: mon(month), ...v })} f={f} hello={(n) => ({ es: `Hola ${n}, ya está tu reporte de ${fmtDate(month, "es-US", { month: "long" })}. Lo ves aquí, sin contraseña:`, en: `Hi ${n}, your ${fmtDate(month, "en-US", { month: "long" })} report is ready. See it here, no password:` })[lang]} say={say} before={flush} onSent={() => setSentNow((x) => ({ ...x, [month]: new Date().toISOString() }))} onClose={() => setWin(null)} />}
       {toast}
     </div>
-  );
-}
-
-// ---------- Cambiar diseño: la misma galería de las facturas, con el reporte de este cliente ----------
-function Paper({ m, pts, brand, st, only }: { m: Model; pts: Pts; brand: SeoBrand; st: SeoStyle; only?: number }) {
-  const pdf = useBuilt(m, pts, true, st, brand, []);
-  return <PdfPages bytes={pdf.bytes} only={only} className={only ? "pointer-events-none [&>img]:rounded-none [&>img]:shadow-none [&>img]:ring-0" : ""} />;
-}
-function Gallery({ m, pts, brand, st, title, onUse, onClose }: { m: Model; pts: Pts; brand: SeoBrand; st: SeoStyle; title: string; onUse: (s: SeoStyle) => void; onClose: () => void }) {
-  return (
-    <PopLayer onClose={onClose} label={title} z={110} className="items-center justify-center bg-[#0b1f3a]/60 p-0 sm:p-5">
-      <div className="h-full w-full max-w-[1400px] overflow-hidden bg-[#f6f8f9] shadow-[0_30px_80px_rgba(0,0,0,0.35)] sm:rounded-[24px]">
-        <DesignGallery title={title} onClose={onClose} cats={[{ id: "premium", name: "Premium" }]} items={SEO_TPLS.map((x) => ({ id: x.id, name: x.name, cat: "premium" }))} current={st.tpl} busy="" base={seoBase} start={(id) => (id === st.tpl ? { main: st.main, detail: st.detail } : { main: "", detail: "" })}
-          onUse={(id, c) => onUse({ tpl: id, main: c.main, detail: c.detail })} thumb={(id) => <Paper m={m} pts={pts} brand={brand} st={id === st.tpl ? st : { tpl: id, main: "", detail: "" }} only={1} />} paper={(id, c) => <Paper key={id} m={m} pts={pts} brand={brand} st={{ tpl: id, main: c.main, detail: c.detail }} />} />
-      </div>
-    </PopLayer>
-  );
-}
-
-// ---------- Enviar ----------
-function SendWindow({ d, bytes, file, month, lang, note, companyId, link, sentAt, t, f, mon, say, before, onSent, onClose }: { d: RepData; bytes: Uint8Array; file: string; month: string; lang: Lang; note: string; companyId: string; link: string | null; sentAt: string | null; t: (k: string, v?: Record<string, string | number>) => string; f: ReturnType<typeof useSeoFmt>; mon: string; say: (m: string) => void; before: () => Promise<void>; onSent: () => void; onClose: () => void }) {
-  const tc = useTranslations("common"), who = d.rep.who, copy = useCopy(say), [busy, setBusy] = useState(false), [err, setErr] = useState(""), [done, setDone] = useState<{ url: string; bad: boolean } | null>(null), was = useRef(sentAt), nowhere = !who.email && link === null;
-  async function send() {
-    setBusy(true); setErr("");
-    const path = `${companyId}/${d.rep.client}/r-${month}-${crypto.randomUUID()}.pdf`, [up] = await Promise.all([createClient().storage.from("seo-files").upload(path, new Blob([bytes as BlobPart], { type: "application/pdf" }), { contentType: "application/pdf" }), before()]);
-    const r = up.error ? null : ((await fetch("/api/seo/report", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ client: d.rep.client, month, path, lang, note, name: file }) }).then((x) => x.json()).catch(() => null)) as { error?: string; sent?: boolean; token?: string | null; email?: string | null } | null);
-    setBusy(false);
-    if (!r || r.error) return setErr(t(`e.${["RECENT", "NOT_ACTIVE"].includes(r?.error ?? "") ? r!.error : "FAILED"}`));
-    onSent(); if (r.sent) { say(t("okMail", { x: r.email ?? "" })); return onClose(); }
-    if (!r.token) return setErr(t("e.FAILED"));
-    setDone({ url: `${window.location.origin}${portalPath(r.token)}`, bad: Boolean(r.email) });
-  }
-  const L = { es: `Hola ${who.person.split(" ")[0]}, ya está tu reporte de ${fmtDate(month, "es-US", { month: "long" })}. Lo ves aquí, sin contraseña:`, en: `Hi ${who.person.split(" ")[0]}, your ${fmtDate(month, "en-US", { month: "long" })} report is ready. See it here, no password:` }[lang], text = `${L}\n${done?.url ?? ""}`;
-  const digits = (who.phone ?? "").replace(/\D/g, ""), intl = digits.length === 10 ? `1${digits}` : digits, by = `${sSec} flex-1`;
-  return (
-    <FloatModal open onClose={onClose} label={t("sendT", { m: mon })} width={500}>
-      <div className="flex shrink-0 items-center gap-3 border-b border-[#e3e9ec] px-5 py-3.5"><h2 className="min-w-0 flex-1 text-[18px] font-bold text-[#0b1f3a]">{done ? t("doneT") : t("sendT", { m: mon })}</h2><FloatClose onClick={onClose} label={tc("close")} /></div>
-      <div className="bp-scroll min-h-0 flex-1 space-y-3 overflow-y-auto px-5 py-4 text-[14px] leading-relaxed text-[#0b1f3a]">
-        {done ? <><p>{t(done.bad ? "mailBad" : "okLink")}</p><p className="text-[#55657a]">{t("shareS")}</p></>
-          : <><p className="break-words">{nowhere ? t("nowhere") : who.email ? t("byMail", { x: who.email }) : t("noMail")}</p>{who.email && link === null && <p className="text-[#55657a]">{t("linkOff")}</p>}{was.current && <p className="text-[#55657a]">{t("again", { day: f.stamp(was.current).toLowerCase() })}</p>}
-            <p className="flex items-center gap-2.5 border-t border-[#edf1f3] pt-3 text-[13.5px]"><Icon n="file" size={20} color="#64748b" /><span className="min-w-0 break-all">{file}</span></p></>}
-        {err && <p role="alert" className="text-[13.5px] font-medium text-[#b91c30]">{err}</p>}
-      </div>
-      <div className="flex shrink-0 flex-wrap justify-end gap-2.5 border-t border-[#e3e9ec] px-5 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
-        {done ? <><a href={`https://wa.me/${intl}?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer" className={by}>WhatsApp</a><a href={`sms:${intl ? `+${intl}` : ""}?&body=${encodeURIComponent(text)}`} className={by}>{f.t("msg.sms")}</a><button type="button" onClick={() => copy(text)} className={by}><Icon n="copy" />{f.t("msg.copyText")}</button></>
-          : <><button type="button" onClick={onClose} disabled={busy} className={`${sSec} max-sm:flex-1`}>{tc("cancel")}</button><button type="button" onClick={send} disabled={busy || nowhere} className={`${sPri} max-sm:flex-[1.5]`}>{busy ? t("sending") : t(who.email ? "send" : "putLink")}</button></>}
-      </div>
-    </FloatModal>
   );
 }

@@ -17947,6 +17947,43 @@
         "owner": "With your Google session it sees services, description, products and posts. It only looks: it saves no changes.",
         "scan": "Uses your credits. Claude tells you how many and waits for your yes.",
         "scanOff": "First enter the keywords."
+      },
+      "pdf": {
+        "open": "PDF",
+        "back": "Back to the audit",
+        "title": "{x} audit",
+        "sub": "Choose what goes in, check it and send it.",
+        "langQ": "PDF language",
+        "designT": "Audit design",
+        "noteS": "It's read at the top of the audit",
+        "part": {
+          "score": "Score and the 6 grades",
+          "words": "Keywords we want to win",
+          "map": "Map",
+          "vs": "Against the top 3",
+          "good": "What's already right",
+          "finds": "What we found",
+          "fix": "How to fix each item",
+          "plan": "30-day plan",
+          "ask": "What they need to confirm"
+        },
+        "fixS": "Off: the client sees what's wrong, not how it's done.",
+        "pick": "Choose the items ({a} of {b})",
+        "pickHide": "Close the list",
+        "none": "Turn on at least one part.",
+        "other": {
+          "es": "This audit is written in Spanish. In English you get the numbers, the map and the plan, but not every sentence.",
+          "en": "This audit is written in English. In Spanish you get the numbers, the map and the plan, but not every sentence."
+        },
+        "left": "{n, plural, one {# item isn't confirmed yet. Check it} other {# items aren't confirmed yet. Check them}} before sending.",
+        "sendT": "Send the audit",
+        "byMail": "It goes to {x} with the PDF attached. It also stays in their link, under Messages.",
+        "noMail": "No email on file. The audit stays in their link, and you send it by WhatsApp or text.",
+        "again": "You already sent it ({day}). If you send it again, they get it again.",
+        "okMail": "Audit sent to {x}",
+        "okLink": "The audit is now in their link",
+        "mailBad": "The audit is in their link, but the email didn't go out. Send them their link.",
+        "sentOn": "Sent: {day}"
       }
     }
   }

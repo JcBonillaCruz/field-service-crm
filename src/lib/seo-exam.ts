@@ -21,7 +21,7 @@ export type CheckState = "ok" | "warn" | "bad" | "na";
 export const VS = ["reviews", "rating", "categories", "photos", "posts", "pages"] as const;
 export type VsKey = (typeof VS)[number];
 
-export type Find = { id: string; area: PartKey; group: GroupKey; sev: "bad" | "warn"; title: string; where: string; now: string; put: string; why?: string; impact: Impact; min?: number; src?: string; url?: string; stage: StageDay; pts: number; task: { es?: string; en?: string }; copy?: string; when?: WhenKey; whenWhy?: string };
+export type Find = { id: string; area: PartKey; group: GroupKey; sev: "bad" | "warn"; title: string; where: string; now: string; put: string; why?: string; impact: Impact; min?: number; src?: string; url?: string; stage: StageDay; pts: number; task: { es?: string; en?: string }; copy?: string; when?: WhenKey; whenWhy?: string; plain?: { es?: string; en?: string } };
 // Paso M.5f2 · Cambios de la ficha: se puede hoy, mejor otro día (para no hacer muchos juntos) o primero hay que confirmarlo con el dueño
 export const WHENS = ["now", "wait", "ask"] as const;
 export type WhenKey = (typeof WHENS)[number];
@@ -31,7 +31,7 @@ export type ExamOpts = { targets: string[]; owner: boolean; scan: boolean };
 export type Check = { group: GroupKey; item: string; state: CheckState; found?: string; url?: string };
 export type Redo = { id: string; title: string; ok: boolean; found?: string };
 export type Scores = Partial<Record<PartKey, number | null>>;
-export type ExamData = { head: string; sum: string; word?: string; scores: Partial<Record<PartKey, { s: number | null; why?: string }>>; vs: { k: VsKey; us: number; top: number }[]; finds: Find[]; checks: Check[]; redo: Redo[]; ask: string[]; back?: string[]; targets?: Target[] };
+export type ExamData = { head: string; sum: string; word?: string; scores: Partial<Record<PartKey, { s: number | null; why?: string }>>; vs: { k: VsKey; us: number; top: number }[]; finds: Find[]; checks: Check[]; redo: Redo[]; ask: string[]; back?: string[]; targets?: Target[]; client?: { es?: string; en?: string } }; // client y plain (M.5f3): en palabras del dueño, en los dos idiomas, para su PDF
 export type PastExam = { id: string; at: string; day: string; score: number; goal: number; scores: Scores; targets?: { k: string; rank: number | null }[] | null; finds: { id: string; title: string; area: PartKey }[] | null };
 export type ExamTask = SeoTask & { fid: string };
 export type ExamFull = { today: string; boss: boolean; exam: { id: string; company_id: string; client_id: string; client: string; at: string; day: string; by: string | null; score: number; goal: number; data: ExamData; confirmed: Record<string, { by: string; at: string }>; areas: AreaKey[]; last: boolean }; past: PastExam[]; tasks: ExamTask[] };

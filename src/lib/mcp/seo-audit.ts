@@ -123,12 +123,14 @@ export const SAVE_SCHEMA = {
   summary: { type: "string", description: "Two short sentences with the numbers that explain the score." },
   main_keyword: { type: "string", description: "The keyword (exactly as in keywords) that best shows the map problem." },
   scores: obj(Object.fromEntries(PARTS.map((k) => [k, score])), [...PARTS]),
+  for_the_owner_es: { type: "string", description: "The result in Spanish for the business owner, who knows nothing about SEO: 2 or 3 short plain sentences, kind, no blame. It opens their PDF." }, for_the_owner_en: { type: "string", description: "The same in English." },
   against_top_3: { type: "array", maxItems: 6, description: "This business against the average of the first 3 on Maps. Only numbers you saw.", items: obj({ what: one(VS), us: { type: "number" }, top_3_average: { type: "number" } }, ["what", "us", "top_3_average"]) },
   findings: { type: "array", minItems: 1, maxItems: 40, items: obj({
     id: { type: "string", description: "Lowercase words with hyphens, 3-60 characters. Same id as before if it is the same problem." }, score_area: one(PARTS, "Which of the 6 scores it raises."), section: one(GROUPS, "Where it was seen."), severity: one(["error", "improve"]),
     title: { type: "string", description: "What is wrong, under 90 characters." }, where: { type: "string", description: "Exact place: 'Profile, categories' or 'Website, /services/'." }, today: { type: "string", description: "How it is now, copied as is." }, put: { type: "string", description: "Exactly what to put." }, why: { type: "string", description: "Why it matters, one line." },
     impact: one(["high", "medium", "low"]), minutes: { type: "number" }, source: { type: "string", description: "Live on Maps, website, Local Falcon, Search Console..." }, url: { type: "string" }, stage: { type: "number", enum: [...STAGES] }, points: { type: "number", minimum: 0, maximum: 60 },
     task_es: { type: "string", description: "The job as a short task in Spanish, starts with a verb. The client can read it: no blame, no jargon." }, task_en: { type: "string", description: "The same task in English." }, ready_text: S,
+    plain_es: { type: "string", description: "What it means for the business owner, in Spanish: one plain sentence, no jargon, no blame. It goes in their PDF." }, plain_en: { type: "string", description: "The same in English." },
     can_change: one(WHENS, "Only for changes on the Google profile: now = safe today, wait = another day, ask = the owner must confirm first."), can_change_why: { type: "string", description: "One short line." },
   }, ["id", "score_area", "section", "severity", "title", "where", "today", "put", "impact", "stage", "points", "task_es", "task_en"]) },
   targets: { type: "array", maxItems: 5, description: "One per keyword of target_keywords, same order. Required if there are any.", items: obj({
@@ -144,6 +146,7 @@ const rec = (v: unknown) => (v && typeof v === "object" && !Array.isArray(v) ? (
 const s = (v: unknown, n: number) => (typeof v === "string" ? v.trim().slice(0, n) : ""), num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
 const link = (v: unknown) => { const x = s(v, 800); return /^https?:\/\/[^\s]+$/i.test(x) ? x : undefined; }, pick = <T extends string>(v: unknown, l: readonly T[], d: T): T => (l.includes(v as T) ? (v as T) : d);
 export const idOf = (v: unknown) => s(v, 120).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60).replace(/-+$/, "");
+const two = (es: unknown, en: unknown, n: number) => { const a = s(es, n) || undefined, b = s(en, n) || undefined; return a || b ? { es: a, en: b } : undefined; };
 export function cleanExam(a: Record<string, unknown>): ExamData | string {
   const head = s(a.headline, 160), sc = rec(a.scores), scores: ExamData["scores"] = {};
   if (!head) return "headline is missing.";
@@ -157,14 +160,14 @@ export function cleanExam(a: Record<string, unknown>): ExamData | string {
     const stage = STAGES.find((x) => x === Number(f.stage)); if (!stage) return `Finding "${id}": stage must be 3, 10, 15 or 30.`;
     const min = num(f.minutes);
     finds.push({ id, area: f.score_area as Find["area"], group: pick<GroupKey>(f.section, GROUPS, "gbp"), sev: f.severity === "error" ? "bad" : "warn", title, where: s(f.where, 200), now: s(f.today, 600), put: s(f.put, 1200), why: s(f.why, 300) || undefined, impact: pick(f.impact, ["high", "medium", "low"] as const, "medium"), min: min && min > 0 ? Math.min(6000, Math.round(min)) : undefined,
-      src: s(f.source, 80) || undefined, url: link(f.url), stage, pts: Math.max(0, Math.min(60, Math.round(num(f.points) ?? 0))), task: { es: s(f.task_es, 160) || undefined, en: s(f.task_en, 160) || undefined }, copy: s(f.ready_text, 3000) || undefined, when: (WHENS as readonly unknown[]).includes(f.can_change) ? (f.can_change as Find["when"]) : undefined, whenWhy: s(f.can_change_why, 240) || undefined });
+      src: s(f.source, 80) || undefined, url: link(f.url), stage, pts: Math.max(0, Math.min(60, Math.round(num(f.points) ?? 0))), task: { es: s(f.task_es, 160) || undefined, en: s(f.task_en, 160) || undefined }, copy: s(f.ready_text, 3000) || undefined, when: (WHENS as readonly unknown[]).includes(f.can_change) ? (f.can_change as Find["when"]) : undefined, whenWhy: s(f.can_change_why, 240) || undefined, plain: two(f.plain_es, f.plain_en, 300) });
   }
   if (!finds.length) return "findings is empty.";
   const checks: Check[] = list(a.checks, 150).map((c) => ({ group: pick<GroupKey>(c.section, GROUPS, "gbp"), item: s(c.item, 160), state: pick(c.state, ["ok", "warn", "bad", "na"] as const, "na"), found: s(c.found, 500) || undefined, url: link(c.url) })).filter((c) => c.item);
   if (!checks.length) return "checks is empty: list everything you looked at, also what is fine.";
   const texts = (v: unknown) => (Array.isArray(v) ? v : []).map((x) => s(x, 240)).filter(Boolean).slice(0, 6), rank = (v: unknown) => { const n = num(v); return n !== null && n >= 1 && n <= 100 ? Math.round(n * 10) / 10 : null; };
   const targets: Target[] = list(a.targets, 5).map((x) => ({ k: s(x.keyword, 80).toLowerCase(), rank: rank(x.map_rank), best: rank(x.best_rank) ?? undefined, say: s(x.verdict, 300), good: texts(x.already_good), miss: texts(x.missing), first: s(x.first_step, 300) || undefined, finds: (Array.isArray(x.finding_ids) ? x.finding_ids : []).map(idOf).filter((q) => seen.has(q)).slice(0, 10) })).filter((x, i, m) => x.k && x.say && m.findIndex((y) => y.k === x.k) === i);
-  return { targets, head, sum: s(a.summary, 500), word: s(a.main_keyword, 200).toLowerCase() || undefined, scores, finds, checks,
+  return { client: two(a.for_the_owner_es, a.for_the_owner_en, 600), targets, head, sum: s(a.summary, 500), word: s(a.main_keyword, 200).toLowerCase() || undefined, scores, finds, checks,
     vs: list(a.against_top_3, 6).flatMap((v) => { const us = num(v.us), top = num(v.top_3_average); return (VS as readonly unknown[]).includes(v.what) && us !== null && top !== null && us >= 0 && top >= 0 ? [{ k: v.what as VsKey, us: Math.round(us * 10) / 10, top: Math.round(top * 10) / 10 }] : []; }).filter((v, i, l) => l.findIndex((x) => x.k === v.k) === i),
     redo: list(a.rechecked, 60).map((r) => ({ id: idOf(r.id), title: s(r.title, 160), ok: r.fixed === true && !seen.has(idOf(r.id)), found: s(r.found, 400) || undefined })).filter((r) => r.id && r.title),
     ask: (Array.isArray(a.ask_owner) ? a.ask_owner : []).map((x) => s(x, 240)).filter(Boolean).slice(0, 12) };

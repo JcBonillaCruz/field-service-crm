@@ -18135,6 +18135,43 @@
         "owner": "Con tu sesión de Google ve servicios, descripción, productos y publicaciones. Solo mira: no guarda cambios.",
         "scan": "Gasta tus créditos. Claude te dice cuántos y espera tu sí.",
         "scanOff": "Primero escribe las palabras."
+      },
+      "pdf": {
+        "open": "PDF",
+        "back": "Volver a la auditoría",
+        "title": "Auditoría de {x}",
+        "sub": "Escoge qué sale, revísala y mándala.",
+        "langQ": "Idioma del PDF",
+        "designT": "Diseño de la auditoría",
+        "noteS": "Se lee arriba de la auditoría",
+        "part": {
+          "score": "Nota y las 6 calificaciones",
+          "words": "Palabras que queremos ganar",
+          "map": "Mapa",
+          "vs": "Contra los 3 primeros",
+          "good": "Lo que ya está bien",
+          "finds": "Lo que encontramos",
+          "fix": "Cómo se arregla cada punto",
+          "plan": "Plan de 30 días",
+          "ask": "Lo que debe confirmar"
+        },
+        "fixS": "Apagado: el cliente ve qué está mal, no cómo se hace.",
+        "pick": "Escoger los puntos ({a} de {b})",
+        "pickHide": "Cerrar la lista",
+        "none": "Prende al menos una parte.",
+        "other": {
+          "es": "Esta auditoría está escrita en español. En inglés salen los números, el mapa y el plan, pero no todas las frases.",
+          "en": "Esta auditoría está escrita en inglés. En español salen los números, el mapa y el plan, pero no todas las frases."
+        },
+        "left": "{n, plural, one {Falta # punto por confirmar. Revísalo} other {Faltan # puntos por confirmar. Revísalos}} antes de mandarla.",
+        "sendT": "Enviar la auditoría",
+        "byMail": "Se manda a {x} con el PDF adjunto. También queda en su enlace, en Mensajes.",
+        "noMail": "No tiene correo guardado. La auditoría queda en su enlace, y se lo mandas por WhatsApp o mensaje de texto.",
+        "again": "Ya se la mandaste ({day}). Si la mandas otra vez, le llega de nuevo.",
+        "okMail": "Auditoría enviada a {x}",
+        "okLink": "La auditoría ya está en su enlace",
+        "mailBad": "La auditoría ya está en su enlace, pero el correo no salió. Mándale su enlace.",
+        "sentOn": "Enviada: {day}"
       }
     }
   }
