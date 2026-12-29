@@ -14,5 +14,5 @@ export default async function FinancingPage() {
   if (!canSeeCompanyMoney(current.role)) return <NoAccess />;
   // 8 dic 2026: los pagos son SOLO manuales (Juan): ya no se anotan solos
   const { data, error } = await supabase.rpc("financing_list", { p_company: current.id });
-  return <><MoneyTabs active="financing" canMoney /><FinancingWorkspace companyId={current.id} today={today} list={(error ? [] : data ?? []) as Financed[]} needsSql={needsFinancingSql(error)} moveTo={moveTargets(companies, current)} error={error && !needsFinancingSql(error) ? financingError(error) : ""} /></>;
+  return <><MoneyTabs active="financing" canMoney /><FinancingWorkspace companyId={current.id} companyName={current.name} today={today} list={(error ? [] : data ?? []) as Financed[]} needsSql={needsFinancingSql(error)} moveTo={moveTargets(companies, current)} error={error && !needsFinancingSql(error) ? financingError(error) : ""} /></>;
 }

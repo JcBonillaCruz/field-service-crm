@@ -18,6 +18,7 @@ export default function BillPay({ bill, today, onClose, onDone }: { bill: Bill; 
   const [amount, setAmount] = useState(Number(bill.amount).toFixed(2));
   const [date, setDate] = useState(bill.due < today ? bill.due : today);
   const [who, setWho] = useState(bill.vendor ?? "");
+  const [ref, setRef] = useState(""); // Paso F.3: número de la transferencia
   const [mode, setMode] = useState(bill.mode || "Bank Transfer");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -29,7 +30,7 @@ export default function BillPay({ bill, today, onClose, onDone }: { bill: Bill; 
     setBusy(true); setError("");
     const sb = createClient();
     const { error: e } = bill.kind === "fin"
-      ? await sb.rpc("financing_pay", { p_purchase: bill.id, p_amount: a, p_paid_on: date, p_mode: mode, p_reference: "", p_notes: "", p_vendor: who })
+      ? await sb.rpc("financing_pay", { p_purchase: bill.id, p_amount: a, p_paid_on: date, p_mode: mode, p_reference: ref, p_notes: "", p_vendor: who })
       : await sb.rpc("recurring_pay", { p_id: bill.id, p_due: bill.due, p_amount: a, p_paid_on: date, p_mode: mode });
     if (e) { setBusy(false); return setError(/ALREADY_PAID|PAID_OFF/.test(e.message) ? t("eAlready") : /NO_ACCESS/.test(e.message) ? t("eAccess") : t("eGeneric")); }
     onDone(t("paid", { amt: fx.money(a), name: bill.name }), date);
@@ -53,6 +54,7 @@ export default function BillPay({ bill, today, onClose, onDone }: { bill: Bill; 
           <div className="min-w-0"><p className={lab}>{t("mode")}</p><SelectMenu ariaLabel={t("mode")} value={mode} onChange={setMode} options={fx.payModes} /></div>
         </div>
         {bill.kind === "fin" && <div><p className={lab}>{t("who")}</p><input value={who} onChange={(e) => setWho(e.target.value)} aria-label={t("who")} className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-[15px] focus:border-[#0b1f3a] focus:bg-white focus:outline-none" /></div>}
+        {bill.kind === "fin" && <div><p className={lab}>{t("ref")}</p><input value={ref} onChange={(e) => setRef(e.target.value)} aria-label={t("ref")} className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-[15px] focus:border-[#0b1f3a] focus:bg-white focus:outline-none" /></div>}
         <p className="text-[12.5px] text-slate-500">{t("goesTo", { cat: fx.cat(bill.category) })}</p>
         {error && <p role="alert" className="text-[13px] text-[#be123c]">{error}</p>}
       </div>

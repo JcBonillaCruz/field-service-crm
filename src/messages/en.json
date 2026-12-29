@@ -4001,7 +4001,7 @@
     "payMoreHint": "Pay more to finish sooner, or the full {amt} to pay it off.",
     "datePaid": "Date paid",
     "paidWith": "Paid with",
-    "reference": "Reference",
+    "reference": "Transfer number",
     "confNumber": "Confirmation number",
     "note": "Note",
     "addsAs": "This adds the expense to Expenses as {cat}, so you don't write it twice.",
@@ -4011,7 +4011,9 @@
     "moveOther": "Move to another company",
     "who": "Who did you give it to?",
     "fOpeningHint2": "Know the dates? Add each payment with its day and who you paid.",
-    "saveAndPast": "Save and add past payments"
+    "saveAndPast": "Save and add past payments",
+    "payReport": "Payment report",
+    "time": "Time"
   },
   "recurring": {
     "eSql": "Run paso-5.10d-financing.sql in Supabase first.",
@@ -18093,12 +18095,13 @@
     "eAlready": "That payment was already recorded. Refresh the screen.",
     "eAccess": "You don't have permission to record this payment.",
     "eGeneric": "Couldn't save. Try again.",
-    "who": "Who did you give it to?"
+    "who": "Who did you give it to?",
+    "ref": "Transfer number (optional)"
   },
   "pastPay": {
     "title": "Past payments",
     "found": "Already in Expenses",
-    "foundHint": "Check the ones for this purchase. They are linked, not repeated.",
+    "foundHint": "Check the ones for this purchase. They are linked, not repeated. Use the pencil to correct the day, time or anything else.",
     "none": "We didn't find expenses that look like this purchase.",
     "all": "See all expenses",
     "some": "See only similar ones",
@@ -18120,12 +18123,43 @@
     "saving": "Saving…",
     "cancel": "Cancel",
     "loading": "Looking through your expenses…",
-    "eRow": "Enter the date and amount of each payment.",
+    "eRow": "Check that every payment has an amount and a date that has passed.",
     "ePick": "Check a payment or add one.",
     "eMuch": "The payments add up to more than the purchase total.",
     "eFree": "One of those expenses already belongs to another record. Refresh the screen.",
     "eAccess": "You don't have permission to do this.",
     "eGeneric": "Couldn't save. Nothing was changed.",
-    "done": "{n, plural, one {1 past payment saved} other {# past payments saved}}."
+    "done": "{n, plural, one {1 past payment saved} other {# past payments saved}}.",
+    "time": "Time",
+    "ref": "Transfer number",
+    "edit": "Correct",
+    "noRef": "no transfer number"
+  },
+  "payReport": {
+    "title": "Payment report",
+    "whose": "Whose payments?",
+    "noName": "No name",
+    "nPays": "{n, plural, one {1 payment} other {# payments}}",
+    "none": "There are no dated payments yet.",
+    "undatedWarn": "{amt} was paid without dates. Add the dates in “Add past payments” to list them one by one.",
+    "missingRef": "{n, plural, one {1 payment has} other {# payments have}} no transfer number. Add it with the pencil on the payment.",
+    "make": "View report",
+    "cancel": "Cancel",
+    "paidTo": "Paid to {name}",
+    "range": "{a} to {b}",
+    "kPaid": "Paid",
+    "kCount": "Payments",
+    "kTotal": "Purchase total",
+    "kOwed": "Still owed",
+    "cDate": "Date",
+    "cTime": "Time",
+    "cWho": "Paid to",
+    "cMode": "Paid with",
+    "cRef": "Transfer number",
+    "cAmount": "Amount",
+    "down": "Down payment",
+    "undated": "No date",
+    "total": "Total paid",
+    "byPerson": "By person"
   }
 }

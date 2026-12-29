@@ -4189,7 +4189,7 @@
     "payMoreHint": "Paga más para terminar antes, o los {amt} completos para liquidarla.",
     "datePaid": "Fecha de pago",
     "paidWith": "Pagado con",
-    "reference": "Referencia",
+    "reference": "Número de transferencia",
     "confNumber": "Número de confirmación",
     "note": "Nota",
     "addsAs": "Esto agrega el gasto en Gastos como {cat}, para que no lo anotes dos veces.",
@@ -4199,7 +4199,9 @@
     "moveOther": "Pasar a otra compañía",
     "who": "¿A quién se lo diste?",
     "fOpeningHint2": "¿Te acuerdas de las fechas? Pon cada pago con su día y a quién se lo diste.",
-    "saveAndPast": "Guardar y poner pagos anteriores"
+    "saveAndPast": "Guardar y poner pagos anteriores",
+    "payReport": "Reporte de pagos",
+    "time": "Hora"
   },
   "recurring": {
     "eSql": "Primero corre paso-5.10d-financing.sql en Supabase.",
@@ -18281,12 +18283,13 @@
     "eAlready": "Ese pago ya se había anotado. Actualiza la pantalla.",
     "eAccess": "No tienes permiso para anotar este pago.",
     "eGeneric": "No se pudo guardar. Inténtalo de nuevo.",
-    "who": "¿A quién se lo diste?"
+    "who": "¿A quién se lo diste?",
+    "ref": "Número de transferencia (opcional)"
   },
   "pastPay": {
     "title": "Pagos anteriores",
     "found": "Ya están en Gastos",
-    "foundHint": "Marca los que son de esta compra. Se ligan, no se repiten.",
+    "foundHint": "Marca los que son de esta compra. Se ligan, no se repiten. Con el lápiz corriges el día, la hora o lo que haga falta.",
     "none": "No encontramos gastos que parezcan de esta compra.",
     "all": "Ver todos los gastos",
     "some": "Ver solo los parecidos",
@@ -18308,12 +18311,43 @@
     "saving": "Guardando…",
     "cancel": "Cancelar",
     "loading": "Buscando tus gastos…",
-    "eRow": "Escribe la fecha y el monto de cada pago.",
+    "eRow": "Revisa que cada pago tenga monto y una fecha que ya pasó.",
     "ePick": "Marca un pago o agrega uno.",
     "eMuch": "Los pagos suman más que el total de la compra.",
     "eFree": "Uno de esos gastos ya es de otro registro. Actualiza la pantalla.",
     "eAccess": "No tienes permiso para hacer esto.",
     "eGeneric": "No se pudo guardar. No se cambió nada.",
-    "done": "{n, plural, one {1 pago anterior guardado} other {# pagos anteriores guardados}}."
+    "done": "{n, plural, one {1 pago anterior guardado} other {# pagos anteriores guardados}}.",
+    "time": "Hora",
+    "ref": "Núm. de transferencia",
+    "edit": "Corregir",
+    "noRef": "sin número de transferencia"
+  },
+  "payReport": {
+    "title": "Reporte de pagos",
+    "whose": "¿Los pagos de quién?",
+    "noName": "Sin nombre",
+    "nPays": "{n, plural, one {1 pago} other {# pagos}}",
+    "none": "Todavía no hay pagos con fecha.",
+    "undatedWarn": "Hay {amt} pagados sin fecha. Ponles su fecha en «Agregar pagos anteriores» para que salgan uno por uno.",
+    "missingRef": "{n, plural, one {1 pago no tiene} other {# pagos no tienen}} número de transferencia. Se agrega con el lápiz del pago.",
+    "make": "Ver reporte",
+    "cancel": "Cancelar",
+    "paidTo": "Pagado a {name}",
+    "range": "Del {a} al {b}",
+    "kPaid": "Pagado",
+    "kCount": "Pagos",
+    "kTotal": "Total de la compra",
+    "kOwed": "Falta por pagar",
+    "cDate": "Fecha",
+    "cTime": "Hora",
+    "cWho": "Pagado a",
+    "cMode": "Forma de pago",
+    "cRef": "Núm. de transferencia",
+    "cAmount": "Monto",
+    "down": "Enganche",
+    "undated": "Sin fecha",
+    "total": "Total pagado",
+    "byPerson": "Por persona"
   }
 }
