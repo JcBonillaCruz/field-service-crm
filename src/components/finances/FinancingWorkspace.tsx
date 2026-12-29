@@ -14,6 +14,7 @@ import { CATEGORIES } from "@/components/expenses/ExpensesWorkspace";
 import SelectMenu from "@/components/ui/SelectMenu";
 import DatePicker from "@/components/ui/DatePicker";
 import { Kpi, card, ghostBtn, tealBtn } from "@/components/finances/FinBits";
+import PastPayments from "@/components/finances/PastPayments";
 import MoveDialog from "@/components/finances/MoveDialog";
 import type { MoveTo } from "@/lib/financing";
 
@@ -60,6 +61,9 @@ export default function FinancingWorkspace({ companyId, today, list, needsSql, e
   const [pending, start] = useTransition();
   const [form, setForm] = useState<Financed | "new" | null>(null);
   const [pay, setPay] = useState<Financed | null>(null);
+  // Paso F.2: ventana de pagos anteriores (al crear una compra se abre en cuanto llega a la lista)
+  const [pastId, setPastId] = useState<string | null>(null);
+  const past = list.find((x) => x.id === pastId) ?? null;
   const [move, setMove] = useState<Financed | null>(null);
   const [openIds, setOpenIds] = useState<string[]>([]);
   const [note, setNote] = useState("");
@@ -84,7 +88,7 @@ export default function FinancingWorkspace({ companyId, today, list, needsSql, e
     refresh(tt("deleted"));
   }
 
-  if (form) return <PurchaseForm companyId={companyId} today={today} purchase={form === "new" ? null : form} onCancel={() => setForm(null)} onDone={refresh} />;
+  if (form) return <PurchaseForm companyId={companyId} today={today} purchase={form === "new" ? null : form} onCancel={() => setForm(null)} onDone={(m, id) => { refresh(m); if (id) setPastId(id); }} />;
 
   const stat = (label: string, value: React.ReactNode, cls = "text-[#0b1f3a]") => (
     <div className="min-w-0"><p className="text-[11.5px] font-medium text-slate-400">{label}</p><p className={`mt-0.5 truncate text-[13.5px] font-bold tabular-nums sm:text-[14.5px] ${cls}`}>{value}</p></div>
@@ -134,14 +138,22 @@ export default function FinancingWorkspace({ companyId, today, list, needsSql, e
             <button type="button" aria-expanded={open} onClick={() => setOpenIds((o) => (open ? o.filter((x) => x !== f.id) : [...o, f.id]))} className="inline-flex h-9 items-center rounded-lg px-2.5 text-[13px] font-semibold text-[#0f766e] hover:bg-[#e9f7f4]">
               {open ? tt("hidePayments") : tt("payments", { n: f.payments.length })}
             </button>
+            {f.owed > 0.004 || f.opening_paid > 0 ? <button type="button" onClick={() => setPastId(f.id)} className="inline-flex h-9 items-center rounded-lg px-2.5 text-[13px] font-semibold text-[#0f766e] hover:bg-[#e9f7f4]">{tt("addPast")}</button> : null}
             {/* Paso F.1: a la vista (antes estaban escondidos en los tres puntos) */}
             <span className="ml-auto flex items-center gap-0.5">
               <button type="button" onClick={() => setForm(f)} className="rounded-lg px-2.5 py-1.5 text-[12.5px] font-semibold text-slate-600 hover:bg-slate-100">{tt("edit")}</button>
-              {moveTo.length > 0 && <button type="button" onClick={() => setMove(f)} className="rounded-lg px-2.5 py-1.5 text-[12.5px] font-semibold text-slate-600 hover:bg-slate-100">{tt("move")}</button>}
               <button type="button" onClick={() => remove(f)} className="rounded-lg px-2.5 py-1.5 text-[12.5px] font-semibold text-[#be123c] hover:bg-[#fff1f2]">{tt("delete")}</button>
             </span>
           </div>
         </div>
+
+        {/* Paso F.2: directo a la otra compañía (si solo hay una, el botón ya dice cuál) */}
+        {moveTo.length > 0 && (
+          <button type="button" onClick={() => setMove(f)} className="flex w-full items-center gap-2 border-t border-slate-100 px-4 py-3 text-left text-[13.5px] font-semibold text-[#0b1f3a] transition-colors hover:bg-slate-50 lg:px-5">
+            <svg viewBox="0 0 24 24" className="h-[18px] w-[18px] shrink-0 text-slate-500" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 8h13M13 4l4 4-4 4M20 16H7M11 12l-4 4 4 4" /></svg>
+            <span className="min-w-0 truncate">{moveTo.length === 1 ? tt("moveTo", { name: moveTo[0].name }) : tt("moveOther")}</span>
+          </button>
+        )}
 
         {open && (
           <div className="animate-[bp-fade_0.2s_ease-out] border-t border-slate-100 bg-[#f8fafb] px-4 py-3 lg:px-5">
@@ -149,7 +161,7 @@ export default function FinancingWorkspace({ companyId, today, list, needsSql, e
               {f.payments.map((p) => (
                 <li key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-0.5 rounded-lg bg-white px-3 py-2 ring-1 ring-slate-200">
                   <span className="font-semibold tabular-nums text-[#15803d]">{money(p.amount)}</span>
-                  <span className="min-w-0 flex-1 truncate text-slate-500">{dayLong(p.paid_on)}{p.kind === "down" ? ` · ${tt("downPayment")}` : ""}{p.payment_mode ? ` · ${fx.pay(p.payment_mode)}` : ""}{p.reference ? ` · ${p.reference}` : ""}{p.notes && p.kind !== "down" ? ` · ${p.notes}` : ""}{p.created_by_name ? ` · ${tt("by", { name: p.created_by_name })}` : ""}</span>
+                  <span className="min-w-0 flex-1 truncate text-slate-500">{dayLong(p.paid_on)}{p.vendor ? <b className="font-semibold text-[#0b1f3a]"> · {p.vendor}</b> : ""}{p.kind === "down" ? ` · ${tt("downPayment")}` : ""}{p.payment_mode ? ` · ${fx.pay(p.payment_mode)}` : ""}{p.reference ? ` · ${p.reference}` : ""}{p.notes && p.kind !== "down" ? ` · ${p.notes}` : ""}{p.created_by_name ? ` · ${tt("by", { name: p.created_by_name })}` : ""}</span>
                   <span className="ml-auto flex shrink-0 items-center gap-0.5">
                     <button type="button" aria-label={tt("edit")} title={tt("edit")} onClick={() => (p.kind === "installment" ? setEditPay({ f, p }) : setForm(f))} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-[#e9f7f4] hover:text-[#0f766e]"><svg viewBox="0 0 24 24" className="h-[17px] w-[17px]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" /></svg></button>
                     {p.kind === "installment" && <button type="button" aria-label={tt("delete")} title={tt("delete")} onClick={() => undo(f, p)} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-[#fff1f2] hover:text-[#be123c]"><svg viewBox="0 0 24 24" className="h-[17px] w-[17px]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" /></svg></button>}
@@ -210,6 +222,7 @@ export default function FinancingWorkspace({ companyId, today, list, needsSql, e
           </p>
         </div>
       )}
+      {past && <PastPayments key={past.id} companyId={companyId} purchase={past} today={today} onClose={() => setPastId(null)} onDone={(m) => { setOpenIds((o) => (o.includes(past.id) ? o : [...o, past.id])); setPastId(null); refresh(m); }} />}
       {move && <MoveDialog kind="financing" ids={[move.id]} what={move.name} companies={moveTo} onClose={() => setMove(null)} onDone={refresh} />}
       {pay && <PayDialog purchase={pay} today={today} onClose={() => setPay(null)} onDone={refresh} />}
       {editPay && <PayDialog companyId={companyId} purchase={editPay.f} edit={editPay.p} today={today} onClose={() => setEditPay(null)} onDone={(m) => { setEditPay(null); refresh(m); }} />}
@@ -218,7 +231,7 @@ export default function FinancingWorkspace({ companyId, today, list, needsSql, e
 }
 
 // Crear o editar: pantalla completa (solo el menú de la izquierda y el formulario)
-function PurchaseForm({ companyId, today, purchase, onCancel, onDone }: { companyId: string; today: string; purchase: Financed | null; onCancel: () => void; onDone: (msg: string) => void }) {
+function PurchaseForm({ companyId, today, purchase, onCancel, onDone }: { companyId: string; today: string; purchase: Financed | null; onCancel: () => void; onDone: (msg: string, openPast?: string) => void }) {
   const { t: tt, fx, money, payDay, err } = useFinanceTx();
   const [name, setName] = useState(purchase?.name ?? "");
   const [vendor, setVendor] = useState(purchase?.vendor ?? "");
@@ -237,19 +250,19 @@ function PurchaseForm({ companyId, today, purchase, onCancel, onDone }: { compan
   const T = num(total), D = num(down), O = num(opening), Mo = num(monthly), tracked = purchase?.tracked ?? 0;
   const owed = r2(Math.max(0, T - D - O - tracked)), left = Mo > 0 ? Math.ceil(owed / Mo - 0.0001) : 0;
 
-  async function save() {
+  async function save(withPast = false) {
     if (!name.trim()) return setError(tt("eName"));
     if (!T) return setError(tt("eTotal"));
     if (!Mo) return setError(tt("eMonthly"));
     if (!firstDue) return setError(tt("eFirstDue"));
     if (D + O + tracked > T + 0.004) return setError(tt("eTooMuch"));
     setBusy(true); setError("");
-    const { error: e } = await createClient().rpc("financing_save", {
+    const { data: savedId, error: e } = await createClient().rpc("financing_save", {
       p_id: purchase?.id ?? null, p_company: companyId, p_name: name, p_vendor: vendor, p_category: category, p_purchased_on: bought || null,
       p_total: T, p_down: D, p_opening_paid: O, p_monthly: Mo, p_first_due: purchase ? addMonthsIso(firstDue, -shiftOf(tracked, Mo)) : firstDue, p_notes: notes, p_down_expense: !purchase && downExpense && D > 0,
     });
     if (e) { setBusy(false); return setError(err(e)); }
-    onDone(purchase ? tt("updated") : tt("added"));
+    onDone(purchase ? tt("updated") : tt("added"), withPast ? String(savedId) : undefined);
   }
   const field = (label: string, hint: string | null, child: React.ReactNode, wide = false) => (
     <div className={wide ? "sm:col-span-2" : ""}><p className="mb-1 text-[12.5px] font-medium text-slate-600">{label}{hint && <span className="font-normal text-slate-400"> · {hint}</span>}</p>{child}</div>
@@ -280,7 +293,8 @@ function PurchaseForm({ companyId, today, purchase, onCancel, onDone }: { compan
           {field(tt("fNext"), tt("fNextHint"), <DatePicker value={firstDue} onChange={setFirstDue} />)}
           {field(tt("fOpening"), tt("optional"), <>
             {moneyInput(opening, setOpening, tt("fOpening"))}
-            <p className="mt-1 text-[12px] text-slate-400">{tt("fOpeningHint")}</p>
+            <p className="mt-1 text-[12px] text-slate-500">{tt("fOpeningHint2")}</p>
+            <button type="button" onClick={() => save(true)} disabled={busy} className="mt-1 text-left text-[13px] font-semibold text-[#0f766e] hover:underline disabled:opacity-50">{tt("saveAndPast")}</button>
           </>)}
           {field(tt("notes"), tt("optional"), <input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={tt("notesPh")} aria-label={tt("notes")} className={inputClass} />, true)}
         </div>
@@ -298,7 +312,7 @@ function PurchaseForm({ companyId, today, purchase, onCancel, onDone }: { compan
       </div>
       <div className="sticky bottom-0 z-20 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur lg:px-8">
         <div className="flex items-center gap-2">
-          <button type="button" onClick={save} disabled={busy} className={tealBtn}>{busy ? tt("saving") : tt("save")}</button>
+          <button type="button" onClick={() => save()} disabled={busy} className={tealBtn}>{busy ? tt("saving") : tt("save")}</button>
           <button type="button" onClick={onCancel} disabled={busy} className={ghostBtn}>{tt("cancel")}</button>
           {error && <p role="alert" className="min-w-0 text-[13px] text-[#be123c]">{error}</p>}
         </div>
@@ -324,6 +338,7 @@ function PayDialog({ companyId = "", purchase: f, edit, today, onClose, onDone }
   const [amount, setAmount] = useState(edit ? Number(edit.amount).toFixed(2) : nextAmount(f).toFixed(2));
   const [date, setDate] = useState(edit?.paid_on?.slice(0, 10) ?? today);
   const [mode, setMode] = useState(edit ? edit.payment_mode ?? "" : "Bank Transfer");
+  const [who, setWho] = useState(edit?.vendor ?? f.vendor ?? ""); // Paso F.2
   const [ref, setRef] = useState(edit?.reference ?? "");
   const [notes, setNotes] = useState(edit?.notes ?? "");
   const [busy, setBusy] = useState(false);
@@ -344,15 +359,15 @@ function PayDialog({ companyId = "", purchase: f, edit, today, onClose, onDone }
       // Editar: se quita el pago viejo (y su gasto) y se anota con los datos nuevos; si algo falla, se deja como estaba
       const { error: e1 } = await sb.rpc("financing_unpay", { p_payment: edit.id });
       if (e1) { setBusy(false); return setError(err(e1)); }
-      const { error: e2 } = await sb.rpc("financing_pay", { p_purchase: f.id, p_amount: a, p_paid_on: date, p_mode: mode, p_reference: ref, p_notes: notes });
+      const { error: e2 } = await sb.rpc("financing_pay", { p_purchase: f.id, p_amount: a, p_paid_on: date, p_mode: mode, p_reference: ref, p_notes: notes, p_vendor: who });
       if (e2) {
-        await sb.rpc("financing_pay", { p_purchase: f.id, p_amount: Number(edit.amount), p_paid_on: edit.paid_on, p_mode: edit.payment_mode ?? "", p_reference: edit.reference ?? "", p_notes: edit.notes ?? "" });
+        await sb.rpc("financing_pay", { p_purchase: f.id, p_amount: Number(edit.amount), p_paid_on: edit.paid_on, p_mode: edit.payment_mode ?? "", p_reference: edit.reference ?? "", p_notes: edit.notes ?? "", p_vendor: edit.vendor ?? "" });
         setBusy(false); return setError(err(e2));
       }
       await keepNextDue(companyId, f, Number(f.tracked) - Number(edit.amount) + a);
       return onDone(tt("payEdited", { amt: money(a) }));
     }
-    const { error: e } = await sb.rpc("financing_pay", { p_purchase: f.id, p_amount: a, p_paid_on: date, p_mode: mode, p_reference: ref, p_notes: notes });
+    const { error: e } = await sb.rpc("financing_pay", { p_purchase: f.id, p_amount: a, p_paid_on: date, p_mode: mode, p_reference: ref, p_notes: notes, p_vendor: who });
     if (e) { setBusy(false); return setError(err(e)); }
     onDone(a >= f.owed - 0.004 ? tt("paidOffName", { name: f.name }) : tt("recorded", { amt: money(a) }));
   }
@@ -370,6 +385,7 @@ function PayDialog({ companyId = "", purchase: f, edit, today, onClose, onDone }
             <div><p className="mb-1 text-[12.5px] font-medium text-slate-500">{tt("datePaid")}</p><DatePicker value={date} onChange={setDate} /></div>
             <div><p className="mb-1 text-[12.5px] font-medium text-slate-500">{tt("paidWith")}</p><SelectMenu ariaLabel={tt("paidWith")} value={mode} onChange={setMode} options={fx.payModes} /></div>
           </div>
+          <div><p className="mb-1 text-[12.5px] font-medium text-slate-500">{tt("who")}</p><input value={who} onChange={(e) => setWho(e.target.value)} aria-label={tt("who")} className={inputClass} /></div>
           <div><p className="mb-1 text-[12.5px] font-medium text-slate-500">{tt("reference")} <span className="font-normal text-slate-400">· {tt("optional")}</span></p>
             <input value={ref} onChange={(e) => setRef(e.target.value)} placeholder={tt("confNumber")} aria-label={tt("reference")} className={inputClass} /></div>
           <div><p className="mb-1 text-[12.5px] font-medium text-slate-500">{tt("note")} <span className="font-normal text-slate-400">· {tt("optional")}</span></p>

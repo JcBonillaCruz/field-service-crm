@@ -9,7 +9,7 @@ import type { Notice } from "@/lib/notifications";
 // =====================================================================
 export type FinPayment = {
   id: string; kind: "down" | "installment"; amount: number; paid_on: string; payment_mode: string | null; reference: string | null; notes: string | null;
-  expense_id: string | null; created_by_name: string | null;
+  expense_id: string | null; created_by_name: string | null; vendor?: string | null; // Paso F.2: a quién se le dio
 };
 export type Financed = {
   id: string; name: string; vendor: string | null; category: string; purchased_on: string | null; total: number; down_payment: number; opening_paid: number;
@@ -105,7 +105,7 @@ export type Recurring = {
   auto_pay?: boolean; // Paso F.1: true = se descuenta solo (BrightPro lo anota) · false = se paga a mano (avisa y se anota cuánto fue)
 };
 // Paso F.1 · Un pago que viene: cuota de financiamiento o gasto fijo
-export type Bill = { id: string; kind: "fin" | "rec"; name: string; category: string; amount: number; due: string; auto: boolean; owed: number | null; mode: string | null };
+export type Bill = { id: string; kind: "fin" | "rec"; name: string; category: string; amount: number; due: string; auto: boolean; owed: number | null; mode: string | null; vendor?: string | null };
 // Las otras compañías a donde se puede mover algo (dueño o gerente en las dos)
 export type MoveTo = { id: string; name: string };
 const boss = (r: string) => r === "owner" || r === "manager";
