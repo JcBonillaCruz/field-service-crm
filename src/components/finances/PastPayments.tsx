@@ -5,20 +5,23 @@ import { useTranslations } from "next-intl";
 import { createClient } from "@/lib/supabase/client";
 import { r2 } from "@/lib/finance-period";
 import { useFinTx } from "@/i18n/useFinTx";
-import type { Financed } from "@/lib/financing";
+import { hourText, type Financed } from "@/lib/financing";
 import FloatModal, { FloatClose } from "@/components/ui/FloatModal";
 import DatePicker from "@/components/ui/DatePicker";
+import SelectMenu from "@/components/ui/SelectMenu";
 import MoneyInput from "@/components/ui/MoneyInput";
 import { ghostBtn, tealBtn } from "@/components/finances/FinBits";
 
 // =====================================================================
 // Paso F.2 · Pagos anteriores de una compra a pagos: cada uno con su fecha, monto y a quién se le dio.
 //   · Los que ya se habían anotado en Gastos se marcan y se ligan (no se repiten).
+//   · Paso F.3: el lápiz corrige cualquiera (día, hora, monto, a quién, número de transferencia) antes de ligarlo.
 //   · Los que faltan se agregan ahí mismo.
 // Abajo siempre se ve cómo van a quedar lo pagado y lo que se debe, ANTES de guardar. La cuenta es la misma de financing_add_past.
 // =====================================================================
-type Exp = { id: string; expense_date: string; vendor: string | null; category: string; amount: number; notes: string | null };
-type Row = { k: number; date: string; amount: number; vendor: string };
+type Exp = { id: string; expense_date: string; vendor: string | null; category: string; amount: number; notes: string | null; payment_mode: string | null; reference: string | null; receipt_time: string | null };
+type Data = { date: string; time: string; amount: number; vendor: string; mode: string; reference: string };
+type Row = Data & { k: number };
 const words = (s: string | null) => (s ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(/[^a-z0-9]+/).filter((w) => w.length >= 4 && !/^\d+$/.test(w));
 
 export default function PastPayments({ companyId, purchase: f, today, onClose, onDone }: { companyId: string; purchase: Financed; today: string; onClose: () => void; onDone: (msg: string) => void }) {
@@ -27,6 +30,8 @@ export default function PastPayments({ companyId, purchase: f, today, onClose, o
   const [list, setList] = useState<Exp[] | null>(null);
   const [all, setAll] = useState(false);
   const [pick, setPick] = useState<string[]>([]);
+  const [edits, setEdits] = useState<Record<string, Data>>({});
+  const [open, setOpen] = useState<string | null>(null);
   const [rows, setRows] = useState<Row[]>([]);
   const [absorb, setAbsorb] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -37,7 +42,7 @@ export default function PastPayments({ companyId, purchase: f, today, onClose, o
     let alive = true;
     const sb = createClient();
     Promise.all([
-      sb.from("expenses").select("id, expense_date, vendor, category, amount, notes").eq("company_id", companyId).gt("amount", 0).order("expense_date", { ascending: false }).limit(1000),
+      sb.from("expenses").select("id, expense_date, vendor, category, amount, notes, payment_mode, reference, receipt_time").eq("company_id", companyId).gt("amount", 0).order("expense_date", { ascending: false }).limit(1000),
       sb.from("financing_payments").select("expense_id").eq("company_id", companyId).not("expense_id", "is", null).limit(5000),
     ]).then(([e, p]) => {
       if (!alive) return;
@@ -53,7 +58,8 @@ export default function PastPayments({ companyId, purchase: f, today, onClose, o
   const shown = all ? list ?? [] : (list ?? []).filter((x) => pick.includes(x.id) || similar.includes(x));
 
   // La misma cuenta que hace la base al guardar
-  const chosen = (list ?? []).filter((x) => pick.includes(x.id));
+  const now = (x: Exp): Exp => { const d = edits[x.id]; return d ? { ...x, expense_date: d.date, amount: d.amount, vendor: d.vendor.trim() || x.vendor, payment_mode: d.mode, reference: d.reference, receipt_time: d.time } : x; };
+  const chosen = (list ?? []).filter((x) => pick.includes(x.id)).map(now);
   const down = f.payments.find((p) => p.kind === "down");
   const isDown = (x: Exp) => Number(f.down_payment) > 0 && r2(x.amount) === r2(Number(f.down_payment)) && x.expense_date === (down ? down.paid_on.slice(0, 10) : f.purchased_on);
   const autoDown = Boolean(down?.expense_id && down.notes === "Down payment");
@@ -66,17 +72,22 @@ export default function PastPayments({ companyId, purchase: f, today, onClose, o
   const setRow = (k: number, p: Partial<Row>) => setRows((rs) => rs.map((r) => (r.k === k ? { ...r, ...p } : r)));
   const toggle = (id: string) => { setError(""); setPick((l) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id])); };
 
+  const edit = (x: Exp) => {
+    setOpen(open === x.id ? null : x.id); if (open === x.id) return;
+    setEdits((m) => (m[x.id] ? m : { ...m, [x.id]: { date: x.expense_date, time: x.receipt_time ?? "", amount: x.amount, vendor: x.vendor ?? "", mode: x.payment_mode ?? "", reference: x.reference ?? "" } }));
+    setPick((l) => (l.includes(x.id) ? l : [...l, x.id]));
+  };
   async function save() {
     if (!count) return setError(t("ePick"));
-    if (rows.some((r) => !r.date || !r.amount)) return setError(t("eRow"));
+    const fixed = pick.filter((id) => edits[id]);
+    if ([...rows, ...fixed.map((id) => edits[id])].some((r) => !r.date || !r.amount || r.date > today)) return setError(t("eRow"));
     if (owed < -0.004) return setError(t("eMuch"));
     setBusy(true); setError("");
-    const { error: e } = await createClient().rpc("financing_add_past", { p_purchase: f.id, p_expenses: pick, p_rows: rows.map((r) => ({ date: r.date, amount: r.amount, vendor: r.vendor })), p_absorb: absorb });
+    const { error: e } = await createClient().rpc("financing_add_past", { p_purchase: f.id, p_expenses: pick, p_rows: [...fixed.map((id) => ({ expense_id: id, ...edits[id] })), ...rows.map(({ k: _k, ...r }) => r)], p_absorb: absorb });
     if (e) { setBusy(false); return setError(/TOO_MUCH/.test(e.message) ? t("eMuch") : /NOT_FREE/.test(e.message) ? t("eFree") : /NO_ACCESS/.test(e.message) ? t("eAccess") : /BAD_/.test(e.message) ? t("eRow") : t("eGeneric")); }
     onDone(t("done", { n: count }));
   }
   const close = () => { if (!busy) onClose(); };
-  const lab = "mb-1 block text-[12px] font-medium text-slate-500";
 
   return (
     <FloatModal open onClose={close} label={t("title")} width={600}>
@@ -92,14 +103,23 @@ export default function PastPayments({ companyId, purchase: f, today, onClose, o
         <p className="text-[12.5px] text-slate-500">{t("foundHint")}</p>
         {list === null ? <p className="py-4 text-[13px] text-slate-500">{t("loading")}</p> : !shown.length ? <p className="py-4 text-[13px] text-slate-500">{t("none")}</p> : (
           <ul className="mt-1.5 divide-y divide-slate-100">
-            {shown.map((x) => (
-              <li key={x.id}><label className="flex cursor-pointer items-center gap-3 py-2.5">
-                <input type="checkbox" checked={pick.includes(x.id)} onChange={() => toggle(x.id)} className="h-[18px] w-[18px] shrink-0 accent-[#0b1f3a]" />
-                <span className="w-[6.4rem] shrink-0 text-[13px] tabular-nums text-slate-600">{fx.fmtD(x.expense_date)}</span>
-                <span className="min-w-0 flex-1 truncate text-[13.5px] font-medium text-[#0b1f3a]">{x.vendor || fx.cat(x.category)}</span>
-                <b className="shrink-0 text-[13.5px] font-semibold tabular-nums text-[#0b1f3a]">{fx.money(x.amount)}</b>
-              </label></li>
-            ))}
+            {shown.map((o) => { const x = now(o); return (
+              <li key={x.id}>
+                <div className="flex items-center gap-1">
+                  <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 py-2">
+                    <input type="checkbox" checked={pick.includes(x.id)} onChange={() => toggle(x.id)} className="h-[18px] w-[18px] shrink-0 accent-[#0b1f3a]" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block break-words text-[13.5px] font-medium text-[#0b1f3a]">{x.expense_date ? fx.fmtD(x.expense_date) : "—"}{x.receipt_time ? `, ${hourText(x.receipt_time)}` : ""} · {x.vendor || fx.cat(x.category)}</span>
+                      <span className="block truncate text-[12.5px] text-slate-500">{[x.payment_mode ? fx.pay(x.payment_mode) : "", x.reference || t("noRef")].filter(Boolean).join(" · ")}</span>
+                    </span>
+                    <b className="shrink-0 text-[13.5px] font-semibold tabular-nums text-[#0b1f3a]">{fx.money(x.amount)}</b>
+                  </label>
+                  <button type="button" onClick={() => edit(o)} aria-expanded={open === x.id} aria-label={t("edit")} title={t("edit")} className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-colors hover:bg-[#e9f7f4] hover:text-[#0f766e] ${open === x.id ? "bg-[#e9f7f4] text-[#0f766e]" : "text-slate-400"}`}>
+                    <svg viewBox="0 0 24 24" className="h-[17px] w-[17px]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" /></svg></button>
+                </div>
+                {open === x.id && edits[x.id] && <div className="pb-3 pt-1"><Fields d={edits[x.id]} set={(p) => setEdits((m) => ({ ...m, [o.id]: { ...m[o.id], ...p } }))} /></div>}
+              </li>
+            ); })}
           </ul>
         )}
 
@@ -108,18 +128,13 @@ export default function PastPayments({ companyId, purchase: f, today, onClose, o
           const twin = r.date && r.amount ? (list ?? []).some((x) => !pick.includes(x.id) && x.expense_date === r.date && x.amount === r.amount) || f.payments.some((p) => p.paid_on.slice(0, 10) === r.date && Number(p.amount) === r.amount) : false;
           return (
             <div key={r.k} className="mt-2 border-b border-slate-100 pb-3">
-              <div className="grid grid-cols-[minmax(0,1fr)_6.4rem_2rem] items-end gap-2 sm:grid-cols-[10.5rem_7.5rem_minmax(0,1fr)_2.25rem]">
-                <div className="min-w-0"><span className={lab}>{t("date")}</span><DatePicker value={r.date} onChange={(v) => setRow(r.k, { date: v })} /></div>
-                <div><span className={lab}>{t("amount")}</span><MoneyInput left value={r.amount} onChange={(n) => setRow(r.k, { amount: n })} ariaLabel={t("amount")} className="!h-[46px] !bg-slate-50 !text-[15px]" /></div>
-                <button type="button" onClick={() => setRows((rs) => rs.filter((x) => x.k !== r.k))} aria-label={t("remove")} title={t("remove")} className="flex h-[46px] w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-[#fff1f2] hover:text-[#be123c] sm:order-last">
-                  <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" /></svg></button>
-                <div className="col-span-3 min-w-0 sm:col-span-1"><span className={lab}>{t("who")}</span><input value={r.vendor} onChange={(e) => setRow(r.k, { vendor: e.target.value })} aria-label={t("who")} className="h-[46px] w-full rounded-lg border border-slate-200 bg-slate-50 px-3 text-[15px] focus:border-[#0b1f3a] focus:bg-white focus:outline-none" /></div>
-              </div>
+              <Fields d={r} set={(p) => setRow(r.k, p)} />
+              <button type="button" onClick={() => setRows((rs) => rs.filter((x) => x.k !== r.k))} className="mt-1.5 text-[12.5px] font-semibold text-[#be123c] hover:underline">{t("remove")}</button>
               {twin && <p className="mt-1.5 text-[12.5px] font-medium text-[#b45309]">{t("twin")}</p>}
             </div>
           );
         })}
-        <button type="button" onClick={() => { setError(""); setRows((rs) => [...rs, { k: Date.now() + rs.length, date: "", amount: 0, vendor: rs[rs.length - 1]?.vendor ?? f.vendor ?? "" }]); }} className="mt-2 inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 px-3 text-[13px] font-semibold text-[#0b1f3a] hover:bg-slate-50">
+        <button type="button" onClick={() => { setError(""); setRows((rs) => [...rs, { k: Date.now() + rs.length, date: "", time: "", amount: 0, vendor: rs[rs.length - 1]?.vendor ?? f.vendor ?? "", mode: rs[rs.length - 1]?.mode ?? "Zelle", reference: "" }]); }} className="mt-2 inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 px-3 text-[13px] font-semibold text-[#0b1f3a] hover:bg-slate-50">
           <span className="text-[16px] leading-none">+</span>{t("add")}</button>
 
         {opening > 0 && count > 0 && (
@@ -145,5 +160,23 @@ export default function PastPayments({ companyId, purchase: f, today, onClose, o
         </div>
       </div>
     </FloatModal>
+  );
+}
+
+// Los datos de un pago: los mismos para corregir uno que ya estaba y para agregar uno nuevo
+function Fields({ d, set }: { d: Data; set: (p: Partial<Data>) => void }) {
+  const t = useTranslations("pastPay");
+  const fx = useFinTx();
+  const lab = "mb-1 block text-[12px] font-medium text-slate-500";
+  const inp = "h-[46px] w-full min-w-0 appearance-none rounded-lg border border-slate-200 bg-slate-50 px-3 text-[15px] focus:border-[#0b1f3a] focus:bg-white focus:outline-none";
+  return (
+    <div className="grid grid-cols-2 gap-x-2 gap-y-2.5 sm:grid-cols-3">
+      <div className="min-w-0"><span className={lab}>{t("date")}</span><DatePicker value={d.date} onChange={(v) => set({ date: v })} /></div>
+      <div className="min-w-0"><span className={lab}>{t("time")}</span><input type="time" value={d.time} onChange={(e) => set({ time: e.target.value })} aria-label={t("time")} className={inp} /></div>
+      <div className="min-w-0"><span className={lab}>{t("amount")}</span><MoneyInput left value={d.amount} onChange={(n) => set({ amount: n })} ariaLabel={t("amount")} className="!h-[46px] !bg-slate-50 !text-[15px]" /></div>
+      <div className="min-w-0"><span className={lab}>{t("who")}</span><input value={d.vendor} onChange={(e) => set({ vendor: e.target.value })} aria-label={t("who")} className={inp} /></div>
+      <div className="min-w-0"><span className={lab}>{t("mode")}</span><SelectMenu ariaLabel={t("mode")} value={d.mode} onChange={(v) => set({ mode: v })} options={fx.payModes} /></div>
+      <div className="min-w-0"><span className={lab}>{t("ref")}</span><input value={d.reference} onChange={(e) => set({ reference: e.target.value })} aria-label={t("ref")} autoCapitalize="characters" className={inp} /></div>
+    </div>
   );
 }

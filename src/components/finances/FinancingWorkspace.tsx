@@ -9,12 +9,13 @@ import { askConfirm, confirmDelete } from "@/lib/confirm";
 import { useTranslations } from "next-intl";
 import { r2 } from "@/lib/finance-period";
 import { useFinTx } from "@/i18n/useFinTx";
-import { DueTone, FinPayment, Financed, dueOf, financingTotals, needsFinancingSql, nextAmount, progressOf, addMonthsIso, shiftOf, upcomingOf } from "@/lib/financing";
+import { DueTone, FinPayment, Financed, dueOf, financingTotals, needsFinancingSql, hourText, nextAmount, progressOf, addMonthsIso, shiftOf, upcomingOf } from "@/lib/financing";
 import { CATEGORIES } from "@/components/expenses/ExpensesWorkspace";
 import SelectMenu from "@/components/ui/SelectMenu";
 import DatePicker from "@/components/ui/DatePicker";
 import { Kpi, card, ghostBtn, tealBtn } from "@/components/finances/FinBits";
 import PastPayments from "@/components/finances/PastPayments";
+import PaymentReport from "@/components/finances/PaymentReport";
 import MoveDialog from "@/components/finances/MoveDialog";
 import type { MoveTo } from "@/lib/financing";
 
@@ -51,9 +52,9 @@ function useFinanceTx() {
 
 // Finances → Financing (Paso 5.10d): compras a pagos. Siempre a la vista: total, pagado, lo que se debe, cuotas que faltan y la próxima fecha.
 // Cada pago registrado entra solo a Expenses. Dueño y manager.
-export default function FinancingWorkspace({ companyId, today, list, needsSql, error, auto = null, moveTo = [] }: {
+export default function FinancingWorkspace({ companyId, companyName, today, list, needsSql, error, auto = null, moveTo = [] }: {
   moveTo?: MoveTo[]; // Paso F.1: otras compañías a donde se puede mover
-  companyId: string; today: string; list: Financed[]; needsSql: boolean; error: string;
+  companyId: string; companyName: string; today: string; list: Financed[]; needsSql: boolean; error: string;
   auto?: AutoFlags | null; // Paso 5.12: qué compras anotan sola su cuota (null = falta el SQL)
 }) {
   const { t: tt, fx, money, dayLong, dueLabel, payDay, err } = useFinanceTx();
@@ -64,6 +65,7 @@ export default function FinancingWorkspace({ companyId, today, list, needsSql, e
   // Paso F.2: ventana de pagos anteriores (al crear una compra se abre en cuanto llega a la lista)
   const [pastId, setPastId] = useState<string | null>(null);
   const past = list.find((x) => x.id === pastId) ?? null;
+  const [report, setReport] = useState<Financed | null>(null); // Paso F.3: reporte de pagos
   const [move, setMove] = useState<Financed | null>(null);
   const [openIds, setOpenIds] = useState<string[]>([]);
   const [note, setNote] = useState("");
@@ -139,6 +141,7 @@ export default function FinancingWorkspace({ companyId, today, list, needsSql, e
               {open ? tt("hidePayments") : tt("payments", { n: f.payments.length })}
             </button>
             {f.owed > 0.004 || f.opening_paid > 0 ? <button type="button" onClick={() => setPastId(f.id)} className="inline-flex h-9 items-center rounded-lg px-2.5 text-[13px] font-semibold text-[#0f766e] hover:bg-[#e9f7f4]">{tt("addPast")}</button> : null}
+            {f.paid > 0 && <button type="button" onClick={() => setReport(f)} className="inline-flex h-9 items-center rounded-lg px-2.5 text-[13px] font-semibold text-[#0f766e] hover:bg-[#e9f7f4]">{tt("payReport")}</button>}
             {/* Paso F.1: a la vista (antes estaban escondidos en los tres puntos) */}
             <span className="ml-auto flex items-center gap-0.5">
               <button type="button" onClick={() => setForm(f)} className="rounded-lg px-2.5 py-1.5 text-[12.5px] font-semibold text-slate-600 hover:bg-slate-100">{tt("edit")}</button>
@@ -159,11 +162,14 @@ export default function FinancingWorkspace({ companyId, today, list, needsSql, e
           <div className="animate-[bp-fade_0.2s_ease-out] border-t border-slate-100 bg-[#f8fafb] px-4 py-3 lg:px-5">
             <ul className="space-y-1.5 text-[13px]">
               {f.payments.map((p) => (
-                <li key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-0.5 rounded-lg bg-white px-3 py-2 ring-1 ring-slate-200">
+                <li key={p.id} className="flex items-center gap-x-3 rounded-lg bg-white px-3 py-2 ring-1 ring-slate-200">
                   <span className="font-semibold tabular-nums text-[#15803d]">{money(p.amount)}</span>
-                  <span className="min-w-0 flex-1 truncate text-slate-500">{dayLong(p.paid_on)}{p.vendor ? <b className="font-semibold text-[#0b1f3a]"> · {p.vendor}</b> : ""}{p.kind === "down" ? ` · ${tt("downPayment")}` : ""}{p.payment_mode ? ` · ${fx.pay(p.payment_mode)}` : ""}{p.reference ? ` · ${p.reference}` : ""}{p.notes && p.kind !== "down" ? ` · ${p.notes}` : ""}{p.created_by_name ? ` · ${tt("by", { name: p.created_by_name })}` : ""}</span>
+                  <span className="min-w-0 flex-1 text-slate-500">
+                    <span className="block text-[#0b1f3a]">{dayLong(p.paid_on)}{p.time ? `, ${hourText(p.time)}` : ""}{p.vendor ? <b className="font-semibold"> · {p.vendor}</b> : ""}{p.kind === "down" ? ` · ${tt("downPayment")}` : ""}</span>
+                    <span className="block break-words text-[12.5px]">{[p.payment_mode ? fx.pay(p.payment_mode) : "", p.reference, p.kind !== "down" ? p.notes : ""].filter(Boolean).join(" · ")}{p.created_by_name && <span className="hidden sm:inline"> · {tt("by", { name: p.created_by_name })}</span>}</span>
+                  </span>
                   <span className="ml-auto flex shrink-0 items-center gap-0.5">
-                    <button type="button" aria-label={tt("edit")} title={tt("edit")} onClick={() => (p.kind === "installment" ? setEditPay({ f, p }) : setForm(f))} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-[#e9f7f4] hover:text-[#0f766e]"><svg viewBox="0 0 24 24" className="h-[17px] w-[17px]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" /></svg></button>
+                    <button type="button" aria-label={tt("edit")} title={tt("edit")} onClick={() => (p.expense_id || p.kind === "installment" ? setEditPay({ f, p }) : setForm(f))} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-[#e9f7f4] hover:text-[#0f766e]"><svg viewBox="0 0 24 24" className="h-[17px] w-[17px]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" /></svg></button>
                     {p.kind === "installment" && <button type="button" aria-label={tt("delete")} title={tt("delete")} onClick={() => undo(f, p)} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-[#fff1f2] hover:text-[#be123c]"><svg viewBox="0 0 24 24" className="h-[17px] w-[17px]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" /></svg></button>}
                   </span>
                 </li>
@@ -223,9 +229,10 @@ export default function FinancingWorkspace({ companyId, today, list, needsSql, e
         </div>
       )}
       {past && <PastPayments key={past.id} companyId={companyId} purchase={past} today={today} onClose={() => setPastId(null)} onDone={(m) => { setOpenIds((o) => (o.includes(past.id) ? o : [...o, past.id])); setPastId(null); refresh(m); }} />}
+      {report && <PaymentReport purchase={report} company={companyName} onClose={() => setReport(null)} />}
       {move && <MoveDialog kind="financing" ids={[move.id]} what={move.name} companies={moveTo} onClose={() => setMove(null)} onDone={refresh} />}
       {pay && <PayDialog purchase={pay} today={today} onClose={() => setPay(null)} onDone={refresh} />}
-      {editPay && <PayDialog companyId={companyId} purchase={editPay.f} edit={editPay.p} today={today} onClose={() => setEditPay(null)} onDone={(m) => { setEditPay(null); refresh(m); }} />}
+      {editPay && <PayDialog purchase={editPay.f} edit={editPay.p} today={today} onClose={() => setEditPay(null)} onDone={(m) => { setEditPay(null); refresh(m); }} />}
     </div>
   );
 }
@@ -331,7 +338,7 @@ async function keepNextDue(companyId: string, f: Financed, newTracked: number) {
   }).then(() => undefined, () => undefined);
 }
 
-function PayDialog({ companyId = "", purchase: f, edit, today, onClose, onDone }: { companyId?: string; purchase: Financed; edit?: FinPayment; today: string; onClose: () => void; onDone: (msg: string) => void }) {
+function PayDialog({ purchase: f, edit, today, onClose, onDone }: { purchase: Financed; edit?: FinPayment; today: string; onClose: () => void; onDone: (msg: string) => void }) {
   const { t: tt, fx, money, dayLong, err } = useFinanceTx();
   // Editar = el mismo pago con sus datos; se puede subir hasta lo que se debe + lo que ya tenía
   const limit = r2(f.owed + (edit ? Number(edit.amount) || 0 : 0));
@@ -339,6 +346,7 @@ function PayDialog({ companyId = "", purchase: f, edit, today, onClose, onDone }
   const [date, setDate] = useState(edit?.paid_on?.slice(0, 10) ?? today);
   const [mode, setMode] = useState(edit ? edit.payment_mode ?? "" : "Bank Transfer");
   const [who, setWho] = useState(edit?.vendor ?? f.vendor ?? ""); // Paso F.2
+  const [time, setTime] = useState(edit?.time ?? ""); // Paso F.3
   const [ref, setRef] = useState(edit?.reference ?? "");
   const [notes, setNotes] = useState(edit?.notes ?? "");
   const [busy, setBusy] = useState(false);
@@ -356,18 +364,12 @@ function PayDialog({ companyId = "", purchase: f, edit, today, onClose, onDone }
     setBusy(true); setError("");
     const sb = createClient();
     if (edit) {
-      // Editar: se quita el pago viejo (y su gasto) y se anota con los datos nuevos; si algo falla, se deja como estaba
-      const { error: e1 } = await sb.rpc("financing_unpay", { p_payment: edit.id });
-      if (e1) { setBusy(false); return setError(err(e1)); }
-      const { error: e2 } = await sb.rpc("financing_pay", { p_purchase: f.id, p_amount: a, p_paid_on: date, p_mode: mode, p_reference: ref, p_notes: notes, p_vendor: who });
-      if (e2) {
-        await sb.rpc("financing_pay", { p_purchase: f.id, p_amount: Number(edit.amount), p_paid_on: edit.paid_on, p_mode: edit.payment_mode ?? "", p_reference: edit.reference ?? "", p_notes: edit.notes ?? "", p_vendor: edit.vendor ?? "" });
-        setBusy(false); return setError(err(e2));
-      }
-      await keepNextDue(companyId, f, Number(f.tracked) - Number(edit.amount) + a);
+      // Paso F.3: se corrige en su lugar (conserva su gasto, su recibo y la fecha del próximo pago)
+      const { error: e1 } = await sb.rpc("financing_edit_payment", { p_payment: edit.id, p_amount: a, p_paid_on: date, p_time: time, p_mode: mode, p_reference: ref, p_notes: notes, p_vendor: who });
+      if (e1) { setBusy(false); return setError(/BAD_DATE/.test(e1.message) ? tt("eDate") : /TOO_MUCH/.test(e1.message) ? tt("eOverOwed", { amt: money(limit) }) : err(e1)); }
       return onDone(tt("payEdited", { amt: money(a) }));
     }
-    const { error: e } = await sb.rpc("financing_pay", { p_purchase: f.id, p_amount: a, p_paid_on: date, p_mode: mode, p_reference: ref, p_notes: notes, p_vendor: who });
+    const { error: e } = await sb.rpc("financing_pay", { p_purchase: f.id, p_amount: a, p_paid_on: date, p_mode: mode, p_reference: ref, p_notes: notes, p_vendor: who, p_time: time });
     if (e) { setBusy(false); return setError(err(e)); }
     onDone(a >= f.owed - 0.004 ? tt("paidOffName", { name: f.name }) : tt("recorded", { amt: money(a) }));
   }
@@ -380,18 +382,21 @@ function PayDialog({ companyId = "", purchase: f, edit, today, onClose, onDone }
           <div><p className="mb-1 text-[12.5px] font-medium text-slate-500">{tt("amountPaid")}</p>
             <div className="relative"><span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">$</span>
               <input inputMode="decimal" autoFocus value={amount} onChange={(e) => setAmount(e.target.value)} aria-label={tt("amountPaid")} className={`${inputClass} pl-7`} /></div>
-            <p className="mt-1 text-[12px] text-slate-400">{tt("payMoreHint", { amt: money(limit) })}</p></div>
+            {!edit && <p className="mt-1 text-[12px] text-slate-500">{tt("payMoreHint", { amt: money(limit) })}</p>}</div>
           <div className="grid grid-cols-2 gap-3">
             <div><p className="mb-1 text-[12.5px] font-medium text-slate-500">{tt("datePaid")}</p><DatePicker value={date} onChange={setDate} /></div>
-            <div><p className="mb-1 text-[12.5px] font-medium text-slate-500">{tt("paidWith")}</p><SelectMenu ariaLabel={tt("paidWith")} value={mode} onChange={setMode} options={fx.payModes} /></div>
+            <div><p className="mb-1 text-[12.5px] font-medium text-slate-500">{tt("time")} <span className="font-normal text-slate-400">· {tt("optional")}</span></p><input type="time" value={time} onChange={(e) => setTime(e.target.value)} aria-label={tt("time")} className={`${inputClass} h-[46px] min-w-0 appearance-none !px-3`} /></div>
           </div>
-          <div><p className="mb-1 text-[12.5px] font-medium text-slate-500">{tt("who")}</p><input value={who} onChange={(e) => setWho(e.target.value)} aria-label={tt("who")} className={inputClass} /></div>
+          <div className="grid grid-cols-2 gap-3">
+            <div><p className="mb-1 text-[12.5px] font-medium text-slate-500">{tt("paidWith")}</p><SelectMenu ariaLabel={tt("paidWith")} value={mode} onChange={setMode} options={fx.payModes} /></div>
+            <div><p className="mb-1 text-[12.5px] font-medium text-slate-500">{tt("who")}</p><input value={who} onChange={(e) => setWho(e.target.value)} aria-label={tt("who")} className={inputClass} /></div>
+          </div>
           <div><p className="mb-1 text-[12.5px] font-medium text-slate-500">{tt("reference")} <span className="font-normal text-slate-400">· {tt("optional")}</span></p>
             <input value={ref} onChange={(e) => setRef(e.target.value)} placeholder={tt("confNumber")} aria-label={tt("reference")} className={inputClass} /></div>
-          <div><p className="mb-1 text-[12.5px] font-medium text-slate-500">{tt("note")} <span className="font-normal text-slate-400">· {tt("optional")}</span></p>
-            <input value={notes} onChange={(e) => setNotes(e.target.value)} aria-label={tt("note")} className={inputClass} /></div>
+          {edit?.kind !== "down" && <div><p className="mb-1 text-[12.5px] font-medium text-slate-500">{tt("note")} <span className="font-normal text-slate-400">· {tt("optional")}</span></p>
+            <input value={notes} onChange={(e) => setNotes(e.target.value)} aria-label={tt("note")} className={inputClass} /></div>}
         </div>
-        <p className="mt-3 rounded-xl bg-[#e9f7f4] px-3.5 py-2.5 text-[12.5px] text-[#0f5f59]">{tt("addsAs", { cat: fx.cat(f.category) })}</p>
+        {!edit && <p className="mt-3 rounded-xl bg-[#e9f7f4] px-3.5 py-2.5 text-[12.5px] text-[#0f5f59]">{tt("addsAs", { cat: fx.cat(f.category) })}</p>}
         {error && <p role="alert" className="mt-3 text-[13px] text-[#be123c]">{error}</p>}
         <div className="mt-4 flex justify-end gap-2">
           <button type="button" onClick={onClose} disabled={busy} className={ghostBtn}>{tt("cancel")}</button>

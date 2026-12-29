@@ -7,9 +7,15 @@ import type { Notice } from "@/lib/notifications";
 //   pagado = enganche + cuotas pagadas antes de anotarla aquí + pagos registrados   ·   se debe = total − pagado
 // Las cuentas (pagado, se debe, cuotas que faltan, próxima fecha) las entrega financing_list() ya hechas.
 // =====================================================================
+// Paso F.3: 'HH:MM' → '2:35 PM' (así sale en la pantalla y en el reporte)
+export const hourText = (hm: string | null | undefined) => {
+  const m = /^(\d{2}):(\d{2})/.exec(hm ?? ""); if (!m) return "";
+  const h = Number(m[1]); return `${h % 12 || 12}:${m[2]} ${h < 12 ? "AM" : "PM"}`;
+};
 export type FinPayment = {
   id: string; kind: "down" | "installment"; amount: number; paid_on: string; payment_mode: string | null; reference: string | null; notes: string | null;
   expense_id: string | null; created_by_name: string | null; vendor?: string | null; // Paso F.2: a quién se le dio
+  time?: string | null; // Paso F.3: hora 'HH:MM'
 };
 export type Financed = {
   id: string; name: string; vendor: string | null; category: string; purchased_on: string | null; total: number; down_payment: number; opening_paid: number;
