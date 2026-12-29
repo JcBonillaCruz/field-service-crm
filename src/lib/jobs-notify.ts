@@ -80,13 +80,13 @@ ${o.button ? `<tr><td style="padding:4px 30px 18px"><a href="${esc(o.button.url)
 </table></td></tr></table></body></html>`;
 }
 
-export async function sendEmail(o: { brand: Brand; to: string[]; subject: string; html: string; text: string }) {
+export async function sendEmail(o: { brand: Brand; to: string[]; subject: string; html: string; text: string; attachments?: { filename: string; content: string }[] }) {
   const key = process.env.RESEND_API_KEY, from = process.env.SALES_FROM_EMAIL;
   const to = o.to.filter((e) => /^\S+@\S+\.\S+$/.test(e));
   if (!key || !from || !to.length) return false;
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from: `${o.brand.companyName.replace(/[<>"]/g, "")} <${from}>`, to, reply_to: o.brand.replyTo || undefined, subject: o.subject, html: o.html, text: o.text }),
+    body: JSON.stringify({ from: `${o.brand.companyName.replace(/[<>"]/g, "")} <${from}>`, to, reply_to: o.brand.replyTo || undefined, subject: o.subject, html: o.html, text: o.text, ...(o.attachments?.length ? { attachments: o.attachments } : {}) }),
   }).catch(() => null);
   return Boolean(res?.ok);
 }

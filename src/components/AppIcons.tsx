@@ -269,6 +269,24 @@ export function WhoArt({ who, size = 22, className = "" }: { who: WhoKind; size?
   );
 }
 
+// Paso M.5a · Marketing: ficha en el mapa con sus estrellas y la gráfica que sube
+export function MarketingArt({ size = 48, className = "" }: { size?: number; className?: string }) {
+  return (
+    <svg viewBox="0 0 48 48" width={size} height={size} className={className} aria-hidden="true">
+      <circle cx="24" cy="25" r="20" fill="#e6f4f1" />
+      <path d="M6 15.5 17 11l13 4.5L42 11v26l-12 4.5L17 37 6 41.5z" fill="#fff" stroke="#56708f" strokeWidth="1.4" strokeLinejoin="round" />
+      <path d="M6 15.5 17 11v26L6 41.5zM30 15.5 42 11v26l-12 4.5z" fill="#d5e8f7" />
+      <path d="M17 11v26M30 15.5v26" stroke="#56708f" strokeWidth="1.2" />
+      <path d="M9 33.5 17 28l6 4 7-6.5 9 2" fill="none" stroke="#3db54a" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+      <g className="origin-[24px_24px] transition-transform duration-300 group-hover/app:-translate-y-0.5 group-hover:-translate-y-0.5">
+        <path d="M24 28.5c-5.2-5.4-8.4-9.6-8.4-13.9a8.4 8.4 0 0 1 16.8 0c0 4.3-3.2 8.5-8.4 13.9z" fill="#e8713a" stroke="#b34a17" strokeWidth="1.2" strokeLinejoin="round" />
+        <circle cx="24" cy="14.6" r="5.4" fill="#fff" />
+        <path d="m24 11 1.15 2.33 2.57.37-1.86 1.81.44 2.56L24 16.86l-2.3 1.21.44-2.56-1.86-1.81 2.57-.37z" fill="#f5b52a" stroke="#e59a17" strokeWidth=".5" strokeLinejoin="round" />
+      </g>
+    </svg>
+  );
+}
+
 // Etiqueta con solo borde (sin fondo, esquinas de 10 px): "Solo tú", "Suma 100%", "Borrador"…
 export function OutlineTag({ children, tone = "orange", className = "" }: { children: React.ReactNode; tone?: "orange" | "green" | "red" | "gray" | "teal"; className?: string }) {
   const c = { orange: "#e8713a", green: "#059669", red: "#e11d48", gray: "#94a3b8", teal: "#14a39a" }[tone];

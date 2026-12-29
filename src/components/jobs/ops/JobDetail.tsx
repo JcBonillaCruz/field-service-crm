@@ -28,6 +28,7 @@ import PermitCard from "@/components/permits/PermitCard";
 import type { Permit } from "@/lib/permits";
 import JobForms from "@/components/jobs/forms/JobForms";
 import PoolVisit from "@/components/pools/PoolVisit";
+import TreeJob from "@/components/trees/TreeJob";
 import SiteEquipment from "@/components/jobs/forms/SiteEquipment";
 import JobNumberGear from "@/components/jobs/ops/JobNumberGear";
 import JobCoupon from "@/components/jobs/JobCoupon";
@@ -297,6 +298,8 @@ export default function JobDetail({ companyId, data, docs, photoUrls, isOwner, s
               {feeAdded && <span className="rounded-full bg-white px-3 py-1 text-[12.5px] font-semibold text-[#4338ca] ring-1 ring-[#c7d2fe]">{T("feeAddedTag")}</span>}
             </section>
           )}
+          {/* Paso M.4b: árboles, arriba para que se vea lo que espera por los cables o lo que falta agendar */}
+          {mod === "landscaping" && <TreeJob office jobId={j.id} companyId={companyId} visitId={cv?.id ?? null} customer={j.customer_name} onToast={flash} />}
           {/* Lo que hay que hacer */}
           {(j.description || j.tech_notes || j.office_notes || (j.status === "on_hold" && j.hold_note)) && (
             <section className={`${card} p-5`}>

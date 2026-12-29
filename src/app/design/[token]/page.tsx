@@ -1,7 +1,7 @@
 import { headers } from "next/headers";
 import { admin, pushToCompany } from "@/lib/push";
 import { shareLang } from "@/lib/sales-mail";
-import { whiteRow } from "@/lib/white-label";
+import { brandRow } from "@/lib/white-label";
 import { normalizeOrder, orderCode } from "@/lib/cabinet-shop";
 import DesignApproval, { type DesignView } from "@/components/shop/DesignApproval";
 
@@ -36,7 +36,7 @@ export default async function DesignPage({ params, searchParams }: { params: { t
     db.from("sales_prefs").select("logo_url, org_info").eq("company_id", cid).maybeSingle(),
     o.customer_id ? db.from("customers").select("display_name").eq("id", o.customer_id).maybeSingle() : Promise.resolve({ data: null }),
     db.from("construction_photos").select("path, shop_kind, caption").eq("cabinet_order_id", o.id).in("shop_kind", ["design", "measure"]).order("created_at").limit(60),
-    whiteRow(db, cid),
+    brandRow(db, cid),
   ]);
   const list = (photos ?? []) as { path: string; shop_kind: string; caption: string | null }[];
   const signed = list.length ? (await db.storage.from("job-photos").createSignedUrls(list.map((p) => p.path), 60 * 60 * 6)).data ?? [] : [];

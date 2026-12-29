@@ -149,6 +149,11 @@ export function SendEmailModal({ open, onClose, doc, companyName, actor, reminde
   const [book, setBook] = useState<Contact[]>([]);
   // Todos los correos guardados del cliente; si uno dice "Invoices"/"Billing" o "Quotes", se elige solo
   useEffect(() => {
+    if (open && !doc.customer_id && doc.lead_id) {
+      let on = true;
+      db().from("leads").select("email").eq("id", doc.lead_id).maybeSingle().then(({ data }) => { const m = (data as { email: string | null } | null)?.email; if (on) { setBook([]); if (m && !doc.emails.length) setTo([m]); } });
+      return () => { on = false; };
+    }
     if (!open || !doc.customer_id) { setBook([]); return; }
     let alive = true;
     db().from("customer_emails").select("email, label, is_primary").eq("customer_id", doc.customer_id).order("position").then(({ data }) => {
@@ -201,6 +206,7 @@ export function SendEmailModal({ open, onClose, doc, companyName, actor, reminde
     const j = await res.json().catch(() => ({}));
     setBusy(false);
     if (!res.ok) { setError(j.error || t("eSend")); if (j.code === "not_configured") setFallback(true); return; }
+    if (!doc.customer_id && doc.lead_id && to[0]) await db().from("leads").update({ email: to[0] }).eq("id", doc.lead_id).is("email", null); // Paso P.2
     // Paso 7.5b: el reporte mandado queda en el historial del trabajo (con lo que se eligió incluir)
     // Paso 7.7: además se guarda con su enlace, así el cliente también lo abre desde el enlace de la factura
     if (extra && sentReport) {
@@ -323,6 +329,11 @@ export function ShareModal({ open, onClose, doc, actor, companyName = "", lang =
   }, [open, doc]);
   // Teléfonos del cliente para mandarlo por mensaje o WhatsApp (se elige el principal; puedes cambiarlo con un toque)
   useEffect(() => {
+    if (open && !doc.customer_id && doc.lead_id) {
+      setPhones([]);
+      db().from("leads").select("phone").eq("id", doc.lead_id).maybeSingle().then(({ data }) => { const p = (data as { phone: string | null } | null)?.phone; if (p) setPhone(p); });
+      return;
+    }
     if (!open || !doc.customer_id) { setPhones([]); return; }
     db().from("customer_phones").select("number, label, is_primary").eq("customer_id", doc.customer_id).order("position").then(({ data }) => {
       const list = ((data ?? []) as { number: string; label: string | null; is_primary: boolean }[]).filter((x) => x.number).map((x) => ({ value: x.number, label: x.label, is_primary: x.is_primary }));
@@ -342,6 +353,8 @@ export function ShareModal({ open, onClose, doc, actor, companyName = "", lang =
     if (channel === "native" && navigator.share) { try { await navigator.share({ title: `${noun} ${doc.number}`, text }); } catch { return; } }
     else if (channel === "whatsapp") window.open(`https://wa.me/${intl}?text=${encodeURIComponent(text)}`, "_blank");
     else window.location.href = `sms:${digits ? `+${intl}` : ""}${/iPhone|iPad|Mac/.test(navigator.userAgent) ? "&" : "?"}body=${encodeURIComponent(text)}`;
+    // Paso P.2: el teléfono que se escribió para mandarla se guarda en el prospecto (si no tenía)
+    if (!doc.customer_id && doc.lead_id && digits.length >= 7) await db().from("leads").update({ phone }).eq("id", doc.lead_id).is("phone", null);
     const how = channel === "whatsapp" ? "WhatsApp" : channel === "sms" ? "text message" : "the phone's share menu";
     await db().from("sales_docs").update({ ...(doc.status === "draft" ? { status: "sent", sent_at: new Date().toISOString() } : {}) }).eq("id", doc.id);
     await logActivity(doc.company_id, doc.kind, doc.id, `${noun} shared by ${how}${digits ? ` to ${phone}` : ""}`, actor);

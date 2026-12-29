@@ -1,7 +1,9 @@
+import { noBrandNow } from "@/lib/report-pdf";
 import { createClient } from "@/lib/supabase/client";
 import { addressLine, SiteAddress } from "@/lib/jobs";
-import { DRAIN_PROBLEMS, FormData, FormDef, FormKind, readSignature, FormTx, displayValue, formTitle, localizeSections, readFindings, visibleSections } from "@/lib/job-forms";
+import { DRAIN_PROBLEMS, OFFICE_NOTE, FormData, FormDef, FormKind, readSignature, FormTx, displayValue, formTitle, localizeSections, readFindings, readMedia, visibleSections } from "@/lib/job-forms";
 import { DocLang, docLangOf, reportTx } from "@/lib/doc-lang";
+import { type ReportPool, type ReportTrade, tradeSections } from "@/lib/report-trade";
 import { signJobFiles } from "@/lib/job-storage";
 import { pdfFileName } from "@/lib/report-pdf";
 import { SRDoc, SRSection, SRTemplate, SR_TEMPLATES, buildServiceReportPdf } from "@/lib/service-report-pdf";
@@ -14,18 +16,18 @@ import { SRDoc, SRSection, SRTemplate, SR_TEMPLATES, buildServiceReportPdf } fro
 // Nunca lleva precios, costos, ganancias ni notas de la oficina.
 // =====================================================================
 export const MAX_REPORT_PHOTOS = 24;
-export type SRShow = { reason: boolean; arrival: boolean; checklist: boolean; checklistWho: boolean; forms: boolean; items: boolean; equipment: boolean; notes: boolean; final: boolean; signature: boolean; photos: boolean; message: boolean };
-export type SROptions = { template: SRTemplate; brand: string | null; show: SRShow; photoPaths: string[] | null; noteIds: string[] | null; message: string };
+export type SRShow = { reason: boolean; trade: boolean; arrival: boolean; checklist: boolean; checklistWho: boolean; forms: boolean; items: boolean; equipment: boolean; notes: boolean; final: boolean; signature: boolean; photos: boolean; message: boolean };
+export type SROptions = { template: SRTemplate; brand: string | null; accent?: string | null; show: SRShow; photoPaths: string[] | null; noteIds: string[] | null; message: string };
 const isHex = (v: unknown): v is string => typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v);
 export const defaultSROptions = (): SROptions => ({
   template: "classic", brand: null,
-  show: { reason: true, arrival: true, checklist: true, checklistWho: true, forms: true, items: true, equipment: true, notes: false, final: true, signature: true, photos: true, message: false },
+  show: { reason: true, trade: true, arrival: true, checklist: true, checklistWho: true, forms: true, items: true, equipment: true, notes: false, final: true, signature: true, photos: true, message: false },
   photoPaths: null, noteIds: null, message: "",
 });
 export function normalizeSROptions(o: Partial<SROptions> | null | undefined): SROptions {
   const d = defaultSROptions();
   if (!o) return d;
-  return { template: SR_TEMPLATES.includes(o.template as SRTemplate) ? (o.template as SRTemplate) : d.template, brand: isHex(o.brand) ? o.brand : null,
+  return { template: SR_TEMPLATES.includes(o.template as SRTemplate) ? (o.template as SRTemplate) : d.template, brand: isHex(o.brand) ? o.brand : null, accent: isHex(o.accent) ? o.accent : null,
     show: { ...d.show, ...(o.show ?? {}) }, photoPaths: Array.isArray(o.photoPaths) ? o.photoPaths : null,
     noteIds: Array.isArray(o.noteIds) ? o.noteIds : null, message: typeof o.message === "string" ? o.message : "" };
 }
@@ -47,6 +49,7 @@ type Clean = { enabled: boolean; review?: { arrival_status: "ok" | "issues" | nu
 
 // Todo lo necesario para armar el reporte las veces que haga falta (las fotos se convierten una sola vez)
 export type ReportSource = {
+  trade?: ReportTrade; // Paso M.3h: alberca o árboles
   raw: Raw; clean: Clean; companyName: string; companyLines: string[]; logo: Uint8Array | null; custLang: DocLang;
   brandColor: string | null; // color de marca de la empresa (el mismo de cotizaciones y facturas, si lo eligió)
   photos: { path: string; kind: string; caption: string | null; created_at: string; by: string | null; marked: boolean }[];
@@ -119,7 +122,7 @@ async function toJpg(url: string, max = 1000): Promise<Uint8Array | null> {
     return out ? new Uint8Array(await out.arrayBuffer()) : null;
   } catch { return null; }
 }
-async function logoBytes(companyId: string): Promise<Uint8Array | null> {
+export async function logoBytes(companyId: string): Promise<Uint8Array | null> {
   try {
     const { companyLogoPng } = await import("@/lib/count-pdf");
     const png = await companyLogoPng(companyId);
@@ -130,31 +133,62 @@ async function logoBytes(companyId: string): Promise<Uint8Array | null> {
   } catch { return null; }
 }
 
+// Alberca: la última visita guardada de cada alberca en este trabajo. Árboles: los de este trabajo. Si algo falla, el reporte sale sin eso.
+async function loadTrade(jobId: string, companyId: string): Promise<ReportTrade> {
+  const sb = createClient();
+  const [pv, st, tr] = await Promise.all([
+    sb.from("pool_visits").select("pool_id, readings, doses, tasks, done_at, pool:pools(name, water)").eq("job_id", jobId).order("done_at", { ascending: false }).limit(20),
+    sb.from("pool_settings").select("ranges").eq("company_id", companyId).maybeSingle(),
+    sb.rpc("tree_job_page", { p_job: jobId }),
+  ]);
+  const seen = new Set<string>(), pools: ReportPool[] = [];
+  for (const v of (pv.data ?? []) as unknown as (Omit<ReportPool, "name" | "water" | "settings"> & { pool_id: string; pool: { name: string | null; water: ReportPool["water"] } | null })[]) {
+    if (seen.has(v.pool_id)) continue;
+    seen.add(v.pool_id);
+    pools.push({ name: v.pool?.name ?? null, water: v.pool?.water ?? "chlorine", settings: st.data as ReportPool["settings"], readings: v.readings ?? {}, done_at: v.done_at, doses: (v.doses ?? []).map((d) => ({ ...d, amount: Number(d.amount) || 0 })), tasks: v.tasks ?? [] });
+  }
+  return { pools, trees: tr.error ? null : (tr.data as ReportTrade["trees"]) };
+}
+
 export async function loadReportSource(jobId: string): Promise<ReportSource | { error: string }> {
   const sb = createClient();
   const { data, error } = await sb.rpc("tech_job", { p_job: jobId });
   if (error || !data) return { error: "The job couldn't be loaded." };
   const raw = data as Raw;
   const companyId = raw.job.company_id;
-  const [cleanRes, co, prefs, logo, custLang] = await Promise.all([
+  const [cleanRes, co, prefs, logo, custLang, trade] = await Promise.all([
     sb.rpc("clean_review_get", { p_job: jobId, p_visit: null }),
     sb.from("companies").select("name").eq("id", companyId).maybeSingle(),
     sb.from("sales_prefs").select("org_info, pdf_settings").eq("company_id", companyId).maybeSingle(),
     logoBytes(companyId),
     customerLangOfJob(jobId),
+    loadTrade(jobId, companyId),
   ]);
   const clean = (cleanRes.error || !cleanRes.data ? { enabled: false } : cleanRes.data) as Clean;
   const org = ((prefs.data?.org_info ?? {}) as { address?: string; phone?: string; email?: string; website?: string });
   const photos = (raw.photos ?? []).filter((p) => isImage(p.path) && p.file_type !== "pdf")
     // Paso 11.5: si la foto tiene marcas, al reporte va la versión marcada
     .map((p) => ({ path: p.marked_path || p.path, kind: p.kind, caption: p.caption, created_at: p.created_at, by: p.uploaded_by_name ?? null, marked: Boolean(p.marked_path) }));
+  // Paso M.3h: las fotos que el técnico puso dentro del formulario también son del trabajo (la cámara de drenaje, solo si la dejó marcada para el reporte)
+  const have = new Set(photos.map((p) => p.path));
+  for (const f of raw.forms ?? []) {
+    const fd = (f.data ?? {}) as FormData;
+    if (f.kind === "drain_camera" && !fd.in_report) continue;
+    for (const sec of visibleSections(f.kind, fd, f.def)) for (const y of sec.fields) {
+      if (y.type !== "photos" && y.type !== "media") continue;
+      for (const m of readMedia(fd[y.key]).photos) if (m.p && isImage(m.p) && !have.has(m.p)) {
+        have.add(m.p);
+        photos.push({ path: m.p, kind: m.t === "camera" ? "other" : m.t, caption: m.ft ? `${m.ft} ft` : null, created_at: f.submitted_at ?? "", by: f.submitted_by_name, marked: false });
+      }
+    }
+  }
   const notes = (raw.events ?? []).filter((e) => e.kind === "note" && (e.message || e.detail)).map((e) => ({ id: e.id, text: (e.detail || e.message || "").trim(), by: e.actor_name, at: e.created_at }));
   const paths = [...photos.map((p) => p.path), ...(clean.issues ?? []).flatMap((i) => i.photos), ...(clean.review?.sign_path ? [clean.review.sign_path] : [])];
   const urls = paths.length ? await signJobFiles(jobId, paths) : {};
   const accent = (prefs.data?.pdf_settings as { accent?: string } | null)?.accent;
   return {
     brandColor: isHex(accent) ? accent : null,
-    raw, clean, companyName: (co.data?.name as string | undefined) ?? "", logo, custLang,
+    trade, raw, clean, companyName: (co.data?.name as string | undefined) ?? "", logo, custLang,
     companyLines: [org.phone, org.email, org.website, org.address].filter((x): x is string => Boolean(x && x.trim())),
     photos, notes, urls, jpgs: new Map(),
   };
@@ -195,6 +229,8 @@ export async function buildServiceReportDoc(src: ReportSource, opts: SROptions, 
   if (show.message && opts.message.trim()) sections.push({ kind: "message", title: x.message, text: opts.message.trim() });
   if (show.reason && j.description?.trim()) sections.push({ kind: "text", title: R.reason, text: j.description.trim() });
 
+  if (show.trade) sections.push(...tradeSections(src.trade, lang));
+
   // Revisión al llegar
   const rv = src.clean.review;
   if (show.arrival && src.clean.enabled && rv?.arrival_status) {
@@ -230,8 +266,9 @@ export async function buildServiceReportDoc(src: ReportSource, opts: SROptions, 
       // Paso M.1: la cámara de drenaje sale en el reporte solo si el técnico lo dejó marcado
       if (f.kind === "drain_camera" && !fd.in_report) continue;
       const rows: { cells: string[]; section?: boolean }[] = [];
+      const office = new Set(visibleSections(f.kind, fd, f.def).flatMap((s) => s.fields).filter((y) => y.label === OFFICE_NOTE).map((y) => y.key)); // es para la oficina: el cliente nunca la ve
       for (const s of localizeSections(f.kind, visibleSections(f.kind, fd, f.def), ftx.tx)) {
-        const filled = s.fields.filter((y) => y.key !== "in_report").map((y) => [y.label, displayValue(y, fd[y.key], R.yes)] as const).filter(([, v]) => v);
+        const filled = s.fields.filter((y) => y.key !== "in_report" && !office.has(y.key)).map((y) => [y.label, displayValue(y, fd[y.key], R.yes)] as const).filter(([, v]) => v);
         // Problemas de la línea: "38 ft · Raíces"
         if (s.fields.some((y) => y.type === "drain")) for (const x of readFindings(fd.findings)) filled.push([`${x.ft} ft`, `${DRAIN_PROBLEMS.find((o) => o.value === x.problem)?.label ?? x.problem}${x.note ? ` · ${x.note}` : ""}`]);
         if (!filled.length) continue;
@@ -278,7 +315,8 @@ export async function buildServiceReportDoc(src: ReportSource, opts: SROptions, 
   }
 
   return {
-    template: opts.template, brand: opts.brand, lang, title: R.title,
+    template: opts.template, brand: opts.brand, accent: opts.accent, lang, title: R.title,
+    noBrand: noBrandNow(),
     company: { name: src.companyName, lines: src.companyLines, logo: src.logo },
     headline: { customer: j.customer_name, address: addressLine(j.site_address) || R.visit, number: R.jobNo(j.number) },
     facts, sections, thanks: R.thanks(src.companyName), footer: `${R.title} · ${R.jobNo(j.number)}`,

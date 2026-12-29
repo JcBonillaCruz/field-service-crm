@@ -54,7 +54,7 @@ export default function InstallPrompt() {
   useEffect(() => {
     const e = detectIos(); setEnv(e);
     if (!e.ios || isStandalone()) return;
-    if (/^\/(share|print)\//.test(pathname || "")) return; // páginas que ven TUS clientes: nunca
+    if (/^\/(share|print|client)\//.test(pathname || "")) return; // páginas que ven TUS clientes: nunca
     try {
       const until = Number(localStorage.getItem(HIDE_KEY) || 0);
       if (until > Date.now()) return;

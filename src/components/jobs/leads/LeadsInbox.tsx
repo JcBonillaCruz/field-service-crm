@@ -25,6 +25,7 @@ export default function LeadsInbox({ companyId, initial, openId, canSetup }: { c
   // Paso 10.5o: si llegas desde el aviso (?lead=…), se abre la pestaña de ese lead
   const [tab, setTab] = useState<Tab>(() => { const o = initial.find((l) => l.id === openId); return o ? (o.status as Tab) : initial.some((l) => l.status === "new") ? "new" : initial.some((l) => l.status === "contacted") ? "contacted" : "all"; });
   const [hl, setHl] = useState<string | null>(openId ?? null); // el lead que late en ámbar
+  const tp = useTranslations("prospects");
   const [q, setQ] = useState("");
   const [open, setOpen] = useState<Lead | null>(() => initial.find((l) => l.id === openId) ?? null);
 
@@ -32,7 +33,7 @@ export default function LeadsInbox({ companyId, initial, openId, canSetup }: { c
   useEffect(() => {
     const sb = createClient();
     let tm: ReturnType<typeof setTimeout>;
-    const load = () => sb.from("leads").select(LEAD_SELECT).eq("company_id", companyId).order("created_at", { ascending: false }).limit(500)
+    const load = () => sb.from("leads").select(LEAD_SELECT).eq("company_id", companyId).neq("source", "manual").order("created_at", { ascending: false }).limit(500)
       .then(({ data, error }) => { if (!error) setRows((data ?? []) as Lead[]); });
     const off = onLive(["leads"], () => { clearTimeout(tm); tm = setTimeout(load, 400); });
     return () => { clearTimeout(tm); off(); };
@@ -64,6 +65,7 @@ export default function LeadsInbox({ companyId, initial, openId, canSetup }: { c
           </div>
         </div>
         <div className="flex items-center gap-2">
+        <Link prefetch={false} href="/dashboard/prospects" className="inline-flex h-10 items-center whitespace-nowrap rounded-xl bg-[#0b1f3a] px-4 text-[14px] font-semibold text-white transition-colors hover:bg-[#152b4d]">{tp("title")}</Link>
         <Link prefetch={false} href="/dashboard/pipeline" className="inline-flex h-10 items-center gap-2 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-4 text-[14px] font-semibold text-slate-700 transition-colors hover:border-[#0f766e] hover:text-[#0f766e]">{t("pipeline")}</Link>
         {canSetup && <Link prefetch={false} href="/dashboard/jobs/settings?sec=booking" className="inline-flex h-10 items-center gap-2 rounded-xl border border-[#0f766e] px-4 text-[14px] font-semibold text-[#0f766e] transition-colors hover:bg-[#f3fbf8]">{t("forms")}</Link>}
         </div>

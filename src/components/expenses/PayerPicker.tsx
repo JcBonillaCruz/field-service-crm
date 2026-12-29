@@ -7,6 +7,9 @@ import { createClient } from "@/lib/supabase/client";
 import { formatPhone, initials, softColor } from "@/lib/types";
 import { inputClass } from "@/components/customers/ui";
 import type { PayerOption } from "@/components/expenses/ExpensesWorkspace";
+import StreetAutocomplete from "@/components/customers/StreetAutocomplete";
+import { EMPTY_SITE, NewSite, insertSite, siteBlank, siteReady } from "@/components/jobs/NewSiteBox";
+import PopLayer from "@/components/jobs/forms/PopLayer";
 import Nickname from "@/components/customers/Nickname";
 
 // =====================================================================
@@ -32,7 +35,9 @@ function Dot({ name, seed, size = 30 }: { name: string; seed: string; size?: num
   return <span className="flex shrink-0 items-center justify-center rounded-full font-semibold" style={{ width: size, height: size, background: c.bg, color: c.text, fontSize: size * 0.38 }}>{initials(name)}</span>;
 }
 
-export default function PayerPicker({ companyId, people, customerId, name, onPick, onType, onCreated, hint, big }: {
+export default function PayerPicker({ companyId, people, customerId, name, onPick, onType, onCreated, hint, big, withSite, siteRequired }: {
+  siteRequired?: boolean; // la dirección no se puede dejar en blanco (visita de árboles)
+  withSite?: boolean; // también pide la dirección del trabajo (opcional)
   big?: boolean; // ventanas nuevas: buscador grande, sin texto de ayuda
   companyId: string; people: PayerOption[]; customerId: string | null; name: string; hint?: string;
   onPick: (c: PayerOption | null) => void; onType: (text: string) => void; onCreated: (c: PayerOption) => void;
@@ -48,11 +53,6 @@ export default function PayerPicker({ companyId, people, customerId, name, onPic
     return people.filter((p) => { const blob = fold(`${p.display_name} ${p.nickname ?? ""} ${p.company_name ?? ""} ${p.email ?? ""} ${p.phone ?? ""}`); return terms.every((w) => blob.includes(w)); }).slice(0, 50);
   }, [people, query]);
   const exact = list.some((p) => fold(p.display_name) === fold(query.trim()));
-
-  if (creating !== null) {
-    return <QuickCustomer companyId={companyId} initial={creating} onCancel={() => setCreating(null)}
-      onSaved={(c) => { setCreating(null); setQuery(""); onCreated(c); }} />;
-  }
 
   // Ya elegido: tarjetita con el cliente y una X para cambiarlo
   if (current) {
@@ -76,7 +76,8 @@ export default function PayerPicker({ companyId, people, customerId, name, onPic
   // Al tocar el buscador (y salir el teclado), el campo sube al TOPE del formulario para que la lista se vea completa debajo
   const lift = (el: HTMLElement) => [80, 380].forEach((ms) => setTimeout(() => liftUp(el), ms));
   const typed = query.trim();
-  return (
+  return (<>
+    {creating !== null && <QuickCustomerPop withSite={withSite} siteRequired={siteRequired} companyId={companyId} initial={creating} onCancel={() => setCreating(null)} onSaved={(c) => { setCreating(null); setQuery(""); onCreated(c); }} />}
     <div data-payer className="min-w-0 scroll-mt-3">
       <Combobox value={null as string | null} immediate
         onChange={(v: string | null) => {
@@ -86,8 +87,8 @@ export default function PayerPicker({ companyId, people, customerId, name, onPic
         }}>
         {({ open }) => (
           <>
-            <div className="flex gap-2">
-              <div className="relative min-w-0 flex-1">
+            <div className="flex flex-wrap gap-2">
+              <div className="relative min-w-[170px] flex-1">
                 <svg viewBox="0 0 20 20" className={`pointer-events-none absolute top-1/2 -translate-y-1/2 ${big ? "left-4 h-[19px] w-[19px] text-[#0f766e]" : "left-3 h-4 w-4 text-slate-400"}`} fill="none" stroke="currentColor" strokeWidth="1.9"><circle cx="9" cy="9" r="6" /><path d="m14 14 4 4" strokeLinecap="round" /></svg>
                 <ComboboxInput autoComplete="off" placeholder={t("search")}
                   displayValue={() => query || name}
@@ -98,7 +99,7 @@ export default function PayerPicker({ companyId, people, customerId, name, onPic
               </div>
               {/* Botón SIEMPRE visible: así cualquiera sabe que puede crear el cliente */}
               <button type="button" onClick={() => setCreating(typed)}
-                className={big ? "flex shrink-0 items-center gap-1.5 rounded-[14px] bg-[#d3eee6] px-4 text-[14px] font-bold text-[#0b5a54] transition-colors hover:bg-[#bfe5da]" : "group flex shrink-0 items-center gap-1.5 rounded-lg border border-[#0f766e]/30 bg-[#e9f7f4] px-3 text-[14px] font-semibold text-[#0f766e] transition-all duration-150 hover:-translate-y-0.5 hover:border-[#0f766e] hover:shadow-sm active:scale-95"}>
+                className={big ? "flex shrink-0 items-center gap-1.5 rounded-[14px] bg-[#d3eee6] px-4 text-[14px] font-bold text-[#0b5a54] transition-colors hover:bg-[#bfe5da]" : "group flex min-h-[42px] shrink-0 items-center gap-1.5 rounded-lg border border-[#0f766e]/30 bg-[#e9f7f4] px-3 text-[14px] font-semibold text-[#0f766e] transition-all duration-150 hover:-translate-y-0.5 hover:border-[#0f766e] hover:shadow-sm active:scale-95"}>
                 <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#0f766e] text-white transition-transform duration-200 group-hover:rotate-90"><svg viewBox="0 0 20 20" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round"><path d="M10 5v10M5 10h10" /></svg></span>
                 {t("new")}<span className="hidden sm:inline"> {t("customerWord")}</span>
               </button>
@@ -133,19 +134,32 @@ export default function PayerPicker({ companyId, people, customerId, name, onPic
       </Combobox>
       {!big && <p className="mt-1 text-[12px] text-slate-400">{hint ?? t.rich("hint", { b: (c) => <b className="font-semibold text-[#0f766e]">{c}</b> })}</p>}
     </div>
+  </>);
+}
+
+// Cliente nuevo encima de lo que se está haciendo: siempre cabe (en una columna angosta quedaba tapado) y la lista de direcciones no se corta
+type QuickProps = { business?: boolean; /* Paso M.5a: abre en Comercial con lo escrito como nombre del negocio */ withSite?: boolean; siteRequired?: boolean; companyId: string; initial: string; onCancel: () => void; onSaved: (c: PayerOption) => void };
+export function QuickCustomerPop(p: QuickProps) {
+  const t = useTranslations("payer");
+  return (
+    <PopLayer onClose={p.onCancel} label={t("newCustomer")} className="items-center justify-center bg-[#0b1f3a]/75 p-4">
+      <div className="max-h-full w-full max-w-[520px] overflow-y-auto rounded-[22px] bg-white p-3 shadow-[0_30px_80px_rgba(0,0,0,0.35)] [@media(min-height:640px)]:overflow-visible"><QuickCustomer {...p} /></div>
+    </PopLayer>
   );
 }
 
 // Mini formulario: crea el cliente en Customers (misma función save_customer que el formulario completo)
-function QuickCustomer({ companyId, initial, onCancel, onSaved }: { companyId: string; initial: string; onCancel: () => void; onSaved: (c: PayerOption) => void }) {
+function QuickCustomer({ companyId, initial, onCancel, onSaved, withSite, siteRequired, business }: QuickProps) {
   const t = useTranslations("payer");
-  const parts = initial.trim().split(/\s+/);
-  const [type, setType] = useState<"residential" | "commercial">("residential");
+  const parts = business ? [] : initial.trim().split(/\s+/);
+  const [type, setType] = useState<"residential" | "commercial">(business ? "commercial" : "residential");
   const [first, setFirst] = useState(parts[0] ?? "");
   const [last, setLast] = useState(parts.slice(1).join(" "));
-  const [company, setCompany] = useState("");
+  const [company, setCompany] = useState(business ? initial.trim() : "");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
+  const [site, setSite] = useState<NewSite>(EMPTY_SITE); // dirección opcional (cotización y factura)
+  const ts = useTranslations("walk"), tj = useTranslations("jobForm");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const display = (type === "commercial" && company.trim()) || [first.trim(), last.trim()].filter(Boolean).join(" ") || company.trim();
@@ -153,6 +167,7 @@ function QuickCustomer({ companyId, initial, onCancel, onSaved }: { companyId: s
   async function save() {
     if (!display) return setError(type === "commercial" ? t("eCompany") : t("eName"));
     if (email.trim() && !/^\S+@\S+\.\S+$/.test(email.trim())) return setError(t("eEmail"));
+    if (withSite && (siteRequired || !siteBlank(site)) && !siteReady(site)) return setError(ts("eSite"));
     setBusy(true); setError("");
     const s = createClient();
     const digits = phone.replace(/\D/g, "");
@@ -165,6 +180,7 @@ function QuickCustomer({ companyId, initial, onCancel, onSaved }: { companyId: s
     });
     if (e || !data) { setBusy(false); return setError(t("eCreate")); }
     await s.rpc("save_customer_extras", { p_customer_id: data, p_extras: { display_name: display } });
+    if (withSite && siteReady(site)) await insertSite(s, companyId, data as string, site, "", true);
     setBusy(false);
     onSaved({ id: data as string, display_name: display, company_name: company.trim() || null, email: email.trim().toLowerCase() || null, phone: digits ? formatPhone(digits) : null });
   }
@@ -188,6 +204,15 @@ function QuickCustomer({ companyId, initial, onCancel, onSaved }: { companyId: s
         {type === "commercial" && <input value={company} onChange={(e) => setCompany(e.target.value)} placeholder={t("company")} className={`${inputClass} sm:col-span-2`} />}
         <input inputMode="tel" value={phone} onChange={(e) => setPhone(formatPhone(e.target.value))} placeholder={t("phone")} className={inputClass} />
         <input inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={t("email")} className={inputClass} />
+        {withSite && <div className="grid gap-2.5 sm:col-span-2 sm:grid-cols-6">
+          <div className="sm:col-span-6"><StreetAutocomplete value={site.street} country="US" placeholder={siteRequired ? tj("siteTitle") : t("address")} className={inputClass} inputProps={{ autoComplete: "bp-off", "data-lpignore": "true", "data-1p-ignore": "true" }}
+            onChange={(street) => setSite((x) => ({ ...x, street }))}
+            onPick={(p) => setSite((x) => ({ street: p.street || x.street, unit: p.unit || x.unit, city: p.city || x.city, state: (p.state || x.state).slice(0, 2).toUpperCase(), zip: (p.zip || x.zip).slice(0, 10) }))} /></div>
+          {site.street.trim() && <>
+            <input value={site.city} onChange={(e) => setSite({ ...site, city: e.target.value })} aria-label={ts("city")} placeholder={ts("city")} className={`${inputClass} sm:col-span-3`} />
+            <input value={site.state} onChange={(e) => setSite({ ...site, state: e.target.value })} aria-label={ts("state")} placeholder={ts("state")} maxLength={2} className={`${inputClass} uppercase sm:col-span-1`} />
+            <input value={site.zip} onChange={(e) => setSite({ ...site, zip: e.target.value })} aria-label={ts("zip")} placeholder={ts("zip")} inputMode="numeric" className={`${inputClass} sm:col-span-2`} /></>}
+        </div>}
       </div>
       {error && <p role="alert" className="mt-2 text-[13px] text-red-600">{error}</p>}
       <div className="mt-3 flex items-center gap-2">

@@ -18,6 +18,7 @@ const INSTRUCTIONS = [
   "Start with today_summary when the user asks what needs attention. For 'notifications' use notifications; for new money use payments_received; for 'everything' / 'the full report' / a daily briefing use full_report. Amounts are USD; dates use the business time zone.",
   "Every tool respects the user's role: technicians only see their own jobs and no money.",
   "Writing is limited to DRAFTS (create_draft, create_invoice_from_job). send_document emails the customer: always preview first (confirm=false), show the preview, and only send with confirm=true after the user clearly says yes.",
+  "Marketing agencies: to bring data from Ubersuggest or another SEO tool, use seo_clients and then save_seo_keywords for each client. To audit a client (Google Business Profile, website, map, competitors) call seo_audit_start first, follow its steps and finish with seo_audit_save. To fix what an audit found, read it with seo_audit_get.",
   "Answer in the user's language. Each record includes a link to open it in BrightPro.",
 ].join(" ");
 

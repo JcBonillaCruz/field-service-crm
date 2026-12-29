@@ -46,7 +46,7 @@ export default function LeadAlert({ companyId }: { companyId: string }) {
   const [snoozed, setSnoozed] = useState(false);
 
   const load = useCallback(async () => {
-    const { data, error } = await createClient().from("leads").select(LEAD_SELECT).eq("company_id", companyId).eq("status", "new").order("created_at", { ascending: false }).limit(20);
+    const { data, error } = await createClient().from("leads").select(LEAD_SELECT).eq("company_id", companyId).eq("status", "new").neq("source", "manual").order("created_at", { ascending: false }).limit(20);
     if (error) return;
     const rows = (data ?? []) as Lead[];
     const fresh = rows.filter((r) => !seenIds().includes(r.id));

@@ -41,6 +41,7 @@ export type SalesDoc = {
   sent_at: string | null; viewed_at: string | null; accepted_at: string | null; declined_at: string | null; voided_at: string | null;
   reminders_stopped: boolean; expected_payment_date: string | null; share_token: string | null; share_expires_on: string | null;
   created_by_name: string | null; created_at: string; updated_at: string;
+  lead_id?: string | null; // Paso P.2: prospecto (sin customer_id mientras no se convierta en cliente)
   // Paso 6.9 (requieren el SQL nuevo)
   tax_mode?: "rate" | "exempt" | "none" | null; tax_rate_id?: string | null; tax_source?: string | null;
   tax_exempt_reason?: string | null; tax_cert_number?: string | null; tax_breakdown?: TaxBreak[] | null;
@@ -93,13 +94,14 @@ export type OrgInfo = { address?: string; phone?: string; email?: string; websit
 // Plantilla del PDF (Customize → Change / Edit Template)
 export type PdfTemplate = string;
 export type PdfSettings = {
-  template?: PdfTemplate; accent?: string; margin?: "narrow" | "normal" | "wide"; font_size?: "small" | "normal" | "large";
+  template?: PdfTemplate; accent?: string; accent2?: string; // accent2 = color de detalle (Paso P.5; vacío = el de la plantilla)
+  margin?: "narrow" | "normal" | "wide"; font_size?: "small" | "normal" | "large";
   logo_size?: "small" | "medium" | "large"; logo_px?: number; show_org_address?: boolean; footer_text?: string; show_powered?: boolean;
   footer_logo?: boolean; // C.4f: marca blanca — el logo de la compañía también en el pie de página
 };
 export const TEMPLATES = TEMPLATE_DEFS;
 export const DEFAULT_PDF: Required<PdfSettings> = {
-  template: "standard", accent: "", margin: "normal", font_size: "normal", logo_size: "medium", logo_px: 0, show_org_address: true, footer_text: "", show_powered: false, footer_logo: false,
+  template: "standard", accent: "", accent2: "", margin: "normal", font_size: "normal", logo_size: "medium", logo_px: 0, show_org_address: true, footer_text: "", show_powered: false, footer_logo: false,
 };
 export const pdfOf = (p?: PdfSettings | null): Required<PdfSettings> => {
   const merged = { ...DEFAULT_PDF, ...Object.fromEntries(Object.entries(p ?? {}).filter(([, v]) => v !== undefined && v !== null)) } as Required<PdfSettings>;

@@ -3,7 +3,7 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef } from "react";
 import { MODULE_COOKIE } from "@/i18n/module-words";
-import { moduleOf } from "@/lib/admin-data";
+import { moduleOf, subsOn } from "@/lib/admin-data";
 import { canManageInventory } from "@/lib/inventory";
 import { canManageJobs } from "@/lib/jobs";
 import { NAV_START, setCurrentCompany, type CompanySummary } from "@/lib/types";
@@ -18,7 +18,7 @@ import { NAV_START, setCurrentCompany, type CompanySummary } from "@/lib/types";
 export function landingFor(pathname: string, c: Pick<CompanySummary, "role" | "industry">): string {
   const section = pathname.match(/^\/dashboard\/[^/]+/)?.[0];
   if (!section) return c.role === "technician" ? "/dashboard/jobs/mine" : "/dashboard";
-  if (section === "/dashboard/jobs") return canManageJobs(c.role) ? "/dashboard/jobs/dashboard" : "/dashboard/jobs/mine";
+  if (section === "/dashboard/jobs") return canManageJobs(c.role) && subsOn(c.industry) ? "/dashboard/marketing" : canManageJobs(c.role) ? "/dashboard/jobs/dashboard" : "/dashboard/jobs/mine";
   if (section === "/dashboard/inventory") return canManageInventory(c.role) ? section : "/dashboard/inventory/van";
   if (section === "/dashboard/tools") return "/dashboard/tools/qr";
   if (section === "/dashboard/construction") {
@@ -26,6 +26,8 @@ export function landingFor(pathname: string, c: Pick<CompanySummary, "role" | "i
     if (moduleOf(c.industry) !== "construction") return c.role === "technician" ? "/dashboard/jobs/mine" : "/dashboard";
     return c.role === "technician" ? "/dashboard/construction/diary" : "/dashboard/construction/dashboard";
   }
+  // Marketing solo existe en agencias (Paso M.5a)
+  if (section === "/dashboard/marketing") return c.role === "technician" ? "/dashboard/jobs/mine" : subsOn(c.industry) ? section : "/dashboard";
   return section;
 }
 

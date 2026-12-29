@@ -1,3 +1,4 @@
+import { hidesBrand } from "@/lib/white-label";
 import { safeTz } from "@/lib/finance-period";
 import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
@@ -6,7 +7,7 @@ import DocPaper from "@/components/sales/DocPaper";
 import { docByToken, docUrl, pushToCompany } from "@/lib/push";
 import ShareActions from "@/components/sales/ShareActions";
 import { coView, isChangeOrder } from "@/lib/change-orders";
-import { shareLang } from "@/lib/sales-mail";
+import { shareLang, treePhotosOf } from "@/lib/sales-mail";
 import { docDate, docTx } from "@/lib/doc-lang";
 import PayNow from "@/components/sales/PayNow";
 import { cardPct, cardView } from "@/lib/card-price";
@@ -55,7 +56,7 @@ export default async function SharePage({ params, searchParams }: { params: { to
     await pushToCompany(before.company_id, { title: `👀 ${before.customer_name} is viewing your ${before.kind}`, body: `${before.kind === "quote" ? "Quote" : "Invoice"} ${before.number} was opened.`, url: docUrl(before), tag: `v-${before.id}` }).catch(() => 0);
   }
   const p = data as Payload | null;
-  const lang = await shareLang(p?.doc?.customer_id, searchParams?.lang, headers().get("accept-language"));
+  const lang = await shareLang(p?.doc?.customer_id, searchParams?.lang, headers().get("accept-language"), (p?.doc as { lead_id?: string | null } | undefined)?.lead_id);
   const L = docTx(lang);
   if (!p?.doc) {
     return (
@@ -85,6 +86,9 @@ export default async function SharePage({ params, searchParams }: { params: { to
   const canPay = Boolean(acct?.charges_enabled) && doc.kind === "invoice" && doc.status !== "void" && due > 0 && !paidState;
   const es = lang === "es";
   const reportTok = doc.kind === "invoice" ? ((await supabase.rpc("public_report_of_doc", { tok: params.token })).data as string | null) : null;
+  // Paso M.4a: fotos de los árboles de la cotización (son privadas: el enlace de cada una vence en una hora)
+  const pdb = doc.kind === "quote" ? admin() : null, shots = pdb ? await treePhotosOf(pdb, doc.id, p.lines ?? []) : [];
+  const signed = pdb && shots.length ? (await pdb.storage.from("job-photos").createSignedUrls(shots.map((x) => x.path), 3600)).data ?? [] : [];
   return (
     <main lang={lang} className="min-h-screen bg-[#eef1f4] print:bg-white">
       <div className="border-b border-slate-200 bg-white print:hidden">
@@ -139,7 +143,21 @@ export default async function SharePage({ params, searchParams }: { params: { to
       <div className="px-2 py-6 sm:px-6 print:p-0">
         <DocPaper doc={doc} lines={p.lines ?? []} prefs={prefs} companyName={company} status={status} lang={lang} cardPct={doc.kind === "invoice" ? pct : 0} />
       </div>
-      {!prefs.white_label && <p className="pb-8 text-center text-xs text-slate-400 print:hidden">{L.share.sentWith}</p>}
+      {signed.some((x) => x.signedUrl) && (
+        <section className="mx-auto max-w-[860px] px-4 pb-8 print:hidden">
+          <h2 className="mb-3 text-[16px] font-semibold text-[#0b1f3a]">{es ? "Fotos de los árboles" : "Tree photos"}</h2>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {shots.map((x, i) => signed[i]?.signedUrl && (
+              <figure key={x.path} className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={signed[i].signedUrl} alt={x.name} loading="lazy" className="h-64 w-full bg-slate-100 object-contain" />
+                <figcaption className="px-4 py-2.5 text-[14px] font-medium text-[#0b1f3a]">{x.name}</figcaption>
+              </figure>
+            ))}
+          </div>
+        </section>
+      )}
+      {!hidesBrand(prefs) && <p className="pb-8 text-center text-xs text-slate-400 print:hidden">{L.share.sentWith}</p>}
     </main>
   );
 }

@@ -72,6 +72,8 @@ const nextConfig = {
       { source: "/:path*", headers: securityHeaders },
       // Nadie puede meter la app en un marco (clickjacking)…
       { source: "/((?!book/).*)", headers: [{ key: "X-Frame-Options", value: "DENY" }, { key: CSP_HEADER, value: csp("'none'") }] },
+      // Paso M.5b: en su enlace, el cliente de una agencia puede contestar con su voz
+      { source: "/client/:path*", headers: [{ key: "Permissions-Policy", value: 'camera=(self), microphone=(self), geolocation=(), usb=(), serial=(), hid=(), payment=()' }] },
       // …menos el formulario de reservas, que las empresas insertan en su propia página web
       { source: "/book/:path*", headers: [{ key: CSP_HEADER, value: csp("*") }] },
       // "allow-popups": con "same-origin" a secas se rompe Entrar con Google. /oauth (conector de Claude) y /book se abren desde otros sitios.

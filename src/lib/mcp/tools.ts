@@ -1,6 +1,11 @@
-import { whiteRow } from "@/lib/white-label";
+import { brandRow } from "@/lib/white-label";
 import { PROJECT_COLS, moneySummary, normalizeProject, projectProgress } from "@/lib/construction-projects";
 import { docEmailBody, docEmailSubject, docLangOf, docDate } from "@/lib/doc-lang";
+import { subsOn } from "@/lib/admin-data";
+import type { ConnectClient } from "@/lib/seo-data";
+import { Begin, SAVE_SCHEMA, briefOf, cleanExam, savedOf } from "@/lib/mcp/seo-audit";
+import type { ExamFull, ExamHomeData } from "@/lib/seo-exam";
+import { isUuid } from "@/lib/seo";
 import { DEFAULT_PREFS, dueFromTerms, lineAmount, money, round2 } from "@/lib/sales";
 import { sendSalesDoc, okEmail } from "@/lib/sales-send";
 import {
@@ -150,6 +155,19 @@ async function customerEmails(ctx: McpCtx, customerId: string | null, kind: "quo
   const tagged = list.filter((x) => x.label && want.test(x.label)).map((x) => x.email.toLowerCase());
   const primary = list.filter((x) => x.is_primary).map((x) => x.email.toLowerCase());
   return { all: Array.from(new Set(list.map((x) => x.email.toLowerCase()))), pick: tagged.length ? tagged : primary.length ? primary : list.slice(0, 1).map((x) => x.email.toLowerCase()) };
+}
+
+// Paso M.5c · Empresas de marketing: la que diga el usuario o, si no dice, la primera que sea de marketing
+function seoCompany(ctx: McpCtx, wanted: unknown) {
+  const c = str(wanted) ? pickCompany(ctx, wanted) : pickCompany(ctx, ctx.companies.find((x) => subsOn(x.industry) && isOffice(x.role) && !x.blocked && !x.aiOff)?.id);
+  needOffice(c);
+  if (!subsOn(c.industry)) throw new ToolError(`${c.name} isn't a marketing company: it has no SEO clients.`);
+  return c;
+}
+async function seoClients(ctx: McpCtx, c: McpCompany) {
+  const { data, error } = await ctx.supabase.rpc("seo_connect_get", { p_company: c.id });
+  if (error) throw new ToolError("Couldn't read the SEO clients.");
+  return (data as { clients: ConnectClient[] }).clients;
 }
 
 // =====================================================================
@@ -585,7 +603,7 @@ export const TOOLS: Tool[] = [
       if (bad.length) throw new ToolError(`Not valid email(s): ${bad.join(", ")}`);
       const { data: cust } = d.customer_id ? await ctx.supabase.from("customers").select("language").eq("id", d.customer_id).maybeSingle() : { data: null };
       const lang = docLangOf((cust as { language?: string | null } | null)?.language);
-      const { data: plan } = await whiteRow(ctx.supabase, c.id);
+      const { data: plan } = await brandRow(ctx.supabase, c.id);
       const reminder = Boolean(a.reminder) && d.kind === "invoice";
       const x = d as unknown as InvRow;
       const v = { kind: d.kind, number: d.number, customer: d.customer_name, amount: money(d.kind === "invoice" ? balance(x) : d.total), due: docDate(x.due_date, lang),
@@ -784,6 +802,80 @@ export const TOOLS: Tool[] = [
         ...(construction ? { construction } : {}),
         how_to_answer: "Lead with what needs action now (overdue money, late jobs, new leads, customers who said they paid), then good news (payments received), then the rest. Keep it short and give the links.",
       };
+    },
+  },
+
+  // Paso M.5c · Marketing: para que Claude pase a BrightPro lo que lee en otras herramientas (Ubersuggest y otras sin API)
+  {
+    name: "seo_clients", title: "SEO clients",
+    description: "For marketing/SEO agencies: lists the agency's SEO clients with their website and which tools are already connected (Search Console, Analytics, Local Falcon). Use it before save_seo_keywords, to match each client with its project in another tool by website.",
+    inputSchema: obj(companyArg), annotations: { readOnlyHint: true, openWorldHint: false },
+    run: async (ctx, a) => {
+      const c = seoCompany(ctx, a.company), l = await seoClients(ctx, c), on = (x: string | null) => Boolean(x && x !== "none");
+      return { company: c.name, count: l.length, clients: l.map((x) => ({ id: x.id, name: x.name, website: x.web, search_console: on(x.gsc), analytics: on(x.ga4), local_falcon: on(x.lf), link: link(ctx, `/dashboard/marketing/clients/${x.id}?tab=data`) })) };
+    },
+  },
+  {
+    name: "save_seo_keywords", title: "Save SEO keywords",
+    description: "For marketing/SEO agencies: saves keywords read from another tool (for example Ubersuggest) in ONE SEO client: monthly searches and/or Google position. Only save numbers that really came from the tool; leave out what's missing. The same keyword in the same month is replaced. It changes nothing else and sends nothing to the client.",
+    inputSchema: obj({ ...companyArg, client_id: { type: "string", description: "The client's id from seo_clients." }, source: { type: "string", description: "Tool the data came from, e.g. Ubersuggest." },
+      keywords: { type: "array", minItems: 1, maxItems: 500, items: obj({ keyword: { type: "string" }, monthly_searches: { type: "number" }, google_position: { type: "number", description: "1 = first result. Leave out if it isn't ranking." }, date: { type: "string", description: "Day of the data, YYYY-MM-DD. Default: today." } }, ["keyword"]) } }, ["client_id", "source", "keywords"]),
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    run: async (ctx, a) => {
+      const c = seoCompany(ctx, a.company), x = (await seoClients(ctx, c)).find((y) => y.id === str(a.client_id));
+      if (!x) throw new ToolError(`That client isn't in ${c.name}. Get the id with seo_clients.`);
+      const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : undefined);
+      const rows = (Array.isArray(a.keywords) ? a.keywords : []).slice(0, 500).map((k: Record<string, unknown>) => ({ k: str(k?.keyword).slice(0, 200), vol: n(k?.monthly_searches), pos: n(k?.google_position) || undefined, d: isISODate(k?.date) ? String(k.date) : undefined })).filter((k) => k.k && (k.vol !== undefined || k.pos !== undefined));
+      if (!rows.length) throw new ToolError("No keyword has monthly searches or a position. Nothing was saved.");
+      const { data, error } = await ctx.supabase.rpc("seo_file_save", { p_client: x.id, p: { name: str(a.source).slice(0, 60) || "Claude", rows } });
+      if (error) throw new ToolError("Couldn't save the keywords.");
+      return { company: c.name, client: x.name, saved: data, link: link(ctx, `/dashboard/marketing/clients/${x.id}?tab=data`) };
+    },
+  },
+  // Paso M.5f · Auditoría en vivo: Claude revisa en el Chrome del usuario y el resultado queda en BrightPro
+  {
+    name: "seo_audit_start", title: "Start a live SEO audit",
+    description: "For marketing/SEO agencies: starts the live local SEO audit of ONE SEO client. Returns everything BrightPro already knows (keywords, map ranks, website scan, previous audit, what was marked as done) plus the exact steps, scoring and rules. Call it first when the user asks to audit a client, then review Google Maps and the website in the user's Chrome, and finish with seo_audit_save. Changes nothing on the profile or the website.",
+    inputSchema: obj({ ...companyArg, client_id: { type: "string", description: "The client's id from seo_clients. If you only have the name, use client." }, client: { type: "string", description: "The client's name, if there is no id." } }),
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    run: async (ctx, a) => {
+      const c = seoCompany(ctx, a.company), l = await seoClients(ctx, c), id = str(a.client_id), q = str(a.client).toLowerCase();
+      const hit = isUuid(id) ? l.filter((x) => x.id === id) : q ? (l.filter((x) => x.name.toLowerCase() === q).length ? l.filter((x) => x.name.toLowerCase() === q) : l.filter((x) => x.name.toLowerCase().includes(q))) : [];
+      if (hit.length !== 1) throw new ToolError(hit.length ? `Several clients match: ${hit.map((x) => x.name).join("; ")}. Say which one.` : `That client isn't in ${c.name}. Its SEO clients: ${l.map((x) => x.name).join("; ") || "none yet"}. If it belongs to another company, pass company.`);
+      const { data, error } = await ctx.supabase.rpc("seo_exam_begin", { p_client: hit[0].id });
+      if (error || !data) throw new ToolError(error?.message.includes("NOT_ACTIVE") ? "That client is no longer active." : "Couldn't start the audit.");
+      return briefOf(data as Begin, link(ctx, `/dashboard/marketing/audits?client=${hit[0].id}`));
+    },
+  },
+  {
+    name: "seo_audit_get", title: "Read a saved SEO audit",
+    description: "For marketing/SEO agencies: reads the latest saved audit of ONE SEO client: target keywords, each finding with where it is, how it was and exactly what to put, what can be changed today on the profile, and which ones are already in the plan or done. Use it when the user wants to fix what an audit found, or asks about it. Changes nothing.",
+    inputSchema: obj({ ...companyArg, client: { type: "string", description: "The client's name or id." }, audit_id: { type: "string", description: "Only for an older audit." } }, ["client"]),
+    annotations: { readOnlyHint: true, openWorldHint: false },
+    run: async (ctx, a) => {
+      const c = seoCompany(ctx, a.company), q = str(a.client).toLowerCase(), { data: h, error: e1 } = await ctx.supabase.rpc("seo_exam_home", { p_company: c.id }, { get: true });
+      if (e1 || !h) throw new ToolError("Couldn't read the audits.");
+      const home = h as ExamHomeData, same = home.clients.filter((x) => x.id === q || x.name.toLowerCase() === q), hit = same.length ? same : home.clients.filter((x) => q && x.name.toLowerCase().includes(q));
+      if (hit.length !== 1) throw new ToolError(hit.length ? `Several clients match: ${hit.map((x) => x.name).join("; ")}. Say which one.` : `That client isn't in ${c.name}. Its SEO clients: ${home.clients.map((x) => x.name).join("; ") || "none yet"}.`);
+      const mine = home.exams.filter((x) => x.client_id === hit[0].id), id = isUuid(a.audit_id) ? str(a.audit_id) : mine[0]?.id;
+      if (!id) throw new ToolError(`${hit[0].name} has no saved audit yet. Make one with seo_audit_start.`);
+      const { data, error } = await ctx.supabase.rpc("seo_exam_get", { p_id: id }, { get: true });
+      if (error || !data || (data as ExamFull).exam.client_id !== hit[0].id) throw new ToolError("Couldn't read that audit.");
+      return savedOf(data as ExamFull, true, link(ctx, `/dashboard/marketing/audits/${id}`));
+    },
+  },
+  {
+    name: "seo_audit_save", title: "Save the live SEO audit",
+    description: "For marketing/SEO agencies: saves in BrightPro the audit started with seo_audit_start: the 6 scores, each finding with where it is, how it is today and exactly what to put, everything that was checked and what was verified again. Only save what you really saw. BrightPro computes the total. Nothing is sent to the client and no task is created: the user decides that in the app.",
+    inputSchema: obj(SAVE_SCHEMA, ["audit_id", "headline", "summary", "scores", "findings", "checks"]),
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    run: async (ctx, a) => {
+      if (!isUuid(a.audit_id)) throw new ToolError("audit_id is missing. Get it with seo_audit_start.");
+      const p = cleanExam(a); if (typeof p === "string") throw new ToolError(`Nothing was saved. ${p}`);
+      const { data, error } = await ctx.supabase.rpc("seo_exam_save", { p_id: a.audit_id, p });
+      if (error || !data) throw new ToolError(error?.message.includes("ALREADY_SAVED") ? "That audit was already saved. To make another one, call seo_audit_start again." : error?.message.includes("NO_ACCESS") ? "That audit no longer exists (it may have been canceled in BrightPro). Call seo_audit_start again and save with the new audit_id." : `Couldn't save the audit (${error?.message.slice(0, 80) ?? "no answer"}).`);
+      const r = data as { score: number; goal: number; back: string[]; href: string };
+      return { saved: true, score: r.score, goal_if_the_plan_is_done: r.goal, findings: p.finds.length, tasks_reopened_because_still_wrong: r.back, link: link(ctx, r.href), tell_the_user: "Give the score, the 3 most important things and the link. Say it must be checked by hand before showing it to the client, and that the plan starts with the button in BrightPro." };
     },
   },
 ];

@@ -24,6 +24,8 @@ import { FormRow, Tip, InfoIcon } from "@/components/catalog/FormBits";
 import LineItems, { blankLine } from "@/components/sales/LineItems";
 import CleaningCalculator from "@/components/sales/CleaningCalculator";
 import CustomerDrawer from "@/components/sales/CustomerDrawer";
+import { DraftGate, ResumeBar, SavedMark } from "@/components/sales/DraftBits";
+import { FormDraft, useFormDraft } from "@/lib/form-drafts";
 import CustomerSelect from "@/components/sales/CustomerSelect";
 import { Modal, btnGhost, btnPrimary } from "@/components/sales/SalesBits";
 import { useTranslations } from "next-intl";
@@ -39,23 +41,44 @@ import { PAIR_FORM_W, PAIR_LEFT } from "@/components/sales/pair-layout";
 import { useSubscriptionsOn } from "@/components/module-ctx";
 import { QuoteTypePicker } from "@/components/construction/QuoteTypePicker";
 import NewJobSite from "@/components/sales/NewJobSite";
+import { LEAD_ADDR, LeadOption, leadIdOf, leadSnap, partyOf, partyRow } from "@/lib/prospects";
 
 type Addr = { id: string; label: string | null; street: string; unit: string | null; city: string; state: string | null; zip: string | null; country: string | null; is_primary: boolean } & TaxSetting;
 const snap = (a?: Addr | null): AddressSnap => (a ? { label: a.label, street: a.street, unit: a.unit, city: a.city, state: a.state, zip: a.zip, country: a.country } : null);
 const addrLabel = (a: Addr, billingL: string, siteL: string) => `${a.label || (a.is_primary ? billingL : siteL)} · ${[a.street, a.city].filter(Boolean).join(", ")}`;
 
-export default function DocForm({ kind, companyId, actor, customers, items, coupons, salespeople, prefs, doc, lines: initLines, clone, presetCustomer, presetSite, walkthroughId, presetCoupon, leadId, taxRates: ratesIn = [], taxSql = false, surchargePresets = [] }: {
+type Props = Parameters<typeof DocFormInner>[0];
+// Paso G.1: abre lo que se quedó a medias (nuevo) o los cambios sin guardar (editando)
+export default function DocForm({ draft = null, fresh = false, ...p }: Omit<Props, "resume"> & { draft?: FormDraft | null; fresh?: boolean }) {
+  const editing = Boolean(p.doc && !p.clone);
+  return (
+    <DraftGate companyId={p.companyId} kind={p.kind} docId={editing ? p.doc!.id : null} draft={draft} fresh={fresh}>
+      {(d) => {
+        if (!d) return <DocFormInner {...p} />;
+        const x = d.data as { row: Partial<SalesDoc>; lines: SalesLine[]; meta: { number?: string; walkthroughId?: string; treeVisitId?: string; leadId?: string } };
+        return <DocFormInner {...p} resume={d} lines={x.lines} doc={{ ...(editing ? p.doc : {}), ...x.row, number: x.meta.number ?? p.doc?.number ?? "" } as SalesDoc} clone={!editing}
+          walkthroughId={x.meta.walkthroughId ?? p.walkthroughId} treeVisitId={x.meta.treeVisitId ?? p.treeVisitId} leadId={x.meta.leadId ?? p.leadId} />;
+      }}
+    </DraftGate>
+  );
+}
+function DocFormInner({ resume, kind, companyId, actor, customers: customersIn, items, coupons, salespeople, prefs, doc, lines: initLines, clone, presetCustomer, presetSite, walkthroughId, treeVisitId, presetNotes, presetCoupon, leadId, taxRates: ratesIn = [], taxSql = false, surchargePresets = [], prospects: prospectsIn }: {
+  prospects?: LeadOption[]; // Paso P.2
+  resume?: FormDraft;
   kind: DocKind; companyId: string; actor: string; customers: CustomerOption[]; items: ItemOption[]; coupons: CouponOption[]; salespeople: string[];
   prefs: SalesPrefs; doc?: SalesDoc | null; lines?: SalesLine[]; clone?: boolean; presetCustomer?: string;
-  presetSite?: string; walkthroughId?: string; presetCoupon?: string; leadId?: string; // Paso 9.3: cotización desde un lead
+  presetSite?: string; walkthroughId?: string; treeVisitId?: string; presetNotes?: string; presetCoupon?: string; leadId?: string; // Paso 9.3: cotización desde un lead
   // Paso 7.6d: cupón puesto en la revisión // Paso 7.2: cotización armada desde una revisión de casa
   taxRates?: TaxRate[]; taxSql?: boolean; surchargePresets?: SurchargePreset[]; // Paso 6.9
 }) {
+  const [customers, setCustomers] = useState(customersIn);
+  const [prospects, setProspects] = useState<LeadOption[]>(prospectsIn ?? []);
   const subsOn = useSubscriptionsOn(); // Paso C.0m: pestaña "Subscription Quote" solo en marketing / SEO
   const tx = useTranslations("tax");
   const t = useTranslations("docForm");
   const tq = useTranslations("cquote");
   const tcm = useTranslations("common");
+  const tpr = useTranslations("prospects");
   const sx = useSalesTx();
   const num2 = sx.num2;
   const router = useRouter();
@@ -75,18 +98,19 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
   const src = doc ?? null;
   const settings = isQuote ? prefs.quote_settings : prefs.invoice_settings;
 
-  const [customerId, setCustomerId] = useState(src?.customer_id ?? presetCustomer ?? "");
+  const [customerId, setCustomerId] = useState(partyOf(src) ?? presetCustomer ?? "");
+  const leadSel = leadIdOf(customerId); // Paso P.2: la cotización es de un prospecto, no de un cliente
   const [addresses, setAddresses] = useState<Addr[]>([]);
   const [siteId, setSiteId] = useState(src?.address_id ?? "");
   const [emailOpts, setEmailOpts] = useState<string[]>([]);
   const [emails, setEmails] = useState<string[]>(src?.emails ?? []);
   const [auto, setAuto] = useState(isQuote ? prefs.quote_auto : prefs.invoice_auto);
-  const [number, setNumber] = useState(editing ? src!.number : "");
+  const [number, setNumber] = useState(editing || resume ? src!.number : "");
   const [numModal, setNumModal] = useState(false);
   const [livePrefs, setLivePrefs] = useState(prefs);
   const [reference, setReference] = useState(src?.reference ?? "");
   const [orderNo, setOrderNo] = useState(src?.order_number ?? "");
-  const [date, setDate] = useState(editing ? src!.doc_date : today());
+  const [date, setDate] = useState(editing || resume ? src!.doc_date : today());
   const [expiry, setExpiry] = useState(src?.expiry_date ?? "");
   const [terms, setTerms] = useState(src?.payment_terms ?? "Due on Receipt");
   const [due, setDue] = useState(src?.due_date ?? today());
@@ -115,7 +139,7 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
   const [shipping, setShipping] = useState(String(src?.shipping_type === "percent" ? src?.shipping_value ?? "" : src?.shipping ?? ""));
   const [adjLabel, setAdjLabel] = useState(src?.adjustment_label ?? "Adjustment");
   const [adjustment, setAdjustment] = useState(String(src?.adjustment ?? ""));
-  const [notes, setNotes] = useState(src ? src.notes ?? "" : settings.default_notes ?? "");
+  const [notes, setNotes] = useState(src ? src.notes ?? "" : [presetNotes, settings.default_notes].filter(Boolean).join("\n"));
   // Paso 6.10: depósito que pide la cotización (vacío o 0 = sin depósito)
   const [depType, setDepType] = useState<"percent" | "flat">(src?.deposit_type === "flat" ? "flat" : "percent");
   const [depValue, setDepValue] = useState(src?.deposit_type && Number(src.deposit_value) ? String(+Number(src.deposit_value)) : "");
@@ -173,6 +197,21 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
   // Cuando eliges cliente: direcciones (facturación + job sites), correos y términos
   useEffect(() => {
     if (!customerId) { setAddresses([]); setEmailOpts([]); return; }
+    if (leadIdOf(customerId)) {
+      // Paso P.2: los datos salen del prospecto (no hay ficha de cliente)
+      const p = prospects.find((x) => x.id === customerId), at = leadSnap(p?.lead.address ?? null);
+      setAddresses(at ? [{ ...at, id: LEAD_ADDR, is_primary: true, tax_mode: "inherit" } as unknown as Addr] : []);
+      setCustTax({ id: customerId, tax: {} as TaxSetting });
+      const opts = Array.from(new Set([...(p?.email ? [p.email] : []), ...(partyOf(src) === customerId ? src?.emails ?? [] : [])]));
+      setEmailOpts(opts);
+      if (partyOf(src) !== customerId) {
+        setEmails(opts.slice(0, 1)); setSiteId("");
+        // El servicio que pidió entra como primer renglón, con el precio del catálogo
+        const it = p?.lead.service_item_id ? items.find((x) => x.id === p.lead.service_item_id) : null;
+        if (it) setLines((ls) => (ls.some((l) => l.name.trim() || Number(l.rate)) ? ls : [{ ...blankLine(), item_id: it.id, name: it.name, description: it.description ?? "", unit: it.unit, quantity: 1, rate: Number(it.selling_price) || 0, amount: Number(it.selling_price) || 0, image_url: it.image_url }]));
+      }
+      return;
+    }
     let alive = true;
     (async () => {
       const s = db();
@@ -187,7 +226,7 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
       const c = customers.find((x) => x.id === customerId);
       const opts = Array.from(new Set([...(e ?? []).map((x) => x.email as string), ...(c?.email ? [c.email] : [])].filter(Boolean)));
       setEmailOpts(opts);
-      if (!src || src.customer_id !== customerId) {
+      if (partyOf(src) !== customerId) {
         setEmails(opts.slice(0, 1));
         setSiteId(presetSite && customerId === presetCustomer ? presetSite : "");
         if (!isQuote && c?.payment_terms) { setTerms(c.payment_terms); setDue(dueFromTerms(date, c.payment_terms)); }
@@ -197,7 +236,7 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [customerId]);
 
-  const customer = customers.find((c) => c.id === customerId);
+  const customer: CustomerOption | undefined = customers.find((c) => c.id === customerId) ?? prospects.find((c) => c.id === customerId);
   const billing = addresses.find((a) => a.is_primary) ?? addresses[0] ?? null;
   const site = addresses.find((a) => a.id === siteId) ?? null;
   const couponObj = coupons.find((c) => c.code === coupon);
@@ -225,7 +264,7 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
   useEffect(() => {
     if (!taxReady || !custTax || custTax.id !== customerId) return;
     const key = `${customerId}|${siteId}`;
-    if (lastTaxKey.current === null && src && src.customer_id === customerId && (src.address_id ?? "") === siteId) { lastTaxKey.current = key; return; }
+    if (lastTaxKey.current === null && src && partyOf(src) === customerId && (src.address_id ?? "") === siteId) { lastTaxKey.current = key; return; }
     if (lastTaxKey.current === key) return;
     lastTaxKey.current = key;
     if (resolved) setDocTax(resolved);
@@ -281,9 +320,42 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
   function onTerms(v: string) { setTerms(v); if (v !== "Custom") setDue(dueFromTerms(date, v)); }
   function onDate(d: string) { setDate(d); if (!isQuote && terms !== "Custom") setDue(dueFromTerms(d, terms)); }
 
+  const buildRow = (real: SalesLine[], now: string) => ({
+    ...partyRow(customerId, src?.lead_id ?? (isQuote ? leadId : null)), customer_name: customer?.display_name ?? src?.customer_name ?? "", emails,
+    billing_address: snap(billing), site_address: snap(site), address_id: site && site.id !== LEAD_ADDR ? site.id : null,
+    reference: reference.trim() || null, order_number: orderNo.trim() || null, doc_date: date,
+    expiry_date: isQuote ? expiry || null : null, due_date: isQuote ? null : due || date, payment_terms: isQuote ? null : terms,
+    salesperson: salesperson.trim() || null, subject: subject.trim() || null,
+    discount_value: effDisc.discount_value, discount_type: effDisc.discount_type, coupon_code: couponObj?.code ?? null,
+    ...(taxReady ? {
+      tax_mode: docTax.mode, tax_rate_id: docTax.mode === "rate" ? docTax.rate_id : null, tax_source: docTax.source,
+      tax_name: docTax.mode === "rate" ? docTax.name : docTax.mode === "exempt" ? "Exempt" : null, tax_rate: docTax.mode === "rate" ? docTax.rate : 0,
+      tax_exempt_reason: docTax.mode === "exempt" ? docTax.reason ?? null : null, tax_cert_number: docTax.mode === "exempt" ? docTax.cert_number?.trim() || null : null,
+      tax_breakdown: totals.taxes,
+      surcharges: totals.surcharges.filter((x) => x.name.trim() && x.amount !== 0).map((x) => ({ ...x, name: x.name.trim() })), surcharge_total: totals.surchargeTotal,
+    } : { tax_name: taxName.trim() || null, tax_rate: Number(taxRate) || 0 }),
+    tax_amount: totals.tax, shipping: totals.shipping,
+    // Paso 6.9c (SQL 6.9c): solo se manda si el envío es en % o si la columna ya existe
+    ...(shipType === "percent" || (src && "shipping_type" in src) ? { shipping_type: shipType, shipping_value: Number(shipping) || 0 } : {}),
+    adjustment: totals.adjustment, adjustment_label: adjLabel.trim() || "Adjustment", subtotal: totals.subtotal, total: totals.total,
+    notes: notes.trim() || null, terms: tc.trim() || null, updated_at: now,
+    // Paso M.0b: lo que el cliente lee del permiso (el renglón guarda su precio para pasarlo al trabajo)
+    ...(isQuote && (permitMod || src?.permit) && (permit || src?.permit) ? { permit: permitToSave(permit, real) } : {}),
+    // Paso 6.10: depósito (solo si lo pidieron o ya estaba guardado; sin el SQL 6.10 se guarda sin él)
+    ...(isQuote && (Number(depValue) > 0 || src?.deposit_type) ? { deposit_type: Number(depValue) > 0 ? depType : null, deposit_value: Number(depValue) > 0 ? round2(Number(depValue)) : 0 } : {}),
+    // Paso C.0 (SQL C.0): qué cubre el anticipo y qué cubre el pago final
+    ...(isQuote && (depNote.trim() || finalNote.trim() || src?.deposit_note || src?.final_note) ? { deposit_note: Number(depValue) > 0 ? depNote.trim() || null : null, final_note: Number(depValue) > 0 ? finalNote.trim() || null : null } : {}),
+  });
+  // Paso G.1: se guarda solo mientras se hace
+  const auto1 = useFormDraft({
+    companyId, kind, docId: editing ? src!.id : null, startId: resume?.id, title: customer?.display_name ?? "", total: totals.total,
+    data: { row: { ...buildRow(lines, ""), updated_at: undefined }, lines, meta: { number, walkthroughId, treeVisitId, leadId } },
+    worth: editing || Boolean(customerId) || lines.some((l) => l.name.trim() || Number(l.rate)),
+  });
+
   async function submit(mode: "draft" | "send" | "sent") {
     setError("");
-    if (!customerId) return setError(t("eCustomer"));
+    if (!customerId) return setError(isQuote ? tpr("eParty") : t("eCustomer"));
     if (!auto && !editing && !number.trim()) return setError(t("eNumber", { kind }));
     if (editing && !number.trim()) return setError(t("eNumber", { kind }));
     // Paso 6.9: cada línea guarda su impuesto (en un documento exento, ninguna lleva)
@@ -301,32 +373,7 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
       num = n;
     }
     const now = new Date().toISOString();
-    const row = {
-      customer_id: customerId, customer_name: customer?.display_name ?? "", emails,
-      billing_address: snap(billing), site_address: snap(site), address_id: site?.id ?? null,
-      reference: reference.trim() || null, order_number: orderNo.trim() || null, doc_date: date,
-      expiry_date: isQuote ? expiry || null : null, due_date: isQuote ? null : due || date, payment_terms: isQuote ? null : terms,
-      salesperson: salesperson.trim() || null, subject: subject.trim() || null,
-      discount_value: effDisc.discount_value, discount_type: effDisc.discount_type, coupon_code: couponObj?.code ?? null,
-      ...(taxReady ? {
-        tax_mode: docTax.mode, tax_rate_id: docTax.mode === "rate" ? docTax.rate_id : null, tax_source: docTax.source,
-        tax_name: docTax.mode === "rate" ? docTax.name : docTax.mode === "exempt" ? "Exempt" : null, tax_rate: docTax.mode === "rate" ? docTax.rate : 0,
-        tax_exempt_reason: docTax.mode === "exempt" ? docTax.reason ?? null : null, tax_cert_number: docTax.mode === "exempt" ? docTax.cert_number?.trim() || null : null,
-        tax_breakdown: totals.taxes,
-        surcharges: totals.surcharges.filter((x) => x.name.trim() && x.amount !== 0).map((x) => ({ ...x, name: x.name.trim() })), surcharge_total: totals.surchargeTotal,
-      } : { tax_name: taxName.trim() || null, tax_rate: Number(taxRate) || 0 }),
-      tax_amount: totals.tax, shipping: totals.shipping,
-      // Paso 6.9c (SQL 6.9c): solo se manda si el envío es en % o si la columna ya existe
-      ...(shipType === "percent" || (src && "shipping_type" in src) ? { shipping_type: shipType, shipping_value: Number(shipping) || 0 } : {}),
-      adjustment: totals.adjustment, adjustment_label: adjLabel.trim() || "Adjustment", subtotal: totals.subtotal, total: totals.total,
-      notes: notes.trim() || null, terms: tc.trim() || null, updated_at: now,
-      // Paso M.0b: lo que el cliente lee del permiso (el renglón guarda su precio para pasarlo al trabajo)
-      ...(isQuote && (permitMod || src?.permit) && (permit || src?.permit) ? { permit: permitToSave(permit, real) } : {}),
-      // Paso 6.10: depósito (solo si lo pidieron o ya estaba guardado; sin el SQL 6.10 se guarda sin él)
-      ...(isQuote && (Number(depValue) > 0 || src?.deposit_type) ? { deposit_type: Number(depValue) > 0 ? depType : null, deposit_value: Number(depValue) > 0 ? round2(Number(depValue)) : 0 } : {}),
-      // Paso C.0 (SQL C.0): qué cubre el anticipo y qué cubre el pago final
-      ...(isQuote && (depNote.trim() || finalNote.trim() || src?.deposit_note || src?.final_note) ? { deposit_note: Number(depValue) > 0 ? depNote.trim() || null : null, final_note: Number(depValue) > 0 ? finalNote.trim() || null : null } : {}),
-    };
+    const row = buildRow(real, now);
     const noDep = (e: { message?: string } | null) => Boolean(e && /deposit_|final_note/i.test(e.message ?? ""));
     const strip = (r: Record<string, unknown>) => { const { deposit_type: _a, deposit_value: _b, deposit_note: _c, final_note: _d, ...rest } = r; return rest; };
     let id = editing ? src!.id : "";
@@ -343,8 +390,9 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
       id = data.id;
       // Paso 7.2: la revisión de casa queda ligada a su cotización
       if (walkthroughId && isQuote) await supabase.from("cleaning_walkthroughs").update({ quote_id: id }).eq("id", walkthroughId);
-      // Paso 9.3: el lead de la reserva en línea queda "Convertido" con su cotización
-      if (leadId && isQuote) await fetch("/api/leads/converted", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lead: leadId, quote: id }) }).catch(() => null);
+      // Paso M.4a: la visita de árboles también
+      if (treeVisitId && isQuote) await supabase.rpc("tree_visit_quoted", { p_visit: treeVisitId, p_quote: id });
+      // Paso P.2: la cotización queda ligada al prospecto por lead_id; el estado del prospecto se mueve solo en la base
     }
     const le = await saveLines(companyId, { doc_id: id }, real);
     if (le) { setSaving(""); return setError(t("eLines")); }
@@ -353,8 +401,9 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
       const { error: ue } = await supabase.storage.from("sales-attachments").upload(path, f);
       if (!ue) await supabase.from("sales_files").insert({ company_id: companyId, entity: kind, entity_id: id, name: f.name, path, size: f.size, mime: f.type });
     }
-    await logActivity(companyId, kind, id, editing ? `${noun} updated` : clone ? `${noun} created (cloned from ${src!.number})` : `${noun} created for ${money2(totals.total)}`, actor);
+    await logActivity(companyId, kind, id, editing ? `${noun} updated` : clone && !resume ? `${noun} created (cloned from ${src!.number})` : `${noun} created for ${money2(totals.total)}`, actor);
     if (mode === "sent") await logActivity(companyId, kind, id, `${noun} marked as sent`, actor);
+    await auto1.clear();
     router.push(`${base}/${id}${mode === "send" ? "?send=1" : ""}`);
     router.refresh();
   }
@@ -370,13 +419,13 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
         {isQuote ? (
           <div className="flex gap-6">
             <span className="relative py-2 text-xl font-semibold text-[#0b1f3a]">{editing ? t("editQuote") : t("quote")}<span className="absolute inset-x-0 bottom-0 h-[3px] rounded-full bg-[#0f766e]" /></span>
-            {!editing && subsOn && <Link prefetch={false} href={`/dashboard/subscriptions/new${customerId ? `?customer=${customerId}` : ""}`} className="py-2 text-xl text-slate-500 transition-colors hover:text-[#0b1f3a]">{t("subQuote")}</Link>}
+            {!editing && subsOn && <Link prefetch={false} href={`/dashboard/subscriptions/new${customerId && !leadSel ? `?customer=${customerId}` : ""}`} className="py-2 text-xl text-slate-500 transition-colors hover:text-[#0b1f3a]">{t("subQuote")}</Link>}
           </div>
         ) : (
           <div className="flex items-center gap-4">
             <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight text-[#0b1f3a]">
               <svg viewBox="0 0 24 24" className="h-6 w-6 text-slate-600" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5" strokeLinejoin="round" /></svg>
-              {editing ? t("editInvoice") : clone ? t("cloneInvoice") : t("newInvoice")}
+              {editing ? t("editInvoice") : clone && !resume ? t("cloneInvoice") : t("newInvoice")}
             </h1>
             <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-700">
               {t("simple")}
@@ -386,11 +435,14 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
             </label>
           </div>
         )}
+        <span className="ml-auto max-sm:hidden"><SavedMark at={auto1.savedAt} /></span>
         <Link prefetch={false} href={editing ? `${base}/${src!.id}` : base} aria-label={tcm("close")} className="group/x flex h-10 w-10 items-center justify-center rounded-full text-slate-500 hover:bg-red-50 hover:text-red-600">
           <svg viewBox="0 0 20 20" className="h-5 w-5 transition-transform duration-300 group-hover/x:rotate-90" fill="currentColor"><path d="M5.3 5.3a1 1 0 0 1 1.4 0L10 8.6l3.3-3.3a1 1 0 1 1 1.4 1.4L11.4 10l3.3 3.3a1 1 0 0 1-1.4 1.4L10 11.4l-3.3 3.3a1 1 0 0 1-1.4-1.4L8.6 10 5.3 6.7a1 1 0 0 1 0-1.4z" /></svg>
         </Link>
       </div>
 
+      {resume && <ResumeBar editing={editing} onDiscard={async () => { await auto1.clear(); window.location.href = editing ? `${base}/${src!.id}/edit` : `${base}/new`; }} />}
+      {auto1.savedAt && <p className="px-5 pt-2 text-right sm:hidden"><SavedMark at={auto1.savedAt} /></p>}
       <div className="flex-1">
         {/* Paso C.4: en construcción se escoge el tipo de cotización (Sencilla / Por etapas) */}
         {isQuote && !editing && constr && (
@@ -401,10 +453,11 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
         {/* Cliente */}
         <div className="border-b border-slate-200 bg-[#fafbfc] px-5 py-6 sm:px-8 max-sm:mx-3 max-sm:mt-3 max-sm:rounded-2xl max-sm:border max-sm:border-slate-200 max-sm:bg-white max-sm:px-4 max-sm:shadow-[0_1px_4px_rgba(15,40,60,0.06)]">
           <div className="max-w-[1100px] space-y-4">
-            <FormRow {...label(t("customer"), true)} htmlFor="d-cust" width="max-w-[560px]">
-              <CustomerSelect id="d-cust" value={customerId} customers={customers} onChange={setCustomerId} />
+            <FormRow {...label(isQuote ? tpr("party") : t("customer"), true)} htmlFor="d-cust" width="max-w-[560px]">
+              <CustomerSelect id="d-cust" value={customerId} customers={customers} companyId={companyId} onCreated={(c) => setCustomers((l) => [c, ...l])} onChange={setCustomerId}
+                prospects={isQuote ? prospects : undefined} onProspect={(p) => setProspects((l) => [p, ...l.filter((x) => x.id !== p.id)])} />
               <div className="mt-1 flex flex-wrap items-center gap-x-4">
-                <CustomerDrawer customerId={customerId || null} floating={floating} onFloatOpen={setSideOpen} />
+                <CustomerDrawer customerId={leadSel ? null : customerId || null} floating={floating} onFloatOpen={setSideOpen} />
               </div>
             </FormRow>
             {customerId && (
@@ -419,7 +472,7 @@ export default function DocForm({ kind, companyId, actor, customers, items, coup
                     <Tip text={t("jobSiteTip")} side="top"><span className="cursor-help"><InfoIcon /></span></Tip>
                   </p>
                   <SelectMenu value={siteId} ariaLabel={t("jobSite")} placeholder={t("sameBilling")}
-                    options={[{ value: "", label: t("sameBilling") }, ...addresses.map((a) => ({ value: a.id, label: addrLabel(a, t("billingL"), t("siteL")) })), { value: "__new", label: `+ ${tq("newSite")}`, divider: true }]}
+                    options={[{ value: "", label: t("sameBilling") }, ...addresses.map((a) => ({ value: a.id, label: addrLabel(a, t("billingL"), t("siteL")) })), ...(leadSel ? [] : [{ value: "__new", label: `+ ${tq("newSite")}`, divider: true }])]}
                     onChange={(v) => { if (v === "__new") { setNewSite(true); return; } setSiteId(v); }} />
                   {newSite && (
                     <NewJobSite companyId={companyId} customerId={customerId} onCancel={() => setNewSite(false)}

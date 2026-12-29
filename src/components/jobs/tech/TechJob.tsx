@@ -13,6 +13,7 @@ import JobPhases from "@/components/jobs/JobPhases";
 import JobFiles from "@/components/jobs/JobFiles";
 import JobForms, { FormsState } from "@/components/jobs/forms/JobForms";
 import PoolVisit from "@/components/pools/PoolVisit";
+import TreeJob, { type TreeAsk, type TreeState } from "@/components/trees/TreeJob";
 import SiteEquipment from "@/components/jobs/forms/SiteEquipment";
 import JobInvoice, { AddServiceSheet } from "@/components/jobs/JobInvoice";
 import { askConfirm } from "@/lib/confirm";
@@ -95,6 +96,10 @@ export default function TechJob({ jobId, companyId, userId }: { jobId: string; c
   const clean = useCleanReview(jobId, visit?.id);
 
   const [poolPending, setPoolPending] = useState(false); // Paso M.3b: falta llenar la visita de la alberca
+  // Paso M.4b: árboles. "Empezar" abre la seguridad y "Terminar" abre el cierre
+  const tTree = useTranslations("treeJob");
+  const [tree, setTree] = useState<TreeState | null>(null);
+  const [treeAsk, setTreeAsk] = useState<TreeAsk>(null);
   const [openPermits, setOpenPermits] = useState<Permit[]>([]); // Paso M.0b
   // Tune-Up sin enviar: se avisa al terminar (no bloquea)
   const tuneUpPending = formsState?.pending === "tune";
@@ -120,10 +125,14 @@ export default function TechJob({ jobId, companyId, userId }: { jobId: string; c
   }
   async function openEta() { if (!(await busyElsewhere())) setEtaOpen(true); }
 
-  async function act(action: "on_my_way" | "start" | "resume" | "pause" | "hold" | "finish", etaMin?: number) {
+  async function act(action: "on_my_way" | "start" | "resume" | "pause" | "hold" | "finish", etaMin?: number, treeOk = false) {
     if (!visit) return;
     if ((action === "on_my_way" || action === "start" || action === "resume") && (await busyElsewhere())) { setEtaOpen(false); return; }
-    if (action === "finish" && !(await askConfirm({ title: t("finishQ"), message: missing ? t("finishMissing", { count: missing }) : poolPending ? t("finishPool") : openPermits.length ? t("finishPermit") : tuneUpPending ? t("finishTuneUp") : tradeFormPending ? t("finishTradeForm") : t("finishOffice"), confirmLabel: t("finishJob"), tone: "green" }))) return;
+    if (tree?.trees && !treeOk && ((action === "start" && !tree.safe) || action === "finish")) {
+      if (tree.fill) setTreeAsk(action === "start" ? "safety" : "close"); else setError(tTree("leaderOnly"));
+      return;
+    }
+    if (action === "finish" && !(treeOk && !missing && !openPermits.length) && !(await askConfirm({ title: t("finishQ"), message: missing ? t("finishMissing", { count: missing }) : poolPending ? t("finishPool") : openPermits.length ? t("finishPermit") : tuneUpPending ? t("finishTuneUp") : tradeFormPending ? t("finishTradeForm") : t("finishOffice"), confirmLabel: t("finishJob"), tone: "green" }))) return;
     setBusy(action); setError("");
     const pos = action === "pause" ? null : await gps();
     const { error: e } = await createClient().rpc("tech_action", {
@@ -277,6 +286,10 @@ export default function TechJob({ jobId, companyId, userId }: { jobId: string; c
 
       {/* Paso M.3b: lecturas, qué echar, tareas y foto de la alberca */}
       {mod === "pool" && <PoolVisit jobId={jobId} companyId={j.company_id} visitId={visit?.id ?? null} canFill={st === "in_progress" || st === "paused"} canMiss={["scheduled", "on_my_way", "in_progress", "paused"].includes(st)} onMissed={() => window.location.assign("/dashboard/jobs/mine")} onToast={(m) => flash(m)} onSaved={load} onState={setPoolPending} />}
+
+      {/* Paso M.4b: árboles, cables, seguridad y cierre */}
+      {mod === "landscaping" && <TreeJob jobId={jobId} companyId={j.company_id} visitId={visit?.id ?? null} active={st === "in_progress" || st === "paused"} customer={`${j.customer_name || t("job")} · ${j.number}`}
+        moreDays={d.visits.some((v) => v.id !== visit?.id && ["scheduled", "on_my_way", "in_progress", "paused"].includes(v.status))} ask={treeAsk} onAsk={readOnly ? undefined : setTreeAsk} onGo={(a) => act(a, undefined, true)} onState={setTree} onToast={(m, err) => (err ? setError(m) : flash(m))} />}
 
       {/* Fases del trabajo (Paso 5.4): el colaborador las marca y mueve el % en Operations */}
       <JobPhases jobId={jobId} variant="tech" readOnly={readOnly} onToast={(m) => flash(m)} />

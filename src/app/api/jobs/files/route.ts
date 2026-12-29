@@ -54,6 +54,13 @@ export async function POST(request: NextRequest) {
 
   const paths = (b.paths ?? []).filter((p) => cleanPath(p, prefix)).slice(0, 200) as string[];
   if (b.action === "sign") {
+    // Paso M.4b: la cuadrilla ve la foto marcada de los árboles de ESTE trabajo (se tomó en la visita para cotizar)
+    const asked = (b.paths ?? []).filter((p) => cleanPath(p, `trees/${job.company_id}/`)).slice(0, 200) as string[];
+    if (asked.length) {
+      const { data: tj } = await db.from("tree_jobs").select("trees").eq("job_id", job.id).maybeSingle();
+      const own = new Set(((tj?.trees ?? []) as { photo?: string | null }[]).map((x) => x.photo));
+      paths.push(...asked.filter((p) => own.has(p)));
+    }
     if (!paths.length) return NextResponse.json({ urls: {} });
     const { data, error } = await store.createSignedUrls(paths, 3600);
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });

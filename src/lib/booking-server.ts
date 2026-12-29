@@ -1,4 +1,4 @@
-import { whiteRow } from "@/lib/white-label";
+import { brandRow } from "@/lib/white-label";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { brandOf, emailShell, pushToUsers, sendEmail, userEmails, type Brand } from "@/lib/jobs-notify";
 import { BookingForm, FORM_SELECT, Lead, LEAD_SELECT, completeFields, leadAddress, normHours } from "@/lib/booking";
@@ -21,7 +21,7 @@ export async function loadPublicForm(db: SupabaseClient, companySlug: string, fo
   const [brand, { data: prefs }, { data: plan }] = await Promise.all([
     brandOf(db, c.id as string),
     db.from("sales_prefs").select("org_info, pdf_settings").eq("company_id", c.id).maybeSingle(),
-    whiteRow(db, c.id),
+    brandRow(db, c.id),
   ]);
   const org = (prefs?.org_info ?? {}) as { phone?: string };
   const pdf = (prefs?.pdf_settings ?? {}) as { accent?: string; color?: string };
@@ -102,9 +102,28 @@ export async function confirmToCustomer(pf: PublicForm, lead: Lead) {
   });
 }
 
+// Paso P.2: recordatorios de seguimiento de los prospectos (campana + push a la oficina, una sola vez por fecha)
+async function processProspectFollowups(db: SupabaseClient) {
+  const { data } = await db.from("leads").select("id, company_id, name, phone, follow_up_note").lte("follow_up_at", new Date().toISOString()).is("follow_up_sent_at", null)
+    .not("stage", "in", "(lost,converted)").limit(200);
+  let n = 0;
+  for (const l of (data ?? []) as { id: string; company_id: string; name: string; phone: string | null; follow_up_note: string | null }[]) {
+    const { data: mine } = await db.from("leads").update({ follow_up_sent_at: new Date().toISOString() }).eq("id", l.id).is("follow_up_sent_at", null).select("id");
+    if (!mine?.length) continue;
+    const people = await leadPeople(db, l.company_id);
+    if (!people.length) continue;
+    const title = `📞 Follow up with ${l.name}`, body = l.follow_up_note || l.phone || "Prospect follow-up is due", href = `/dashboard/prospects/${l.id}`;
+    await db.from("job_notices").insert(people.map((user_id) => ({ company_id: l.company_id, user_id, job_id: null, kind: "lead", title, body, href })));
+    await pushToUsers(db, l.company_id, people, { title, body, url: href, tag: `prospect-${l.id}` }).catch(() => 0);
+    n++;
+  }
+  return n;
+}
+
 // Leads que siguen "Nuevo" más horas de las que eligió la empresa → se vuelve a avisar (máximo 3 veces)
 export async function processLeadRealerts(db: SupabaseClient, origin: string) {
-  const { data: rows } = await db.from("leads").select(`${LEAD_SELECT}, last_alert_at, alerts_sent`).eq("status", "new").lt("alerts_sent", 3)
+  await processProspectFollowups(db).catch(() => 0);
+  const { data: rows } = await db.from("leads").select(`${LEAD_SELECT}, last_alert_at, alerts_sent`).eq("status", "new").neq("source", "manual").lt("alerts_sent", 3)
     .lt("last_alert_at", new Date(Date.now() - 3600_000).toISOString()).limit(200);
   const list = (rows ?? []) as (Lead & { last_alert_at: string; alerts_sent: number })[];
   if (!list.length) return 0;

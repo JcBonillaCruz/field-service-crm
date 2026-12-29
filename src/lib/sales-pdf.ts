@@ -1,7 +1,9 @@
 import { permitNote } from "@/lib/sales";
 import { PDFDocument, PDFFont, PDFImage, PDFPage, StandardFonts, rgb } from "pdf-lib";
 import { cardView, cashDiscountLabel } from "@/lib/card-price";
-import { TPL_ICONS, tplOf } from "@/lib/pdf-templates";
+import { TPL_ICONS, detailOf, tplOf } from "@/lib/pdf-templates";
+import { panelColors } from "@/lib/doc-icons";
+import { ART_FOOT, Shape, artColor, artOf } from "@/lib/pdf-art";
 import { AddressSnap, PdfSettings, SalesDoc, SalesLine, addressLines, balanceOf, discountSummary, num2, pdfOf, taxRows } from "@/lib/sales";
 import { DocLang, docDate, docMeta, docTitle, docTx } from "@/lib/doc-lang";
 import { depositAmount } from "@/lib/templates";
@@ -31,7 +33,7 @@ const LINE = rgb(0.86, 0.88, 0.91);
 const RED = rgb(0.86, 0.15, 0.27);
 const SHADE = rgb(0.96, 0.957, 0.953);
 
-async function loadImage(pdf: PDFDocument, url: string | null): Promise<PDFImage | null> {
+export async function loadImage(pdf: PDFDocument, url: string | null): Promise<PDFImage | null> {
   if (!url) return null;
   try {
     let bytes: Uint8Array;
@@ -74,6 +76,11 @@ export async function buildSalesPdf(inputRaw: PdfInput): Promise<Uint8Array> {
   const base = s.font_size === "small" ? 8.5 : s.font_size === "large" ? 10.5 : 9.5;
   const accent = hex(s.accent);
   const right = W - M;
+  // Paso P.5: segundo color y los cuadros de color de "Signature"
+  const detail = detailOf(s.template) ? (/^#[0-9a-f]{6}$/i.test(s.accent2) ? s.accent2 : null) : null;
+  const panel = tp.header === "panel";
+  const pc0 = panelColors(s.accent, detail ?? detailOf(s.template) ?? s.accent, tp.light);
+  const pc = { bg: hex(pc0.bg), ink: hex(pc0.ink), pop: hex(pc0.pop), main: hex(pc0.main), detail: hex(pc0.detail) };
 
   // Helvetica solo entiende Latin-1: cambiamos lo raro para que no truene
   const safe = (t: string) => (t ?? "").replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/[\u2013\u2014]/g, "-").replace(/\u2026/g, "...")
@@ -107,14 +114,35 @@ export async function buildSalesPdf(inputRaw: PdfInput): Promise<Uint8Array> {
     const xx = o.align === "right" ? x - w : o.align === "center" ? x - w / 2 : x;
     page.drawText(str, { x: xx, y: yy, size, font: f, color: o.color ?? TEXT });
   };
-  // Ícono en cuadrito suave (plantillas ✦). Devuelve cuánto hay que mover el texto
-  const icon = (d: string, x: number, yy: number) => {
+  // Ícono solo, sin fondo (plantillas ✦). Devuelve cuánto hay que mover el texto
+  const icon = (d: string, x: number, yy: number, o: { color?: ReturnType<typeof rgb>; size?: number } = {}) => {
     if (!tp.icons) return 0;
-    page.drawRectangle({ x, y: yy - 3, width: 13, height: 13, color: accent, opacity: 0.12 });
-    page.drawSvgPath(d, { x: x + 1.5, y: yy + 8.5, scale: 10 / 24, borderColor: accent, borderWidth: 2.2 });
-    return 18;
+    const sz = o.size ?? 11;
+    page.drawSvgPath(d, { x, y: yy + sz * 0.82, scale: sz / 24, color: o.color ?? accent, borderWidth: 0 });
+    return sz + 6;
   };
-  const newPage = () => { page = pdf.addPage([W, H]); pages.push(page); y = H - MV; };
+  // Paso P.2: dibujo SVG de la plantilla (arriba en la primera hoja, abajo en todas)
+  const art = tp.art ? artOf(tp.art) : null;
+  const drawArt = (p: PDFPage, shapes: Shape[], top: number) => shapes.forEach((q) => {
+    const c = hex(artColor(q, s.accent, detail));
+    p.drawSvgPath(q.d, q.w ? { x: 0, y: top, borderColor: c, borderWidth: q.w, borderOpacity: q.o ?? 1 } : { x: 0, y: top, color: c, opacity: q.o ?? 1, borderWidth: 0 });
+  });
+  const artPage = (p: PDFPage) => {
+    if (!art) return;
+    if (art.bottom?.length) drawArt(p, art.bottom, ART_FOOT);
+    if (art.frame) {
+      p.drawRectangle({ x: 20, y: 20, width: W - 40, height: H - 40, borderColor: accent, borderWidth: 1.4 });
+      p.drawRectangle({ x: 25, y: 25, width: W - 50, height: H - 50, borderColor: accent, borderWidth: 0.5 });
+    }
+  };
+  artPage(page);
+  // Rectángulo con esquinas redondas (x, abajo)
+  const box = (x: number, yy: number, w: number, h: number, o: { color: ReturnType<typeof rgb>; opacity?: number }) => {
+    if (!tp.round) return page.drawRectangle({ x, y: yy, width: w, height: h, color: o.color, opacity: o.opacity });
+    const r = 6;
+    page.drawSvgPath(`M ${r} 0 H ${w - r} Q ${w} 0 ${w} ${r} V ${h - r} Q ${w} ${h} ${w - r} ${h} H ${r} Q 0 ${h} 0 ${h - r} V ${r} Q 0 0 ${r} 0 Z`, { x, y: yy + h, color: o.color, opacity: o.opacity ?? 1, borderWidth: 0 });
+  };
+  const newPage = () => { page = pdf.addPage([W, H]); pages.push(page); artPage(page); y = H - MV; };
   const ensure = (h: number) => { if (y - h < MV + 28) { newPage(); return true; } return false; };
 
   // ---------- Encabezado (izquierda y derecha se miden por separado para que nada se monte) ----------
@@ -126,9 +154,12 @@ export async function buildSalesPdf(inputRaw: PdfInput): Promise<Uint8Array> {
     ...(org.address ?? "").split("\n").filter((l) => l.trim()).map((l, i) => [l, i === 0 ? TPL_ICONS.pin : null] as [string, string | null]),
     [org.phone ?? "", TPL_ICONS.phone], [org.email ?? "", TPL_ICONS.mail], [org.website ?? "", TPL_ICONS.globe],
   ].filter(([l]) => (l as string).trim()) as [string, string | null][] : [];
+  // Con el título a la derecha, un logo ancho no lo puede tapar. En las plantillas con dibujo el logo va más discreto.
+  const titleRight = !tp.receipt && (tp.header === "classic" || tp.header === "split") && art?.mode !== "band";
+  const logoW = tp.receipt ? 220 : Math.min(art && !s.logo_px ? 210 : 400, titleRight ? right - M - Math.max(120, titleFont.widthOfTextAtSize(safe(title), titleSize)) - 24 : 400);
   const drawLogo = (x: number, yTop: number, align: "left" | "right" | "center") => {
     if (!logo) return yTop;
-    const sc = Math.min(logoMax / logo.height, (tp.receipt ? 220 : 400) / logo.width);
+    const sc = Math.min((art && !s.logo_px ? Math.min(logoMax, 92) : logoMax) / logo.height, logoW / logo.width);
     const w = logo.width * sc, h = logo.height * sc;
     const lx = align === "right" ? x - w : align === "center" ? x - w / 2 : x;
     page.drawImage(logo, { x: lx, y: yTop - h, width: w, height: h });
@@ -138,7 +169,7 @@ export async function buildSalesPdf(inputRaw: PdfInput): Promise<Uint8Array> {
     let yy = yTop;
     if (withName) { text(companyName, x, yy - base - 1, { f: bold, size: base + 1.5, color: INK, align }); yy -= base + 7; }
     orgLines.forEach(([l, d]) => {
-      const off = tp.icons && align === "left" ? 18 : 0;
+      const off = tp.icons && align === "left" ? 17 : 0;
       if (off && d) icon(d, x, yy - base);
       text(l, x + off, yy - base, { align }); yy -= base + (tp.icons ? 6 : 3);
     });
@@ -155,7 +186,56 @@ export async function buildSalesPdf(inputRaw: PdfInput): Promise<Uint8Array> {
     }
     return yy - 8;
   };
-  if (tp.header === "band") {
+  // Achica la letra hasta que el texto quepa en el ancho
+  const fitSize = (t: string, f: PDFFont, size: number, max: number) => { let z = size; while (z > 6 && widthOf(t, f, z) > max) z -= 0.5; return z; };
+  if (panel) {
+    // Paso P.5 "Signature": logo · datos de la empresa · letrero de color con el título y el número
+    const PW = Math.round((right - M) * 0.36), x3 = right - PW, x2 = M + Math.round((right - M) * 0.33), info = x3 - x2 - 26;
+    const rows: { t: string; d: string | null; first: boolean }[] = [];
+    if (logo) wrap(companyName, bold, base + 0.5, info).slice(0, 2).forEach((l) => rows.push({ t: l, d: null, first: false }));
+    const nameRows = rows.length;
+    orgLines.forEach(([l, d]) => wrap(l, font, base - 1, info - 15).slice(0, 2).forEach((w, i) => rows.push({ t: w, d: i ? null : d, first: true })));
+    const rh = base + 4.5, h = Math.max(84, rows.length * rh + 18), top = y;
+    page.drawRectangle({ x: M, y: top - h, width: x3 - M, height: h, color: rgb(0.976, 0.98, 0.984) });
+    page.drawRectangle({ x: x3, y: top - h, width: PW, height: h, color: pc.bg });
+    if (logo) {
+      const mw = x2 - M - 26, sc = Math.min((h - 22) / logo.height, mw / logo.width);
+      page.drawImage(logo, { x: M + 12 + (mw - logo.width * sc) / 2, y: top - h / 2 - (logo.height * sc) / 2, width: logo.width * sc, height: logo.height * sc });
+    } else {
+      const mw = x2 - M - 24, ns = Math.max(11, fitSize(companyName, bold, 15, mw)), ls = wrap(companyName, bold, ns, mw).slice(0, 3);
+      ls.forEach((l, i) => text(l, M + 12 + mw / 2, top - h / 2 + (ls.length * (ns + 3)) / 2 - ns - i * (ns + 3) + 2, { f: bold, size: ns, color: pc.detail, align: "center" }));
+    }
+    page.drawLine({ start: { x: x2, y: top - 12 }, end: { x: x2, y: top - h + 12 }, thickness: 0.8, color: LINE });
+    let ry = top - h / 2 + (rows.length * rh) / 2 - base + 1;
+    rows.forEach((r, i) => {
+      if (i < nameRows) text(r.t, x2 + 12, ry, { f: bold, size: base + 0.5, color: INK });
+      else { if (r.d) icon(r.d, x2 + 12, ry, { size: 9, color: pc.detail }); text(r.t, x2 + 27, ry, { size: base - 1, color: TEXT }); }
+      ry -= rh;
+    });
+    const ts = fitSize(title, bold, 26, PW - 28), nx = x3 + PW / 2, num = `# ${doc.number}`;
+    text(title, nx, top - h / 2 + 2, { f: bold, size: ts, color: pc.ink, align: "center" });
+    text(num, nx, top - h / 2 - 19, { f: bold, size: fitSize(num, bold, base + 3.5, PW - 28), color: pc.pop, align: "center" });
+    y = top - h - 8;
+  } else if (art && art.mode === "corner") { drawArt(page, art.top, H); y = Math.min(y, H - 30 - (art.drop ?? 0)); }
+  if (panel) { /* ya está dibujado */ } else if (art && art.mode === "band") {
+    drawArt(page, art.top, H);
+    const WHITE = rgb(1, 1, 1);
+    const nameMax = right - M - Math.max(widthOf(title, titleFont, titleSize), widthOf(`# ${doc.number}`, font, base + 1)) - 24;
+    let ns = 17; while (ns > 10 && widthOf(companyName, bold, ns) > nameMax) ns -= 0.5;
+    text(wrap(companyName, bold, ns, nameMax)[0] ?? "", M, H - 46, { f: bold, size: ns, color: WHITE });
+    text(title, right, H - 42, { f: titleFont, size: titleSize, color: WHITE, align: "right" });
+    text(`# ${doc.number}`, right, H - 59, { size: base + 1, color: WHITE, align: "right" });
+    const t0 = H - art.h - 12;
+    let l = drawLogo(M, t0, "left");
+    l = drawOrg(M, l, "left", false);
+    let r = t0;
+    if (!isQuote && priced) {
+      text(L.balanceDue, right, r - base, { f: bold, size: base - 0.5, color: MUTED, align: "right" });
+      text(`$${num2(balanceOf(doc))}`, right, r - base - 18, { f: bold, size: base + 5, color: INK, align: "right" });
+      r -= base + 26;
+    }
+    y = Math.min(l, r) - 10;
+  } else if (tp.header === "band") {
     page.drawRectangle({ x: 0, y: H - 100, width: W, height: 100, color: accent });
     text(companyName, M, H - 58, { f: bold, size: 15, color: rgb(1, 1, 1) });
     text(title, right, H - 54, { f: titleFont, size: titleSize, color: rgb(1, 1, 1), align: "right" });
@@ -198,6 +278,34 @@ export async function buildSalesPdf(inputRaw: PdfInput): Promise<Uint8Array> {
     addressLines(a).forEach((l) => { wrap(l, font, base, 150).forEach((w) => { text(w, x, yy); yy -= base + 3; }); });
     return yy;
   };
+  if (panel) {
+    // Cliente y lugar del trabajo, con su raya en medio
+    const half = (right - M) / 2, site = doc.site_address ?? null;
+    const col = (label: string, d: string, name: string | null, a: AddressSnap, x: number, max: number) => {
+      let yy = blockTop; icon(d, x, yy, { size: 13, color: pc.main }); const tx = x + 20;
+      wrap(label.toUpperCase(), bold, base, max).slice(0, 2).forEach((l) => { text(l, tx, yy, { f: bold, color: pc.main }); yy -= base + 5; });
+      if (name) wrap(name, bold, base + 0.5, max).forEach((l) => { text(l, tx, yy, { f: bold, size: base + 0.5, color: INK }); yy -= base + 4; });
+      addressLines(a).forEach((l) => wrap(l, font, base, max).forEach((w) => { text(w, tx, yy); yy -= base + 3.5; }));
+      return yy;
+    };
+    let lo = col(L.billTo, TPL_ICONS.user, doc.customer_name, doc.billing_address, M, half - 40);
+    if (site) {
+      lo = Math.min(lo, col(site.label ? `${L.jobSite} - ${site.label}` : L.jobSiteShip, TPL_ICONS.pin, null, site, M + half + 14, half - 40));
+      page.drawLine({ start: { x: M + half, y: blockTop + 10 }, end: { x: M + half, y: lo + base }, thickness: 0.8, color: LINE });
+    }
+    // Franja con las fechas y lo que falta por pagar
+    y = lo - 8;
+    const m2 = docMeta(lang, doc), lh = base + 6, fh = Math.max(m2.length * lh + 14, 46);
+    page.drawRectangle({ x: M, y: y - fh, width: right - M, height: fh, color: rgb(0.976, 0.98, 0.984) });
+    const lw = Math.max(...m2.map(([k]) => widthOf(`${k}:`, font, base)), 0);
+    m2.forEach(([k, v], i) => { const yy = y - 8 - base - i * lh; text(`${k}:`, M + 12 + lw, yy, { color: MUTED, align: "right" }); text(v, M + 20 + lw, yy, { f: bold, color: pc.main }); });
+    if (priced) {
+      const k = isQuote ? L.total : L.balanceDue, v = `$${num2(isQuote ? Number(doc.total) : balanceOf(doc))}`;
+      text(k, right - 14, y - fh / 2 + 7, { f: bold, size: base, color: MUTED, align: "right" });
+      text(v, right - 14, y - fh / 2 - 12, { f: bold, size: base + 8, color: pc.main, align: "right" });
+    }
+    y -= fh + 16;
+  } else {
   let low = addr(L.billTo, doc.customer_name, doc.billing_address, M);
   if (doc.site_address && !tp.receipt) low = Math.min(low, addr(doc.site_address.label ? `${L.jobSite} - ${doc.site_address.label}` : L.jobSiteShip, null, doc.site_address, M + 165));
   const meta = docMeta(lang, doc);
@@ -217,6 +325,7 @@ export async function buildSalesPdf(inputRaw: PdfInput): Promise<Uint8Array> {
     });
     y -= 46;
   }
+  }
   if (doc.subject) {
     text(`${L.subject} :`, M, y, { color: MUTED }); y -= base + 3;
     wrap(doc.subject, font, base, right - M).forEach((l) => { text(l, M, y, { color: INK }); y -= base + 3; });
@@ -228,13 +337,47 @@ export async function buildSalesPdf(inputRaw: PdfInput): Promise<Uint8Array> {
   const cRate = tp.receipt ? right - 58 : right - 100, cAmt = right - (tp.receipt ? 2 : 8);
   const cName = tp.receipt ? M + 4 : M + 34;
   const descMax = (priced ? cQty - (tp.receipt ? 34 : 40) : cQty - 60) - cName;
+  // Paso P.5 "Signature": cada dato en su propia columna, con líneas finas entre ellas
+  const pCols = priced ? [28, 0.3, 0.7, 48, 72, 78] : [28, 0.3, 0.7, 70];
+  if (variant === "packing") pCols.push(56);
+  const flex = right - M - pCols.reduce((a, b) => a + (b > 1 ? b : 0), 0);
+  const pw = pCols.map((v) => (v > 1 ? v : v * flex)), px = pw.map((_, i) => M + pw.slice(0, i).reduce((a, b) => a + b, 0));
+  const panelHead = () => {
+    const h = base + 13, ty = y - h + 7.5, c = pc.ink;
+    page.drawRectangle({ x: M, y: y - h, width: right - M, height: h, color: pc.bg });
+    text("#", px[0] + pw[0] / 2, ty, { f: bold, color: c, align: "center" });
+    text(L.item, px[1] + 7, ty, { f: bold, color: c }); text(L.description, px[2] + 7, ty, { f: bold, color: c });
+    text(L.qty, px[3] + pw[3] / 2, ty, { f: bold, color: c, align: "center" });
+    if (priced) { text(L.rate, px[4] + pw[4] - 8, ty, { f: bold, color: c, align: "right" }); text(L.amount, right - 8, ty, { f: bold, color: c, align: "right" }); }
+    if (variant === "packing") text(L.packed, px[4] + pw[4] / 2, ty, { f: bold, color: c, align: "center" });
+    y -= h;
+  };
+  const panelRow = (l: SalesLine | null, i: number, min = 0) => {
+    const nl = l ? wrap(l.name, bold, base, pw[1] - 14) : [], dl = l?.description ? wrap(l.description, font, base - 0.5, pw[2] - 14) : [];
+    const h = Math.max(nl.length * (base + 3.5), dl.length * (base + 3), l?.unit ? base * 2 + 1 : 0, min - 12) + 12;
+    if (ensure(h)) panelHead();
+    if (i % 2) page.drawRectangle({ x: M, y: y - h, width: right - M, height: h - 0.4, color: rgb(0.976, 0.98, 0.984) });
+    const ty = y - base - 5;
+    if (l) {
+      text(String(i + 1), px[0] + pw[0] / 2, ty, { color: MUTED, align: "center" });
+      nl.forEach((t, k) => text(t, px[1] + 7, ty - k * (base + 3.5), { f: bold, color: INK }));
+      dl.forEach((t, k) => text(t, px[2] + 7, ty - k * (base + 3), { size: base - 0.5, color: MUTED }));
+      text(num2(l.quantity), px[3] + pw[3] / 2, ty, { f: bold, color: pc.detail, align: "center" });
+      if (l.unit) text(l.unit, px[3] + pw[3] / 2, ty - base - 1, { size: base - 2, color: MUTED, align: "center" });
+      if (priced) { text(num2(l.rate), px[4] + pw[4] - 8, ty, { align: "right" }); text(num2((Number(l.quantity) || 0) * (Number(l.rate) || 0)), right - 8, ty, { f: bold, color: INK, align: "right" }); }
+      if (variant === "packing") page.drawRectangle({ x: px[4] + pw[4] / 2 - 5, y: ty - 2, width: 10, height: 10, borderColor: MUTED, borderWidth: 0.8 });
+    }
+    [...px, right].forEach((x) => page.drawLine({ start: { x, y }, end: { x, y: y - h }, thickness: 0.5, color: LINE }));
+    y -= h;
+    page.drawLine({ start: { x: M, y }, end: { x: right, y }, thickness: 0.5, color: LINE });
+  };
   const head = () => {
     const h = base + 12;
     const filled = tp.table === "dark" || tp.table === "accent";
     if (tp.table === "lines") page.drawLine({ start: { x: M, y: y - h }, end: { x: right, y: y - h }, thickness: 1.5, color: accent });
-    else if (tp.table === "light") page.drawRectangle({ x: M, y: y - h, width: right - M, height: h, color: accent, opacity: 0.12 });
+    else if (tp.table === "light") box(M, y - h, right - M, h, { color: accent, opacity: 0.12 });
     else if (tp.table === "grid") page.drawRectangle({ x: M, y: y - h, width: right - M, height: h, color: rgb(0.945, 0.96, 0.976), borderColor: rgb(0.8, 0.82, 0.86), borderWidth: 0.8 });
-    else page.drawRectangle({ x: M, y: y - h, width: right - M, height: h, color: accent });
+    else box(M, y - h, right - M, h, { color: accent });
     const c = filled ? rgb(1, 1, 1) : INK;
     const ty = y - h + 7;
     if (!tp.receipt) text("#", M + 12, ty, { f: bold, color: c, align: "center" });
@@ -244,12 +387,20 @@ export async function buildSalesPdf(inputRaw: PdfInput): Promise<Uint8Array> {
     if (variant === "packing") text(L.packed, cAmt, ty, { f: bold, color: c, align: "right" });
     y -= h + 4;
   };
+  if (panel) {
+    panelHead();
+    lines.forEach((l, i) => panelRow(l, i));
+    // Renglones vacíos para que un documento corto no se vea a medias
+    for (let i = lines.length; i < 5; i++) if (y - 24 > MV + 260) panelRow(null, i, 24);
+  } else {
   head();
   lines.forEach((l, i) => {
     const nameL = wrap(l.name, font, base + 0.5, descMax);
     const descL = l.description && !tp.receipt ? wrap(l.description, font, base - 0.5, descMax) : [];
     const h = nameL.length * (base + 4) + descL.length * (base + 2) + 10;
     if (ensure(h)) head();
+    // El fondo del renglón va primero: dibujado después aclaraba las letras
+    if (tp.table === "accent" && i % 2) page.drawRectangle({ x: M, y: y - h, width: right - M, height: h, color: rgb(0.973, 0.98, 0.988) });
     let yy = y - base - 2;
     if (!tp.receipt) text(String(i + 1), M + 12, yy, { align: "center" });
     nameL.forEach((t) => { text(t, cName, yy, { size: base + 0.5, color: INK }); yy -= base + 4; });
@@ -261,12 +412,13 @@ export async function buildSalesPdf(inputRaw: PdfInput): Promise<Uint8Array> {
       text(num2((Number(l.quantity) || 0) * (Number(l.rate) || 0)), cAmt, y - base - 2, { align: "right" });
     }
     if (variant === "packing") page.drawRectangle({ x: cAmt - 12, y: y - base - 4, width: 10, height: 10, borderColor: MUTED, borderWidth: 0.8 });
-    if (tp.table === "accent" && i % 2) page.drawRectangle({ x: M, y: y - h, width: right - M, height: h, color: rgb(0.973, 0.98, 0.988), opacity: 0.6 });
     y -= h;
     if (tp.table === "grid") page.drawRectangle({ x: M, y, width: right - M, height: h, borderColor: rgb(0.8, 0.82, 0.86), borderWidth: 0.6 });
     else page.drawLine({ start: { x: M, y }, end: { x: right, y }, thickness: 0.6, color: LINE });
   });
   if (!lines.length) { text(L.noItems, (M + right) / 2, y - 16, { color: MUTED, align: "center" }); y -= 28; }
+  }
+  let notesInPanel = false;
 
   // ---------- Totales (descuento abajo en rojo, como Zoho) ----------
   if (priced) {
@@ -295,12 +447,35 @@ export async function buildSalesPdf(inputRaw: PdfInput): Promise<Uint8Array> {
       if (cashOff > 0) rows.push({ k: cashDiscountLabel(lang), v: `(-) ${num2(cashOff)}`, red: true });
       rows.push({ k: L.balanceDue, v: `$${num2(balanceOf(doc))}`, strong: true, shade: true });
     }
+    if (panel) {
+      // Cuadro de color con las notas a la izquierda y los totales a la derecha
+      const lastRow = rows[rows.length - 1].shade ? rows.pop()! : null, lh = base + 7.5, noteW = (right - M) * 0.46 - 34;
+      const nl = doc.notes ? wrap(doc.notes, font, base, noteW) : [];
+      const h = Math.max(rows.length * lh + (lastRow ? 48 : 22), 76);
+      notesInPanel = nl.length > 0 && nl.length * (base + 3.5) <= h - 24;
+      ensure(h);
+      page.drawRectangle({ x: M, y: y - h, width: right - M, height: h, color: pc.bg });
+      if (notesInPanel) {
+        icon(TPL_ICONS.service, M + 13, y - h / 2 - 7, { size: 20, color: pc.ink });
+        nl.forEach((l, i) => text(l, M + 44, y - h / 2 + (nl.length * (base + 3.5)) / 2 - base + 1 - i * (base + 3.5), { color: pc.ink }));
+      }
+      let ty = y - 14 - base / 2;
+      const kx = right - 92;
+      rows.forEach((r) => { text(r.k, kx, ty, { f: r.strong ? bold : font, color: pc.ink, align: "right" }); text(r.v, right - 12, ty, { f: r.strong ? bold : font, color: pc.ink, align: "right" }); ty -= lh; });
+      if (lastRow) {
+      const vs = fitSize(lastRow.v, bold, base + 6, 118), vw = widthOf(lastRow.v, bold, vs);
+      ty = y - h + 15;
+      text(lastRow.v, right - 12, ty, { f: bold, size: vs, color: pc.pop, align: "right" });
+      text(lastRow.k, Math.min(kx, right - 12 - vw - 14), ty, { f: bold, size: base + 2.5, color: pc.ink, align: "right" });
+      }
+      y -= h + 10;
+    } else {
     ensure(rows.length * 22 + 10);
     y -= 8;
     rows.forEach((r) => {
       const acc = r.shade && tp.totals === "accent";
       const tw = tp.receipt ? right - M : 230;
-      if (r.shade && tp.totals !== "plain") page.drawRectangle({ x: right - tw, y: y - 18, width: tw, height: 24, color: acc ? accent : SHADE });
+      if (r.shade && tp.totals !== "plain") box(right - tw, y - 18, tw, 24, { color: acc ? accent : SHADE });
       if (r.shade && tp.totals === "plain") page.drawLine({ start: { x: right - tw, y: y + 6 }, end: { x: right, y: y + 6 }, thickness: 1.2, color: INK });
       if (tp.totals === "box") page.drawRectangle({ x: right - tw, y: y - 18, width: tw, height: 24, borderColor: LINE, borderWidth: 0.6 });
       const white = rgb(1, 1, 1);
@@ -308,6 +483,7 @@ export async function buildSalesPdf(inputRaw: PdfInput): Promise<Uint8Array> {
       text(r.v, cAmt, y - 10, { f: r.strong ? bold : font, color: acc ? white : r.red ? RED : r.strong ? INK : TEXT, align: "right" });
       y -= 24;
     });
+    }
   }
 
   // ---------- Paso C.3: "Project progress" de la factura de avance (misma plantilla, solo se agrega contenido) ----------
@@ -440,7 +616,7 @@ export async function buildSalesPdf(inputRaw: PdfInput): Promise<Uint8Array> {
     if (!body) return;
     const ls = wrap(body, font, base, right - M);
     ensure(ls.length * (base + 3) + 30);
-    y -= 14; const off = icon(note ? TPL_ICONS.note : TPL_ICONS.shield, M, y); text(label, M + off, y, { color: MUTED }); y -= base + (tp.icons ? 8 : 5);
+    y -= 14; const off = icon(note ? TPL_ICONS.note : panel ? TPL_ICONS.award : TPL_ICONS.shield, M, y, panel ? { size: 13, color: pc.main } : {}); text(panel ? label.toUpperCase() : label, M + off, y, panel ? { f: bold, color: pc.main } : { color: MUTED }); y -= base + (tp.icons ? 8 : 5);
     ls.forEach((l) => { if (ensure(base + 3)) y -= 4; text(l, M, y, { color: INK }); y -= base + 3; });
   };
   // Paso C.0: qué cubre el anticipo y qué cubre el pago final (misma plantilla, mismo estilo que Notas)
@@ -449,7 +625,7 @@ export async function buildSalesPdf(inputRaw: PdfInput): Promise<Uint8Array> {
     para(L.finalCovers, doc.final_note ?? null, true);
   }
   { const pn = permitNote(doc); if (pn) para(L.permitTitle, L.permit[pn]); } // Paso M.0b
-  para(L.notes, doc.notes, true);
+  if (!notesInPanel) para(L.notes, doc.notes, true);
   para(L.termsConditions, doc.terms);
   // Firma del cliente: abajo, justo arriba del pie de página de la última hoja (se ve más profesional)
   if (doc.signed_name && doc.signed_at) {
@@ -501,6 +677,24 @@ export async function buildSalesPdf(inputRaw: PdfInput): Promise<Uint8Array> {
   // ---------- Pie de página en cada hoja ----------
   pages.forEach((p, i) => {
     page = p;
+    if (panel) {
+      // Pie de color: teléfono a la izquierda y el lema de la empresa a la derecha
+      p.drawRectangle({ x: M, y: MV - 8, width: right - M, height: 26, color: pc.bg });
+      const contact = org.phone || org.email || org.website || companyName, d = org.phone ? TPL_ICONS.phone : org.email ? TPL_ICONS.mail : org.website ? TPL_ICONS.globe : null;
+      if (d) icon(d, M + 12, MV + 1.5, { size: 12, color: pc.ink });
+      text(contact, M + (d ? 30 : 12), MV + 2, { f: bold, size: base, color: pc.ink });
+      const room = right - M - 60 - widthOf(contact, bold, base), msg = s.footer_text.slice(0, 140) || (org.phone ? org.website || companyName : "");
+      const ms = widthOf(msg, bold, 7.5) <= room ? fitSize(msg, bold, base, room) : 7, ml = wrap(msg, bold, ms, room).slice(0, 2);
+      ml.forEach((l, k) => text(l, right - 12, MV + 2 + (ml.length - 1) * 4.5 - k * 9, { f: bold, size: ms, color: pc.ink, align: "right" }));
+      const fy = MV - 21; let gx = M;
+      if (input.whiteLabel && s.footer_logo && logo) { const lh = Math.min(11, (70 * logo.height) / logo.width), lw = (logo.width / logo.height) * lh; p.drawImage(logo, { x: gx, y: fy - 2, width: lw, height: lh }); gx += lw + 10; }
+      if (!input.whiteLabel || s.show_powered) {
+        text(L.poweredBy, gx, fy, { size: base - 2, color: MUTED }); gx += widthOf(L.poweredBy, font, base - 2) + 5;
+        text("Bright", gx, fy, { f: bold, size: base, color: INK }); text("Pro", gx + widthOf("Bright", bold, base), fy, { f: bold, size: base, color: rgb(0.91, 0.44, 0.23) });
+      }
+      text(`${i + 1}`, right, fy, { size: base - 1.5, color: MUTED, align: "right" });
+      return;
+    }
     p.drawLine({ start: { x: M, y: MV + 18 }, end: { x: right, y: MV + 18 }, thickness: 0.5, color: LINE });
     let fx = M;
     // C.4f: marca blanca — logo de la compañía en el pie

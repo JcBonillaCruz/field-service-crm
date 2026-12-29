@@ -120,12 +120,13 @@ function Ring({ pct, color, size = 64 }: { pct: number; color: string; size?: nu
   );
 }
 
-export default function ShopOrderForm({ expenses = [], visits = null, companyId, companyName, order, customers, projects, items, warehouses, materials: initMats, canCost, actor, me, today, initialCustomer }: {
+export default function ShopOrderForm({ expenses = [], visits = null, companyId, companyName, order, customers: customersIn, projects, items, warehouses, materials: initMats, canCost, actor, me, today, initialCustomer }: {
   visits?: LinkedJob[] | null; // Paso C.10: visitas agendadas (medición / instalación-entrega)
   expenses?: OrderExp[]; // Paso C.10b: gastos de la orden (también salen en Gastos de la compañía)
   companyId: string; companyName: string; order: CabinetOrder | null; customers: CustomerOption[]; projects: Opt[]; items: InvOption[]; warehouses: Opt[];
   materials: OrderMaterial[]; canCost: boolean; actor: string; me: string; today: string; initialCustomer: string;
 }) {
+  const [customers, setCustomers] = useState(customersIn);
   const t = useTranslations("cshop");
   const tj = useTranslations("cjobs");
   const router = useRouter();
@@ -527,7 +528,7 @@ export default function ShopOrderForm({ expenses = [], visits = null, companyId,
           <SecTitle n="1" title={t("general")} />
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             <div className="min-w-0 sm:col-span-2"><span className={`${lbl} mb-1 block`}>{t("customer")}</span>
-              <CustomerSelect value={o.customer_id ?? ""} customers={customers} onChange={(v) => set({ customer_id: v || null, address: "" })} /></div>
+              <CustomerSelect value={o.customer_id ?? ""} customers={customers} companyId={companyId} onCreated={(c) => setCustomers((l) => [c, ...l])} onChange={(v) => set({ customer_id: v || null, address: "" })} /></div>
             <label className="min-w-0 sm:col-span-2"><span className={`${lbl} mb-1 block`}>{t("orderTitle")}</span>
               <input className={fld} value={o.title} placeholder={t("titlePh")} onChange={(e) => set({ title: e.target.value })} /></label>
             <div className="min-w-0 sm:col-span-2"><span className={`${lbl} mb-1 block`}>{t("address")}</span>

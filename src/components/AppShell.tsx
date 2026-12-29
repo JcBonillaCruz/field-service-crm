@@ -21,10 +21,10 @@ import type { Access } from "@/lib/billing";
 import type { PayInfo } from "@/components/billing/HeaderPlan";
 import ProfilePanel from "@/components/ProfilePanel";
 import Avatar from "@/components/Avatar";
-import NotificationsProvider from "@/components/NotificationsProvider";
+import NotificationsProvider, { useNotifications } from "@/components/NotificationsProvider";
 import { AppsGrid } from "@/components/AppsMenu";
 import { useInstallApp } from "@/components/InstallPrompt";
-import { BillingAppArt, ConstructionArt, FinanceArt, InventoryArt, JobsArt, QrArt, SettingsArt, TeamAppArt } from "@/components/AppIcons";
+import { BillingAppArt, ConstructionArt, FinanceArt, InventoryArt, JobsArt, MarketingArt, QrArt, SettingsArt, TeamAppArt } from "@/components/AppIcons";
 import { DashboardArt } from "@/components/home/DashArt";
 import { canManageSales } from "@/lib/sales";
 import { groupsFor, itemAt } from "@/components/settings/SettingsHub";
@@ -43,7 +43,9 @@ type NavItem = {
   children?: NavItem[]; // grupo plegable (ej. Product Catalog → Items, Coupons)
   art?: "dashboard"; // ícono a color (el mismo de la pestaña Dashboard del inicio)
   subs?: boolean; // Paso C.0m: solo si la empresa usa Suscripciones (marketing / SEO)
+  noSubs?: boolean; // Paso M.5e3: al revés; una agencia ya tiene sus Clientes en Marketing y no se repiten en Finanzas
   modules?: string[]; // Paso 7.2: solo para esos módulos (ej. Revisiones de casa → solo limpieza)
+  badge?: string; // Paso M.5b: número de avisos sin leer que llevan a esa pantalla (sale de la campana, no consulta nada)
   cabinet?: boolean; // Paso C.9: solo fábricas de gabinetes (giro "Cabinet making")
 };
 
@@ -56,16 +58,18 @@ type NavItem = {
 export const navKey = (label: string) => label.replace(/&/g, " ").split(/\s+/).filter(Boolean)
   .map((w, i) => (i === 0 ? w.toLowerCase() : w[0].toUpperCase() + w.slice(1).toLowerCase())).join("");
 
-export type AppId = "finance" | "qr" | "inventory" | "jobs" | "construction";
+export type AppId = "finance" | "qr" | "inventory" | "jobs" | "construction" | "marketing";
 export const appOf = (path: string): AppId =>
   path.startsWith("/dashboard/tools/qr") ? "qr" : path.startsWith("/dashboard/inventory") ? "inventory" : path.startsWith("/dashboard/jobs") ? "jobs"
-    : path.startsWith("/dashboard/construction") ? "construction" : "finance";
+    : path.startsWith("/dashboard/construction") ? "construction" : path.startsWith("/dashboard/marketing") ? "marketing" : "finance";
 
 const SETTINGS: NavItem = { label: "Settings", href: "/dashboard/settings", icon: "M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1M15 5v4M9 10v4M17 15v4", roles: ["owner", "manager"] };
 
 const FINANCE_NAV: NavItem[] = [
   { label: "Home", href: "/dashboard", roles: ["owner", "manager", "office"], icon: "M4 10.2 12 4l8 6.2V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z" },
-  { label: "Customers", href: "/dashboard/customers", addHref: "/dashboard/customers/new", icon: "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.3a3.5 3.5 0 0 1 0 6.4M18.5 14.2a6.5 6.5 0 0 1 3 5.8", roles: ["owner", "manager", "office"] },
+  { label: "Customers", noSubs: true, href: "/dashboard/customers", addHref: "/dashboard/customers/new", icon: "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.3a3.5 3.5 0 0 1 0 6.4M18.5 14.2a6.5 6.5 0 0 1 3 5.8", roles: ["owner", "manager", "office"] },
+  // Paso P.2: prospectos (gente que pidió precio y todavía no es cliente), separados de Clientes
+  { label: "Prospect Leads", href: "/dashboard/prospects", addHref: "/dashboard/prospects?new=1", addLabel: "Prospect", icon: "M10 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3.5 20a6.5 6.5 0 0 1 7.5-6.4M17 20.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM19.5 19.5 22 22", roles: ["owner", "manager", "office"] },
   { label: "Product Catalog", icon: "M5 8.5h14l-1.2 11a1.5 1.5 0 0 1-1.5 1.3H7.7a1.5 1.5 0 0 1-1.5-1.3zM9 8.5V7a3 3 0 0 1 6 0v1.5M9.5 13h5", roles: ["owner", "manager", "office"],
     children: [
       { label: "Items", href: "/dashboard/items", addHref: "/dashboard/items/new", icon: "" },
@@ -132,6 +136,8 @@ const JOBS_NAV: NavItem[] = [
   { label: "Crews", href: "/dashboard/jobs/crews", addHref: "/dashboard/jobs/crews?new=1", addLabel: "Crew", roles: MANAGE, modules: ["cleaning"], icon: "M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2.5 19a5.5 5.5 0 0 1 11 0M10.5 19a5.5 5.5 0 0 1 11 0" },
   // Paso 7.2: revisión de la casa antes de cotizar (solo limpieza)
   { label: "Walkthroughs", href: "/dashboard/jobs/walkthroughs", addHref: "/dashboard/jobs/walkthroughs/new", addLabel: "Walkthrough", roles: MANAGE, modules: ["cleaning"], icon: "M3 10.5 12 4l9 6.5V20H3zM9 14l2 2 4-4" },
+  // Paso M.4a: visitas para cotizar árboles (solo jardinería)
+  { label: "Quote visits", href: "/dashboard/jobs/trees", addHref: "/dashboard/jobs/trees/new", addLabel: "Quote visit", roles: MANAGE, modules: ["landscaping"], icon: "M12 13a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM12 8v13M12 16l4-3M8 21h8" },
   // Paso M.0b: permisos e inspecciones de la ciudad
   { label: "City permits", href: "/dashboard/jobs/permits", roles: MANAGE, modules: ["hvac", "plumbing", "electrical", "construction", "restoration"], icon: "M7 3h8l4 4v14H7zM15 3v4h4M10 14l2 2 3.5-4" },
   // Paso M.3a: albercas (ficha, equipo) y fórmulas de químicos
@@ -164,26 +170,43 @@ const CONSTRUCTION_NAV: NavItem[] = [
   { label: "Site diary", href: `${CONS}/diary`, icon: "M5 4h11l3 3v13H5zM9 9h6M9 13h6M9 17h3" },
   { label: "Stage templates", href: `${CONS}/templates`, addHref: `${CONS}/templates?new=1`, addLabel: "Template", roles: MANAGE, icon: "M5 4h14v16H5zM9 8h6M9 12h6M9 16h3" },
 ];
-const NAV_BY_APP: Record<AppId, NavItem[]> = { finance: FINANCE_NAV, qr: QR_NAV, inventory: INVENTORY_NAV, jobs: JOBS_NAV, construction: CONSTRUCTION_NAV };
+// Paso M.5a: Marketing y SEO local — solo agencias (marketing / SEO / diseño web). Cada opción entra cuando ya funciona.
+const MKT = "/dashboard/marketing";
+const MARKETING_NAV: NavItem[] = [
+  { label: "Work desk", href: MKT, exclude: [`${MKT}/clients`, `${MKT}/plan`, `${MKT}/messages`, `${MKT}/packages`, `${MKT}/audits`, `${MKT}/reports`, `${MKT}/connections`], roles: MANAGE, icon: "M4 10.2 12 4l8 6.2V20h-5.5v-5.5h-5V20H4z" },
+  { label: "SEO clients", href: `${MKT}/clients`, addHref: `${MKT}/clients?new=1`, addLabel: "SEO client", roles: MANAGE, icon: "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14a6 6 0 0 1 3.5 6" },
+  { label: "Month plan", href: `${MKT}/plan`, addHref: `${MKT}/plan?new=1`, addLabel: "Task", roles: MANAGE, icon: "M4 5h4.5v14H4zM10 5h4.5v9H10zM16 5h4v6h-4z" },
+  // Paso M.5b: lo que se habla con cada cliente por su enlace
+  { label: "Messages", href: `${MKT}/messages`, roles: MANAGE, badge: `${MKT}/messages`, icon: "M4 5h16v11H9l-5 4z" },
+  // Paso M.5f: auditoría en vivo con el Claude del usuario
+  { label: "Audits", href: `${MKT}/audits`, roles: MANAGE, icon: "M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.3 15.3 20 20M7.8 10.6l2 2 3.6-3.8" },
+  // Paso M.5d4: reporte SEO en vivo con «Escanear ahora»
+  { label: "Reports", href: `${MKT}/reports`, roles: MANAGE, icon: "M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6" },
+  { label: "Packages", href: `${MKT}/packages`, roles: MANAGE, icon: "M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8" },
+  // Paso M.5c: Google (Search Console y Analytics), Local Falcon y archivos
+  { label: "Connections", href: `${MKT}/connections`, roles: MANAGE, icon: "M8 16.5a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zM12.5 12H21v3.5M17 12v2.5" },
+];
+const NAV_BY_APP: Record<AppId, NavItem[]> = { finance: FINANCE_NAV, qr: QR_NAV, inventory: INVENTORY_NAV, jobs: JOBS_NAV, construction: CONSTRUCTION_NAV, marketing: MARKETING_NAV };
 const APP_TITLE: Record<AppId, { label: string; icon: string; color: string }> = {
   finance: { label: "Finances", icon: "M12 2.5v19M16.6 6.6c-.6-1.6-2.4-2.6-4.6-2.6-2.6 0-4.6 1.3-4.6 3.4 0 4.8 9.4 2.5 9.4 7.4 0 2.1-2.1 3.5-4.8 3.5-2.4 0-4.4-1.1-5-2.9", color: "#0f766e" },
   qr: { label: "QR Studio", icon: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM14 18h2v2h-2zM18 14h2v2h-2z", color: "#4f46e5" },
   inventory: { label: "Inventory", icon: "M12 3 20 7.5v9L12 21l-8-4.5v-9zM4 7.5 12 12l8-4.5M12 12v9", color: "#d97706" },
   jobs: { label: "Jobs", icon: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4", color: "#2563eb" },
   construction: { label: "Construction", icon: "M3 21h18M5 21V7l7-4 7 4v14M9 21v-5h6v5", color: "#c2410c" },
+  marketing: { label: "Marketing", icon: "M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z", color: "#b34a17" },
 };
 
 // Paso 6.3 — Computadora: las apps viven en el menú izquierdo (acordeón).
 // Clic en una app = va a su inicio (Finances → Home) y abre su menú de siempre debajo, con sus grupos desplegables.
 // Al tocar otra app, la anterior se cierra y se abre la nueva. La flechita abre/cierra sin cambiar de pantalla.
 // Paso 6.3c: Team y Settings (los de toda la compañía) son filas propias, como una app más (dueño y manager).
-const APP_ORDER: AppId[] = ["finance", "construction", "jobs", "inventory", "qr"];
+const APP_ORDER: AppId[] = ["marketing", "finance", "construction", "jobs", "inventory", "qr"];
 const appArt = (id: AppId, size: number) =>
-  id === "construction" ? <ConstructionArt size={size} /> : id === "finance" ? <FinanceArt size={size} /> : id === "inventory" ? <InventoryArt size={size} /> : id === "jobs" ? <JobsArt size={size} /> : <QrArt size={size} />;
+  id === "marketing" ? <MarketingArt size={size} /> : id === "construction" ? <ConstructionArt size={size} /> : id === "finance" ? <FinanceArt size={size} /> : id === "inventory" ? <InventoryArt size={size} /> : id === "jobs" ? <JobsArt size={size} /> : <QrArt size={size} />;
 // Inicio de cada app (el técnico va directo a lo suyo)
 const appHome = (id: AppId, role: Role | null) =>
   role === "technician" ? (id === "inventory" ? "/dashboard/inventory/van" : "/dashboard/jobs/mine")
-    : id === "finance" ? "/dashboard" : id === "construction" ? "/dashboard/construction" : id === "jobs" ? "/dashboard/jobs/dashboard" : id === "inventory" ? "/dashboard/inventory/dashboard" : "/dashboard/tools/qr";
+    : id === "finance" ? "/dashboard" : id === "marketing" ? "/dashboard/marketing" : id === "construction" ? "/dashboard/construction" : id === "jobs" ? "/dashboard/jobs/dashboard" : id === "inventory" ? "/dashboard/inventory/dashboard" : "/dashboard/tools/qr";
 const GLOBAL_SETTINGS = "/dashboard/settings";
 const GLOBAL_TEAM = "/dashboard/team";
 const GLOBAL_BILLING = "/dashboard/billing"; // Paso 10.4b: Facturación como una app más (dueño y gerente)
@@ -253,9 +276,11 @@ function DesktopNav({ role, onNavigate }: { role: Role | null; onNavigate?: () =
   // El técnico solo ve Jobs e Inventory
   // Paso C.1: Construcción solo para empresas de ese módulo (y no para el técnico)
   const mod = useCompanyModule();
+  const subs = useSubscriptionsOn(); // Paso M.5a: Marketing solo para agencias
   // Paso C.8: el técnico de construcción ve Construcción solo para llenar el Diario de obra
   const apps = APP_ORDER.filter((id) => role !== "technician" || id === "inventory" || id === "jobs" || id === "construction")
-    .filter((id) => id !== "construction" || mod === "construction");
+    .filter((id) => id !== "construction" || mod === "construction").filter((id) => id !== "marketing" || subs)
+    .filter((id) => id !== "jobs" || !subs || role === "technician"); // una agencia trabaja en Marketing, no en Trabajos (el técnico conserva Mis trabajos)
   const installApp = useInstallApp();
   const showGlobal = Boolean(role && SETTINGS.roles?.includes(role));
   const extras = showGlobal ? [
@@ -355,7 +380,7 @@ function NavList({ role, onNavigate, forApp, embedded = false }: { role: Role | 
   const mod = useCompanyModule();
   const subs = useSubscriptionsOn();
   const cabinet = useCabinetShop();
-  const allowed = (i: NavItem) => (!i.roles || Boolean(role && i.roles.includes(role))) && (!i.modules || i.modules.includes(mod)) && (!i.subs || subs) && (!i.cabinet || cabinet);
+  const allowed = (i: NavItem) => (!i.roles || Boolean(role && i.roles.includes(role))) && (!i.modules || i.modules.includes(mod)) && (!i.subs || subs) && !(i.noSubs && subs) && (!i.cabinet || cabinet);
   // Los hijos de un grupo también respetan "roles" (Payroll y Reports de Finances: dueño y manager)
   // En la computadora, "Settings" de toda la app tiene su propia fila (no repetido dentro de Finances / QR)
   // y "Team" también tiene su propia fila (paso 6.3c)
@@ -389,6 +414,7 @@ function NavList({ role, onNavigate, forApp, embedded = false }: { role: Role | 
     </span>
   );
 
+  const notices = useNotifications()?.items ?? [];
   const mobile = Boolean(onNavigate); // el menú de hamburguesa (celular)
   const size = mobile ? "text-[15px] py-2.5" : "text-[13px] py-2";
   // Paso 6.3: seleccionado = franja verde menta muy suave + texto/ícono verde oscuro (sin degradado)
@@ -407,6 +433,7 @@ function NavList({ role, onNavigate, forApp, embedded = false }: { role: Role | 
         {!child && caret()}
         {!child && (item.art ? <span className={`bp-nav-art ${active ? "bp-nav-art-on" : ""} ${mobile ? "!-mr-[7px] h-8 w-8" : "!-mr-[5px] h-7 w-7"}`}><span className="flex transition-transform duration-200 group-hover:scale-110"><DashboardArt size={mobile ? 23 : 20} /></span></span> : icon(item.icon))}
         <span className="min-w-0 flex-1 truncate">{tn(navName(item.label))}</span>
+        {item.badge && notices.some((n) => n.href.startsWith(item.badge!)) && <span className="shrink-0 text-[12px] font-semibold tabular-nums text-[#c2410c]">{notices.filter((n) => n.href.startsWith(item.badge!)).length}</span>}
         {!item.href && <span className="shrink-0 rounded-full bg-slate-200/70 px-1.5 py-0.5 text-[10px] font-medium text-slate-400">{tc("soon")}</span>}
       </>
     );
@@ -549,7 +576,7 @@ export default function AppShell({
   // Logo → inicio de la app donde estás (Finances, Inventory o QR Studio). El técnico va a su van.
   const appNow = appOf(pathname || "");
   const homeHref = role === "technician" ? (appNow === "inventory" ? "/dashboard/inventory/van" : "/dashboard/jobs/mine")
-    : appNow === "inventory" ? "/dashboard/inventory" : appNow === "construction" ? "/dashboard/construction" : appNow === "jobs" ? "/dashboard/jobs/dashboard" : appNow === "qr" ? "/dashboard/tools/qr" : "/dashboard";
+    : appNow === "inventory" ? "/dashboard/inventory" : appNow === "construction" ? "/dashboard/construction" : appNow === "marketing" ? "/dashboard/marketing" : appNow === "jobs" ? "/dashboard/jobs/dashboard" : appNow === "qr" ? "/dashboard/tools/qr" : "/dashboard";
 
   // Paso 6.17: al cerrar la ventana de Settings se regresa a la última pantalla de la app
   useEffect(() => {

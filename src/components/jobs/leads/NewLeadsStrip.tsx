@@ -20,7 +20,7 @@ export default function NewLeadsStrip({ companyId, className = "", compact = fal
   useEffect(() => {
     let live = true;
     const sb = createClient();
-    const load = () => sb.from("leads").select(LEAD_SELECT).eq("company_id", companyId).in("status", ["new", "contacted"]).order("created_at", { ascending: false }).limit(30)
+    const load = () => sb.from("leads").select(LEAD_SELECT).eq("company_id", companyId).in("status", ["new", "contacted"]).neq("source", "manual").order("created_at", { ascending: false }).limit(30)
       .then(({ data, error }) => { if (live && !error) setRows((data ?? []) as Lead[]); });
     load();
     const off = onLive(["leads"], () => { load(); });

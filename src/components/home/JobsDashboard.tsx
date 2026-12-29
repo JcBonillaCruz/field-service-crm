@@ -143,7 +143,8 @@ function useDash() {
 }
 type JobAlert = { id: string; cat: JobCat; title: string; number: string; sub: string; tag: React.ReactNode; href: string; sort: number; job?: OpsJob };
 
-export default function JobsDashboard({ companyId, team, weekStartsOn, canSeePrice, canQuotes = false, actor = "", revenue, monthReport, marketing, alerts, header, sample, samplePresence, variant = "home", canDelete = false, initial }: {
+export default function JobsDashboard({ companyId, team, weekStartsOn, canSeePrice, canQuotes = false, actor = "", revenue, monthReport, marketing, alerts, header, sample, samplePresence, variant = "home", canDelete = false, initial, clients }: {
+  clients?: React.ReactNode;      // agencias (marketing / SEO): sus clientes en lugar de Trabajos, Equipo y Confirmaciones
   companyId: string; team: TeamMember[]; weekStartsOn: number;
   canSeePrice: boolean;          // dueño y manager
   canQuotes?: boolean;           // Paso 6.7: dueño, manager y oficina ven la sección de cotizaciones
@@ -174,7 +175,9 @@ export default function JobsDashboard({ companyId, team, weekStartsOn, canSeePri
   const reqId = useRef(0);
 
   // ---------- Datos: los mismos trabajos que Operations ----------
+  const agency = clients !== undefined;
   const load = useCallback(async () => {
+    if (agency) { setLoading(false); return; }
     if (sample) { setJobs(sample); setLoading(false); return; }
     const id = ++reqId.current;
     const since = new Date(); since.setMonth(Math.min(since.getMonth() - 1, 0), 1); since.setHours(0, 0, 0, 0); // terminados desde enero (o el mes pasado si es enero)
@@ -186,13 +189,13 @@ export default function JobsDashboard({ companyId, team, weekStartsOn, canSeePri
     if (id !== reqId.current) return;
     if (err) { setError(jobError(err)); setLoading(false); return; }
     setError(""); setJobs(withPhases((data ?? []) as OpsJob[], phases)); setLoading(false);
-  }, [companyId, sample]);
+  }, [companyId, sample, agency]); // eslint-disable-line react-hooks/exhaustive-deps
   // Conexión de cada persona (la misma de Team: verde = usando la app, naranja = abierta sin moverse, gris = fuera)
   const loadPresence = useCallback(async () => {
-    if (samplePresence) return;
+    if (samplePresence || agency) return;
     const { data, error: err } = await createClient().rpc("team_members", { p_company: companyId });
     if (!err) setMembers((data ?? []) as Member[]);
-  }, [companyId, samplePresence]);
+  }, [companyId, samplePresence, agency]);
   // Se ponen aquí y no en el primer dibujo: las horas se escriben con la zona del aparato, no la del servidor.
   // Si la pantalla sale de la memoria del navegador y ya tiene unos segundos, además se vuelve a pedir.
   const first = useRef(initial ?? null);
@@ -410,17 +413,17 @@ export default function JobsDashboard({ companyId, team, weekStartsOn, canSeePri
         {!sample && <PermitsSummary companyId={companyId} className="mt-4 lg:mt-5" />}
 
         {/* Debajo de las cuatro tarjetas: lo urgente de hoy, los leads y las confirmaciones */}
-        <div data-tour="home-top" className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-2 lg:mt-5 lg:gap-4 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_minmax(0,1fr)]">
-          <TodayCard items={today} loading={loading} className="md:col-span-2 xl:col-span-1" />
+        <div data-tour="home-top" className={`mt-4 grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-2 lg:mt-5 lg:gap-4 ${agency ? "" : "xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_minmax(0,1fr)]"}`}>
+          <TodayCard items={today} loading={loading} className={agency ? "" : "md:col-span-2 xl:col-span-1"} />
           {!sample && <NewLeadsStrip companyId={companyId} compact />}
-          <ConfirmationsCard companyId={companyId} />
+          {!agency && <ConfirmationsCard companyId={companyId} />}
         </div>
 
         {/* ======= 2. Trabajos (lo principal) + Equipo ======= */}
-        <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-3 lg:mt-5 lg:gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(20rem,1fr)]">
+        {agency ? <div className="mt-5 lg:mt-6">{clients}</div> : <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-3 lg:mt-5 lg:gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(20rem,1fr)]">
           <JobsAlertsSection items={jobAlerts} loading={loading} />
           <TeamCard people={people} loading={loading || !members} onPick={setOpenPerson} />
-        </div>
+        </div>}
 
         {/* ======= Ingresos (dueño y manager): barras delgadas ======= */}
         {revenue && <div className="mt-4 lg:mt-5"><RevenueCard data={revenue} /></div>}

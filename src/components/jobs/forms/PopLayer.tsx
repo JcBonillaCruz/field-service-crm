@@ -13,7 +13,7 @@ export default function PopLayer({ onClose, label, z = 98, children, className =
     const me = {}; stack.push(me);
     const unlock = lockScroll();
     const before = document.activeElement as HTMLElement | null;
-    box.current?.focus({ preventScroll: true });
+    if (!box.current?.contains(document.activeElement)) box.current?.focus({ preventScroll: true }); // si adentro ya hay un campo listo para escribir, se queda ahí
     const key = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || stack[stack.length - 1] !== me) return;
       if (document.querySelector('[role="listbox"]') || document.querySelector("[data-confirm-open]")) return; // primero se cierra la lista abierta

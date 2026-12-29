@@ -15,6 +15,7 @@ import { CustomerProfitPanel } from "@/components/expenses/ProfitPanels";
 import SiteEquipment from "@/components/jobs/forms/SiteEquipment";
 import { cityLine } from "@/lib/customers";
 import { canManageJobs } from "@/lib/jobs";
+import { canManageSales } from "@/lib/sales";
 import { Plan, loadPlans } from "@/lib/maintenance";
 import CustomerPlansList from "@/components/customers/CustomerPlansList";
 import { getLocale, getTranslations } from "next-intl/server";
@@ -35,6 +36,7 @@ export default async function CustomerPage({
   if (!current) redirect("/dashboard");
   // Paso 6.2b2: textos en el idioma de quien lo ve
   const [t, tl, locale, tLead] = await Promise.all([getTranslations("custDetail"), getTranslations("custLib"), getLocale(), getTranslations("lead")]);
+  const tPros = await getTranslations("prospects");
   const tTax = await getTranslations("tax");
   const tag = intlTag(locale);
   const lk = (g: string, v: string) => { const k = `${g}.${v.replace(/[^A-Za-z0-9]/g, "")}`; return tl.has(k as never) ? tl(k as never) : v; };
@@ -69,6 +71,12 @@ export default async function CustomerPage({
       referrals: ((l.data ?? []) as { id: string; display_name: string; created_at: string }[]),
     })).catch(() => ({ source: null, referrer: null, referrals: [] as { id: string; display_name: string; created_at: string }[] })),
   ]);
+  // Paso P.2: prospecto(s) de donde viene este cliente
+  const { data: qRows } = canManageSales(current.role) ? await supabase.from("sales_docs").select("id, number, status, total, doc_date").eq("company_id", current.id).eq("customer_id", c.id).eq("kind", "quote").order("created_at", { ascending: false }).limit(20) : { data: [] };
+  const quotes = (qRows ?? []) as { id: string; number: string; status: string; total: number; doc_date: string }[];
+  const { data: fromLeads } = await supabase.from("leads").select("id, name, created_at, converted_at").eq("company_id", current.id).eq("customer_id", c.id).order("created_at", { ascending: false }).limit(10);
+  const origins = (fromLeads ?? []) as { id: string; name: string; created_at: string; converted_at: string | null }[];
+  const day = (iso: string) => new Date(iso).toLocaleDateString(tag, { month: "short", day: "numeric", year: "numeric" });
   const plans = planList.plans.filter((p) => p.customer_id === c.id);
   // Paso 6.9: impuesto del cliente y Job Sites con impuesto propio (sin el SQL nuevo, nada)
   const taxRates: TaxRate[] = "tax_mode" in c ? (await loadTaxRates(supabase, current.id)).rates : [];
@@ -255,6 +263,27 @@ export default async function CustomerPage({
                 {c.shipping_attention && <><dt className="text-slate-500">{t("shipAttn")}</dt><dd className="text-slate-800">{c.shipping_attention}</dd></>}
               </dl>
             </Accordion>
+
+            {quotes.length > 0 && (
+              <Accordion flat title={tPros("quotes")} count={quotes.length}>
+                <ul className="space-y-1">
+                  {quotes.map((q) => <li key={q.id}><Link prefetch={false} href={`/dashboard/quotes/${q.id}`} className="flex items-center justify-between gap-3 rounded-lg px-2 py-1.5 text-sm transition-colors hover:bg-[#f0faf7]">
+                    <span className="min-w-0"><span className="block font-medium text-[#0f766e]">{q.number}</span><span className="block text-[12.5px] text-slate-500">{day(`${q.doc_date}T12:00:00`)}</span></span>
+                    <span className="font-semibold tabular-nums text-[#0b1f3a]">{Number(q.total).toLocaleString("en-US", { style: "currency", currency: c.currency || "USD" })}</span></Link></li>)}
+                </ul>
+              </Accordion>
+            )}
+
+            {/* Paso P.2: su historia como prospecto (notas, archivos y seguimiento siguen ahí) */}
+            {origins.length > 0 && (
+              <Accordion flat title={tPros("origin")} count={origins.length}>
+                <ul className="space-y-1">
+                  {origins.map((o) => <li key={o.id}><Link prefetch={false} href={`/dashboard/prospects/${o.id}`} className="block rounded-lg px-2 py-1.5 text-sm transition-colors hover:bg-[#f0faf7]">
+                    <span className="block font-medium text-[#0f766e]">{o.name}</span>
+                    <span className="block text-[12.5px] text-slate-500">{tPros("originHint", { a: day(o.created_at), b: day(o.converted_at ?? c.created_at) })}</span></Link></li>)}
+                </ul>
+              </Accordion>
+            )}
 
             {/* Paso 6.8: clientes que este cliente nos refirió */}
             {lead.referrals.length > 0 && (

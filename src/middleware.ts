@@ -127,5 +127,5 @@ export async function middleware(request: NextRequest) {
 // Paso 6.23: corre en todas las páginas para poder redirigir la dirección vieja de Vercel,
 // pero solo revisa la sesión en las rutas de NEEDS_AUTH (las públicas siguen sin llamar a Supabase).
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:png|jpg|jpeg|svg|ico|webp|js|css|json|txt|html)$).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:png|jpg|jpeg|svg|ico|webp|js|css|json|txt|html|ttf)$).*)"],
 };

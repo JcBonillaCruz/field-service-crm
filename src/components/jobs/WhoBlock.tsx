@@ -22,7 +22,7 @@ export default function WhoBlock({ title, companyId, customers, customerId, onPi
   if (!c) return (
     <section>
       <h3 className="mb-2 text-[17px] font-bold text-[#0b1f3a]">{title}</h3>
-      <PayerPicker big companyId={companyId} people={customers} customerId={null} name={typed} onPick={(x) => onPick(x?.id ?? null)} onType={setTyped} onCreated={onCreated} />
+      <PayerPicker big withSite={Boolean(site)} companyId={companyId} people={customers} customerId={null} name={typed} onPick={(x) => onPick(x?.id ?? null)} onType={setTyped} onCreated={onCreated} />
     </section>
   );
   const at = site?.addresses.find((a) => a.id === site.id);

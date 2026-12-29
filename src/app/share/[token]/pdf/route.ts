@@ -22,8 +22,9 @@ export async function GET(req: Request, { params }: { params: { token: string } 
     const { data: files } = await adm.from("sales_files").select("name, path, mime").eq("entity_id", doc.id);
     photos = await loadPhotos(adm, doc, files ?? []);
   }
+  if (adm && doc.kind === "quote") photos = await loadPhotos(adm, doc, [], p.lines ?? []); // Paso M.4a: fotos de los árboles
   // Paso 6.2d: el PDF en el idioma del cliente (o el que eligió en la página)
-  const lang = await shareLang(doc.customer_id, new URL(req.url).searchParams.get("lang"), req.headers.get("accept-language"));
+  const lang = await shareLang(doc.customer_id, new URL(req.url).searchParams.get("lang"), req.headers.get("accept-language"), doc.lead_id);
   const bytes = await buildSalesPdf({
     photos, lang,
     doc, lines: p.lines ?? [], companyName: p.company?.name ?? "", logoUrl: p.prefs?.logo_url ?? null, org: p.prefs?.org_info ?? {},
