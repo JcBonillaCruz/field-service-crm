@@ -63,6 +63,10 @@ export const appOf = (path: string): AppId =>
   path.startsWith("/dashboard/tools/qr") ? "qr" : path.startsWith("/dashboard/inventory") ? "inventory" : path.startsWith("/dashboard/jobs") ? "jobs"
     : path.startsWith("/dashboard/construction") ? "construction" : path.startsWith("/dashboard/marketing") ? "marketing" : "finance";
 
+// Paso F.1: una agencia no tiene Trabajos en su menú, pero usa estas pantallas (son las mismas) desde Marketing
+const AGENCY_PATHS = /^\/dashboard\/(pipeline|jobs\/(reports|timesheets|my-timesheet|accountant|leads|settings))(\/|$)/;
+export const appFor = (path: string, agency: boolean): AppId => (agency && AGENCY_PATHS.test(path) ? "marketing" : appOf(path));
+
 const SETTINGS: NavItem = { label: "Settings", href: "/dashboard/settings", icon: "M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1M15 5v4M9 10v4M17 15v4", roles: ["owner", "manager"] };
 
 const FINANCE_NAV: NavItem[] = [
@@ -78,7 +82,7 @@ const FINANCE_NAV: NavItem[] = [
   { label: "Sales", icon: "M3 4h2l2.2 10.6a1.5 1.5 0 0 0 1.5 1.2h8.6a1.5 1.5 0 0 0 1.5-1.1L20.5 8H6M9.5 20a1.2 1.2 0 1 0 0-2.4 1.2 1.2 0 0 0 0 2.4zM17 20a1.2 1.2 0 1 0 0-2.4 1.2 1.2 0 0 0 0 2.4z", roles: ["owner", "manager", "office"],
     children: [
       // Paso 11.6: tablero de ventas (leads + cotizaciones)
-      { label: "Pipeline", href: "/dashboard/pipeline", icon: "" },
+      { label: "Pipeline", href: "/dashboard/pipeline", icon: "", noSubs: true }, // en una agencia va en Marketing, junto a Leads
       { label: "Quotes", href: "/dashboard/quotes", addHref: "/dashboard/quotes/new", icon: "" },
       { label: "Invoices", href: "/dashboard/invoices", addHref: "/dashboard/invoices/new", icon: "" },
       { label: "Subscriptions", href: "/dashboard/subscriptions", addHref: "/dashboard/subscriptions/new", icon: "", subs: true },
@@ -175,16 +179,22 @@ const MKT = "/dashboard/marketing";
 const MARKETING_NAV: NavItem[] = [
   { label: "Work desk", href: MKT, exclude: [`${MKT}/clients`, `${MKT}/plan`, `${MKT}/messages`, `${MKT}/packages`, `${MKT}/audits`, `${MKT}/reports`, `${MKT}/connections`], roles: MANAGE, icon: "M4 10.2 12 4l8 6.2V20h-5.5v-5.5h-5V20H4z" },
   { label: "SEO clients", href: `${MKT}/clients`, addHref: `${MKT}/clients?new=1`, addLabel: "SEO client", roles: MANAGE, icon: "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14a6 6 0 0 1 3.5 6" },
-  { label: "Month plan", href: `${MKT}/plan`, addHref: `${MKT}/plan?new=1`, addLabel: "Task", roles: MANAGE, icon: "M4 5h4.5v14H4zM10 5h4.5v9H10zM16 5h4v6h-4z" },
+  // Paso F.1: solicitudes de los formularios en línea, con el lugar de donde llegó cada una
+  { label: "Leads", href: "/dashboard/jobs/leads", roles: MANAGE, icon: "M4 13.5 6.8 5.6A2 2 0 0 1 8.7 4.3h6.6a2 2 0 0 1 1.9 1.3l2.8 7.9V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 13.5h4.5l1.5 2.5h4l1.5-2.5H20" },
+  { label: "Pipeline", href: "/dashboard/pipeline", roles: MANAGE, icon: "M4 5h4.5v14H4zM10 5h4.5v10H10zM16 5h4v6h-4z" },
+  { label: "Month plan", href: `${MKT}/plan`, addHref: `${MKT}/plan?new=1`, addLabel: "Task", roles: MANAGE, icon: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M8.5 15l2.200 2.200 4.300-4.400" },
   // Paso M.5b: lo que se habla con cada cliente por su enlace
   { label: "Messages", href: `${MKT}/messages`, roles: MANAGE, badge: `${MKT}/messages`, icon: "M4 5h16v11H9l-5 4z" },
   // Paso M.5f: auditoría en vivo con el Claude del usuario
   { label: "Audits", href: `${MKT}/audits`, roles: MANAGE, icon: "M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.3 15.3 20 20M7.8 10.6l2 2 3.6-3.8" },
   // Paso M.5d4: reporte SEO en vivo con «Escanear ahora»
-  { label: "Reports", href: `${MKT}/reports`, roles: MANAGE, icon: "M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6" },
+  // Paso F.1: resumen, cobros, ganancias, equipo, inventario, horas, nómina y contador (las mismas pantallas de Trabajos)
+  { label: "Business report", href: "/dashboard/jobs/reports", roles: MANAGE, also: ["/dashboard/jobs/timesheets", "/dashboard/jobs/my-timesheet", "/dashboard/jobs/accountant"], icon: "M4 4v16h16M8.5 16v-4M12.5 16V8M16.5 16v-6" },
+  { label: "SEO reports", href: `${MKT}/reports`, roles: MANAGE, icon: "M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6" },
   { label: "Packages", href: `${MKT}/packages`, roles: MANAGE, icon: "M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8" },
   // Paso M.5c: Google (Search Console y Analytics), Local Falcon y archivos
   { label: "Connections", href: `${MKT}/connections`, roles: MANAGE, icon: "M8 16.5a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zM12.5 12H21v3.5M17 12v2.5" },
+  { label: "Settings", href: "/dashboard/jobs/settings", roles: ["owner", "manager"], icon: "M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1M15 5v4M9 10v4M17 15v4" },
 ];
 const NAV_BY_APP: Record<AppId, NavItem[]> = { finance: FINANCE_NAV, qr: QR_NAV, inventory: INVENTORY_NAV, jobs: JOBS_NAV, construction: CONSTRUCTION_NAV, marketing: MARKETING_NAV };
 const APP_TITLE: Record<AppId, { label: string; icon: string; color: string }> = {
@@ -265,10 +275,11 @@ function DesktopNav({ role, onNavigate }: { role: Role | null; onNavigate?: () =
   const tn = useTranslations("nav");
   const navName = useNavName();
   const pathname = usePathname() || "";
+  const agencySubs = useSubscriptionsOn();
   // En Team o Settings generales no se abre ninguna app
   const inSettings = pathname.startsWith(GLOBAL_SETTINGS) || pathname.startsWith(ACCOUNT);
   const standalone = pathname.startsWith(GLOBAL_TEAM) || pathname.startsWith(GLOBAL_BILLING) || inSettings;
-  const current: AppId | null = standalone ? null : appOf(pathname);
+  const current: AppId | null = standalone ? null : appFor(pathname, agencySubs && role !== "technician");
   type Open = AppId | "settings" | null;
   const now: Open = inSettings ? "settings" : current;
   const [expanded, setExpanded] = useState<Open>(now);
@@ -375,10 +386,10 @@ function NavList({ role, onNavigate, forApp, embedded = false }: { role: Role | 
   const ta = useTranslations("navAdd");
   const tc = useTranslations("common");
   const pathname = usePathname();
-  const app = forApp ?? appOf(pathname);
+  const subs = useSubscriptionsOn();
+  const app = forApp ?? appFor(pathname, subs && role !== "technician");
   const NAV = NAV_BY_APP[app];
   const mod = useCompanyModule();
-  const subs = useSubscriptionsOn();
   const cabinet = useCabinetShop();
   const allowed = (i: NavItem) => (!i.roles || Boolean(role && i.roles.includes(role))) && (!i.modules || i.modules.includes(mod)) && (!i.subs || subs) && !(i.noSubs && subs) && (!i.cabinet || cabinet);
   // Los hijos de un grupo también respetan "roles" (Payroll y Reports de Finances: dueño y manager)
@@ -574,7 +585,7 @@ export default function AppShell({
   const pathname = usePathname();
   const role = companies.find((c) => c.id === currentId)?.role ?? null;
   // Logo → inicio de la app donde estás (Finances, Inventory o QR Studio). El técnico va a su van.
-  const appNow = appOf(pathname || "");
+  const appNow = appFor(pathname || "", subsOn(companies.find((c) => c.id === currentId)?.industry ?? null) && role !== "technician");
   const homeHref = role === "technician" ? (appNow === "inventory" ? "/dashboard/inventory/van" : "/dashboard/jobs/mine")
     : appNow === "inventory" ? "/dashboard/inventory" : appNow === "construction" ? "/dashboard/construction" : appNow === "marketing" ? "/dashboard/marketing" : appNow === "jobs" ? "/dashboard/jobs/dashboard" : appNow === "qr" ? "/dashboard/tools/qr" : "/dashboard";
 

@@ -4,7 +4,7 @@
 // y el teléfono del dueño cuenten la misma semana y el mismo mes. El periodo va en la dirección: ?p=month&d=2026-11-01
 // =====================================================================
 export type FinPeriod = "week" | "2weeks" | "month" | "quarter" | "year";
-export type FinRange = { period: FinPeriod; from: string; to: string; label: string; title: string; prev: string; next: string; isCurrent: boolean };
+export type FinRange = { period: FinPeriod; from: string; to: string; label: string; title: string; prev: string; next: string; isCurrent: boolean; weekStartsOn?: number };
 
 export const PAYROLL_PERIODS: { value: FinPeriod; label: string }[] = [
   { value: "week", label: "Weekly" }, { value: "2weeks", label: "Every 2 weeks" }, { value: "month", label: "Monthly" },
@@ -73,7 +73,7 @@ export function finRange(period: FinPeriod, anchor: string, weekStartsOn: number
     from = `${y}-01-01`; to = `${y}-12-31`; prev = `${y - 1}-01-01`; next = `${y + 1}-01-01`; title = String(y);
   }
   const label = spanLabel(from, to);
-  return { period, from, to, label, title: period === "week" || period === "2weeks" ? label : title, prev, next, isCurrent: today >= from && today <= to };
+  return { period, from, to, label, title: period === "week" || period === "2weeks" ? label : title, prev, next, isCurrent: today >= from && today <= to, weekStartsOn };
 }
 
 export const pickPeriod = (v: string | undefined, allowed: { value: FinPeriod }[], fallback: FinPeriod): FinPeriod =>

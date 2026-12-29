@@ -5,7 +5,7 @@ import { processInventoryAlerts } from "@/lib/inventory-alerts";
 import { processCustomerReminders } from "@/lib/customer-notices";
 import { appOrigin } from "@/lib/team";
 import { processBillingNotices } from "@/lib/billing-notify";
-import { processFinancingReminders } from "@/lib/financing-reminders";
+import { processFinancingReminders, processRecurringReminders } from "@/lib/financing-reminders";
 import { processLeadRealerts } from "@/lib/booking-server";
 import { processQuoteFollowups } from "@/lib/quote-followups";
 
@@ -48,9 +48,11 @@ export async function GET(request: NextRequest) {
   // Paso 6.25: avisos de cobro a los dueños (7/3/1/0 días) y resumen diario al superusuario
   // Financing: cuotas que vencen en 2 días, mañana y hoy → celular + correo del dueño y managers
   const financing = await processFinancingReminders(db, appOrigin(`https://${request.headers.get("host")}`)).catch(() => 0);
+  // Paso F.1: gastos fijos que se pagan a mano (renta, luz…)
+  const bills = await processRecurringReminders(db, appOrigin(`https://${request.headers.get("host")}`)).catch(() => 0);
   const billing = await processBillingNotices(db, appOrigin(`https://${request.headers.get("host")}`)).catch(() => 0);
   // Paso 11.6: seguimiento automático de cotizaciones sin respuesta (solo compañías que lo encendieron)
   const followups = await processQuoteFollowups(db, appOrigin(`https://${request.headers.get("host")}`)).catch(() => 0);
   await db.from("push_log").delete().lt("created_at", new Date(Date.now() - 30 * 86400000).toISOString());
-  return NextResponse.json({ ok: true, sent, reminders, recurring, maintenance, billing, followups, financing });
+  return NextResponse.json({ ok: true, sent, reminders, recurring, maintenance, billing, followups, financing, bills });
 }

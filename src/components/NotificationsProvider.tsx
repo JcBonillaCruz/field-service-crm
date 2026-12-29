@@ -3,7 +3,10 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { Financed, financingNotices } from "@/lib/financing";
+import { Financed, SOON_DAYS, financingNotices, recurringNotices } from "@/lib/financing";
+import { addDaysIso } from "@/lib/finance-period";
+import { useLocale, useTranslations } from "next-intl";
+import { finWords } from "@/i18n/useFinTx";
 import { today } from "@/lib/sales";
 import { Digest, JobAlertRow, JobNoticeRow, Notice, StockAlertRow, buildNotices, jobNotices, myJobNotices, stockNotices } from "@/lib/notifications";
 import { onLive } from "@/lib/live";
@@ -57,6 +60,10 @@ export default function NotificationsProvider({ companyId, userId, enabled, tech
   const version = useRef<string | null>(null);
   const known = useRef<Set<string> | null>(null);
 
+  const locale = useLocale();
+  const tFin = useTranslations("finLib");
+  const catRef = useRef<(c: string) => string>((c) => c);
+  catRef.current = finWords(tFin as never).cat;
   const load = useCallback(async (force = false) => {
     if (!enabled || !companyId || busy.current) return;
     if (!force && Date.now() - lastAt.current < MIN_GAP) return;
@@ -75,7 +82,7 @@ export default function NotificationsProvider({ companyId, userId, enabled, tech
         setItems(list);
         return;
       }
-      const [{ data, error }, alerts, jobAlerts, mine, fin] = await Promise.all([
+      const [{ data, error }, alerts, jobAlerts, mine, fin, rec] = await Promise.all([
         sb.rpc("get_company_notifications_digest", { p_company_id: companyId }),
         // Inventario: stock bajo (si la tabla aún no existe, simplemente no trae nada)
         sb.from("inventory_alerts").select("id, qty, min_qty, created_at, item_id, items ( name ), inventory_locations ( name )")
@@ -86,6 +93,8 @@ export default function NotificationsProvider({ companyId, userId, enabled, tech
         mineQ,
         // Finances: cuotas de compras a pagos (solo dueño y manager reciben algo; sin el SQL 5.10d no trae nada)
         sb.rpc("financing_list", { p_company: companyId }),
+        // Paso F.1: gastos fijos que se pagan a mano y ya tocan (o tocan en 2 días)
+        sb.from("recurring_expenses").select("id, vendor, category, amount, next_date").eq("company_id", companyId).eq("is_active", true).eq("auto_pay", false).lte("next_date", addDaysIso(today(), SOON_DAYS)).limit(50),
       ]);
       if (error || !data) return;
       const d = data as Digest;
@@ -93,7 +102,8 @@ export default function NotificationsProvider({ companyId, userId, enabled, tech
       const jobList = jobAlerts.error ? [] : jobNotices((jobAlerts.data ?? []) as JobAlertRow[], d.reads ?? []);
       const mineList = mine.error ? [] : myJobNotices((mine.data ?? []) as JobNoticeRow[], d.reads ?? []);
       const finList = fin.error ? [] : financingNotices((fin.data ?? []) as Financed[], d.reads ?? [], today());
-      const list = [...buildNotices(d), ...finList, ...mineList, ...jobList, ...stockList].slice(0, 50);
+      const recList = rec.error ? [] : recurringNotices(rec.data ?? [], d.reads ?? [], today(), locale === "es", catRef.current);
+      const list = [...buildNotices(d), ...finList, ...recList, ...mineList, ...jobList, ...stockList].slice(0, 50);
       // Algo cambió (el cliente abrió, aceptó, pagaste…): refresca la pantalla, menos en formularios
       if (version.current !== null && d.version && d.version !== version.current && !/\/(new|edit)(\/|$)/.test(window.location.pathname)) router.refresh();
       if (d.version) version.current = d.version;
@@ -101,7 +111,7 @@ export default function NotificationsProvider({ companyId, userId, enabled, tech
       known.current = new Set(list.map((n) => n.key));
       setItems(list);
     } catch { /* sin conexión */ } finally { busy.current = false; lastAt.current = Date.now(); }
-  }, [enabled, companyId, router, tech, userId]);
+  }, [enabled, companyId, router, tech, userId, locale]);
 
   // Avisos de trabajos al instante (técnico en camino, empezó, terminó…): sin esperar los 90 s
   useEffect(() => {

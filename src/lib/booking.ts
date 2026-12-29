@@ -49,6 +49,7 @@ export function completeFields(list: BookField[] | null | undefined): BookField[
 }
 
 export type Template = {
+  text?: string; // de dónde sale su nombre en la lista (si no, del kind)
   kind: string; name: string; title_en: string; title_es: string; intro_en: string; intro_es: string;
   fields: BookField[]; services: BookService[]; askTime: boolean;
 };
@@ -90,6 +91,19 @@ export function templatesFor(module: string): Template[] {
     services: [], askTime: true,
     fields: completeFields([f("name", true, true), f("phone", true, true), f("email", true, false), f("zip", true, false), f("service", false, false), f("datetime", true, false), f("note", true, false)]),
   };
+  // Paso F.1: agencias de marketing / SEO / diseño web
+  const agency: Template = {
+    kind: "service", text: "agency", name: "Free SEO audit", title_en: "Get your free SEO audit", title_es: "Pida su auditoría SEO gratis",
+    intro_en: "Tell us about your business and we'll show you what to improve on Google.", intro_es: "Cuéntenos de su negocio y le decimos qué mejorar en Google.",
+    askTime: true,
+    services: [
+      { en: "Local SEO (Google Maps)", es: "SEO local (Google Maps)", desc_en: "Show up when people nearby search for your service.", desc_es: "Aparezca cuando lo buscan cerca de usted." },
+      { en: "Google Business Profile", es: "Perfil de Google Business", desc_en: "Create, recover or improve your profile.", desc_es: "Crear, recuperar o mejorar su perfil." },
+      { en: "Website", es: "Página web", desc_en: "New website or redesign.", desc_es: "Página nueva o rediseño." },
+      { en: "Ads", es: "Anuncios", desc_en: "Google or Facebook ads.", desc_es: "Anuncios en Google o Facebook." }],
+    fields: completeFields([f("name", true, true), f("phone", true, true), f("email", true, false), f("service", true, true), f("datetime", true, false, "Best time to call you", "Mejor hora para llamarle"), f("note", true, false, "Your business name and website", "Nombre de su negocio y página web")]),
+  };
+  if (module === "marketing") return [agency, general];
   return module === "cleaning" ? [cleaning, general] : [emergency, hvacService, general];
 }
 

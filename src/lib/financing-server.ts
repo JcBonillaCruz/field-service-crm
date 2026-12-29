@@ -17,7 +17,7 @@ export async function loadAutoFlags(supabase: SupabaseClient, companyId: string)
 }
 
 // Resumen para Expenses: compras a pagos que siguen abiertas (solo dueño y manager reciben datos)
-export type FinBrief = { id: string; name: string; monthly: number; owed: number; next_due: string | null; auto: boolean; needsManual: boolean };
+export type FinBrief = { id: string; name: string; category: string; monthly: number; owed: number; next_due: string | null; auto: boolean; needsManual: boolean };
 export async function loadFinancingBrief(supabase: SupabaseClient, companyId: string, today: string): Promise<FinBrief[]> {
   const [{ data, error }, flags] = await Promise.all([supabase.rpc("financing_list", { p_company: companyId }), loadAutoFlags(supabase, companyId)]);
   if (error || !data) return [];
@@ -25,6 +25,6 @@ export async function loadFinancingBrief(supabase: SupabaseClient, companyId: st
     // 8 dic 2026: los pagos son SOLO manuales — una cuota que ya tocó hay que registrarla a mano
     const auto = false; void flags;
     const needsManual = Boolean(f.next_due && f.next_due <= today);
-    return { id: f.id, name: f.name, monthly: Math.min(Number(f.owed), Number(f.monthly_payment)), owed: Number(f.owed), next_due: f.next_due, auto, needsManual };
+    return { id: f.id, name: f.name, category: f.category, monthly: Math.min(Number(f.owed), Number(f.monthly_payment)), owed: Number(f.owed), next_due: f.next_due, auto, needsManual };
   }).sort((a, b) => String(a.next_due ?? "9").localeCompare(String(b.next_due ?? "9")));
 }

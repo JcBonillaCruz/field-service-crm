@@ -37,7 +37,7 @@ export function AppsGrid({ role, onPick, layout = "grid" }: { role?: Role | null
   const path = usePathname() || "";
   const mod = useCompanyModule();
   const subs = useSubscriptionsOn();
-  const current = path.startsWith("/dashboard/marketing") ? "marketing" : path.startsWith("/dashboard/construction") ? "construction" : path.startsWith("/dashboard/tools/qr") ? "qr" : path.startsWith("/dashboard/inventory") ? "inventory" : path.startsWith("/dashboard/jobs") ? "jobs" : "finance";
+  const current = path.startsWith("/dashboard/marketing") ? "marketing" : path.startsWith("/dashboard/construction") ? "construction" : path.startsWith("/dashboard/tools/qr") ? "qr" : path.startsWith("/dashboard/inventory") ? "inventory" : path.startsWith("/dashboard/pipeline") && subs ? "marketing" : path.startsWith("/dashboard/jobs") ? (subs && role !== "technician" ? "marketing" : "jobs") : "finance";
   return (
     <div className={`grid ${stack ? "gap-2" : "gap-3"} ${layout === "wide" ? "grid-cols-2" : stack ? "grid-cols-1" : "grid-cols-1 sm:grid-cols-2"}`}>
       {/* El técnico solo ve Inventory (y Jobs cuando salga): nada de finanzas ni QR */}

@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { createClient } from "@/lib/supabase/client";
+import { useSubscriptionsOn } from "@/components/module-ctx";
 import { leadKey } from "@/lib/prospects";
 import ConvertDialog from "@/components/prospects/ConvertDialog";
 import { useJobsTx } from "@/i18n/useJobsTx";
@@ -167,6 +168,7 @@ export default function LeadPanel({ lead, onClose, onChanged, alert, more = 0, o
   const ago = useAgo();
   const requested = useRequested();
   const convert = useConvertLead();
+  const agency = useSubscriptionsOn(); // Paso F.1: en una agencia no hay agenda de trabajos: cotización o cliente
   const [busy, setBusy] = useState<"" | "job" | "quote" | "contacted" | "discard">("");
   const [err, setErr] = useState("");
   const [photos, setPhotos] = useState<string[]>([]);
@@ -299,7 +301,8 @@ export default function LeadPanel({ lead, onClose, onChanged, alert, more = 0, o
         {open && !discard && (
           <div className="border-t border-slate-100 bg-white px-5 pb-5 pt-4">
             <div className="grid grid-cols-2 gap-2">
-              <button type="button" onClick={() => doConvert("job")} disabled={Boolean(busy)} className={`${pri} bg-[#0b1f3a] text-white hover:bg-[#152b4d]`}>{busy === "job" ? tc("loading") : t("toJob")}</button>
+              {agency ? <button type="button" onClick={() => setAsk(true)} disabled={Boolean(busy) || Boolean(lead.customer_id)} className={`${pri} bg-[#0b1f3a] text-white hover:bg-[#152b4d]`}>{t("toClient")}</button>
+              : <button type="button" onClick={() => doConvert("job")} disabled={Boolean(busy)} className={`${pri} bg-[#0b1f3a] text-white hover:bg-[#152b4d]`}>{busy === "job" ? tc("loading") : t("toJob")}</button>}
               <button type="button" onClick={() => doConvert("quote")} disabled={Boolean(busy)} className={`${pri} border border-[#0f766e] text-[#0f766e] hover:bg-[#f3fbf8]`}>{busy === "quote" ? tc("loading") : t("toQuote")}</button>
             </div>
             <div className="mt-2 grid grid-cols-3 gap-2">
@@ -307,7 +310,7 @@ export default function LeadPanel({ lead, onClose, onChanged, alert, more = 0, o
                 <ActionIcon kind="call" />{t("call")}</a> : <span />}
               {digits ? <a href={`sms:${digits.length === 10 ? `+1${digits}` : `+${digits}`}?&body=${encodeURIComponent(smsBody)}`} onClick={() => { if (lead.status === "new") contacted(); }} className={act}>
                 <ActionIcon kind="text" />{t("text")}</a> : <span />}
-              {lead.preferred_start ? <button type="button" onClick={() => go(calendarHref(lead))} className={act}>
+              {lead.preferred_start && !agency ? <button type="button" onClick={() => go(calendarHref(lead))} className={act}>
                 <ActionIcon kind="calendar" />{t("calShort")}</button> : <span />}
             </div>
             <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13.5px] font-semibold">
@@ -320,7 +323,7 @@ export default function LeadPanel({ lead, onClose, onChanged, alert, more = 0, o
           </div>
         )}
       </div>
-      {ask && <ConvertDialog leadId={lead.id} name={lead.name} onClose={() => setAsk(false)} onDone={() => { setAsk(false); doConvert("job", true); }} />}
+      {ask && <ConvertDialog leadId={lead.id} name={lead.name} onClose={() => setAsk(false)} onDone={(id) => { setAsk(false); if (agency) go(`/dashboard/customers/${id}`); else doConvert("job", true); }} />}
     </div>
   );
 }

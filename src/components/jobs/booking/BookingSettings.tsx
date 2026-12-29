@@ -437,8 +437,8 @@ export default function BookingSettings({ companyId, module, settings, patch, ca
             {templatesFor(module).map((t) => (
               <button key={t.kind} type="button" onClick={() => startFrom(t)} className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-3 text-left transition-all hover:-translate-y-0.5 hover:border-[#0f766e] hover:shadow-sm">
                 <FormArt kind={t.kind} />
-                <span className="min-w-0"><span className="block text-[14.5px] font-semibold text-[#0b1f3a]">{T(`tpl.${t.kind}` as never)}</span>
-                  <span className="block text-[12.5px] text-slate-500">{T(`tplText.${t.kind}` as never)}</span></span>
+                <span className="min-w-0"><span className="block text-[14.5px] font-semibold text-[#0b1f3a]">{T(`tpl.${t.text ?? t.kind}` as never)}</span>
+                  <span className="block text-[12.5px] text-slate-500">{T(`tplText.${t.text ?? t.kind}` as never)}</span></span>
               </button>
             ))}
           </div>

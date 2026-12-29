@@ -8,6 +8,7 @@ import { MethodDot, methodColor, useDay, useMethod, usd } from "@/components/rep
 import ReportArt from "@/components/jobs/reports/ReportArt";
 import { TAB_COLOR, TAB_HREF, TabArt, type ReportTab } from "@/components/jobs/time/TimeTabs";
 import SelectMenu from "@/components/ui/SelectMenu";
+import ExpensesArt from "@/components/jobs/time/TabArt";
 
 // =====================================================================
 // Paso 10i · Resumen de Reportes.
@@ -26,7 +27,9 @@ export type Minis = {
 const PERIODS: CollectPeriod[] = ["today", "week", "month", "quarter", "year"];
 const hrs = (m: number) => `${Math.floor(m / 60)} h ${Math.round(m % 60)} min`;
 
-export default function ReportsOverview({ ov, minis, canMoney, canPay }: { ov: Overview | null; minis: Minis | null; canMoney: boolean; canPay: boolean }) {
+export default function ReportsOverview({ ov, minis, canMoney, canPay, spent = null }: {
+  spent?: number | null; // Paso F.1: gastos del mes (agencias)
+  ov: Overview | null; minis: Minis | null; canMoney: boolean; canPay: boolean }) {
   const t = useTranslations("reportsHome");
   const tt = useTranslations("timeTabs");
   const locale = useLocale();
@@ -200,10 +203,18 @@ export default function ReportsOverview({ ov, minis, canMoney, canPay }: { ov: O
       {/* Todos los reportes, cada uno con su mini reporte */}
       <h2 className="mt-6 text-[12.5px] font-semibold uppercase tracking-wide text-slate-400">{t("all")}</h2>
       <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {cards.map((k) => {
+        {spent != null && (
+          <Link href="/dashboard/expenses" prefetch={false} className={`${card} group order-2 flex flex-col p-4 transition-all hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-[0_10px_28px_rgba(15,40,60,0.08)]`}>
+            <span className="flex items-center gap-2.5"><ExpensesArt k="expenses" size={36} /><span className="min-w-0 flex-1 truncate text-[14.5px] font-semibold text-[#0b1f3a]">{t("spent")}</span><span className="text-slate-300 transition-transform group-hover:translate-x-0.5">›</span></span>
+            <span className="mt-3 block text-[22px] font-bold leading-none tabular-nums text-[#be123c]">{usd(spent)}</span>
+            <span className="mt-1 block truncate text-[12px] text-slate-500">{t("spentHint")}</span>
+            <span className="mt-auto pt-3 text-[11.5px] capitalize text-slate-400">{t("thisMonth", { m: monthName })}</span>
+          </Link>
+        )}
+        {cards.map((k, ki) => {
           const m = mini(k);
           return (
-            <Link key={k} href={TAB_HREF[k]} prefetch={false} className={`${card} group flex flex-col p-4 transition-all hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-[0_10px_28px_rgba(15,40,60,0.08)]`}>
+            <Link key={k} href={TAB_HREF[k]} prefetch={false} style={{ order: ki < 1 ? 1 : 3 }} className={`${card} group flex flex-col p-4 transition-all hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-[0_10px_28px_rgba(15,40,60,0.08)]`}>
               <span className="flex items-center gap-2.5">
                 <TabArt k={k} size={36} />
                 <span className="min-w-0 flex-1 truncate text-[14.5px] font-semibold text-[#0b1f3a]">{tt(k)}</span>

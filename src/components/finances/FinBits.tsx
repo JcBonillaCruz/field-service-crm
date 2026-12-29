@@ -5,6 +5,7 @@ import ReportArt, { ReportArtKind } from "@/components/jobs/reports/ReportArt";
 import type { FinPeriod, FinRange } from "@/lib/finance-period";
 import { useTranslations } from "next-intl";
 import { useFinTx } from "@/i18n/useFinTx";
+import PeriodPick from "@/components/ui/PeriodPick";
 
 // Piezas compartidas por Finances → Payroll y Finances → Reports (Paso 5.10c)
 export const card = "rounded-2xl border border-slate-200 bg-white";
@@ -40,7 +41,7 @@ export function PeriodBar({ periods, range, today, onGo }: {
       <div className="w-[9.5rem]"><SelectMenu ariaLabel={t("period")} value={range.period} onChange={(v) => onGo(v as FinPeriod, today)} options={fx.periods(periods)} /></div>
       <div className="flex h-10 items-center overflow-hidden rounded-xl border border-slate-200 bg-white">
         {arrow("prev")}
-        <span className="min-w-[9.5rem] px-1 text-center text-[13.5px] font-semibold tabular-nums text-[#0b1f3a]">{fx.finTitle(range)}</span>
+        <PeriodPick period={range.period} from={range.from} to={range.to} today={today} label={fx.finTitle(range)} periods={periods.map((p) => p.value)} weekStartsOn={range.weekStartsOn} onPick={onGo} className="min-w-[9.5rem]" />
         {arrow("next")}
       </div>
       {!range.isCurrent && (

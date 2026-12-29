@@ -7,6 +7,7 @@ import type { Entry, LedgerKind, PayerOption } from "@/components/expenses/Expen
 import { Profit, loadProfit } from "@/lib/job-costing";
 import { FinBrief, loadFinancingBrief } from "@/lib/financing-server";
 import { loadReceived } from "@/lib/payments-report-server";
+import { moveTargets, type Bill, type Recurring } from "@/lib/financing";
 
 const SRC = {
   expense: { table: "expenses", date: "expense_date", party: "vendor" },
@@ -15,7 +16,7 @@ const SRC = {
 
 // Gastos y Entradas de dinero: SIEMPRE en vivo (sin caché) y solo el periodo elegido (gte/lte en la base de datos)
 export async function loadLedger(kind: LedgerKind, sp?: { range?: string; from?: string; to?: string; customer?: string }) {
-  const { supabase, current, user } = await getSession();
+  const { supabase, current, user, companies } = await getSession();
   if (!current) redirect("/dashboard");
   if (!canManageSales(current.role)) return { denied: true as const };
   const s = SRC[kind];
@@ -26,11 +27,20 @@ export async function loadLedger(kind: LedgerKind, sp?: { range?: string; from?:
   const todayIso = todayIn(headers().get("x-vercel-ip-timezone"));
   const ready = kind === "expense"
     ? supabase.rpc("recurring_expenses_run", { p_company: current.id, p_today: todayIso }).then(() => null, () => null)
-        .then(() => loadFinancingBrief(supabase, current.id, todayIso).catch(() => [] as FinBrief[]))
-    : Promise.resolve([] as FinBrief[]);
+        .then(() => Promise.all([
+          loadFinancingBrief(supabase, current.id, todayIso).catch(() => [] as FinBrief[]),
+          supabase.from("recurring_expenses").select("id, vendor, category, amount, next_date, auto_pay, payment_mode").eq("company_id", current.id).eq("is_active", true).order("next_date").limit(200)
+            .then((r) => (r.data ?? []) as Pick<Recurring, "id" | "vendor" | "category" | "amount" | "next_date" | "auto_pay" | "payment_mode">[], () => []),
+        ]))
+    : Promise.resolve([[], []] as [FinBrief[], []]);
   const custP = supabase.from("customers").select("id, display_name, nickname, company_name, email, phone").eq("company_id", current.id).order("display_name").limit(5000);
   const recP = kind === "income" ? loadReceived(supabase, current.id, range.from, range.to).catch(() => ({ rows: [], ok: false })) : null;
-  const financing: FinBrief[] = await ready;
+  // Paso F.1 · Próximos pagos: las cuotas de Financiamiento y los gastos fijos, juntos y por fecha
+  const [fin, rec] = await ready;
+  const bills: Bill[] = [
+    ...fin.filter((f) => f.next_due).map((f) => ({ id: f.id, kind: "fin" as const, name: f.name, category: f.category, amount: f.monthly, due: f.next_due!, auto: false, owed: f.owed, mode: null })),
+    ...rec.map((r) => ({ id: r.id, kind: "rec" as const, name: r.vendor || "", category: r.category, amount: Number(r.amount), due: r.next_date, auto: r.auto_pay !== false, owed: null, mode: r.payment_mode })),
+  ].sort((a, b) => a.due.localeCompare(b.due));
   const base = `id, company_id, ${s.date}, category, ${s.party}, amount, payment_mode, reference, notes, receipt_path, receipt_name, created_by_name, created_at`;
   // Columnas de "a qué cliente / trabajo pertenece" (SQL nuevo). Si aún no se corrió, todo sigue funcionando como antes.
   const linkCols = kind === "income" ? "customer_id" : "customer_id, doc_id, cost_type";
@@ -76,5 +86,5 @@ export async function loadLedger(kind: LedgerKind, sp?: { range?: string; from?:
   // Filtrado por un cliente: resumen de rentabilidad de ese cliente en el mismo periodo
   const filterCustomer = customerId && linkReady ? customers.find((c) => c.id === customerId) ?? null : null;
   const profit: Profit | null = filterCustomer ? await loadProfit(supabase, current.id, filterCustomer.id, range) : null;
-  return { denied: false as const, companyId: current.id, actor: user.fullName || user.email, rows, needsSql: Boolean(error), range, customers, linkReady, filterCustomer, profit, financing, today: todayIso };
+  return { denied: false as const, companyId: current.id, actor: user.fullName || user.email, rows, needsSql: Boolean(error), range, customers, linkReady, filterCustomer, profit, bills, moveTo: moveTargets(companies, current), today: todayIso };
 }

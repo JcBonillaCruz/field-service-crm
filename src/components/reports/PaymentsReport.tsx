@@ -10,6 +10,7 @@ import { MethodDot, methodColor, useDay, useMethod, usd } from "@/components/rep
 import ReportArt, { type ReportArtKind } from "@/components/jobs/reports/ReportArt";
 import { TabArt } from "@/components/jobs/time/TimeTabs";
 import SelectMenu from "@/components/ui/SelectMenu";
+import PeriodPick from "@/components/ui/PeriodPick";
 
 // =====================================================================
 // Paso 10h · Reporte de Cobros: cada pago que entró, quién pagó, cuándo, cuánto y cómo.
@@ -90,7 +91,7 @@ export default function PaymentsReport({ rows, range, today, ok }: { rows: Recei
 
       <div className="mt-3 flex items-center gap-2">
         <button type="button" onClick={() => go(range.period, range.prev)} aria-label={t("prev")} className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50">‹</button>
-        <span className="min-w-0 truncate text-[13.5px] font-semibold capitalize text-[#0b1f3a]">{rangeTitle}</span>
+        <PeriodPick period={range.period} from={range.from} to={range.to} today={today} label={rangeTitle} periods={PERIODS} weekStartsOn={range.weekStartsOn} onPick={go} className="border border-slate-200 bg-white" />
         <button type="button" onClick={() => go(range.period, range.next)} aria-label={t("next")} className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50">›</button>
         {!range.isCurrent && <button type="button" onClick={() => go(range.period, today)} className="text-[13px] font-semibold text-[#0f766e] hover:underline">{t("current")}</button>}
       </div>

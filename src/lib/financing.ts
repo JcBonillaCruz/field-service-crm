@@ -102,7 +102,27 @@ export type Recurring = {
   id: string; company_id: string; category: string; vendor: string | null; amount: number; payment_mode: string | null; notes: string | null;
   frequency: Frequency; start_date: string; runs: number; next_date: string; end_date: string | null; is_active: boolean; last_run: string | null; created_by_name: string | null;
   lead_source_id?: string | null; // Paso 6.16-M: gastos de Marketing → para qué fuente de clientes
+  auto_pay?: boolean; // Paso F.1: true = se descuenta solo (BrightPro lo anota) · false = se paga a mano (avisa y se anota cuánto fue)
 };
+// Paso F.1 · Un pago que viene: cuota de financiamiento o gasto fijo
+export type Bill = { id: string; kind: "fin" | "rec"; name: string; category: string; amount: number; due: string; auto: boolean; owed: number | null; mode: string | null };
+// Las otras compañías a donde se puede mover algo (dueño o gerente en las dos)
+export type MoveTo = { id: string; name: string };
+const boss = (r: string) => r === "owner" || r === "manager";
+export const moveTargets = (companies: { id: string; name: string; role: string }[], current: { id: string; role: string }): MoveTo[] =>
+  boss(current.role) ? companies.filter((c) => c.id !== current.id && boss(c.role)).map((c) => ({ id: c.id, name: c.name })) : [];
+// Campana: gasto fijo manual que vence en 2 días o menos, hoy, o que no se ha anotado (vuelve a avisar cada día)
+export function recurringNotices(rows: Pick<Recurring, "id" | "vendor" | "category" | "amount" | "next_date">[], reads: string[], today: string, es: boolean, cat: (c: string) => string): Notice[] {
+  const read = new Set(reads);
+  return rows.flatMap((r) => {
+    const days = daysBetweenIso(today, r.next_date), name = r.vendor || cat(r.category), id = `rec-${r.id}`, key = `${id}-${today}`;
+    if (days > SOON_DAYS || read.has(key)) return [];
+    const when = es ? (days < 0 ? "sin anotar" : days === 0 ? "toca hoy" : days === 1 ? "toca mañana" : `toca en ${days} días`)
+      : (days < 0 ? "not recorded yet" : days === 0 ? "is due today" : days === 1 ? "is due tomorrow" : `is due in ${days} days`);
+    return [{ id, key, kind: (days < 0 ? "overdue" : days === 0 ? "due_today" : "due_soon") as Notice["kind"], title: `${es ? "Pago de " : ""}${name}: ${when}`,
+      body: es ? `${money(r.amount)} · Tócalo para anotar cuánto pagaste` : `${money(r.amount)} · Tap to record what you paid`, href: "/dashboard/expenses", when: r.next_date }];
+  });
+}
 // Cuánto pesa al mes (para sumar renta mensual + seguro anual + algo semanal)
 export const monthlyOf = (r: Pick<Recurring, "amount" | "frequency">) => r2(n(r.amount) * (r.frequency === "weekly" ? 52 / 12 : r.frequency === "yearly" ? 1 / 12 : 1));
 // Cuántos gastos se crearían de una vez si la fecha de inicio ya pasó

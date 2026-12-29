@@ -18,7 +18,8 @@ const tone = (v: number) => (v < 0 ? "text-[#be123c]" : "text-[#15803d]");
 
 // Finances → Reports (Paso 5.10c): el reporte de toda la compañía. Dueño y manager.
 // Ingresos − costo de los trabajos = ganancia de los trabajos − gastos generales = ganancia real.
-export default function CompanyReportView({ range, today, report: r, extras: x, buckets, needsExpensesSql, needsPayrollSql, companyName, preparedBy, marketing = null }: {
+export default function CompanyReportView({ range, today, report: r, extras: x, buckets, needsExpensesSql, needsPayrollSql, companyName, preparedBy, marketing = null, base = "/dashboard/reports?" }: {
+  base?: string; // Paso F.1: la misma pantalla dentro de los reportes de Marketing
   range: FinRange; today: string; report: CompanyReport; extras: RepExtras; buckets: RepBucket[];
   needsExpensesSql: boolean; needsPayrollSql: boolean; companyName: string; preparedBy: string;
   marketing?: MkRaw | null; // Paso 6.16-M: retorno de marketing del periodo
@@ -36,7 +37,7 @@ export default function CompanyReportView({ range, today, report: r, extras: x, 
   const [pending, start] = useTransition();
   const [exportOpen, setExportOpen] = useState(false);
   const [pdf, setPdf] = useState<PdfDoc | null>(null);
-  const go = (p: FinPeriod, d: string) => start(() => router.push(`/dashboard/reports?p=${p}&d=${d}`));
+  const go = (p: FinPeriod, d: string) => start(() => router.push(`${base}p=${p}&d=${d}`));
   const q = `?p=${range.period === "quarter" || range.period === "year" ? "month" : range.period}&d=${range.from}`;
   const lines = statement(r, L);
   const notes = findings(r, x, L, prevLabel);
@@ -137,7 +138,7 @@ export default function CompanyReportView({ range, today, report: r, extras: x, 
                 <ul className="divide-y divide-slate-100">
                   {parts.map((b) => (
                     <li key={b.from}>
-                      <Link prefetch={false} href={`/dashboard/reports?p=${range.period === "month" ? "week" : "month"}&d=${b.from}`} className="grid grid-cols-[minmax(0,1.3fr)_repeat(3,minmax(0,1fr))] items-center gap-x-3 px-4 py-2.5 text-[13.5px] tabular-nums transition-colors hover:bg-[#f6fbfa] lg:px-5">
+                      <Link prefetch={false} href={`${base}p=${range.period === "month" ? "week" : "month"}&d=${b.from}`} className="grid grid-cols-[minmax(0,1.3fr)_repeat(3,minmax(0,1fr))] items-center gap-x-3 px-4 py-2.5 text-[13.5px] tabular-nums transition-colors hover:bg-[#f6fbfa] lg:px-5">
                         <span className="truncate font-medium text-[#0b1f3a]">{b.label}</span><span className="truncate text-right text-slate-600">{money(b.income)}</span><span className="truncate text-right text-slate-600">{money(b.costs)}</span>
                         <span className={`truncate text-right font-semibold ${b.income === 0 && b.costs === 0 ? "text-slate-300" : tone(b.net)}`}>{money(b.net)}</span>
                       </Link>

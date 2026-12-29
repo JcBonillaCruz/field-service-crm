@@ -169,7 +169,9 @@
     "packages": "Paquetes",
     "messages": "Mensajes",
     "connections": "Conexiones",
-    "audits": "Auditorías"
+    "audits": "Auditorías",
+    "businessReport": "Reporte general",
+    "seoReports": "Reportes SEO"
   },
   "navAdd": {
     "customers": "Nuevo cliente",
@@ -2550,7 +2552,9 @@
       "trees": "Precios de árboles"
     },
     "lunchPaid": "Pagar el almuerzo",
-    "lunchPaidText": "Apagado: el almuerzo se anota pero se resta de las horas que se pagan. Encendido: el almuerzo cuenta como tiempo pagado. Los descansos siempre se pagan. Aplica a los almuerzos desde ahora."
+    "lunchPaidText": "Apagado: el almuerzo se anota pero se resta de las horas que se pagan. Encendido: el almuerzo cuenta como tiempo pagado. Los descansos siempre se pagan. Aplica a los almuerzos desde ahora.",
+    "titleAgency": "Configuración",
+    "menuSubAgency": "Formularios, avisos, horario y equipo"
   },
   "teamTime": {
     "sAll": "Todos",
@@ -3166,7 +3170,8 @@
       "sql": "Primero corre paso-5.10-reports.sql en Supabase."
     },
     "onlyLosses": "Ver los {n} con pérdida",
-    "showAllJobs": "Ver todos"
+    "showAllJobs": "Ver todos",
+    "otherDate": "Otra fecha"
   },
   "ops": {
     "w": {
@@ -4187,7 +4192,8 @@
     "reference": "Referencia",
     "confNumber": "Número de confirmación",
     "note": "Nota",
-    "addsAs": "Esto agrega el gasto en Gastos como {cat}, para que no lo anotes dos veces."
+    "addsAs": "Esto agrega el gasto en Gastos como {cat}, para que no lo anotes dos veces.",
+    "move": "Mover"
   },
   "recurring": {
     "eSql": "Primero corre paso-5.10d-financing.sql en Supabase.",
@@ -4201,12 +4207,12 @@
     "e_yearly": "año",
     "paused": "En pausa. Ya no se crearán más gastos.",
     "activeAgain": "Activo otra vez.",
-    "delTitle": "¿Borrar el gasto recurrente \"{name}\"?",
+    "delTitle": "¿Borrar el gasto fijo \"{name}\"?",
     "delMsg": "Los gastos que ya creó se quedan en Gastos.",
-    "deleted": "Gasto recurrente borrado.",
-    "title": "Gastos recurrentes",
-    "subtitle": "Renta, seguro, software, el recibo del teléfono. Guárdalo una vez y BrightPro agrega el gasto solo en su fecha.",
-    "newBtn": "Nuevo gasto recurrente",
+    "deleted": "Gasto fijo borrado.",
+    "title": "Gastos fijos",
+    "subtitle": "Renta, luz, teléfono, programas. Guárdalo una vez: lo que se descuenta solo se anota solo, y de lo que pagas tú te avisamos.",
+    "newBtn": "Nuevo gasto fijo",
     "oneStep": "Falta un paso",
     "runSql": "Corre <b>paso-5.10d-financing.sql</b> en Supabase → SQL Editor y luego vuelve a cargar esta página.",
     "kFixed": "Fijo al mes",
@@ -4216,8 +4222,8 @@
     "kActiveHint": "Se crean solos en su fecha",
     "kNext": "El próximo",
     "kNothing": "Nada programado",
-    "emptyTitle": "Todavía no hay gastos recurrentes",
-    "emptyText": "Agrega la renta del local o el seguro una sola vez. Cada mes sale en Gastos y en Reportes sin que lo vuelvas a escribir.",
+    "emptyTitle": "Todavía no hay gastos fijos",
+    "emptyText": "Agrega la renta, la luz, el teléfono o los programas que pagas cada mes. Salen en Gastos y en Reportes sin escribirlos otra vez.",
     "addFirst": "Agregar el primero",
     "expense": "Gasto",
     "amount": "Monto",
@@ -4231,13 +4237,13 @@
     "resume": "Reanudar",
     "edit": "Editar",
     "delete": "Borrar",
-    "footer": "Cada uno se crea en <ex>Gastos</ex> en su fecha, marcado \"Recurring\". Ahí puedes cambiar el monto de un mes o borrarlo como cualquier otro gasto. Para algo que vas pagando (una troca, una máquina), mejor usa Financiamiento.",
+    "footer": "Los automáticos entran a <ex>Gastos</ex> en su fecha; los manuales, cuando anotas el pago. Ahí puedes cambiar el monto de un mes o borrarlo. Para algo que vas pagando hasta terminar (una troca, una máquina), usa Financiamiento.",
     "eAmount": "Escribe el monto.",
     "eDate": "Elige la fecha del próximo gasto.",
     "eEnd": "La fecha final debe ser después de la próxima fecha.",
     "savedBack": "Guardado. Se {n, plural, one {agregó # gasto} other {agregaron # gastos}} a Gastos.",
     "savedLater": "Guardado. El gasto se creará en su fecha.",
-    "editTitle": "Editar gasto recurrente",
+    "editTitle": "Editar gasto fijo",
     "formSub": "Guárdalo una vez. BrightPro crea el gasto solo cada {every}.",
     "category": "Categoría",
     "paidTo": "Pagado a",
@@ -4255,7 +4261,22 @@
     "saving": "Guardando…",
     "save": "Guardar",
     "cancel": "Cancelar",
-    "leadSource": "¿Para qué fuente?"
+    "leadSource": "¿Para qué fuente?",
+    "howPaid": "¿Cómo se paga?",
+    "autoT": "Se descuenta solo",
+    "autoD": "Mismo monto cada vez. BrightPro lo anota en Gastos el día del corte.",
+    "manualT": "Lo pago yo, o el monto cambia",
+    "manualD": "Te avisamos 2 días antes, 1 día antes y ese día. Tú anotas cuánto fue.",
+    "autoTag": "Automático",
+    "manualTag": "Manual",
+    "record": "Anotar pago",
+    "move": "Mover",
+    "about": "aproximado, lo confirmas al pagar",
+    "chargeDate": "Fecha del próximo corte",
+    "payDate": "Fecha del próximo pago",
+    "savedManual": "Guardado. Te avisaremos cuando toque pagarlo.",
+    "kSplit": "{a, plural, one {1 automático} other {# automáticos}} · {m, plural, one {1 manual} other {# manuales}}",
+    "formSub2": "Se guarda una vez y se repite solo."
   },
   "ledger": {
     "title": "{kind, select, income {Entradas de dinero} other {Gastos}}",
@@ -4380,7 +4401,16 @@
     "scanShoot": "Tomar foto",
     "receiptTime": "Hora",
     "scanDupSure": "Este recibo ya fue escaneado: {vendor} · {amt} · {date}. Si lo guardas, quedará repetido.",
-    "dupBlocked": "Este gasto ya existe: {vendor} · {amt} · {date}. No se puede crear otra vez (evita duplicados en los impuestos)."
+    "dupBlocked": "Este gasto ya existe: {vendor} · {amt} · {date}. No se puede crear otra vez (evita duplicados en los impuestos).",
+    "showing": "Estás viendo {month}.",
+    "moveMenu": "Mover a otra compañía",
+    "nPicked": "{n, plural, one {1 escogido} other {# escogidos}}",
+    "pickHelp": "Escoge los que quieras mover",
+    "pickAll": "Todos",
+    "pickNone": "Ninguno",
+    "moveBtn": "Mover",
+    "tagFin": "Financiamiento",
+    "tagRec": "Fijo"
   },
   "ledgerCharts": {
     "sub": "{verb} por {unit, select, day {día} week {semana} month {mes} other {año}} · {range}. Pasa el mouse sobre una barra para ver {unit, select, day {ese día} week {esa semana} month {ese mes} other {ese año}}.",
@@ -11785,13 +11815,15 @@
       "emergency": "Llamada de emergencia",
       "service": "Reservar un servicio",
       "cleaning": "Reservar una limpieza",
-      "general": "Pedir cotización"
+      "general": "Pedir cotización",
+      "agency": "Auditoría SEO gratis"
     },
     "tplText": {
       "emergency": "Nombre, teléfono, código postal: llamamos enseguida",
       "service": "Tune-up, reparación, estimado… con horario",
       "cleaning": "Tipo de limpieza, tamaño y día",
-      "general": "Formulario de contacto sencillo"
+      "general": "Formulario de contacto sencillo",
+      "agency": "Negocio, servicio que busca y mejor hora para llamar"
     },
     "src": {
       "google": "Google Business",
@@ -11903,7 +11935,9 @@
     "hide": "Ocultar",
     "openLead": "Abrir lead",
     "bubble": "{n, plural, one {# lead nuevo} other {# leads nuevos}}",
-    "pipeline": "Pipeline"
+    "pipeline": "Pipeline",
+    "introAgency": "Solicitudes de tus formularios en línea y de dónde llegó cada una. Llama rápido y conviértelas en cotización o cliente.",
+    "toClient": "Hacerlo cliente"
   },
   "onlinePay": {
     "title": "Pagos en línea",
@@ -12135,7 +12169,9 @@
       "pay": "mano de obra del mes",
       "mine": "tus horas en el reloj"
     },
-    "thisWeek": "Esta semana"
+    "thisWeek": "Esta semana",
+    "spent": "Gastos",
+    "spentHint": "todo lo que salió este mes"
   },
   "payAlert": {
     "paid": "Entró un nuevo pago",
@@ -12348,7 +12384,7 @@
     "financing": "Financiamiento",
     "reports": "Reportes",
     "oneTime": "Gastos",
-    "recurring": "Recurrentes",
+    "recurring": "Gastos fijos",
     "accountant": "Contador"
   },
   "ledgerSummary": {
@@ -12625,7 +12661,16 @@
     "pvSubjectEs": "Seguimiento de su cotización QT-000123",
     "pvBodyEs": "Hola María,\n\nQueremos dar seguimiento a la cotización QT-000123 que le enviamos. Si tiene alguna pregunta o quiere ajustar algo, con gusto le ayudamos.\n\nPuede verla y aceptarla aquí:\n[Ver cotización]\n\nGracias,\nTu compañía",
     "pvSubjectEn": "Following up on your quote QT-000123",
-    "pvBodyEn": "Hi Maria,\n\nWe wanted to follow up on quote QT-000123 we sent you. If you have any questions or would like to adjust anything, we're happy to help.\n\nYou can view and accept it here:\n[View quote]\n\nThank you,\nYour company"
+    "pvBodyEn": "Hi Maria,\n\nWe wanted to follow up on quote QT-000123 we sent you. If you have any questions or would like to adjust anything, we're happy to help.\n\nYou can view and accept it here:\n[View quote]\n\nThank you,\nYour company",
+    "srcTitle": "¿De dónde vienen?",
+    "srcOpen": "Abiertos",
+    "srcNone": "Cotización directa",
+    "srcCount": "{n, plural, one {1 llegó} other {# llegaron}}",
+    "srcWon": "{n, plural, one {1 ganado} other {# ganados}}",
+    "srcLost": "{n, plural, one {1 perdido} other {# perdidos}}",
+    "srcRate": "Cierras {n}%",
+    "srcNoClosed": "Sin cerrar aún",
+    "srcAll": "Ver todos"
   },
   "adminOnline": {
     "nav": "Cobros en línea",
@@ -18174,5 +18219,61 @@
         "sentOn": "Enviada: {day}"
       }
     }
+  },
+  "periodPick": {
+    "open": "Escoger fecha",
+    "week": "Semana",
+    "2weeks": "2 sem.",
+    "month": "Mes",
+    "quarter": "Trimestre",
+    "year": "Año",
+    "q1": "Ene – Mar",
+    "q2": "Abr – Jun",
+    "q3": "Jul – Sep",
+    "q4": "Oct – Dic",
+    "prev": "Anterior",
+    "next": "Siguiente",
+    "today": "Ir a hoy"
+  },
+  "finMove": {
+    "title": "Mover a otra compañía",
+    "note": "Se va con su fecha, monto, categoría, notas y recibo. Si estaba ligado a un cliente, factura o trabajo de esta compañía, esa liga se quita.",
+    "noteFin": "Se va completo: la compra, lo que se debe, sus fechas, todos los pagos anotados aquí y sus gastos. No se duplica nada.",
+    "noteRec": "Los próximos se anotan en la otra compañía. Los gastos que ya creó se quedan aquí; muévelos desde Gastos.",
+    "cancel": "Cancelar",
+    "move": "Mover",
+    "moving": "Moviendo…",
+    "pickOne": "Escoge la compañía.",
+    "eAccess": "Tienes que ser dueño o gerente en las dos compañías.",
+    "eGeneric": "No se pudo mover. Todo sigue como estaba.",
+    "done": "{n, plural, one {Se movió 1} other {Se movieron #}} a {name}.",
+    "skipped": "{n, plural, one {1 no se movió} other {# no se movieron}}: son de nómina, financiamiento u otro registro, y se mueven desde ahí.",
+    "receipts": "{n, plural, one {1 recibo quedó} other {# recibos quedaron}} guardados en la compañía anterior."
+  },
+  "bills": {
+    "title": "Próximos pagos",
+    "fixed": "Gastos fijos",
+    "autoOn": "Se anota solo el {date}",
+    "late": "Tocaba el {date} y no está anotado",
+    "today": "Toca pagar hoy",
+    "on": "Toca el {date}",
+    "owed": "Se deben {amt}",
+    "record": "Anotar pago",
+    "more": "Ver {n} más",
+    "less": "Ver menos",
+    "dueOn": "Toca el {date}",
+    "amount": "¿Cuánto pagaste?",
+    "date": "Fecha de pago",
+    "mode": "Pagado con",
+    "goesTo": "Entra a Gastos como {cat}.",
+    "cancel": "Cancelar",
+    "saving": "Guardando…",
+    "paid": "{name}: pago de {amt} anotado.",
+    "eAmount": "Escribe el monto.",
+    "eDate": "Escoge la fecha.",
+    "eOwed": "No puede ser más de lo que se debe ({amt}).",
+    "eAlready": "Ese pago ya se había anotado. Actualiza la pantalla.",
+    "eAccess": "No tienes permiso para anotar este pago.",
+    "eGeneric": "No se pudo guardar. Inténtalo de nuevo."
   }
 }

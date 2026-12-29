@@ -7,7 +7,7 @@ import TabArt from "@/components/jobs/time/TabArt";
 
 // =====================================================================
 // Paso 10l · Dinero: un solo menú con pestañas (antes 6 renglones en el menú de Finanzas).
-//   Entradas de dinero · Gastos (con Recurrentes adentro) · Nómina · Financiamiento · Reportes
+//   Entradas de dinero · Gastos (con Gastos fijos adentro) · Financiamiento · Nómina · Reportes
 // =====================================================================
 export type MoneyTab = "income" | "expenses" | "payroll" | "financing" | "reports" | "accountant";
 
@@ -17,8 +17,8 @@ export default function MoneyTabs({ active, canMoney, sub }: { active: MoneyTab;
     { key: "income", href: "/dashboard/income", label: t("income"), art: <TabArt k="income" size={26} /> },
     { key: "expenses", href: "/dashboard/expenses", label: t("expenses"), art: <TabArt k="expenses" size={26} /> },
     ...(canMoney ? [
+      { key: "financing", href: "/dashboard/financing", label: t("financing"), art: <TabArt k="financing" size={26} /> }, // Paso F.1: junto a Gastos
       { key: "payroll", href: "/dashboard/payroll", label: t("payroll"), art: <TabArt k="pay" size={26} /> },
-      { key: "financing", href: "/dashboard/financing", label: t("financing"), art: <TabArt k="financing" size={26} /> },
       { key: "reports", href: "/dashboard/reports", label: t("reports"), art: <TabArt k="pnl" size={26} /> },
       { key: "accountant", href: "/dashboard/accountant", label: t("accountant"), art: <TabArt k="accountant" size={26} /> }, // Paso 10.5
     ] : []),

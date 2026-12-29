@@ -48,6 +48,7 @@ export default function PipelineBoard({ companyId, actor, initialLeads, initialQ
   const [settings, setSettings] = useState<QuoteSettings>(initialSettings);
   const [period, setPeriod] = useState<Period>("30");
   const [q, setQ] = useState("");
+  const [src, setSrc] = useState<string | null>(null); // Paso F.1: ver solo lo que llegó de un lugar (Facebook, Google…)
   const [tab, setTab] = useState<Stage>("new");
   const [dragKey, setDragKey] = useState<string | null>(null);
   const [over, setOver] = useState<Stage | null>(null);
@@ -85,13 +86,24 @@ export default function PipelineBoard({ companyId, actor, initialLeads, initialQ
     if (period === "year") return new Date(new Date().getFullYear(), 0, 1).getTime();
     return Date.now() - Number(period) * 86400000;
   }, [period]);
-  const visible = useMemo(() => {
+  const inPeriod = useMemo(() => {
     const words = q.toLowerCase().split(/\s+/).filter(Boolean);
     return cards.filter((c) => {
       if ((c.stage === "won" || c.stage === "lost") && c.closedAt && new Date(c.closedAt).getTime() < cutoff) return false;
       return words.every((w) => [c.name, c.title, c.lead?.phone, c.lead?.email, c.quote?.number].join(" ").toLowerCase().includes(w));
     });
   }, [cards, q, cutoff]);
+  const visible = useMemo(() => (src ? inPeriod.filter((c) => (c.source ?? NO_SOURCE) === src) : inPeriod), [inPeriod, src]);
+  // De dónde vienen: cuántos llegaron de cada lugar, cuántos se ganaron, se perdieron o siguen abiertos
+  const sources = useMemo(() => {
+    const m = new Map<string, SourceRow>();
+    inPeriod.forEach((c) => {
+      const k = c.source ?? NO_SOURCE, r = m.get(k) ?? { k, n: 0, open: 0, won: 0, lost: 0, money: 0 };
+      r.n++; if (c.stage === "won") { r.won++; r.money += c.value; } else if (c.stage === "lost") r.lost++; else r.open++;
+      m.set(k, r);
+    });
+    return Array.from(m.values()).sort((a, b) => b.n - a.n);
+  }, [inPeriod]);
   const byStage = useMemo(() => {
     const m = Object.fromEntries(STAGES.map((s) => [s, [] as Card[]])) as Record<Stage, Card[]>;
     visible.forEach((c) => m[c.stage].push(c));
@@ -224,6 +236,8 @@ export default function PipelineBoard({ companyId, actor, initialLeads, initialQ
           onClick={() => (canSetup && !fuOn ? setShowSettings(true) : setTab("followup"))} />
       </div>
 
+      {sources.length > 0 && <Sources rows={sources} value={src} onPick={(k) => setSrc(src === k ? null : k)} />}
+
       {/* Filtros */}
       <div className="mt-4 flex flex-wrap items-center gap-2.5">
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("search")} className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-[14px] focus:border-[#0f766e] focus:outline-none focus:ring-4 focus:ring-[#14a39a]/15 sm:w-72" />
@@ -301,6 +315,40 @@ export default function PipelineBoard({ companyId, actor, initialLeads, initialQ
   );
 }
 
+// ---------- Paso F.1 · ¿De dónde vienen? ----------
+const NO_SOURCE = "none";
+type SourceRow = { k: string; n: number; open: number; won: number; lost: number; money: number };
+function Sources({ rows, value, onPick }: { rows: SourceRow[]; value: string | null; onPick: (k: string) => void }) {
+  const t = useTranslations("pipeline");
+  const key = (dot: string, text: string) => <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full" style={{ background: dot }} />{text}</span>;
+  return (
+    <section className="mt-3 rounded-2xl border border-slate-200 bg-white px-3.5 py-3 lg:px-4">
+      <div className="mb-1 flex flex-wrap items-center gap-x-4 gap-y-1">
+        <h2 className="mr-auto text-[14.5px] font-semibold text-[#0b1f3a]">{t("srcTitle")}</h2>
+        <div className="flex gap-3 text-[12px] text-slate-500">{key(COLOR.won.dot, t("st.won" as never))}{key("#3b82f6", t("srcOpen"))}{key("#cbd5e1", t("st.lost" as never))}</div>
+      </div>
+      <ul className="grid gap-x-6 lg:grid-cols-2">
+        {rows.map((r) => {
+          const closed = r.won + r.lost, on = value === r.k;
+          return (
+            <li key={r.k}>
+              <button type="button" onClick={() => onPick(r.k)} aria-pressed={on} className={`-mx-2 grid w-[calc(100%+1rem)] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 rounded-lg px-2 py-2 text-left transition-colors ${on ? "bg-[#eef2f6]" : "hover:bg-slate-50"} ${value && !on ? "opacity-50" : ""}`}>
+                <span className="min-w-0 truncate">{r.k === NO_SOURCE ? <span className="text-[12.5px] font-medium text-slate-600">{t("srcNone")}</span> : <SourceBadge source={r.k} />}</span>
+                <span className="whitespace-nowrap text-[12.5px] tabular-nums text-slate-600">{t("srcCount", { n: r.n })} · <b className="font-semibold text-[#15803d]">{t("srcWon", { n: r.won })}</b>{r.lost > 0 ? ` · ${t("srcLost", { n: r.lost })}` : ""}</span>
+                <span className="flex h-2 gap-px overflow-hidden rounded-full bg-slate-100" aria-hidden="true">
+                  {r.won > 0 && <span style={{ flex: r.won, background: COLOR.won.dot }} />}{r.open > 0 && <span style={{ flex: r.open, background: "#3b82f6" }} />}{r.lost > 0 && <span style={{ flex: r.lost, background: "#cbd5e1" }} />}
+                </span>
+                <span className="whitespace-nowrap text-right text-[12.5px] font-semibold tabular-nums text-[#0b1f3a]">{closed ? t("srcRate", { n: Math.round((r.won / closed) * 100) }) : t("srcNoClosed")}{r.money > 0 ? ` · ${money(r.money)}` : ""}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {value && <button type="button" onClick={() => onPick(value)} className="mt-1 text-[12.5px] font-semibold text-[#0f766e] hover:underline">{t("srcAll")}</button>}
+    </section>
+  );
+}
+
 // ---------- Piezas ----------
 function Kpi({ label, value, sub, tone, onClick }: { label: string; value: string; sub: string; tone?: string; onClick: () => void }) {
   return (
@@ -340,8 +388,8 @@ function CardView({ c, ago, busy, dragging, onDragStart, onDragEnd, onOpen, onMo
             {c.reason && <span className="max-w-full truncate rounded-full bg-slate-100 px-2 py-px text-[11px] font-medium text-slate-500">{c.reason === "expired" ? t("tag.expired") : c.reason}</span>}
           </div>
         )}
-        <div className="mt-1.5 flex items-center justify-between gap-2 text-[11.5px] text-slate-400">
-          {c.source ? <span className="min-w-0 truncate [&_span]:!text-[11.5px]"><SourceBadge source={c.source} /></span> : <span>{c.kind === "quote" ? t("kindQuote") : t("kindLead")}</span>}
+        <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[11.5px] text-slate-400">
+          {c.source ? <span className="shrink-0 [&_span]:!text-[11.5px]"><SourceBadge source={c.source} /></span> : <span>{c.kind === "quote" ? t("kindQuote") : t("kindLead")}</span>}
           <span className="shrink-0">{ago(c.since)}</span>
         </div>
       </button>
