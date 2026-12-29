@@ -1,3 +1,3 @@
 // Versión que se muestra en el inicio de sesión.
-// La estable (main) dice "1.4". En la rama beta, Vercel pone NEXT_PUBLIC_APP_VERSION = "1.4 beta" (o la que toque).
-export const APP_VERSION = process.env.NEXT_PUBLIC_APP_VERSION || "1.4";
+// La estable (main) dice "1.5". En la rama beta, Vercel pone NEXT_PUBLIC_APP_VERSION = "1.5 beta" (o la que toque).
+export const APP_VERSION = process.env.NEXT_PUBLIC_APP_VERSION || "1.5";
