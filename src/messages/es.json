@@ -4201,7 +4201,14 @@
     "fOpeningHint2": "¿Te acuerdas de las fechas? Pon cada pago con su día y a quién se lo diste.",
     "saveAndPast": "Guardar y poner pagos anteriores",
     "payReport": "Reporte de pagos",
-    "time": "Hora"
+    "time": "Hora",
+    "pastTitle": "Pagos anteriores",
+    "pastHint": "Los pagos que ya hiciste, cada uno con su fecha y a quién se lo diste. El enganche va aparte, arriba.",
+    "pastCount": "Pagos anteriores ({n})",
+    "fOpeningNew": "Solo lo que ya pagaste y no te acuerdas del día. Se suma aparte de los pagos anteriores.",
+    "leaveTitle": "¿Cerrar sin guardar?",
+    "leaveMsg": "Se pierde lo que escribiste en esta compra.",
+    "leaveYes": "Cerrar"
   },
   "recurring": {
     "eSql": "Primero corre paso-5.10d-financing.sql en Supabase.",
@@ -18321,7 +18328,12 @@
     "time": "Hora",
     "ref": "Núm. de transferencia",
     "edit": "Corregir",
-    "noRef": "sin número de transferencia"
+    "noRef": "sin número de transferencia",
+    "addFirst": "Agregar pago anterior",
+    "foundNew": "¿Ya los tenías en Gastos?",
+    "twinDown": "Es igual al enganche. Si es el mismo pago, quita este.",
+    "useDown": "El enganche de {amt} ya estaba en Gastos. Se usa ese y no se repite.",
+    "foundNewHint": "Si alguno ya está anotado en Gastos, búscalo con «Ver todos los gastos» y márcalo para no repetirlo."
   },
   "payReport": {
     "title": "Reporte de pagos",

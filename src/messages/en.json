@@ -4013,7 +4013,14 @@
     "fOpeningHint2": "Know the dates? Add each payment with its day and who you paid.",
     "saveAndPast": "Save and add past payments",
     "payReport": "Payment report",
-    "time": "Time"
+    "time": "Time",
+    "pastTitle": "Past payments",
+    "pastHint": "The payments you already made, each with its date and who you paid. The down payment goes separately, above.",
+    "pastCount": "Past payments ({n})",
+    "fOpeningNew": "Only what you already paid and can't remember the day. It is added on top of the past payments.",
+    "leaveTitle": "Close without saving?",
+    "leaveMsg": "What you wrote for this purchase will be lost.",
+    "leaveYes": "Close"
   },
   "recurring": {
     "eSql": "Run paso-5.10d-financing.sql in Supabase first.",
@@ -18133,7 +18140,12 @@
     "time": "Time",
     "ref": "Transfer number",
     "edit": "Correct",
-    "noRef": "no transfer number"
+    "noRef": "no transfer number",
+    "addFirst": "Add past payment",
+    "foundNew": "Already in Expenses?",
+    "twinDown": "It is identical to the down payment. If it is the same payment, remove this one.",
+    "useDown": "The {amt} down payment was already in Expenses. That one is used, not repeated.",
+    "foundNewHint": "If any is already in Expenses, find it with “See all expenses” and check it so it is not repeated."
   },
   "payReport": {
     "title": "Payment report",

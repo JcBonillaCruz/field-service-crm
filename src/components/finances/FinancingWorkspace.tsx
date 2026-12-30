@@ -2,7 +2,7 @@
 
 import type { AutoFlags } from "@/lib/financing-server";
 import Link from "next/link";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { askConfirm, confirmDelete } from "@/lib/confirm";
@@ -14,7 +14,8 @@ import { CATEGORIES } from "@/components/expenses/ExpensesWorkspace";
 import SelectMenu from "@/components/ui/SelectMenu";
 import DatePicker from "@/components/ui/DatePicker";
 import { Kpi, card, ghostBtn, tealBtn } from "@/components/finances/FinBits";
-import PastPayments from "@/components/finances/PastPayments";
+import FloatModal, { FloatClose } from "@/components/ui/FloatModal";
+import PastPayments, { usePastPayments } from "@/components/finances/PastPayments";
 import PaymentReport from "@/components/finances/PaymentReport";
 import MoveDialog from "@/components/finances/MoveDialog";
 import type { MoveTo } from "@/lib/financing";
@@ -90,7 +91,6 @@ export default function FinancingWorkspace({ companyId, companyName, today, list
     refresh(tt("deleted"));
   }
 
-  if (form) return <PurchaseForm companyId={companyId} today={today} purchase={form === "new" ? null : form} onCancel={() => setForm(null)} onDone={(m, id) => { refresh(m); if (id) setPastId(id); }} />;
 
   const stat = (label: string, value: React.ReactNode, cls = "text-[#0b1f3a]") => (
     <div className="min-w-0"><p className="text-[11.5px] font-medium text-slate-400">{label}</p><p className={`mt-0.5 truncate text-[13.5px] font-bold tabular-nums sm:text-[14.5px] ${cls}`}>{value}</p></div>
@@ -228,6 +228,7 @@ export default function FinancingWorkspace({ companyId, companyName, today, list
           </p>
         </div>
       )}
+      {form && <PurchaseForm companyId={companyId} today={today} purchase={form === "new" ? null : form} onCancel={() => setForm(null)} onDone={(m, id, show) => { refresh(m); if (id) setPastId(id); if (show) setOpenIds((o) => [...o, show]); }} />}
       {past && <PastPayments key={past.id} companyId={companyId} purchase={past} today={today} onClose={() => setPastId(null)} onDone={(m) => { setOpenIds((o) => (o.includes(past.id) ? o : [...o, past.id])); setPastId(null); refresh(m); }} />}
       {report && <PaymentReport purchase={report} company={companyName} onClose={() => setReport(null)} />}
       {move && <MoveDialog kind="financing" ids={[move.id]} what={move.name} companies={moveTo} onClose={() => setMove(null)} onDone={refresh} />}
@@ -237,9 +238,9 @@ export default function FinancingWorkspace({ companyId, companyName, today, list
   );
 }
 
-// Crear o editar: pantalla completa (solo el menú de la izquierda y el formulario)
-function PurchaseForm({ companyId, today, purchase, onCancel, onDone }: { companyId: string; today: string; purchase: Financed | null; onCancel: () => void; onDone: (msg: string, openPast?: string) => void }) {
-  const { t: tt, fx, money, payDay, err } = useFinanceTx();
+// Crear o editar: ventana flotante (Paso F.4). Si ya se escribió algo, pregunta antes de cerrar para no perderlo.
+function PurchaseForm({ companyId, today, purchase, onCancel, onDone }: { companyId: string; today: string; purchase: Financed | null; onCancel: () => void; onDone: (msg: string, openPast?: string, showPays?: string) => void }) {
+  const { t: tt, fx, money, err } = useFinanceTx();
   const [name, setName] = useState(purchase?.name ?? "");
   const [vendor, setVendor] = useState(purchase?.vendor ?? "");
   const [category, setCategory] = useState(purchase?.category ?? "Equipment & Tools");
@@ -255,7 +256,13 @@ function PurchaseForm({ companyId, today, purchase, onCancel, onDone }: { compan
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const T = num(total), D = num(down), O = num(opening), Mo = num(monthly), tracked = purchase?.tracked ?? 0;
-  const owed = r2(Math.max(0, T - D - O - tracked)), left = Mo > 0 ? Math.ceil(owed / Mo - 0.0001) : 0;
+  // Paso F.4: en una compra nueva los pagos anteriores se ponen aquí mismo, cada uno con su fecha
+  const past = usePastPayments({ companyId, today, fresh: true, enabled: !purchase, purchase: {
+    name, vendor, purchased_on: bought || null, total: T, down_payment: D, opening_paid: O, paid: r2(D + O),
+    payments: downExpense && D > 0 ? [{ kind: "down", amount: D, paid_on: bought || today, expense_id: "new", notes: "Down payment" }] : [],
+  } });
+  const before = purchase ? 0 : past.sum;
+  const owed = r2(Math.max(0, T - D - O - tracked - before)), left = Mo > 0 ? Math.ceil(owed / Mo - 0.0001) : 0;
 
   async function save(withPast = false) {
     if (!name.trim()) return setError(tt("eName"));
@@ -263,13 +270,35 @@ function PurchaseForm({ companyId, today, purchase, onCancel, onDone }: { compan
     if (!Mo) return setError(tt("eMonthly"));
     if (!firstDue) return setError(tt("eFirstDue"));
     if (D + O + tracked > T + 0.004) return setError(tt("eTooMuch"));
+    if (!purchase) {
+      const bad = past.count ? past.check() : null;
+      if (bad) return setError(bad);
+      setBusy(true); setError("");
+      const { data: id, error: e } = await createClient().rpc("financing_create", {
+        p_company: companyId, p_name: name, p_vendor: vendor, p_category: category, p_purchased_on: bought || null, p_total: T, p_down: D, p_opening_paid: O, p_monthly: Mo,
+        p_first_due: firstDue, p_notes: notes, p_down_expense: downExpense && D > 0, ...past.args(),
+      });
+      if (e) { setBusy(false); return setError(past.count ? past.errorOf(e.message) : err(e)); }
+      return onDone(tt("added"), undefined, past.count ? String(id) : undefined);
+    }
     setBusy(true); setError("");
     const { data: savedId, error: e } = await createClient().rpc("financing_save", {
-      p_id: purchase?.id ?? null, p_company: companyId, p_name: name, p_vendor: vendor, p_category: category, p_purchased_on: bought || null,
-      p_total: T, p_down: D, p_opening_paid: O, p_monthly: Mo, p_first_due: purchase ? addMonthsIso(firstDue, -shiftOf(tracked, Mo)) : firstDue, p_notes: notes, p_down_expense: !purchase && downExpense && D > 0,
+      p_id: purchase.id, p_company: companyId, p_name: name, p_vendor: vendor, p_category: category, p_purchased_on: bought || null,
+      p_total: T, p_down: D, p_opening_paid: O, p_monthly: Mo, p_first_due: addMonthsIso(firstDue, -shiftOf(tracked, Mo)), p_notes: notes, p_down_expense: false,
     });
     if (e) { setBusy(false); return setError(err(e)); }
-    onDone(purchase ? tt("updated") : tt("added"), withPast ? String(savedId) : undefined);
+    onDone(tt("updated"), withPast ? String(savedId) : undefined);
+  }
+  const touched = useRef(false), asking = useRef(false);
+  async function close() {
+    if (busy || asking.current) return;
+    if (touched.current || past.count) {
+      asking.current = true;
+      const ok = await askConfirm({ title: tt("leaveTitle"), message: tt("leaveMsg"), confirmLabel: tt("leaveYes"), tone: "danger" });
+      asking.current = false;
+      if (!ok) return;
+    }
+    onCancel();
   }
   const field = (label: string, hint: string | null, child: React.ReactNode, wide = false) => (
     <div className={wide ? "sm:col-span-2" : ""}><p className="mb-1 text-[12.5px] font-medium text-slate-600">{label}{hint && <span className="font-normal text-slate-400"> · {hint}</span>}</p>{child}</div>
@@ -280,12 +309,13 @@ function PurchaseForm({ companyId, today, purchase, onCancel, onDone }: { compan
   );
 
   return (
-    <div className="flex min-h-[calc(100dvh-4rem)] flex-col bg-white">
-      <div className="border-b border-slate-200 px-4 py-4 lg:px-8">
-        <h1 className="text-[20px] font-semibold text-[#0b1f3a]">{purchase ? tt("editName", { name: purchase.name }) : tt("newTitle")}</h1>
-        <p className="text-[13px] text-slate-500">{tt("formSub")}</p>
+    <FloatModal open onClose={close} label={purchase ? tt("editName", { name: purchase.name }) : tt("newTitle")} width={720}>
+      <div className="flex items-start justify-between gap-3 px-5 pb-3 pt-5">
+        <div className="min-w-0"><h2 className="text-[18px] font-semibold text-[#0b1f3a]">{purchase ? tt("editName", { name: purchase.name }) : tt("newTitle")}</h2>
+          <p className="text-[13px] text-slate-500">{tt("formSub")}</p></div>
+        <FloatClose onClick={close} label={tt("cancel")} />
       </div>
-      <div className="grid w-full max-w-5xl flex-1 content-start gap-6 px-4 py-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:px-8">
+      <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5" onChange={() => { touched.current = true; }}>
         <div className="grid gap-4 sm:grid-cols-2">
           {field(tt("fWhat"), null, <input value={name} onChange={(e) => setName(e.target.value)} placeholder={tt("fWhatPh")} aria-label={tt("fWhat")} autoFocus={!purchase} className={inputClass} />, true)}
           {field(tt("fWho"), tt("optional"), <input value={vendor} onChange={(e) => setVendor(e.target.value)} placeholder={tt("fWhoPh")} aria-label={tt("fWho")} className={inputClass} />)}
@@ -300,31 +330,35 @@ function PurchaseForm({ companyId, today, purchase, onCancel, onDone }: { compan
           {field(tt("fNext"), tt("fNextHint"), <DatePicker value={firstDue} onChange={setFirstDue} />)}
           {field(tt("fOpening"), tt("optional"), <>
             {moneyInput(opening, setOpening, tt("fOpening"))}
-            <p className="mt-1 text-[12px] text-slate-500">{tt("fOpeningHint2")}</p>
-            <button type="button" onClick={() => save(true)} disabled={busy} className="mt-1 text-left text-[13px] font-semibold text-[#0f766e] hover:underline disabled:opacity-50">{tt("saveAndPast")}</button>
+            <p className="mt-1 text-[12px] text-slate-500">{purchase ? tt("fOpeningHint2") : tt("fOpeningNew")}</p>
+            {purchase && <button type="button" onClick={() => save(true)} disabled={busy} className="mt-1 text-left text-[13px] font-semibold text-[#0f766e] hover:underline disabled:opacity-50">{tt("saveAndPast")}</button>}
           </>)}
+          {!purchase && (
+            <section aria-label={tt("pastTitle")} className="border-t border-slate-200 pt-4 sm:col-span-2">
+              <h3 className="text-[15px] font-semibold text-[#0b1f3a]">{past.count ? `${tt("pastCount", { n: past.count })} · ${money(before)}` : tt("pastTitle")}</h3>
+              <p className="text-[12.5px] text-slate-500">{tt("pastHint")}</p>
+              {past.added}
+              <div className="mt-4">{past.found}</div>
+              {past.extra}
+            </section>
+          )}
           {field(tt("notes"), tt("optional"), <input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={tt("notesPh")} aria-label={tt("notes")} className={inputClass} />, true)}
         </div>
-        <aside className="h-fit rounded-2xl border border-slate-200 bg-[#f8fafb] p-4">
-          <p className="text-[13px] font-semibold text-[#0b1f3a]">{tt("howLook")}</p>
-          <dl className="mt-2 space-y-1.5 text-[13.5px]">
-            {[[tt("total"), money(T)], [tt("downPaymentCap"), money(D)], [tt("paidBefore"), money(O)], ...(tracked > 0 ? [[tt("recordedHere"), money(tracked)]] : [])].map(([k, v]) => (
-              <div key={k} className="flex justify-between gap-3"><dt className="text-slate-500">{k}</dt><dd className="font-medium tabular-nums text-[#0b1f3a]">{v}</dd></div>
-            ))}
-            <div className="flex justify-between gap-3 border-t border-slate-200 pt-2"><dt className="font-semibold text-[#0b1f3a]">{tt("stillOwed")}</dt><dd className="font-semibold tabular-nums text-[#be123c]">{money(owed)}</dd></div>
-            <div className="flex justify-between gap-3"><dt className="text-slate-500">{tt("left")}</dt><dd className="font-medium tabular-nums text-[#0b1f3a]">{Mo > 0 ? left : "—"}</dd></div>
-            {firstDue && <div className="flex justify-between gap-3"><dt className="text-slate-500">{tt("paidOnLabel")}</dt><dd className="text-right font-medium text-[#0b1f3a]">{payDay(firstDue)}</dd></div>}
-          </dl>
-        </aside>
       </div>
-      <div className="sticky bottom-0 z-20 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur lg:px-8">
-        <div className="flex items-center gap-2">
+      {/* Cómo va a quedar: siempre a la vista, antes de guardar */}
+      <div className="border-t border-slate-200 px-5 pb-5 pt-3">
+        <div className="flex flex-wrap items-end gap-x-4 gap-y-1 sm:gap-x-7">
+          <div><p className="text-[12px] font-medium text-slate-500">{tt("paid")}</p><p className="text-[16px] font-bold leading-tight sm:text-[18px] tabular-nums text-[#15803d]">{money(r2(D + O + tracked + before))}</p></div>
+          <div><p className="text-[12px] font-medium text-slate-500">{tt("stillOwed")}</p><p className="text-[16px] font-bold leading-tight sm:text-[18px] tabular-nums text-[#be123c]">{money(owed)}</p></div>
+          {Mo > 0 && T > 0 && <div><p className="text-[12px] font-medium text-slate-500">{tt("left")}</p><p className="text-[16px] font-bold leading-tight sm:text-[18px] tabular-nums text-[#0b1f3a]">{left}</p></div>}
+        </div>
+        {error && <p role="alert" className="mt-2 text-[13px] text-[#be123c]">{error}</p>}
+        <div className="mt-3 flex justify-end gap-2">
+          <button type="button" onClick={close} disabled={busy} className={ghostBtn}>{tt("cancel")}</button>
           <button type="button" onClick={() => save()} disabled={busy} className={tealBtn}>{busy ? tt("saving") : tt("save")}</button>
-          <button type="button" onClick={onCancel} disabled={busy} className={ghostBtn}>{tt("cancel")}</button>
-          {error && <p role="alert" className="min-w-0 text-[13px] text-[#be123c]">{error}</p>}
         </div>
       </div>
-    </div>
+    </FloatModal>
   );
 }
 
