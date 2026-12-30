@@ -204,7 +204,7 @@ export default function ReportsOverview({ ov, minis, canMoney, canPay, spent = n
       <h2 className="mt-6 text-[12.5px] font-semibold uppercase tracking-wide text-slate-400">{t("all")}</h2>
       <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {spent != null && (
-          <Link href="/dashboard/expenses" prefetch={false} className={`${card} group order-2 flex flex-col p-4 transition-all hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-[0_10px_28px_rgba(15,40,60,0.08)]`}>
+          <Link href="/dashboard/expenses?range=month" prefetch={false} className={`${card} group order-2 flex flex-col p-4 transition-all hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-[0_10px_28px_rgba(15,40,60,0.08)]`}>
             <span className="flex items-center gap-2.5"><ExpensesArt k="expenses" size={36} /><span className="min-w-0 flex-1 truncate text-[14.5px] font-semibold text-[#0b1f3a]">{t("spent")}</span><span className="text-slate-300 transition-transform group-hover:translate-x-0.5">›</span></span>
             <span className="mt-3 block text-[22px] font-bold leading-none tabular-nums text-[#be123c]">{usd(spent)}</span>
             <span className="mt-1 block truncate text-[12px] text-slate-500">{t("spentHint")}</span>

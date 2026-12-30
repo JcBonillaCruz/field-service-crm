@@ -3570,7 +3570,8 @@
       "6m": "Last 6 months",
       "year": "This year",
       "all": "All time",
-      "custom": "Custom"
+      "custom": "Custom",
+      "lasty": "Last year"
     },
     "cost": {
       "material": "Material",
@@ -12227,7 +12228,9 @@
     "bestCat": "{c} is the main one: {p}% of the total.",
     "perDay": "Average {v} per day · {n, plural, one {# day with activity} other {# days with activity}}.",
     "byCat": "By category",
-    "cats": "categories"
+    "cats": "categories",
+    "tapMonth": "Tap a month to see only that month.",
+    "allYear": "See all of {y}"
   },
   "resched": {
     "title": "Customer wants to reschedule",
