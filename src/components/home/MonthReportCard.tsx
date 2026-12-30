@@ -96,8 +96,8 @@ export default function MonthReportCard({ data: d, compact = false }: { data: Mo
           <p className="text-[14.5px] font-semibold text-[#0b1f3a]">{t("emptyTitle")}</p>
           <p className="mt-1 text-[13px] leading-relaxed text-slate-500">{t("emptyText")}</p>
           <div className="mt-3 flex flex-wrap gap-2">
-            <Link prefetch={false} href="/dashboard/income" className="inline-flex h-9 items-center rounded-lg border border-slate-200 px-3 text-[13px] font-semibold text-slate-700 hover:bg-slate-50">{t("addMoneyIn")}</Link>
-            <Link prefetch={false} href="/dashboard/expenses" className="inline-flex h-9 items-center rounded-lg border border-slate-200 px-3 text-[13px] font-semibold text-slate-700 hover:bg-slate-50">{t("addExpense")}</Link>
+            <Link prefetch={false} href="/dashboard/income?range=month" className="inline-flex h-9 items-center rounded-lg border border-slate-200 px-3 text-[13px] font-semibold text-slate-700 hover:bg-slate-50">{t("addMoneyIn")}</Link>
+            <Link prefetch={false} href="/dashboard/expenses?range=month" className="inline-flex h-9 items-center rounded-lg border border-slate-200 px-3 text-[13px] font-semibold text-slate-700 hover:bg-slate-50">{t("addExpense")}</Link>
           </div>
         </div>
       ) : (

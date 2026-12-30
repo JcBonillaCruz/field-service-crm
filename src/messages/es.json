@@ -3758,7 +3758,8 @@
       "6m": "Últimos 6 meses",
       "year": "Este año",
       "all": "Todo el tiempo",
-      "custom": "Personalizado"
+      "custom": "Personalizado",
+      "lasty": "Año pasado"
     },
     "cost": {
       "material": "Material",
@@ -12415,7 +12416,9 @@
     "bestCat": "{c} es lo principal: {p}% del total.",
     "perDay": "Promedio de {v} por día · {n, plural, one {# día con movimiento} other {# días con movimiento}}.",
     "byCat": "Por categoría",
-    "cats": "categorías"
+    "cats": "categorías",
+    "tapMonth": "Toca un mes para ver solo ese mes.",
+    "allYear": "Ver todo el año {y}"
   },
   "resched": {
     "title": "Cliente pidió reagendar",

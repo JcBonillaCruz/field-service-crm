@@ -279,7 +279,7 @@ export default function ExpensesWorkspace({ kind = "expense", companyId, actor, 
   const [pay, setPay] = useState<Bill | null>(null);
   const canPick = (r: Entry) => !r.readonly && r.category !== "Card price";
   const pickable = list.filter(canPick).map((r) => r.id);
-  // Al guardar con una fecha de otro mes, la pantalla se va a ese mes para que se vea lo que se anotó
+  // Al guardar con una fecha fuera del periodo que se ve, la pantalla se va a ese mes para que se vea lo que se anotó
   const fresh = useRef(false);
   useEffect(() => { if (fresh.current) { fresh.current = false; router.refresh(); } }, [range.from, range.to]); // eslint-disable-line react-hooks/exhaustive-deps
   function showDate(d?: string) {
@@ -424,7 +424,9 @@ export default function ExpensesWorkspace({ kind = "expense", companyId, actor, 
           )}
 
           {/* Paso 10l: resumen elegante (celular y computadora): total, barras delgadas y un mini reporte en frases */}
-          <LedgerSummary kind={kind} rows={list} range={{ ...range, label: rangeLabel }} total={total} />
+          <LedgerSummary kind={kind} rows={list} range={{ ...range, label: rangeLabel }} total={total}
+            onYear={wholeMonth(range) ? () => { const y = range.from.slice(0, 4); if (y === today().slice(0, 4)) go("year"); else go("custom", `${y}-01-01`, `${y}-12-31`); } : undefined}
+            onMonth={(ym) => { const [y, m] = ym.split("-").map(Number); go("custom", `${ym}-01`, `${ym}-${String(new Date(y, m, 0).getDate()).padStart(2, "0")}`); }} />
 
           <div className={`mt-4 grid grid-cols-[minmax(0,1fr)] gap-4 ${kind === "expense" && bills.length > 0 ? "lg:grid-cols-[minmax(0,1fr)_340px] 2xl:grid-cols-[minmax(0,1fr)_420px]" : ""}`}>
             <div className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white">

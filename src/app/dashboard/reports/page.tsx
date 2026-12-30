@@ -15,7 +15,7 @@ export default async function CompanyReportPage({ searchParams }: { searchParams
   const { supabase, current, user, tz, weekStartsOn, today } = await financeContext();
   if (!current) redirect("/dashboard");
   if (!canSeeCompanyMoney(current.role)) return <NoAccess />;
-  const range = finRange(pickPeriod(searchParams?.p, REPORT_PERIODS, "month"), searchParams?.d ?? today, weekStartsOn, today);
+  const range = finRange(pickPeriod(searchParams?.p, REPORT_PERIODS, "year"), searchParams?.d ?? today, weekStartsOn, today);
   const [r, marketing] = await Promise.all([
     loadCompanyReport(supabase, current.id, range, tz, weekStartsOn, today),
     loadMarketingRaw(supabase, current.id, range.from, range.to, tz).catch(() => null), // Paso 6.16-M

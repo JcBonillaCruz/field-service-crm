@@ -45,10 +45,21 @@ export async function loadLedger(kind: LedgerKind, sp?: { range?: string; from?:
   // Columnas de "a qué cliente / trabajo pertenece" (SQL nuevo). Si aún no se corrió, todo sigue funcionando como antes.
   const linkCols = kind === "income" ? "customer_id" : "customer_id, doc_id, cost_type";
   const customerId = sp?.customer && /^[0-9a-f-]{36}$/i.test(sp.customer) ? sp.customer : null;
-  const query = (cols: string, byCustomer: boolean) => {
+  // Paso F.5: ahora se abre el año completo. Supabase entrega máximo 1,000 filas por llamada: se pide por páginas para que el total salga completo.
+  const query = async (cols: string, byCustomer: boolean) => {
+    const all: unknown[] = [];
+    for (let p = 0; p < 20; p++) {
+      const r = await page(cols, byCustomer, p * 1000);
+      if (r.error) return { data: null, error: r.error };
+      all.push(...(r.data ?? []));
+      if ((r.data ?? []).length < 1000) break;
+    }
+    return { data: all, error: null };
+  };
+  const page = (cols: string, byCustomer: boolean, start: number) => {
     let q = supabase.from(s.table).select(cols).eq("company_id", current.id).gte(s.date, range.from).lte(s.date, range.to);
     if (byCustomer && customerId) q = q.eq("customer_id", customerId);
-    return q.order(s.date, { ascending: false }).order("created_at", { ascending: false }).limit(5000);
+    return q.order(s.date, { ascending: false }).order("created_at", { ascending: false }).order("id").range(start, start + 999);
   };
   // Paso 6.16-M: y la fuente de clientes de los gastos de Marketing (si ya se corrió su SQL)
   // Paso 11.4: + trabajo, impuesto, tarjeta y renglones del recibo escaneado

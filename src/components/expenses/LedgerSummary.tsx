@@ -23,7 +23,7 @@ const PALETTE: Record<Kind, string[]> = {
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const utc = (s: string) => new Date(`${s}T12:00:00Z`);
 
-export default function LedgerSummary({ kind, rows, range, total }: { kind: Kind; rows: Entry[]; range: { from: string; to: string; label: string }; total: number }) {
+export default function LedgerSummary({ kind, rows, range, total, onMonth, onYear }: { onMonth?: (ym: string) => void; onYear?: () => void; kind: Kind; rows: Entry[]; range: { from: string; to: string; label: string }; total: number }) {
   const t = useTranslations("ledgerSummary");
   const fx = useFinTx();
   const tone = TONE[kind];
@@ -35,10 +35,13 @@ export default function LedgerSummary({ kind, rows, range, total }: { kind: Kind
   const buckets = useMemo(() => {
     const a = utc(range.from), b = utc(range.to > iso(new Date()) ? iso(new Date()) : range.to);
     const days = Math.max(1, Math.round((b.getTime() - a.getTime()) / 864e5) + 1);
-    const mode: "day" | "week" | "month" = days <= 45 ? "day" : days <= 130 ? "week" : "month";
+    // Paso F.5: un año completo se ve siempre de enero a diciembre, aunque apenas vaya empezando
+    const fullYear = range.from.endsWith("-01-01") && range.to === `${range.from.slice(0, 4)}-12-31`;
+    const last = fullYear ? utc(range.to) : b;
+    const mode: "day" | "week" | "month" = fullYear ? "month" : days <= 45 ? "day" : days <= 130 ? "week" : "month";
     const out: { key: string; from: string; to: string; total: number; n: number }[] = [];
     const cur = new Date(a);
-    while (cur <= b && out.length < 400) {
+    while (cur <= last && out.length < 400) {
       const from = iso(cur);
       if (mode === "day") cur.setUTCDate(cur.getUTCDate() + 1);
       else if (mode === "week") cur.setUTCDate(cur.getUTCDate() + 7);
@@ -74,31 +77,37 @@ export default function LedgerSummary({ kind, rows, range, total }: { kind: Kind
   const every = Math.ceil(buckets.list.length / 8);
 
   return (
-    <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)_minmax(0,0.9fr)]">
+    <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)_minmax(0,0.9fr)]">
       {/* Total + barras delgadas */}
       <section className="rounded-2xl border border-slate-200 bg-white p-4 lg:p-5">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
+        <div className="flex items-end justify-between gap-3">
+          <div className="min-w-0">
             <p className="text-[12.5px] font-medium text-slate-500">{t(kind === "income" ? "inTitle" : "outTitle")} · {range.label}</p>
             <p className={`mt-0.5 text-[30px] font-bold leading-none tabular-nums ${tone.text}`}>{sign}{fx.money(total)}</p>
-            <p className="mt-1 text-[12.5px] text-slate-500">{t("records", { n: rows.length })}</p>
+            <p className="mt-1 text-[12.5px] text-slate-500">
+              {/* Celular: el detalle de la barra sale en este renglón (si apareciera un cuadro, la gráfica se mueve y se pierde el toque) */}
+              {h && <span className="sm:hidden"><span className="capitalize">{label(h)}</span> · <b className={`tabular-nums ${tone.text}`}>{sign}{fx.money(h.total)}</b></span>}
+              <span className={h ? "hidden sm:inline" : ""}>{t("records", { n: rows.length })}</span>
+            </p>
           </div>
-          <div className={`min-h-[44px] rounded-xl px-3 py-2 text-right transition-opacity ${h ? `${tone.bg} opacity-100` : "opacity-0"}`} aria-live="polite">
+          <div className={`hidden min-h-[44px] shrink-0 rounded-xl sm:block px-3 py-2 text-right transition-opacity ${h ? `${tone.bg} opacity-100` : "opacity-0"}`} aria-live="polite">
             {h && <><p className="text-[11.5px] font-medium capitalize text-slate-500">{label(h)}</p><p className={`text-[15px] font-bold tabular-nums ${tone.text}`}>{sign}{fx.money(h.total)} <span className="text-[11.5px] font-normal text-slate-500">· {t("records", { n: h.n })}</span></p></>}
           </div>
         </div>
         <div className="mt-4 flex h-24 items-end gap-[3px] border-b border-slate-200" onMouseLeave={() => setHover(null)}>
           {buckets.list.map((x, i) => (
-            <button key={x.key} type="button" onMouseEnter={() => setHover(i)} onFocus={() => setHover(i)} onClick={() => setHover(i)} aria-label={`${label(x)}: ${fx.money(x.total)}`}
+            <button key={x.key} type="button" onMouseEnter={() => setHover(i)} onFocus={() => setHover(i)} onClick={() => (buckets.mode === "month" && onMonth ? onMonth(x.from.slice(0, 7)) : setHover(i))} aria-label={`${label(x)}: ${fx.money(x.total)}`}
               className="flex h-full flex-1 items-end justify-center rounded-t-md hover:bg-slate-50">
               <span className="w-full max-w-[10px] origin-bottom rounded-full animate-[bp-bar-up_0.8s_cubic-bezier(.2,.8,.2,1)_both] transition-colors"
-                style={{ height: x.total ? `${Math.max(6, (x.total / max) * 100)}%` : "3px", background: x.total ? (hover === i || (facts.bestDay && x.from <= facts.bestDay[0] && x.to >= facts.bestDay[0]) ? tone.main : tone.soft) : "#e2e8f0", animationDelay: `${Math.min(i, 40) * 15}ms` }} />
+                style={{ height: x.total ? `${Math.max(6, (x.total / max) * 100)}%` : "3px", background: x.total ? (hover === i || (buckets.mode === "day" ? facts.bestDay && x.from <= facts.bestDay[0] && x.to >= facts.bestDay[0] : x.total === max) ? tone.main : tone.soft) : "#e2e8f0", animationDelay: `${Math.min(i, 40) * 15}ms` }} />
             </button>
           ))}
         </div>
         <div className="mt-1 flex gap-[3px] text-[10px] text-slate-400">
-          {buckets.list.map((x, i) => <span key={x.key} className="flex-1 truncate text-center">{i % every === 0 ? (buckets.mode === "month" ? day(x.from, { month: "short" }) : day(x.from, { day: "numeric" })) : ""}</span>)}
+          {buckets.list.map((x, i) => <span key={x.key} className="flex w-0 flex-1 justify-center whitespace-nowrap">{(buckets.list.length === 12 || i % every === 0) ? (buckets.mode === "month" ? day(x.from, { month: "short" }) : day(x.from, { day: "numeric" })) : ""}</span>)}
         </div>
+        {buckets.mode === "month" && onMonth && <p className="mt-2 text-[12px] text-slate-500">{t("tapMonth")}</p>}
+        {onYear && <button type="button" onClick={onYear} className="mt-2 text-[12.5px] font-semibold text-[#0f766e] hover:underline">← {t("allYear", { y: range.from.slice(0, 4) })}</button>}
       </section>
 
       {/* Mini reporte en frases */}
