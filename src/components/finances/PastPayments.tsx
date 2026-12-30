@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { createClient } from "@/lib/supabase/client";
 import { r2 } from "@/lib/finance-period";
 import { useFinTx } from "@/i18n/useFinTx";
-import { hourText, type Financed } from "@/lib/financing";
+import { hourText, type FinPayment, type Financed } from "@/lib/financing";
 import FloatModal, { FloatClose } from "@/components/ui/FloatModal";
 import DatePicker from "@/components/ui/DatePicker";
 import SelectMenu from "@/components/ui/SelectMenu";
@@ -24,7 +24,11 @@ type Data = { date: string; time: string; amount: number; vendor: string; mode: 
 type Row = Data & { k: number };
 const words = (s: string | null) => (s ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(/[^a-z0-9]+/).filter((w) => w.length >= 4 && !/^\d+$/.test(w));
 
-export default function PastPayments({ companyId, purchase: f, today, onClose, onDone }: { companyId: string; purchase: Financed; today: string; onClose: () => void; onDone: (msg: string) => void }) {
+// Paso F.4: lo que se necesita de la compra. En "Nueva compra" todavía no existe: se arma con lo que se va escribiendo.
+export type PastOf = Pick<Financed, "name" | "vendor" | "purchased_on" | "total" | "down_payment" | "opening_paid" | "paid"> & { payments: Pick<FinPayment, "kind" | "amount" | "paid_on" | "expense_id" | "notes">[] };
+
+// La lista y las cuentas: la usan la ventana "Pagos anteriores" y el formulario de nueva compra (fresh)
+export function usePastPayments({ companyId, purchase: f, today, fresh = false, enabled = true }: { companyId: string; purchase: PastOf; today: string; fresh?: boolean; enabled?: boolean }) {
   const t = useTranslations("pastPay");
   const fx = useFinTx();
   const [list, setList] = useState<Exp[] | null>(null);
@@ -33,12 +37,11 @@ export default function PastPayments({ companyId, purchase: f, today, onClose, o
   const [edits, setEdits] = useState<Record<string, Data>>({});
   const [open, setOpen] = useState<string | null>(null);
   const [rows, setRows] = useState<Row[]>([]);
-  const [absorb, setAbsorb] = useState(true);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [absorb, setAbsorb] = useState(!fresh);
 
   // Gastos que todavía no son de ningún financiamiento
   useEffect(() => {
+    if (!enabled) return;
     let alive = true;
     const sb = createClient();
     Promise.all([
@@ -50,11 +53,11 @@ export default function PastPayments({ companyId, purchase: f, today, onClose, o
       setList(((e.data ?? []) as Exp[]).filter((x) => !used.has(x.id)).map((x) => ({ ...x, amount: Number(x.amount) })));
     });
     return () => { alive = false; };
-  }, [companyId]);
+  }, [companyId, enabled]);
   const similar = useMemo(() => {
     const w = new Set([...words(f.name), ...words(f.vendor)]);
     return (list ?? []).filter((x) => words(`${x.vendor ?? ""} ${x.category} ${x.notes ?? ""}`).some((y) => w.has(y)));
-  }, [list, f]);
+  }, [list, f.name, f.vendor]);
   const shown = all ? list ?? [] : (list ?? []).filter((x) => pick.includes(x.id) || similar.includes(x));
 
   // La misma cuenta que hace la base al guardar
@@ -70,38 +73,30 @@ export default function PastPayments({ companyId, purchase: f, today, onClose, o
   const count = pick.length + rows.length;
 
   const setRow = (k: number, p: Partial<Row>) => setRows((rs) => rs.map((r) => (r.k === k ? { ...r, ...p } : r)));
-  const toggle = (id: string) => { setError(""); setPick((l) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id])); };
+  const toggle = (id: string) => { setPick((l) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id])); };
 
   const edit = (x: Exp) => {
     setOpen(open === x.id ? null : x.id); if (open === x.id) return;
     setEdits((m) => (m[x.id] ? m : { ...m, [x.id]: { date: x.expense_date, time: x.receipt_time ?? "", amount: x.amount, vendor: x.vendor ?? "", mode: x.payment_mode ?? "", reference: x.reference ?? "" } }));
     setPick((l) => (l.includes(x.id) ? l : [...l, x.id]));
   };
-  async function save() {
-    if (!count) return setError(t("ePick"));
+  // Revisa antes de guardar; devuelve el error o null
+  const check = () => {
     const fixed = pick.filter((id) => edits[id]);
-    if ([...rows, ...fixed.map((id) => edits[id])].some((r) => !r.date || !r.amount || r.date > today)) return setError(t("eRow"));
-    if (owed < -0.004) return setError(t("eMuch"));
-    setBusy(true); setError("");
-    const { error: e } = await createClient().rpc("financing_add_past", { p_purchase: f.id, p_expenses: pick, p_rows: [...fixed.map((id) => ({ expense_id: id, ...edits[id] })), ...rows.map(({ k: _k, ...r }) => r)], p_absorb: absorb });
-    if (e) { setBusy(false); return setError(/TOO_MUCH/.test(e.message) ? t("eMuch") : /NOT_FREE/.test(e.message) ? t("eFree") : /NO_ACCESS/.test(e.message) ? t("eAccess") : /BAD_/.test(e.message) ? t("eRow") : t("eGeneric")); }
-    onDone(t("done", { n: count }));
-  }
-  const close = () => { if (!busy) onClose(); };
+    if ([...rows, ...fixed.map((id) => edits[id])].some((r) => !r.date || !r.amount || r.date > today)) return t("eRow");
+    return owed < -0.004 ? t("eMuch") : null;
+  };
+  const errorOf = (m: string) => (/TOO_MUCH/.test(m) ? t("eMuch") : /NOT_FREE/.test(m) ? t("eFree") : /NO_ACCESS/.test(m) ? t("eAccess") : /BAD_(DATE|AMOUNT|REQUEST)/.test(m) ? t("eRow") : t("eGeneric"));
+  const args = () => ({ p_expenses: pick, p_rows: [...pick.filter((id) => edits[id]).map((id) => ({ expense_id: id, ...edits[id] })), ...rows.map(({ k: _k, ...r }) => r)] });
 
-  return (
-    <FloatModal open onClose={close} label={t("title")} width={600}>
-      <div className="flex items-start justify-between gap-3 px-5 pb-2 pt-5">
-        <div className="min-w-0"><h2 className="text-[17px] font-semibold text-[#0b1f3a]">{t("title")}</h2><p className="truncate text-[13px] text-slate-500">{f.name}</p></div>
-        <FloatClose onClick={close} label={t("cancel")} />
-      </div>
-      <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-4">
+  const found = (
+      <>
         <div className="flex items-baseline justify-between gap-3">
-          <h3 className="text-[14px] font-semibold text-[#0b1f3a]">{t("found")}</h3>
+          <h3 className="text-[14px] font-semibold text-[#0b1f3a]">{fresh ? t("foundNew") : t("found")}</h3>
           {(list?.length ?? 0) > similar.length && <button type="button" onClick={() => setAll(!all)} className="shrink-0 text-[12.5px] font-semibold text-[#0f766e] hover:underline">{all ? t("some") : t("all")}</button>}
         </div>
-        <p className="text-[12.5px] text-slate-500">{t("foundHint")}</p>
-        {list === null ? <p className="py-4 text-[13px] text-slate-500">{t("loading")}</p> : !shown.length ? <p className="py-4 text-[13px] text-slate-500">{t("none")}</p> : (
+        <p className="text-[12.5px] text-slate-500">{fresh && !shown.length ? t("foundNewHint") : t("foundHint")}</p>
+        {list === null ? <p className="py-4 text-[13px] text-slate-500">{t("loading")}</p> : !shown.length ? (fresh ? null : <p className="py-4 text-[13px] text-slate-500">{t("none")}</p>) : (
           <ul className="mt-1.5 divide-y divide-slate-100">
             {shown.map((o) => { const x = now(o); return (
               <li key={x.id}>
@@ -122,28 +117,65 @@ export default function PastPayments({ companyId, purchase: f, today, onClose, o
             ); })}
           </ul>
         )}
-
-        <h3 className="mt-4 text-[14px] font-semibold text-[#0b1f3a]">{t("new")}</h3>
+      </>
+  );
+  const added = (
+      <>
+        {!fresh && <h3 className="mt-4 text-[14px] font-semibold text-[#0b1f3a]">{t("new")}</h3>}
         {rows.map((r) => {
           const twin = r.date && r.amount ? (list ?? []).some((x) => !pick.includes(x.id) && x.expense_date === r.date && x.amount === r.amount) || f.payments.some((p) => p.paid_on.slice(0, 10) === r.date && Number(p.amount) === r.amount) : false;
           return (
             <div key={r.k} className="mt-2 border-b border-slate-100 pb-3">
               <Fields d={r} set={(p) => setRow(r.k, p)} />
               <button type="button" onClick={() => setRows((rs) => rs.filter((x) => x.k !== r.k))} className="mt-1.5 text-[12.5px] font-semibold text-[#be123c] hover:underline">{t("remove")}</button>
-              {twin && <p className="mt-1.5 text-[12.5px] font-medium text-[#b45309]">{t("twin")}</p>}
+              {twin && <p className="mt-1.5 text-[12.5px] font-medium text-[#b45309]">{f.payments.some((p) => p.kind === "down" && p.paid_on.slice(0, 10) === r.date && Number(p.amount) === r.amount) ? t("twinDown") : t("twin")}</p>}
             </div>
           );
         })}
-        <button type="button" onClick={() => { setError(""); setRows((rs) => [...rs, { k: Date.now() + rs.length, date: "", time: "", amount: 0, vendor: rs[rs.length - 1]?.vendor ?? f.vendor ?? "", mode: rs[rs.length - 1]?.mode ?? "Zelle", reference: "" }]); }} className="mt-2 inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 px-3 text-[13px] font-semibold text-[#0b1f3a] hover:bg-slate-50">
-          <span className="text-[16px] leading-none">+</span>{t("add")}</button>
-
-        {opening > 0 && count > 0 && (
+        <button type="button" onClick={() => { setRows((rs) => [...rs, { k: Date.now() + rs.length, date: "", time: "", amount: 0, vendor: rs[rs.length - 1]?.vendor ?? f.vendor ?? "", mode: rs[rs.length - 1]?.mode ?? "Zelle", reference: "" }]); }} className="mt-2 inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 px-3 text-[13px] font-semibold text-[#0b1f3a] hover:bg-slate-50">
+          <span className="text-[16px] leading-none">+</span>{fresh && !rows.length ? t("addFirst") : t("add")}</button>
+      </>
+  );
+  const extra = (
+      <>
+        {!fresh && opening > 0 && count > 0 && (
           <label className="mt-4 flex cursor-pointer items-start gap-2.5">
             <input type="checkbox" checked={absorb} onChange={(e) => setAbsorb(e.target.checked)} className="mt-0.5 h-[18px] w-[18px] shrink-0 accent-[#0b1f3a]" />
             <span className="text-[13.5px] text-[#0b1f3a]">{t("absorb", { amt: fx.money(opening) })}<span className="block text-[12.5px] text-slate-500">{t("absorbHint")}</span></span>
           </label>
         )}
-        {merged && autoDown && <p className="mt-3 text-[13px] font-medium text-[#b45309]">{t("dupDown", { amt: fx.money(f.down_payment) })}</p>}
+        {merged && autoDown && <p className="mt-3 text-[13px] font-medium text-[#b45309]">{t(fresh ? "useDown" : "dupDown", { amt: fx.money(f.down_payment) })}</p>}
+      </>
+  );
+  return { found, added, extra, count, sum, paid, owed, absorb, check, errorOf, args };
+}
+
+export default function PastPayments({ companyId, purchase: f, today, onClose, onDone }: { companyId: string; purchase: Financed; today: string; onClose: () => void; onDone: (msg: string) => void }) {
+  const t = useTranslations("pastPay");
+  const fx = useFinTx();
+  const { found, added, extra, count, paid, owed, absorb, check, errorOf, args } = usePastPayments({ companyId, purchase: f, today });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function save() {
+    const bad = count ? check() : t("ePick");
+    if (bad) return setError(bad);
+    setBusy(true); setError("");
+    const { error: e } = await createClient().rpc("financing_add_past", { p_purchase: f.id, ...args(), p_absorb: absorb });
+    if (e) { setBusy(false); return setError(errorOf(e.message)); }
+    onDone(t("done", { n: count }));
+  }
+  const close = () => { if (!busy) onClose(); };
+
+  return (
+    <FloatModal open onClose={close} label={t("title")} width={600}>
+      <div className="flex items-start justify-between gap-3 px-5 pb-2 pt-5">
+        <div className="min-w-0"><h2 className="text-[17px] font-semibold text-[#0b1f3a]">{t("title")}</h2><p className="truncate text-[13px] text-slate-500">{f.name}</p></div>
+        <FloatClose onClick={close} label={t("cancel")} />
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-4">
+        {found}
+        {added}
+        {extra}
       </div>
 
       <div className="border-t border-slate-200 px-5 pb-5 pt-3">
