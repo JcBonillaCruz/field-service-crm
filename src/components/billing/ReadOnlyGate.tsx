@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
 import { createPortal } from "react-dom";
 import { useTranslations } from "next-intl";
 import FloatModal, { FloatClose } from "@/components/ui/FloatModal";
@@ -17,6 +18,7 @@ type Picker = React.ComponentProps<typeof PlanPickerButton>["data"];
 // =====================================================================
 export default function ReadOnlyGate({ date, trial, canPay, picker, phone, methods }: { date: string; trial: boolean; canPay: boolean; picker: Picker | null; phone: string; methods: string }) {
   const t = useTranslations("readOnly");
+  const paying = (usePathname() ?? "").startsWith("/dashboard/billing"); // la pantalla de pagar se queda encendida
   const [pop, setPop] = useState<"" | "stop" | "download">("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<"" | "ok" | "err">("");
@@ -85,7 +87,9 @@ export default function ReadOnlyGate({ date, trial, canPay, picker, phone, metho
   const pay = canPay && (picker ? <PlanPickerButton data={picker} label={t("pay")} className={dark} /> : <a href="/dashboard/billing" className={dark}>{t("pay")}</a>);
   return (
     <>
-      <div className="px-3 pt-3 sm:px-6">
+      {/* El sistema se ve apagado (gris) pero todo se puede tocar y leer. Encendidos: este aviso, la barra de arriba (Ayuda y campanita) y las ventanas */}
+      {!paying && <div aria-hidden="true" className="bp-off pointer-events-none fixed inset-0 z-[25]" />}
+      <div className="relative z-[26] px-3 pt-3 sm:px-6">
         <div role="status" className="flex flex-col gap-3 rounded-2xl border border-[#f3c9ad] bg-[#fff4ec] px-4 py-3.5 lg:flex-row lg:items-center lg:gap-6 lg:px-5">
           <div className="min-w-0 flex-1">
             <p className="text-[17px] font-bold text-[#0b1f3a]">{t(trial ? "trialTitle" : "planTitle")}</p>

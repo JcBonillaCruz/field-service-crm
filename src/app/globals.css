@@ -150,3 +150,6 @@ html, body { overflow-x: clip; } /* clip (no hidden): no rompe los encabezados p
 [data-theme="marino"] .bp-top-search { background: #263040; border-color: #414d5f; }
 [data-theme="marino"] .bp-top-search :is(input, button) { color: #fff; }
 [data-theme="marino"] .bp-top-search input::placeholder { color: #b9c6d6; }
+
+/* Cuenta vencida: la pantalla se ve apagada, sin tapar los toques */
+.bp-off { background: rgba(71, 85, 105, 0.16); -webkit-backdrop-filter: grayscale(1) brightness(0.94); backdrop-filter: grayscale(1) brightness(0.94); }
