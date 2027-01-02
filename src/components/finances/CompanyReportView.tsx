@@ -159,6 +159,7 @@ export default function CompanyReportView({ range, today, report: r, extras: x, 
 
             {x.payroll && side(t("payrollHead"), `/dashboard/payroll${q}`, t("openPayroll"), <div className="mt-1.5">
               {pair(t("earnedBy", { n: x.payroll.people }), money(x.payroll.calculated))}
+              {x.payroll.withheld > 0 && pair(t("withheldCol"), <span className="text-[#be123c]">−{money(x.payroll.withheld)}</span>)}
               {pair(t("alreadyPaid"), <span className="text-[#15803d]">{money(x.payroll.paid)}</span>)}
               {pair(t("stillOwed"), <span className={x.payroll.balance > 0.005 ? "text-[#be123c]" : ""}>{money(x.payroll.balance)}</span>)}
               <p className="mt-1.5 text-[12px] leading-snug text-slate-400">{t("payrollNote")}</p>

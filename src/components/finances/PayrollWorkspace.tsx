@@ -5,12 +5,8 @@ import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { askConfirm } from "@/lib/confirm";
-import { useTranslations } from "next-intl";
-import { FinPeriod, FinRange, PAYROLL_PERIODS, r2 } from "@/lib/finance-period";
-import { useFinTx } from "@/i18n/useFinTx";
-import { PayGroup, PayL, PayRow, Payroll, PayrollPayment, basisText, flagText, hoursOf, hoursText, howText, needsPayrollSql, payrollPdf, rateText } from "@/lib/payroll";
-import SelectMenu from "@/components/ui/SelectMenu";
-import DatePicker from "@/components/ui/DatePicker";
+import { FinPeriod, FinRange, PAYROLL_PERIODS } from "@/lib/finance-period";
+import { PayGroup, PayRow, Payroll, PayrollPayment, basisText, flagText, hoursOf, hoursText, howText, payrollPdf, rateText } from "@/lib/payroll";
 import ExportModal from "@/components/customers/ExportModal";
 import { TechDot } from "@/components/jobs/EventBar";
 import PdfViewer from "@/components/ui/PdfViewer";
@@ -19,36 +15,20 @@ import { Chevron, ExportIcon, Kpi, PeriodBar, PrintIcon, card, ghostBtn, tealBtn
 import DeductionsBox from "@/components/finances/DeductionsBox";
 import SupplyChargesBox from "@/components/finances/SupplyChargesBox";
 import type { SupplyCharge } from "@/lib/crew-supplies";
-import { DeductionMap, dedTotal } from "@/lib/deductions";
+import type { DeductionMap } from "@/lib/deductions";
+import { usePayTx } from "@/components/finances/usePayTx";
+import PayDialog from "@/components/finances/PayDialog";
+import LiabilitiesCard from "@/components/finances/LiabilitiesCard";
+import type { Liability } from "@/lib/payroll-liabilities";
 
 const COLS = "lg:grid-cols-[minmax(0,2.1fr)_minmax(0,1.2fr)_minmax(0,0.8fr)_minmax(0,0.7fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.5fr)_1.25rem]";
-const inputClass = "w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-[15px] placeholder:text-slate-400 focus:border-[#0f766e] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#14a39a]/15";
-
-// Paso 6.2b: Payroll en el idioma de quien lo ve (los cálculos llegan como datos y aquí se escriben)
-function usePayTx() {
-  const t = useTranslations("payroll");
-  const tl = useTranslations("payLib");
-  const fx = useFinTx();
-  const L: PayL = { t: tl as unknown as PayL["t"], money: fx.money, span: fx.span };
-  const dayText = (key: string) => { const [y, m, d] = key.split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString(fx.tag, { weekday: "short", month: "short", day: "numeric" }); };
-  const shortDate = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(fx.tag, { month: "short", day: "numeric" }) : "—");
-  // Errores de la base (o el que mandó el servidor en inglés)
-  const err = (e: { message?: string; code?: string; hint?: string } | string | null | undefined) => {
-    if (!e) return "";
-    if (typeof e === "string") return /payroll\.sql/.test(e) ? tl("eSql") : /permission/.test(e) ? tl("eNoAccess") : /went wrong/.test(e) ? tl("eGeneric") : e;
-    if (needsPayrollSql(e)) return tl("eSql");
-    if ((e.message ?? "").includes("NO_ACCESS")) return tl("eNoAccess");
-    return e.hint && fx.locale === "en" ? e.hint : tl("eGeneric");
-  };
-  return { t, tl, fx, L, money: fx.money, dayText, shortDate, err };
-}
-
 // Finances → Payroll (Paso 5.10c): una fila por persona con lo que ganó en el periodo y lo que ya se le pagó.
 // "Mark as paid" guarda el pago y crea solo el gasto en Expenses. Dueño y manager.
-export default function PayrollWorkspace({ companyId, range, today, payroll, needsSql, error, timeReady, companyName = "", preparedBy = "", deductions: initialDed = {}, charges = {}, basePath = "/dashboard/payroll", embedded = false }: {
+export default function PayrollWorkspace({ companyId, range, today, payroll, needsSql, error, timeReady, companyName = "", preparedBy = "", deductions: initialDed = {}, charges = {}, liabilities = [], basePath = "/dashboard/payroll", embedded = false }: {
   companyName?: string; preparedBy?: string; companyId: string; isOwner: boolean; range: FinRange; today: string; payroll: Payroll | null; needsSql: boolean; error: string; timeReady: boolean;
   deductions?: DeductionMap; // Paso 7.6b: descuentos de cada empleado
   charges?: Record<string, SupplyCharge[]>; // Paso 7.6: daños de suministros que se descuentan del pago
+  liabilities?: Liability[]; // Paso N.1a: impuestos y descuentos por pagar
   basePath?: string;         // Paso 7.6b: también vive dentro de Trabajos → Hojas de tiempo (pestaña Pagos)
   embedded?: boolean;
 }) {
@@ -64,11 +44,6 @@ export default function PayrollWorkspace({ companyId, range, today, payroll, nee
   const [fail, setFail] = useState("");
 
   const [ded, setDed] = useState<DeductionMap>(initialDed);
-  const netOf = (r: PayRow) => {
-    const base = r.workerType === "employee" ? dedTotal(ded[r.user_id], r.calculated) : { total: 0, net: r.calculated };
-    const ch = Math.round((charges[r.user_id] ?? []).reduce((a, c) => a + c.amount, 0) * 100) / 100;
-    return ch ? { total: Math.round((base.total + ch) * 100) / 100, net: Math.max(0, Math.round((base.net - ch) * 100) / 100) } : base;
-  };
   const go = (p: FinPeriod, d: string) => start(() => router.push(`${basePath}${basePath.includes("?") ? "&" : "?"}p=${p}&d=${d}`));
   const refresh = (msg: string) => { setPay(null); setNote(msg); setFail(""); start(() => router.refresh()); };
   useEffect(() => { if (!note) return; const t = setTimeout(() => setNote(""), 4000); return () => clearTimeout(t); }, [note]);
@@ -76,10 +51,10 @@ export default function PayrollWorkspace({ companyId, range, today, payroll, nee
 
   const t = payroll?.totals;
   const rows = payroll?.rows ?? [];
-  const unpaid = rows.filter((r) => r.balance > 0.005);
+  const unpaid = rows.filter((r) => r.due.gross > 0.005);
 
   async function undo(p: PayrollPayment) {
-    if (!(await askConfirm({ title: tt("undoTitle", { amt: money(p.amount), name: p.person_name }), message: tt("undoMsg"), confirmLabel: tt("undoPayment"), tone: "danger" }))) return;
+    if (!(await askConfirm({ title: tt("undoTitle", { amt: money(p.amount), name: p.person_name }), message: tt(Number(p.withheld) > 0 ? "undoMsgDed" : "undoMsg"), confirmLabel: tt("undoPayment"), tone: "danger" }))) return;
     const { error: e } = await createClient().rpc("payroll_unpay", { p_payment: p.id });
     if (e) return setFail(err(e));
     refresh(tt("removed"));
@@ -114,7 +89,7 @@ export default function PayrollWorkspace({ companyId, range, today, payroll, nee
           {cell(tt("payRate"), <span className={r.payType ? "font-medium text-slate-600" : "font-medium text-[#b45309]"}>{rateText(r, L)}</span>, "col-span-3 lg:col-span-1")}
           {cell(tl("hours"), r.minutes > 0 ? hoursOf(r.minutes) : "—")}
           {cell(tl("jobs"), r.jobCount || "—")}
-          {cell(tl("earned"), <>{money(r.calculated)}{netOf(r).total > 0 && <span className="block text-[11.5px] font-medium text-slate-400">{tt("netShort", { amt: money(netOf(r).net) })}</span>}</>)}
+          {cell(tl("earned"), <>{money(r.calculated)}{r.withheld + r.damages > 0 && <span className="block text-[11.5px] font-medium text-slate-500">{tt("netShort", { amt: money(r.net) })}</span>}</>)}
           {cell(tl("paid"), <span className={r.paid > 0 ? "text-[#15803d]" : "text-slate-400"}>{money(r.paid)}</span>)}
           <span className="col-span-2 flex min-w-0 items-center gap-2 lg:col-span-1">
             {pill(r)}
@@ -172,7 +147,7 @@ export default function PayrollWorkspace({ companyId, range, today, payroll, nee
             {r.workerType === "employee" && !r.crew ? (
               <div className="mt-3 lg:max-w-[calc(50%-0.375rem)]">
                 <DeductionsBox companyId={companyId} userId={r.user_id} gross={r.calculated} items={ded[r.user_id] ?? []} money={(v) => money(v)}
-                  onSaved={(list) => setDed((m) => ({ ...m, [r.user_id]: list }))} />
+                  onSaved={(list) => { setDed((m) => ({ ...m, [r.user_id]: list })); start(() => router.refresh()); }} />
               </div>
             ) : r.workerType === "subcontractor" ? (
               <p className="mt-3 rounded-lg bg-white px-3 py-2 text-[12.5px] text-slate-500 ring-1 ring-slate-200">{tt("subNoDed")}</p>
@@ -187,6 +162,7 @@ export default function PayrollWorkspace({ companyId, range, today, payroll, nee
                   {r.payments.map((p) => (
                     <li key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3.5 py-2 text-[13px]">
                       <span className="font-semibold tabular-nums text-[#15803d]">{money(p.amount)}</span>
+                      {p.gross != null && Number(p.gross) > Number(p.amount) + 0.004 && <span className="tabular-nums text-slate-600">{tt("payLine", { gross: money(p.gross), kept: money(Number(p.gross) - Number(p.amount)) })}</span>}
                       <span className="min-w-0 flex-1 truncate text-slate-500">{dayText(String(p.paid_on).slice(0, 10))}{p.payment_mode ? ` · ${fx.pay(p.payment_mode)}` : ""}{p.reference ? ` · ${p.reference}` : ""}{p.created_by_name ? ` · ${tt("by", { name: p.created_by_name })}` : ""}{p.period_from !== range.from || p.period_to !== range.to ? ` · ${tt("forSpan", { span: fx.span(p.period_from, p.period_to) })}` : ""}</span>
                       <button type="button" onClick={() => undo(p)} className="rounded-lg px-2 py-1 text-[12.5px] font-semibold text-[#be123c] hover:bg-[#fff1f2]">{tt("undo")}</button>
                     </li>
@@ -206,7 +182,7 @@ export default function PayrollWorkspace({ companyId, range, today, payroll, nee
     <section className={`${card} mt-4 overflow-hidden`}>
       <div className="flex flex-wrap items-end justify-between gap-2 border-b border-slate-100 px-3.5 py-3 lg:px-5">
         <div><p className="text-[15px] font-semibold text-[#0b1f3a]">{title} <span className="font-normal text-slate-400">· {list.length}</span></p><p className="text-[12.5px] text-slate-500">{hint}</p></div>
-        {g && <p className="text-[13px] tabular-nums text-slate-500">{tl("earned")} <b className="text-[#0b1f3a]">{money(g.calculated)}</b> · {tl("paid")} <b className="text-[#15803d]">{money(g.paid)}</b>{g.balance > 0.005 ? <> · {tt("owed")} <b className="text-[#be123c]">{money(g.balance)}</b></> : null}</p>}
+        {g && <p className="text-[13px] tabular-nums text-slate-500">{tl("earned")} <b className="text-[#0b1f3a]">{money(g.calculated)}</b> {g.withheld > 0 && <> · {tl("withheld")} <b className="text-[#be123c]">−{money(g.withheld)}</b></>} · {tl("paid")} <b className="text-[#15803d]">{money(g.paid)}</b>{g.balance > 0.005 ? <> · {tt("owed")} <b className="text-[#be123c]">{money(g.balance)}</b></> : null}</p>}
       </div>
       <div className={`hidden items-center gap-x-3 px-5 py-2 text-[11px] font-semibold uppercase tracking-wide text-slate-400 lg:grid ${COLS}`}>
         <span>{tl("person")}</span><span>{tt("payRate")}</span><span>{tl("hours")}</span><span>{tl("jobs")}</span><span>{tl("earned")}</span><span>{tl("paid")}</span><span>{tt("status")}</span><span />
@@ -260,6 +236,7 @@ export default function PayrollWorkspace({ companyId, range, today, payroll, nee
             {section(tt("directEmployees"), tt("directHint"), rows.filter((r) => r.workerType === "employee"), t.employees)}
             {section(tt("subcontractors"), tt("subsHint"), rows.filter((r) => r.workerType === "subcontractor"), t.subs)}
           </>}
+          <LiabilitiesCard companyId={companyId} list={liabilities} today={today} onDone={refresh} className="mt-4 max-w-[26rem]" />
           <p className="mt-4 text-[12.5px] leading-relaxed text-slate-500">
             {tt.rich("footer", {
               ts: (c) => <Link prefetch={false} href="/dashboard/jobs/timesheets" className="font-semibold text-[#0f766e] hover:underline">{c}</Link>,
@@ -270,88 +247,10 @@ export default function PayrollWorkspace({ companyId, range, today, payroll, nee
         </div>
       )}
 
-      {pay && <PayDialog companyId={companyId} range={range} today={today} target={pay === "all" ? unpaid : [pay]} all={pay === "all"} onClose={() => setPay(null)} onDone={refresh}
-        net={pay !== "all" ? netOf(pay) : null} />}
+      {pay && <PayDialog companyId={companyId} range={range} today={today} target={pay === "all" ? unpaid : [pay]} all={pay === "all"} deductions={ded} onClose={() => setPay(null)} onDone={refresh} />}
       {pdf && <PdfViewer doc={pdf} onClose={() => setPdf(null)} />}
       <ExportModal open={exportOpen} onClose={() => setExportOpen(false)} initialModule="Payroll" defaultScope="view"
         view={{ module: "Payroll", label: fx.finTitle(range), ids: rows.map((r) => r.user_id), columns: [], range: { from: range.from, to: range.to } }} />
-    </div>
-  );
-}
-
-// Mark as paid: una persona (se puede cambiar el monto) o todas las que faltan
-function PayDialog({ companyId, range, today, target, all, onClose, onDone, net }: {
-  companyId: string; range: FinRange; today: string; target: PayRow[]; all: boolean; onClose: () => void; onDone: (msg: string) => void;
-  net?: { total: number; net: number } | null; // Paso 7.6b: lo que recibe el empleado después de descuentos
-}) {
-  const { t: tt, fx, L, money, err } = usePayTx();
-  const one = target[0];
-  const total = r2(target.reduce((a, r) => a + r.balance, 0));
-  const [amount, setAmount] = useState(all ? "" : one.balance > 0 ? one.balance.toFixed(2) : "");
-  const [date, setDate] = useState(today);
-  const [mode, setMode] = useState("Check");
-  const [ref, setRef] = useState("");
-  const [notes, setNotes] = useState(net && net.total > 0 ? tt("netNote", { net: fx.money(net.net), ded: fx.money(net.total) }) : "");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && !busy) onClose(); };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [busy, onClose]);
-
-  async function save() {
-    const a = all ? 0 : r2(Number(amount.replace(/[^0-9.]/g, "")));
-    if (!all && (!a || a <= 0)) return setError(tt("eAmount"));
-    if (!date) return setError(tt("eDate"));
-    setBusy(true); setError("");
-    const sb = createClient();
-    let done = 0;
-    for (const r of target) {
-      const { error: e } = await sb.rpc("payroll_mark_paid", {
-        p_company: companyId, p_user: r.user_id, p_name: r.name, p_worker_type: r.workerType, p_from: range.from, p_to: range.to,
-        p_pay_type: r.payType ?? "", p_rate: r.rate, p_hours: hoursOf(r.minutes), p_overtime_hours: hoursOf(r.otMinutes), p_jobs: r.jobCount,
-        p_calculated: r.calculated, p_amount: all ? r.balance : a, p_paid_on: date, p_mode: mode, p_reference: ref, p_notes: notes,
-      });
-      if (e) { setBusy(false); if (done) onDone(`${tt("partDone", { done, n: target.length })} ${err(e)}`); else setError(err(e)); return; }
-      done += 1;
-    }
-    onDone(all ? tt("allDone", { n: done }) : tt("oneDone", { name: one.name }));
-  }
-
-  return (
-    <div className="fixed inset-0 z-[90] flex items-end justify-center bg-[#0b1f3a]/45 p-0 sm:items-center sm:p-4" onMouseDown={(e) => { if (e.target === e.currentTarget && !busy) onClose(); }}>
-      <div role="dialog" aria-modal="true" aria-label={tt("markPaid")} className="max-h-[92dvh] w-full overflow-y-auto rounded-t-3xl bg-white p-5 shadow-2xl animate-[bp-sheet-up_0.22s_ease-out] sm:max-w-md sm:rounded-2xl">
-        <p className="text-[17px] font-semibold text-[#0b1f3a]">{all ? tt("markN", { n: target.length }) : tt("payName", { name: one.name })}</p>
-        <p className="mt-0.5 text-[13px] text-slate-500">{fx.span(range.from, range.to)} · {all ? tt("allHint", { amt: money(total) }) : basisText(one, L)}</p>
-
-        <div className="mt-4 space-y-3">
-          {!all && (
-            <div><p className="mb-1 text-[12.5px] font-medium text-slate-500">{tt("amountPaid")}</p>
-              <div className="relative"><span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">$</span>
-                <input inputMode="decimal" autoFocus value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0.00" aria-label={tt("amountPaid")} className={`${inputClass} pl-7`} /></div>
-              {one.calculated > 0 && <p className="mt-1 text-[12px] text-slate-400">{tt("earnedHint", { amt: money(one.calculated), paid: one.paid > 0 ? money(one.paid) : "none" })}</p>}
-              {net && net.total > 0 && <p className="mt-1.5 rounded-lg bg-[#f0fbf4] px-3 py-1.5 text-[12.5px] text-[#15803d]">{tt("netHint", { net: money(net.net), ded: money(net.total) })}</p>}
-            </div>
-          )}
-          <div className="grid grid-cols-2 gap-3">
-            <div><p className="mb-1 text-[12.5px] font-medium text-slate-500">{tt("datePaid")}</p><DatePicker value={date} onChange={setDate} /></div>
-            <div><p className="mb-1 text-[12.5px] font-medium text-slate-500">{tt("paidWith")}</p><SelectMenu ariaLabel={tt("paidWith")} value={mode} onChange={setMode} options={fx.payModes} /></div>
-          </div>
-          <div><p className="mb-1 text-[12.5px] font-medium text-slate-500">{tt("reference")} <span className="font-normal text-slate-400">· {tt("optional")}</span></p>
-            <input value={ref} onChange={(e) => setRef(e.target.value)} placeholder={tt("refPh")} aria-label={tt("reference")} className={inputClass} /></div>
-          <div><p className="mb-1 text-[12.5px] font-medium text-slate-500">{tt("note")} <span className="font-normal text-slate-400">· {tt("optional")}</span></p>
-            <input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={tt("notePh")} aria-label={tt("note")} className={inputClass} /></div>
-        </div>
-        <p className="mt-3 rounded-xl bg-[#e9f7f4] px-3.5 py-2.5 text-[12.5px] text-[#0f5f59]">
-          {all ? tt("addsAll") : tt("addsOne", { cat: fx.cat(one.workerType === "subcontractor" ? "Subcontractors" : "Payroll & Labor") })}
-        </p>
-        {error && <p role="alert" className="mt-3 text-[13px] text-[#be123c]">{error}</p>}
-        <div className="mt-4 flex justify-end gap-2">
-          <button type="button" onClick={onClose} disabled={busy} className={ghostBtn}>{tt("cancel")}</button>
-          <button type="button" onClick={save} disabled={busy} className={tealBtn}>{busy ? tt("saving") : all ? tt("markAll", { amt: money(total) }) : tt("markPaid")}</button>
-        </div>
-      </div>
     </div>
   );
 }

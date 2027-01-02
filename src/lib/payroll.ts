@@ -4,6 +4,8 @@ import type { RawReport } from "@/lib/job-reports";
 import { TimeEntry, byDay, isStale } from "@/lib/timesheets";
 import { FinPeriod, money, r2, spanLabel, weekStartIso } from "@/lib/finance-period";
 import { PdfBlock, PdfDoc, PdfRow, pdfFileName } from "@/lib/report-pdf";
+import type { DeductionMap } from "@/lib/deductions";
+import { DamageLine, Due, EMPTY_DUE, PayItem, dueFor, grossOf } from "@/lib/payroll-net";
 import { TypePay, crewGeneral, ruleFinder, typeCost, typeRuleText } from "@/lib/type-pay";
 
 // =====================================================================
@@ -22,6 +24,8 @@ export type PayrollPayment = {
   pay_type: string | null; rate: number | null; hours: number; overtime_hours: number; jobs: number; calculated: number;
   amount: number; paid_on: string; payment_mode: string | null; reference: string | null; notes: string | null;
   expense_id: string | null; created_by_name: string | null; created_at: string;
+  // Paso N.1a: amount = neto (lo que recibió). gross null = pago de antes (el monto era el bruto)
+  gross?: number | null; withheld?: number; damages?: number; deductions?: PayItem[]; damage_lines?: DamageLine[];
 };
 export type PayrollData = { rates: PayRate[]; payments: PayrollPayment[] };
 export type PayJob = {
@@ -54,11 +58,13 @@ export type PayRow = {
   minutes: number; regMinutes: number; otMinutes: number; overMinutes: number; days: PayDay[];
   jobs: PayJob[]; jobCount: number; jobRevenue: number; typeRules: number;
   calculated: number; basis: string; basisSpec: BasisSpec; flagSpecs: FlagSpec[];
+  // Paso N.1a: due = lo que falta por pagar con su cuenta · balance = due.net · withheld/damages/net = de todo el periodo
+  due: Due; covered: number; withheld: number; damages: number; net: number;
   paid: number; payments: PayrollPayment[]; otherPayments: PayrollPayment[]; balance: number; status: PayStatus;
   flags: string[];
   crew?: string; // Paso 7.4: nombre de la cuadrilla (miembro sin app)
 };
-export type PayGroup = { people: number; calculated: number; paid: number; balance: number };
+export type PayGroup = { people: number; calculated: number; withheld: number; net: number; paid: number; balance: number; cost: number }; // cost: lo que le costará a la compañía lo que falta
 export type PayTotals = PayGroup & { minutes: number; unpaidPeople: number; noRate: number; employees: PayGroup; subs: PayGroup };
 export type Payroll = { rows: PayRow[]; totals: PayTotals; jobsReady: boolean };
 
@@ -73,7 +79,16 @@ export function buildPayroll(o: {
   team: TeamMember[]; rates: PayRate[]; payments: PayrollPayment[]; entries: TimeEntry[]; raw: RawReport | null;
   from: string; to: string; period: FinPeriod; weekStartsOn: number; dayKey: (iso: string) => string; now: number;
   typePay?: TypePay | null; crew?: CrewPayEntry[];
+  deductions?: DeductionMap; charges?: Record<string, DamageLine[]>; // Paso N.1a
 }): Payroll {
+  const settle = (uid: string, sub: boolean, calculated: number, payments: PayrollPayment[]) => {
+    const due = dueFor({ calculated, deductions: sub ? [] : o.deductions?.[uid] ?? [], charges: o.charges?.[uid] ?? [], paid: payments });
+    const covered = r2(payments.reduce((a, p) => a + grossOf(p), 0)), paid = r2(payments.reduce((a, p) => a + n(p.amount), 0));
+    const withheld = r2(due.withheld + payments.reduce((a, p) => a + n(p.withheld), 0)), damages = r2(due.damages + payments.reduce((a, p) => a + n(p.damages), 0));
+    const open = due.gross > 0.005;
+    const status: PayStatus = payments.length ? (open ? "partial" : "paid") : open ? "unpaid" : "none";
+    return { due: open ? due : EMPTY_DUE, covered, paid, withheld, damages, net: r2(due.net + paid), balance: open ? due.net : 0, status };
+  };
   const members = new Map(o.team.map((m) => [m.user_id, m]));
   const rates = new Map(o.rates.map((r) => [r.user_id, r]));
   const inRange = (k: string) => k >= o.from && k <= o.to;
@@ -145,14 +160,12 @@ export function buildPayroll(o: {
     }
     const payments = pays.filter((p) => p.period_from >= o.from && p.period_to <= o.to);
     const otherPayments = pays.filter((p) => !(p.period_from >= o.from && p.period_to <= o.to));
-    const paid = r2(payments.reduce((a, p) => a + n(p.amount), 0));
-    const balance = r2(Math.max(0, calculated - paid));
+    const settled = settle(c.member_id, c.worker_type === "subcontractor", calculated, payments);
     rows.push({
       user_id: c.member_id, name: c.name, member: null, workerType: c.worker_type === "subcontractor" ? "subcontractor" : "employee",
       payType: (c.pay_type === "per_job" ? "per_job" : c.pay_type) as PayType | null, rate: r, overtimeRate: null,
       minutes, regMinutes: minutes, otMinutes: 0, overMinutes: 0, days, jobs, jobCount: jobs.length, jobRevenue, typeRules: 0,
-      calculated, basis, basisSpec, flagSpecs, paid, payments, otherPayments, balance,
-      status: paid > 0 && balance < 0.005 ? "paid" : paid > 0 ? "partial" : calculated > 0 ? "unpaid" : "none", flags, crew: c.crew,
+      calculated, basis, basisSpec, flagSpecs, payments, otherPayments, ...settled, flags, crew: c.crew,
     });
   }
   ids.forEach((uid) => {
@@ -233,9 +246,6 @@ export function buildPayroll(o: {
     // Pagos de ESTE periodo (los que caen completos dentro). Los de otro periodo que se cruza solo se avisan.
     const payments = pays.filter((p) => p.period_from >= o.from && p.period_to <= o.to);
     const otherPayments = pays.filter((p) => !(p.period_from >= o.from && p.period_to <= o.to));
-    const paid = r2(payments.reduce((a, p) => a + n(p.amount), 0));
-    const balance = r2(Math.max(0, calculated - paid));
-    const status: PayStatus = paid > 0 && balance < 0.005 ? "paid" : paid > 0 ? "partial" : calculated > 0 ? "unpaid" : "none";
     if (otherPayments.length) flag({ k: "other", amount: r2(otherPayments.reduce((a, p) => a + n(p.amount), 0)), spans: otherPayments.map((p): [string, string] => [p.period_from, p.period_to]).filter((v, i, l) => l.findIndex((x) => x[0] === v[0] && x[1] === v[1]) === i) }, `Also has ${money(otherPayments.reduce((a, p) => a + n(p.amount), 0))} paid for ${otherPayments.map((p) => spanLabel(p.period_from, p.period_to)).filter((v, i, l) => l.indexOf(v) === i).join(", ")}.`);
 
     // Sin tarifa y sin nada en el periodo: no sale (dueño u oficina que no cobra por aquí)
@@ -245,19 +255,20 @@ export function buildPayroll(o: {
       user_id: uid, name: m?.full_name ?? pays[0]?.person_name ?? "Former team member", member: m, workerType,
       payType, rate: r, overtimeRate: ot, minutes, regMinutes, otMinutes, overMinutes, days, jobs, jobCount: jobs.length, jobRevenue,
       typeRules: perJob ? rulesOf.get(uid) ?? 0 : 0,
-      calculated, basis, basisSpec, flagSpecs, paid, payments, otherPayments, balance, status, flags,
+      calculated, basis, basisSpec, flagSpecs, payments, otherPayments, ...settle(uid, workerType === "subcontractor", calculated, payments), flags,
     });
   });
   rows.sort((a, b) => Number(a.workerType === "subcontractor") - Number(b.workerType === "subcontractor") || b.calculated - a.calculated || a.name.localeCompare(b.name));
 
   const group = (list: PayRow[]): PayGroup => ({
-    people: list.length, calculated: r2(list.reduce((a, x) => a + x.calculated, 0)), paid: r2(list.reduce((a, x) => a + x.paid, 0)), balance: r2(list.reduce((a, x) => a + x.balance, 0)),
+    people: list.length, calculated: r2(list.reduce((a, x) => a + x.calculated, 0)),
+    withheld: r2(list.reduce((a, x) => a + x.withheld + x.damages, 0)), net: r2(list.reduce((a, x) => a + x.net, 0)), cost: r2(list.reduce((a, x) => a + x.due.gross - x.due.damages, 0)), paid: r2(list.reduce((a, x) => a + x.paid, 0)), balance: r2(list.reduce((a, x) => a + x.balance, 0)),
   });
   return {
     rows, jobsReady,
     totals: {
       ...group(rows), minutes: rows.reduce((a, x) => a + x.minutes, 0),
-      unpaidPeople: rows.filter((x) => x.balance > 0.005).length, noRate: rows.filter((x) => !x.payType).length,
+      unpaidPeople: rows.filter((x) => x.due.gross > 0.005).length, noRate: rows.filter((x) => !x.payType).length,
       employees: group(rows.filter((x) => x.workerType === "employee")), subs: group(rows.filter((x) => x.workerType === "subcontractor")),
     },
   };
@@ -298,11 +309,11 @@ export const rateText = (r: Pick<PayRow, "payType" | "rate" | "overtimeRate"> & 
 // pay = forma de pago guardada (en inglés) escrita en el idioma
 export function payrollPdf(p: Payroll, o: { company: string; range: string; by: string }, L: PayL, pay: (m: string) => string = (m) => m): PdfDoc {
   const t = p.totals, { money } = L, tx = L.t;
-  const cols = [{ label: tx("person"), width: 3.6 }, { label: tx("hours"), width: 1, align: "right" as const }, { label: tx("jobs"), width: 0.8, align: "right" as const }, { label: tx("earned"), width: 1.6, align: "right" as const }, { label: tx("paid"), width: 1.6, align: "right" as const }, { label: tx("stillOwed"), width: 1.6, align: "right" as const }];
+  const cols = [{ label: tx("person"), width: 3.4 }, { label: tx("hours"), width: 1, align: "right" as const }, { label: tx("jobs"), width: 0.8, align: "right" as const }, { label: tx("gross"), width: 1.6, align: "right" as const }, { label: tx("withheld"), width: 1.6, align: "right" as const }, { label: tx("net"), width: 1.6, align: "right" as const }, { label: tx("paid"), width: 1.6, align: "right" as const }, { label: tx("stillOwed"), width: 1.6, align: "right" as const }];
   const line = (r: PayRow): PdfRow => ({ cells: [
     { text: r.name, sub: [r.calculated > 0 ? basisText(r, L) : rateText(r, L), ...r.payments.map((x) => tx("paidOn", { amt: money(x.amount), date: String(x.paid_on).slice(0, 10), how: x.payment_mode ? ` (${pay(x.payment_mode)}${x.reference ? ` ${x.reference}` : ""})` : "" }))].filter(Boolean).join(" · ") },
-    r.minutes > 0 ? String(hoursOf(r.minutes)) : "-", r.jobCount ? String(r.jobCount) : "-", money(r.calculated), money(r.paid), { text: money(r.balance), tone: r.balance > 0.005 ? "neg" : undefined }] });
-  const total = (label: string, g: PayGroup): PdfRow => ({ cells: [label, "", "", money(g.calculated), money(g.paid), { text: money(g.balance), tone: g.balance > 0.005 ? "neg" : undefined }], style: "total" });
+    r.minutes > 0 ? String(hoursOf(r.minutes)) : "-", r.jobCount ? String(r.jobCount) : "-", money(r.calculated), r.withheld + r.damages > 0 ? `-${money(r.withheld + r.damages)}` : "-", money(r.net), money(r.paid), { text: money(r.balance), tone: r.balance > 0.005 ? "neg" : undefined }] });
+  const total = (label: string, g: PayGroup): PdfRow => ({ cells: [label, "", "", money(g.calculated), g.withheld > 0 ? `-${money(g.withheld)}` : "-", money(g.net), money(g.paid), { text: money(g.balance), tone: g.balance > 0.005 ? "neg" : undefined }], style: "total" });
   const emp = p.rows.filter((r) => r.workerType === "employee"), subs = p.rows.filter((r) => r.workerType === "subcontractor");
   const blocks: PdfBlock[] = [{ type: "kpis", items: [
     { label: tx("earnedPeriod"), value: money(t.calculated) }, { label: tx("alreadyPaid"), value: money(t.paid), tone: "pos" },
@@ -312,7 +323,7 @@ export function payrollPdf(p: Payroll, o: { company: string; range: string; by: 
   if (subs.length) blocks.push({ type: "heading", text: tx("subsHead", { n: subs.length }) }, { type: "table", columns: cols, rows: [...subs.map(line), total(tx("subsTotal"), t.subs)] });
   if (!p.rows.length) blocks.push({ type: "bullets", items: [tx("nothing")] });
   blocks.push({ type: "note", text: tx("pdfNote") });
-  return { title: tx("title"), subtitle: tx("subtitle", { range: o.range, by: o.by }), company: o.company, blocks, footer: o.range, fileName: pdfFileName("payroll", o.company, o.range) };
+  return { title: tx("title"), subtitle: tx("subtitle", { range: o.range, by: o.by }), company: o.company, blocks, landscape: true, footer: o.range, fileName: pdfFileName("payroll", o.company, o.range) };
 }
 
 export const needsPayrollSql = (e: { message?: string; code?: string } | null | undefined) =>

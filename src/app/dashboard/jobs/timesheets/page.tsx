@@ -22,12 +22,12 @@ export default async function TimesheetsPage({ searchParams }: { searchParams?: 
   if (searchParams?.tab === "pay" && canPay) {
     const ctx = await financeContext();
     const range = finRange(pickPeriod(searchParams?.p, PAYROLL_PERIODS, "week"), searchParams?.d ?? ctx.today, ctx.weekStartsOn, ctx.today);
-    const r = await loadPayroll(supabase, current.id, range, ctx.tz, ctx.weekStartsOn);
+    const r = await loadPayroll(supabase, current.id, range, ctx.tz, ctx.weekStartsOn, { liabilities: true });
     return (
       <>
         <TimeTabs tab="pay" canPay />
         <PayrollWorkspace companyId={current.id} isOwner={current.role === "owner"} range={range} today={ctx.today} payroll={r.payroll} needsSql={r.needsSql} error={r.error}
-          timeReady={r.timeReady} companyName={current.name} preparedBy={user.fullName || user.email || ""} deductions={r.deductions} charges={r.charges} basePath="/dashboard/jobs/timesheets?tab=pay" embedded />
+          timeReady={r.timeReady} companyName={current.name} preparedBy={user.fullName || user.email || ""} deductions={r.deductions} charges={r.charges} liabilities={r.liabilities} basePath="/dashboard/jobs/timesheets?tab=pay" embedded />
       </>
     );
   }

@@ -47,17 +47,17 @@ export async function POST(request: NextRequest) {
     const r = await loadPayroll(supabase, current.id, { from, to, period }, tz, weekStartsOn);
     if (!r.payroll) return NextResponse.json({ error: r.error || tx("eFail") }, { status: 500 });
     const L: PayL = { t: tl as unknown as PayL["t"], money, span };
-    const matrix: unknown[][] = [["person", "type", "role", "payRate", "from", "to", "hours", "regHours", "otHours", "jobsDone", "how", "earned", "paid", "owed", "status", "paidOn", "paidWith", "reference", "notes"].map((k) => tx(`p_${k}` as never))];
+    const matrix: unknown[][] = [["person", "type", "role", "payRate", "from", "to", "hours", "regHours", "otHours", "jobsDone", "how", "earned", "withheld", "net", "paid", "owed", "status", "paidOn", "paidWith", "reference", "notes"].map((k) => tx(`p_${k}` as never))];
     for (const p of r.payroll.rows) {
       matrix.push([
         p.name, tl(p.workerType), p.member?.job_title || p.member?.role || "", rateText(p, L), from, to, hoursOf(p.minutes), hoursOf(p.regMinutes), hoursOf(p.otMinutes), p.jobCount,
-        basisText(p, L), p.calculated, p.paid, p.balance, p.status === "none" ? "" : tx(`s_${p.status}` as never),
+        basisText(p, L), p.calculated, Math.round((p.withheld + p.damages) * 100) / 100, p.net, p.paid, p.balance, p.status === "none" ? "" : tx(`s_${p.status}` as never),
         p.payments.map((x) => String(x.paid_on).slice(0, 10)).join(" | "), p.payments.map((x) => (x.payment_mode ? words.pay(x.payment_mode) : "")).filter(Boolean).join(" | "),
         p.payments.map((x) => x.reference ?? "").filter(Boolean).join(" | "), p.flagSpecs.map((f) => flagText(f, L)).join(" | "),
       ]);
     }
     const t = r.payroll.totals;
-    matrix.push([tx("total"), tx("people", { n: t.people }), "", "", from, to, hoursOf(t.minutes), "", "", "", "", t.calculated, t.paid, t.balance, "", "", "", "", ""]);
+    matrix.push([tx("total"), tx("people", { n: t.people }), "", "", from, to, hoursOf(t.minutes), "", "", "", "", t.calculated, t.withheld, t.net, t.paid, t.balance, "", "", "", "", ""]);
     return exportResponse(matrix, base, format, password, tl("title"));
   }
 

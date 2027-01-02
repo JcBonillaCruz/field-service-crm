@@ -8,6 +8,7 @@ import type { TimeEntry } from "@/lib/timesheets";
 import { FinPeriod, addDaysIso, dayKeyIn, safeTz, tzMidnight } from "@/lib/finance-period";
 import { CrewPayEntry, Payroll, PayrollData, buildPayroll, needsPayrollSql, payrollError } from "@/lib/payroll";
 import type { Deduction, DeductionMap } from "@/lib/deductions";
+import { Liability, loadLiabilities } from "@/lib/payroll-liabilities";
 import { SupplyCharge, loadSupplyCharges } from "@/lib/crew-supplies";
 
 // Dinero de toda la compañía (Payroll, Finances → Reports): dueño y manager
@@ -41,11 +42,11 @@ async function loadEntries(supabase: SupabaseClient, companyId: string, fromIso:
   return { entries: list, ok: true };
 }
 
-export type PayrollLoad = { payroll: Payroll | null; team: TeamMember[]; raw: RawReport | null; needsSql: boolean; error: string; timeReady: boolean; deductions: DeductionMap; charges: Record<string, SupplyCharge[]> };
+export type PayrollLoad = { payroll: Payroll | null; team: TeamMember[]; raw: RawReport | null; needsSql: boolean; error: string; timeReady: boolean; deductions: DeductionMap; charges: Record<string, SupplyCharge[]>; liabilities: Liability[] };
 
-export async function loadPayroll(supabase: SupabaseClient, companyId: string, range: { from: string; to: string; period: FinPeriod }, tz: string, weekStartsOn: number): Promise<PayrollLoad> {
+export async function loadPayroll(supabase: SupabaseClient, companyId: string, range: { from: string; to: string; period: FinPeriod }, tz: string, weekStartsOn: number, o: { liabilities?: boolean } = {}): Promise<PayrollLoad> {
   const fromIso = tzMidnight(range.from, tz).toISOString(), toIso = tzMidnight(addDaysIso(range.to, 1), tz).toISOString();
-  const [data, team, time, rep, crew, ded, charges] = await Promise.all([
+  const [data, team, time, rep, crew, ded, charges, liab] = await Promise.all([
     supabase.rpc("payroll_data", { p_company: companyId, p_from: range.from, p_to: range.to }),
     supabase.rpc("job_team", { p_company: companyId }),
     loadEntries(supabase, companyId, fromIso, toIso),
@@ -53,23 +54,25 @@ export async function loadPayroll(supabase: SupabaseClient, companyId: string, r
     // Paso 7.4: miembros de cuadrilla sin app (si no existe el SQL, no pasa nada)
     supabase.rpc("crew_payroll", { p_company: companyId, p_from: range.from, p_to: range.to }).then((r) => r, () => ({ data: null, error: true })),
     // Paso 7.6b: descuentos de cada empleado (sin el SQL, ninguno)
-    supabase.from("member_deductions").select("user_id, name, kind, amount, position").eq("company_id", companyId).order("position").then((r) => r, () => ({ data: null, error: true })),
+    supabase.from("member_deductions").select("*").eq("company_id", companyId).order("position").then((r) => r, () => ({ data: null, error: true })),
     // Paso 7.6: daños de suministros que se descuentan del pago (sin el SQL, ninguno)
     loadSupplyCharges(supabase, companyId, range.from, range.to).catch(() => ({} as Record<string, SupplyCharge[]>)),
+    o.liabilities ? loadLiabilities(supabase, companyId) : Promise.resolve([] as Liability[]),
   ]);
   const deductions: DeductionMap = {};
-  for (const d of ((ded.error ? [] : ded.data) ?? []) as (Deduction & { user_id: string })[]) (deductions[d.user_id] ??= []).push({ name: d.name, kind: d.kind, amount: Number(d.amount) || 0 });
+  for (const d of ((ded.error ? [] : ded.data) ?? []) as (Deduction & { user_id: string })[]) (deductions[d.user_id] ??= []).push({ code: d.code ?? null, name: d.name, kind: d.kind, amount: Number(d.amount) || 0 });
   const members = (team.data ?? []) as TeamMember[];
   // Paso 5.10f: pago por tipo de trabajo (si hay reglas guardadas). La mano de obra del reporte queda con ese pago aplicado.
   const raw0 = rep.error ? null : (rep.data as RawReport);
   const typePay = raw0 ? await loadTypePay(supabase, companyId, (raw0.jobs ?? []).filter((j) => j.is_done).map((j) => j.job_id)).catch(() => null) : null;
   const raw = raw0 ? applyTypePay(raw0, typePay) : null;
-  if (data.error) return { payroll: null, team: members, raw, needsSql: needsPayrollSql(data.error), error: payrollError(data.error), timeReady: time.ok, deductions, charges };
+  if (data.error) return { payroll: null, team: members, raw, needsSql: needsPayrollSql(data.error), error: payrollError(data.error), timeReady: time.ok, deductions, charges, liabilities: liab };
   const d = (data.data ?? { rates: [], payments: [] }) as PayrollData;
   const payroll = buildPayroll({
     team: members, rates: d.rates ?? [], payments: d.payments ?? [], entries: time.entries, raw,
     from: range.from, to: range.to, period: range.period, weekStartsOn, dayKey: dayKeyIn(tz), now: Date.now(), typePay,
+    deductions, charges: Object.fromEntries(Object.entries(charges).map(([k, l]) => [k, l.map((c) => ({ name: c.supply_name, amount: c.amount }))])),
     crew: crew.error ? [] : ((crew.data ?? []) as CrewPayEntry[]),
   });
-  return { payroll, team: members, raw, needsSql: false, error: "", timeReady: time.ok, deductions, charges };
+  return { payroll, team: members, raw, needsSql: false, error: "", timeReady: time.ok, deductions, charges, liabilities: liab };
 }
