@@ -40,6 +40,7 @@ export function useFinTx() {
       : `${dShort(from, from.slice(0, 4) !== to.slice(0, 4))} – ${dShort(to, true)}`);
   // "Nov 15 – 21" · "15 – 21 nov" (corto, sin año)
   const spanShort = (from: string, to: string) => {
+    if (from === to) return dShort(from);
     const a = utc(from), b = utc(to);
     if (locale === "es") return from.slice(0, 7) === to.slice(0, 7) ? `${a.getUTCDate()} – ${b.getUTCDate()} ${mon(to)}` : `${a.getUTCDate()} ${mon(from)} – ${b.getUTCDate()} ${mon(to)}`;
     return from.slice(0, 7) === to.slice(0, 7) ? `${mon(from)} ${a.getUTCDate()} – ${b.getUTCDate()}` : `${mon(from)} ${a.getUTCDate()} – ${mon(to)} ${b.getUTCDate()}`;
