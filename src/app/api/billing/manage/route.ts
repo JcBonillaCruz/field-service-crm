@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
 import { admin } from "@/lib/push";
-import { originOf, stripeReady } from "@/lib/stripe";
+import { StripeError, originOf, stripeReady } from "@/lib/stripe";
 import { startAddCard, changePlan, isPaidPlan, removeCard, setDefaultCard, setDetails, setExtraUsers, setRenewal, startFounder } from "@/lib/bp-billing";
 
 export const dynamic = "force-dynamic";
@@ -36,6 +36,11 @@ export async function POST(req: Request) {
     }
     return NextResponse.json({ ok: true });
   } catch (e) {
+    // Errores técnicos de Stripe: al registro, no a la pantalla (los de tarjeta, 402, sí se muestran)
+    if (e instanceof StripeError && e.status !== 402) {
+      console.error("[billing/manage]", b.action, e.message);
+      return NextResponse.json({ error: lang === "es" ? "No se pudo guardar el cambio y no se te cobró nada. Intenta otra vez o escríbenos en Ayuda." : "We couldn't save the change and you weren't charged. Try again or message us in Help." }, { status: 400 });
+    }
     return NextResponse.json({ error: (e as Error).message }, { status: 400 });
   }
 }

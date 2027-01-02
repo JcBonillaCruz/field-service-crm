@@ -152,7 +152,7 @@ export default function PlanPicker({ open, onClose, data }: { open: boolean; onC
             <div className="flex justify-between text-[15px]"><b>{t("total")}</b><b>{money(total)}</b></div>
             {data.mode === "new" && sel !== "founder" && first && <p className="text-[12.5px] text-[#5b6675]">{t("firstChargeOn", { d: first })}</p>}
             {data.mode === "change" && sel !== data.current && sel !== "founder" && <p className="text-[12.5px] text-[#5b6675]">{t("changeNote")}</p>}
-            {err && <p className="text-[12.5px] font-semibold text-red-600">{err}</p>}
+            {err && <p role="alert" className="break-words text-[12.5px] font-semibold text-red-600">{err}</p>}
             <button type="button" disabled={busy || (data.mode === "change" && sel === data.current && users === data.extraUsers)} onClick={() => go()}
               className="mt-1 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#0b1f3a] text-[15px] font-extrabold text-white transition-colors hover:bg-[#152b4d] disabled:opacity-50">
               {busy && <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />}

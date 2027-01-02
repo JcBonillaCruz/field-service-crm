@@ -230,7 +230,7 @@ export async function changePlan(db: SupabaseClient, companyId: string, plan: Pa
   // Versión nueva de Stripe: las anteriores no dejan mandar metadata ni cancel_at_period_end con pending_if_incomplete
   const res = await stripe<Sub>(`/v1/subscriptions/${sub.id}`, { method: "POST", version: STRIPE_V2_VERSION, params: {
     items: its, metadata: { ...(sub.metadata ?? {}), plan, months: String(q.months) }, cancel_at_period_end: false,
-    ...(trialing ? { proration_behavior: "none" } : { proration_behavior: "always_invoice", billing_cycle_anchor: "now", payment_behavior: "pending_if_incomplete" }),
+    ...(trialing ? { proration_behavior: "none" } : { proration_behavior: "always_invoice", billing_cycle_anchor: { type: "now" }, payment_behavior: "pending_if_incomplete" }),
   } });
   await syncSubscription(db, sub.id);
   // Si la tarjeta no pasó, Stripe deja el cambio en espera y el plan sigue igual: se le dice al dueño
