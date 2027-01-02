@@ -335,7 +335,7 @@
     "cantLeave": "Couldn't leave. Try again.",
     "deleteQ": "Delete {name}?",
     "leaveQ": "Leave {name}?",
-    "deleteBody": "This permanently deletes the organization with all its customers, quotes, invoices and money records. It can't be recovered. People with access to it keep their own accounts.",
+    "deleteBody": "This permanently deletes the organization with all its customers, quotes, invoices and money records, and cancels its plan: you won't be charged again. It can't be recovered. People with access to it keep their own accounts.",
     "leaveBody": "You'll lose access to this organization.",
     "backupDone": "Backup downloaded ✓",
     "backupBusy": "Preparing backup…",
@@ -347,7 +347,8 @@
     "open": "Open",
     "business": "Business",
     "newOrg": "New organization",
-    "newOrgHint": "Add another business with its own customers and invoices"
+    "newOrgHint": "Add another business with its own customers and invoices",
+    "cantStopBilling": "We couldn't cancel its automatic payment, so nothing was deleted. Try again in a few minutes."
   },
   "profile": {
     "close": "Close profile",
@@ -12596,7 +12597,7 @@
     "fLang": "In English and Spanish",
     "noAppFree": "Crew members listed by name only (no app) don't count as users.",
     "howOften": "How often do you want to pay?",
-    "extraCompanyNote": "You already pay for another company: this one gets the extra-company price.",
+    "extraCompanyNote": "You already pay for another company: this one gets the extra-company price and has its own users.",
     "customNote": "You have a special price.",
     "p": {
       "monthly": "Monthly",
@@ -18677,5 +18678,15 @@
         "b": "On Sunday from 2:00 to 3:00 a.m. BrightPro may be slower. Your information is safe."
       }
     }
+  },
+  "newCompanyTerms": {
+    "extra": "{n} days free, then {v} a month",
+    "extraHint": "The trial ends on {d}. Nothing is charged until you choose its plan in Billing.",
+    "first": "{n} days free, then {v} a month",
+    "same": "It shares your trial, which ends on {d}",
+    "ended": "Your trial or plan has ended",
+    "sameHint": "Once you pay for one company, each extra company is {v} a month.",
+    "free": "Included in your account at no cost",
+    "team": "It has its own users, up to {n}. Your current team doesn't move to this company: only you have access until you invite someone."
   }
 }

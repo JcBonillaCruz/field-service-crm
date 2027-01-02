@@ -23,7 +23,7 @@ export async function POST(req: NextRequest) {
   const scan = { scan_enabled: b.scan_enabled !== false, scan_monthly_cap: Math.min(100000, Math.round(n(b.scan_monthly_cap, 950))), scan_company_cap: Math.min(100000, Math.round(n(b.scan_company_cap, 100))) };
   // Paso 10.4b: usuarios incluidos, precios de extras y oferta de fundador (sin precio = no se ofrece)
   const fp = b.founder_price === null || b.founder_price === "" || b.founder_price === undefined ? null : n(b.founder_price, 0) || null;
-  const plan = { included_users: Math.max(1, Math.min(500, Math.round(n(b.included_users, 5)))), extra_user_price: n(b.extra_user_price, 5), extra_company_price: n(b.extra_company_price, 15),
+  const plan = { included_users: Math.max(1, Math.min(500, Math.round(n(b.included_users, 5)))), extra_user_price: n(b.extra_user_price, 5), extra_company_price: n(b.extra_company_price, 10),
     founder_price: fp, founder_limit: Math.max(0, Math.min(10000, Math.round(n(b.founder_limit, 50)))) };
   let { error } = await g.db.from("platform_settings").update({ ...row, ...scan, ...plan }).eq("id", 1);
   if (error && /included_users|extra_|founder_/i.test(error.message)) ({ error } = await g.db.from("platform_settings").update({ ...row, ...scan }).eq("id", 1));

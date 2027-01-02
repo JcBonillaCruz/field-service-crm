@@ -42,7 +42,8 @@ export async function autoPayFor(db: SupabaseClient, companyId: string) {
 export type Quote = { plan: PaidPlan; months: number; base: number; extraUsers: number; extraUserEach: number; total: number; extraCompany: boolean; custom: boolean };
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
-// ¿El dueño ya paga otra empresa? Entonces esta es "empresa extra"
+// ¿El dueño ya paga otra empresa a precio normal? Entonces esta es "empresa extra".
+// (Una que se paga como extra no cuenta: si contara, las dos saldrían a precio de extra.)
 async function ownsOtherPaid(db: SupabaseClient, companyId: string) {
   const { data: co } = await db.from("companies").select("owner_id").eq("id", companyId).maybeSingle();
   const owner = (co as { owner_id: string } | null)?.owner_id;
@@ -50,21 +51,23 @@ async function ownsOtherPaid(db: SupabaseClient, companyId: string) {
   const { data: others } = await db.from("companies").select("id").eq("owner_id", owner).neq("id", companyId);
   const ids = ((others ?? []) as { id: string }[]).map((o) => o.id);
   if (!ids.length) return false;
-  const { data: bills } = await db.from("company_billing").select("plan, access_until, auto_renew").in("company_id", ids);
-  return ((bills ?? []) as { plan: string; access_until: string; auto_renew: boolean | null }[])
-    .some((b) => isPaidPlan(b.plan) && (b.auto_renew || new Date(b.access_until).getTime() > Date.now()));
+  const { data: bills } = await db.from("company_billing").select("plan, access_until, auto_renew, extra_company").in("company_id", ids);
+  return ((bills ?? []) as { plan: string; access_until: string; auto_renew: boolean | null; extra_company: boolean | null }[])
+    .some((b) => isPaidPlan(b.plan) && !b.extra_company && (b.auto_renew || new Date(b.access_until).getTime() > Date.now()));
 }
 
 export async function quoteFor(db: SupabaseClient, companyId: string, plan: PaidPlan, settings?: PlatformSettings, extraUsersOverride?: number): Promise<Quote> {
   const s = settings ?? await platformSettings(db);
-  const { data } = await db.from("company_billing").select("custom_monthly, extra_users").eq("company_id", companyId).maybeSingle();
-  const b = (data ?? {}) as { custom_monthly?: number | null; extra_users?: number | null };
+  const { data } = await db.from("company_billing").select("custom_monthly, extra_users, extra_company, stripe_subscription_id, sub_status").eq("company_id", companyId).maybeSingle();
+  const b = (data ?? {}) as { custom_monthly?: number | null; extra_users?: number | null; extra_company?: boolean | null; stripe_subscription_id?: string | null; sub_status?: string | null };
   const months = PLAN_MONTHS[plan];
-  const extraCompany = await ownsOtherPaid(db, companyId);
+  // Con pago automático andando se respeta el precio con el que se contrató
+  const live = Boolean(b.stripe_subscription_id) && ["active", "trialing", "past_due"].includes(b.sub_status || "");
+  const extraCompany = live ? Boolean(b.extra_company) : await ownsOtherPaid(db, companyId);
   const custom = b.custom_monthly != null;
   // El mismo descuento del periodo se aplica a la empresa extra y al precio especial
   const ratio = s.prices.monthly > 0 ? s.prices[plan] / s.prices.monthly : months;
-  const monthly = custom ? Number(b.custom_monthly) : extraCompany ? (s.extra_company_price ?? 15) : s.prices.monthly;
+  const monthly = custom ? Number(b.custom_monthly) : extraCompany ? (s.extra_company_price ?? 10) : s.prices.monthly;
   const base = custom || extraCompany ? r2(monthly * ratio) : s.prices[plan];
   const extraUsers = Math.max(0, extraUsersOverride ?? Number(b.extra_users ?? 0));
   const extraUserEach = r2((s.extra_user_price ?? 5) * months);
@@ -131,7 +134,7 @@ export async function startCheckout(db: SupabaseClient, o: Ctx & { plan: PaidPla
   // Primer cobro: 1 día antes del bloqueo si quedan más de 3 días; si no, en este momento
   const firstCharge = new Date(bill.access_until).getTime() - DAY;
   const deferred = firstCharge - Date.now() > 3 * DAY ? Math.floor(firstCharge / 1000) : undefined;
-  const meta = { company_id: o.companyId, plan: o.plan, months: String(q.months) };
+  const meta = { company_id: o.companyId, plan: o.plan, months: String(q.months), ...(q.extraCompany ? { extra_company: "1" } : {}) };
   return openSession(o, {
       mode: "subscription", customer, client_reference_id: o.companyId,
       line_items: items(q, o.lang),
@@ -199,7 +202,7 @@ export async function syncSubscription(db: SupabaseClient, subId: string) {
   const extra = s.items.data.find((i) => i.price && s.items.data.indexOf(i) > 0);
   await db.from("company_billing").update({
     stripe_customer_id: s.customer, stripe_subscription_id: s.id,
-    auto_renew: alive && !s.cancel_at_period_end, sub_status: s.status, sub_plan: plan,
+    auto_renew: alive && !s.cancel_at_period_end, sub_status: s.status, sub_plan: plan, extra_company: alive && s.metadata?.extra_company === "1",
     ...(card ? { card_brand: card.brand ?? null, card_last4: card.last4 ?? null } : {}),
     ...(alive ? { extra_users: extra?.quantity ?? 0 } : {}),
     cancel_at_period_end: Boolean(s.cancel_at_period_end),
@@ -271,6 +274,12 @@ export async function setExtraUsers(db: SupabaseClient, companyId: string, n: nu
   if (its.length) await stripe(`/v1/subscriptions/${sub.id}`, { method: "POST", params: { items: its, proration_behavior: "create_prorations" } });
   await db.from("company_billing").update({ extra_users: qty }).eq("company_id", companyId);
   await syncSubscription(db, sub.id);
+}
+
+// La compañía se va a borrar: se cancela su suscripción hoy mismo, para que nunca se le vuelva a cobrar
+export async function stopBilling(db: SupabaseClient, companyId: string) {
+  const sub = await liveSub(db, companyId);
+  if (sub && !["canceled", "incomplete_expired"].includes(sub.status)) await stripe(`/v1/subscriptions/${sub.id}`, { method: "DELETE" });
 }
 
 export async function setRenewal(db: SupabaseClient, companyId: string, renew: boolean) {

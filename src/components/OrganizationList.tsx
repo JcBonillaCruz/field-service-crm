@@ -54,12 +54,17 @@ export default function OrganizationList({ companies, currentId, userId, onOpen,
     if (!confirm) return;
     if (text.trim() !== confirm.name) return setError(t("nameNoMatch"));
     setBusy(true); setError("");
-    const s = createClient();
-    const { error } = confirm.kind === "delete"
-      ? await s.from("companies").delete().eq("id", confirm.id)
-      : await s.from("company_members").delete().eq("company_id", confirm.id).eq("user_id", userId);
-    setBusy(false);
-    if (error) return setError(confirm.kind === "delete" ? t("cantDelete") : t("cantLeave"));
+    if (confirm.kind === "delete") {
+      // El servidor cancela primero el cobro automático de esa compañía y luego la borra
+      const r = await fetch("/api/account/company", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: confirm.id }) }).catch(() => null);
+      const j = r ? await r.json().catch(() => ({})) as { error?: string } : {};
+      setBusy(false);
+      if (!r?.ok) return setError(t(j.error === "billing" ? "cantStopBilling" : "cantDelete"));
+    } else {
+      const { error } = await createClient().from("company_members").delete().eq("company_id", confirm.id).eq("user_id", userId);
+      setBusy(false);
+      if (error) return setError(t("cantLeave"));
+    }
     reset(); router.refresh();
   }
 

@@ -335,7 +335,7 @@
     "cantLeave": "No se pudo salir. Intenta de nuevo.",
     "deleteQ": "¿Borrar {name}?",
     "leaveQ": "¿Salir de {name}?",
-    "deleteBody": "Esto borra para siempre la organización con todos sus clientes, cotizaciones, facturas y registros de dinero. No se puede recuperar. Las personas con acceso conservan sus propias cuentas.",
+    "deleteBody": "Esto borra para siempre la organización con todos sus clientes, cotizaciones, facturas y registros de dinero, y cancela su plan: no se te vuelve a cobrar. No se puede recuperar. Las personas con acceso conservan sus propias cuentas.",
     "leaveBody": "Perderás el acceso a esta organización.",
     "backupDone": "Respaldo descargado ✓",
     "backupBusy": "Preparando respaldo…",
@@ -347,7 +347,8 @@
     "open": "Abrir",
     "business": "Negocio",
     "newOrg": "Nueva organización",
-    "newOrgHint": "Agrega otro negocio con sus propios clientes y facturas"
+    "newOrgHint": "Agrega otro negocio con sus propios clientes y facturas",
+    "cantStopBilling": "No pudimos cancelar su pago automático, así que no se borró nada. Intenta otra vez en unos minutos."
   },
   "profile": {
     "close": "Cerrar perfil",
@@ -12784,7 +12785,7 @@
     "fLang": "En español e inglés",
     "noAppFree": "Los colaboradores que solo van por nombre (sin app) no cuentan como usuarios.",
     "howOften": "¿Cada cuánto quieres pagar?",
-    "extraCompanyNote": "Ya pagas otra empresa: esta te sale a precio de empresa extra.",
+    "extraCompanyNote": "Ya pagas otra empresa: esta te sale a precio de empresa extra y tiene sus propios usuarios.",
     "customNote": "Tienes un precio especial.",
     "p": {
       "monthly": "Mensual",
@@ -18865,5 +18866,15 @@
         "b": "El domingo de 2:00 a 3:00 a.m. BrightPro puede estar más lento. Tu información está segura."
       }
     }
+  },
+  "newCompanyTerms": {
+    "extra": "{n} días gratis, luego {v} al mes",
+    "extraHint": "La prueba termina el {d}. No se cobra nada hasta que elijas su plan en Facturación.",
+    "first": "{n} días gratis, luego {v} al mes",
+    "same": "Comparte tu prueba, que termina el {d}",
+    "ended": "Tu prueba o tu plan ya terminó",
+    "sameHint": "Cuando pagues una compañía, cada compañía extra cuesta {v} al mes.",
+    "free": "Incluida sin costo en tu cuenta",
+    "team": "Tiene sus propios usuarios, hasta {n}. Tu equipo actual no pasa a esta compañía: aquí solo entras tú hasta que invites a alguien."
   }
 }

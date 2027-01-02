@@ -11,6 +11,7 @@ import NotificationsBell from "@/components/NotificationsBell";
 import HelpHost, { HelpButton } from "@/components/help/HelpHost";
 import RecentMenu from "@/components/RecentMenu";
 import CreateCompanyForm from "@/components/CreateCompanyForm";
+import NewCompanyTerms from "@/components/billing/NewCompanyTerms";
 import { CompanySummary, CurrentUser } from "@/lib/types";
 import { useSwitchCompany } from "@/components/useSwitchCompany";
 import type { Access } from "@/lib/billing";
@@ -109,6 +110,7 @@ export default function AppHeader({
             </button>
             <h2 id="new-company-title" className="text-xl font-semibold text-[#0b1f3a]">{t("newCompany")}</h2>
             <p className="mt-1 mb-6 text-sm text-slate-500">{t("newCompanyHint")}</p>
+            <NewCompanyTerms />
             <CreateCompanyForm onDone={() => setCreating(false)} onCancel={() => setCreating(false)} />
           </div>
           </div>

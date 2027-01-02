@@ -10,6 +10,7 @@ import { MAX_PHOTO_MB, removeAvatar, uploadAvatar } from "@/lib/avatar";
 import Avatar from "@/components/Avatar";
 import OrganizationList, { NewOrgButton } from "@/components/OrganizationList";
 import CreateCompanyForm from "@/components/CreateCompanyForm";
+import NewCompanyTerms from "@/components/billing/NewCompanyTerms";
 import { Modal } from "@/components/sales/SalesBits";
 import { inputClass } from "@/components/customers/ui";
 import { CompanySummary, CurrentUser, formatPhone } from "@/lib/types";
@@ -209,6 +210,7 @@ export default function AccountSettings({ user, companies, currentId }: { user: 
       </div>
 
       <Modal open={creating} onClose={() => setCreating(false)} title={t("newOrg")} width="max-w-xl">
+        <NewCompanyTerms />
         <CreateCompanyForm onDone={() => setCreating(false)} onCancel={() => setCreating(false)} />
       </Modal>
       <Modal open={delOpen} onClose={() => !delBusy && setDelOpen(false)} title={t("deleteQ")}>
