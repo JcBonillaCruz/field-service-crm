@@ -10,7 +10,14 @@ self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 // todo se pide a internet como siempre; si no hay conexión, muestra un aviso bonito.
 self.addEventListener("fetch", (event) => {
   if (event.request.mode !== "navigate") return;
-  event.respondWith(fetch(event.request).catch(() => caches.match("/offline.html")));
+  // Un tropiezo de red se intenta otra vez antes de decir que no hay conexión; y siempre se contesta algo (sin respuesta, el navegador enseña su propio error)
+  event.respondWith(fetch(event.request).catch(async () => {
+    if (self.navigator.onLine !== false && event.request.method === "GET") {
+      await new Promise((r) => setTimeout(r, 400));
+      try { return await fetch(event.request.url, { credentials: "include", redirect: "manual" }); } catch (_) { /* de verdad no hay conexión */ }
+    }
+    return (await caches.match("/offline.html")) || Response.error();
+  }));
 });
 
 self.addEventListener("push", (event) => {

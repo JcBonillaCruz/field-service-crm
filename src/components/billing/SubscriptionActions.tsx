@@ -23,7 +23,7 @@ export function PlanButtons({ picker, hasAuto, cancelAtEnd, primaryLabel }: { pi
   async function renew(on: boolean) {
     setMenu(false);
     if (!on && !(await askConfirm({ title: t("cancelTitle"), message: t("cancelMsg"), confirmLabel: t("cancelYes"), tone: "danger" }))) return;
-    const r = await post({ action: "renew", on });
+    const r = await post({ action: "renew", on, companyId: picker.companyId });
     if (!r.ok) setErr(r.error || t("error")); else router.refresh();
   }
   return (

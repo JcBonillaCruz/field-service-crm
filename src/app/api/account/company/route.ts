@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
 import { admin } from "@/lib/push";
-import { stopBilling } from "@/lib/bp-billing";
+import { extrasOf, stopBilling, syncSubscription } from "@/lib/bp-billing";
 
 export const dynamic = "force-dynamic";
 
@@ -15,8 +15,11 @@ export async function POST(req: Request) {
   if ((me as { role: string } | null)?.role !== "owner") return NextResponse.json({ error: "owner" }, { status: 403 });
   const db = admin();
   if (!db) return NextResponse.json({ error: "server" }, { status: 500 });
-  try { await stopBilling(db, b.id); } catch (e) { console.error("[company/delete] stripe", (e as Error).message); return NextResponse.json({ error: "billing" }, { status: 502 }); }
+  let extras: string[] = [];
+  try { extras = await extrasOf(db, b.id); await stopBilling(db, b.id); } catch (e) { console.error("[company/delete] stripe", (e as Error).message); return NextResponse.json({ error: "billing" }, { status: 502 }); }
   const { error } = await db.from("companies").delete().eq("id", b.id);
   if (error) { console.error("[company/delete]", error.message); return NextResponse.json({ error: "delete" }, { status: 500 }); }
+  // Era la principal: las extras siguen con la misma tarjeta y ahora la manejan ellas
+  for (const s of extras) await syncSubscription(db, s).catch((e) => console.error("[company/delete] extra", s, (e as Error).message));
   return NextResponse.json({ ok: true });
 }

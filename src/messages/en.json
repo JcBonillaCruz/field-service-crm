@@ -12671,7 +12671,28 @@
     "payTitle": "Pay for your plan",
     "payToday": "Due today",
     "activatePlan": "Start plan",
-    "saveCard": "Save card"
+    "saveCard": "Save card",
+    "otherCard": "Another card",
+    "otherCardHint": "You'll enter it in the next step.",
+    "mainCard": "The same card as {c}",
+    "useOther": "Use another card",
+    "useMain": "Use {c}'s card",
+    "activateLater": "Activate for {v}",
+    "payNow": "Pay {v} now",
+    "canUseMain": "You can pay with {k}, the card from {c}.",
+    "paidByMain": "This company is charged to {c}'s card. To change it, open {c} and go to Payment methods.",
+    "mine": {
+      "title": "Your companies ({n})",
+      "total": "Monthly total",
+      "totalAvg": "Works out per month to",
+      "main": "Main",
+      "here": "You're here",
+      "next": "Next charge: {d}",
+      "trial": "Free trial until {d}",
+      "users": "{n} of {max} users",
+      "activate": "Activate",
+      "note": "Each company is charged separately. If you change the card in the main company, it also changes for the ones using that card."
+    }
   },
   "acct": {
     "title": "Report for your accountant",
@@ -18682,7 +18703,7 @@
   },
   "newCompanyTerms": {
     "extra": "{n} days free, then {v} a month",
-    "extraHint": "The trial ends on {d}. Nothing is charged until you choose its plan in Billing.",
+    "extraHint": "The trial ends on {d}. Nothing is charged until you activate it in Billing, with the same card.",
     "first": "{n} days free, then {v} a month",
     "same": "It shares your trial, which ends on {d}",
     "ended": "Your trial or plan has ended",

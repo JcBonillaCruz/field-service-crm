@@ -7,6 +7,10 @@ alter table public.company_billing add column if not exists extra_company boolea
 alter table public.platform_settings alter column extra_company_price set default 10;
 update public.platform_settings set extra_company_price = 10 where extra_company_price = 15;
 
+-- Paso N.7: la extra se puede cobrar a la tarjeta de la principal (esta columna dice cuál)
+alter table public.company_billing add column if not exists paid_by uuid references public.companies(id) on delete set null;
+create index if not exists company_billing_paid_by on public.company_billing (paid_by) where paid_by is not null;
+
 -- Con qué condiciones nace una compañía nueva de este dueño:
 --  first = la primera (prueba) · extra = ya paga otra (prueba y luego el precio de extra)
 --  same  = su otra compañía está en prueba o vencida: comparte esa fecha (si no, bastaría crear otra para no pagar nunca)
@@ -18,7 +22,7 @@ begin
   select * into s from platform_settings where id = 1;
   v_until := bp_midnight(coalesce(s.trial_days, 14));
   select case when bool_or(b.plan::text = 'courtesy' and not coalesce(b.founder, false)) then 'free'
-              when bool_or(b.plan::text in ('monthly','quarterly','semiannual','annual') and (coalesce(b.auto_renew, false) or b.access_until > now()) and not coalesce(b.suspended, false)) then 'extra'
+              when bool_or((coalesce(b.auto_renew, false) or (b.plan::text in ('monthly','quarterly','semiannual','annual') and b.access_until > now())) and not coalesce(b.suspended, false)) then 'extra'
               else 'same' end, max(b.access_until)
     into v_kind, v_prev
     from company_billing b join companies c on c.id = b.company_id

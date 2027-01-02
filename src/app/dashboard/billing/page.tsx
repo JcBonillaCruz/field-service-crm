@@ -6,7 +6,8 @@ import { accessOf, lastDay, type Billing } from "@/lib/billing";
 import { platformSettings } from "@/lib/platform";
 import { stripeReady } from "@/lib/stripe";
 import { autoPayFor, quoteFor, type PaidPlan } from "@/lib/bp-billing";
-import { billingRow, pickerFor } from "@/lib/billing-data";
+import { billingRow, ownedCompanies, pickerFor } from "@/lib/billing-data";
+import OwnedCompanies from "@/components/billing/OwnedCompanies";
 import { DetailsButton, PlanButtons } from "@/components/billing/SubscriptionActions";
 
 export const dynamic = "force-dynamic";
@@ -17,7 +18,7 @@ const kicker = "text-[11.5px] font-bold uppercase tracking-[0.06em] text-[#5b667
 
 // Paso 10.4b · Facturación › Suscripción: tu plan, forma de pago, datos de facturación y lo que usas
 export default async function BillingSubscription() {
-  const { current, user } = await getSession();
+  const { current, user, companies } = await getSession();
   const t = await getTranslations("billingPage");
   const locale = await getLocale();
   const db = admin();
@@ -31,8 +32,10 @@ export default async function BillingSubscription() {
   if (!row) return <section className={card}><p className="text-[14px] text-[#5b6675]">{t("notReady")}</p></section>;
   const access = accessOf({ company_id: current.id, plan: row.plan, access_until: row.access_until, suspended: false, suspended_reason: null, founder: false, notes: null } as Billing);
   const courtesy = row.plan === "courtesy";
+  const owned = companies.filter((c) => c.role === "owner").map((c) => ({ id: c.id, name: c.name }));
+  const mine = stripeReady() && current.role === "owner" && owned.length > 1 ? await ownedCompanies(db, owned) : [];
   const card$ = stripeReady() && !courtesy;
-  const picker = card$ ? await pickerFor(db, current.id) : null;
+  const picker = card$ ? await pickerFor(db, current.id, owned.map((c) => c.id)) : null;
   const plan = (auto?.plan ?? null) as PaidPlan | null;
   const q = plan ? await quoteFor(db, current.id, plan, settings) : null;
   const failed = Boolean(auto && (auto.error || auto.status === "past_due"));
@@ -52,6 +55,8 @@ export default async function BillingSubscription() {
           <Link href="/dashboard/billing/methods" className="whitespace-nowrap font-bold underline underline-offset-2">{t("updateCard")}</Link>
         </div>
       )}
+
+      {mine.some((m) => m.state !== "courtesy") && <OwnedCompanies rows={mine} currentId={current.id} />}
 
       <div className="grid gap-4 md:grid-cols-2">
         <section className={card}>
@@ -81,7 +86,7 @@ export default async function BillingSubscription() {
               <span className="flex h-[34px] w-[52px] items-center justify-center rounded-[7px] bg-[#1a2a6c] text-[11px] font-extrabold italic text-white">{(auto.brand || "card").toUpperCase().slice(0, 4)}</span>
               <div><p className="text-[16px] font-extrabold text-[#0b1f3a]">{(auto.brand || "Card").replace(/^\w/, (c) => c.toUpperCase())} •••• {auto.last4}</p><p className="text-[13px] text-[#5b6675]">{t("defaultCard")}</p></div>
             </div>
-          ) : <p className="mt-4 text-[14px] text-[#5b6675]">{courtesy ? t("noCardNeeded") : t("noCard")}</p>}
+          ) : <p className="mt-4 text-[14px] text-[#5b6675]">{courtesy ? t("noCardNeeded") : picker?.main ? t("canUseMain", { k: `${picker.main.brand.replace(/^\w/, (c) => c.toUpperCase())} •••• ${picker.main.last4}`, c: picker.main.name }) : t("noCard")}</p>}
           {!courtesy && <p className="mt-4 text-[13px] text-[#5b6675]">{t("invoiceByEmail")}</p>}
         </section>
       </div>

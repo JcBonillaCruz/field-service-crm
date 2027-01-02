@@ -1,6 +1,7 @@
 import { headers } from "next/headers";
-import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
+import SetPath from "@/components/SetPath";
+import MyJobsPage from "@/app/dashboard/jobs/mine/page";
 import NoCompanyWelcome from "@/components/NoCompanyWelcome";
 import { getJobSettings, getSession } from "@/lib/session";
 import HomeTabs from "@/components/home/HomeTabs";
@@ -34,7 +35,8 @@ export default async function DashboardPage({ searchParams }: { searchParams?: {
   }
 
   // El técnico no ve finanzas: su inicio es Jobs (sus trabajos del día). My Van sigue en el menú de Inventory.
-  if (current.role === "technician") redirect("/dashboard/jobs/mine");
+  // 2 ene 2027: se dibuja aquí mismo. Con redirect() el salto llegaba a media carga y el navegador enseñaba un error por un segundo.
+  if (current.role === "technician") return <><SetPath to="/dashboard/jobs/mine" /><MyJobsPage /></>;
 
   const owner = current.role === "owner";
   const canFinance = owner || current.role === "manager";

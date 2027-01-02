@@ -12859,7 +12859,28 @@
     "payTitle": "Pagar tu plan",
     "payToday": "Pagas hoy",
     "activatePlan": "Activar plan",
-    "saveCard": "Guardar tarjeta"
+    "saveCard": "Guardar tarjeta",
+    "otherCard": "Otra tarjeta",
+    "otherCardHint": "La escribes en el siguiente paso.",
+    "mainCard": "La misma tarjeta de {c}",
+    "useOther": "Usar otra tarjeta",
+    "useMain": "Usar la tarjeta de {c}",
+    "activateLater": "Activar por {v}",
+    "payNow": "Pagar {v} ahora",
+    "canUseMain": "Puedes pagarla con {k}, la tarjeta de {c}.",
+    "paidByMain": "Esta compañía se cobra a la tarjeta de {c}. Para cambiarla, abre {c} y entra a Formas de pago.",
+    "mine": {
+      "title": "Tus compañías ({n})",
+      "total": "Total al mes",
+      "totalAvg": "Equivale al mes a",
+      "main": "Principal",
+      "here": "Estás aquí",
+      "next": "Próximo cobro: {d}",
+      "trial": "Prueba gratis hasta el {d}",
+      "users": "{n} de {max} usuarios",
+      "activate": "Activar",
+      "note": "Cada compañía se cobra por separado. Si cambias la tarjeta en la principal, cambia también para las que usan esa tarjeta."
+    }
   },
   "acct": {
     "title": "Reporte para el contador",
@@ -18870,7 +18891,7 @@
   },
   "newCompanyTerms": {
     "extra": "{n} días gratis, luego {v} al mes",
-    "extraHint": "La prueba termina el {d}. No se cobra nada hasta que elijas su plan en Facturación.",
+    "extraHint": "La prueba termina el {d}. No se cobra nada hasta que la actives en Facturación, con la misma tarjeta.",
     "first": "{n} días gratis, luego {v} al mes",
     "same": "Comparte tu prueba, que termina el {d}",
     "ended": "Tu prueba o tu plan ya terminó",

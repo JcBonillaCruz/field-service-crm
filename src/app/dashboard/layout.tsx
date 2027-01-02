@@ -45,6 +45,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   // Velocidad (10 dic): TODO lo que el panel necesita sale en UNA sola tanda en paralelo.
   // Antes eran 5 tandas una detrás de otra (colores → planes → cobro automático → avisos → tour) y cada tanda esperaba a la anterior.
   const ids = companies.map((c) => c.id);
+  const mine = companies.filter((c) => c.role === "owner").map((c) => c.id);
   const canPay = Boolean(current && (current.role === "owner" || current.role === "manager"));
   const card = stripeReady();
   const mayTour = Boolean(current && (current.role === "owner" || current.role === "manager") && Date.now() - new Date(current.createdAt).getTime() < 14 * 864e5);
@@ -85,11 +86,11 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const inBilling = (headers().get("x-bp-path") || "").startsWith("/dashboard/billing");
   // Paso N.2: prueba o plan vencido → se ve todo y se puede descargar, pero no agregar ni cambiar. Solo la cuenta pausada por BrightPro se cierra.
   const readOnly = Boolean(current && access?.state === "expired" && !isAdmin);
-  const roPicker = readOnly && card && canPay ? await (async () => { const db = admin(); return db ? pickerFor(db, current!.id).catch(() => null) : null; })() : null;
+  const roPicker = readOnly && card && canPay ? await (async () => { const db = admin(); return db ? pickerFor(db, current!.id, mine).catch(() => null) : null; })() : null;
   if (current && access && blocked(access) && !readOnly && !isAdmin && !(inBilling && canPay)) {
     const others = companies.filter((c) => c.id !== current.id && !blocked(accessOf(billOf(c.id)))).map((c) => ({ id: c.id, name: c.name }));
     const db = card && canPay ? admin() : null;
-    const picker = db ? await pickerFor(db, current.id).catch(() => null) : null;
+    const picker = db ? await pickerFor(db, current.id, mine).catch(() => null) : null;
     return <PlanLock access={access} settings={settings} companyName={current.name} isOwner={canPay} others={others} card={card} auto={auto} picker={picker} />;
   }
   let notices: Notice[] = [];
