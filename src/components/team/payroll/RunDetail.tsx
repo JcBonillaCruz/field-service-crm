@@ -33,7 +33,7 @@ export default function RunDetail({ co, pays, team, partial }: { co: CoInfo; pay
 
   async function undo(list: SavedPay[]) {
     const one = list.length === 1 && pays.length > 1;
-    if (!(await askConfirm({ title: one ? tp("undoTitle", { amt: money(list[0].amount), name: list[0].person_name }) : t("undoRunQ"), message: t("undoRunMsg"), confirmLabel: tp("undo"), tone: "danger" }))) return;
+    if (!(await askConfirm({ title: one ? tp("undoTitle", { amt: money(list[0].amount), name: list[0].person_name }) : t("undoRunQ"), message: one ? tp("undoMsgDed") : t("undoRunMsg"), confirmLabel: tp("undo"), tone: "danger" }))) return;
     setBusy(true); setFail("");
     const { error } = await createClient().rpc("payroll_undo", { p_company: co.id, p_payments: list.map((p) => p.id) });
     setBusy(false);
