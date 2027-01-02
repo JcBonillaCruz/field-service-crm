@@ -19,10 +19,10 @@ const cell = (on: boolean, now: boolean) =>
   `rounded-lg py-2 text-[13px] font-semibold capitalize transition-colors ${on ? "bg-[#0b1f3a] text-white" : now ? "bg-[#eef2f6] text-[#0b1f3a] hover:bg-slate-200" : "text-slate-700 hover:bg-slate-100"}`;
 
 // Los 12 meses de un año. value y onPick usan "2026-10"
-export function MonthGrid({ value, today, onPick }: { value: string; today: string; onPick: (ym: string) => void }) {
+export function MonthGrid({ value, today, onPick, at }: { at?: string; value: string; today: string; onPick: (ym: string) => void }) {
   const t = useTranslations("periodPick");
   const tag = intlTag(useLocale());
-  const [year, setYear] = useState(Number((value || today).slice(0, 4)));
+  const [year, setYear] = useState(Number((value || at || today).slice(0, 4)));
   return (
     <>
       <div className="mb-2 flex items-center justify-between">
@@ -78,7 +78,7 @@ function Panel({ period, from, to, today, periods, weekStartsOn, none, onPick }:
             className={`flex-1 whitespace-nowrap rounded-lg px-1.5 py-1.5 transition-colors ${mode === p ? "bg-white text-[#0b1f3a] shadow-sm" : "text-slate-500 hover:text-[#0b1f3a]"}`}>{t(p)}</button>)}
         </div>
       )}
-      {mode === "month" && <MonthGrid value={same ? from.slice(0, 7) : ""} today={today} onPick={(ym) => onPick("month", `${ym}-01`)} />}
+      {mode === "month" && <MonthGrid value={same ? from.slice(0, 7) : ""} at={start} today={today} onPick={(ym) => onPick("month", `${ym}-01`)} />}
       {mode === "quarter" && (<>
         <div className="mb-2 flex items-center justify-between">
           <button type="button" onClick={() => setYear(year - 1)} aria-label={t("prev")} className={arrowCls}><Arrow back /></button>
