@@ -39,6 +39,15 @@ export default function SignUpPage() {
 
     setLoading(true);
     setError("");
+    // El correo lo manda BrightPro con un enlace que sirve en cualquier navegador (/api/auth/signup)
+    const r = await fetch("/api/auth/signup", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, password, name: fullName.trim(), next: new URLSearchParams(window.location.search).get("next") }) }).catch(() => null);
+    if (r?.ok) { setLoading(false); setSent(true); return; }
+    const why = r ? ((await r.json().catch(() => ({}))) as { error?: string }).error : "fail";
+    if (why !== "fallback") {
+      setLoading(false);
+      return setError(t(why === "exists" ? "eExists" : why === "weak" ? "ePwWeak" : why === "rate" ? "eRate" : "eSignUp"));
+    }
+    // Registro de antes, solo si al servidor le falta la configuración
     const supabase = createClient();
     const { error } = await supabase.auth.signUp({
       email,

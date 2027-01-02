@@ -67,7 +67,11 @@
     "bad": "Este enlace no es válido.",
     "newLink": "Mándame un enlace nuevo",
     "newCode": "Mándame un código nuevo",
-    "back": "Volver a iniciar sesión"
+    "back": "Volver a iniciar sesión",
+    "titleSignup": "Tu correo está listo",
+    "subSignup": "Ahora crea tu compañía. Solo toma un minuto.",
+    "usedSignup": "Este enlace ya se usó o venció. Si tu correo ya quedó confirmado, entra con un código y sigue donde ibas.",
+    "enterCode": "Entrar con un código"
   },
   "shell": {
     "apps": "Apps",

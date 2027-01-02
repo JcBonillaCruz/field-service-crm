@@ -67,7 +67,11 @@
     "bad": "This link isn't valid.",
     "newLink": "Send me a new link",
     "newCode": "Send me a new code",
-    "back": "Back to sign in"
+    "back": "Back to sign in",
+    "titleSignup": "Your email is ready",
+    "subSignup": "Now create your company. It only takes a minute.",
+    "usedSignup": "This link was already used or expired. If your email is already confirmed, sign in with a code and pick up where you left off.",
+    "enterCode": "Sign in with a code"
   },
   "shell": {
     "apps": "Apps",

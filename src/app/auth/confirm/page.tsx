@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import AuthShell from "@/components/AuthShell";
 import { createClient } from "@/lib/supabase/client";
@@ -28,27 +28,45 @@ export default function ConfirmPage() {
     setP({ hash: q.get("token_hash") || "", type, next });
   }, []);
 
-  async function go() {
+  const ran = useRef(false);
+  const go = useCallback(async () => {
     if (!p?.hash) return setErr(t("bad"));
+    if (ran.current) return;
+    ran.current = true;
     setBusy(true); setErr("");
-    const { error } = await createClient().auth.verifyOtp({ token_hash: p.hash, type: p.type });
-    if (error) { setBusy(false); return setErr(/expired|invalid/i.test(error.message) ? t("expired") : t("bad")); }
+    const sb = createClient();
+    const { error } = await sb.auth.verifyOtp({ token_hash: p.hash, type: p.type });
+    // Registro: si ya se había confirmado en este navegador (dio clic dos veces), la cuenta está abierta y entra directo
+    if (error && p.type === "signup" && (await sb.auth.getSession()).data.session) return window.location.assign(p.next);
+    if (error) { ran.current = false; setBusy(false); return setErr(/expired|invalid/i.test(error.message) ? t("expired") : t("bad")); }
     // El correo se confirmó desde este navegador: queda como equipo de confianza
     await trustThisDevice();
     window.location.assign(p.next);
-  }
+  }, [p, t]);
+
+  // Registro: entra solo en cuanto hay una persona (mueve el mouse, toca o usa el teclado).
+  // Los revisores automáticos de correo abren la página pero no hacen nada de eso, así no gastan el enlace.
+  const signup = p?.type === "signup";
+  useEffect(() => {
+    if (!signup || !p?.hash) return;
+    const ev = ["pointermove", "pointerdown", "touchstart", "keydown", "wheel"] as const;
+    const on = (e: Event) => { if (e.isTrusted) { off(); go(); } };
+    const off = () => ev.forEach((x) => window.removeEventListener(x, on));
+    ev.forEach((x) => window.addEventListener(x, on, { passive: true }));
+    return off;
+  }, [signup, p, go]);
 
   const recovery = p?.type === "recovery";
   return (
     <AuthShell>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src="/logo-brightpro.png" alt="BrightPro" width={160} height={44} className="h-9 w-auto" />
-      <h1 className="mt-8 text-[1.6rem] font-semibold tracking-tight text-[#0b1f3a]">{recovery ? t("titleReset") : t("titleLogin")}</h1>
-      <p className="mt-2 text-[15px] text-slate-500">{recovery ? t("subReset") : t("subLogin")}</p>
+      <h1 className="mt-8 text-[1.6rem] font-semibold tracking-tight text-[#0b1f3a]">{recovery ? t("titleReset") : signup ? t("titleSignup") : t("titleLogin")}</h1>
+      <p className="mt-2 text-[15px] text-slate-500">{recovery ? t("subReset") : signup ? t("subSignup") : t("subLogin")}</p>
       {err ? (
         <div role="alert" className="mt-6 rounded-lg bg-red-50 px-4 py-3 text-[14.5px] text-red-700">
-          {err}
-          <a href={recovery ? "/?forgot=1" : "/?code=1"} className="mt-2 block font-semibold underline">{recovery ? t("newLink") : t("newCode")}</a>
+          {signup && err === t("expired") ? t("usedSignup") : err}
+          <a href={recovery ? "/?forgot=1" : "/?code=1"} className="mt-2 block font-semibold underline">{recovery ? t("newLink") : signup ? t("enterCode") : t("newCode")}</a>
         </div>
       ) : (
         <button type="button" onClick={go} disabled={busy || !p}
