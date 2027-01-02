@@ -219,7 +219,7 @@ export default function CustomerForm({
       <input type="text" tabIndex={-1} aria-hidden="true" autoComplete="off" className="hidden" />
 
       <div className={modal ? "min-h-0 flex-1 overflow-y-auto overscroll-contain px-7 pt-6" : undefined}>
-      <div className="space-y-5">
+      <div className={modal ? "space-y-3.5" : "space-y-5"}>
         <Row label={t("custType")} hint={t("custTypeHint")}>
           <div className="flex flex-wrap gap-6 py-1.5" role="radiogroup" aria-label={t("custType")}>
             {(["residential", "commercial"] as CustomerType[]).map((ct) => (
@@ -297,7 +297,7 @@ export default function CustomerForm({
       </div>
 
       {/* ---------- Pestañas ---------- */}
-      <div className="mt-10 flex gap-8 overflow-x-auto overflow-y-hidden border-b border-slate-200 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist">
+      <div className={`${modal ? "mt-6" : "mt-10"} flex gap-8 overflow-x-auto overflow-y-hidden border-b border-slate-200 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden`} role="tablist">
         {TABS.map((x) => x.soon ? (
           <span key={x.id} title={t("comingSoon")} className="flex shrink-0 items-center gap-1.5 whitespace-nowrap pb-3 text-[15px] text-slate-400">
             {x.label}<span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium">{t("soon")}</span>
@@ -311,7 +311,7 @@ export default function CustomerForm({
         ))}
       </div>
 
-      <div className="py-7">
+      <div className={modal ? "py-5" : "py-7"}>
         {tab === "other" && (
           <div className="space-y-5">
             <Row label={t("currency")} htmlFor="c-currency">

@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import CustomerForm from "@/components/customers/CustomerForm";
 import PopLayer from "@/components/jobs/forms/PopLayer";
-import { WIN_BOX, WinHead } from "@/components/ui/WindowKit";
+import { WinHead } from "@/components/ui/WindowKit";
 import { askConfirm } from "@/lib/confirm";
 
 // =====================================================================
@@ -14,6 +14,8 @@ import { askConfirm } from "@/lib/confirm";
 // pone la lista de clientes atrás y abre la ventana. En celular sigue siendo pantalla completa.
 // =====================================================================
 const PATH = "/dashboard/customers/new";
+// Más alta que las otras ventanas: que se vean completas las pestañas (Otros datos, Dirección, Lugares de trabajo, Notas)
+const BOX = "flex h-[min(96dvh,72rem)] w-full max-w-[74rem] flex-col overflow-hidden rounded-[20px] bg-white shadow-[0_30px_80px_rgba(11,31,58,0.35)] animate-[bp-pop-in_0.18s_ease-out]";
 const wide = () => window.matchMedia("(min-width: 1024px)").matches;
 
 export default function NewCustomerHost({ companyId }: { companyId: string }) {
@@ -52,8 +54,8 @@ export default function NewCustomerHost({ companyId }: { companyId: string }) {
 
   if (!open) return null;
   return (
-    <PopLayer onClose={leave} label={tp("newTitle")} z={96} className="items-stretch justify-center bg-slate-900/45 backdrop-blur-[2px] sm:items-center sm:p-4">
-      <div onInput={() => { dirty.current = true; }} className={`${WIN_BOX} flex flex-col animate-[bp-pop-in_0.18s_ease-out]`}>
+    <PopLayer onClose={leave} label={tp("newTitle")} z={96} className="items-stretch justify-center bg-slate-900/45 backdrop-blur-[2px] sm:items-center sm:px-4">
+      <div onInput={() => { dirty.current = true; }} className={BOX}>
         <WinHead title={tp("newTitle")} onClose={leave} />
         <CustomerForm companyId={companyId} modal={{ onClose: leave, onSaved: close }} />
       </div>
