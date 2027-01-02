@@ -10228,8 +10228,8 @@
     "settingsSub": "Precios, prueba gratis, cómo pagan los clientes y modo mantenimiento",
     "x": {
       "envLabel": "Datos que ves",
-      "prod": "Production · 1.2",
-      "beta": "Beta · 1.3",
+      "prod": "Producción",
+      "beta": "Beta",
       "betaNotReady": "Conecta la base de datos beta en Vercel para usarlo",
       "platform": "PLATAFORMA",
       "platformAdmin": "Admin de la plataforma",

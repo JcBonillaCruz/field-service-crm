@@ -10040,8 +10040,8 @@
     "settingsSub": "Prices, trial, how customers pay and maintenance mode",
     "x": {
       "envLabel": "Data shown",
-      "prod": "Production · 1.2",
-      "beta": "Beta · 1.3",
+      "prod": "Production",
+      "beta": "Beta",
       "betaNotReady": "Connect the beta database in Vercel to use this",
       "platform": "PLATFORM",
       "platformAdmin": "Platform admin",

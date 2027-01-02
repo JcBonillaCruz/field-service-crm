@@ -265,7 +265,7 @@ export default function MessageForm({ companies, counts, initial }: { companies:
 function MailPreview({ html, title }: { html: string; title: string }) {
   const ref = useRef<HTMLIFrameElement>(null);
   const [h, setH] = useState(560);
-  return <iframe ref={ref} title={title} srcDoc={html} sandbox="allow-same-origin" tabIndex={-1} onLoad={() => { const d = ref.current?.contentDocument?.documentElement; if (d) setH(Math.min(900, d.scrollHeight)); }} className="pointer-events-none w-full rounded-xl border border-[#e6e9ed]" style={{ height: h }} />;
+  return <iframe ref={ref} title={title} srcDoc={html} sandbox="allow-same-origin" tabIndex={-1} onLoad={() => { const d = ref.current?.contentDocument?.documentElement; if (d) setH(d.scrollHeight + 4); }} className="pointer-events-none w-full rounded-xl border border-[#e6e9ed]" style={{ height: h }} />;
 }
 
 // Cómo se ve dentro de BrightPro: ventana, barra de arriba o tarjeta en la esquina
