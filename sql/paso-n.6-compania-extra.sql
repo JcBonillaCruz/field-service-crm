@@ -1,5 +1,5 @@
 -- =====================================================================
--- Paso N.6 · Compañía extra: siempre 14 días de prueba y luego $10 al mes (con sus propios 5 usuarios).
+-- Paso N.6 a N.8 · Compañía extra: $10 al mes desde que se crea, sin prueba (con sus propios 5 usuarios).
 -- Antes heredaba la fecha de la primera: con un plan anual salía gratis casi todo el año.
 -- Va después de n.4 y ANTES del código. Solo agrega; no cambia el acceso de las compañías que ya existen.
 -- =====================================================================
@@ -8,11 +8,11 @@ alter table public.platform_settings alter column extra_company_price set defaul
 update public.platform_settings set extra_company_price = 10 where extra_company_price = 15;
 
 -- Paso N.7: la extra se puede cobrar a la tarjeta de la principal (esta columna dice cuál)
-alter table public.company_billing add column if not exists paid_by uuid references public.companies(id) on delete set null;
+alter table public.company_billing add column if not exists paid_by uuid; -- sin llave foránea a propósito: dos relaciones con companies harían ambiguas las consultas
 create index if not exists company_billing_paid_by on public.company_billing (paid_by) where paid_by is not null;
 
 -- Con qué condiciones nace una compañía nueva de este dueño:
---  first = la primera (prueba) · extra = ya paga otra (prueba y luego el precio de extra)
+--  first = la primera (prueba) · extra = ya paga otra (sin prueba: paga el precio de extra al crearla)
 --  same  = su otra compañía está en prueba o vencida: comparte esa fecha (si no, bastaría crear otra para no pagar nunca)
 --  free  = tiene cortesía
 create or replace function public.new_company_terms_for(p_owner uuid, p_skip uuid default null)
@@ -29,6 +29,7 @@ begin
    where c.owner_id = p_owner and c.id is distinct from p_skip;
   if v_prev is null then v_kind := 'first'; end if;
   if v_kind in ('free', 'same') then v_until := v_prev; end if;
+  if v_kind = 'extra' then v_until := now() + interval '30 minutes'; end if; -- N.8: sin prueba; se paga al crearla (el rato es para terminar sus datos y pagar)
   return jsonb_build_object('kind', v_kind, 'until', v_until, 'days', coalesce(s.trial_days, 14), 'users', coalesce(s.included_users, 5),
     'price', case when v_kind = 'first' then (s.prices->>'monthly')::numeric else s.extra_company_price end);
 end $$;

@@ -22,7 +22,7 @@ export function PlanButtons({ picker, hasAuto, cancelAtEnd, primaryLabel }: { pi
   const [err, setErr] = useState<string | null>(null);
   async function renew(on: boolean) {
     setMenu(false);
-    if (!on && !(await askConfirm({ title: t("cancelTitle"), message: t("cancelMsg"), confirmLabel: t("cancelYes"), tone: "danger" }))) return;
+    if (!on && !(await askConfirm({ title: t("cancelTitle"), message: t("cancelMsg") + (picker.rises ? ` ${t("cancelRises", { c: picker.rises.name, v: `$${picker.rises.price.toFixed(2)}`, p: t(`per.${picker.rises.plan}`) })}` : ""), confirmLabel: t("cancelYes"), tone: "danger" }))) return;
     const r = await post({ action: "renew", on, companyId: picker.companyId });
     if (!r.ok) setErr(r.error || t("error")); else router.refresh();
   }

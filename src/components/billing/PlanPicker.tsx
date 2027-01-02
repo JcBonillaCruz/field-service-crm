@@ -13,7 +13,7 @@ export type PickerData = {
   quotes: Record<Plan, PickerQuote>; monthlyRef: number; included: number; extraUserMonthly: number; extraUsers: number;
   extraCompany: boolean; custom: boolean; founder: { price: number; left: number } | null; firstCharge: string | null;
   current: Plan | null; mode: "new" | "change";
-  companyId?: string; main?: { id: string; name: string; brand: string; last4: string } | null; // tarjeta de la compañía principal
+  companyId?: string; rises?: { name: string; price: number; plan: Plan } | null; main?: { id: string; name: string; brand: string; last4: string } | null; // tarjeta de la compañía principal
 };
 
 export type PayForm = { clientSecret: string; publishableKey: string; version: string };

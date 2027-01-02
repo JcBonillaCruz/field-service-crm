@@ -11,6 +11,7 @@ import { useTranslations } from "next-intl";
 import { useIndustry } from "@/i18n/useIndustry";
 import AddressLine from "@/components/AddressLine";
 import Confetti from "@/components/ui/Confetti";
+import NewCompanyTerms, { cardName, useNewCompanyTerms, usd } from "@/components/billing/NewCompanyTerms";
 
 const PARTY_MS = 3200; // lo que dura la celebración antes de entrar
 
@@ -23,10 +24,16 @@ function Label({ children, opt }: { children: React.ReactNode; opt?: boolean }) 
 
 // Nueva compañía en 3 pasos (nombre · rubro y contacto · detalles y logo), con vista previa en vivo y celebración al final
 // demo: la crea el superusuario desde Zona de pruebas (mismos pasos que un cliente nuevo); se guarda por /api/admin/lab
-export default function CreateCompanyForm({ onDone, onCancel, demo, onDemoCreated }: { onDone?: () => void; onCancel?: () => void; demo?: boolean; onDemoCreated?: (id: string) => void }) {
+export default function CreateCompanyForm({ onDone, onCancel, demo, onDemoCreated, another = false }: { another?: boolean; onDone?: () => void; onCancel?: () => void; demo?: boolean; onDemoCreated?: (id: string) => void }) {
   const t = useTranslations("company");
   const tc = useTranslations("common");
   const ind = useIndustry();
+  // Paso N.8: otra compañía de quien ya paga una se cobra al crearla (con la tarjeta de la principal, o con otra en Facturación)
+  const tn = useTranslations("newCompanyTerms");
+  const { terms, main, ready } = useNewCompanyTerms(another);
+  const extra = terms?.kind === "extra";
+  const [otherCard, setOtherCard] = useState(false);
+  const withMain = extra && main && !otherCard ? main : null;
   const [f, setF] = useState({ name: "", industry: "", phone: "", email: "", website: "", address: "", service_area: "", license_no: "", tax_id: "" });
   const [logo, setLogo] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
@@ -76,9 +83,18 @@ export default function CreateCompanyForm({ onDone, onCancel, demo, onDemoCreate
       return;
     }
     const s = createClient();
-    const { data, error } = await s.rpc("create_company", { p_name: f.name.trim(), p_industry: f.industry, p_phone: f.phone });
-    if (error || !data) { setSaving(false); return setError(t("eCreate")); }
-    const id = data as string;
+    let id: string;
+    if (withMain) {
+      const r = await fetch("/api/account/company", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: f.name, industry: f.industry, phone: f.phone, mainId: withMain.id }) }).catch(() => null);
+      const j = r ? await r.json().catch(() => ({})) as { id?: string; message?: string } : {};
+      if (!r) { setSaving(false); return setError(tn("noAnswer")); } // pudo crearse: que lo revise antes de repetir
+      if (!j.id) { setSaving(false); return setError(j.message || t("eCreate")); }
+      id = j.id;
+    } else {
+      const { data, error } = await s.rpc("create_company", { p_name: f.name.trim(), p_industry: f.industry, p_phone: f.phone });
+      if (error || !data) { setSaving(false); return setError(t("eCreate")); }
+      id = data as string;
+    }
     const clean = (v: string) => v.trim() || null;
     await s.from("companies").update({
       email: clean(f.email), website: clean(f.website), address: clean(f.address), service_area: clean(f.service_area), license_no: clean(f.license_no), tax_id: clean(f.tax_id),
@@ -98,7 +114,7 @@ export default function CreateCompanyForm({ onDone, onCancel, demo, onDemoCreate
     onDone?.();
     // La pantalla donde estaba puede no existir en la compañía nueva (ej. una orden del Taller): se abre su inicio
     document.cookie = `${MODULE_COOKIE}=${moduleOf(f.industry)}; path=/; max-age=31536000; samesite=lax`;
-    window.location.assign("/dashboard");
+    window.location.assign(extra && !withMain ? "/dashboard/billing" : "/dashboard");
   }
 
   const STEPS = [t("s1"), t("s2"), t("s3")];
@@ -122,6 +138,7 @@ export default function CreateCompanyForm({ onDone, onCancel, demo, onDemoCreate
 
   return (
     <form onSubmit={handleSubmit} noValidate className="text-left">
+      {terms && <NewCompanyTerms x={terms} main={main} />}
       {/* Pasos */}
       <div className="mb-6">
         <div className="flex items-center justify-between text-[12.5px] font-medium">
@@ -220,6 +237,14 @@ export default function CreateCompanyForm({ onDone, onCancel, demo, onDemoCreate
         )}
       </div>
 
+      {step === 3 && extra && (
+        <div className="mt-5 rounded-xl border border-slate-200 px-4 py-3 text-[14px]">
+          <p className="font-semibold text-[#0b1f3a]">{withMain ? tn("today", { v: usd(terms!.price), k: cardName(withMain) }) : tn("nextStep", { v: usd(terms!.price) })}</p>
+          <p className="mt-0.5 text-[13px] text-slate-500">{withMain ? tn("monthly", { v: usd(terms!.price) }) : tn("nextStepHint")}</p>
+          {main && <button type="button" onClick={() => { setOtherCard(!otherCard); setError(""); }} className="mt-1 text-[13px] font-semibold text-[#0f766e] hover:underline">{otherCard ? tn("useSaved", { k: cardName(main) }) : tn("useOther")}</button>}
+        </div>
+      )}
+
       {error && <p role="alert" className="mt-4 text-sm text-red-600">{error}</p>}
 
       <div className="mt-6 flex gap-3">
@@ -228,13 +253,13 @@ export default function CreateCompanyForm({ onDone, onCancel, demo, onDemoCreate
         ) : onCancel ? (
           <button type="button" onClick={onCancel} className="rounded-lg border border-slate-200 bg-white px-5 py-3 text-[15px] font-medium text-slate-700 hover:bg-slate-50">{tc("cancel")}</button>
         ) : null}
-        <button type="submit" disabled={saving}
+        <button type="submit" disabled={saving || (step === 3 && !ready)}
           className="group flex flex-1 items-center justify-center gap-2 rounded-lg bg-[#0b1f3a] py-3 text-[15px] font-semibold text-white shadow-[0_8px_20px_rgba(11,31,58,0.22)] transition-all hover:bg-[#152b4d] hover:shadow-[0_10px_26px_rgba(11,31,58,0.3)] disabled:opacity-60">
-          {saving ? t("creating") : step < 3 ? tc("continue") : t("create")}
+          {saving ? t("creating") : step < 3 ? tc("continue") : withMain ? tn("createPay", { v: usd(terms!.price) }) : extra ? tn("createNext") : t("create")}
           {!saving && <svg viewBox="0 0 20 20" className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 10h12M11 5l5 5-5 5" /></svg>}
         </button>
       </div>
-      {step === 3 && !saving && <p className="mt-3 text-center text-[13px] text-slate-400">{t("nothingElse")}</p>}
+      {step === 3 && !saving && !extra && <p className="mt-3 text-center text-[13px] text-slate-400">{t("nothingElse")}</p>}
     </form>
   );
 }

@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { PAID_PLANS, PlanId, accessOf, type Billing } from "@/lib/billing";
 import { platformSettings } from "@/lib/platform";
-import { autoPayFor, founderLeft, mainPayer, quoteFor, type PaidPlan } from "@/lib/bp-billing";
+import { autoPayFor, founderLeft, mainPayer, quoteFor, wouldRise, type PaidPlan } from "@/lib/bp-billing";
 import type { PickerData } from "@/components/billing/PlanPicker";
 
 // Paso 10.4b · Datos del apartado Facturación y del selector de plan (servidor)
@@ -28,7 +28,7 @@ export async function pickerFor(db: SupabaseClient, companyId: string, owned: st
     extraCompany: qs[0].extraCompany, custom: qs[0].custom,
     founder: s.founder_price && left > 0 && !auto ? { price: s.founder_price, left } : null,
     firstCharge: first, current: auto && auto.plan ? (auto.plan as PaidPlan) : null, mode: auto ? "change" : "new",
-    companyId, main: main && owned.includes(main.id) ? { id: main.id, name: main.name, brand: main.brand, last4: main.last4 } : null,
+    companyId, rises: auto && !auto.cancelAtEnd ? await wouldRise(db, companyId).catch(() => null) : null, main: main && owned.includes(main.id) ? { id: main.id, name: main.name, brand: main.brand, last4: main.last4 } : null,
   };
 }
 
