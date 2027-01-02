@@ -46,7 +46,7 @@ function Kpi({ label, value, sub, tone, series, theme, tip, delay = 0 }: { label
   const top = Math.max(1, ...last.map(Math.abs));
   return (
     <div className="group relative animate-[bp-pop-in_0.5s_cubic-bezier(.2,.8,.2,1)_both]" style={{ animationDelay: `${delay}ms` }}>
-      <div className="pointer-events-none absolute -top-2 left-1/2 z-20 w-[min(17rem,92%)] -translate-x-1/2 -translate-y-full rounded-xl bg-[#0b1f3a] px-3.5 py-2.5 text-[12.5px] leading-snug text-white opacity-0 shadow-[0_12px_30px_rgba(11,31,58,0.28)] transition-all duration-200 group-hover:-translate-y-[calc(100%+4px)] group-hover:opacity-100">
+      <div className="pointer-events-none absolute -top-2 left-1/2 z-20 w-[min(17rem,92%)] -translate-x-1/2 -translate-y-full rounded-xl bg-[#0b1f3a] px-3.5 py-2.5 text-[12.5px] leading-snug text-white opacity-0 shadow-[0_12px_30px_rgba(11,31,58,0.28)] transition-all duration-200 group-hover:-translate-y-[calc(100%+4px)] group-hover:opacity-100 group-hover:delay-700">
         {tip}
         <span className="absolute -bottom-1.5 left-1/2 h-3 w-3 -translate-x-1/2 rotate-45 bg-[#0b1f3a]" />
       </div>
