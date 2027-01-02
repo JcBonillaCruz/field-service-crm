@@ -6,11 +6,11 @@ import type { PickerData } from "@/components/billing/PlanPicker";
 
 // Paso 10.4b · Datos del apartado Facturación y del selector de plan (servidor)
 export type BillRow = { plan: PlanId; access_until: string; extra_users: number; gift_users: number; custom_monthly: number | null; promo_note: string | null;
-  billing_name: string | null; billing_address: string | null; stripe_customer_id: string | null };
+  billing_name: string | null; billing_address: string | null; stripe_customer_id: string | null; created_at: string };
 
 export async function billingRow(db: SupabaseClient, companyId: string) {
   const { data, error } = await db.from("company_billing")
-    .select("plan, access_until, extra_users, gift_users, custom_monthly, promo_note, billing_name, billing_address, stripe_customer_id").eq("company_id", companyId).maybeSingle();
+    .select("plan, access_until, extra_users, gift_users, custom_monthly, promo_note, billing_name, billing_address, stripe_customer_id, created_at").eq("company_id", companyId).maybeSingle();
   return error ? null : (data as BillRow | null);
 }
 
@@ -33,17 +33,17 @@ export async function pickerFor(db: SupabaseClient, companyId: string, owned: st
 }
 
 // Paso N.7 · "Tus compañías": todas las del dueño en una sola lista, con su plan, su próximo cobro y su botón
-export type OwnedRow = { id: string; name: string; state: string; until: string | null; plan: PaidPlan | null; total: number; monthly: number; next: string | null; cancelAtEnd: boolean; failed: boolean; brand: string | null; last4: string | null; main: boolean; users: number; maxUsers: number; picker: PickerData | null };
+export type OwnedRow = { id: string; name: string; state: string; unpaid: boolean; until: string | null; plan: PaidPlan | null; total: number; monthly: number; next: string | null; cancelAtEnd: boolean; failed: boolean; brand: string | null; last4: string | null; main: boolean; users: number; maxUsers: number; picker: PickerData | null };
 export async function ownedCompanies(db: SupabaseClient, list: { id: string; name: string }[]): Promise<OwnedRow[]> {
   const s = await platformSettings(db), ids = list.map((c) => c.id);
   const rows = await Promise.all(list.map(async (c) => {
     const [row, auto, { data: x }, { count }] = await Promise.all([billingRow(db, c.id), autoPayFor(db, c.id), db.from("company_billing").select("extra_company").eq("company_id", c.id).maybeSingle(),
       db.from("company_members").select("user_id", { count: "exact", head: true }).eq("company_id", c.id).eq("is_active", true)]);
     if (!row) return null;
-    const a = accessOf({ company_id: c.id, plan: row.plan, access_until: row.access_until, suspended: false, suspended_reason: null, founder: false, notes: null } as Billing);
+    const a = accessOf({ company_id: c.id, plan: row.plan, access_until: row.access_until, suspended: false, suspended_reason: null, founder: false, notes: null, created_at: row.created_at } as Billing);
     const free = row.plan === "courtesy", plan = (auto?.plan ?? null) as PaidPlan | null;
     const q = free ? null : await quoteFor(db, c.id, plan ?? "monthly", s);
-    return { id: c.id, name: c.name, state: a.state, until: a.until ?? null, plan, total: q?.total ?? 0, monthly: auto && !auto.cancelAtEnd && q ? q.total / q.months : 0, next: auto && !auto.cancelAtEnd ? auto.next : null, cancelAtEnd: Boolean(auto?.cancelAtEnd),
+    return { id: c.id, name: c.name, state: a.state, unpaid: Boolean(a.unpaid && !auto), until: a.until ?? null, plan, total: q?.total ?? 0, monthly: auto && !auto.cancelAtEnd && q ? q.total / q.months : 0, next: auto && !auto.cancelAtEnd ? auto.next : null, cancelAtEnd: Boolean(auto?.cancelAtEnd),
       failed: Boolean(auto && (auto.error || auto.status === "past_due")), brand: auto?.brand ?? null, last4: auto?.last4 ?? null, main: Boolean(auto) && !(x as { extra_company?: boolean } | null)?.extra_company,
       users: count ?? 0, maxUsers: free ? 0 : (s.included_users ?? 5) + (row.extra_users ?? 0) + (row.gift_users ?? 0), picker: free ? null : await pickerFor(db, c.id, ids) } as OwnedRow;
   }));

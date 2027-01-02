@@ -80,7 +80,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
   // Ahora se cierra esa sesión normal en este aparato y se ofrece entrar al panel por su propio inicio de sesión.
   if (isAdmin && companies.length === 0) return <PanelOnly />;
   if (settings.maintenance && !isAdmin) return <Maintenance message={settings.maintenance_msg} />;
-  const access = current ? accessOf(billOf(current.id)) : null;
+  const bill = current ? billOf(current.id) : null;
+  const access = current ? accessOf(bill ? { ...bill, created_at: current.createdAt } : null) : null;
   const auto = access?.state !== "courtesy" ? autoRaw : null;
   // Paso 10.4b: con la cuenta bloqueada, el dueño o gerente sí puede entrar a Facturación (cambiar la tarjeta, pagar)
   const inBilling = (headers().get("x-bp-path") || "").startsWith("/dashboard/billing");
@@ -111,7 +112,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
     <ClockProvider now={nowIn(safeTz((colors.data as { timezone?: string | null } | null)?.timezone, headers().get("x-vercel-ip-timezone")))}>
     <AppShell user={user} companies={companies} currentId={current?.id ?? null} access={access} pay={pay} isAdmin={isAdmin} theme={theme} themeSaved={Boolean(themeCookie)}>
       <NoticeBar notices={notices} />
-      {readOnly && access && <ReadOnlyGate date={access.until ? lastDay(access.until, await getLocale()) : ""} trial={access.plan === "trial" || access.plan === "beta"} canPay={canPay} picker={roPicker} phone={settings.pay_phone} methods={settings.pay_methods} />}
+      {readOnly && access && <ReadOnlyGate unpaid={Boolean(access.unpaid)} date={access.until ? lastDay(access.until, await getLocale()) : ""} trial={access.plan === "trial" || access.plan === "beta"} canPay={canPay} picker={roPicker} phone={settings.pay_phone} methods={settings.pay_methods} />}
       {!readOnly && access && current && <PlanBanner access={access} canPay={canPay} phone={settings.pay_phone} company={current.name} auto={auto} />}
       {canPay && <Suspense fallback={null}><BillingToast /></Suspense>}
       <StatusColorsProvider stored={stored}>

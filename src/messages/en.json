@@ -12552,7 +12552,8 @@
       "active": "Active",
       "expired": "Expired",
       "suspended": "Paused",
-      "courtesy_": ""
+      "courtesy_": "",
+      "unpaid": "Not paid"
     },
     "courtesyText": "This account doesn't pay: everything is included with no end date.",
     "wontRenew": "Won't renew: access through {d}",
@@ -12691,9 +12692,13 @@
       "trial": "Free trial until {d}",
       "users": "{n} of {max} users",
       "activate": "Activate",
-      "note": "Each company is charged separately. If you change the card in the main company, it also changes for the ones using that card."
+      "note": "Each company is charged separately. If you change the card in the main company, it also changes for the ones using that card.",
+      "unpaid": "Pay to start using it",
+      "pay": "Pay {v}"
     },
-    "cancelRises": "{c} will become your main company and cost {v} {p} instead of the extra price. We'll email you at least 7 days before that charge."
+    "cancelRises": "{c} will become your main company and cost {v} {p} instead of the extra price. We'll email you at least 7 days before that charge.",
+    "unpaidPlan": "Extra company, not active",
+    "unpaidText": "It becomes active as soon as you pay."
   },
   "acct": {
     "title": "Report for your accountant",
@@ -18480,7 +18485,10 @@
     "dlErr": "The file couldn't be prepared. Try again.",
     "dlOk": "Done, check your downloads.",
     "payShort": "Pay",
-    "trialShort": "Trial ended"
+    "trialShort": "Trial ended",
+    "unpaidTitle": "This company hasn't been paid",
+    "unpaidShort": "Not paid",
+    "unpaidText": "Extra companies have no free trial. It becomes active as soon as you pay."
   },
   "help": {
     "button": "Help",

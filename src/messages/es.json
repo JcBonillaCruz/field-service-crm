@@ -12740,7 +12740,8 @@
       "active": "Activo",
       "expired": "Vencido",
       "suspended": "En pausa",
-      "courtesy_": ""
+      "courtesy_": "",
+      "unpaid": "Sin pagar"
     },
     "courtesyText": "Esta cuenta no paga: tienes todo incluido sin fecha de vencimiento.",
     "wontRenew": "No se renovará: tu acceso sigue hasta el {d}",
@@ -12879,9 +12880,13 @@
       "trial": "Prueba gratis hasta el {d}",
       "users": "{n} de {max} usuarios",
       "activate": "Activar",
-      "note": "Cada compañía se cobra por separado. Si cambias la tarjeta en la principal, cambia también para las que usan esa tarjeta."
+      "note": "Cada compañía se cobra por separado. Si cambias la tarjeta en la principal, cambia también para las que usan esa tarjeta.",
+      "unpaid": "Falta pagarla para poder usarla",
+      "pay": "Pagar {v}"
     },
-    "cancelRises": "{c} pasará a ser tu compañía principal y costará {v} {p} en lugar del precio de extra. Te avisamos por correo al menos 7 días antes de ese cobro."
+    "cancelRises": "{c} pasará a ser tu compañía principal y costará {v} {p} en lugar del precio de extra. Te avisamos por correo al menos 7 días antes de ese cobro.",
+    "unpaidPlan": "Compañía extra sin activar",
+    "unpaidText": "Se activa en cuanto la pagas."
   },
   "acct": {
     "title": "Reporte para el contador",
@@ -18668,7 +18673,10 @@
     "dlErr": "No se pudo preparar el archivo. Intenta otra vez.",
     "dlOk": "Listo, revisa tus descargas.",
     "payShort": "Pagar",
-    "trialShort": "Prueba terminada"
+    "trialShort": "Prueba terminada",
+    "unpaidTitle": "Falta pagar esta compañía",
+    "unpaidShort": "Sin pagar",
+    "unpaidText": "Las compañías extra no tienen prueba gratis. Se activa en cuanto la pagas."
   },
   "help": {
     "button": "Ayuda",

@@ -26,12 +26,12 @@ export default async function OwnedCompanies({ rows, currentId }: { rows: OwnedR
                 {r.id === currentId && <span className="text-[12px] font-semibold text-[#0f766e]">{t("mine.here")}</span>}</p>
               <p className={`mt-0.5 text-[13.5px] ${r.failed || r.state === "expired" ? "font-semibold text-red-700" : "text-[#5b6675]"}`}>
                 {r.state === "courtesy" ? t("st.courtesy") : r.failed ? t("st.failed") : r.next ? t("mine.next", { d: d(r.next) }) : r.cancelAtEnd && r.until ? t("wontRenew", { d: lastDay(r.until, locale) })
-                  : r.state === "expired" ? t("st.expired") : r.until ? t(r.state === "trial" || r.state === "beta" ? "mine.trial" : "paidThrough", { d: lastDay(r.until, locale) }) : ""}
+                  : r.unpaid ? t("mine.unpaid") : r.state === "expired" ? t("st.expired") : r.until ? t(r.state === "trial" || r.state === "beta" ? "mine.trial" : "paidThrough", { d: lastDay(r.until, locale) }) : ""}
                 {r.last4 && ` · ${(r.brand || "card").replace(/^\w/, (c) => c.toUpperCase())} •••• ${r.last4}`}</p>
               <p className="mt-0.5 text-[13px] text-[#5b6675]">{r.maxUsers ? t("mine.users", { n: r.users, max: r.maxUsers }) : t("usersNoLimit", { n: r.users })}</p>
             </div>
             {r.state !== "courtesy" && <p className="text-right text-[16px] font-bold tabular-nums text-[#0b1f3a]">{money(r.total)}<span className="block text-[12.5px] font-medium text-[#5b6675]">{t(`per.${r.plan ?? "monthly"}`)}</span></p>}
-            {r.picker && <PlanButtons picker={r.picker} hasAuto={Boolean(r.plan)} cancelAtEnd={r.cancelAtEnd} primaryLabel={t(r.plan ? "changePlan" : "mine.activate")} />}
+            {r.picker && <PlanButtons picker={r.picker} hasAuto={Boolean(r.plan)} cancelAtEnd={r.cancelAtEnd} primaryLabel={r.plan ? t("changePlan") : r.unpaid ? t("mine.pay", { v: money(r.total) }) : t("mine.activate")} />}
           </li>
         ))}
       </ul>
