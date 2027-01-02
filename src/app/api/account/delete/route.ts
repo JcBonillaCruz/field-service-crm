@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient as createAdmin } from "@supabase/supabase-js";
 import { getSession } from "@/lib/session";
+import { stopBilling } from "@/lib/bp-billing";
 
 export const dynamic = "force-dynamic";
 
@@ -17,12 +18,18 @@ export async function POST(req: Request) {
   const admin = createAdmin(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 
   const { data: mine } = await supabase.from("company_members").select("company_id, role").eq("user_id", user.id);
+  const last: string[] = []; // organizaciones donde es el único dueño
   for (const m of mine ?? []) {
     if (m.role === "owner") {
       const { count } = await admin.from("company_members").select("user_id", { count: "exact", head: true })
         .eq("company_id", m.company_id).eq("role", "owner").eq("is_active", true).neq("user_id", user.id);
-      if (!count) { await admin.from("companies").delete().eq("id", m.company_id); continue; }
+      if (!count) last.push(m.company_id);
     }
+  }
+  // Primero se cancelan los cobros automáticos: si Stripe no contesta, no se borra nada
+  try { for (const id of last) await stopBilling(admin, id); } catch (e) { console.error("[account/delete] stripe", (e as Error).message); return NextResponse.json({ error: "We couldn't cancel your automatic payment, so nothing was deleted. Try again in a few minutes." }, { status: 502 }); }
+  for (const m of mine ?? []) {
+    if (last.includes(m.company_id)) { await admin.from("companies").delete().eq("id", m.company_id); continue; }
     await admin.from("company_members").delete().eq("company_id", m.company_id).eq("user_id", user.id);
   }
   await admin.from("notification_reads").delete().eq("user_id", user.id);

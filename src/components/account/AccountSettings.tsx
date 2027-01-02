@@ -209,7 +209,7 @@ export default function AccountSettings({ user, companies, currentId }: { user: 
       </div>
 
       <Modal open={creating} onClose={() => setCreating(false)} title={t("newOrg")} width="max-w-xl">
-        <CreateCompanyForm onDone={() => setCreating(false)} onCancel={() => setCreating(false)} />
+        <CreateCompanyForm another onDone={() => setCreating(false)} onCancel={() => setCreating(false)} />
       </Modal>
       <Modal open={delOpen} onClose={() => !delBusy && setDelOpen(false)} title={t("deleteQ")}>
         <p className="text-[14px] leading-relaxed text-slate-600">{t("deleteBody")}</p>

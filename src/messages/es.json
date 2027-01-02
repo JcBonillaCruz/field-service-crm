@@ -335,7 +335,7 @@
     "cantLeave": "No se pudo salir. Intenta de nuevo.",
     "deleteQ": "¿Borrar {name}?",
     "leaveQ": "¿Salir de {name}?",
-    "deleteBody": "Esto borra para siempre la organización con todos sus clientes, cotizaciones, facturas y registros de dinero. No se puede recuperar. Las personas con acceso conservan sus propias cuentas.",
+    "deleteBody": "Esto borra para siempre la organización con todos sus clientes, cotizaciones, facturas y registros de dinero, y cancela su plan: no se te vuelve a cobrar. No se puede recuperar. Las personas con acceso conservan sus propias cuentas. Si es la que pagas a precio normal y tienes una extra, la extra pasa al precio normal; te avisamos por correo antes de cobrarla.",
     "leaveBody": "Perderás el acceso a esta organización.",
     "backupDone": "Respaldo descargado ✓",
     "backupBusy": "Preparando respaldo…",
@@ -347,7 +347,8 @@
     "open": "Abrir",
     "business": "Negocio",
     "newOrg": "Nueva organización",
-    "newOrgHint": "Agrega otro negocio con sus propios clientes y facturas"
+    "newOrgHint": "Agrega otro negocio con sus propios clientes y facturas",
+    "cantStopBilling": "No pudimos cancelar su pago automático, así que no se borró nada. Intenta otra vez en unos minutos."
   },
   "profile": {
     "close": "Cerrar perfil",
@@ -7735,7 +7736,8 @@
       "used": "Esta invitación ya la usó otra cuenta.",
       "notFound": "Esta invitación no existe.",
       "sql": "Primero corre el SQL del Paso 4.3 (Equipo) en Supabase.",
-      "generic": "Algo salió mal. Inténtalo de nuevo."
+      "generic": "Algo salió mal. Inténtalo de nuevo.",
+      "seats": "Ya están ocupados todos los usuarios de este plan. El dueño puede agregar más en Facturación o desactivar a alguien."
     }
   },
   "teamView": {
@@ -12738,7 +12740,8 @@
       "active": "Activo",
       "expired": "Vencido",
       "suspended": "En pausa",
-      "courtesy_": ""
+      "courtesy_": "",
+      "unpaid": "Sin pagar"
     },
     "courtesyText": "Esta cuenta no paga: tienes todo incluido sin fecha de vencimiento.",
     "wontRenew": "No se renovará: tu acceso sigue hasta el {d}",
@@ -12784,7 +12787,7 @@
     "fLang": "En español e inglés",
     "noAppFree": "Los colaboradores que solo van por nombre (sin app) no cuentan como usuarios.",
     "howOften": "¿Cada cuánto quieres pagar?",
-    "extraCompanyNote": "Ya pagas otra empresa: esta te sale a precio de empresa extra.",
+    "extraCompanyNote": "Ya pagas otra empresa: esta te sale a precio de empresa extra y tiene sus propios usuarios.",
     "customNote": "Tienes un precio especial.",
     "p": {
       "monthly": "Mensual",
@@ -12857,7 +12860,33 @@
     "payTitle": "Pagar tu plan",
     "payToday": "Pagas hoy",
     "activatePlan": "Activar plan",
-    "saveCard": "Guardar tarjeta"
+    "saveCard": "Guardar tarjeta",
+    "otherCard": "Otra tarjeta",
+    "otherCardHint": "La escribes en el siguiente paso.",
+    "mainCard": "La misma tarjeta de {c}",
+    "useOther": "Usar otra tarjeta",
+    "useMain": "Usar la tarjeta de {c}",
+    "activateLater": "Activar por {v}",
+    "payNow": "Pagar {v} ahora",
+    "canUseMain": "Puedes pagarla con {k}, la tarjeta de {c}.",
+    "paidByMain": "Esta compañía se cobra a la tarjeta de {c}. Para cambiarla, abre {c} y entra a Formas de pago.",
+    "mine": {
+      "title": "Tus compañías ({n})",
+      "total": "Total al mes",
+      "totalAvg": "Equivale al mes a",
+      "main": "Principal",
+      "here": "Estás aquí",
+      "next": "Próximo cobro: {d}",
+      "trial": "Prueba gratis hasta el {d}",
+      "users": "{n} de {max} usuarios",
+      "activate": "Activar",
+      "note": "Cada compañía se cobra por separado. Si cambias la tarjeta en la principal, cambia también para las que usan esa tarjeta.",
+      "unpaid": "Falta pagarla para poder usarla",
+      "pay": "Pagar {v}"
+    },
+    "cancelRises": "{c} pasará a ser tu compañía principal y costará {v} {p} en lugar del precio de extra. Te avisamos por correo al menos 7 días antes de ese cobro.",
+    "unpaidPlan": "Compañía extra sin activar",
+    "unpaidText": "Se activa en cuanto la pagas."
   },
   "acct": {
     "title": "Reporte para el contador",
@@ -18644,7 +18673,10 @@
     "dlErr": "No se pudo preparar el archivo. Intenta otra vez.",
     "dlOk": "Listo, revisa tus descargas.",
     "payShort": "Pagar",
-    "trialShort": "Prueba terminada"
+    "trialShort": "Prueba terminada",
+    "unpaidTitle": "Falta pagar esta compañía",
+    "unpaidShort": "Sin pagar",
+    "unpaidText": "Las compañías extra no tienen prueba gratis. Se activa en cuanto la pagas."
   },
   "help": {
     "button": "Ayuda",
@@ -18865,5 +18897,25 @@
         "b": "El domingo de 2:00 a 3:00 a.m. BrightPro puede estar más lento. Tu información está segura."
       }
     }
+  },
+  "newCompanyTerms": {
+    "extra": "{v} al mes, como compañía extra",
+    "extraHint": "Se cobra al crearla, a tu {k}. Sin contrato: la cancelas o la borras cuando quieras.",
+    "first": "{n} días gratis, luego {v} al mes",
+    "same": "Comparte tu prueba, que termina el {d}",
+    "ended": "Tu prueba o tu plan ya terminó",
+    "sameHint": "Cuando pagues una compañía, cada compañía extra cuesta {v} al mes.",
+    "free": "Incluida sin costo en tu cuenta",
+    "team": "Tiene sus propios usuarios, hasta {n}. Tu equipo actual no pasa a esta compañía: aquí solo entras tú hasta que invites a alguien.",
+    "extraNoCard": "Se cobra al crearla. Pones tu tarjeta en el último paso.",
+    "today": "Hoy pagas {v} con tu {k}",
+    "monthly": "Después, {v} cada mes en esta misma fecha. En Facturación puedes pasarla a 3 meses, 6 meses o anual.",
+    "nextStep": "Cuesta {v} al mes",
+    "nextStepHint": "Al crearla pasas a Facturación para poner la tarjeta. Queda activa cuando pagas.",
+    "useOther": "Usar otra tarjeta",
+    "useSaved": "Usar mi {k}",
+    "createPay": "Crear y pagar {v}",
+    "createNext": "Crear e ir a pagar",
+    "noAnswer": "Se cortó la conexión. Recarga la página y mira si la compañía ya aparece en tu lista antes de intentar otra vez."
   }
 }

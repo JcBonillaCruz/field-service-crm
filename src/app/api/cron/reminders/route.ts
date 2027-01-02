@@ -7,6 +7,8 @@ import { appOrigin } from "@/lib/team";
 import { processBillingNotices } from "@/lib/billing-notify";
 import { processFinancingReminders, processRecurringReminders } from "@/lib/financing-reminders";
 import { processLeadRealerts } from "@/lib/booking-server";
+import { promoteExtras } from "@/lib/bp-billing";
+import { stripeReady } from "@/lib/stripe";
 import { processQuoteFollowups } from "@/lib/quote-followups";
 
 export const runtime = "nodejs";
@@ -51,8 +53,10 @@ export async function GET(request: NextRequest) {
   // Paso F.1: gastos fijos que se pagan a mano (renta, luz…)
   const bills = await processRecurringReminders(db, appOrigin(`https://${request.headers.get("host")}`)).catch(() => 0);
   const billing = await processBillingNotices(db, appOrigin(`https://${request.headers.get("host")}`)).catch(() => 0);
+  // Paso N.8: compañías extra que se quedaron sin principal → precio normal, con aviso de 7 días o más
+  const promoted = stripeReady() ? await promoteExtras(db).catch(() => 0) : 0;
   // Paso 11.6: seguimiento automático de cotizaciones sin respuesta (solo compañías que lo encendieron)
   const followups = await processQuoteFollowups(db, appOrigin(`https://${request.headers.get("host")}`)).catch(() => 0);
   await db.from("push_log").delete().lt("created_at", new Date(Date.now() - 30 * 86400000).toISOString());
-  return NextResponse.json({ ok: true, sent, reminders, recurring, maintenance, billing, followups, financing, bills });
+  return NextResponse.json({ ok: true, sent, reminders, recurring, maintenance, billing, promoted, followups, financing, bills });
 }

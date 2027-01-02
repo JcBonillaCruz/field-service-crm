@@ -45,6 +45,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   // Velocidad (10 dic): TODO lo que el panel necesita sale en UNA sola tanda en paralelo.
   // Antes eran 5 tandas una detrás de otra (colores → planes → cobro automático → avisos → tour) y cada tanda esperaba a la anterior.
   const ids = companies.map((c) => c.id);
+  const mine = companies.filter((c) => c.role === "owner").map((c) => c.id);
   const canPay = Boolean(current && (current.role === "owner" || current.role === "manager"));
   const card = stripeReady();
   const mayTour = Boolean(current && (current.role === "owner" || current.role === "manager") && Date.now() - new Date(current.createdAt).getTime() < 14 * 864e5);
@@ -79,17 +80,18 @@ export default async function DashboardLayout({ children }: { children: React.Re
   // Ahora se cierra esa sesión normal en este aparato y se ofrece entrar al panel por su propio inicio de sesión.
   if (isAdmin && companies.length === 0) return <PanelOnly />;
   if (settings.maintenance && !isAdmin) return <Maintenance message={settings.maintenance_msg} />;
-  const access = current ? accessOf(billOf(current.id)) : null;
+  const bill = current ? billOf(current.id) : null;
+  const access = current ? accessOf(bill ? { ...bill, created_at: current.createdAt } : null) : null;
   const auto = access?.state !== "courtesy" ? autoRaw : null;
   // Paso 10.4b: con la cuenta bloqueada, el dueño o gerente sí puede entrar a Facturación (cambiar la tarjeta, pagar)
   const inBilling = (headers().get("x-bp-path") || "").startsWith("/dashboard/billing");
   // Paso N.2: prueba o plan vencido → se ve todo y se puede descargar, pero no agregar ni cambiar. Solo la cuenta pausada por BrightPro se cierra.
   const readOnly = Boolean(current && access?.state === "expired" && !isAdmin);
-  const roPicker = readOnly && card && canPay ? await (async () => { const db = admin(); return db ? pickerFor(db, current!.id).catch(() => null) : null; })() : null;
+  const roPicker = readOnly && card && canPay ? await (async () => { const db = admin(); return db ? pickerFor(db, current!.id, mine).catch(() => null) : null; })() : null;
   if (current && access && blocked(access) && !readOnly && !isAdmin && !(inBilling && canPay)) {
     const others = companies.filter((c) => c.id !== current.id && !blocked(accessOf(billOf(c.id)))).map((c) => ({ id: c.id, name: c.name }));
     const db = card && canPay ? admin() : null;
-    const picker = db ? await pickerFor(db, current.id).catch(() => null) : null;
+    const picker = db ? await pickerFor(db, current.id, mine).catch(() => null) : null;
     return <PlanLock access={access} settings={settings} companyName={current.name} isOwner={canPay} others={others} card={card} auto={auto} picker={picker} />;
   }
   let notices: Notice[] = [];
@@ -110,7 +112,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
     <ClockProvider now={nowIn(safeTz((colors.data as { timezone?: string | null } | null)?.timezone, headers().get("x-vercel-ip-timezone")))}>
     <AppShell user={user} companies={companies} currentId={current?.id ?? null} access={access} pay={pay} isAdmin={isAdmin} theme={theme} themeSaved={Boolean(themeCookie)}>
       <NoticeBar notices={notices} />
-      {readOnly && access && <ReadOnlyGate date={access.until ? lastDay(access.until, await getLocale()) : ""} trial={access.plan === "trial" || access.plan === "beta"} canPay={canPay} picker={roPicker} phone={settings.pay_phone} methods={settings.pay_methods} />}
+      {readOnly && access && <ReadOnlyGate unpaid={Boolean(access.unpaid)} date={access.until ? lastDay(access.until, await getLocale()) : ""} trial={access.plan === "trial" || access.plan === "beta"} canPay={canPay} picker={roPicker} phone={settings.pay_phone} methods={settings.pay_methods} />}
       {!readOnly && access && current && <PlanBanner access={access} canPay={canPay} phone={settings.pay_phone} company={current.name} auto={auto} />}
       {canPay && <Suspense fallback={null}><BillingToast /></Suspense>}
       <StatusColorsProvider stored={stored}>

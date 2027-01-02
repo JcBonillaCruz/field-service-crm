@@ -13,6 +13,7 @@ export type PickerData = {
   quotes: Record<Plan, PickerQuote>; monthlyRef: number; included: number; extraUserMonthly: number; extraUsers: number;
   extraCompany: boolean; custom: boolean; founder: { price: number; left: number } | null; firstCharge: string | null;
   current: Plan | null; mode: "new" | "change";
+  companyId?: string; rises?: { name: string; price: number; plan: Plan } | null; main?: { id: string; name: string; brand: string; last4: string } | null; // tarjeta de la compañía principal
 };
 
 export type PayForm = { clientSecret: string; publishableKey: string; version: string };
@@ -23,11 +24,12 @@ export default function PlanPicker({ open, onClose, data }: { open: boolean; onC
   const t = useTranslations("billingPage");
   const locale = useLocale();
   const router = useRouter();
-  const [sel, setSel] = useState<Plan | "founder">(data.current ?? "annual");
+  const [sel, setSel] = useState<Plan | "founder">(data.current ?? (data.extraCompany ? "monthly" : "annual"));
   const [users, setUsers] = useState(data.extraUsers);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [today, setToday] = useState<string | null>(null); // total de hoy con código de promoción
+  const [saved, setSaved] = useState(Boolean(data.main)); // pagar con la tarjeta de la principal
   const [form, setForm] = useState<PayForm | null>(null); // la tarjeta se pone aquí mismo, sin salir de BrightPro
   const months = sel === "founder" ? 0 : PLAN_MONTHS[sel];
   const base = sel === "founder" ? data.founder?.price ?? 0 : data.quotes[sel].base;
@@ -37,11 +39,11 @@ export default function PlanPicker({ open, onClose, data }: { open: boolean; onC
 
   async function go(embedded = true) {
     setBusy(true); setErr(null);
-    const call = (url: string, body: unknown) => fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+    const call = (url: string, body: unknown) => fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ companyId: data.companyId, ...(body as object) }) })
       .then(async (r) => ({ ok: r.ok, j: (await r.json().catch(() => ({}))) as Partial<PayForm> & { url?: string; error?: string } })).catch(() => ({ ok: false, j: { error: t("error") } as Partial<PayForm> & { url?: string; error?: string } }));
     let r;
     if (sel === "founder") r = await call("/api/billing/manage", { action: "founder", embedded });
-    else if (data.mode === "new") r = await call("/api/billing/subscribe", { plan: sel, extraUsers: users, embedded });
+    else if (data.mode === "new") r = await call("/api/billing/subscribe", saved && data.main ? { plan: sel, extraUsers: users, mainId: data.main.id } : { plan: sel, extraUsers: users, embedded });
     else {
       if (users !== data.extraUsers) { const x = await call("/api/billing/manage", { action: "extras", users }); if (!x.ok) { setErr(x.j.error || t("error")); setBusy(false); return; } }
       r = sel === data.current ? { ok: true, j: {} } : await call("/api/billing/manage", { action: "change", plan: sel });
@@ -152,11 +154,18 @@ export default function PlanPicker({ open, onClose, data }: { open: boolean; onC
             <div className="flex justify-between text-[15px]"><b>{t("total")}</b><b>{money(total)}</b></div>
             {data.mode === "new" && sel !== "founder" && first && <p className="text-[12.5px] text-[#5b6675]">{t("firstChargeOn", { d: first })}</p>}
             {data.mode === "change" && sel !== data.current && sel !== "founder" && <p className="text-[12.5px] text-[#5b6675]">{t("changeNote")}</p>}
+            {data.mode === "new" && sel !== "founder" && data.main && (
+              <div className="rounded-xl border border-[#e6e9ed] px-3.5 py-3 text-[13px]">
+                <p className="font-bold text-[#0b1f3a]">{saved ? `${data.main.brand.replace(/^\w/, (c) => c.toUpperCase())} •••• ${data.main.last4}` : t("otherCard")}</p>
+                <p className="text-[#5b6675]">{saved ? t("mainCard", { c: data.main.name }) : t("otherCardHint")}</p>
+                <button type="button" onClick={() => { setSaved(!saved); setErr(null); }} className="mt-1 font-bold text-[#0f766e] hover:underline">{saved ? t("useOther") : t("useMain", { c: data.main.name })}</button>
+              </div>
+            )}
             {err && <p role="alert" className="break-words text-[12.5px] font-semibold text-red-600">{err}</p>}
             <button type="button" disabled={busy || (data.mode === "change" && sel === data.current && users === data.extraUsers)} onClick={() => go()}
               className="mt-1 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#0b1f3a] text-[15px] font-extrabold text-white transition-colors hover:bg-[#152b4d] disabled:opacity-50">
               {busy && <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />}
-              {data.mode === "change" ? t("saveChange") : t("continuePay")}
+              {data.mode === "change" ? t("saveChange") : saved && data.main && sel !== "founder" ? t(first ? "activateLater" : "payNow", { v: money(total) }) : t("continuePay")}
             </button>
             <p className="text-center text-[11.5px] text-[#5b6675]">{t("secure")}</p>
           </div>

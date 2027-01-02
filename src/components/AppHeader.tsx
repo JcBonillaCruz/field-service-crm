@@ -109,7 +109,7 @@ export default function AppHeader({
             </button>
             <h2 id="new-company-title" className="text-xl font-semibold text-[#0b1f3a]">{t("newCompany")}</h2>
             <p className="mt-1 mb-6 text-sm text-slate-500">{t("newCompanyHint")}</p>
-            <CreateCompanyForm onDone={() => setCreating(false)} onCancel={() => setCreating(false)} />
+            <CreateCompanyForm another onDone={() => setCreating(false)} onCancel={() => setCreating(false)} />
           </div>
           </div>
         </div>

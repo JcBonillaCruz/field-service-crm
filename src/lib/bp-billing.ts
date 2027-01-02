@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { PAID_PLANS, PLAN_MONTHS, type PlanId, type PlatformSettings } from "@/lib/billing";
 import { platformSettings } from "@/lib/platform";
+import { esc, supportInbox, supportMail } from "@/lib/support-mail";
 import { STRIPE_V2_VERSION, StripeError, ensureWalletDomain, publishableKey, stripe } from "@/lib/stripe";
 
 // =====================================================================
@@ -42,7 +43,8 @@ export async function autoPayFor(db: SupabaseClient, companyId: string) {
 export type Quote = { plan: PaidPlan; months: number; base: number; extraUsers: number; extraUserEach: number; total: number; extraCompany: boolean; custom: boolean };
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
-// ¿El dueño ya paga otra empresa? Entonces esta es "empresa extra"
+// ¿El dueño ya paga otra empresa a precio normal? Entonces esta es "empresa extra".
+// (Una que se paga como extra no cuenta: si contara, las dos saldrían a precio de extra.)
 async function ownsOtherPaid(db: SupabaseClient, companyId: string) {
   const { data: co } = await db.from("companies").select("owner_id").eq("id", companyId).maybeSingle();
   const owner = (co as { owner_id: string } | null)?.owner_id;
@@ -50,21 +52,44 @@ async function ownsOtherPaid(db: SupabaseClient, companyId: string) {
   const { data: others } = await db.from("companies").select("id").eq("owner_id", owner).neq("id", companyId);
   const ids = ((others ?? []) as { id: string }[]).map((o) => o.id);
   if (!ids.length) return false;
-  const { data: bills } = await db.from("company_billing").select("plan, access_until, auto_renew").in("company_id", ids);
-  return ((bills ?? []) as { plan: string; access_until: string; auto_renew: boolean | null }[])
-    .some((b) => isPaidPlan(b.plan) && (b.auto_renew || new Date(b.access_until).getTime() > Date.now()));
+  const { data: bills } = await db.from("company_billing").select("plan, access_until, auto_renew, extra_company").in("company_id", ids);
+  return ((bills ?? []) as { plan: string; access_until: string; auto_renew: boolean | null; extra_company: boolean | null }[])
+    .some((b) => !b.extra_company && (b.auto_renew || (isPaidPlan(b.plan) && new Date(b.access_until).getTime() > Date.now())));
 }
 
-export async function quoteFor(db: SupabaseClient, companyId: string, plan: PaidPlan, settings?: PlatformSettings, extraUsersOverride?: number): Promise<Quote> {
+// Paso N.7 · La compañía principal del mismo dueño: la que ya paga con tarjeta. Las extras se pueden cobrar a esa tarjeta.
+export type MainPayer = { id: string; name: string; customer: string; subscription: string; brand: string; last4: string };
+export async function mainPayer(db: SupabaseClient, companyId: string): Promise<MainPayer | null> {
+  const { data: co } = await db.from("companies").select("owner_id").eq("id", companyId).maybeSingle();
+  const owner = (co as { owner_id: string } | null)?.owner_id;
+  return owner ? mainPayerOf(db, owner, companyId) : null;
+}
+export async function mainPayerOf(db: SupabaseClient, owner: string, skip?: string): Promise<MainPayer | null> {
+  const { data: others } = await db.from("companies").select("id, name").eq("owner_id", owner).order("created_at");
+  const list = ((others ?? []) as { id: string; name: string }[]).filter((c) => c.id !== skip);
+  if (!list.length) return null;
+  const { data: bills } = await db.from("company_billing").select("company_id, stripe_customer_id, stripe_subscription_id, sub_status, auto_renew, extra_company, paid_by, card_brand, card_last4").in("company_id", list.map((c) => c.id));
+  const rows = (bills ?? []) as { company_id: string; stripe_customer_id: string | null; stripe_subscription_id: string | null; sub_status: string | null; auto_renew: boolean | null; extra_company: boolean | null; paid_by: string | null; card_brand: string | null; card_last4: string | null }[];
+  for (const c of list) {
+    const b = rows.find((r) => r.company_id === c.id);
+    if (b?.auto_renew && !b.extra_company && !b.paid_by && b.stripe_customer_id && b.stripe_subscription_id && b.card_last4 && ["active", "trialing"].includes(b.sub_status || ""))
+      return { id: c.id, name: c.name, customer: b.stripe_customer_id, subscription: b.stripe_subscription_id, brand: b.card_brand || "card", last4: b.card_last4 };
+  }
+  return null;
+}
+
+export async function quoteFor(db: SupabaseClient, companyId: string, plan: PaidPlan, settings?: PlatformSettings, extraUsersOverride?: number, asMain = false): Promise<Quote> {
   const s = settings ?? await platformSettings(db);
-  const { data } = await db.from("company_billing").select("custom_monthly, extra_users").eq("company_id", companyId).maybeSingle();
-  const b = (data ?? {}) as { custom_monthly?: number | null; extra_users?: number | null };
+  const { data } = await db.from("company_billing").select("custom_monthly, extra_users, extra_company, stripe_subscription_id, sub_status").eq("company_id", companyId).maybeSingle();
+  const b = (data ?? {}) as { custom_monthly?: number | null; extra_users?: number | null; extra_company?: boolean | null; stripe_subscription_id?: string | null; sub_status?: string | null };
   const months = PLAN_MONTHS[plan];
-  const extraCompany = await ownsOtherPaid(db, companyId);
+  // Con pago automático andando se respeta el precio con el que se contrató
+  const live = Boolean(b.stripe_subscription_id) && ["active", "trialing", "past_due"].includes(b.sub_status || "");
+  const extraCompany = asMain ? false : live ? Boolean(b.extra_company) : await ownsOtherPaid(db, companyId);
   const custom = b.custom_monthly != null;
   // El mismo descuento del periodo se aplica a la empresa extra y al precio especial
   const ratio = s.prices.monthly > 0 ? s.prices[plan] / s.prices.monthly : months;
-  const monthly = custom ? Number(b.custom_monthly) : extraCompany ? (s.extra_company_price ?? 15) : s.prices.monthly;
+  const monthly = custom ? Number(b.custom_monthly) : extraCompany ? (s.extra_company_price ?? 10) : s.prices.monthly;
   const base = custom || extraCompany ? r2(monthly * ratio) : s.prices[plan];
   const extraUsers = Math.max(0, extraUsersOverride ?? Number(b.extra_users ?? 0));
   const extraUserEach = r2((s.extra_user_price ?? 5) * months);
@@ -118,7 +143,8 @@ async function openSession(o: Ctx, params: Record<string, unknown>, cancel: stri
   return { url: s.url };
 }
 
-export async function startCheckout(db: SupabaseClient, o: Ctx & { plan: PaidPlan; extraUsers?: number }) {
+// Lo que se revisa antes de contratar: que no tenga ya un plan andando, su precio y desde cuándo se le cobra
+async function readyToPay(db: SupabaseClient, o: { companyId: string; plan: PaidPlan; extraUsers?: number }) {
   const { data: b } = await db.from("company_billing").select("plan, access_until, stripe_subscription_id, sub_status").eq("company_id", o.companyId).maybeSingle();
   const bill = b as { plan: PlanId; access_until: string; stripe_subscription_id: string | null; sub_status: string | null } | null;
   if (!bill) throw new Error("This company has no billing record.");
@@ -127,11 +153,52 @@ export async function startCheckout(db: SupabaseClient, o: Ctx & { plan: PaidPla
   if (o.extraUsers != null) await db.from("company_billing").update({ extra_users: Math.max(0, Math.min(500, Math.round(o.extraUsers))) }).eq("company_id", o.companyId);
 
   const q = await quoteFor(db, o.companyId, o.plan);
-  const customer = await customerFor(db, o.companyId, o.companyName, o.email);
   // Primer cobro: 1 día antes del bloqueo si quedan más de 3 días; si no, en este momento
   const firstCharge = new Date(bill.access_until).getTime() - DAY;
   const deferred = firstCharge - Date.now() > 3 * DAY ? Math.floor(firstCharge / 1000) : undefined;
-  const meta = { company_id: o.companyId, plan: o.plan, months: String(q.months) };
+  const meta = { company_id: o.companyId, plan: o.plan, months: String(q.months), ...(q.extraCompany ? { extra_company: "1" } : {}) } as Record<string, string>;
+  return { q, deferred, meta };
+}
+
+// Paso N.7 · Activar una compañía extra con la tarjeta de la principal: sin volver a escribirla. Es un cobro aparte en la misma tarjeta.
+// Si la tarjeta no pasa, no se activa nada (error_if_incomplete) y se ofrece usar otra.
+export async function startWithMain(db: SupabaseClient, o: { companyId: string; companyName: string; plan: PaidPlan; extraUsers?: number; lang: "en" | "es"; mainId: string }) {
+  const { q, deferred, meta } = await readyToPay(db, o);
+  const main = await mainPayer(db, o.companyId);
+  if (!main || main.id !== o.mainId) throw new Error(o.lang === "es" ? "Tu compañía principal ya no tiene una tarjeta activa. Usa otra tarjeta." : "Your main company no longer has an active card. Use another card.");
+  // Las extras usan la tarjeta predeterminada del cliente de Stripe: así, al cambiarla en la principal, cambia para todas
+  const cust = await stripe<{ invoice_settings?: { default_payment_method?: string | null } }>(`/v1/customers/${main.customer}`);
+  if (!cust.invoice_settings?.default_payment_method) {
+    const ms = await stripe<Sub>(`/v1/subscriptions/${main.subscription}`);
+    const pm = typeof ms.default_payment_method === "string" ? ms.default_payment_method : ms.default_payment_method?.id;
+    if (!pm) throw new Error("Card not found.");
+    await stripe(`/v1/customers/${main.customer}`, { method: "POST", params: { invoice_settings: { default_payment_method: pm } } });
+  }
+  const recurring = { interval: "month", interval_count: q.months };
+  const line = async (quantity: number, each: number, name: string) => ({ quantity, price_data: { currency: "usd", unit_amount: Math.round(each * 100), recurring, product: await productFor(`BrightPro · ${name} · ${o.companyName}`.slice(0, 240)) } });
+  const its = [await line(1, q.base, label(o.plan, o.lang)), ...(q.extraUsers > 0 ? [await line(q.extraUsers, q.extraUserEach, extraLabel(o.lang))] : [])];
+  const s = await stripe<Sub>("/v1/subscriptions", { method: "POST", idempotency: `bp-main-${o.companyId}-${o.plan}-${q.extraUsers}-${Math.floor(Date.now() / 60000)}`, params: {
+    customer: main.customer, items: its, off_session: true, payment_behavior: "error_if_incomplete", metadata: { ...meta, paid_by: main.id }, ...(deferred ? { trial_end: deferred } : {}),
+  } }).catch(async (e) => {
+    if (e instanceof StripeError && e.status === 402) throw new Error(o.lang === "es" ? "Esa tarjeta no pasó y no se activó nada. Usa otra tarjeta." : "That card was declined and nothing was activated. Use another card.");
+    // Se cortó a medias: ¿Stripe sí la creó? Si sí, se sigue con ella (si no, quedaría cobrando sin compañía)
+    const l = await stripe<{ data: Sub[] }>("/v1/subscriptions", { params: { customer: main.customer, limit: 100 } });
+    const made = l.data.find((x) => x.metadata?.company_id === o.companyId && ["active", "trialing"].includes(x.status));
+    if (made) return made;
+    throw e;
+  });
+  // Ya está pagada: si anotarla falla, no se repite el cobro; el aviso de Stripe (webhook) la termina de anotar
+  await db.from("company_billing").update({ stripe_subscription_id: s.id }).eq("company_id", o.companyId);
+  try {
+    await syncSubscription(db, s.id);
+    const invs = await stripe<{ data: Invoice[] }>("/v1/invoices", { params: { subscription: s.id, limit: 3 } });
+    for (const inv of invs.data) await recordInvoice(db, inv);
+  } catch (e) { console.error("[billing] activada pero no anotada", s.id, (e as Error).message); }
+}
+
+export async function startCheckout(db: SupabaseClient, o: Ctx & { plan: PaidPlan; extraUsers?: number }) {
+  const { q, deferred, meta } = await readyToPay(db, o);
+  const customer = await customerFor(db, o.companyId, o.companyName, o.email);
   return openSession(o, {
       mode: "subscription", customer, client_reference_id: o.companyId,
       line_items: items(q, o.lang),
@@ -197,9 +264,11 @@ export async function syncSubscription(db: SupabaseClient, subId: string) {
   const end = subEnd(s);
   const plan = isPaidPlan(s.metadata?.plan) ? s.metadata!.plan : null;
   const extra = s.items.data.find((i) => i.price && s.items.data.indexOf(i) > 0);
+  // Una extra que se cobra a la tarjeta de la principal usa el cliente de Stripe de la principal: no se anota como suyo
+  const by = s.metadata?.paid_by && s.metadata.paid_by !== companyId ? ((await db.from("companies").select("id").eq("id", s.metadata.paid_by).maybeSingle()).data as { id: string } | null)?.id ?? null : null;
   await db.from("company_billing").update({
-    stripe_customer_id: s.customer, stripe_subscription_id: s.id,
-    auto_renew: alive && !s.cancel_at_period_end, sub_status: s.status, sub_plan: plan,
+    ...(by ? {} : { stripe_customer_id: s.customer }), paid_by: alive ? by : null, stripe_subscription_id: s.id,
+    auto_renew: alive && !s.cancel_at_period_end, sub_status: s.status, sub_plan: plan, extra_company: alive && s.metadata?.extra_company === "1",
     ...(card ? { card_brand: card.brand ?? null, card_last4: card.last4 ?? null } : {}),
     ...(alive ? { extra_users: extra?.quantity ?? 0 } : {}),
     cancel_at_period_end: Boolean(s.cancel_at_period_end),
@@ -273,6 +342,77 @@ export async function setExtraUsers(db: SupabaseClient, companyId: string, n: nu
   await syncSubscription(db, sub.id);
 }
 
+// ---------------------------------------------------------------------
+// Paso N.8 · El dueño ya no tiene una compañía a precio normal: su extra más antigua pasa a ser la principal, a precio normal.
+//  - Siempre con 7 días o más de aviso por correo: si su próximo cobro es antes, ese cobro sale igual y el cambio queda para el siguiente
+//    (esto corre al terminar la principal y otra vez cada día).
+//  - No cobra nada hoy. No aplica si tiene una compañía de cortesía o si la extra tiene precio especial.
+// ---------------------------------------------------------------------
+const NOTICE = 7 * DAY;
+export async function promoteExtras(db: SupabaseClient, onlyOwner?: string) {
+  const { data } = await db.from("company_billing").select("company_id, custom_monthly, companies!company_billing_company_id_fkey!inner(owner_id, name, created_at)").eq("extra_company", true).eq("auto_renew", true).in("sub_status", ["active", "trialing"]);
+  type R = { company_id: string; custom_monthly: number | null; companies: { owner_id: string; name: string; created_at: string } };
+  const rows = ((data ?? []) as unknown as R[]).filter((r) => !onlyOwner || r.companies.owner_id === onlyOwner).sort((a, b) => a.companies.created_at.localeCompare(b.companies.created_at));
+  let n = 0;
+  for (const owner of Array.from(new Set(rows.map((r) => r.companies.owner_id)))) {
+    try {
+      const r = rows.find((x) => x.companies.owner_id === owner)!;
+      if (r.custom_monthly != null || (await ownsOtherPaid(db, r.company_id))) continue;
+      const { data: all } = await db.from("companies").select("id").eq("owner_id", owner);
+      const { count: free } = await db.from("company_billing").select("company_id", { count: "exact", head: true }).eq("plan", "courtesy").in("company_id", ((all ?? []) as { id: string }[]).map((c) => c.id));
+      if (free) continue;
+      const sub = await liveSub(db, r.company_id);
+      const next = sub ? subEnd(sub) : null;
+      if (!sub || sub.cancel_at_period_end || !next || next * 1000 - Date.now() < NOTICE) continue;
+      const plan = isPaidPlan(sub.metadata?.plan) ? sub.metadata!.plan : "monthly";
+      const before = await quoteFor(db, r.company_id, plan), q = await quoteFor(db, r.company_id, plan, undefined, undefined, true);
+      const { data: info } = await db.rpc("admin_companies", { p_company: r.company_id });
+      const who = ((info ?? []) as { owner_email: string | null; owner_language: string | null }[])[0];
+      const es = who?.owner_language !== "en", lang = es ? "es" : "en";
+      await stripe(`/v1/subscriptions/${sub.id}`, { method: "POST", params: {
+        items: [{ id: sub.items.data[0].id, quantity: 1, price_data: { currency: "usd", unit_amount: Math.round(q.base * 100), recurring: { interval: "month", interval_count: q.months }, product: await productFor(`BrightPro · ${label(plan, lang)} · ${r.companies.name}`.slice(0, 240)) } }],
+        metadata: { ...(sub.metadata ?? {}), extra_company: "" }, proration_behavior: "none" } });
+      await syncSubscription(db, sub.id);
+      n++;
+      if (who?.owner_email) {
+        const usd = (x: number) => `$${x.toFixed(2)}`, day = new Date(next * 1000).toLocaleDateString(es ? "es-US" : "en-US", { timeZone: "America/Chicago", day: "numeric", month: "long", year: "numeric" });
+        const m = es
+          ? { s: `Cambia el precio de ${r.companies.name} en BrightPro`, p: [`${r.companies.name} tenía precio de compañía extra porque pagabas otra compañía a precio normal. Como esa ya no está activa, ${r.companies.name} pasa a ser tu compañía principal.`, `Desde el ${day} pagas ${usd(q.total)} en lugar de ${usd(before.total)}. Hoy no se te cobra nada.`, "Si no quieres seguir, cancela la renovación en Facturación antes de esa fecha."] }
+          : { s: `The price of ${r.companies.name} in BrightPro is changing`, p: [`${r.companies.name} had the extra-company price because you were paying for another company at the regular price. Since that one is no longer active, ${r.companies.name} becomes your main company.`, `From ${day} you pay ${usd(q.total)} instead of ${usd(before.total)}. Nothing is charged today.`, "If you don't want to continue, cancel the renewal in Billing before that date."] };
+        const sent = await supportMail({ to: who.owner_email, replyTo: supportInbox(), subject: m.s, text: m.p.join("\n\n"),
+          html: `<div style="font-family:Arial,sans-serif;color:#0b1f3a;max-width:560px;font-size:15px;line-height:1.55"><h2 style="margin:0 0 12px">${esc(m.s)}</h2>${m.p.map((x) => `<p style="margin:0 0 12px">${esc(x)}</p>`).join("")}</div>` });
+        if (!sent) console.error("[billing] no salió el aviso de cambio de precio", r.company_id);
+      }
+    } catch (e) { console.error("[billing] promoteExtras", owner, (e as Error).message); }
+  }
+  return n;
+}
+
+// Si esta es la única a precio normal, ¿qué extra subiría al cancelarla? (para decirlo antes de que confirme)
+export async function wouldRise(db: SupabaseClient, companyId: string): Promise<{ name: string; price: number; plan: PaidPlan } | null> {
+  const { data: me } = await db.from("companies").select("owner_id, company_billing!company_billing_company_id_fkey(extra_company)").eq("id", companyId).maybeSingle();
+  const m = me as unknown as { owner_id: string; company_billing: { extra_company: boolean } | { extra_company: boolean }[] | null } | null;
+  const mine = Array.isArray(m?.company_billing) ? m?.company_billing[0] : m?.company_billing;
+  if (!m || mine?.extra_company) return null;
+  const { data: cos } = await db.from("companies").select("id, name").eq("owner_id", m.owner_id).neq("id", companyId).order("created_at");
+  const list = (cos ?? []) as { id: string; name: string }[];
+  if (!list.length) return null;
+  const { data: bs } = await db.from("company_billing").select("company_id, plan, access_until, auto_renew, extra_company, sub_status, sub_plan, custom_monthly").in("company_id", list.map((c) => c.id));
+  const b = (bs ?? []) as { company_id: string; plan: string; access_until: string; auto_renew: boolean | null; extra_company: boolean | null; sub_status: string | null; sub_plan: string | null; custom_monthly: number | null }[];
+  if (b.some((x) => x.plan === "courtesy" || (!x.extra_company && (x.auto_renew || (isPaidPlan(x.plan) && new Date(x.access_until).getTime() > Date.now()))))) return null;
+  const c = list.find((l) => b.some((x) => x.company_id === l.id && x.extra_company && x.auto_renew && ["active", "trialing"].includes(x.sub_status || "")));
+  const x = c && b.find((y) => y.company_id === c.id);
+  if (!c || !x || x.custom_monthly != null) return null;
+  const plan = isPaidPlan(x.sub_plan) ? x.sub_plan : "monthly";
+  return { name: c.name, plan, price: (await quoteFor(db, c.id, plan, undefined, undefined, true)).total };
+}
+
+// La compañía se va a borrar: se cancela su suscripción hoy mismo, para que nunca se le vuelva a cobrar
+export async function stopBilling(db: SupabaseClient, companyId: string) {
+  const sub = await liveSub(db, companyId);
+  if (sub && !["canceled", "incomplete_expired"].includes(sub.status)) await stripe(`/v1/subscriptions/${sub.id}`, { method: "DELETE" });
+}
+
 export async function setRenewal(db: SupabaseClient, companyId: string, renew: boolean) {
   const sub = await liveSub(db, companyId);
   if (!sub) throw new Error("There's no automatic payment.");
@@ -298,9 +438,12 @@ async function customerOf(db: SupabaseClient, companyId: string) {
 
 export type BillInvoice = { id: string; number: string; status: string; amount: number; date: string; pdf: string | null; url: string | null; what: string };
 export async function listInvoices(db: SupabaseClient, companyId: string): Promise<BillInvoice[]> {
-  const customer = await customerOf(db, companyId);
-  if (!customer) return [];
-  const r = await stripe<{ data: Invoice[] }>("/v1/invoices", { params: { customer, limit: 100 } });
+  const { data: b } = await db.from("company_billing").select("stripe_customer_id, stripe_subscription_id, paid_by").eq("company_id", companyId).maybeSingle();
+  const row = b as { stripe_customer_id: string | null; stripe_subscription_id: string | null; paid_by: string | null } | null;
+  // La principal ve todas las facturas de su tarjeta; una extra, solo las suyas
+  const which = row?.paid_by && row.stripe_subscription_id ? { subscription: row.stripe_subscription_id } : row?.stripe_customer_id ? { customer: row.stripe_customer_id } : null;
+  if (!which) return [];
+  const r = await stripe<{ data: Invoice[] }>("/v1/invoices", { params: { ...which, limit: 100 } });
   return r.data.filter((i) => i.status !== "draft" && (i.total > 0 || i.amount_paid > 0)).map((i) => ({
     id: i.id, number: i.number || i.id.slice(-8).toUpperCase(),
     status: i.status === "paid" ? "paid" : i.status === "open" ? (i.amount_due > 0 ? "due" : "open") : i.status,
@@ -331,6 +474,8 @@ export async function listCards(db: SupabaseClient, companyId: string): Promise<
 
 // Agregar tarjeta: Checkout en modo "setup" (Stripe guarda la tarjeta; BrightPro nunca la ve)
 export async function startAddCard(db: SupabaseClient, o: Ctx) {
+  const { data: pb } = await db.from("company_billing").select("paid_by").eq("company_id", o.companyId).maybeSingle();
+  if ((pb as { paid_by: string | null } | null)?.paid_by) throw new Error(o.lang === "es" ? "Esta compañía se paga con la tarjeta de tu compañía principal. Cámbiala ahí." : "This company is paid with your main company's card. Change it there.");
   const customer = await customerFor(db, o.companyId, o.companyName, o.email);
   return openSession(o, {
     mode: "setup", customer, currency: "usd", allowed_payment_method_types: ["card"], billing_address_collection: "required", metadata: { company_id: o.companyId, purpose: "card" },
@@ -350,6 +495,18 @@ export async function setDefaultCard(db: SupabaseClient, companyId: string, pm: 
     const open = await stripe<{ data: { id: string }[] }>("/v1/invoices", { params: { subscription: sub.id, status: "open", limit: 3 } });
     for (const inv of open.data) await stripe(`/v1/invoices/${inv.id}/pay`, { method: "POST", params: { payment_method: pm } }).catch(() => null);
   }
+  // Las compañías extra que se cobran a esta tarjeta ya toman la nueva; si alguna tenía un cobro pendiente, se intenta otra vez
+  for (const id of await extrasOf(db, companyId)) {
+    const open = await stripe<{ data: { id: string }[] }>("/v1/invoices", { params: { subscription: id, status: "open", limit: 3 } });
+    for (const inv of open.data) await stripe(`/v1/invoices/${inv.id}/pay`, { method: "POST", params: { payment_method: pm } }).catch(() => null);
+    await syncSubscription(db, id);
+  }
+}
+
+// Suscripciones vivas de las compañías extra que se cobran a la tarjeta de esta
+export async function extrasOf(db: SupabaseClient, companyId: string) {
+  const { data } = await db.from("company_billing").select("stripe_subscription_id, sub_status").eq("paid_by", companyId);
+  return ((data ?? []) as { stripe_subscription_id: string | null; sub_status: string | null }[]).filter((r) => r.stripe_subscription_id && ["active", "trialing", "past_due"].includes(r.sub_status || "")).map((r) => r.stripe_subscription_id as string);
 }
 
 export async function removeCard(db: SupabaseClient, companyId: string, pm: string) {
@@ -357,7 +514,7 @@ export async function removeCard(db: SupabaseClient, companyId: string, pm: stri
   const c = cards.find((x) => x.id === pm);
   if (!c) throw new Error("Card not found.");
   const ap = await autoPayFor(db, companyId);
-  if (c.isDefault && ap?.on && cards.length === 1) throw new Error("Add another card first: automatic payment needs one.");
+  if (c.isDefault && cards.length === 1 && (ap?.on || (await extrasOf(db, companyId)).length > 0)) throw new Error("Add another card first: automatic payment needs one.");
   if (c.isDefault && cards.length > 1) await setDefaultCard(db, companyId, cards.find((x) => x.id !== pm)!.id);
   await stripe(`/v1/payment_methods/${pm}/detach`, { method: "POST" });
 }
@@ -439,7 +596,11 @@ export async function handleBillingEvent(db: SupabaseClient, type: string, objec
     const companyId = await recordFailure(db, await stripe<Invoice>(`/v1/invoices/${objectId}`));
     if (companyId) return { failed: companyId };
   } else if (type.startsWith("customer.subscription.")) {
-    await syncSubscription(db, objectId);
+    const r = await syncSubscription(db, objectId);
+    if (r && r.sub.status === "canceled") {
+      const { data: co } = await db.from("companies").select("owner_id").eq("id", r.companyId).maybeSingle();
+      if (co) await promoteExtras(db, (co as { owner_id: string }).owner_id);
+    }
   }
   return null;
 }

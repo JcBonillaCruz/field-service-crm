@@ -17,7 +17,7 @@ type Picker = React.ComponentProps<typeof PlanPickerButton>["data"];
 //   con "Elegir plan y pagar" y "Descargar mi información".
 // - Si tocan crear, editar o guardar, sale una ventana que lo explica (la base de datos es la que de verdad lo impide).
 // =====================================================================
-export default function ReadOnlyGate({ date, trial, canPay, picker, phone, methods }: { date: string; trial: boolean; canPay: boolean; picker: Picker | null; phone: string; methods: string }) {
+export default function ReadOnlyGate({ date, trial, unpaid = false, canPay, picker, phone, methods }: { unpaid?: boolean; date: string; trial: boolean; canPay: boolean; picker: Picker | null; phone: string; methods: string }) {
   const t = useTranslations("readOnly");
   const paying = (usePathname() ?? "").startsWith("/dashboard/billing"); // la pantalla de pagar se queda encendida
   const [pop, setPop] = useState<"" | "stop" | "download">("");
@@ -101,14 +101,14 @@ export default function ReadOnlyGate({ date, trial, canPay, picker, phone, metho
   const dark = "inline-flex h-11 items-center justify-center whitespace-nowrap rounded-xl bg-[#0b1f3a] px-5 text-[14.5px] font-bold text-white transition-colors hover:bg-[#152b4d]";
   const light = "inline-flex h-11 items-center justify-center whitespace-nowrap rounded-xl border border-[#cbd5df] bg-white px-5 text-[14.5px] font-semibold text-[#0b1f3a] transition-colors hover:border-[#0b1f3a]";
   const pay = canPay && (picker ? <PlanPickerButton data={picker} label={t("pay")} className={dark} /> : <a href="/dashboard/billing" className={dark}>{t("pay")}</a>);
-  const title = t(trial ? "trialTitle" : "planTitle");
+  const title = t(unpaid ? "unpaidTitle" : trial ? "trialTitle" : "planTitle");
   const choose = () => { setTip(false); if (picker) setPlans(true); else window.location.href = "/dashboard/billing"; };
   const pill = "bp-alert inline-flex items-center gap-2 whitespace-nowrap rounded-full bg-[#c9531c] font-semibold text-white transition-colors hover:bg-[#ad4514]";
   const clock = <svg viewBox="0 0 24 24" className="h-[18px] w-[18px] shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>;
   const message = (
     <>
       <p className="hidden text-[17px] font-bold text-[#0b1f3a] lg:block">{title}</p>
-      <p className="text-[14.5px] leading-snug text-[#3f4f63] lg:mt-1">{t(canPay ? "text" : "teamText", { date })}</p>
+      <p className="text-[14.5px] leading-snug text-[#3f4f63] lg:mt-1">{unpaid ? t("unpaidText") : t(canPay ? "text" : "teamText", { date })}</p>
       {canPay && (
         <div className="mt-4 flex flex-col gap-2">
           <button type="button" onClick={choose} className={dark}>{t("pay")}</button>
@@ -124,7 +124,7 @@ export default function ReadOnlyGate({ date, trial, canPay, picker, phone, metho
       {/* Computadora: en la barra de arriba */}
       {slot && createPortal(
         <div role="status" data-plan-tip="" className="relative flex items-center gap-2" onMouseEnter={show} onMouseLeave={hide} onFocus={show} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) hide(); }}>
-          <button type="button" onClick={show} aria-expanded={tip} className={`${pill} h-10 px-3.5 text-[14px]`}><span className="hidden xl:block">{clock}</span><span className="hidden xl:inline">{title}</span><span className="xl:hidden">{t(trial ? "trialShort" : "planTitle")}</span></button>
+          <button type="button" onClick={show} aria-expanded={tip} className={`${pill} h-10 px-3.5 text-[14px]`}><span className="hidden xl:block">{clock}</span><span className="hidden xl:inline">{title}</span><span className="xl:hidden">{t(unpaid ? "unpaidShort" : trial ? "trialShort" : "planTitle")}</span></button>
           {canPay && <button type="button" onClick={choose} className="hidden h-10 items-center whitespace-nowrap rounded-full bg-[#0b1f3a] px-4 text-[14px] font-semibold text-white transition-colors hover:bg-[#152b4d] min-[1700px]:inline-flex">{t("pay")}</button>}
           {tip && (
             <div className="absolute left-1/2 top-full z-50 w-[23rem] -translate-x-1/2 pt-2.5">

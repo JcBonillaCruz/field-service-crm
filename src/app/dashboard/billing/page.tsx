@@ -6,7 +6,8 @@ import { accessOf, lastDay, type Billing } from "@/lib/billing";
 import { platformSettings } from "@/lib/platform";
 import { stripeReady } from "@/lib/stripe";
 import { autoPayFor, quoteFor, type PaidPlan } from "@/lib/bp-billing";
-import { billingRow, pickerFor } from "@/lib/billing-data";
+import { billingRow, ownedCompanies, pickerFor } from "@/lib/billing-data";
+import OwnedCompanies from "@/components/billing/OwnedCompanies";
 import { DetailsButton, PlanButtons } from "@/components/billing/SubscriptionActions";
 
 export const dynamic = "force-dynamic";
@@ -17,7 +18,7 @@ const kicker = "text-[11.5px] font-bold uppercase tracking-[0.06em] text-[#5b667
 
 // Paso 10.4b · Facturación › Suscripción: tu plan, forma de pago, datos de facturación y lo que usas
 export default async function BillingSubscription() {
-  const { current, user } = await getSession();
+  const { current, user, companies } = await getSession();
   const t = await getTranslations("billingPage");
   const locale = await getLocale();
   const db = admin();
@@ -29,10 +30,12 @@ export default async function BillingSubscription() {
   const d = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleDateString(locale, { month: "short", day: "numeric", year: "numeric", timeZone: "America/Chicago" }) : "—");
 
   if (!row) return <section className={card}><p className="text-[14px] text-[#5b6675]">{t("notReady")}</p></section>;
-  const access = accessOf({ company_id: current.id, plan: row.plan, access_until: row.access_until, suspended: false, suspended_reason: null, founder: false, notes: null } as Billing);
+  const access = accessOf({ company_id: current.id, plan: row.plan, access_until: row.access_until, suspended: false, suspended_reason: null, founder: false, notes: null, created_at: row.created_at } as Billing);
   const courtesy = row.plan === "courtesy";
+  const owned = companies.filter((c) => c.role === "owner").map((c) => ({ id: c.id, name: c.name }));
+  const mine = stripeReady() && current.role === "owner" && owned.length > 1 ? await ownedCompanies(db, owned) : [];
   const card$ = stripeReady() && !courtesy;
-  const picker = card$ ? await pickerFor(db, current.id) : null;
+  const picker = card$ ? await pickerFor(db, current.id, owned.map((c) => c.id)) : null;
   const plan = (auto?.plan ?? null) as PaidPlan | null;
   const q = plan ? await quoteFor(db, current.id, plan, settings) : null;
   const failed = Boolean(auto && (auto.error || auto.status === "past_due"));
@@ -53,19 +56,21 @@ export default async function BillingSubscription() {
         </div>
       )}
 
+      {mine.some((m) => m.state !== "courtesy") && <OwnedCompanies rows={mine} currentId={current.id} />}
+
       <div className="grid gap-4 md:grid-cols-2">
         <section className={card}>
           <div className="flex items-start justify-between gap-3">
             <div><p className={kicker}>{t("yourPlanK")}</p>
-              <h2 className="mt-1 text-[15.5px] font-semibold text-[#0b1f3a]">{courtesy ? t("courtesyPlan") : plan ? `BrightPro · ${t(`p.${plan}`)}` : access.state === "trial" || access.state === "beta" ? t("trialPlan") : t("phonePlan")}</h2></div>
+              <h2 className="mt-1 text-[15.5px] font-semibold text-[#0b1f3a]">{courtesy ? t("courtesyPlan") : plan ? `BrightPro · ${t(`p.${plan}`)}` : access.unpaid ? t("unpaidPlan") : access.state === "trial" || access.state === "beta" ? t("trialPlan") : t("phonePlan")}</h2></div>
             <span className={`whitespace-nowrap rounded-full px-2.5 py-1 text-[12px] font-bold ${failed ? "bg-red-50 text-red-700" : access.state === "expired" ? "bg-red-50 text-red-700" : "bg-[#e9f7f4] text-[#0f766e]"}`}>
-              {failed ? t("st.failed") : courtesy ? t("st.courtesy") : t(`st.${access.state}`)}</span>
+              {failed ? t("st.failed") : courtesy ? t("st.courtesy") : access.unpaid ? t("st.unpaid") : t(`st.${access.state}`)}</span>
           </div>
           {courtesy ? <p className="mt-3 text-[14px] text-[#5b6675]">{t("courtesyText")}</p> : <>
             {q && <p className="mt-2.5 text-[19px] font-bold text-[#0b1f3a]">{money(q.total)} <span className="text-[13px] font-medium text-[#5b6675]">{t(`per.${q.plan}`)}</span></p>}
             <p className="mt-1 text-[13.5px] text-[#5b6675]">
               {auto ? (auto.cancelAtEnd ? t("wontRenew", { d: lastDay(row.access_until, locale) }) : t("autoRenews", { d: d(auto.next) }))
-                : access.until ? (access.state === "trial" || access.state === "beta" ? t("trialEnds", { d: lastDay(access.until, locale), n: access.daysLeft }) : t("paidThrough", { d: lastDay(access.until, locale) })) : ""}
+                : access.unpaid ? t("unpaidText") : access.until ? (access.state === "trial" || access.state === "beta" ? t("trialEnds", { d: lastDay(access.until, locale), n: access.daysLeft }) : t("paidThrough", { d: lastDay(access.until, locale) })) : ""}
             </p>
             {row.promo_note && <p className="mt-2 inline-block rounded-lg bg-[#fff7ed] px-2.5 py-1 text-[12.5px] font-semibold text-[#c2410c]">{row.promo_note}</p>}
             {picker && <div className="mt-5"><PlanButtons picker={picker} hasAuto={Boolean(auto)} cancelAtEnd={Boolean(auto?.cancelAtEnd)} primaryLabel={auto ? t("changePlan") : t("turnOnAuto")} /></div>}
@@ -81,7 +86,7 @@ export default async function BillingSubscription() {
               <span className="flex h-[34px] w-[52px] items-center justify-center rounded-[7px] bg-[#1a2a6c] text-[11px] font-extrabold italic text-white">{(auto.brand || "card").toUpperCase().slice(0, 4)}</span>
               <div><p className="text-[16px] font-extrabold text-[#0b1f3a]">{(auto.brand || "Card").replace(/^\w/, (c) => c.toUpperCase())} •••• {auto.last4}</p><p className="text-[13px] text-[#5b6675]">{t("defaultCard")}</p></div>
             </div>
-          ) : <p className="mt-4 text-[14px] text-[#5b6675]">{courtesy ? t("noCardNeeded") : t("noCard")}</p>}
+          ) : <p className="mt-4 text-[14px] text-[#5b6675]">{courtesy ? t("noCardNeeded") : picker?.main ? t("canUseMain", { k: `${picker.main.brand.replace(/^\w/, (c) => c.toUpperCase())} •••• ${picker.main.last4}`, c: picker.main.name }) : t("noCard")}</p>}
           {!courtesy && <p className="mt-4 text-[13px] text-[#5b6675]">{t("invoiceByEmail")}</p>}
         </section>
       </div>

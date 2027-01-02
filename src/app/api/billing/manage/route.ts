@@ -14,12 +14,14 @@ export const dynamic = "force-dynamic";
 // =====================================================================
 export async function POST(req: Request) {
   if (!stripeReady()) return NextResponse.json({ error: "Card payments aren't available yet." }, { status: 501 });
-  const { user, current } = await getSession();
+  const { user, current: here, companies } = await getSession();
+  const b = (await req.json().catch(() => ({}))) as { action?: string; plan?: unknown; users?: unknown; on?: unknown; pm?: unknown; name?: unknown; address?: unknown; embedded?: unknown; companyId?: unknown };
+  // Paso N.7: desde la principal el dueño maneja el plan de sus otras compañías
+  const current = typeof b.companyId === "string" && b.companyId !== here?.id ? companies.find((c) => c.id === b.companyId && c.role === "owner") ?? null : here;
   if (!current) return NextResponse.json({ error: "No company selected." }, { status: 400 });
   if (current.role !== "owner" && current.role !== "manager") return NextResponse.json({ error: "Only the owner or a manager can manage billing." }, { status: 403 });
   const db = admin();
   if (!db) return NextResponse.json({ error: "Server key missing." }, { status: 500 });
-  const b = (await req.json().catch(() => ({}))) as { action?: string; plan?: unknown; users?: unknown; on?: unknown; pm?: unknown; name?: unknown; address?: unknown; embedded?: unknown };
   const lang = requestLocale() === "es" ? "es" : "en"; // el idioma que se ve en la pantalla
   const ctx = { companyId: current.id, companyName: current.name, email: user.email, origin: originOf(req), lang, embedded: b.embedded === true } as const;
   const pm = typeof b.pm === "string" && /^pm_[A-Za-z0-9]+$/.test(b.pm) ? b.pm : "";

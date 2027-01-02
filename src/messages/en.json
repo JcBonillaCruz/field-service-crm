@@ -335,7 +335,7 @@
     "cantLeave": "Couldn't leave. Try again.",
     "deleteQ": "Delete {name}?",
     "leaveQ": "Leave {name}?",
-    "deleteBody": "This permanently deletes the organization with all its customers, quotes, invoices and money records. It can't be recovered. People with access to it keep their own accounts.",
+    "deleteBody": "This permanently deletes the organization with all its customers, quotes, invoices and money records, and cancels its plan: you won't be charged again. It can't be recovered. People with access to it keep their own accounts. If it's the one you pay at the regular price and you have an extra one, the extra moves to the regular price; we email you before charging it.",
     "leaveBody": "You'll lose access to this organization.",
     "backupDone": "Backup downloaded ✓",
     "backupBusy": "Preparing backup…",
@@ -347,7 +347,8 @@
     "open": "Open",
     "business": "Business",
     "newOrg": "New organization",
-    "newOrgHint": "Add another business with its own customers and invoices"
+    "newOrgHint": "Add another business with its own customers and invoices",
+    "cantStopBilling": "We couldn't cancel its automatic payment, so nothing was deleted. Try again in a few minutes."
   },
   "profile": {
     "close": "Close profile",
@@ -7547,7 +7548,8 @@
       "used": "This invitation was already used by another account.",
       "notFound": "This invitation doesn't exist.",
       "sql": "Run the SQL for Paso 4.3 (Team) in Supabase first.",
-      "generic": "Something went wrong. Try again."
+      "generic": "Something went wrong. Try again.",
+      "seats": "All the user spots in this plan are taken. The owner can add more in Billing or deactivate someone."
     }
   },
   "teamView": {
@@ -12550,7 +12552,8 @@
       "active": "Active",
       "expired": "Expired",
       "suspended": "Paused",
-      "courtesy_": ""
+      "courtesy_": "",
+      "unpaid": "Not paid"
     },
     "courtesyText": "This account doesn't pay: everything is included with no end date.",
     "wontRenew": "Won't renew: access through {d}",
@@ -12596,7 +12599,7 @@
     "fLang": "In English and Spanish",
     "noAppFree": "Crew members listed by name only (no app) don't count as users.",
     "howOften": "How often do you want to pay?",
-    "extraCompanyNote": "You already pay for another company: this one gets the extra-company price.",
+    "extraCompanyNote": "You already pay for another company: this one gets the extra-company price and has its own users.",
     "customNote": "You have a special price.",
     "p": {
       "monthly": "Monthly",
@@ -12669,7 +12672,33 @@
     "payTitle": "Pay for your plan",
     "payToday": "Due today",
     "activatePlan": "Start plan",
-    "saveCard": "Save card"
+    "saveCard": "Save card",
+    "otherCard": "Another card",
+    "otherCardHint": "You'll enter it in the next step.",
+    "mainCard": "The same card as {c}",
+    "useOther": "Use another card",
+    "useMain": "Use {c}'s card",
+    "activateLater": "Activate for {v}",
+    "payNow": "Pay {v} now",
+    "canUseMain": "You can pay with {k}, the card from {c}.",
+    "paidByMain": "This company is charged to {c}'s card. To change it, open {c} and go to Payment methods.",
+    "mine": {
+      "title": "Your companies ({n})",
+      "total": "Monthly total",
+      "totalAvg": "Works out per month to",
+      "main": "Main",
+      "here": "You're here",
+      "next": "Next charge: {d}",
+      "trial": "Free trial until {d}",
+      "users": "{n} of {max} users",
+      "activate": "Activate",
+      "note": "Each company is charged separately. If you change the card in the main company, it also changes for the ones using that card.",
+      "unpaid": "Pay to start using it",
+      "pay": "Pay {v}"
+    },
+    "cancelRises": "{c} will become your main company and cost {v} {p} instead of the extra price. We'll email you at least 7 days before that charge.",
+    "unpaidPlan": "Extra company, not active",
+    "unpaidText": "It becomes active as soon as you pay."
   },
   "acct": {
     "title": "Report for your accountant",
@@ -18456,7 +18485,10 @@
     "dlErr": "The file couldn't be prepared. Try again.",
     "dlOk": "Done, check your downloads.",
     "payShort": "Pay",
-    "trialShort": "Trial ended"
+    "trialShort": "Trial ended",
+    "unpaidTitle": "This company hasn't been paid",
+    "unpaidShort": "Not paid",
+    "unpaidText": "Extra companies have no free trial. It becomes active as soon as you pay."
   },
   "help": {
     "button": "Help",
@@ -18677,5 +18709,25 @@
         "b": "On Sunday from 2:00 to 3:00 a.m. BrightPro may be slower. Your information is safe."
       }
     }
+  },
+  "newCompanyTerms": {
+    "extra": "{v} a month, as an extra company",
+    "extraHint": "It's charged when you create it, to your {k}. No contract: cancel or delete it anytime.",
+    "first": "{n} days free, then {v} a month",
+    "same": "It shares your trial, which ends on {d}",
+    "ended": "Your trial or plan has ended",
+    "sameHint": "Once you pay for one company, each extra company is {v} a month.",
+    "free": "Included in your account at no cost",
+    "team": "It has its own users, up to {n}. Your current team doesn't move to this company: only you have access until you invite someone.",
+    "extraNoCard": "It's charged when you create it. You enter your card in the last step.",
+    "today": "Today you pay {v} with your {k}",
+    "monthly": "After that, {v} every month on this same date. In Billing you can switch to 3 months, 6 months or annual.",
+    "nextStep": "It costs {v} a month",
+    "nextStepHint": "Once created, you go to Billing to enter the card. It becomes active when you pay.",
+    "useOther": "Use another card",
+    "useSaved": "Use my {k}",
+    "createPay": "Create and pay {v}",
+    "createNext": "Create and go pay",
+    "noAnswer": "The connection dropped. Reload the page and check if the company is already in your list before trying again."
   }
 }

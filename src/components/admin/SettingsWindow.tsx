@@ -97,7 +97,7 @@ export default function SettingsWindow({ initial, admins, env, onClose }: { init
                 <label className="block text-[12.5px] font-bold text-[#0b1f3a]">{t("x.extraUserPrice")}
                   <input className={`${fld} mt-1.5`} inputMode="decimal" value={s.extra_user_price ?? 5} onChange={(e) => setS({ ...s, extra_user_price: Number(e.target.value) || 0 })} /></label>
                 <label className="block text-[12.5px] font-bold text-[#0b1f3a]">{t("x.extraCompanyPrice")}
-                  <input className={`${fld} mt-1.5`} inputMode="decimal" value={s.extra_company_price ?? 15} onChange={(e) => setS({ ...s, extra_company_price: Number(e.target.value) || 0 })} /></label>
+                  <input className={`${fld} mt-1.5`} inputMode="decimal" value={s.extra_company_price ?? 10} onChange={(e) => setS({ ...s, extra_company_price: Number(e.target.value) || 0 })} /></label>
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="block text-[12.5px] font-bold text-[#0b1f3a]">{t("x.founderPrice")}
