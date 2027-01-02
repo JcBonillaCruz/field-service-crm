@@ -141,7 +141,7 @@ export default async function SharePage({ params, searchParams }: { params: { to
         </div>
       )}
       <div className="px-2 py-6 sm:px-6 print:p-0">
-        <DocPaper doc={doc} lines={p.lines ?? []} prefs={prefs} companyName={company} status={status} lang={lang} cardPct={doc.kind === "invoice" ? pct : 0} />
+        <DocPaper doc={doc} lines={p.lines ?? []} prefs={prefs} companyName={company} status={status} lang={lang} tz={safeTz(zone)} cardPct={doc.kind === "invoice" ? pct : 0} />
       </div>
       {signed.some((x) => x.signedUrl) && (
         <section className="mx-auto max-w-[860px] px-4 pb-8 print:hidden">

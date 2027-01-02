@@ -16,6 +16,7 @@ export type PdfInput = {
   org: { address?: string; phone?: string; email?: string; website?: string }; pdf: PdfSettings; whiteLabel: boolean;
   hideZero?: boolean; variant?: "full" | "delivery" | "packing";
   photos?: { name: string; bytes: Uint8Array }[]; // fotos del trabajo (4 por hoja)
+  tz?: string; // zona de la compañía para la fecha de la firma
   lang?: DocLang; // Paso 6.2d: idioma del cliente
   cardPct?: number; // Paso 10b: precio con tarjeta (0 = no se muestra)
 };
@@ -637,7 +638,7 @@ export async function buildSalesPdf(inputRaw: PdfInput): Promise<Uint8Array> {
     text(L.signedBy, M, sy - base, { f: bold, color: INK }); sy -= base + 10;
     if (sign) { page.drawImage(sign, { x: M, y: sy - sh, width: sign.width * sc, height: sh }); sy -= sh + 4; }
     page.drawLine({ start: { x: M, y: sy }, end: { x: M + 230, y: sy }, thickness: 0.6, color: MUTED }); sy -= base + 3;
-    text(`${doc.signed_name} - ${docDate(doc.signed_at, lang)}`, M, sy, { color: TEXT });
+    text(`${doc.signed_name} - ${docDate(doc.signed_at, lang, input.tz)}`, M, sy, { color: TEXT });
     y = MV + 40;
   }
   if (variant !== "full") {

@@ -6,6 +6,7 @@ import { cardPctFor, docCardPct } from "@/lib/stripe-sync";
 import { cardView } from "@/lib/card-price";
 import { logoSize } from "@/lib/email-logo";
 import { loadDoc } from "@/lib/sales-server";
+import { companyTz } from "@/lib/company-day";
 import { buildSalesPdf, pdfFileName } from "@/lib/sales-pdf";
 import { emailHtml, ensureToken, loadPhotos, pdfInputFrom } from "@/lib/sales-mail";
 import { isDocLang } from "@/lib/doc-lang";
@@ -59,7 +60,7 @@ export async function sendSalesDoc(i: SendInput): Promise<SendResult> {
   const pct = online.active ? await docCardPct(sdb, d.doc) : 0; // Paso 10d: el cliente ve el precio normal
   const view = cardView(d.doc, d.lines, pct);
   if (i.attachPdf !== false) {
-    const bytes = await buildSalesPdf({ ...pdfInputFrom(d, undefined, lang), photos: await loadPhotos(supabase, d.doc, d.files, d.lines), cardPct: pct });
+    const bytes = await buildSalesPdf({ ...pdfInputFrom(d, undefined, lang), photos: await loadPhotos(supabase, d.doc, d.files, d.lines), cardPct: pct, tz: await companyTz(supabase, companyId) });
     attachments.push({ filename: pdfFileName(d.doc), content: Buffer.from(bytes).toString("base64") });
   }
   for (const f of d.files.filter((x) => (i.fileIds ?? []).includes(x.id))) {

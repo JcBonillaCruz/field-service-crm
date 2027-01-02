@@ -105,12 +105,13 @@ const ES: Dict = {
 export const docTx = (lang: DocLang): Dict => (lang === "es" ? ES : EN);
 
 // Fechas como en el documento: "20 Oct 2026" / "20 oct 2026"
-export function docDate(v: string | null | undefined, lang: DocLang) {
+// tz: zona de la compañía. En el servidor es UTC y de noche la firma salía con la fecha y la hora de mañana
+export function docDate(v: string | null | undefined, lang: DocLang, tz?: string) {
   if (!v) return "";
-  return new Date(v.length === 10 ? `${v}T12:00:00` : v).toLocaleDateString(lang === "es" ? "es-US" : "en-GB", { day: "2-digit", month: "short", year: "numeric" });
+  return new Date(v.length === 10 ? `${v}T12:00:00` : v).toLocaleDateString(lang === "es" ? "es-US" : "en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: v.length === 10 ? undefined : tz });
 }
-export function docDateTime(v: string, lang: DocLang) {
-  return new Date(v).toLocaleString(lang === "es" ? "es-US" : "en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: true });
+export function docDateTime(v: string, lang: DocLang, tz?: string) {
+  return new Date(v).toLocaleString(lang === "es" ? "es-US" : "en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: true, timeZone: tz });
 }
 export const docTitle = (lang: DocLang, kind: Kind, variant: Variant = "full") => {
   const t = docTx(lang).title;

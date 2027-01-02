@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { DEFAULT_PREFS, SalesDoc, SalesLine } from "@/lib/sales";
 import { buildSalesPdf, pdfFileName } from "@/lib/sales-pdf";
-import { admin } from "@/lib/push";
+import { admin, docByToken } from "@/lib/push";
+import { companyTz } from "@/lib/company-day";
 import { loadPhotos, shareLang } from "@/lib/sales-mail";
 
 export const runtime = "nodejs";
@@ -26,7 +27,7 @@ export async function GET(req: Request, { params }: { params: { token: string } 
   // Paso 6.2d: el PDF en el idioma del cliente (o el que eligió en la página)
   const lang = await shareLang(doc.customer_id, new URL(req.url).searchParams.get("lang"), req.headers.get("accept-language"), doc.lead_id);
   const bytes = await buildSalesPdf({
-    photos, lang,
+    photos, lang, tz: doc.signed_at ? await companyTz(adm, (await docByToken(params.token))?.company_id ?? "") : undefined,
     doc, lines: p.lines ?? [], companyName: p.company?.name ?? "", logoUrl: p.prefs?.logo_url ?? null, org: p.prefs?.org_info ?? {},
     pdf: (p.prefs?.pdf_settings ?? {}) as never, whiteLabel: Boolean(p.white_label),
     hideZero: doc.kind === "quote" ? p.prefs?.quote_settings?.hide_zero_lines ?? DEFAULT_PREFS.quote_settings.hide_zero_lines : p.prefs?.invoice_settings?.hide_zero_lines,
