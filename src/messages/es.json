@@ -12870,7 +12870,11 @@
     "remove": "Quitar",
     "removeTitle": "¿Quitar la tarjeta {c}?",
     "removeMsg": "Ya no se usará para cobrar tu plan.",
-    "stripeSafe": "Los datos de la tarjeta los guarda Stripe. BrightPro nunca ve el número completo."
+    "stripeSafe": "Los datos de la tarjeta los guarda Stripe. BrightPro nunca ve el número completo.",
+    "payTitle": "Pagar tu plan",
+    "payToday": "Pagas hoy",
+    "activatePlan": "Activar plan",
+    "saveCard": "Guardar tarjeta"
   },
   "acct": {
     "title": "Reporte para el contador",

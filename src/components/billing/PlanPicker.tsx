@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { PAID_PLANS, PLAN_MONTHS } from "@/lib/billing";
+import CardForm from "@/components/sales/CardForm";
 import FloatModal, { FloatClose } from "@/components/ui/FloatModal";
 
 type Plan = (typeof PAID_PLANS)[number];
@@ -14,6 +15,7 @@ export type PickerData = {
   current: Plan | null; mode: "new" | "change";
 };
 
+export type PayForm = { clientSecret: string; publishableKey: string; version: string };
 const money = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 })}`;
 
 // Paso 10.4b · "Elige tu plan": un solo plan todo incluido, cada cuánto pagar, extras y resumen (ventana flotante)
@@ -25,23 +27,26 @@ export default function PlanPicker({ open, onClose, data }: { open: boolean; onC
   const [users, setUsers] = useState(data.extraUsers);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [today, setToday] = useState<string | null>(null); // total de hoy con código de promoción
+  const [form, setForm] = useState<PayForm | null>(null); // la tarjeta se pone aquí mismo, sin salir de BrightPro
   const months = sel === "founder" ? 0 : PLAN_MONTHS[sel];
   const base = sel === "founder" ? data.founder?.price ?? 0 : data.quotes[sel].base;
   const extras = sel === "founder" ? 0 : users * data.extraUserMonthly * months;
   const total = base + extras;
   const first = data.firstCharge ? new Date(data.firstCharge).toLocaleDateString(locale, { month: "short", day: "numeric", year: "numeric", timeZone: "America/Chicago" }) : null;
 
-  async function go() {
+  async function go(embedded = true) {
     setBusy(true); setErr(null);
     const call = (url: string, body: unknown) => fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
-      .then(async (r) => ({ ok: r.ok, j: (await r.json().catch(() => ({}))) as { url?: string; error?: string } })).catch(() => ({ ok: false, j: { error: t("error") } as { url?: string; error?: string } }));
+      .then(async (r) => ({ ok: r.ok, j: (await r.json().catch(() => ({}))) as Partial<PayForm> & { url?: string; error?: string } })).catch(() => ({ ok: false, j: { error: t("error") } as Partial<PayForm> & { url?: string; error?: string } }));
     let r;
-    if (sel === "founder") r = await call("/api/billing/manage", { action: "founder" });
-    else if (data.mode === "new") r = await call("/api/billing/subscribe", { plan: sel, extraUsers: users });
+    if (sel === "founder") r = await call("/api/billing/manage", { action: "founder", embedded });
+    else if (data.mode === "new") r = await call("/api/billing/subscribe", { plan: sel, extraUsers: users, embedded });
     else {
       if (users !== data.extraUsers) { const x = await call("/api/billing/manage", { action: "extras", users }); if (!x.ok) { setErr(x.j.error || t("error")); setBusy(false); return; } }
       r = sel === data.current ? { ok: true, j: {} } : await call("/api/billing/manage", { action: "change", plan: sel });
     }
+    if (r.ok && r.j.clientSecret) { setToday(null); setForm(r.j as PayForm); setBusy(false); return; }
     if (r.ok && r.j.url) { window.location.href = r.j.url; return; }
     setBusy(false);
     if (!r.ok) { setErr(r.j.error || t("error")); return; }
@@ -51,6 +56,35 @@ export default function PlanPicker({ open, onClose, data }: { open: boolean; onC
   const opt = (on: boolean) => `flex w-full items-center gap-3 rounded-[14px] border bg-white px-3.5 py-3 text-left transition-all ${on ? "border-[#14a39a] shadow-[0_6px_18px_rgba(15,118,110,0.12)] ring-1 ring-[#14a39a]" : "border-[#e2e6ea] hover:border-[#c9d3da]"}`;
   const dot = (on: boolean) => `flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${on ? "bg-[#0f766e]" : "border-2 border-[#cbd3da]"}`;
   const features = ["fCompany", "fUsers", "fJobs", "fSales", "fInventory", "fBooking", "fMoney", "fModule", "fLang"] as const;
+
+  if (form) {
+    const later = sel !== "founder" && first;
+    return (
+      <FloatModal open={open} onClose={onClose} label={t("payTitle")} width={860}>
+        <div className="flex items-center justify-between border-b border-[#eef1f4] px-5 py-4">
+          <h2 className="text-[18px] font-extrabold text-[#0b1f3a]">{t("payTitle")}</h2>
+          <FloatClose onClick={onClose} label={t("close")} />
+        </div>
+        <div className="grid min-h-0 flex-1 overflow-y-auto overscroll-contain lg:grid-cols-[minmax(0,300px)_minmax(0,1fr)]">
+          <div className="space-y-2.5 border-b border-[#eef1f4] bg-[#fbfcfd] p-5 lg:border-b-0 lg:border-r">
+            <p className="text-[15px] font-extrabold text-[#0b1f3a]">BrightPro · {sel === "founder" ? t("founder") : t(`p.${sel}`)}</p>
+            <p className="text-[28px] font-extrabold leading-none tabular-nums text-[#0b1f3a]">{money(total)}<span className="ml-1.5 text-[13px] font-semibold text-[#5b6675]">{sel === "founder" ? t("onePayment") : t(`per.${sel}`)}</span></p>
+            <div className="space-y-1.5 border-t border-[#e6e9ed] pt-3 text-[13.5px] text-[#0b1f3a]">
+              <div className="flex justify-between"><span>{sel === "founder" ? t("founder") : t(`p.${sel}`)}</span><b>{money(base)}</b></div>
+              {extras > 0 && <div className="flex justify-between text-[#5b6675]"><span>{t("extraUsersLine", { n: users })}</span><b>{money(extras)}</b></div>}
+              <div className="flex justify-between border-t border-[#e6e9ed] pt-2 text-[15px]"><b>{t("payToday")}</b><b>{today ?? money(later ? 0 : total)}</b></div>
+            </div>
+            {later && <p className="text-[12.5px] text-[#5b6675]">{t("firstChargeOn", { d: first })}</p>}
+          </div>
+          <div className="p-5">
+            <CardForm own onTotal={setToday} promo={sel !== "founder"} clientSecret={form.clientSecret} publishableKey={form.publishableKey} version={form.version} needEmail={false} brand="#0f766e"
+              amount={money(total)} payLabel={later ? t("activatePlan") : undefined} company="BrightPro" logo={null} lang={locale === "es" ? "es" : "en"}
+              onBack={() => setForm(null)} onFail={() => { setForm(null); go(false); }} />
+          </div>
+        </div>
+      </FloatModal>
+    );
+  }
 
   return (
     <FloatModal open={open} onClose={onClose} label={t("chooseTitle")} width={1080}>
@@ -119,7 +153,7 @@ export default function PlanPicker({ open, onClose, data }: { open: boolean; onC
             {data.mode === "new" && sel !== "founder" && first && <p className="text-[12.5px] text-[#5b6675]">{t("firstChargeOn", { d: first })}</p>}
             {data.mode === "change" && sel !== data.current && sel !== "founder" && <p className="text-[12.5px] text-[#5b6675]">{t("changeNote")}</p>}
             {err && <p className="text-[12.5px] font-semibold text-red-600">{err}</p>}
-            <button type="button" disabled={busy || (data.mode === "change" && sel === data.current && users === data.extraUsers)} onClick={go}
+            <button type="button" disabled={busy || (data.mode === "change" && sel === data.current && users === data.extraUsers)} onClick={() => go()}
               className="mt-1 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#0b1f3a] text-[15px] font-extrabold text-white transition-colors hover:bg-[#152b4d] disabled:opacity-50">
               {busy && <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />}
               {data.mode === "change" ? t("saveChange") : t("continuePay")}

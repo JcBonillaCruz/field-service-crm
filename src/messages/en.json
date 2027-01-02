@@ -12682,7 +12682,11 @@
     "remove": "Remove",
     "removeTitle": "Remove card {c}?",
     "removeMsg": "It won't be used to charge your plan anymore.",
-    "stripeSafe": "Stripe keeps the card details. BrightPro never sees the full number."
+    "stripeSafe": "Stripe keeps the card details. BrightPro never sees the full number.",
+    "payTitle": "Pay for your plan",
+    "payToday": "Due today",
+    "activatePlan": "Start plan",
+    "saveCard": "Save card"
   },
   "acct": {
     "title": "Report for your accountant",

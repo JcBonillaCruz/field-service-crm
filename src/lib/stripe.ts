@@ -122,3 +122,18 @@ export function publishableKey() {
   if (!pk.startsWith("pk_")) return null;
   return pk.startsWith("pk_live_") === stripeLive() ? pk : null;
 }
+
+// Paso 10.10: registra el dominio (app.brightproapp.com / beta.brightproapp.com) en la cuenta de la empresa (sin cuenta = la de BrightPro, para pagar el plan)
+// para que Apple Pay y Google Pay salgan en el formulario. Se hace una vez por dominio; si falla, la tarjeta sigue funcionando.
+const walletDone = new Set<string>();
+export async function ensureWalletDomain(account: string | undefined, host: string) {
+  const k = `${account ?? "bp"}|${host}`;
+  if (walletDone.has(k) || !host.endsWith("brightproapp.com")) return; // solo los dominios de BrightPro (no localhost ni vistas previas)
+  try {
+    const list = await stripe<{ data: { id: string; enabled?: boolean }[] }>("/v1/payment_method_domains", { account, params: { domain_name: host, limit: 1 } });
+    if (!list.data?.length) await stripe("/v1/payment_method_domains", { method: "POST", account, params: { domain_name: host } });
+    walletDone.add(k);
+  } catch (e) {
+    console.error("[stripe] wallet domain:", (e as Error).message);
+  }
+}

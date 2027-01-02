@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { admin } from "@/lib/push";
 import { today as texasToday, balanceOf, round2, type SalesDoc, type SalesLine } from "@/lib/sales";
-import { STRIPE_V2_VERSION, appFeeCents, originOf, publishableKey, stripe, stripeReady } from "@/lib/stripe";
+import { STRIPE_V2_VERSION, appFeeCents, originOf, publishableKey, stripe, stripeReady, ensureWalletDomain } from "@/lib/stripe";
 import { customerEmail } from "@/lib/jobs-notify";
 import { cardView } from "@/lib/card-price";
 import { docCardPct } from "@/lib/stripe-sync";
@@ -111,20 +111,5 @@ export async function POST(req: Request) {
     return NextResponse.json({ url: session.url });
   } catch (e) {
     return NextResponse.json({ error: (e as Error).message || "Stripe error" }, { status: 502 });
-  }
-}
-
-// Paso 10.10: registra el dominio (app.brightproapp.com / beta.brightproapp.com) en la cuenta de la empresa
-// para que Apple Pay y Google Pay salgan en el formulario. Se hace una vez por dominio; si falla, la tarjeta sigue funcionando.
-const walletDone = new Set<string>();
-async function ensureWalletDomain(account: string, host: string) {
-  const k = `${account}|${host}`;
-  if (walletDone.has(k) || !host.endsWith("brightproapp.com")) return; // solo los dominios de BrightPro (no localhost ni vistas previas)
-  try {
-    const list = await stripe<{ data: { id: string; enabled?: boolean }[] }>("/v1/payment_method_domains", { account, params: { domain_name: host, limit: 1 } });
-    if (!list.data?.length) await stripe("/v1/payment_method_domains", { method: "POST", account, params: { domain_name: host } });
-    walletDone.add(k);
-  } catch (e) {
-    console.error("[stripe/checkout] wallet domain:", (e as Error).message);
   }
 }

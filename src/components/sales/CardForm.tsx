@@ -12,7 +12,8 @@ import { useEffect, useRef, useState } from "react";
 // =====================================================================
 
 type ConfirmResult = { type: "success" } | { type: "error"; error: { message?: string } };
-type Actions = { confirm: (o?: { email?: string }) => Promise<ConfirmResult> };
+type Session = { total?: { total?: { amount?: unknown } } };
+type Actions = { confirm: (o?: { email?: string }) => Promise<ConfirmResult>; getSession?: () => Session; applyPromotionCode?: (c: string) => Promise<{ type?: string; error?: { message?: string } }> };
 type El = { mount: (el: HTMLElement) => void; destroy?: () => void; on?: (ev: string, cb: (e: unknown) => void) => void };
 type Checkout = {
   createPaymentElement: (o?: Record<string, unknown>) => El;
@@ -46,13 +47,23 @@ function loadStripe(version: string): Promise<StripeCtor> {
   return loading;
 }
 
+// Cuando quien paga es el usuario de BrightPro (su plan), se le habla de tú
+const OWN = {
+  en: { ...TX.en, promo: "Promotion code", apply: "Apply", applied: "Code applied" },
+  es: { ...TX.es, err: "No se pudo completar el pago. Revisa tu tarjeta e intenta otra vez.", promo: "Código de promoción", apply: "Aplicar", applied: "Código aplicado" },
+};
+
 const hex = (c: string) => (/^#[0-9a-f]{6}$/i.test(c) ? c : "#0f766e");
 
-export default function CardForm({ clientSecret, publishableKey, account, version, needEmail, brand, amount, company, logo, lang, onBack, onFail }: {
-  clientSecret: string; publishableKey: string; account: string; version: string; needEmail: boolean;
+export default function CardForm({ clientSecret, publishableKey, account, version, needEmail, brand, amount, company, logo, lang, onBack, onFail, own = false, payLabel, promo = false, onTotal }: {
+  own?: boolean; payLabel?: string; promo?: boolean; onTotal?: (v: string) => void; // pago del plan de BrightPro: sin cuenta conectada, con código de promoción
+  clientSecret: string; publishableKey: string; account?: string; version: string; needEmail: boolean;
   brand: string; amount: string; company: string; logo: string | null; lang: "en" | "es"; onBack: () => void; onFail: () => void;
 }) {
-  const L = TX[lang];
+  const L = own ? OWN[lang] : { ...TX[lang], promo: "", apply: "", applied: "" };
+  const [code, setCode] = useState("");
+  const [codeMsg, setCodeMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [total, setTotal] = useState(amount);
   const color = hex(brand);
   const payRef = useRef<HTMLDivElement>(null);
   const addrRef = useRef<HTMLDivElement>(null);
@@ -69,7 +80,7 @@ export default function CardForm({ clientSecret, publishableKey, account, versio
       try {
         const Stripe = await loadStripe(version);
         if (!alive) return;
-        const stripe = Stripe(publishableKey, { stripeAccount: account, locale: lang });
+        const stripe = Stripe(publishableKey, { ...(account ? { stripeAccount: account } : {}), locale: lang });
         const checkout = stripe.initCheckoutElementsSdk({
           clientSecret,
           elementsOptions: {
@@ -91,7 +102,7 @@ export default function CardForm({ clientSecret, publishableKey, account, versio
           },
         });
         checkoutRef.current = checkout;
-        const pay = checkout.createPaymentElement({ layout: "tabs", terms: { card: "never" } });
+        const pay = checkout.createPaymentElement({ layout: "tabs", ...(own ? {} : { terms: { card: "never" } }) });
         const addr = checkout.createBillingAddressElement();
         if (payRef.current) pay.mount(payRef.current);
         if (addrRef.current) addr.mount(addrRef.current);
@@ -123,6 +134,19 @@ export default function CardForm({ clientSecret, publishableKey, account, versio
     }
   }
 
+  async function applyCode() {
+    const checkout = checkoutRef.current;
+    if (!checkout || !code.trim()) return;
+    setCodeMsg(null);
+    const r = await checkout.loadActions().catch(() => null);
+    if (r?.type !== "success" || !r.actions.applyPromotionCode) return;
+    const x = await r.actions.applyPromotionCode(code.trim()).catch((e: Error) => ({ type: "error", error: { message: e.message } }));
+    if (x.type === "error" || x.error) { setCodeMsg({ ok: false, text: x.error?.message || L.err }); return; }
+    const now = r.actions.getSession?.().total?.total?.amount;
+    if (typeof now === "string") { setTotal(now); onTotal?.(now); }
+    setCodeMsg({ ok: true, text: L.applied }); setCode("");
+  }
+
   return (
     <div className="w-full min-w-0">
       <div className="mb-3 flex items-center gap-3">
@@ -133,7 +157,7 @@ export default function CardForm({ clientSecret, publishableKey, account, versio
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[15px] font-semibold text-white" style={{ background: color }}>{(company || "·").trim().charAt(0).toUpperCase()}</span>
         )}
         <div className="min-w-0">
-          <p className="truncate text-[12.5px] text-slate-500">{L.to} {company}</p>
+          {!payLabel && <p className="truncate text-[12.5px] text-slate-500">{L.to} {company}</p>}
           <p className="text-[15px] font-semibold text-[#0b1f3a]">{L.title}</p>
         </div>
       </div>
@@ -151,12 +175,22 @@ export default function CardForm({ clientSecret, publishableKey, account, versio
         )}
         <div ref={payRef} />
         <div ref={addrRef} className="mt-3" />
+        {promo && (
+          <div className="mt-3">
+            <label htmlFor="pay-code" className="mb-1 block text-[13.5px] font-medium text-slate-600">{L.promo}</label>
+            <div className="flex gap-2">
+              <input id="pay-code" value={code} onChange={(e) => setCode(e.target.value)} className="h-11 min-w-0 flex-1 rounded-[10px] border border-slate-200 bg-white px-3 text-[15px] uppercase text-[#0b1f3a]" />
+              <button type="button" onClick={applyCode} disabled={!code.trim() || busy} className="h-11 rounded-[10px] border border-slate-200 px-4 text-[14px] font-semibold text-[#0b1f3a] hover:bg-slate-50 disabled:opacity-50">{L.apply}</button>
+            </div>
+            {codeMsg && <p role="status" className={`mt-1 text-[13px] ${codeMsg.ok ? "text-[#0f766e]" : "text-red-600"}`}>{codeMsg.text}</p>}
+          </div>
+        )}
       </div>
 
       <button type="button" onClick={pay} disabled={busy || !ready}
         className="mt-4 inline-flex h-11 w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg px-5 text-[15px] font-semibold text-white shadow-sm transition-all duration-150 hover:-translate-y-0.5 hover:brightness-95 disabled:translate-y-0 disabled:opacity-60"
         style={{ background: color }}>
-        {busy ? L.paying : `${L.pay} ${amount}`}
+        {busy ? L.paying : payLabel ?? `${L.pay} ${total}`}
       </button>
       {err && <p role="alert" className="mt-2 text-[13px] text-red-600">{err}</p>}
 

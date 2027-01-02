@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { PAID_PLANS, PLAN_MONTHS, type PlanId, type PlatformSettings } from "@/lib/billing";
 import { platformSettings } from "@/lib/platform";
-import { stripe } from "@/lib/stripe";
+import { STRIPE_V2_VERSION, ensureWalletDomain, publishableKey, stripe } from "@/lib/stripe";
 
 // =====================================================================
 // Paso 10.4 → 10.4b · Plan de BrightPro con cobro automático (Stripe Billing en la cuenta de la PLATAFORMA, no Connect).
@@ -97,7 +97,26 @@ async function customerFor(db: SupabaseClient, companyId: string, name: string, 
   return c.id;
 }
 
-type Ctx = { companyId: string; companyName: string; email: string; origin: string; lang: "en" | "es" };
+type Ctx = { companyId: string; companyName: string; email: string; origin: string; lang: "en" | "es"; embedded?: boolean };
+
+// 2 ene 2027 · El pago del plan se hace DENTRO de BrightPro (el mismo formulario de las facturas, CardForm).
+// Si falta la llave pública o Stripe no deja, se usa la página de Stripe como antes, para que siempre se pueda pagar.
+export type PayStart = { url: string } | { clientSecret: string; publishableKey: string; version: string };
+async function openSession(o: Ctx, params: Record<string, unknown>, cancel: string): Promise<PayStart> {
+  const back = `${o.origin}/api/billing/return?session_id={CHECKOUT_SESSION_ID}`;
+  const pk = o.embedded ? publishableKey() : null;
+  if (pk) {
+    try {
+      const [s] = await Promise.all([
+        stripe<{ client_secret?: string | null }>("/v1/checkout/sessions", { method: "POST", version: STRIPE_V2_VERSION, params: { ...params, ui_mode: "elements", return_url: back } }),
+        ensureWalletDomain(undefined, new URL(o.origin).hostname),
+      ]);
+      if (s.client_secret) return { clientSecret: s.client_secret, publishableKey: pk, version: STRIPE_V2_VERSION };
+    } catch (e) { console.error("[billing] embedded form failed, using Stripe page:", (e as Error).message); }
+  }
+  const s = await stripe<{ url: string }>("/v1/checkout/sessions", { method: "POST", params: { ...params, locale: o.lang, success_url: back, cancel_url: cancel } });
+  return { url: s.url };
+}
 
 export async function startCheckout(db: SupabaseClient, o: Ctx & { plan: PaidPlan; extraUsers?: number }) {
   const { data: b } = await db.from("company_billing").select("plan, access_until, stripe_subscription_id, sub_status").eq("company_id", o.companyId).maybeSingle();
@@ -113,19 +132,13 @@ export async function startCheckout(db: SupabaseClient, o: Ctx & { plan: PaidPla
   const firstCharge = new Date(bill.access_until).getTime() - DAY;
   const deferred = firstCharge - Date.now() > 3 * DAY ? Math.floor(firstCharge / 1000) : undefined;
   const meta = { company_id: o.companyId, plan: o.plan, months: String(q.months) };
-  const s = await stripe<{ url: string }>("/v1/checkout/sessions", {
-    method: "POST",
-    params: {
-      mode: "subscription", customer, client_reference_id: o.companyId, locale: o.lang,
+  return openSession(o, {
+      mode: "subscription", customer, client_reference_id: o.companyId,
       line_items: items(q, o.lang),
       subscription_data: { metadata: meta, ...(deferred ? { trial_end: deferred, trial_settings: { end_behavior: { missing_payment_method: "cancel" } } } : {}) },
       allowed_payment_method_types: ["card"], billing_address_collection: "required", customer_update: { address: "auto", name: "auto" }, payment_method_collection: "always", allow_promotion_codes: true,
       metadata: meta,
-      success_url: `${o.origin}/api/billing/return?session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${o.origin}/dashboard/billing?billing=cancel`,
-    },
-  });
-  return s.url;
+  }, `${o.origin}/dashboard/billing?billing=cancel`);
 }
 
 // Fundador de por vida: un solo pago (solo si el super admin le puso precio y quedan lugares)
@@ -139,18 +152,12 @@ export async function startFounder(db: SupabaseClient, o: Ctx) {
   const st = await platformSettings(db);
   if (!st.founder_price || (await founderLeft(db, st)) <= 0) throw new Error("The founder offer is not available.");
   const customer = await customerFor(db, o.companyId, o.companyName, o.email);
-  const s = await stripe<{ url: string }>("/v1/checkout/sessions", {
-    method: "POST",
-    params: {
-      mode: "payment", customer, client_reference_id: o.companyId, locale: o.lang, allowed_payment_method_types: ["card"], billing_address_collection: "required", customer_update: { address: "auto", name: "auto" },
+  return openSession(o, {
+      mode: "payment", customer, client_reference_id: o.companyId, allowed_payment_method_types: ["card"], billing_address_collection: "required", customer_update: { address: "auto", name: "auto" },
       invoice_creation: { enabled: true },
       line_items: [{ quantity: 1, price_data: { currency: "usd", unit_amount: Math.round(st.founder_price * 100), product_data: { name: o.lang === "es" ? "BrightPro · Fundador de por vida" : "BrightPro · Lifetime founder" } } }],
       metadata: { company_id: o.companyId, plan: "founder" },
-      success_url: `${o.origin}/api/billing/return?session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${o.origin}/dashboard/billing?billing=cancel`,
-    },
-  });
-  return s.url;
+  }, `${o.origin}/dashboard/billing?billing=cancel`);
 }
 
 // ---------------------------------------------------------------------
@@ -301,13 +308,11 @@ export async function listCards(db: SupabaseClient, companyId: string): Promise<
 }
 
 // Agregar tarjeta: Checkout en modo "setup" (Stripe guarda la tarjeta; BrightPro nunca la ve)
-export async function addCardUrl(db: SupabaseClient, o: Ctx) {
+export async function startAddCard(db: SupabaseClient, o: Ctx) {
   const customer = await customerFor(db, o.companyId, o.companyName, o.email);
-  const s = await stripe<{ url: string }>("/v1/checkout/sessions", { method: "POST", params: {
-    mode: "setup", customer, currency: "usd", locale: o.lang, allowed_payment_method_types: ["card"], billing_address_collection: "required", metadata: { company_id: o.companyId, purpose: "card" },
-    success_url: `${o.origin}/api/billing/return?session_id={CHECKOUT_SESSION_ID}`, cancel_url: `${o.origin}/dashboard/billing/methods`,
-  } });
-  return s.url;
+  return openSession(o, {
+    mode: "setup", customer, currency: "usd", allowed_payment_method_types: ["card"], billing_address_collection: "required", metadata: { company_id: o.companyId, purpose: "card" },
+  }, `${o.origin}/dashboard/billing/methods`);
 }
 
 export async function setDefaultCard(db: SupabaseClient, companyId: string, pm: string) {
