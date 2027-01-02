@@ -61,8 +61,8 @@ export default function ConfirmPage() {
     <AuthShell>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src="/logo-brightpro.png" alt="BrightPro" width={160} height={44} className="h-9 w-auto" />
-      <h1 className="mt-8 text-[1.6rem] font-semibold tracking-tight text-[#0b1f3a]">{recovery ? t("titleReset") : signup ? t("titleSignup") : t("titleLogin")}</h1>
-      <p className="mt-2 text-[15px] text-slate-500">{recovery ? t("subReset") : signup ? t("subSignup") : t("subLogin")}</p>
+      <h1 className="mt-8 text-[1.6rem] font-semibold tracking-tight text-[#0b1f3a]">{recovery ? t("titleReset") : signup && !err ? t("titleSignup") : t("titleLogin")}</h1>
+      {!(signup && err) && <p className="mt-2 text-[15px] text-slate-500">{recovery ? t("subReset") : signup ? t("subSignup") : t("subLogin")}</p>}
       {err ? (
         <div role="alert" className="mt-6 rounded-lg bg-red-50 px-4 py-3 text-[14.5px] text-red-700">
           {signup && err === t("expired") ? t("usedSignup") : err}
