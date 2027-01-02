@@ -49,8 +49,8 @@ function loadStripe(version: string): Promise<StripeCtor> {
 
 // Cuando quien paga es el usuario de BrightPro (su plan), se le habla de tú
 const OWN = {
-  en: { ...TX.en, promo: "Promotion code", apply: "Apply", applied: "Code applied" },
-  es: { ...TX.es, err: "No se pudo completar el pago. Revisa tu tarjeta e intenta otra vez.", promo: "Código de promoción", apply: "Aplicar", applied: "Código aplicado" },
+  en: { ...TX.en, promo: "Promotion code", apply: "Apply", applied: "Code applied", noForm: "The card form didn't load", noFormSub: "Check your internet connection and try again. You can also pay on Stripe's secure page.", back2: "Try again", hosted: "Use Stripe's page" },
+  es: { ...TX.es, err: "No se pudo completar el pago. Revisa tu tarjeta e intenta otra vez.", promo: "Código de promoción", apply: "Aplicar", applied: "Código aplicado", noForm: "No cargó el formulario de la tarjeta", noFormSub: "Revisa tu internet e intenta otra vez. También puedes pagar en la página segura de Stripe.", back2: "Intentar otra vez", hosted: "Usar la página de Stripe" },
 };
 
 const hex = (c: string) => (/^#[0-9a-f]{6}$/i.test(c) ? c : "#0f766e");
@@ -62,6 +62,8 @@ export default function CardForm({ clientSecret, publishableKey, account, versio
 }) {
   const L = own ? OWN[lang] : { ...TX[lang], promo: "", apply: "", applied: "" };
   const [code, setCode] = useState("");
+  const [failed, setFailed] = useState(false); // pago del plan: nunca se sale solo a Stripe, se pregunta
+  const fail = () => { if (own) setFailed(true); else onFail(); };
   const [codeMsg, setCodeMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [total, setTotal] = useState(amount);
   const color = hex(brand);
@@ -111,7 +113,7 @@ export default function CardForm({ clientSecret, publishableKey, account, versio
         // Por si el evento "ready" no llega, se muestra igual
         setTimeout(() => alive && setReady(true), 2500);
       } catch {
-        if (alive) onFail();
+        if (alive) fail();
       }
     })();
     return () => { alive = false; els.forEach((e) => { try { e.destroy?.(); } catch { /* nada */ } }); };
@@ -145,6 +147,19 @@ export default function CardForm({ clientSecret, publishableKey, account, versio
     const now = r.actions.getSession?.().total?.total?.amount;
     if (typeof now === "string") { setTotal(now); onTotal?.(now); }
     setCodeMsg({ ok: true, text: L.applied }); setCode("");
+  }
+
+  if (failed) {
+    return (
+      <div role="alert" className="space-y-3">
+        <p className="text-[15px] font-semibold text-[#0b1f3a]">{OWN[lang].noForm}</p>
+        <p className="text-[13.5px] text-slate-600">{OWN[lang].noFormSub}</p>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={onBack} className="h-11 rounded-[10px] bg-[#0b1f3a] px-4 text-[14px] font-semibold text-white">{OWN[lang].back2}</button>
+          <button type="button" onClick={onFail} className="h-11 rounded-[10px] border border-slate-200 px-4 text-[14px] font-semibold text-[#0b1f3a] hover:bg-slate-50">{OWN[lang].hosted}</button>
+        </div>
+      </div>
+    );
   }
 
   return (
