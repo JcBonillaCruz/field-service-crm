@@ -24,7 +24,7 @@ export default function PlanPicker({ open, onClose, data }: { open: boolean; onC
   const t = useTranslations("billingPage");
   const locale = useLocale();
   const router = useRouter();
-  const [sel, setSel] = useState<Plan | "founder">(data.current ?? "annual");
+  const [sel, setSel] = useState<Plan | "founder">(data.current ?? (data.extraCompany ? "monthly" : "annual"));
   const [users, setUsers] = useState(data.extraUsers);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
