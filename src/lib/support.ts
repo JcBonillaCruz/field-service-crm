@@ -1,6 +1,6 @@
 // Paso N.3 · Ayuda: lo que comparten la app, el panel y los correos
 export type SupportMsg = { id: string; from_admin: boolean; author_name: string | null; body: string; created_at: string };
-export type SupportItem = { id: string; kind: "ticket" | "idea"; topic: string; message: string; status: string; created_at: string; updated_at: string; messages: SupportMsg[] };
+export type SupportItem = { id: string; number: number; kind: "ticket" | "idea"; topic: string; message: string; status: string; created_at: string; updated_at: string; messages: SupportMsg[] };
 export type AdminSupportItem = SupportItem & { email: string; name: string | null; phone: string | null; page: string | null; lang: string | null; company_id: string | null; company: string | null };
 export const TICKET_STATUS = ["open", "answered", "closed"] as const;
 export const IDEA_STATUS = ["open", "planned", "done", "declined"] as const;

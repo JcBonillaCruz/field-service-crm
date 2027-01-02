@@ -75,8 +75,8 @@ export async function processBillingNotices(db: SupabaseClient, origin: string) 
     const blocked = rows.filter((x) => x.a.state === "expired" || x.a.state === "suspended");
     const week = rows.filter((x) => (x.a.state === "trial" || x.a.state === "beta" || x.a.state === "active") && x.a.daysLeft > 1 && x.a.daysLeft <= 7);
     const month = new Date(); month.setDate(1);
-    const { data: pays } = await db.from("billing_payments").select("amount").gte("paid_on", month.toISOString().slice(0, 10));
-    const income = ((pays ?? []) as { amount: number }[]).reduce((t, p) => t + Number(p.amount || 0), 0);
+    const { data: pays } = await db.from("billing_payments").select("amount, refunded").gte("paid_on", month.toISOString().slice(0, 10));
+    const income = ((pays ?? []) as { amount: number; refunded: number }[]).reduce((t, p) => t + Number(p.amount || 0) - Number(p.refunded || 0), 0);
     if (todayL.length || blocked.length || week.length) {
       const list = (xs: typeof rows) => xs.length ? xs.map(line).join(" | ") : "—";
       const html = emailShell({ brand, heading: `Cobros de hoy · ${todayL.length} vencen hoy`, intro: `Resumen de BrightPro del ${new Date().toLocaleDateString("es-US", { timeZone: "America/Chicago", dateStyle: "long" })}.`,

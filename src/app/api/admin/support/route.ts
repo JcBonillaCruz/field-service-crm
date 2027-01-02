@@ -14,7 +14,7 @@ export async function POST(req: Request) {
   if ("fail" in g) return g.fail;
   const b = (await req.json().catch(() => ({}))) as Record<string, unknown>;
   const id = clip(b.id, 40), reply = clip(b.reply, 4000);
-  const { data: row } = await g.db.from("support_requests").select("id, kind, status, email, lang, message, company_id, user_id").eq("id", id).maybeSingle();
+  const { data: row } = await g.db.from("support_requests").select("id, number, kind, status, email, lang, message, company_id, user_id").eq("id", id).maybeSingle();
   if (!row) return NextResponse.json({ error: "missing" }, { status: 404 });
   const wanted = typeof b.status === "string" && statusList(row.kind as string).includes(b.status) ? b.status : null;
   if (!reply && !wanted) return NextResponse.json({ error: "bad" }, { status: 400 });
@@ -31,15 +31,15 @@ export async function POST(req: Request) {
     const otherEnv = g.env === "beta" && !isBetaDeploy();
     const link = `${otherEnv ? "https://beta.brightproapp.com" : originOf(req)}/dashboard?help=${id}`;
     const w = es
-      ? { s: idea ? "Sobre tu idea para BrightPro" : "Respuesta a tu solicitud de ayuda", h: "Te contestamos", you: "Tú escribiste", b: "Ver en BrightPro" }
-      : { s: idea ? "About your idea for BrightPro" : "Reply to your help request", h: "We replied", you: "You wrote", b: "Open in BrightPro" };
+      ? { s: idea ? `Sobre tu idea #${row.number} para BrightPro` : `Respuesta a tu ticket #${row.number}`, h: "Te contestamos", you: "Tú escribiste", b: "Ver en BrightPro" }
+      : { s: idea ? `About your idea #${row.number} for BrightPro` : `Reply to your ticket #${row.number}`, h: "We replied", you: "You wrote", b: "Open in BrightPro" };
     mailed = await supportMail({ to: row.email as string, replyTo: supportInbox(), subject: w.s,
       html: `<div style="font-family:Arial,sans-serif;color:#0b1f3a;max-width:560px"><h2 style="margin:0 0 12px;color:#0f766e">${w.h}</h2><div style="white-space:pre-wrap;font-size:15px;line-height:1.5">${esc(reply)}</div>
         <p style="margin:20px 0 6px;color:#5b6b78;font-size:13px">${w.you}</p><div style="background:#f4f7f8;border-radius:10px;padding:12px 14px;white-space:pre-wrap;font-size:13.5px;color:#334155">${esc(row.message as string)}</div>
         ${row.user_id ? `<p style="margin:22px 0 0"><a href="${link}" style="display:inline-block;background:#0b1f3a;color:#fff;text-decoration:none;font-weight:bold;padding:11px 18px;border-radius:10px">${w.b}</a></p>` : ""}</div>`,
       text: `${reply}\n\n${w.you}: ${row.message}${row.user_id ? `\n\n${link}` : ""}` });
     if (row.company_id && row.user_id) {
-      await g.db.from("job_notices").insert({ company_id: row.company_id, user_id: row.user_id, kind: "support", title: idea ? "BrightPro replied to your idea" : "BrightPro replied to your ticket", body: reply.slice(0, 160), href: `/dashboard?help=${id}` });
+      await g.db.from("job_notices").insert({ company_id: row.company_id, user_id: row.user_id, kind: "support", title: idea ? "BrightPro replied to your idea" : "BrightPro replied to your ticket", body: `#${row.number} · ${reply}`.slice(0, 160), href: `/dashboard?help=${id}` });
       if (!otherEnv) await pushToUsers(row.company_id as string, [row.user_id as string], { title: w.s, body: reply.slice(0, 140), url: `/dashboard?help=${id}`, tag: `sup-${id}` }).catch(() => 0);
     }
   }

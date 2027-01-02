@@ -37,6 +37,7 @@ export default function HelpHost() {
   const [msg, setMsg] = useState("");
   const [phone, setPhone] = useState("");
   const [state, setState] = useState<"" | "sending" | "sent" | "error" | "rate">("");
+  const [num, setNum] = useState<number | null>(null);
   const [mine, setMine] = useState<SupportItem[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
@@ -68,7 +69,7 @@ export default function HelpHost() {
     const r = await fetch("/api/support", { method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ from: "app", kind: tab, topic: tab === "idea" ? idea : topic, message: msg, phone: tab === "idea" ? "" : phone, lang: locale, page: window.location.pathname,
         device: { w: window.innerWidth, h: window.innerHeight, ua: navigator.userAgent, online: navigator.onLine } }) }).catch(() => null);
-    if (r?.ok) setMsg("");
+    if (r?.ok) { setMsg(""); setNum(((await r.json().catch(() => null)) as { number?: number } | null)?.number ?? null); }
     setState(r?.ok ? "sent" : r?.status === 429 ? "rate" : "error");
   }
   async function answer(id: string) {
@@ -98,6 +99,7 @@ export default function HelpHost() {
           <div className="py-8 text-center">
             <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#e2f3ef] text-[#0f766e]"><svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg></span>
             <h3 className="mt-3 text-[18px] font-semibold text-[#0b1f3a]">{t("sentTitle")}</h3>
+            {num && <p className="mt-1 text-[16px] font-bold text-[#0b1f3a]">{t(tab === "idea" ? "isIdea" : "isTicket")} #{num}</p>}
             <p className="mx-auto mt-1 max-w-sm text-[14px] text-slate-600">{t(tab === "idea" ? "sentIdea" : "sentTicket")}</p>
             <div className="mt-5 flex flex-wrap justify-center gap-2">
               <button type="button" onClick={() => go("mine")} className="rounded-xl border border-slate-200 px-4 py-2.5 text-[14px] font-semibold text-[#0b1f3a] hover:bg-slate-50">{t("seeMine")}</button>
@@ -114,7 +116,7 @@ export default function HelpHost() {
                   <button type="button" onClick={() => setOpen(open === x.id ? null : x.id)} aria-expanded={open === x.id} className="flex w-full items-start gap-3 py-3 text-left">
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[14px] font-semibold text-[#0b1f3a]">{x.message}</span>
-                      <span className="block text-[12.5px] text-slate-500">{t(x.kind === "idea" ? "isIdea" : "isTicket")} · {when(x.updated_at)}</span>
+                      <span className="block text-[12.5px] text-slate-500">{t(x.kind === "idea" ? "isIdea" : "isTicket")} #{x.number} · {when(x.updated_at)}</span>
                     </span>
                     <span className={`mt-0.5 shrink-0 rounded-full px-2.5 py-1 text-[11.5px] font-bold ${STATUS_TONE[x.status] ?? ""}`}>{t(`status.${x.kind}.${x.status}`)}</span>
                   </button>

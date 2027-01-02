@@ -9885,7 +9885,8 @@
       "Zelle": "Zelle",
       "Cel": "Phone payment",
       "Cash": "Cash",
-      "Check": "Check"
+      "Check": "Check",
+      "Card": "Card"
     },
     "note": "Note",
     "notePh": "Check #, reference…",
@@ -18561,6 +18562,46 @@
       "forgotPw": "Forgot password",
       "noEmail": "Email not arriving",
       "other": "Other"
-    }
+    },
+    "find": "Search ticket #, company or text"
+  },
+  "adminRefund": {
+    "button": "Refund",
+    "title": "Refund payment",
+    "close": "Close",
+    "cancel": "Cancel",
+    "loading": "Looking up the payment…",
+    "loadErr": "We couldn't read this payment in Stripe. Close and try again.",
+    "env": "This payment belongs to the other version. Refund it from that version's admin.",
+    "nothing": "This payment was already fully refunded.",
+    "paid": "Paid",
+    "already": "Already refunded",
+    "fee": "Fee Stripe won't return",
+    "manual": "This payment wasn't made by card. Return the money yourself (Zelle, cash or check); this only records it.",
+    "how": "How much do you return?",
+    "all": "Everything",
+    "allHint": "You cover the {f} fee.",
+    "less": "Everything minus Stripe's fee",
+    "lessHint": "The customer covers the fee. Tell them first.",
+    "other": "Another amount",
+    "max": "You can return up to {a}.",
+    "account": "What happens to their account?",
+    "end": "Cancel their plan and end access today",
+    "endHint": "They won't be charged again. They can sign in to view and download their information.",
+    "keep": "Keep their plan and access",
+    "keepHint": "Only the money goes back. They keep being charged on schedule.",
+    "note": "Reason (only you see it)",
+    "send": "Refund {a}",
+    "sending": "Refunding…",
+    "err": "The refund didn't go through. Close, open it again and check what's left to return.",
+    "errNet": "The connection dropped. Close and open again to see if the refund went out.",
+    "done": "You refunded {a}",
+    "doneCard": "The bank may take 5 to 10 business days to show it.",
+    "donePending": "Stripe left it pending until your account has enough balance.",
+    "doneManual": "It was recorded.",
+    "mailed": "We emailed the owner.",
+    "noMail": "The email to the owner didn't go out.",
+    "warn": "The money was returned, but the whole account couldn't be updated. Check their plan and access here in admin.",
+    "back": "refunded {a}"
   }
 }

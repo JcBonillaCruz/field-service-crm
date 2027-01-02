@@ -18,6 +18,7 @@ export default function SupportDesk({ items, openId }: { items: AdminSupportItem
   const [kind, setKind] = useState<"ticket" | "idea">(first?.kind ?? "ticket");
   const [all, setAll] = useState(Boolean(first && first.status !== "open"));
   const [open, setOpen] = useState<string | null>(openId);
+  const [q, setQ] = useState("");
   const [reply, setReply] = useState("");
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<"" | "ok" | "nomail" | "err">("");
@@ -25,7 +26,10 @@ export default function SupportDesk({ items, openId }: { items: AdminSupportItem
   useEffect(() => setMounted(true), []);
   useEffect(() => { setReply(""); setNote(""); }, [open]);
   const pending = (k: string) => items.filter((x) => x.kind === k && x.status === "open").length;
-  const list = items.filter((x) => x.kind === kind && (all || x.status === "open" || x.id === open));
+  const find = q.trim().replace(/^#/, "").toLowerCase(); // buscar por número, empresa, correo o texto: en todos, no solo los pendientes
+  const list = find
+    ? items.filter((x) => [String(x.number), x.company, x.name, x.email, x.message].some((v) => (v ?? "").toLowerCase().includes(find)))
+    : items.filter((x) => x.kind === kind && (all || x.status === "open" || x.id === open));
   const when = (x: string) => !mounted ? "" : new Date(x).toLocaleString(locale === "es" ? "es-US" : "en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
   async function save(id: string, body: { reply?: string; status?: string }) {
@@ -49,6 +53,7 @@ export default function SupportDesk({ items, openId }: { items: AdminSupportItem
           ))}
         </div>
         <button type="button" onClick={() => setAll(!all)} className={btn}>{t(all ? "onlyOpen" : "showAll")}</button>
+        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("find")} aria-label={t("find")} className="h-10 w-full rounded-[10px] border border-[#e1e5ea] bg-white px-3.5 text-[13.5px] outline-none focus:border-[#0f766e] sm:w-64" />
       </div>
       {!list.length ? <p className="rounded-[14px] border border-[#e6e9ed] bg-white px-5 py-10 text-center text-[14px] text-[#5b6675]">{t("empty")}</p> : (
         <ul className="space-y-2.5">
@@ -56,7 +61,7 @@ export default function SupportDesk({ items, openId }: { items: AdminSupportItem
             <li key={x.id} className="rounded-[14px] border border-[#e6e9ed] bg-white">
               <button type="button" onClick={() => setOpen(open === x.id ? null : x.id)} aria-expanded={open === x.id} className="flex w-full flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-3.5 text-left sm:px-5">
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[14.5px] font-bold text-[#0b1f3a]">{x.company ?? x.name ?? x.email}</span>
+                  <span className="block truncate text-[14.5px] font-bold text-[#0b1f3a]"><span className="mr-2 tabular-nums text-[#5b6675]">#{x.number}</span>{x.company ?? x.name ?? x.email}</span>
                   <span className="block truncate text-[13px] text-[#5b6675]">{x.message}</span>
                 </span>
                 <span className={`rounded-full px-2.5 py-1 text-[11.5px] font-bold ${STATUS_TONE[x.status] ?? ""}`}>{s(`${x.kind}.${x.status}`)}</span>

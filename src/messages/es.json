@@ -10073,7 +10073,8 @@
       "Zelle": "Zelle",
       "Cel": "Pago por cel",
       "Cash": "Efectivo",
-      "Check": "Cheque"
+      "Check": "Cheque",
+      "Card": "Tarjeta"
     },
     "note": "Nota",
     "notePh": "No. de cheque, referencia…",
@@ -18749,6 +18750,46 @@
       "forgotPw": "Olvidó su contraseña",
       "noEmail": "No le llega el correo",
       "other": "Otro"
-    }
+    },
+    "find": "Buscar # de ticket, empresa o texto"
+  },
+  "adminRefund": {
+    "button": "Reembolsar",
+    "title": "Reembolsar pago",
+    "close": "Cerrar",
+    "cancel": "Cancelar",
+    "loading": "Buscando el pago…",
+    "loadErr": "No se pudo leer este pago en Stripe. Cierra e intenta otra vez.",
+    "env": "Este pago es de la otra versión. Haz el reembolso desde el admin de esa versión.",
+    "nothing": "Este pago ya se devolvió completo.",
+    "paid": "Pagó",
+    "already": "Ya devuelto",
+    "fee": "Tarifa que Stripe no regresa",
+    "manual": "Este pago no fue con tarjeta. Devuelve el dinero por fuera (Zelle, efectivo o cheque); aquí solo queda anotado.",
+    "how": "¿Cuánto devuelves?",
+    "all": "Todo",
+    "allHint": "Tú pagas la tarifa de {f}.",
+    "less": "Todo menos la tarifa de Stripe",
+    "lessHint": "El cliente paga la tarifa. Avísale antes.",
+    "other": "Otra cantidad",
+    "max": "Puedes devolver hasta {a}.",
+    "account": "¿Qué pasa con su cuenta?",
+    "end": "Cancelar su plan y quitar el acceso hoy",
+    "endHint": "No se le cobra más. Puede entrar a ver y descargar su información.",
+    "keep": "Dejar su plan y su acceso",
+    "keepHint": "Solo se devuelve el dinero. Se le sigue cobrando cuando toque.",
+    "note": "Motivo (solo tú lo ves)",
+    "send": "Devolver {a}",
+    "sending": "Devolviendo…",
+    "err": "No se pudo hacer el reembolso. Cierra, abre otra vez y revisa cuánto falta por devolver.",
+    "errNet": "Se cortó la conexión. Cierra y abre otra vez para ver si el reembolso sí salió.",
+    "done": "Devolviste {a}",
+    "doneCard": "El banco puede tardar de 5 a 10 días hábiles en mostrarlo.",
+    "donePending": "Stripe lo dejó pendiente hasta que haya saldo suficiente en tu cuenta.",
+    "doneManual": "Quedó anotado.",
+    "mailed": "Le avisamos al dueño por correo.",
+    "noMail": "No salió el correo al dueño.",
+    "warn": "El dinero sí se devolvió, pero no se pudo actualizar toda la cuenta. Revisa su plan y su acceso aquí en admin.",
+    "back": "devuelto {a}"
   }
 }
