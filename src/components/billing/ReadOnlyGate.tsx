@@ -20,6 +20,7 @@ export default function ReadOnlyGate({ date, trial, canPay, picker, phone, metho
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<"" | "ok" | "err">("");
   const touched = useRef(0); // los guardados automáticos de fondo no abren la ventana
+  const ended = useRef(0);
   const close = useCallback(() => setPop(""), []);
 
   useEffect(() => {
@@ -37,6 +38,8 @@ export default function ReadOnlyGate({ date, trial, canPay, picker, phone, metho
     window.addEventListener("keydown", onTouch, true);
     window.addEventListener("click", onClick, true);
     window.addEventListener(FORM_EVENT, onForm, true);
+    const realAlert = window.alert;
+    window.alert = (m) => { if (Date.now() - ended.current > 2000) realAlert.call(window, m); };
     const real = window.fetch;
     window.fetch = async (input, init) => {
       const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url, window.location.origin);
@@ -48,12 +51,13 @@ export default function ReadOnlyGate({ date, trial, canPay, picker, phone, metho
       }
       const r = await real(input, init);
       if (!r.ok && byHand && url.pathname.startsWith("/rest/v1/") && !/touch_presence|tech_ping|_read$|_ensure|_run$/.test(url.pathname)) {
-        r.clone().text().then((x) => { if (x.includes(PLAN_ENDED)) stop(); }).catch(() => undefined);
+        // Se lee antes de regresar la respuesta: así el aviso de la pantalla ("no se pudo borrar") ya no sale encima de esta ventana
+        if ((await r.clone().text().catch(() => "")).includes(PLAN_ENDED)) { ended.current = Date.now(); stop(); }
       }
       return r;
     };
     return () => {
-      window.fetch = real;
+      window.fetch = real; window.alert = realAlert;
       window.removeEventListener("pointerdown", onTouch, true);
       window.removeEventListener("keydown", onTouch, true);
       window.removeEventListener("click", onClick, true);

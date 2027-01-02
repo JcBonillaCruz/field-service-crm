@@ -15,7 +15,7 @@ returns trigger language plpgsql security definer set search_path = public as $$
 declare v_uid uuid := auth.uid(); v_company uuid;
 begin
   if v_uid is null then if tg_op = 'DELETE' then return old; end if; return new; end if; -- Stripe, avisos, clientes sin cuenta
-  if tg_table_name = 'companies' then v_company := old.id; elsif tg_op = 'DELETE' then v_company := old.company_id; else v_company := new.company_id; end if;
+  if tg_table_name = 'companies' then v_company := old.id; elsif tg_op = 'INSERT' then v_company := new.company_id; else v_company := old.company_id; end if;
   if public.plan_ended(v_company)
      and exists (select 1 from company_members m where m.company_id = v_company and m.user_id = v_uid)
      and not exists (select 1 from platform_admins a where a.email = lower(coalesce(auth.jwt() ->> 'email', ''))) then

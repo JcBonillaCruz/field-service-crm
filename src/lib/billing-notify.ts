@@ -14,14 +14,14 @@ const COPY = {
   en: {
     subj: (d: number) => d <= 0 ? "Your BrightPro access has ended" : d === 1 ? "Your BrightPro access ends tonight" : `Your BrightPro access ends in ${d} days`,
     head: (d: number, trial: boolean) => d <= 0 ? (trial ? "Your free trial has ended" : "Your plan has ended") : d === 1 ? "Last day of access" : trial ? `${d} days left in your free trial` : `Your plan renews in ${d} days`,
-    intro: (company: string, date: string, d: number) => d <= 0 ? `${company} no longer has access since ${date}. Your customers, jobs and invoices are safe — activate a plan and everything comes back right away.` : `${company} has access through ${date}. The account locks at midnight (Dallas time) after that day. Renew now so your team keeps working without interruption.`,
+    intro: (company: string, date: string, d: number) => d <= 0 ? `Full access for ${company} ended on ${date}. You can sign in, see and download all your data, but you can't add or change anything. Activate a plan and everything comes back right away.` : `${company} has access through ${date}. After midnight that day (Dallas time) you'll be able to see and download everything, but not add or change anything. Renew now so your team keeps working without interruption.`,
     plans: "Plans", pay: "How to pay", btn: "Open BrightPro", foot: "BrightPro · Reply to this email if you have any questions.",
     push: (d: number) => d <= 0 ? "Your BrightPro access ended. Tap to see how to activate it." : d === 1 ? "Your BrightPro access ends tonight at midnight." : `Your BrightPro access ends in ${d} days.`,
   },
   es: {
     subj: (d: number) => d <= 0 ? "Tu acceso a BrightPro terminó" : d === 1 ? "Tu acceso a BrightPro termina esta noche" : `Tu acceso a BrightPro termina en ${d} días`,
     head: (d: number, trial: boolean) => d <= 0 ? (trial ? "Tu prueba gratis terminó" : "Tu plan terminó") : d === 1 ? "Último día de acceso" : trial ? `Quedan ${d} días de tu prueba gratis` : `Tu plan se renueva en ${d} días`,
-    intro: (company: string, date: string, d: number) => d <= 0 ? `${company} ya no tiene acceso desde el ${date}. Tus clientes, trabajos y facturas están guardados: activa un plan y todo vuelve de inmediato.` : `${company} tiene acceso hasta el ${date}. La cuenta se bloquea a la medianoche (hora de Dallas) después de ese día. Renueva ahora para que tu equipo siga trabajando sin pausas.`,
+    intro: (company: string, date: string, d: number) => d <= 0 ? `El acceso completo de ${company} terminó el ${date}. Puedes entrar, ver y descargar toda tu información, pero no agregar ni cambiar nada. Activa un plan y todo vuelve de inmediato.` : `${company} tiene acceso hasta el ${date}. Después de la medianoche de ese día (hora de Dallas) podrás ver y descargar todo, pero no agregar ni cambiar nada. Renueva ahora para que tu equipo siga trabajando sin pausas.`,
     plans: "Planes", pay: "Cómo pagar", btn: "Abrir BrightPro", foot: "BrightPro · Responde a este correo si tienes preguntas.",
     push: (d: number) => d <= 0 ? "Tu acceso a BrightPro terminó. Toca para ver cómo activarlo." : d === 1 ? "Tu acceso a BrightPro termina esta noche a medianoche." : `Tu acceso a BrightPro termina en ${d} días.`,
   },
