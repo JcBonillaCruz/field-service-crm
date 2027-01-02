@@ -39,7 +39,7 @@ export async function POST(req: Request) {
     // Errores técnicos de Stripe: al registro, no a la pantalla (los de tarjeta, 402, sí se muestran)
     if (e instanceof StripeError && e.status !== 402) {
       console.error("[billing/manage]", b.action, e.message);
-      return NextResponse.json({ error: lang === "es" ? "No se pudo guardar el cambio y no se te cobró nada. Intenta otra vez o escríbenos en Ayuda." : "We couldn't save the change and you weren't charged. Try again or message us in Help." }, { status: 400 });
+      return NextResponse.json({ error: lang === "es" ? "No se pudo terminar el cambio. Recarga la página, revisa tu plan y, si sigue igual, intenta otra vez o escríbenos en Ayuda." : "We could not finish the change. Reload the page, check your plan and, if it is still the same, try again or message us in Help." }, { status: 400 });
     }
     return NextResponse.json({ error: (e as Error).message }, { status: 400 });
   }
