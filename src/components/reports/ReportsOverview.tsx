@@ -48,13 +48,12 @@ export default function ReportsOverview({ ov, minis, canMoney, canPay, spent = n
     if (k === "team") return { big: t("m.jobs", { n: minis.team.jobsDone }), sub: minis.team.onTimePct == null ? t("m.teamPeople", { n: minis.team.people }) : t("m.onTime", { n: minis.team.onTimePct }), bar: minis.team.onTimePct ?? undefined };
     if (k === "parts") return { big: String(minis.parts.units), sub: minis.parts.value ? t("m.partsValue", { v: usd(minis.parts.value) }) : t("m.parts"), tone: minis.parts.units ? "text-[#b45309]" : undefined };
     if (k === "hours") return { big: hrs(minis.hours.shiftMin), sub: t("m.hours", { site: hrs(minis.hours.siteMin) }), bar: minis.hours.shiftMin ? Math.round((minis.hours.siteMin / minis.hours.shiftMin) * 100) : 0 };
-    if (k === "pay" && minis.labor != null) return { big: usd(minis.labor), sub: t("m.pay") };
     if (k === "mine") return { big: hrs(minis.mine.shiftMin), sub: t("m.mine") };
     return null;
   };
   const cards: ReportTab[] = [
     ...(canMoney ? ["payments" as ReportTab] : []), ...(canPay ? ["pnl" as ReportTab] : []),
-    "team", "parts", "hours", ...(canPay ? ["pay" as ReportTab] : []), "mine",
+    "team", "parts", "hours", "mine",
   ];
   const tabFor = (p: CollectPeriod) => (p === "year" ? "year" : p === "quarter" ? "quarter" : p === "month" ? "month" : "week");
 

@@ -88,7 +88,7 @@ const FINANCE_NAV: NavItem[] = [
       { label: "Subscriptions", href: "/dashboard/subscriptions", addHref: "/dashboard/subscriptions/new", icon: "", subs: true },
     ] },
   // Paso 10l: Dinero = un solo renglón; Entradas, Gastos (+ recurrentes), Nómina, Financiamiento y Reportes son pestañas adentro
-  { label: "Money", href: "/dashboard/income", roles: ["owner", "manager", "office"], also: ["/dashboard/expenses", "/dashboard/recurring", "/dashboard/payroll", "/dashboard/financing", "/dashboard/reports"],
+  { label: "Money", href: "/dashboard/income", roles: ["owner", "manager", "office"], also: ["/dashboard/expenses", "/dashboard/recurring", "/dashboard/financing", "/dashboard/reports"],
     icon: "M4 19.5h16M6.5 15.5l4-4.2 3 2.7 5-6M15 8h4v4" },
   { label: "Team", href: "/dashboard/team", addHref: "/dashboard/team/invite", addLabel: "Member", icon: "M9.5 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3 20a6.5 6.5 0 0 1 13 0M19 8v6M16 11h6", roles: ["owner", "manager"] },
   SETTINGS,

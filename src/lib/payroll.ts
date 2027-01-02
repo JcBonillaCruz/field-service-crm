@@ -5,7 +5,7 @@ import { TimeEntry, byDay, isStale } from "@/lib/timesheets";
 import { FinPeriod, money, r2, spanLabel, weekStartIso } from "@/lib/finance-period";
 import { PdfBlock, PdfDoc, PdfRow, pdfFileName } from "@/lib/report-pdf";
 import type { DeductionMap } from "@/lib/deductions";
-import { DamageLine, Due, EMPTY_DUE, PayItem, dueFor, grossOf } from "@/lib/payroll-net";
+import { DamageLine, Due, EMPTY_DUE, PayItem, SsCap, costOf, dueFor, grossOf } from "@/lib/payroll-net";
 import { TypePay, crewGeneral, ruleFinder, typeCost, typeRuleText } from "@/lib/type-pay";
 
 // =====================================================================
@@ -26,6 +26,7 @@ export type PayrollPayment = {
   expense_id: string | null; created_by_name: string | null; created_at: string;
   // Paso N.1a: amount = neto (lo que recibió). gross null = pago de antes (el monto era el bruto)
   gross?: number | null; withheld?: number; damages?: number; deductions?: PayItem[]; damage_lines?: DamageLine[];
+  kind?: "regular" | "off" | "bonus"; bonus?: number; employer?: number; employer_items?: PayItem[]; run_id?: string | null; // Paso N.1b
 };
 export type PayrollData = { rates: PayRate[]; payments: PayrollPayment[] };
 export type PayJob = {
@@ -71,7 +72,6 @@ export type Payroll = { rows: PayRow[]; totals: PayTotals; jobsReady: boolean };
 const n = (v: unknown) => Number(v) || 0;
 export const hoursOf = (min: number) => Math.round((min / 60) * 100) / 100;
 export const hoursText = (min: number) => `${hoursOf(min)} h`;
-const WEEK_MIN = 40 * 60;
 // Parte del salario anual que toca en el periodo
 const SALARY_PART: Partial<Record<FinPeriod, number>> = { week: 52, "2weeks": 26, month: 12, quarter: 4, year: 1 };
 
@@ -80,9 +80,14 @@ export function buildPayroll(o: {
   from: string; to: string; period: FinPeriod; weekStartsOn: number; dayKey: (iso: string) => string; now: number;
   typePay?: TypePay | null; crew?: CrewPayEntry[];
   deductions?: DeductionMap; charges?: Record<string, DamageLine[]>; // Paso N.1a
+  // Paso N.1b: horas extra de Configuración, tope del Seguro Social por persona y tipo de nómina
+  ot?: { after: number; mult: number }; ss?: (uid: string) => SsCap | null; kind?: "regular" | "off" | "bonus";
 }): Payroll {
-  const settle = (uid: string, sub: boolean, calculated: number, payments: PayrollPayment[]) => {
-    const due = dueFor({ calculated, deductions: sub ? [] : o.deductions?.[uid] ?? [], charges: o.charges?.[uid] ?? [], paid: payments });
+  const WEEK_MIN = (o.ot?.after ?? 40) * 60, otMult = o.ot?.mult ?? 1, kind = o.kind ?? "regular";
+  const settle = (uid: string, sub: boolean, calculated: number, all: PayrollPayment[]) => {
+    let payments = all;
+    const due = dueFor({ calculated, deductions: sub ? [] : o.deductions?.[uid] ?? [], charges: o.charges?.[uid] ?? [], paid: payments, percentOnly: kind !== "regular", ss: sub ? null : o.ss?.(uid) });
+    payments = payments.filter((p) => p.kind !== "bonus"); // los "solo bono" se ven en el historial, no en la cuenta del periodo
     const covered = r2(payments.reduce((a, p) => a + grossOf(p), 0)), paid = r2(payments.reduce((a, p) => a + n(p.amount), 0));
     const withheld = r2(due.withheld + payments.reduce((a, p) => a + n(p.withheld), 0)), damages = r2(due.damages + payments.reduce((a, p) => a + n(p.damages), 0));
     const open = due.gross > 0.005;
@@ -116,13 +121,13 @@ export function buildPayroll(o: {
   for (const p of o.payments) paysBy.set(p.user_id, [...(paysBy.get(p.user_id) ?? []), p]);
 
   const crewIds = new Set((o.crew ?? []).map((c) => c.member_id));
-  const ids = new Set<string>([...Array.from(rates.keys()), ...Array.from(entriesBy.keys()), ...Array.from(jobsBy.keys()), ...Array.from(paysBy.keys())].filter((x) => !crewIds.has(x)));
+  const ids = new Set<string>([...(kind === "bonus" ? o.team.map((m) => m.user_id) : []), ...Array.from(rates.keys()), ...Array.from(entriesBy.keys()), ...Array.from(jobsBy.keys()), ...Array.from(paysBy.keys())].filter((x) => !crewIds.has(x)));
   const rows: PayRow[] = [];
   // ---------- Paso 7.4: miembros de cuadrilla sin app ----------
   for (const c of o.crew ?? []) {
     const visits = c.visits.filter((v) => inRange(String(v.day).slice(0, 10)));
     const pays = paysBy.get(c.member_id) ?? [];
-    if (!visits.length && !pays.length) continue;
+    if (!visits.length && !pays.length && kind !== "bonus") continue;
     const r = c.rate == null ? null : n(c.rate);
     const dayMap = new Map<string, number>();
     visits.forEach((v) => { const k = String(v.day).slice(0, 10); dayMap.set(k, (dayMap.get(k) ?? 0) + Math.round(n(v.hours) * 60)); });
@@ -141,10 +146,15 @@ export function buildPayroll(o: {
     const jobRevenue = r2(jobs.reduce((a, j) => a + j.revenue, 0));
     const flags: string[] = [], flagSpecs: FlagSpec[] = [];
     const flag = (f: FlagSpec, en: string) => { flagSpecs.push(f); flags.push(en); };
-    let calculated = 0, basis = "", basisSpec: BasisSpec = { k: "none" };
+    let calculated = 0, basis = "", basisSpec: BasisSpec = { k: "none" }, otMin = 0, otRate = 0;
     if (!c.pay_type || r == null) { basis = "No pay rate saved"; flag({ k: "crewNoRate" }, "No pay rate: set it in Jobs → Crews."); }
     else if (c.pay_type === "hourly") {
-      calculated = r2((minutes / 60) * r); basis = `${hoursText(minutes)} × ${money(r)}/h`; basisSpec = { k: "hourly", reg: minutes, rate: r, ot: 0, otRate: 0 };
+      // Paso N.1b: horas extra también para la cuadrilla (solo empleados)
+      const wk = new Map<string, number>();
+      if (otMult > 1 && c.worker_type !== "subcontractor") days.forEach((d) => { const w = weekStartIso(d.key, o.weekStartsOn); wk.set(w, (wk.get(w) ?? 0) + d.minutes); });
+      otMin = Array.from(wk.values()).reduce((a, v) => a + Math.max(0, v - WEEK_MIN), 0); otRate = Math.round(r * otMult * 10000) / 10000;
+      calculated = r2(((minutes - otMin) / 60) * r + (otMin / 60) * otRate);
+      basis = `${hoursText(minutes - otMin)} × ${money(r)}/h${otMin > 0 ? ` + ${hoursText(otMin)} overtime × ${money(otRate)}/h` : ""}`; basisSpec = { k: "hourly", reg: minutes - otMin, rate: r, ot: otMin, otRate };
       if (visits.some((v) => v.hours == null || n(v.hours) <= 0)) flag({ k: "crewNoHours" }, "Marked present without hours: enter them in the crew attendance.");
     } else if (c.pay_type === "percent") {
       calculated = r2(jobs.reduce((a, j) => a + j.cost, 0)); basis = `${n(r)}% of ${money(jobRevenue)} (${jobs.length} jobs)`; basisSpec = { k: "percent", pct: n(r), revenue: jobRevenue, n: jobs.length };
@@ -164,7 +174,7 @@ export function buildPayroll(o: {
     rows.push({
       user_id: c.member_id, name: c.name, member: null, workerType: c.worker_type === "subcontractor" ? "subcontractor" : "employee",
       payType: (c.pay_type === "per_job" ? "per_job" : c.pay_type) as PayType | null, rate: r, overtimeRate: null,
-      minutes, regMinutes: minutes, otMinutes: 0, overMinutes: 0, days, jobs, jobCount: jobs.length, jobRevenue, typeRules: 0,
+      minutes, regMinutes: minutes - otMin, otMinutes: otMin, overMinutes: 0, days, jobs, jobCount: jobs.length, jobRevenue, typeRules: 0,
       calculated, basis, basisSpec, flagSpecs, payments, otherPayments, ...settled, flags, crew: c.crew,
     });
   }
@@ -181,7 +191,7 @@ export function buildPayroll(o: {
     days.forEach((d) => { const w = weekStartIso(d.key, o.weekStartsOn); perWeek.set(w, (perWeek.get(w) ?? 0) + d.minutes); });
     const over = Array.from(perWeek.values()).reduce((a, v) => a + Math.max(0, v - WEEK_MIN), 0);
 
-    const payType = rate?.pay_type ?? null, r = rate ? n(rate.rate) : null, ot = rate?.overtime_rate != null && n(rate.overtime_rate) > 0 ? n(rate.overtime_rate) : null;
+    const payType = rate?.pay_type ?? null, r = rate ? n(rate.rate) : null, ot = rate?.overtime_rate != null && n(rate.overtime_rate) > 0 ? n(rate.overtime_rate) : rate?.pay_type === "hourly" && otMult > 1 && m?.worker_type !== "subcontractor" ? Math.round(n(rate.rate) * otMult * 10000) / 10000 : null;
     const perJob = payType === "per_job" || payType === "percent";
     const jobs = (jobsBy.get(uid) ?? []).map((j): PayJob => {
       const rule = perJob ? findRule(uid, j.job_id) : null;
@@ -236,7 +246,7 @@ export function buildPayroll(o: {
       if (pctEstimated) flag({ k: "estimated" }, "Some jobs have no invoice yet: their % uses the estimated price.");
     } else {
       const part = SALARY_PART[o.period] ?? 12;
-      calculated = r2(n(r) / part);
+      calculated = kind === "regular" ? r2(n(r) / part) : 0; // el salario solo va en la nómina regular
       basis = `${money(r)} per year ÷ ${part}`;
       basisSpec = { k: "salary", rate: n(r), part };
     }
@@ -249,7 +259,7 @@ export function buildPayroll(o: {
     if (otherPayments.length) flag({ k: "other", amount: r2(otherPayments.reduce((a, p) => a + n(p.amount), 0)), spans: otherPayments.map((p): [string, string] => [p.period_from, p.period_to]).filter((v, i, l) => l.findIndex((x) => x[0] === v[0] && x[1] === v[1]) === i) }, `Also has ${money(otherPayments.reduce((a, p) => a + n(p.amount), 0))} paid for ${otherPayments.map((p) => spanLabel(p.period_from, p.period_to)).filter((v, i, l) => l.indexOf(v) === i).join(", ")}.`);
 
     // Sin tarifa y sin nada en el periodo: no sale (dueño u oficina que no cobra por aquí)
-    if (!rate && minutes <= 0 && !jobs.length && !pays.length) return;
+    if (!rate && minutes <= 0 && !jobs.length && !pays.length && kind !== "bonus") return;
     const workerType = (m?.worker_type ?? (pays[0]?.worker_type === "subcontractor" ? "subcontractor" : "employee")) as "employee" | "subcontractor";
     rows.push({
       user_id: uid, name: m?.full_name ?? pays[0]?.person_name ?? "Former team member", member: m, workerType,
@@ -258,11 +268,12 @@ export function buildPayroll(o: {
       calculated, basis, basisSpec, flagSpecs, payments, otherPayments, ...settle(uid, workerType === "subcontractor", calculated, payments), flags,
     });
   });
+  if (kind === "bonus") rows.forEach((r) => Object.assign(r, { calculated: 0, due: EMPTY_DUE, balance: 0, covered: 0, paid: 0, withheld: 0, damages: 0, net: 0, status: "none" as PayStatus }));
   rows.sort((a, b) => Number(a.workerType === "subcontractor") - Number(b.workerType === "subcontractor") || b.calculated - a.calculated || a.name.localeCompare(b.name));
 
   const group = (list: PayRow[]): PayGroup => ({
     people: list.length, calculated: r2(list.reduce((a, x) => a + x.calculated, 0)),
-    withheld: r2(list.reduce((a, x) => a + x.withheld + x.damages, 0)), net: r2(list.reduce((a, x) => a + x.net, 0)), cost: r2(list.reduce((a, x) => a + x.due.gross - x.due.damages, 0)), paid: r2(list.reduce((a, x) => a + x.paid, 0)), balance: r2(list.reduce((a, x) => a + x.balance, 0)),
+    withheld: r2(list.reduce((a, x) => a + x.withheld + x.damages, 0)), net: r2(list.reduce((a, x) => a + x.net, 0)), cost: r2(list.reduce((a, x) => a + costOf(x.due), 0)), paid: r2(list.reduce((a, x) => a + x.paid, 0)), balance: r2(list.reduce((a, x) => a + x.balance, 0)),
   });
   return {
     rows, jobsReady,

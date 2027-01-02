@@ -8,6 +8,11 @@ import MemberForm, { MemberTypeRate, PayRate, WorkProfile } from "@/components/t
 import CrewPeople, { CrewPerson } from "@/components/team/CrewPeople";
 import { TeamTabs } from "@/components/ui/MergedTabs";
 import { canManageJobs } from "@/lib/jobs";
+import CrewProfile from "@/components/team/CrewProfile";
+import type { PersonPay } from "@/components/team/payroll/PersonTabs";
+import type { Deduction } from "@/lib/deductions";
+import { canSeeCompanyMoney, companyInfo, financeContext } from "@/lib/payroll-server";
+import { capFor, loadPayrollSettings, loadPayrollYear } from "@/lib/payroll-settings";
 
 // =====================================================================
 // Team es el mismo en todas las apps; solo cambia la dirección para que el menú
@@ -18,7 +23,7 @@ export async function TeamListPage({ searchParams }: { searchParams: { tab?: str
   if (!current) redirect("/dashboard");
   if (!canManageTeam(current.role)) return <NoAccess />;
   const canPay = current.role === "owner" || current.role === "manager";
-  const [members, invites, vans, work, crewPeople, crewPay, crewTypes, jobTypes] = await Promise.all([
+  const [members, invites, vans, work, crewPeople, crewPay, crewTypes] = await Promise.all([
     supabase.rpc("team_members", { p_company: current.id }),
     supabase.from("company_invites").select("id, email, full_name, role, job_title, phone, token, invited_by_name, created_at, expires_at, accepted_at, revoked_at")
       .eq("company_id", current.id).is("accepted_at", null).is("revoked_at", null).order("created_at", { ascending: false }),
@@ -28,7 +33,6 @@ export async function TeamListPage({ searchParams }: { searchParams: { tab?: str
     supabase.from("crew_members").select("id, name, phone, crews(name, color)").eq("company_id", current.id).is("user_id", null).eq("is_active", true).order("name"),
     canPay ? supabase.from("crew_member_pay").select("member_id, worker_type, pay_type, pay_rate").eq("company_id", current.id) : Promise.resolve({ data: [], error: null }),
     canPay ? supabase.from("crew_member_job_rates").select("member_id, job_type_id, amount").eq("company_id", current.id) : Promise.resolve({ data: [], error: null }),
-    supabase.from("job_types").select("id, name, is_active").eq("company_id", current.id).order("position").order("name"),
   ]);
   const payOf = new Map(((crewPay.error ? [] : crewPay.data) ?? []).map((x) => [x.member_id as string, x as { worker_type: "employee" | "subcontractor"; pay_type: CrewPerson["pay_type"]; pay_rate: number | null }]));
   const typesOf: Record<string, Record<string, number>> = {};
@@ -46,11 +50,10 @@ export async function TeamListPage({ searchParams }: { searchParams: { tab?: str
   return (
     <>
       {/* Paso 10k: Días libres ahora vive aquí, como pestaña de Equipo */}
-      <TeamTabs active="team" showOff={canManageJobs(current.role)} />
+      <TeamTabs active="team" showOff={canManageJobs(current.role)} canPay={canPay} />
       <TeamView companyId={current.id} members={(members.data ?? []) as Member[]} invites={(invites.data ?? []) as Invite[]} vanOf={vanOf} work={workOf}
         me={user.id} myRole={current.role} needsSql={Boolean(members.error || invites.error)} initialTab={searchParams.tab === "invites" ? "invites" : "members"} />
-      <CrewPeople companyId={current.id} people={people} canPay={canPay}
-        jobTypes={((jobTypes.data ?? []) as { id: string; name: string; is_active: boolean | null }[]).filter((x) => x.is_active !== false).map((x) => ({ id: x.id, name: x.name }))} />
+      <CrewPeople people={people} canPay={canPay} />
     </>
   );
 }
@@ -70,7 +73,41 @@ export async function TeamInvitePage({ searchParams }: { searchParams: { role?: 
     invites={((invites.data ?? []) as { id: string; email: string; full_name: string | null; created_at: string }[])} />;
 }
 
-export async function TeamMemberEditPage({ params }: { params: { userId: string } }) {
+// Paso N.1b: descuentos, tope del Seguro Social y acumulado del año de una persona (solo dueño y manager)
+async function personPay(userId: string, company: { id: string; name: string; logoUrl?: string | null }): Promise<PersonPay> {
+  const { supabase, today } = await financeContext();
+  const year = Number(today.slice(0, 4));
+  const [ded, s, y, co] = await Promise.all([supabase.from("member_deductions").select("*").eq("company_id", company.id).eq("user_id", userId).order("position"), loadPayrollSettings(supabase, company.id), loadPayrollYear(supabase, company.id, year), companyInfo(supabase, company)]);
+  return { co, year, cap: capFor(s, year), ytd: y?.people.find((p) => p.user_id === userId)?.wages ?? 0, rates: { ssE: s.ss_employee, ssR: s.ss_employer, mcE: s.medicare_employee, mcR: s.medicare_employer },
+    deductions: ((ded.data ?? []) as Deduction[]).map((d) => ({ code: d.code ?? null, name: d.name, kind: d.kind, amount: Number(d.amount) || 0, employer_kind: d.employer_kind ?? "percent", employer_amount: Number(d.employer_amount) || 0 })) };
+}
+
+// Paso N.1b: perfil de alguien de cuadrilla sin app. back = de dónde se abrió
+export async function CrewMemberPage({ params, searchParams }: { params: { memberId: string }; searchParams: { tab?: string; back?: string } }) {
+  const { supabase, current } = await getSession();
+  if (!current) redirect("/dashboard");
+  if (!canSeeCompanyMoney(current.role)) return <NoAccess />;
+  if (!/^[0-9a-f-]{36}$/i.test(params.memberId)) notFound();
+  const [m, pp, types, jobTypes, pay] = await Promise.all([
+    supabase.from("crew_members").select("id, name, phone, crews(name, color)").eq("company_id", current.id).eq("id", params.memberId).is("user_id", null).maybeSingle(),
+    supabase.from("crew_member_pay").select("worker_type, pay_type, pay_rate").eq("company_id", current.id).eq("member_id", params.memberId).maybeSingle(),
+    supabase.from("crew_member_job_rates").select("job_type_id, amount").eq("company_id", current.id).eq("member_id", params.memberId),
+    supabase.from("job_types").select("id, name, is_active").eq("company_id", current.id).order("position").order("name"),
+    personPay(params.memberId, current),
+  ]);
+  if (!m.data) notFound();
+  const c = (Array.isArray(m.data.crews) ? m.data.crews[0] : m.data.crews) as { name: string; color: string } | null;
+  const person: CrewPerson = { id: m.data.id as string, name: m.data.name as string, phone: (m.data.phone as string | null) ?? null, crew: c?.name ?? "", color: c?.color ?? "#94a3b8",
+    worker_type: (pp.data?.worker_type as CrewPerson["worker_type"]) ?? "employee", pay_type: (pp.data?.pay_type as CrewPerson["pay_type"]) ?? null, pay_rate: pp.data?.pay_rate == null ? null : Number(pp.data.pay_rate),
+    type_rates: Object.fromEntries((types.data ?? []).map((x) => [x.job_type_id as string, Number(x.amount)])) };
+  const tab = searchParams.tab === "ded" || searchParams.tab === "hist" ? searchParams.tab : "pay";
+  return <CrewProfile companyId={current.id} person={person} pay={pay} tab={tab} backTo={backOf(searchParams.back) ?? "/dashboard/team"}
+    jobTypes={((jobTypes.data ?? []) as { id: string; name: string; is_active: boolean | null }[]).filter((x) => x.is_active !== false).map((x) => ({ id: x.id, name: x.name }))} />;
+}
+// Solo direcciones conocidas de la app
+const backOf = (b?: string) => (b === "payroll" ? "/dashboard/team/payroll" : ["/dashboard/team", "/dashboard/jobs/team", "/dashboard/inventory/team", "/dashboard/settings/users"].includes(b ?? "") ? b! : undefined);
+
+export async function TeamMemberEditPage({ params, searchParams }: { params: { userId: string }; searchParams?: { tab?: string; back?: string } }) {
   const { supabase, current, user } = await getSession();
   if (!current) redirect("/dashboard");
   if (!canManageTeam(current.role)) return <NoAccess />;
@@ -86,7 +123,9 @@ export async function TeamMemberEditPage({ params }: { params: { userId: string 
   const member = ((data ?? []) as Member[]).find((m) => m.user_id === params.userId);
   if (!member) notFound();
   const p = pay.data as PayRate;
-  return <MemberForm companyId={current.id} member={member} myRole={current.role} isMe={member.user_id === user.id}
+  const payroll = canSeeCompanyMoney(current.role) ? await personPay(params.userId, current) : null;
+  const tab = (["data", "pay", "ded", "hist", "off"] as const).find((x) => x === searchParams?.tab) ?? "data";
+  return <MemberForm payroll={payroll} initialTab={tab} backTo={backOf(searchParams?.back)} canOff={canManageJobs(current.role)} companyId={current.id} member={member} myRole={current.role} isMe={member.user_id === user.id}
     work={(work.data as WorkProfile) ?? null} pay={p ? { ...p, rate: Number(p.rate), overtime_rate: p.overtime_rate == null ? null : Number(p.overtime_rate), crew_rate: p.crew_rate == null ? null : Number(p.crew_rate) } : null}
     workReady={!work.error} typeReady={!typeRates.error}
     jobTypes={((types.data ?? []) as { id: string; name: string; is_active: boolean | null }[]).map((t) => ({ id: t.id, name: t.name, active: t.is_active !== false }))}

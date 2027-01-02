@@ -9,7 +9,7 @@ import FloatModal from "@/components/ui/FloatModal";
 import { WinHead } from "@/components/ui/WindowKit";
 import SelectMenu from "@/components/ui/SelectMenu";
 import DatePicker from "@/components/ui/DatePicker";
-import { usePayTx } from "@/components/finances/usePayTx";
+import { usePayTx } from "@/components/team/payroll/usePayTx";
 import { card, ghostBtn, tealBtn } from "@/components/finances/FinBits";
 
 const KNOWN = ["ss", "medicare", "federal", "state"];

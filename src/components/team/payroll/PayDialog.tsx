@@ -4,27 +4,21 @@ import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import type { FinRange } from "@/lib/finance-period";
 import type { Deduction } from "@/lib/deductions";
-import { Due, dueFor, money2, partOf } from "@/lib/payroll-net";
-import { PayRow, basisText, hoursOf } from "@/lib/payroll";
+import { Due, SsCap, costOf, dedCode, dueFor, money2, partOf } from "@/lib/payroll-net";
+import { PayRow, basisText } from "@/lib/payroll";
+import { payBody } from "@/lib/payroll-body";
 import FloatModal from "@/components/ui/FloatModal";
 import { WinHead } from "@/components/ui/WindowKit";
 import MoneyInput from "@/components/ui/MoneyInput";
 import SelectMenu from "@/components/ui/SelectMenu";
 import DatePicker from "@/components/ui/DatePicker";
-import { usePayTx } from "@/components/finances/usePayTx";
+import { usePayTx } from "@/components/team/payroll/usePayTx";
 import { ghostBtn, tealBtn } from "@/components/finances/FinBits";
-
-// Lo que se guarda de un pago. La base revisa que bruto − descuentos − daños = neto.
-export const payBody = (r: PayRow, due: Due, range: Pick<FinRange, "from" | "to">, x: { date: string; mode: string; ref: string; notes: string }) => ({
-  user_id: r.user_id, name: r.name, from: range.from, to: range.to, pay_type: r.payType ?? "", rate: r.rate,
-  hours: hoursOf(r.minutes), overtime_hours: hoursOf(r.otMinutes), jobs: r.jobCount, calculated: r.calculated, covered: r.covered,
-  gross: due.gross, amount: due.net, deductions: due.items, damages: due.damageLines, paid_on: x.date, mode: x.mode, reference: x.ref, notes: x.notes,
-});
 
 // Paso N.1a · Marcar como pagado: propone el NETO (bruto − descuentos − daños) y queda Pagado sin deuda.
 // Si se paga menos, queda Parcial y todo va en proporción. Una persona o todas las que faltan.
-export default function PayDialog({ companyId, range, today, target, all, deductions, onClose, onDone }: {
-  companyId: string; range: FinRange; today: string; target: PayRow[]; all: boolean; deductions: Record<string, Deduction[]>; onClose: () => void; onDone: (msg: string) => void;
+export default function PayDialog({ companyId, range, payDay, target, all, deductions, ssOf, onClose, onDone }: {
+  companyId: string; range: Pick<FinRange, "from" | "to">; payDay: string; target: PayRow[]; all: boolean; deductions: Record<string, Deduction[]>; ssOf?: (uid: string) => SsCap | null; onClose: () => void; onDone: (msg: string) => void;
 }) {
   const { t, fx, L, money, err } = usePayTx();
   const one = target[0];
@@ -32,25 +26,28 @@ export default function PayDialog({ companyId, range, today, target, all, deduct
   const total = money2(target.reduce((a, r) => a + r.due.net, 0));
   const [gross, setGross] = useState(0);
   const full: Due = byHand
-    ? dueFor({ calculated: money2(one.covered + gross), deductions: one.workerType === "employee" ? deductions[one.user_id] ?? [] : [], charges: [], paid: one.payments })
+    ? dueFor({ calculated: money2(one.covered + gross), deductions: one.workerType === "employee" ? deductions[one.user_id] ?? [] : [], charges: [], paid: one.payments, ss: one.workerType === "employee" ? ssOf?.(one.user_id) : null })
     : one.due;
   const [amount, setAmount] = useState(one.due.net);
   const due = all ? full : byHand ? full : partOf(full, amount);
-  const [date, setDate] = useState(today);
+  const [date, setDate] = useState(payDay);
   const [mode, setMode] = useState("Check");
   const [ref, setRef] = useState("");
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [key] = useState(() => crypto.randomUUID()); // dos toques del mismo botón = un solo pago
 
   async function save() {
     if (!all && byHand && gross <= 0) return setError(t("eAmount"));
     if (!all && !byHand && full.net > 0 && amount <= 0) return setError(t("eAmount"));
     if (!all && !byHand && amount > full.net + 0.004) return setError(t("eOver", { amt: money(full.net) }));
     if (!date) return setError(t("eDate"));
+    // Con fecha de otro año el tope del Seguro Social es otro: esa cuenta la hace "Pagar nómina"
+    if (ssOf && date.slice(0, 4) !== payDay.slice(0, 4) && target.some((r) => (deductions[r.user_id] ?? []).some((d) => dedCode(d) === "ss"))) return setError(t("eOtherYear"));
     setBusy(true); setError("");
-    const x = { date, mode, ref, notes };
-    const { error: e } = await createClient().rpc("payroll_pay_many", { p_company: companyId, p_people: all ? target.map((r) => payBody(r, r.due, range, x)) : [payBody(one, due, range, x)] });
+    const { error: e } = await createClient().rpc("payroll_run_pay", { p_company: companyId, p_run: { kind: "regular", from: range.from, to: range.to, paid_on: date, mode, notes, key },
+      p_people: all ? target.map((r) => payBody(r, r.due, { ref, notes })) : [payBody(one, due, { ref, notes })] });
     setBusy(false);
     if (e) return setError(err(e));
     onDone(all ? t("allDone", { n: target.length }) : t("oneDone", { name: one.name }));
@@ -62,7 +59,7 @@ export default function PayDialog({ companyId, range, today, target, all, deduct
     <div key={k} className="flex justify-between gap-3 border-t border-slate-100 py-2 first:border-t-0"><span className="min-w-0 truncate text-slate-700">{a}</span>
       <b className={`shrink-0 font-semibold tabular-nums ${minus ? "text-[#be123c]" : "text-[#0b1f3a]"}`}>{minus ? "−" : ""}{money(v)}</b></div>
   );
-  const keep = money2(due.withheld);
+  const keep = money2(due.withheld + due.employer);
   const partial = !all && !byHand && amount < full.net - 0.004;
   return (
     <FloatModal open onClose={() => { if (!busy) onClose(); }} label={t("markPaid")} width={560}>
@@ -92,7 +89,7 @@ export default function PayDialog({ companyId, range, today, target, all, deduct
           <label><span className={lbl}>{t("note")}</span><input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={t("optional")} className={inp} /></label>
         </div>
         <p className="text-[13px] leading-relaxed text-slate-700">
-          {all ? t("explainAll") : partial ? t("explainPart", { left: money(money2(full.net - amount)) }) : due.gross > 0 ? t("explain", { kept: keep > 0 ? money(keep) : "none", cost: money(money2(due.gross - due.damages)) }) : ""}
+          {all ? t("explainAll") : partial ? t("explainPart", { left: money(money2(full.net - amount)) }) : due.gross > 0 ? t("explain", { kept: keep > 0 ? money(keep) : "none", cost: money(costOf(due)) }) : ""}
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-2.5 border-t border-[#dfe6ed] bg-white px-5 py-3 md:px-7">
