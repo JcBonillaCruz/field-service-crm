@@ -147,7 +147,7 @@ export default function FinanceOverview({ st }: { st: PeriodStats }) {
           tip={st.ytdReceived > 0 ? t("receivedTip", { amt: $(st.ytdReceived), period: st.label }) : t("receivedEmpty")} />
         <Kpi delay={80} theme={KPI_THEME.out} label={t("spent")} value={st.ytdExpenses} sub={st.label} color="#f97316" tone="text-slate-500" series={st.expenses}
           tip={st.ytdExpenses > 0 ? t("spentTip", { amt: $(st.ytdExpenses), period: st.label }) : t("spentEmpty")} />
-        <Kpi delay={160} theme={KPI_THEME.profit} label={t("net")} value={profitYtd} sub={st.ytdReceived ? t("margin", { n: Math.round(margin * 100) }) : t("netEmpty")} color="#0b1f3a" tone="text-slate-500" series={profitM}
+        <Kpi delay={160} theme={KPI_THEME.profit} label={t("net")} value={profitYtd} sub={st.ytdReceived ? t("margin", { n: Math.round(margin * 100) }) : st.ytdExpenses ? st.label : t("netEmpty")} color="#0b1f3a" tone="text-slate-500" series={profitM}
           tip={profitYtd >= 0 ? profitYtd ? t("netTip", { amt: $(profitYtd), period: st.label }) : t("netEmpty") : t("lossTip", { amt: $(Math.abs(profitYtd)), period: st.label })} />
         <Kpi delay={240} theme={KPI_THEME.owe} label={t("owe")} value={st.total} sub={t("overdueSub", { amt: $(st.overdue) })} color="#f59e0b" tone="text-slate-500" series={st.income}
           tip={st.total > 0 ? (st.overdue > 0 ? t("oweTipLate", { amt: $(st.total), late: $(st.overdue) }) : t("oweTip", { amt: $(st.total) })) : t("oweNone")} />
