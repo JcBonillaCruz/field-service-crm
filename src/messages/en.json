@@ -4250,7 +4250,8 @@
     "pickNone": "None",
     "moveBtn": "Move",
     "tagFin": "Financing",
-    "tagRec": "Fixed"
+    "tagRec": "Fixed",
+    "ePayroll": "This expense comes from Payroll. To change the amount, undo the payment in Payroll and pay it again."
   },
   "ledgerCharts": {
     "sub": "{verb} by {unit, select, day {day} week {week} month {month} other {year}} · {range}. Hover a bar to see that {unit, select, day {day} week {week} month {month} other {year}}.",

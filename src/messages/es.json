@@ -4438,7 +4438,8 @@
     "pickNone": "Ninguno",
     "moveBtn": "Mover",
     "tagFin": "Financiamiento",
-    "tagRec": "Fijo"
+    "tagRec": "Fijo",
+    "ePayroll": "Este gasto viene de Nómina. Para cambiar el monto, deshaz el pago en Nómina y págalo otra vez."
   },
   "ledgerCharts": {
     "sub": "{verb} por {unit, select, day {día} week {semana} month {mes} other {año}} · {range}. Pasa el mouse sobre una barra para ver {unit, select, day {ese día} week {esa semana} month {ese mes} other {ese año}}.",
