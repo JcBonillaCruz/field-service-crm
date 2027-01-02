@@ -166,7 +166,7 @@ export async function startFounder(db: SupabaseClient, o: Ctx) {
 type Sub = {
   id: string; status: string; customer: string; cancel_at_period_end: boolean; current_period_end?: number; trial_end?: number | null;
   items: { data: { id: string; quantity: number; current_period_end?: number; price: { unit_amount: number | null; product: string; recurring?: { interval_count?: number } } }[] };
-  metadata?: Record<string, string>;
+  metadata?: Record<string, string>; pending_update?: unknown;
   default_payment_method?: string | { id: string; card?: { brand?: string; last4?: string; exp_month?: number; exp_year?: number } } | null;
 };
 type Invoice = { id: string; number: string | null; status: string; amount_paid: number; amount_due: number; total: number; created: number; subscription?: string | null; customer: string; billing_reason?: string;
@@ -227,11 +227,14 @@ export async function changePlan(db: SupabaseClient, companyId: string, plan: Pa
   if (extra) its.push(q.extraUsers > 0 ? { id: extra.id, quantity: q.extraUsers, price_data: { currency: "usd", unit_amount: Math.round(q.extraUserEach * 100), recurring, product: extra.price.product } } : { id: extra.id, deleted: true });
   else if (q.extraUsers > 0) its.push({ quantity: q.extraUsers, price_data: { currency: "usd", unit_amount: Math.round(q.extraUserEach * 100), recurring, product: await productFor(`BrightPro · ${extraLabel(lang)}`) } });
   const trialing = sub.status === "trialing";
-  await stripe(`/v1/subscriptions/${sub.id}`, { method: "POST", params: {
+  // Versión nueva de Stripe: las anteriores no dejan mandar metadata ni cancel_at_period_end con pending_if_incomplete
+  const res = await stripe<Sub>(`/v1/subscriptions/${sub.id}`, { method: "POST", version: STRIPE_V2_VERSION, params: {
     items: its, metadata: { ...(sub.metadata ?? {}), plan, months: String(q.months) }, cancel_at_period_end: false,
     ...(trialing ? { proration_behavior: "none" } : { proration_behavior: "always_invoice", billing_cycle_anchor: "now", payment_behavior: "pending_if_incomplete" }),
   } });
   await syncSubscription(db, sub.id);
+  // Si la tarjeta no pasó, Stripe deja el cambio en espera y el plan sigue igual: se le dice al dueño
+  if (res.pending_update) throw new Error(lang === "es" ? "Tu tarjeta no pasó y tu plan no cambió. Agrega otra tarjeta en Formas de pago e intenta otra vez." : "Your card was declined and your plan didn't change. Add another card in Payment methods and try again.");
 }
 
 // Usuarios extra: con suscripción se ajusta el renglón (se prorratea en el próximo cobro); sin ella solo se guarda
@@ -363,6 +366,8 @@ export async function recordFailure(db: SupabaseClient, inv: Invoice) {
   if (!subId) return null;
   const synced = await syncSubscription(db, subId);
   if (!synced) return null;
+  // Falló un cambio de plan (no la renovación): el plan actual sigue pagado, no se marca como cobro rechazado
+  if (synced.sub.pending_update) return null;
   await db.from("company_billing").update({ last_charge_error: "card_declined", updated_at: new Date().toISOString() }).eq("company_id", synced.companyId);
   return synced.companyId;
 }
