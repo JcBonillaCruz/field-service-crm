@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useTranslations } from "next-intl";
 import FloatModal, { FloatClose } from "@/components/ui/FloatModal";
 import { PlanPickerButton } from "@/components/billing/PlanPicker";
@@ -99,6 +100,8 @@ export default function ReadOnlyGate({ date, trial, canPay, picker, phone, metho
         </div>
       </div>
 
+      {/* Siempre encima de cualquier otra ventana abierta */}
+      {pop && createPortal(<div className="relative z-[250]">
       <FloatModal open={pop === "stop"} onClose={close} label={t("popTitle")}>
         <div className="p-6">
           <div className="flex items-start gap-3"><h2 className="min-w-0 flex-1 text-[20px] font-bold leading-snug text-[#0b1f3a]">{t("popTitle")}</h2><FloatClose onClick={close} label={t("close")} /></div>
@@ -123,6 +126,7 @@ export default function ReadOnlyGate({ date, trial, canPay, picker, phone, metho
           </div>
         </div>
       </FloatModal>
+      </div>, document.body)}
     </>
   );
 }
