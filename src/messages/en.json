@@ -70,8 +70,9 @@
     "back": "Back to sign in",
     "titleSignup": "Your email is ready",
     "subSignup": "Now create your company. It only takes a minute.",
-    "usedSignup": "This link was already used or expired. If your email is already confirmed, sign in with a code and pick up where you left off.",
-    "enterCode": "Sign in with a code"
+    "usedSignup": "This link was already used or expired. If you already confirmed your email, sign in with a code. If not, ask for another email.",
+    "enterCode": "Sign in with a code",
+    "signupAgain": "Send me another sign-up email"
   },
   "shell": {
     "apps": "Apps",
@@ -9690,7 +9691,7 @@
     "doneSub": "Our support team will reply to <b>{email}</b> as soon as possible."
   },
   "login": {
-    "linkExpired": "That email link was already used or has expired. Ask for a new one.",
+    "linkExpired": "That email link was already used or has expired. Sign in with a new code.",
     "eWait": "Wait a minute before asking for another code.",
     "eSend": "We couldn't send the code. Try again in a minute.",
     "eRate": "Too many tries. Wait a few minutes and try again.",
@@ -9721,7 +9722,8 @@
       "down": "Service issue — we're on it",
       "checking": "Checking status..."
     },
-    "version": "Version {v}"
+    "version": "Version {v}",
+    "linkNew": "Send me a code to sign in"
   },
   "billing": {
     "trialLeft": "Free trial: {days, plural, one {# day} other {# days}} left",

@@ -136,7 +136,10 @@ export default function SignInPage() {
     <> {" "}<button type="button" onClick={() => { setHelpTopic("cantSignIn"); setHelp(true); }} className="font-semibold underline">{th("askHelp")}</button></>
   );
   const errorBox = error && (
-    <div role="alert" className="rounded-lg bg-red-50 px-3 py-2.5 text-sm text-red-700">{error}{helpLink}</div>
+    <div role="alert" className="rounded-lg bg-red-50 px-3 py-2.5 text-sm text-red-700">{error}
+      {/* El aviso de enlace vencido trae dónde pedir otro */}
+      {error === tl("linkExpired") && <button type="button" onClick={() => { setStep("codeRequest"); setError(""); }} className="mt-2 flex h-11 w-full items-center justify-center rounded-lg bg-white text-[14.5px] font-semibold text-[#0f766e] ring-1 ring-[#0f766e]/30 transition-colors hover:bg-[#e9f7f4]">{tl("linkNew")}</button>}
+      {helpLink}</div>
   );
   // Paso 6.24: ayuda y versión van en la esquina (abajo a la derecha), así la tarjeta queda corta
   const corner = (

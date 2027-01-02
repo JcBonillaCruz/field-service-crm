@@ -70,8 +70,9 @@
     "back": "Volver a iniciar sesión",
     "titleSignup": "Tu correo está listo",
     "subSignup": "Ahora crea tu compañía. Solo toma un minuto.",
-    "usedSignup": "Este enlace ya se usó o venció. Si tu correo ya quedó confirmado, entra con un código y sigue donde ibas.",
-    "enterCode": "Entrar con un código"
+    "usedSignup": "Este enlace ya se usó o venció. Si ya confirmaste tu correo, entra con un código. Si no, pide otro correo.",
+    "enterCode": "Entrar con un código",
+    "signupAgain": "Mandarme otro correo de registro"
   },
   "shell": {
     "apps": "Apps",
@@ -9878,7 +9879,7 @@
     "doneSub": "Nuestro equipo de soporte te responde a <b>{email}</b> lo antes posible."
   },
   "login": {
-    "linkExpired": "Ese enlace del correo ya se usó o venció. Pide uno nuevo.",
+    "linkExpired": "Ese enlace del correo ya se usó o venció. Entra con un código nuevo.",
     "eWait": "Espera un minuto antes de pedir otro código.",
     "eSend": "No pudimos mandar el código. Intenta otra vez en un minuto.",
     "eRate": "Demasiados intentos. Espera unos minutos y vuelve a intentar.",
@@ -9909,7 +9910,8 @@
       "down": "Hay una falla, ya la estamos revisando",
       "checking": "Revisando el estado..."
     },
-    "version": "Versión {v}"
+    "version": "Versión {v}",
+    "linkNew": "Mándame un código para entrar"
   },
   "billing": {
     "trialLeft": "Prueba gratis: {days, plural, one {queda # día} other {quedan # días}}",

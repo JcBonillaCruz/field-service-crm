@@ -67,6 +67,7 @@ export default function ConfirmPage() {
         <div role="alert" className="mt-6 rounded-lg bg-red-50 px-4 py-3 text-[14.5px] text-red-700">
           {signup && err === t("expired") ? t("usedSignup") : err}
           <a href={recovery ? "/?forgot=1" : "/?code=1"} className="mt-2 block font-semibold underline">{recovery ? t("newLink") : signup ? t("enterCode") : t("newCode")}</a>
+          {signup && <a href="/signup" className="mt-2 block font-semibold underline">{t("signupAgain")}</a>}
         </div>
       ) : (
         <button type="button" onClick={go} disabled={busy || !p}
