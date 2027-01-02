@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
+import { requestLocale } from "@/i18n/locale";
 import { getSession } from "@/lib/session";
 import { admin } from "@/lib/push";
-import { StripeError, originOf, stripeReady } from "@/lib/stripe";
+import { StripeError, originOf, stripeLive, stripeReady } from "@/lib/stripe";
 import { startAddCard, changePlan, isPaidPlan, removeCard, setDefaultCard, setDetails, setExtraUsers, setRenewal, startFounder } from "@/lib/bp-billing";
 
 export const dynamic = "force-dynamic";
@@ -13,13 +14,13 @@ export const dynamic = "force-dynamic";
 // =====================================================================
 export async function POST(req: Request) {
   if (!stripeReady()) return NextResponse.json({ error: "Card payments aren't available yet." }, { status: 501 });
-  const { user, current, language } = await getSession();
+  const { user, current } = await getSession();
   if (!current) return NextResponse.json({ error: "No company selected." }, { status: 400 });
   if (current.role !== "owner" && current.role !== "manager") return NextResponse.json({ error: "Only the owner or a manager can manage billing." }, { status: 403 });
   const db = admin();
   if (!db) return NextResponse.json({ error: "Server key missing." }, { status: 500 });
   const b = (await req.json().catch(() => ({}))) as { action?: string; plan?: unknown; users?: unknown; on?: unknown; pm?: unknown; name?: unknown; address?: unknown; embedded?: unknown };
-  const lang = language === "es" ? "es" : "en";
+  const lang = requestLocale() === "es" ? "es" : "en"; // el idioma que se ve en la pantalla
   const ctx = { companyId: current.id, companyName: current.name, email: user.email, origin: originOf(req), lang, embedded: b.embedded === true } as const;
   const pm = typeof b.pm === "string" && /^pm_[A-Za-z0-9]+$/.test(b.pm) ? b.pm : "";
   try {
@@ -39,7 +40,8 @@ export async function POST(req: Request) {
     // Errores técnicos de Stripe: al registro, no a la pantalla (los de tarjeta, 402, sí se muestran)
     if (e instanceof StripeError && e.status !== 402) {
       console.error("[billing/manage]", b.action, e.message);
-      return NextResponse.json({ error: lang === "es" ? "No se pudo terminar el cambio. Recarga la página, revisa tu plan y, si sigue igual, intenta otra vez o escríbenos en Ayuda." : "We could not finish the change. Reload the page, check your plan and, if it is still the same, try again or message us in Help." }, { status: 400 });
+      const detail = stripeLive() ? "" : ` [beta: ${e.message}]`; // en beta se ve la causa; en producción no
+      return NextResponse.json({ error: (lang === "es" ? "No se pudo terminar el cambio. Recarga la página, revisa tu plan y, si sigue igual, intenta otra vez o escríbenos en Ayuda." : "We could not finish the change. Reload the page, check your plan and, if it is still the same, try again or message us in Help.") + detail }, { status: 400 });
     }
     return NextResponse.json({ error: (e as Error).message }, { status: 400 });
   }
