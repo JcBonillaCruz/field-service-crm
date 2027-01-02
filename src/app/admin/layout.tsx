@@ -1,3 +1,4 @@
+import { APP_VERSION } from "@/lib/version";
 import { getTranslations } from "next-intl/server";
 import { betaReady, isBetaDeploy, requireAdminPage, showsTestCompanies } from "@/lib/admin-guard";
 import { platformSettings } from "@/lib/platform";
@@ -30,7 +31,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     showsTestCompanies(env) ? db.from("companies").select("id", { count: "exact", head: true }) : db.from("companies").select("id", { count: "exact", head: true }).eq("is_demo", false), // Paso 10.4b: en la beta cuentan las de prueba
     admin()!.from("platform_admins").select("email"),
   ]);
-  const version = process.env.NEXT_PUBLIC_APP_VERSION || "1.5";
+  const version = APP_VERSION;
   const envInfo = { env, betaReady: betaReady(), betaDeploy: isBetaDeploy(), version };
   return (
     <div className="min-h-screen bg-[#f6f7f9] text-[#0b1f3a]">
