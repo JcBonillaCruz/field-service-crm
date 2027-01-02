@@ -41,7 +41,8 @@ export function MonthGrid({ value, today, onPick }: { value: string; today: stri
   );
 }
 
-export default function PeriodPick({ period, from, to, today, label, periods, weekStartsOn = 0, onPick, className = "" }: {
+export default function PeriodPick({ period, from, to, today, label, periods, weekStartsOn = 0, onPick, className = "", none = false }: {
+  none?: boolean; // todavía no hay un mes, trimestre o año escogido (ej. "Últimos 12 meses")
   period: FinPeriod; from: string; to: string; today: string; label: string; weekStartsOn?: number;
   periods: FinPeriod[]; // los que ofrece esa pantalla
   onPick: (p: FinPeriod, day: string) => void; className?: string;
@@ -56,18 +57,19 @@ export default function PeriodPick({ period, from, to, today, label, periods, we
         <svg viewBox="0 0 20 20" className="h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform group-data-[open]:rotate-180" fill="currentColor" aria-hidden="true"><path d="M5.3 7.3a1 1 0 0 1 1.4 0L10 10.6l3.3-3.3a1 1 0 1 1 1.4 1.4l-4 4a1 1 0 0 1-1.4 0l-4-4a1 1 0 0 1 0-1.4z" /></svg>
       </PopoverButton>
       <PopoverPanel anchor="bottom start" transition className="z-[80] mt-1.5 w-[19rem] max-w-[calc(100vw-1.5rem)] rounded-2xl border border-slate-200 bg-white p-3 shadow-[0_16px_40px_rgba(15,40,60,0.18)] transition duration-150 data-[closed]:scale-95 data-[closed]:opacity-0">
-        {({ close }) => <Panel {...{ period, from, to, today, periods, weekStartsOn }} onPick={(p, d) => { close(); onPick(p, d); }} />}
+        {({ close }) => <Panel {...{ period, from, to, today, periods, weekStartsOn, none }} onPick={(p, d) => { close(); onPick(p, d); }} />}
       </PopoverPanel>
     </Popover>
   );
 }
 
-function Panel({ period, from, to, today, periods, weekStartsOn, onPick }: { period: FinPeriod; from: string; to: string; today: string; periods: FinPeriod[]; weekStartsOn: number; onPick: (p: FinPeriod, day: string) => void }) {
+function Panel({ period, from, to, today, periods, weekStartsOn, none, onPick }: { none: boolean; period: FinPeriod; from: string; to: string; today: string; periods: FinPeriod[]; weekStartsOn: number; onPick: (p: FinPeriod, day: string) => void }) {
   const t = useTranslations("periodPick");
   const [mode, setMode] = useState<FinPeriod>(period);
-  const same = mode === period; // solo se marca lo elegido si es el mismo tipo de periodo
+  const same = mode === period && !none; // solo se marca lo elegido si es el mismo tipo de periodo
   const start = from > today ? from : to < today ? from : today; // abre donde está; si incluye hoy, en hoy
   const [year, setYear] = useState(Number(start.slice(0, 4)));
+  const [top, setTop] = useState(Number(start.slice(0, 4)) + 1); // el último año que se ve; las flechas pasan de 6 en 6
   return (
     <>
       {periods.length > 1 && (
@@ -88,13 +90,18 @@ function Panel({ period, from, to, today, periods, weekStartsOn, onPick }: { per
             <button key={q} type="button" onClick={() => onPick("quarter", d)} className={cell(same && from === d, false)}>{t(`q${q + 1}` as never)}</button>); })}
         </div>
       </>)}
-      {mode === "year" && (
+      {mode === "year" && (<>
+        <div className="mb-2 flex items-center justify-between">
+          <button type="button" onClick={() => setTop(top - 6)} aria-label={t("prev")} className={arrowCls}><Arrow back /></button>
+          <b className="text-[14px] tabular-nums text-[#0b1f3a]">{top - 5} – {top}</b>
+          <button type="button" onClick={() => setTop(top + 6)} aria-label={t("next")} className={arrowCls}><Arrow /></button>
+        </div>
         <div className="grid grid-cols-3 gap-1.5">
-          {Array.from({ length: 6 }, (_, i) => Number(today.slice(0, 4)) - 4 + i).map((y) => (
-            <button key={y} type="button" onClick={() => onPick("year", `${y}-01-01`)} className={`${cell(same && from.slice(0, 4) === String(y), String(y) === today.slice(0, 4))} tabular-nums`}>{y}</button>
+          {Array.from({ length: 6 }, (_, i) => top - 5 + i).map((y) => (
+            <button key={y} type="button" onClick={() => onPick("year", `${y}-01-01`)} aria-pressed={same && from.slice(0, 4) === String(y)} className={`${cell(same && from.slice(0, 4) === String(y), String(y) === today.slice(0, 4))} tabular-nums`}>{y}</button>
           ))}
         </div>
-      )}
+      </>)}
       {(mode === "week" || mode === "2weeks") && <Weeks key={mode} from={same ? from : ""} to={same ? to : ""} start={start} today={today} weekStartsOn={weekStartsOn} onPick={(d) => onPick(mode, d)} />}
       <div className="mt-2 border-t border-slate-100 pt-2 text-right">
         <button type="button" onClick={() => onPick(mode, today)} className="rounded-lg px-2 py-1 text-[13px] font-semibold text-[#0f766e] hover:underline">{t("today")}</button>

@@ -1,13 +1,16 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useLive } from "@/lib/live";
 import type { DashboardData } from "@/lib/dashboard-data";
 import type { MobileStats } from "@/lib/dashboard-server";
 import type { MkRaw } from "@/lib/marketing-roi";
 import type { Role } from "@/lib/types";
+import FinPicker, { useSelLabel } from "@/components/dashboard/FinPicker";
+import { last12, statsIn, type FinSel } from "@/lib/finance-view";
+import { today } from "@/lib/sales";
 
 // =====================================================================
 // Paso V.9 (26 dic) · Lo pesado de Inicio se pide solo cuando se va a ver, y directo a la base:
@@ -25,6 +28,7 @@ const Bones = () => <div className="space-y-3 px-4 py-5 lg:px-8"><Bone /><Bone /
 type Counts = { total: number; commercial: number; residential: number };
 type Fin = { data: DashboardData; mobile: MobileStats; counts: Counts };
 const finSeen = new Map<string, Fin>(), mkSeen = new Map<string, MkRaw>();
+const selSeen = new Map<string, FinSel>(); // el periodo escogido se queda al cambiar de pestaña
 const MONEY = ["sales_docs", "sales_payments"] as const;
 
 // Trae los datos, los guarda para la próxima vez y los vuelve a pedir si cambia el dinero
@@ -57,6 +61,10 @@ export function FinancesTab({ firstName, companyId, companyName, companyIndex, i
     const [d, total, commercial, residential] = await Promise.all([loadDashboard(sb, companyId), count(), count("commercial"), count("residential")]);
     return { ...d, counts: { total, commercial, residential } };
   });
+  const [sel, setSelState] = useState<FinSel>(() => selSeen.get(companyId) ?? last12(today()));
+  const setSel = (x: FinSel) => { selSeen.set(companyId, x); setSelState(x); };
+  const label = useSelLabel(sel);
+  const stats = useMemo(() => (v ? statsIn(v.data, v.mobile, sel, label) : null), [v, sel, label]);
   const [wide, setWide] = useState<boolean | null>(null);
   useEffect(() => {
     const m = window.matchMedia("(min-width: 1024px)");
@@ -65,10 +73,11 @@ export function FinancesTab({ firstName, companyId, companyName, companyIndex, i
     return () => m.removeEventListener("change", f);
   }, []);
   if (!v && failed) return <p role="alert" className="mx-4 my-6 rounded-2xl border border-slate-200 bg-white px-5 py-6 text-center text-[14px] text-slate-600 lg:mx-8">{error}</p>;
-  if (!v || wide === null) return <Bones />;
+  if (!v || !stats || wide === null) return <Bones />;
+  const picker = <FinPicker sel={sel} label={label} today={today()} onChange={setSel} />;
   return wide
-    ? <div className="bg-white"><Desktop firstName={firstName} companyId={companyId} companyName={companyName} companyIndex={companyIndex} demo={demo} real={v.data} stats={v.mobile} embedded /></div>
-    : <Mobile firstName={firstName} companyName={companyName} industry={industry} role={role} counts={v.counts} daysLeft={daysLeft} stats={v.mobile} embedded />;
+    ? <div className="bg-white"><Desktop firstName={firstName} companyId={companyId} companyName={companyName} companyIndex={companyIndex} demo={demo} real={v.data} stats={stats} sel={sel} picker={picker} embedded /></div>
+    : <Mobile firstName={firstName} companyName={companyName} industry={industry} role={role} counts={v.counts} daysLeft={daysLeft} stats={stats} now={v.mobile} picker={picker} embedded />;
 }
 
 export function MarketingLazy({ companyId, tz, today }: { companyId: string; tz: string; today: string }) {

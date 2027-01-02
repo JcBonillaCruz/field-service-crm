@@ -13,7 +13,7 @@ type Picker = React.ComponentProps<typeof PlanPickerButton>["data"];
 
 // =====================================================================
 // Paso N.2 · La prueba o el plan se acabó: todo se ve y se descarga, nada se agrega ni se cambia.
-// - Botón verde en la barra de arriba (en celular, una línea debajo de la barra): al pasar el mouse o tocarlo sale el mensaje
+// - Botón anaranjado que titila en la barra de arriba (en celular, una línea debajo de la barra): al pasar el mouse o tocarlo sale el mensaje
 //   con "Elegir plan y pagar" y "Descargar mi información".
 // - Si tocan crear, editar o guardar, sale una ventana que lo explica (la base de datos es la que de verdad lo impide).
 // =====================================================================
@@ -103,7 +103,7 @@ export default function ReadOnlyGate({ date, trial, canPay, picker, phone, metho
   const pay = canPay && (picker ? <PlanPickerButton data={picker} label={t("pay")} className={dark} /> : <a href="/dashboard/billing" className={dark}>{t("pay")}</a>);
   const title = t(trial ? "trialTitle" : "planTitle");
   const choose = () => { setTip(false); if (picker) setPlans(true); else window.location.href = "/dashboard/billing"; };
-  const pill = "inline-flex items-center gap-2 whitespace-nowrap rounded-full border-2 border-[#0f766e] bg-[#e2f3ef] font-semibold text-[#0b5f58] transition-colors hover:bg-[#cfece5]";
+  const pill = "bp-alert inline-flex items-center gap-2 whitespace-nowrap rounded-full bg-[#c9531c] font-semibold text-white transition-colors hover:bg-[#ad4514]";
   const clock = <svg viewBox="0 0 24 24" className="h-[18px] w-[18px] shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>;
   const message = (
     <>
@@ -125,22 +125,22 @@ export default function ReadOnlyGate({ date, trial, canPay, picker, phone, metho
       {slot && createPortal(
         <div role="status" data-plan-tip="" className="relative flex items-center gap-2" onMouseEnter={show} onMouseLeave={hide} onFocus={show} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) hide(); }}>
           <button type="button" onClick={show} aria-expanded={tip} className={`${pill} h-10 px-3.5 text-[14px]`}><span className="hidden xl:block">{clock}</span><span className="hidden xl:inline">{title}</span><span className="xl:hidden">{t(trial ? "trialShort" : "planTitle")}</span></button>
-          {canPay && <button type="button" onClick={choose} className="hidden h-10 items-center whitespace-nowrap rounded-full bg-[#0f766e] px-4 text-[14px] font-semibold text-white transition-colors hover:bg-[#0b5f58] min-[1700px]:inline-flex">{t("pay")}</button>}
+          {canPay && <button type="button" onClick={choose} className="hidden h-10 items-center whitespace-nowrap rounded-full bg-[#0b1f3a] px-4 text-[14px] font-semibold text-white transition-colors hover:bg-[#152b4d] min-[1700px]:inline-flex">{t("pay")}</button>}
           {tip && (
             <div className="absolute left-1/2 top-full z-50 w-[23rem] -translate-x-1/2 pt-2.5">
-              <div className="rounded-2xl border-2 border-[#0f766e] bg-white p-5 shadow-[0_18px_50px_rgba(15,40,60,0.22)] animate-[bp-fade_0.15s_ease-out]">{message}</div>
+              <div className="rounded-2xl border-2 border-[#e8713a] bg-white p-5 shadow-[0_18px_50px_rgba(15,40,60,0.22)] animate-[bp-fade_0.15s_ease-out]">{message}</div>
             </div>
           )}
         </div>, slot)}
       {/* Celular: una línea debajo de la barra; al tocarla se abre el mensaje */}
       <div data-plan-tip="" className="relative z-[26] px-3 pt-2.5 lg:hidden">
-        <div className="rounded-2xl border-2 border-[#0f766e] bg-white">
+        <div className={`rounded-2xl border-2 border-[#e8713a] bg-[#fff4ec] ${tip ? "" : "bp-alert"}`}>
           <div className="flex items-center gap-2 py-1.5 pl-3 pr-1.5">
-            <button type="button" onClick={() => setTip(!tip)} aria-expanded={tip} className="flex min-h-[2.5rem] min-w-0 flex-1 items-center gap-2 text-left text-[14.5px] font-semibold leading-tight text-[#0b5f58]">
+            <button type="button" onClick={() => setTip(!tip)} aria-expanded={tip} className="flex min-h-[2.5rem] min-w-0 flex-1 items-center gap-2 text-left text-[14.5px] font-semibold leading-tight text-[#a8430f]">
               {clock}<span className="min-w-0">{title}</span>
               <svg viewBox="0 0 20 20" className={`h-4 w-4 shrink-0 transition-transform ${tip ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 7.5 5 5 5-5" /></svg>
             </button>
-            {canPay && !tip && <button type="button" onClick={choose} className="h-10 shrink-0 whitespace-nowrap rounded-xl bg-[#0f766e] px-4 text-[14px] font-semibold text-white">{t("payShort")}</button>}
+            {canPay && !tip && <button type="button" onClick={choose} className="h-10 shrink-0 whitespace-nowrap rounded-xl bg-[#c9531c] px-4 text-[14px] font-semibold text-white">{t("payShort")}</button>}
           </div>
           {tip && <div className="px-4 pb-4">{message}</div>}
         </div>

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useSwipe } from "@/components/ui/useSwipe";
 import type { MobileStats } from "@/lib/dashboard-server";
+import type { PeriodStats } from "@/lib/finance-view";
 import { useTranslations } from "next-intl";
 import { Insight, InsightL, buildInsights, tipOfTheDay } from "@/lib/insights";
 import { useFinTx } from "@/i18n/useFinTx";
@@ -38,11 +39,11 @@ const HERO_TABS: { id: HeroTab; label: string; color: string; soft: string; icon
 // Tarjeta principal del inicio de Finances (celular) · Paso 5.13
 // Tres pestañas que también se deslizan con el dedo: lo ganado en el año, lo gastado en el año y lo pendiente
 // (lo que te deben los clientes y lo que tú debes de compras a pagos). Abajo, siempre, la ganancia del año.
-export function MobileHero({ st }: { st: MobileStats }) {
+export function MobileHero({ st }: { st: PeriodStats }) {
   const { t: tx, fx, $, mon } = useMw();
   const months = st.months.map(mon);
   const profit = st.ytdReceived - st.ytdExpenses;
-  const year = new Date().getFullYear();
+  const year = st.label, day = st.gran === "day"; // el periodo escogido arriba
   const [tab, setTab] = useState<HeroTab>("earned");
   const [detail, setDetail] = useState<Detail>(null);
   const [pick, setPick] = useState<number | null>(null);
@@ -84,19 +85,19 @@ export function MobileHero({ st }: { st: MobileStats }) {
             <p className="mt-0.5 text-[24px] font-bold leading-none tracking-tight tabular-nums" style={{ color: T.color }}>{tab === "spent" && total > 0 ? "−" : ""}{$(total)}</p>
             {/* Por mes: se toca una barra para ver ese mes */}
             <div className="mt-4 flex items-center justify-between text-[12px]">
-              <span className="font-semibold text-[#0b1f3a]">{months[sel]}: {$(series[sel] ?? 0)}</span>
-              <span className="text-slate-400">{pick === null ? (series[best] > 0 ? tx("bestMonth") : tx("byMonth")) : tx("tapClear")}</span>
+              <span className="font-semibold text-[#0b1f3a]">{day ? st.starts[sel].toLocaleDateString(fx.tag, { day: "numeric", month: "short" }) : months[sel]}: {$(series[sel] ?? 0)}</span>
+              <span className="text-slate-400">{pick === null ? (series[best] > 0 ? tx(day ? "bestDay" : "bestMonth") : tx(day ? "byDay" : "byMonth")) : tx("tapClear")}</span>
             </div>
-            <div className="mt-2 flex h-24 items-end gap-1" data-noswipe>
+            <div className={`mt-2 flex h-24 items-end ${day ? "gap-[2px]" : "gap-1"}`} data-noswipe>
               {series.map((v, i) => (
                 <button key={i} type="button" onClick={() => setPick(pick === i ? null : i)} aria-label={`${months[i]}: ${$(v)}`} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1">
-                  <span className="w-full rounded-md transition-[height] duration-700 ease-out" style={{ height: v > 0 ? `${grown ? Math.max(8, (v / max) * 100) : 0}%` : "3px", background: v > 0 ? (i === sel ? T.color : `${T.color}40`) : "#e8edf2", transitionDelay: `${i * 25}ms` }} />
-                  <span className={`text-[8.5px] leading-none ${i === sel ? "font-bold text-[#0b1f3a]" : "text-slate-400"}`}>{(months[i] ?? "").slice(0, 3)}</span>
+                  <span className="w-full rounded-md transition-[height] duration-700 ease-out" style={{ height: v > 0 ? `${grown ? Math.max(8, (v / max) * 100) : 0}%` : "3px", background: v > 0 ? (i === sel ? T.color : `${T.color}8c`) : "#e8edf2", transitionDelay: `${i * 25}ms` }} />
+                  <span className={`text-[8.5px] leading-none ${i === sel ? "font-bold text-[#0b1f3a]" : "text-slate-400"}`}>{day && i % 5 !== 0 && i !== sel ? "\u00a0" : (months[i] ?? "").slice(0, 3)}</span>
                 </button>
               ))}
             </div>
             <div className="mt-3 grid grid-cols-2 gap-2">
-              {stat(tx("avgMonth"), $(avg), withData ? tx("monthsActive", { n: withData }) : tx("noActivity"))}
+              {stat(tx(day ? "avgDay" : "avgMonth"), $(avg), withData ? tx(day ? "daysActive" : "monthsActive", { n: withData }) : tx("noActivity"))}
               {tab === "earned" ? stat(tx("invoicedYear"), $(st.ytdInvoiced), tx("sentCustomers"))
                 : stat(tx("biggestCat"), st.expenseByCat[0] ? $(st.expenseByCat[0][1]) : "—", st.expenseByCat[0] ? fx.cat(st.expenseByCat[0][0]) : tx("nothingYet"))}
             </div>
@@ -144,7 +145,7 @@ export function MobileHero({ st }: { st: MobileStats }) {
 }
 
 // Detalle dentro de la tarjeta: historial de cobros, gastos o ganancia por mes
-function HeroDetail({ st, detail, onClose }: { st: MobileStats; detail: Exclude<Detail, null>; onClose: () => void }) {
+function HeroDetail({ st, detail, onClose }: { st: PeriodStats; detail: Exclude<Detail, null>; onClose: () => void }) {
   const { t: tx, fx, $, mon, fd } = useMw();
   const months = st.months.map(mon);
   const [mounted, setMounted] = useState(false);
@@ -158,15 +159,15 @@ function HeroDetail({ st, detail, onClose }: { st: MobileStats; detail: Exclude<
   return (
     <div className="mt-4 border-t border-slate-100 pt-4">
       <div className="flex items-end justify-between">
-        <div><p className="text-[13px] text-slate-500">{title} · {new Date().getFullYear()}</p><p className={`text-[21px] font-bold leading-tight tabular-nums ${detail === "spent" || total < 0 ? "text-[#e11d48]" : "text-[#0b1f3a]"}`}>{detail === "spent" ? "-" : ""}{$(Math.abs(total))}</p></div>
-        <p className="pb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-400">{tx("last12")}</p>
+        <div><p className="text-[13px] text-slate-500">{title}</p><p className={`text-[21px] font-bold leading-tight tabular-nums ${detail === "spent" || total < 0 ? "text-[#e11d48]" : "text-[#0b1f3a]"}`}>{detail === "spent" ? "-" : ""}{$(Math.abs(total))}</p></div>
+        <p className="pb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-400">{st.label}</p>
       </div>
-      <div className="mt-3 flex h-28 items-end gap-1.5">
+      <div className={`mt-3 flex h-28 items-end ${st.gran === "day" ? "gap-[2px]" : "gap-1.5"}`}>
         {series.map((v, i) => (
           <div key={i} className="flex flex-1 flex-col items-center justify-end gap-1">
-            <span className="text-[8px] font-semibold tabular-nums text-slate-500">{v ? short(v) : ""}</span>
+            <span className="text-[8px] font-semibold tabular-nums text-slate-500">{v && st.gran !== "day" ? short(v) : ""}</span>
             <div className="w-full rounded-t-md transition-all duration-700" style={{ height: mounted && v ? `${Math.max(4, (Math.abs(v) / max) * 78)}px` : "2px", background: v < 0 ? "#f43f5e" : color, opacity: v ? 1 : 0.2, transitionDelay: `${i * 30}ms` }} />
-            <span className="text-[8px] text-slate-400">{months[i]}</span>
+            <span className="text-[8px] text-slate-400">{st.gran === "day" && i % 5 !== 0 ? "\u00a0" : months[i]}</span>
           </div>
         ))}
       </div>
@@ -207,9 +208,9 @@ function HeroDetail({ st, detail, onClose }: { st: MobileStats; detail: Exclude<
         )}
         {detail === "profit" && (
           <>
-            <div className="mb-1 grid grid-cols-4 gap-2 text-[11px] font-semibold uppercase tracking-wide text-slate-400"><span>{tx("month")}</span><span className="text-right">{tx("in")}</span><span className="text-right">{tx("out")}</span><span className="text-right">{tx("kept")}</span></div>
+            <div className="mb-1 grid grid-cols-4 gap-2 text-[11px] font-semibold uppercase tracking-wide text-slate-400"><span>{tx(st.gran === "day" ? "day" : "month")}</span><span className="text-right">{tx("in")}</span><span className="text-right">{tx("out")}</span><span className="text-right">{tx("kept")}</span></div>
             <ul className="divide-y divide-slate-100">
-              {months.map((m, i) => ({ m, i })).reverse().map(({ m, i }) => (
+              {months.map((m, i) => ({ m, i })).filter(({ i }) => i <= st.upto && (st.gran === "month" || st.receipts[i] || st.expenses[i])).reverse().map(({ m, i }) => (
                 <li key={i} className="grid grid-cols-4 gap-2 py-2 text-[13px]">
                   <span className="font-medium text-[#0b1f3a]">{m}</span>
                   <span className="text-right tabular-nums text-[#059669]">+{short(st.receipts[i])}</span>
@@ -279,14 +280,14 @@ export function ReceivablesCard({ st, mounted }: { st: MobileStats; mounted: boo
 }
 
 // Barras de ingresos y gastos que se tocan: ejes, montos y por qué subió o bajó
-export function MoneyChart({ st, mounted }: { st: MobileStats; mounted: boolean }) {
-  const { t: tx, mon } = useMw();
+export function MoneyChart({ st, mounted }: { st: PeriodStats; mounted: boolean }) {
+  const { t: tx, mon, fx } = useMw();
   const months = st.months.map(mon);
   const n = st.months.length;
-  const [sel, setSel] = useState<number>(n - 1);
+  const [sel, setSel] = useState<number>(() => { const k = st.receipts.reduce((a, v, i) => (v || st.expenses[i] || st.income[i] ? i : a), -1); return k >= 0 ? k : st.upto; });
   const max = Math.max(1, ...st.income, ...st.receipts, ...st.expenses);
   const W = 340, H = 190, L = 38, B = 22, T = 8;
-  const cw = (W - L - 4) / n, bw = Math.max(3, Math.min(6, cw / 4.2));
+  const cw = (W - L - 4) / n, bw = Math.max(2, Math.min(6, cw / 4.2));
   const y = (v: number) => T + (H - T - B) * (1 - v / max);
   const i = sel;
   const profit = st.receipts[i] - st.expenses[i];
@@ -299,7 +300,7 @@ export function MoneyChart({ st, mounted }: { st: MobileStats; mounted: boolean 
     <div>
       <div className="mb-2 rounded-2xl bg-slate-50 px-3 py-2.5">
         <div className="flex items-center justify-between">
-          <p className="text-[13px] font-semibold text-[#0b1f3a]">{months[i]}{i === n - 1 ? ` · ${tx("thisMonth")}` : ""}</p>
+          <p className="text-[13px] font-semibold text-[#0b1f3a]">{st.starts[i].toLocaleDateString(fx.tag, st.gran === "day" ? { day: "numeric", month: "long" } : { month: "long", year: "numeric" })}</p>
           <p className={`text-[13px] font-bold tabular-nums ${profit >= 0 ? "text-emerald-600" : "text-red-500"}`}>{tx("profit")} {profit >= 0 ? "+" : "-"}{short(Math.abs(profit))}</p>
         </div>
         <div className="mt-1.5 grid grid-cols-3 gap-1 text-[11px]">
@@ -326,7 +327,7 @@ export function MoneyChart({ st, mounted }: { st: MobileStats; mounted: boolean 
                 const h = mounted ? Math.max(v ? 2 : 0, (H - T - B) - (y(v) - T)) : 0;
                 return <rect key={b} x={x0 - bw * 1.6 + b * bw * 1.1} y={H - B - h} width={bw} height={h} rx={bw / 2} fill={c} opacity={sel === k ? 1 : 0.45} style={{ transition: `height .7s ease ${k * 30}ms, y .7s ease ${k * 30}ms, opacity .2s` }} />;
               })}
-              <text x={x0} y={H - 6} textAnchor="middle" fontSize="8.5" fill={sel === k ? "#0f766e" : "#94a3b8"} fontWeight={sel === k ? 700 : 400}>{m}</text>
+              <text x={x0} y={H - 6} textAnchor="middle" fontSize="8.5" fill={sel === k ? "#0f766e" : "#94a3b8"} fontWeight={sel === k ? 700 : 400}>{st.gran === "day" && k % 5 !== 0 && sel !== k ? "" : m}</text>
             </g>
           );
         })}
