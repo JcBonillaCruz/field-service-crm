@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import { useFmt, useJobError } from "@/i18n/useFmt";
 import { askConfirm } from "@/lib/confirm";
 import { useCompanyModule } from "@/components/module-ctx";
-import { PERMIT_COLS, Permit, PermitKind, TONES, hasPermits, isOpen, signPermitFile, sortPermits, toneOf } from "@/lib/permits";
+import { DEFAULT_KIND, PERMIT_COLS, Permit, TONES, hasPermits, isOpen, signPermitFile, sortPermits, toneOf } from "@/lib/permits";
 import { PermitArt, PermitPill, usePermitText } from "@/components/permits/PermitBits";
 import { PermitDialog, PermitNext, ghostBtn } from "@/components/permits/PermitFlow";
 import { onLive } from "@/lib/live";
@@ -15,7 +15,6 @@ import { onLive } from "@/lib/live";
 // Paso M.0b · Permisos dentro de un trabajo (oficina y técnico) o de un proyecto de construcción.
 //  El borde de cada permiso dice cómo va: verde pasó, rojo no pasó, anaranjado falta algo.
 // =====================================================================
-const DEFAULT_KIND: Record<string, PermitKind> = { hvac: "mechanical", plumbing: "plumbing", electrical: "electrical" };
 const STEPS = ["requested", "approved", "inspection", "passed"] as const;
 
 export default function PermitCard({ companyId, jobId = null, projectId = null, variant = "office", seeMoney = false, readOnly = false, stageName, onToast, onChanged, onAddLine, onOpen }: {

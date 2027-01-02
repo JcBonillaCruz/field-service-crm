@@ -12,6 +12,7 @@ export const PERMIT_MODULES = ["hvac", "plumbing", "electrical", "construction",
 export const hasPermits = (mod: string) => PERMIT_MODULES.includes(mod);
 export const PERMIT_KINDS = ["electrical", "plumbing", "mechanical", "building", "gas", "other"] as const;
 export type PermitKind = (typeof PERMIT_KINDS)[number];
+export const DEFAULT_KIND: Record<string, PermitKind> = { hvac: "mechanical", plumbing: "plumbing", electrical: "electrical" };
 export type PermitStatus = "check" | "needed" | "requested" | "approved" | "scheduled" | "passed" | "failed" | "not_required";
 export type PermitEvent = { at: string; by: string | null; status: PermitStatus; on: string | null; note?: string | null };
 export type Permit = {
@@ -21,6 +22,11 @@ export type Permit = {
   result_note: string | null; result_photo: string | null; result_at: string | null; result_by_name: string | null;
   file_path: string | null; file_name: string | null; history: PermitEvent[]; created_at: string; updated_at: string;
 };
+// Permiso que todavía no existe en la base (id vacío): se crea al guardar
+export const newPermit = (o: Pick<Permit, "company_id" | "job_id" | "project_id" | "kind" | "city">): Permit => ({
+  id: "", stage_id: null, status: "needed", number: null, requested_on: null, approved_on: null, inspect_on: null, inspect_from: null, inspect_to: null, inspect_by: null,
+  result_note: null, result_photo: null, result_at: null, result_by_name: null, file_path: null, file_name: null, history: [], created_at: "", updated_at: "", ...o,
+});
 export const PERMIT_COLS = "id, company_id, job_id, project_id, stage_id, kind, status, city, number, requested_on, approved_on, inspect_on, inspect_from, inspect_to, inspect_by, result_note, result_photo, result_at, result_by_name, file_path, file_name, history, created_at, updated_at";
 export type PermitRow = Permit & {
   jobs: { number: string; customer_name: string; title: string | null; cancelled_at: string | null; job_types: { name: string } | null } | null;
