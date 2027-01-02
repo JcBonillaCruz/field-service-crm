@@ -26,7 +26,7 @@ export default function IndustrySelect({ value, onChange, id }: { value: string;
 
   return (
     <div id={id}>
-      <div role="radiogroup" aria-label={t("typeQ")} className="grid grid-cols-3 gap-2 sm:grid-cols-[repeat(5,108px)]">
+      <div role="radiogroup" aria-label={t("typeQ")} className="grid grid-cols-3 gap-2 sm:grid-cols-[repeat(auto-fill,108px)]">
         {INDUSTRY_GROUPS.map((g) => {
           const on = type === g.key;
           const Art = INDUSTRY_ART[g.key];
