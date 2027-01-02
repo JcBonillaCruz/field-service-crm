@@ -16,6 +16,9 @@ function smooth(pts: [number, number][]) {
   for (let i = 0; i < pts.length - 1; i++) {
     const p0 = pts[i - 1] ?? pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] ?? p2;
     const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6], c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+    // La curva nunca sube ni baja más que los dos puntos que une (no inventa dinero entre un mes y otro)
+    const lo = Math.min(p1[1], p2[1]), up = Math.max(p1[1], p2[1]);
+    c1[1] = Math.min(up, Math.max(lo, c1[1])); c2[1] = Math.min(up, Math.max(lo, c2[1]));
     d += ` C${c1[0]},${c1[1]} ${c2[0]},${c2[1]} ${p2[0]},${p2[1]}`;
   }
   return d;
@@ -120,13 +123,15 @@ export default function FinanceOverview({ st }: { st: PeriodStats }) {
 
   // Gráfica de curvas
   const W = size.w, H = size.h, L = 54, R = 12, T = 14, B = 30;
-  const max = Math.max(1, ...st.receipts, ...st.expenses, ...profitM);
-  const min = Math.min(0, ...profitM);
+  const top = Math.max(1, ...st.receipts, ...st.expenses, ...profitM), low = Math.min(0, ...profitM);
+  // Números redondos en el eje
+  const raw = (top - low) / 4, ten = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 2.5, 5, 10].map((k) => k * ten).find((k) => k >= raw) ?? raw;
+  const max = Math.ceil(top / step) * step, min = Math.floor(low / step) * step;
   const x = (i: number) => L + (i / (n - 1)) * (W - L - R);
   const y = (v: number) => T + (H - T - B) * (1 - (v - min) / (max - min || 1));
   const line = (vals: number[]) => smooth(vals.slice(0, st.upto + 1).map((v, i) => [x(i), y(v)]));
   const area = (vals: number[]) => `${line(vals)} L${x(st.upto)},${y(0)} L${x(0)},${y(0)} Z`;
-  const ticks = useMemo(() => [0, 0.25, 0.5, 0.75, 1].map((f) => min + (max - min) * f), [max, min]);
+  const ticks = useMemo(() => Array.from({ length: Math.round((max - min) / step) + 1 }, (_, i) => min + step * i), [max, min, step]);
   // Sin pasar el mouse se enseña el último mes (o día) con movimiento
   const moved = st.receipts.reduce((k, v, i) => (v || st.expenses[i] ? i : k), -1);
   const hi = hover ?? (moved >= 0 ? moved : st.upto);
