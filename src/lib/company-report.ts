@@ -172,7 +172,7 @@ export function findings(r: CompanyReport, x: RepExtras, L: RepL, prevLabel = x.
   const big = [{ label: t("materials"), amount: r.materials }, { label: t("labor"), amount: r.labor }, ...r.overhead.map((l) => ({ ...l, label: L.cat(l.label) })), ...r.financing].filter((l) => l.amount > 0).sort((a, b) => b.amount - a.amount)[0];
   if (big && r.expenses > 0) out.push(t("fBiggest", { label: big.label, amt: money(big.amount), pct: Math.round((big.amount / r.expenses) * 100) }));
   if (r.income > 0 && r.overheadTotal > 0) out.push(t("fGeneral", { pct: Math.round((r.overheadTotal / r.income) * 100) }));
-  if (x.payroll && x.payroll.balance > 0.005) out.push(t("fPayroll", { amt: money(x.payroll.balance), n: x.payroll.unpaidPeople, after: money(r.net - x.payroll.balance) }));
+  if (x.payroll && x.payroll.balance > 0.005) out.push(t("fPayroll", { amt: money(x.payroll.balance), n: x.payroll.unpaidPeople, after: money(r.net - x.payroll.cost) }));
   if (x.payroll && x.payroll.noRate > 0) out.push(t("fNoRate", { n: x.payroll.noRate }));
   if (x.jobs && x.jobs.jobs > 0) {
     out.push(t("fJobs", { n: x.jobs.jobs, amt: money(x.jobs.profit), loss: x.jobs.profit >= 0 ? "no" : "yes", lost: x.jobs.lossJobs }));
@@ -208,10 +208,10 @@ export function companyReportPdf(r: CompanyReport, x: RepExtras, buckets: RepBuc
     rows: buckets.map((b) => ({ cells: [b.label, money(b.income), money(b.costs), { text: money(b.net), tone: tone(b.net) }] })),
   });
   if (x.payroll) {
-    const g = (label: string, v: { people: number; calculated: number; paid: number; balance: number }, style?: "total"): PdfRow =>
-      ({ cells: [label, String(v.people), money(v.calculated), money(v.paid), { text: money(v.balance), tone: style && v.balance > 0.005 ? "neg" : undefined }], style });
+    const g = (label: string, v: { people: number; calculated: number; withheld: number; paid: number; balance: number }, style?: "total"): PdfRow =>
+      ({ cells: [label, String(v.people), money(v.calculated), v.withheld > 0 ? `-${money(v.withheld)}` : "-", money(v.paid), { text: money(v.balance), tone: style && v.balance > 0.005 ? "neg" : undefined }], style });
     blocks.push({ type: "heading", text: t("payrollHead") }, {
-      type: "table", columns: [{ label: "", width: 3 }, { label: t("people"), width: 1.2, align: "right" }, { label: t("earned"), width: 2, align: "right" }, { label: t("paid"), width: 2, align: "right" }, { label: t("stillOwed"), width: 2, align: "right" }],
+      type: "table", columns: [{ label: "", width: 3 }, { label: t("people"), width: 1.2, align: "right" }, { label: t("earned"), width: 2, align: "right" }, { label: t("withheldCol"), width: 2, align: "right" }, { label: t("paid"), width: 2, align: "right" }, { label: t("stillOwed"), width: 2, align: "right" }],
       rows: [g(t("directEmployees"), x.payroll.employees), g(t("subs"), x.payroll.subs), g(t("total"), x.payroll, "total")],
     });
   }

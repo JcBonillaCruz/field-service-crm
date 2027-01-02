@@ -1,10 +1,10 @@
+import { APP_VERSION } from "@/lib/version";
 import { getTranslations } from "next-intl/server";
 import { betaReady, isBetaDeploy, requireAdminPage, showsTestCompanies } from "@/lib/admin-guard";
 import { platformSettings } from "@/lib/platform";
 import { admin } from "@/lib/push";
 import AdminSidebar from "@/components/admin/AdminSidebar";
 import AdminTopBar from "@/components/admin/AdminTopBar";
-import AdminAlerts from "@/components/admin/AdminAlerts";
 import AdminIdle from "@/components/admin/AdminIdle";
 import type { Metadata, Viewport } from "next";
 
@@ -30,16 +30,15 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     showsTestCompanies(env) ? db.from("companies").select("id", { count: "exact", head: true }) : db.from("companies").select("id", { count: "exact", head: true }).eq("is_demo", false), // Paso 10.4b: en la beta cuentan las de prueba
     admin()!.from("platform_admins").select("email"),
   ]);
-  const version = process.env.NEXT_PUBLIC_APP_VERSION || "1.5";
+  const version = APP_VERSION;
   const envInfo = { env, betaReady: betaReady(), betaDeploy: isBetaDeploy(), version };
   return (
     <div className="min-h-screen bg-[#f6f7f9] text-[#0b1f3a]">
       <AdminSidebar email={email} companies={coCount ?? 0} envInfo={envInfo} settings={settings}
         admins={((adm ?? []) as { email: string }[]).map((a) => a.email)} />
       <div className="lg:pl-[264px]">
-        <AdminTopBar env={env} betaDeploy={envInfo.betaDeploy} searchLabel={t("x.searchAll")} />
+        <AdminTopBar searchLabel={t("x.searchAll")} />
         <main className="px-4 py-6 sm:px-7">{children}</main>
-        <AdminAlerts />
         <AdminIdle />
       </div>
     </div>

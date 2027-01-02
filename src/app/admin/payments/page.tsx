@@ -9,7 +9,7 @@ import RegisterPayment from "@/components/admin/RegisterPayment";
 import RemindLinks from "@/components/admin/RemindLinks";
 import PaymentsTable from "@/components/admin/PaymentsTable";
 
-type P = { id: string; company_id: string; amount: number; plan: string; method: string | null; note: string | null; paid_on: string; period_to: string | null };
+type P = { id: string; company_id: string; amount: number; refunded: number; plan: string; method: string | null; note: string | null; paid_on: string; period_to: string | null };
 
 // Paso 6.27 · Payments: totales, renovaciones que vienen, planes vendidos e historial con filtro por forma de pago
 export default async function AdminPayments() {
@@ -17,7 +17,7 @@ export default async function AdminPayments() {
   const t = await getTranslations("admin");
   const locale = await getLocale();
   const [{ data }, { data: cos }, settings] = await Promise.all([
-    db.from("billing_payments").select("id, company_id, amount, plan, method, note, paid_on, period_to").order("paid_on", { ascending: false }).order("created_at", { ascending: false }).limit(500),
+    db.from("billing_payments").select("id, company_id, amount, refunded, plan, method, note, paid_on, period_to").order("paid_on", { ascending: false }).order("created_at", { ascending: false }).limit(500),
     db.rpc("admin_companies"),
     platformSettings(db),
   ]);
@@ -26,7 +26,7 @@ export default async function AdminPayments() {
   const name = Object.fromEntries(rows.map((c) => [c.id, c.name]));
   const now = new Date();
   const ym = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-  const sum = (f: (p: P) => boolean) => pays.filter(f).reduce((s, p) => s + Number(p.amount || 0), 0);
+  const sum = (f: (p: P) => boolean) => pays.filter(f).reduce((s, p) => s + Number(p.amount || 0) - Number(p.refunded || 0), 0);
   const prev = new Date(now.getFullYear(), now.getMonth() - 1, 1);
   const priceOf = (plan: string | null) => (plan && plan in settings.prices ? settings.prices[plan as keyof typeof settings.prices] : settings.prices.monthly);
   const upcoming = rows.map((c) => ({ c, a: accessOfRow(c) })).filter((x) => live(x.a) && x.a.state !== "courtesy" && x.a.daysLeft <= 30).sort((a, b) => a.a.daysLeft - b.a.daysLeft);
@@ -59,7 +59,7 @@ export default async function AdminPayments() {
                       <p className="text-[10px] font-bold uppercase text-[#5b6675]">{d?.toLocaleDateString(locale, { month: "short", timeZone: "America/Chicago" })}</p>
                       <p className="text-[16px] font-extrabold leading-tight">{d?.toLocaleDateString(locale, { day: "numeric", timeZone: "America/Chicago" })}</p>
                     </div>
-                    <Link href={`/admin/companies?open=${c.id}`} prefetch={false} className="min-w-0 flex-1">
+                    <Link href={`/admin/companies/${c.id}`} prefetch={false} className="min-w-0 flex-1">
                       <p className="truncate text-[13.5px] font-bold">{c.name}</p>
                       <p className="text-[12px] text-[#5b6675]">{t(`state.${a.state}`)} · {a.until ? `${t("lastDay")} ${lastDay(a.until, locale)}` : ""}</p>
                     </Link>

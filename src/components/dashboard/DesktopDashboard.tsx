@@ -1,19 +1,18 @@
 "use client";
 
 import FinanceOverview from "@/components/dashboard/FinanceOverview";
-import type { MobileStats } from "@/lib/dashboard-server";
+import { selRange, type FinSel, type PeriodStats } from "@/lib/finance-view";
 
 import { useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
-import { catKey, useFinTx } from "@/i18n/useFinTx";
+import { useFinTx } from "@/i18n/useFinTx";
 import Link from "next/link";
 import CompanyBadge from "@/components/CompanyBadge";
-import PeriodSelect from "@/components/dashboard/PeriodSelect";
 import { BarChart, Donut, LineChart, Series, autoEvery } from "@/components/dashboard/charts";
 import { useSubscriptionsOn } from "@/components/module-ctx";
 import {
-  AGING, Bucket, DEFAULT_PERIOD, DashboardData, EMPTY_DATA, Period, Range, SubEvent,
-  agingOf, bucketsOf, countBy, demoData, lastYear, periodRange, snapshotBy, subStats, sumBy, sumIn, topExpenses, yoy,
+  AGING, Bucket, DashboardData, EMPTY_DATA, Range, SubEvent,
+  agingOf, bucketsOf, countBy, demoData, lastYear, snapshotBy, subStats, sumBy, sumIn, topExpenses, yoy,
 } from "@/lib/dashboard-data";
 
 // Dashboard SOLO para computadora (1024 px o más). El de celular sigue en Dashboard.tsx, sin cambios.
@@ -39,16 +38,14 @@ const FOOTER_SOON = ["Payments", "Jobs", "Dispatch", "Van inventory"];
 
 const TABS = ["Dashboard", "Announcements", "Help"] as const;
 type Tab = (typeof TABS)[number];
-type CardKey = "rev" | "mrr" | "active" | "arpu" | "churn" | "ltv" | "subsum" | "inc" | "exp";
 
-export default function DesktopDashboard({ firstName, companyId, companyName, companyIndex, demo = false, real = null, stats = null, embedded = false }: {
-  firstName: string; companyId: string; companyName: string; companyIndex: number; demo?: boolean; real?: DashboardData | null; stats?: MobileStats | null;
+export default function DesktopDashboard({ firstName, companyId, companyName, companyIndex, demo = false, real = null, stats, sel, picker, embedded = false }: {
+  sel: FinSel; picker: React.ReactNode; // un solo periodo para toda la pantalla (FinPicker)
+  firstName: string; companyId: string; companyName: string; companyIndex: number; demo?: boolean; real?: DashboardData | null; stats: PeriodStats;
   embedded?: boolean; // Paso 5.3f: dentro de la pestaña "Finances" del inicio (sin su propio saludo, pestañas ni pie)
 }) {
   const [tab, setTab] = useState<Tab>("Dashboard");
   const [now, setNow] = useState<Date | null>(null);
-  const [period, setPeriod] = useState<Period>(DEFAULT_PERIOD);
-  const [own, setOwn] = useState<Partial<Record<CardKey, Period>>>({}); // periodo propio de cada tarjeta
   useEffect(() => setNow(new Date()), []);
 
   const data = useMemo(() => (now && demo ? demoData(now) : real ?? EMPTY_DATA), [now, demo, real]);
@@ -59,8 +56,6 @@ export default function DesktopDashboard({ firstName, companyId, companyName, co
     return (v: number) => f.format(v);
   }, [data.currency, fx.tag]);
 
-  const per = (k: CardKey) => own[k] ?? period;
-  const pick = (k: CardKey) => (p: Period) => setOwn((o) => ({ ...o, [k]: p }));
   const go = (k: Tab) => { setTab(k); window.scrollTo({ top: 0, behavior: "smooth" }); };
 
   return (
@@ -94,22 +89,18 @@ export default function DesktopDashboard({ firstName, companyId, companyName, co
       {embedded || tab === "Dashboard" ? (
         <div className="px-8 pb-4 pt-6">
           {demo && (
-            <div className="mb-5 flex max-w-[1600px] items-center justify-between gap-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-900">
+            <div className="mb-5 flex items-center justify-between gap-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-900">
               <span>{t("sample")}</span>
               <Link prefetch={false} href="/dashboard" className="shrink-0 font-semibold underline-offset-2 hover:underline">{t("exitSample")}</Link>
             </div>
           )}
-          <div className="inline-flex items-stretch rounded-lg border border-slate-200 bg-white">
-            <span className="flex items-center rounded-l-lg border-r border-slate-200 bg-slate-50 px-3.5 text-sm text-slate-600">{t("dateRange")}</span>
-            <PeriodSelect variant="field" value={period} ariaLabel={t("dateRangeAll")}
-              onChange={(p) => { setPeriod(p); setOwn({}); }} />
-          </div>
+          {picker}
           {/* Resumen de finanzas: lo que entra, lo que sale, lo que te queda y consejos */}
-          {stats && !demo && <div className="mt-6 max-w-[1600px] animate-[bp-fade_0.4s_ease-out]"><FinanceOverview st={stats} /></div>}
+          {!demo && <div className="mt-6 animate-[bp-fade_0.4s_ease-out]"><FinanceOverview key={stats.label} st={stats} /></div>}
           {now ? (
-            <Cards now={now} data={data} money={money} per={per} pick={pick} />
+            <Cards now={now} data={data} money={money} sel={sel} label={stats.label} />
           ) : (
-            <div className="mt-6 grid max-w-[1600px] grid-cols-1 gap-6 xl:grid-cols-2" aria-hidden="true">
+            <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-2" aria-hidden="true">
               {[0, 1, 2, 3].map((i) => <div key={i} className="h-[480px] rounded-xl border border-slate-200 bg-slate-50/80" />)}
             </div>
           )}
@@ -126,12 +117,12 @@ export default function DesktopDashboard({ firstName, companyId, companyName, co
 }
 
 /* ═══ Tarjetas ═══ */
-function Cards({ now, data, money, per, pick }: {
+function Cards({ now, data, money, sel, label }: {
   now: Date;
   data: DashboardData;
   money: (v: number) => string;
-  per: (k: CardKey) => Period;
-  pick: (k: CardKey) => (p: Period) => void;
+  sel: FinSel;
+  label: string;
 }) {
   const subsOn = useSubscriptionsOn(); // Paso C.0m: tarjetas de suscripciones solo en marketing / SEO
   const t = useTranslations("dashFin");
@@ -141,7 +132,8 @@ function Cards({ now, data, money, per, pick }: {
   const relabel = (bs: Bucket[]): Bucket[] => bs.map((b) => b.label.length <= 2
     ? { ...b, sub: mon(b.start), title: b.start.toLocaleDateString(fx.tag, { month: "short", day: "numeric", year: "numeric" }).replace(".", "") }
     : { ...b, label: mon(b.start), title: `${mon(b.start)} ${b.start.getFullYear()}` });
-  const view = (k: CardKey) => { const r = periodRange(per(k), now); return { key: per(k), r, prev: lastYear(r), x: relabel(bucketsOf(r)) }; };
+  const r0 = selRange(sel);
+  const view = { key: label, r: r0, prev: lastYear(r0), x: relabel(bucketsOf(r0)) };
   const count = (n: number) => Math.round(n).toLocaleString(fx.tag);
   const pct = (n: number) => `${n.toFixed(2)}%`;
   const asOf = (d: Date) => t("asOf", { date: `${mon(d)} ${d.getFullYear()}` });
@@ -151,7 +143,7 @@ function Cards({ now, data, money, per, pick }: {
   const hasSubs = data.mrr.length > 0 || data.activeSubs.length > 0;
 
   // Net Revenue = lo cobrado menos reembolsos
-  const rev = view("rev");
+  const rev = view;
   const net = (r: Range) => sumIn(data.payments, r) - sumIn(data.refunds, r);
   const refunds = sumBy(data.refunds, rev.x, rev.r);
   const revSeries: Series[] = [{ key: "rev", label: t("netRevenue"), color: C.teal, values: sumBy(data.payments, rev.x, rev.r).map((v, i) => Math.max(0, v - refunds[i])) }];
@@ -160,26 +152,26 @@ function Cards({ now, data, money, per, pick }: {
   const agingV = agingOf(data.openInvoices, now);
   const recvTotal = sum(agingV);
 
-  const stat = (k: CardKey) => { const v = view(k); return { ...v, cur: subStats(data, v.r, now), old: subStats(data, v.prev, now) }; };
-  const mrr = stat("mrr"), act = stat("active"), arpu = stat("arpu"), churn = stat("churn"), ltv = stat("ltv");
+  const subNow = { ...view, cur: subStats(data, view.r, now), old: subStats(data, view.prev, now) };
+  const mrr = subNow, act = subNow, arpu = subNow, churn = subNow, ltv = subNow;
 
-  const ss = view("subsum");
+  const ss = view;
   const subSeries: Series[] = SUBS.map((s) => ({ key: s.type, label: s.label, color: s.color, values: countBy(data.subEvents, s.type, ss.x, ss.r) }));
 
-  const inc = view("inc");
+  const inc = view;
   const incSeries: Series[] = [
     { key: "inc", label: t("income"), color: C.blue, values: sumBy(data.invoices, inc.x, inc.r) },
     { key: "rec", label: t("receipts"), color: C.teal, values: sumBy(data.payments, inc.x, inc.r) },
     { key: "exp", label: t("expenses"), color: C.amber, values: sumBy(data.expenses, inc.x, inc.r) },
   ];
 
-  const ex = view("exp");
+  const ex = view;
   const top = topExpenses(data.expenses, ex.r).map((x) => ({ ...x, label: fx.cat(x.label) }));
 
   return (
-    <div className="mt-6 max-w-[1600px] animate-[bp-fade_0.45s_ease-out] space-y-6">
+    <div className="mt-6 animate-[bp-fade_0.45s_ease-out] space-y-6">
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-        <Card title={t("netRevenueT")} period={rev.key} onPeriod={pick("rev")}>
+        <Card title={t("netRevenueT")} period={label}>
           <Stat value={money(net(rev.r))} change={yoy(net(rev.r), net(rev.prev))} />
           <BarChart x={rev.x} series={revSeries} format={money} label={t("netRevenue")} animKey={rev.key} />
         </Card>
@@ -203,24 +195,24 @@ function Cards({ now, data, money, per, pick }: {
 
       {subsOn && (<>
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-        <Card title="MRR" period={mrr.key} onPeriod={pick("mrr")}>
+        <Card title="MRR" period={label}>
           <Stat value={money(mrr.cur.mrr)} change={yoy(mrr.cur.mrr, mrr.old.mrr)} />
           <LineChart x={mrr.x} area format={money} label={t("mrrLong")} animKey={mrr.key}
             series={[{ key: "mrr", label: "MRR", color: C.tealDark, values: snapshotBy(data.mrr, mrr.x, now) }]} />
         </Card>
         <div className="grid grid-cols-2 grid-rows-2 gap-6">
-          <Mini title={t("activeSubs")} period={act.key} onPeriod={pick("active")} has={hasSubs}
+          <Mini title={t("activeSubs")} period={label} has={hasSubs}
             value={count(act.cur.active)} change={yoy(act.cur.active, act.old.active)} last={count(act.old.active)} />
-          <Mini title="ARPU" period={arpu.key} onPeriod={pick("arpu")} has={hasSubs}
+          <Mini title="ARPU" period={label} has={hasSubs}
             value={money(arpu.cur.arpu)} change={yoy(arpu.cur.arpu, arpu.old.arpu)} last={money(arpu.old.arpu)} />
-          <Mini title={t("churn")} period={churn.key} onPeriod={pick("churn")} has={hasSubs} note={asOf(churn.cur.at)}
+          <Mini title={t("churn")} period={label} has={hasSubs} note={asOf(churn.cur.at)}
             value={pct(churn.cur.churn)} change={yoy(churn.cur.churn, churn.old.churn)} last={pct(churn.old.churn)} />
-          <Mini title="LTV" period={ltv.key} onPeriod={pick("ltv")} has={hasSubs} note={asOf(ltv.cur.at)}
+          <Mini title="LTV" period={label} has={hasSubs} note={asOf(ltv.cur.at)}
             value={money(ltv.cur.ltv)} change={yoy(ltv.cur.ltv, ltv.old.ltv)} last={money(ltv.old.ltv)} />
         </div>
       </div>
 
-      <Card title={t("subSummary")} period={ss.key} onPeriod={pick("subsum")}>
+      <Card title={t("subSummary")} period={label}>
         <Legend items={subSeries.map((s) => ({ label: s.label, color: s.color, value: count(sum(s.values)) }))} />
         <LineChart x={ss.x} series={subSeries} format={count} integer emptyText={null} animKey={ss.key}
           label={t("subLabel")} />
@@ -229,15 +221,15 @@ function Cards({ now, data, money, per, pick }: {
       </>)}
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-        <Card title={t("incExp")} period={inc.key} onPeriod={pick("inc")}>
+        <Card title={t("incExp")} period={label}>
           <Legend items={incSeries.map((s) => ({ label: t("totalOf", { label: s.label }), color: s.color, value: money(sum(s.values)) }))} />
           <BarChart x={inc.x} series={incSeries} format={money} every={autoEvery(inc.x.length, true)} animKey={inc.key}
             label={t("incExpLabel")} />
         </Card>
-        <Card title={t("topExp")} period={ex.key} onPeriod={pick("exp")} bodyClass="flex items-center justify-center p-6">
+        <Card title={t("topExp")} period={label} bodyClass="flex items-center justify-center p-6">
           {top.length > 0
             ? <Donut items={top} colors={EXPENSE_COLORS} format={money} label={t("topExpLabel")} />
-            : <p className="text-[15px] text-slate-500">{t("noExpFor", { period: t(`dp.${catKey(ex.key)}` as never).toLowerCase() })}</p>}
+            : <p className="text-[15px] text-slate-500">{t("noExpFor", { period: label })}</p>}
         </Card>
       </div>
 
@@ -265,33 +257,31 @@ function Cards({ now, data, money, per, pick }: {
 }
 
 /* ═══ Piezas ═══ */
-function Card({ title, period, onPeriod, right, children, bodyClass = "p-6", mini = false }: {
+function Card({ title, period, right, children, bodyClass = "p-6", mini = false }: {
   title: string;
-  period?: Period;
-  onPeriod?: (p: Period) => void;
+  period?: string;
   right?: React.ReactNode;
   children: React.ReactNode;
   bodyClass?: string;
   mini?: boolean;
 }) {
-  const t = useTranslations("dashFin");
   return (
     <section className={`flex min-w-0 flex-col rounded-xl border border-slate-200 bg-white ${mini ? "bp-mini" : ""}`}>
       <header className={`flex min-h-[56px] shrink-0 gap-x-3 gap-y-0.5 rounded-t-xl border-b border-slate-200 bg-[#f8fafb] px-5 py-2 ${mini ? "bp-mini-head" : "items-center justify-between"}`}>
         <h2 className="text-[15px] font-semibold text-[#0b1f3a]">{title}</h2>
-        {period && onPeriod ? <PeriodSelect value={period} onChange={onPeriod} ariaLabel={t("cardPeriod", { title })} /> : right}
+        {period ? <span className="text-[13.5px] font-medium text-slate-500">{period}</span> : right}
       </header>
       <div className={`flex-1 ${bodyClass}`}>{children}</div>
     </section>
   );
 }
 
-function Mini({ title, period, onPeriod, value, note, change, has, last }: {
-  title: string; period: Period; onPeriod: (p: Period) => void; value: string; note?: string; change: number; has: boolean; last: string;
+function Mini({ title, period, value, note, change, has, last }: {
+  title: string; period: string; value: string; note?: string; change: number; has: boolean; last: string;
 }) {
   const t = useTranslations("dashFin");
   return (
-    <Card mini title={title} period={period} onPeriod={onPeriod} bodyClass="flex flex-col p-5">
+    <Card mini title={title} period={period} bodyClass="flex flex-col p-5">
       <p className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
         <span className="text-[21px] font-semibold leading-none tracking-tight tabular-nums text-[#0b1f3a]">{value}</span>
         {note && <span className="text-sm text-slate-500">{note}</span>}

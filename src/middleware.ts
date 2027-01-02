@@ -3,6 +3,7 @@ import { createServerClient, type CookieOptions } from "@supabase/ssr";
 
 type CookieToSet = { name: string; value: string; options: CookieOptions };
 
+import { WRITE_HEADER, isWriteCall } from "@/lib/plan-lock";
 import { KEY_HEADER, USER_HEADER, internalKey } from "@/lib/auth-headers";
 import { ADMIN_AUTH_COOKIE, ADMIN_IDLE_MS, ADMIN_SEEN_COOKIE } from "@/lib/supabase/admin-cookie";
 
@@ -49,6 +50,8 @@ export async function middleware(request: NextRequest) {
   // Paso 10.4b: el layout del panel necesita saber la ruta (Facturación se abre aunque la cuenta esté bloqueada)
   headers.set("x-bp-path", path);
   // Las rutas /api verifican la sesión ellas mismas: aquí solo se limpian los encabezados (sin llamar a Supabase)
+  headers.delete(WRITE_HEADER);
+  if (isWriteCall(path, request.method)) headers.set(WRITE_HEADER, "1"); // Paso N.2: cuenta vencida no escribe (lo revisa getSession)
   if (path.startsWith("/api/")) return NextResponse.next({ request: { headers } });
 
   let response = NextResponse.next({ request: { headers } });

@@ -828,7 +828,7 @@ function ExpenseModal({ cfg, kind, open, expense, onClose, companyId, actor, onS
     if (e && src && /lead_source_id/i.test(e.message)) ({ error: e } = await write({ ...row, ...(link ?? {}) }));
     if (e && link && /customer_id|doc_id|cost_type/i.test(e.message)) ({ error: e } = await write(row));
     setBusy(false);
-    if (e) return setError(`${t("cantSave")} ${L.sql}`);
+    if (e) return setError(/PAYROLL_EXPENSE/.test(e.message ?? "") ? t("ePayroll") : `${t("cantSave")} ${L.sql}`);
     onSaved(expense ? t("saved") : t("added", k), date);
   }
   async function remove() {

@@ -1,3 +1,4 @@
+import { today as texasToday } from "@/lib/sales";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 // =====================================================================
@@ -72,7 +73,7 @@ export function fromKey(key: string, prev: TaxSetting = {}): TaxSetting {
 }
 const blankExempt: TaxSetting = { tax_exempt_reason: null, tax_cert_number: null, tax_cert_expires: null, tax_cert_path: null };
 
-export const certExpired = (d?: string | null) => Boolean(d && d < new Date().toISOString().slice(0, 10));
+export const certExpired = (d?: string | null) => Boolean(d && d < texasToday());
 
 // Para guardar con customer_save_tax
 export const taxPayload = (s: TaxSetting) => ({

@@ -18,7 +18,7 @@ export default function HeaderPlan({ access, pay, canPay, company }: { access: A
   const navy = useOnNavy(); // Paso M.0: letras claras sobre la barra azul marino
   const t = useTranslations("billing");
   const locale = useLocale();
-  if (access.state === "courtesy") return null;
+  if (access.state === "courtesy" || access.state === "expired") return null; // vencida: el aviso grande de arriba ya lo dice (ReadOnlyGate)
   const auto = pay.auto ?? null;
   if (auto?.on && !auto.error && auto.status !== "past_due") return null;
   const trial = access.state === "trial" || access.state === "beta";

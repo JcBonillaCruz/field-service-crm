@@ -152,7 +152,8 @@ function ArtSvg({ shapes, h, accent, detail, className, fit }: { shapes: Shape[]
 
 // El documento como se ve en "PDF" (mismo diseño que el PDF real), en cualquiera de las 30 plantillas.
 // Paso 6.2d: `lang` = idioma del CLIENTE (Customer Language), no el de quien usa BrightPro.
-export default function DocPaper({ doc: docIn, lines: linesIn, prefs, companyName, status, variant = "full", ribbon = true, compact = false, stack = true, lang = "en", cardPct = 0 }: {
+export default function DocPaper({ doc: docIn, lines: linesIn, prefs, companyName, status, variant = "full", ribbon = true, compact = false, stack = true, lang = "en", cardPct = 0, tz }: {
+  tz?: string; // zona de la compañía para la fecha de la firma
   doc: SalesDoc; lines: SalesLine[]; prefs: PaperPrefs; companyName: string; status?: Status; variant?: PaperVariant; ribbon?: boolean; compact?: boolean; lang?: DocLang;
   stack?: boolean; // en el celular, los artículos se ven en renglones (sin deslizar de lado)
   cardPct?: number; // Paso 10d: el cliente ve el precio normal (con tarjeta) y el descuento si pagó en efectivo
@@ -480,7 +481,7 @@ export default function DocPaper({ doc: docIn, lines: linesIn, prefs, companyNam
               <p className="font-semibold text-[#0b1f3a]">{L.signedBy}</p>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               {doc.signature_data && <img src={doc.signature_data} alt={L.signatureOf(doc.signed_name)} className="mt-2 max-h-20 max-w-[260px] object-contain" />}
-              <div className="mt-1 w-64 border-t border-slate-400 pt-1 text-slate-600">{doc.signed_name} · {docDateTime(doc.signed_at, lang)}</div>
+              <div className="mt-1 w-64 border-t border-slate-400 pt-1 text-slate-600">{doc.signed_name} · {docDateTime(doc.signed_at, lang, tz)}</div>
             </div>
           )}
           {variant !== "full" && (

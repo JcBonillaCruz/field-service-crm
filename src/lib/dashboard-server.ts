@@ -42,7 +42,7 @@ export async function loadDashboard(supabase: SupabaseClient, companyId: string)
     all(() => supabase.from("sales_payments").select("kind, amount, paid_on, invoice_id, mode").eq("company_id", companyId).order("paid_on", { ascending: false }).order("id"), true),
     all(() => supabase.from("subscriptions").select("total, bill_every, bill_unit, start_date, cancelled_at, status, created_at").eq("company_id", companyId).order("id")),
     all(() => supabase.from("expenses").select("expense_date, amount, category, vendor").eq("company_id", companyId).order("expense_date", { ascending: false }).order("id")), // sin el SQL 3.36 viene vacío
-    all(() => supabase.from("sales_docs").select("status, total, expiry_date").eq("company_id", companyId).eq("kind", "quote").order("id")),
+    all(() => supabase.from("sales_docs").select("doc_date, status, total, expiry_date").eq("company_id", companyId).eq("kind", "quote").order("id")),
     // Entradas de dinero manuales (Money In): cuentan como dinero recibido. Sin el SQL nuevo viene vacío.
     all(() => supabase.from("other_income").select("income_date, amount, category, payer").eq("company_id", companyId).order("income_date", { ascending: false }).order("id")),
   ]);
@@ -54,23 +54,28 @@ export async function loadDashboard(supabase: SupabaseClient, companyId: string)
   const subscriptions = (subs ?? []) as Subscription[];
   const t = today();
 
-  // Fotos mensuales del MRR y suscripciones activas (24 meses)
+  // Fotos mensuales del MRR y suscripciones activas (6 años, para poder ver años anteriores)
   const mrr: { date: string; amount: number }[] = []; const active: { date: string; amount: number }[] = [];
   const now = new Date();
-  for (let i = 23; i >= 0; i--) {
+  for (let i = 71; i >= 0; i--) {
     const end = new Date(now.getFullYear(), now.getMonth() - i + 1, 0);
     const e = i === 0 ? t : ymd(end);
     const live = subscriptions.filter((s) => s.start_date <= e && (!s.cancelled_at || s.cancelled_at.slice(0, 10) > e) && s.status !== "paused");
     mrr.push({ date: e, amount: Math.round(live.reduce((a, s) => a + monthly(s), 0) * 100) / 100 });
     active.push({ date: e, amount: live.length });
   }
+  const byId = new Map(invoices.map((d) => [d.id, d]));
   const data: DashboardData = {
     ...EMPTY_DATA,
     invoices: invoices.map((d) => ({ date: d.doc_date, amount: Number(d.total) })),
-    payments: payments.map((p) => ({ date: p.paid_on, amount: Number(p.amount) })),
+    payments: payments.map((p) => {
+      const inv = p.manual ? undefined : byId.get((p as { invoice_id?: string }).invoice_id ?? "");
+      return { date: p.paid_on as string, amount: Number(p.amount), manual: Boolean(p.manual), number: p.manual ? "Money In" : inv?.number ?? "", customer: p.manual || inv?.customer_name || "", mode: (p as { mode?: string | null }).mode ?? null };
+    }),
+    quotes: (qts ?? []).map((x) => ({ date: x.doc_date as string, status: x.status as string })),
     openInvoices: invoices.filter((d) => balanceOf(d) > 0 && d.status !== "written_off").map((d) => ({ due: d.due_date || d.doc_date, balance: balanceOf(d) })),
     mrr, activeSubs: active,
-    expenses: (exps ?? []).map((e) => ({ date: e.expense_date as string, amount: Number(e.amount), category: (e.category as string) || "Other" })),
+    expenses: (exps ?? []).map((e) => ({ date: e.expense_date as string, amount: Number(e.amount), category: (e.category as string) || "Other", vendor: (e.vendor as string | null) ?? null })),
     subEvents: subscriptions.flatMap((s) => [
       { date: s.created_at.slice(0, 10), type: "signup" as const },
       ...(s.start_date <= t ? [{ date: s.start_date, type: "activation" as const }] : []),

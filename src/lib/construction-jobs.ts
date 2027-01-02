@@ -5,6 +5,7 @@
 //   pero NO se factura aparte: se cobra con la factura de avance (proyecto) o con la orden (taller).
 //   Al terminar: la oficina confirma si la etapa quedó terminada; la orden del taller avanza sola.
 // =====================================================================
+import { today as texasToday } from "@/lib/sales";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export type LinkedJob = {
@@ -71,7 +72,7 @@ export async function constructionPrefill(sb: SupabaseClient, companyId: string,
     if (i < 0) return null;
     const st = p.stages[i];
     const stageTxt = `${es ? "Etapa" : "Stage"} ${i + 1} · ${st.name}`;
-    const today = new Date().toISOString().slice(0, 10);
+    const today = texasToday();
     return { link: { kind: "project", project_id: p.id, stage_id: st.id, label: `${projectCode(p.number)} · ${p.name} · ${stageTxt}` },
       customer: p.customer_id ?? undefined, site: p.address_id ?? undefined, title: `${stageTxt} — ${p.name}`.slice(0, 120), start: st.start && st.start > today ? st.start : undefined };
   }

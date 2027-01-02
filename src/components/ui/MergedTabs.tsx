@@ -3,13 +3,14 @@
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import SectionTabs from "@/components/ui/SectionTabs";
+import TabArt from "@/components/jobs/time/TabArt";
 import { JobsArt, TeamAppArt } from "@/components/AppIcons";
 import { OffArt } from "@/components/jobs/time-off/OffTodayStrip";
 import { ConfirmArt } from "@/components/jobs/Confirmations";
 
 // =====================================================================
 // Paso 10k · Menús unificados: menos renglones en el menú de Trabajos.
-//   Equipo · Días libres                       (Días libres salió del menú de Trabajos)
+//   Equipo · Nómina · Días libres              (Días libres salió del menú de Trabajos; Nómina, de Dinero y de Reportes — Paso N.1b)
 //   Operaciones · Confirmaciones · Cancelados  (Confirmaciones y Cancelados salieron del menú)
 // =====================================================================
 function CancelArt({ size = 26 }: { size?: number }) {
@@ -24,13 +25,15 @@ function CancelArt({ size = 26 }: { size?: number }) {
   );
 }
 
-export function TeamTabs({ active, showOff = true }: { active: "team" | "off"; showOff?: boolean }) {
+// canPay: Nómina solo la ven dueño y manager
+export function TeamTabs({ active, showOff = true, canPay = false }: { active: "team" | "payroll" | "off"; showOff?: boolean; canPay?: boolean }) {
   const t = useTranslations("mergedTabs");
   const path = usePathname() || "";
   const base = path.startsWith("/dashboard/team") ? "/dashboard/team" : "/dashboard/jobs/team";
   if (!showOff) return null;
   return <SectionTabs aria={t("team")} active={active} tabs={[
     { key: "team", href: base, label: t("team"), art: <TeamAppArt size={26} /> },
+    ...(canPay ? [{ key: "payroll", href: "/dashboard/team/payroll", label: t("payroll"), art: <TabArt k="pay" size={26} /> }] : []),
     { key: "off", href: "/dashboard/jobs/time-off", label: t("off"), art: <OffArt size={26} /> },
   ]} />;
 }

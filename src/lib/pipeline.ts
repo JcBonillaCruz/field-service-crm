@@ -1,5 +1,5 @@
 import type { Lead } from "@/lib/booking";
-import type { QuoteSettings } from "@/lib/sales";
+import { today as todayStr, type QuoteSettings } from "@/lib/sales";
 
 // =====================================================================
 // Paso 11.6 · Pipeline de ventas (todos los módulos)
@@ -43,7 +43,6 @@ export type Card = {
   lead?: Lead; quote?: PipeQuote;
 };
 
-const todayStr = () => new Date().toLocaleDateString("en-CA");
 const daysSince = (iso: string | null, now: number) => (iso ? (now - new Date(iso).getTime()) / 86400000 : 0);
 
 export function quoteStage(q: PipeQuote, firstDay: number, now = Date.now()): Stage {

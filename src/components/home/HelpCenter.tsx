@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { HELP_VIDEOS } from "@/lib/help-videos";
 import { startTour } from "@/components/help/TourHost";
-import SelectMenu from "@/components/ui/SelectMenu";
+import { openHelp } from "@/lib/support";
 
 // =====================================================================
 // Paso 10i · Inicio › Ayuda: buscador, tour guiado, temas, videos cortos, preguntas frecuentes,
@@ -27,7 +27,6 @@ export default function HelpCenter({ agency = false }: { agency?: boolean }) {
   const t = useTranslations("helpCenter");
   const [q, setQ] = useState("");
   const [open, setOpen] = useState<string | null>(null);
-  const [ticket, setTicket] = useState<null | "ticket" | "tutoring">(null);
   const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const faqs = FAQ.filter((k) => words.every((w) => `${t(`faq.${k}.q`)} ${t(`faq.${k}.a`)}`.toLowerCase().includes(w)));
   const card = "rounded-2xl border border-slate-200 bg-white";
@@ -45,7 +44,8 @@ export default function HelpCenter({ agency = false }: { agency?: boolean }) {
         </div>
         <div className="flex flex-wrap gap-2.5">
           <button type="button" onClick={startTour} className="rounded-xl bg-[#14b8a6] px-4 py-3 text-[14px] font-bold text-[#0b1f3a] transition-transform hover:-translate-y-0.5">▶ {t("tour")}</button>
-          <button type="button" onClick={() => setTicket("ticket")} className="rounded-xl border border-slate-500 px-4 py-3 text-[14px] font-semibold text-white hover:bg-white/10">{t("openTicket")}</button>
+          <button type="button" onClick={() => openHelp("ticket")} className="rounded-xl border border-slate-500 px-4 py-3 text-[14px] font-semibold text-white hover:bg-white/10">{t("openTicket")}</button>
+          <button type="button" onClick={() => openHelp("idea")} className="rounded-xl border border-slate-500 px-4 py-3 text-[14px] font-semibold text-white hover:bg-white/10">{t("idea")}</button>
         </div>
       </div>
 
@@ -93,11 +93,11 @@ export default function HelpCenter({ agency = false }: { agency?: boolean }) {
           )}
         </section>
         <div className="flex flex-col gap-3">
-          <button type="button" onClick={() => setTicket("tutoring")} className={`${card} p-4 text-left transition-all hover:-translate-y-0.5 hover:shadow-sm`}>
+          <button type="button" onClick={() => openHelp("ticket", "tutoring")} className={`${card} p-4 text-left transition-all hover:-translate-y-0.5 hover:shadow-sm`}>
             <span className="block text-[15px] font-semibold text-[#0b1f3a]">{t("tutoring")}</span><span className="mt-1 block text-[13px] text-slate-500">{t("tutoringText")}</span>
             <span className="mt-2 block text-[13px] font-semibold text-[#0f766e]">{t("tutoringBtn")} →</span>
           </button>
-          <button type="button" onClick={() => setTicket("ticket")} className={`${card} p-4 text-left transition-all hover:-translate-y-0.5 hover:shadow-sm`}>
+          <button type="button" onClick={() => openHelp("ticket")} className={`${card} p-4 text-left transition-all hover:-translate-y-0.5 hover:shadow-sm`}>
             <span className="block text-[15px] font-semibold text-[#0b1f3a]">{t("support")}</span><span className="mt-1 block text-[13px] text-slate-500">{t("supportText")}</span>
             <span className="mt-2 block text-[13px] font-semibold text-[#0f766e]">{t("openTicket")} →</span>
           </button>
@@ -110,51 +110,6 @@ export default function HelpCenter({ agency = false }: { agency?: boolean }) {
         </div>
       </div>
 
-      {ticket && <TicketModal kind={ticket} onClose={() => setTicket(null)} />}
-    </div>
-  );
-}
-
-function TicketModal({ kind, onClose }: { kind: "ticket" | "tutoring"; onClose: () => void }) {
-  const t = useTranslations("helpCenter");
-  const [topic, setTopic] = useState<"ticket" | "tutoring" | "payments">(kind);
-  const [msg, setMsg] = useState("");
-  const [phone, setPhone] = useState("");
-  const [state, setState] = useState<"" | "sending" | "sent" | "error">("");
-  const send = async () => {
-    if (msg.trim().length < 5) return;
-    setState("sending");
-    const r = await fetch("/api/support", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ from: "app", topic, message: msg, phone, device: { w: window.innerWidth, h: window.innerHeight, ua: navigator.userAgent, online: navigator.onLine } }) }).catch(() => null);
-    setState(r?.ok ? "sent" : "error");
-  };
-  return (
-    <div className="fixed inset-0 z-[90] flex items-end justify-center bg-[#0b1f3a]/50 p-3 sm:items-center" onClick={onClose}>
-      <div role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()} className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl animate-[bp-pop-in_0.2s_ease-out]">
-        {state === "sent" ? (
-          <>
-            <h3 className="text-[18px] font-semibold text-[#0b1f3a]">{t("sentTitle")}</h3>
-            <p className="mt-2 text-[14px] text-slate-600">{t("sentText")}</p>
-            <button type="button" onClick={onClose} className="mt-4 w-full rounded-xl bg-[#0b1f3a] py-2.5 text-[14px] font-semibold text-white">{t("done")}</button>
-          </>
-        ) : (
-          <>
-            <h3 className="text-[18px] font-semibold text-[#0b1f3a]">{kind === "tutoring" ? t("tutoring") : t("openTicket")}</h3>
-            <label className="mt-3 block text-[13px] font-medium text-slate-600" htmlFor="tk-topic">{t("topicLabel")}</label>
-            <div className="mt-1"><SelectMenu id="tk-topic" ariaLabel={t("topicLabel")} value={topic} onChange={(v) => setTopic(v as typeof topic)}
-              options={[{ value: "ticket", label: t("tk.ticket") }, { value: "payments", label: t("tk.payments") }, { value: "tutoring", label: t("tk.tutoring") }]} /></div>
-            <label className="mt-3 block text-[13px] font-medium text-slate-600" htmlFor="tk-msg">{t("msgLabel")}</label>
-            <textarea id="tk-msg" value={msg} onChange={(e) => setMsg(e.target.value)} rows={4} placeholder={kind === "tutoring" ? t("tutoringPh") : t("msgPh")} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-[14px]" />
-            <label className="mt-3 block text-[13px] font-medium text-slate-600" htmlFor="tk-phone">{t("phoneLabel")}</label>
-            <input id="tk-phone" value={phone} onChange={(e) => setPhone(e.target.value)} className="mt-1 h-10 w-full rounded-xl border border-slate-200 px-3 text-[14px]" />
-            {state === "error" && <p role="alert" className="mt-2 text-[13px] text-rose-600">{t("sendError")}</p>}
-            <div className="mt-4 flex justify-end gap-2">
-              <button type="button" onClick={onClose} className="rounded-lg px-3 py-2 text-[13.5px] font-semibold text-slate-600 hover:bg-slate-100">{t("cancel")}</button>
-              <button type="button" onClick={send} disabled={state === "sending" || msg.trim().length < 5} className="rounded-lg bg-[#0b1f3a] px-4 py-2 text-[13.5px] font-semibold text-white disabled:opacity-50">{state === "sending" ? t("sending") : t("send")}</button>
-            </div>
-          </>
-        )}
-      </div>
     </div>
   );
 }

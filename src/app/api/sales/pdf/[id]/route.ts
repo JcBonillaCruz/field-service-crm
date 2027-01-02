@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getSession } from "@/lib/session";
 import { canManageSales } from "@/lib/sales";
 import { loadDoc } from "@/lib/sales-server";
+import { companyTz } from "@/lib/company-day";
 import { buildSalesPdf, pdfFileName } from "@/lib/sales-pdf";
 import { loadPhotos, pdfInputFrom } from "@/lib/sales-mail";
 import { isDocLang } from "@/lib/doc-lang";
@@ -25,7 +26,7 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
   const lq = request.nextUrl.searchParams.get("lang"); // Paso 6.2d: por defecto, el idioma del cliente
   const sdb = admin(); // Paso 10d: el PDF que se descarga es el que ve el cliente (precio normal)
   const pct = variant === "full" && (await cardPctFor(sdb, current.id)).active ? await docCardPct(sdb, d.doc) : 0;
-  const bytes = await buildSalesPdf({ ...pdfInputFrom(d, variant, isDocLang(lq) ? lq : undefined), photos, cardPct: pct });
+  const bytes = await buildSalesPdf({ ...pdfInputFrom(d, variant, isDocLang(lq) ? lq : undefined), photos, cardPct: pct, tz: await companyTz(supabase, current.id) });
   const inline = request.nextUrl.searchParams.get("inline") === "1";
   return new NextResponse(Buffer.from(bytes), {
     headers: {

@@ -4,6 +4,9 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { KEY_HEADER, USER_HEADER, internalKey } from "@/lib/auth-headers";
 import { TAG, cached, must } from "@/lib/data-cache";
+import { Billing, accessOf, blocked } from "@/lib/billing";
+import { isPlatformAdmin } from "@/lib/platform";
+import { WRITE_HEADER } from "@/lib/plan-lock";
 import { isLocale } from "@/i18n/config";
 import { COMPANY_COOKIE, CompanySummary, CurrentUser, Role } from "@/lib/types";
 
@@ -56,7 +59,12 @@ export const getSession = cache(async () => {
     .map((r) => ({ id: r.companies!.id, name: r.companies!.name, industry: r.companies!.industry, role: r.role, createdAt: r.companies!.created_at, logoUrl: map.get(r.companies!.id) ?? null }));
 
   const saved = cookies().get(COMPANY_COOKIE)?.value;
-  const current = companies.find((c) => c.id === saved) ?? companies[0] ?? null;
+  let current: CompanySummary | null = companies.find((c) => c.id === saved) ?? companies[0] ?? null;
+  // Paso N.2: una acción del servidor (/api) que cambia algo no corre si el plan de esa compañía se acabó
+  if (current && headers().get(WRITE_HEADER) === "1") {
+    const { data: bill } = await supabase.from("company_access").select("company_id, plan, access_until, suspended, suspended_reason, founder, notes").eq("company_id", current.id).maybeSingle();
+    if (blocked(accessOf(bill as Billing | null)) && !(await isPlatformAdmin(user.email))) current = null;
+  }
 
   const fullName = profile?.full_name || "";
   const currentUser: CurrentUser = { id: uid, email: user.email, fullName, avatarUrl: profile?.avatar_url ?? null };

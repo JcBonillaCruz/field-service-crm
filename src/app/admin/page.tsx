@@ -10,7 +10,7 @@ import RemindLinks from "@/components/admin/RemindLinks";
 import QuickDays from "@/components/admin/QuickDays";
 import AdminIcon from "@/components/admin/AdminIcon";
 
-type Pay = { id: string; company_id: string; amount: number; plan: string; method: string | null; paid_on: string; created_at: string };
+type Pay = { id: string; company_id: string; amount: number; plan: string; method: string | null; paid_on: string; created_at: string; refunded: number };
 const ym = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 
 // Paso 6.27 · Overview: números del negocio, cobros por mes, estados, lo urgente y lo que pasa en vivo
@@ -23,7 +23,7 @@ export default async function AdminHome() {
   const [{ data }, settings, { data: payData }] = await Promise.all([
     db.rpc("admin_companies"),
     platformSettings(db),
-    db.from("billing_payments").select("id, company_id, amount, plan, method, paid_on, created_at").gte("paid_on", ym(from) + "-01").order("created_at", { ascending: false }),
+    db.from("billing_payments").select("id, company_id, amount, refunded, plan, method, paid_on, created_at").gte("paid_on", ym(from) + "-01").order("created_at", { ascending: false }),
   ]);
   const rows = ((data ?? []) as AdminCompany[]).filter((c) => showsTestCompanies(env) || !c.is_demo);
   const pays = (payData ?? []) as Pay[];
@@ -33,7 +33,7 @@ export default async function AdminHome() {
 
   // Cobrado por mes (5 meses atrás + este) y renovaciones esperadas (este mes y el que sigue)
   const months = Array.from({ length: 6 }, (_, i) => new Date(now.getFullYear(), now.getMonth() - 4 + i, 1));
-  const collected = months.map((m) => pays.filter((p) => p.paid_on.startsWith(ym(m))).reduce((s, p) => s + Number(p.amount || 0), 0));
+  const collected = months.map((m) => pays.filter((p) => p.paid_on.startsWith(ym(m))).reduce((s, p) => s + Number(p.amount || 0) - Number(p.refunded || 0), 0));
   const renewing = acc.filter((x) => live(x.a) && x.a.state !== "courtesy" && x.a.until);
   const expected = months.map((m, i) => (i < 4 ? 0 : renewing.filter((x) => x.a.until!.startsWith(ym(m))).reduce((s, x) => s + priceOf(x.a.state === "active" ? x.c.plan : null), 0)));
   const due30 = renewing.filter((x) => x.a.daysLeft <= 30);
@@ -151,7 +151,7 @@ export default async function AdminHome() {
                 const pct = Math.max(4, Math.min(100, (a.daysLeft / 14) * 100));
                 return (
                   <li key={c.id} className="flex items-center gap-3 px-5 py-3 transition-colors hover:bg-[#f7faf9]">
-                    <Link href={`/admin/companies?open=${c.id}`} prefetch={false} className="min-w-0 flex-1">
+                    <Link href={`/admin/companies/${c.id}`} prefetch={false} className="min-w-0 flex-1">
                       <p className="truncate text-[13.5px] font-semibold">{c.name}</p>
                       <p className="truncate text-[12px] text-[#5b6675]">{t(`state.${a.state}`)} · {a.until ? `${t("lastDay")} ${lastDay(a.until, locale)}` : ""} · {t("x.daysLeftN", { n: Math.max(0, a.daysLeft) })}</p>
                       <div className="mt-1.5 h-[5px] rounded-full bg-[#eef1f4]"><div className="h-[5px] rounded-full" style={{ width: `${live(a) ? pct : 100}%`, background: !live(a) || idleDays(c) > 14 ? "#c03434" : "#e8713a" }} /></div>
@@ -182,7 +182,7 @@ export default async function AdminHome() {
             <ul className="divide-y divide-[#f1f3f5]">
               {idle.map(({ c, a }) => (
                 <li key={c.id} className="flex items-center gap-2.5 px-5 py-2.5">
-                  <Link href={`/admin/companies?open=${c.id}`} prefetch={false} className="min-w-0 flex-1 truncate text-[13.5px] font-semibold hover:text-[#0f766e]">{c.name}</Link>
+                  <Link href={`/admin/companies/${c.id}`} prefetch={false} className="min-w-0 flex-1 truncate text-[13.5px] font-semibold hover:text-[#0f766e]">{c.name}</Link>
                   <span className={`whitespace-nowrap text-[12px] font-semibold ${idleDays(c) > 14 ? "text-[#c03434]" : "text-[#c25a26]"}`}>{ago(lastSeen(c), locale)}</span>
                   <RemindLinks name={c.name} phone={c.phone} access={a} prices={settings.prices} locale={locale} compact />
                 </li>

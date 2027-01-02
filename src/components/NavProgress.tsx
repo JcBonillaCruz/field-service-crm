@@ -44,6 +44,7 @@ export default function NavProgress() {
       try { url = new URL(href, window.location.href); } catch { return; }
       if (url.origin !== window.location.origin) return;
       if (url.pathname === window.location.pathname && url.search === window.location.search) return;
+      if (url.pathname === "/dashboard/customers/new" && window.matchMedia("(min-width: 1024px)").matches) return; // cliente nuevo: ventana (NewCustomerHost)
       if (url.pathname.startsWith("/api/") || formTarget(url.href, url.origin)) return; // trabajo o plan: abre una ventana, no cambia de página
       start();
     };

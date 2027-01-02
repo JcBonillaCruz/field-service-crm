@@ -20,7 +20,7 @@ export default async function PlanLock({ access, settings, companyName, isOwner,
   const title = access.state === "suspended" ? t("pausedTitle") : access.plan === "trial" || access.plan === "beta" ? t("trialTitle") : t("planTitle");
 
   return (
-    <main className="min-h-screen bg-[#f4f6f8] px-4 py-10">
+    <main data-bp-ready className="min-h-screen bg-[#f4f6f8] px-4 py-10">
       <div className="mx-auto max-w-[880px]">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/logo-brightpro.png" alt="BrightPro" width={150} height={40} className="h-8 w-auto" />

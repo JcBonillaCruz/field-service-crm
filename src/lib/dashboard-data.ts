@@ -1,20 +1,8 @@
 // Cálculos del dashboard: periodos, agrupación por mes o día, métricas y datos de ejemplo (?demo=1)
 
-export const PERIODS = [
-  "Last 3 Months",
-  "Last 12 Months",
-  "This Month",
-  "Previous Month",
-  "This Quarter",
-  "Previous Quarter",
-  "This Year",
-  "Previous Year",
-] as const;
-export type Period = (typeof PERIODS)[number];
-export const DEFAULT_PERIOD: Period = "Last 12 Months";
-
 export type Point = { date: string; amount: number }; // date: "YYYY-MM-DD"
-export type Expense = Point & { category: string };
+export type Payment = Point & { manual?: boolean; number?: string; customer?: string; mode?: string | null };
+export type Expense = Point & { category: string; vendor?: string | null };
 export type OpenInvoice = { due: string; balance: number };
 export type SubEvent = { date: string; type: "signup" | "activation" | "cancellation" | "reactivation" };
 
@@ -22,7 +10,8 @@ export type SubEvent = { date: string; type: "signup" | "activation" | "cancella
 export type DashboardData = {
   currency: string;
   invoices: Point[];           // Income: lo facturado
-  payments: Point[];           // Receipts: lo cobrado
+  quotes?: { date: string; status: string }[]; // para las cotizaciones ganadas de un periodo
+  payments: Payment[];           // Receipts: lo cobrado
   refunds: Point[];            // se resta del Net Revenue
   expenses: Expense[];
   openInvoices: OpenInvoice[]; // facturas con saldo pendiente (Receivables)
@@ -46,18 +35,6 @@ const som = (y: number, m: number) => new Date(y, m, 1);
 const eom = (y: number, m: number) => new Date(y, m + 1, 0, 23, 59, 59, 999);
 const ms = (s: string) => new Date(s.length === 10 ? `${s}T00:00:00` : s).getTime();
 const inRange = (s: string, r: Range) => { const x = ms(s); return x >= r.start.getTime() && x <= r.end.getTime(); };
-
-export function periodRange(p: Period, now: Date): Range {
-  const y = now.getFullYear(), m = now.getMonth(), d = now.getDate(), q = m - (m % 3);
-  if (p === "Last 3 Months") return { start: new Date(y, m - 3, d), end: eod(now), gran: "month" };
-  if (p === "Last 12 Months") return { start: new Date(y - 1, m, d), end: eod(now), gran: "month" };
-  if (p === "This Month") return { start: som(y, m), end: eom(y, m), gran: "day" };
-  if (p === "Previous Month") return { start: som(y, m - 1), end: eom(y, m - 1), gran: "day" };
-  if (p === "This Quarter") return { start: som(y, q), end: eom(y, q + 2), gran: "month" };
-  if (p === "Previous Quarter") return { start: som(y, q - 3), end: eom(y, q - 1), gran: "month" };
-  if (p === "This Year") return { start: som(y, 0), end: eom(y, 11), gran: "month" };
-  return { start: som(y - 1, 0), end: eom(y - 1, 11), gran: "month" };
-}
 
 // El mismo periodo, un año antes (para "Year on Year")
 export function lastYear(r: Range): Range {

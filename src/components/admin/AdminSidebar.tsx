@@ -15,6 +15,7 @@ const ITEMS = [
   { href: "/admin/payments", key: "payments", icon: "cash" },
   { href: "/admin/online", key: "online", icon: "card" },
   { href: "/admin/messages", key: "messages", icon: "send" },
+  { href: "/admin/support", key: "support", icon: "message" },
   { href: "/admin/lab", key: "lab", icon: "flask" },
 ] as const;
 
@@ -55,7 +56,7 @@ export default function AdminSidebar({ email, companies, envInfo, settings, admi
 
       <div className="px-4 pt-4">
         {envInfo.betaDeploy ? (
-          <p className="rounded-[10px] bg-[#e6e9ed] px-3 py-2 text-center text-[12px] font-semibold text-[#334155]">Beta · {envInfo.version}</p>
+          <p className="rounded-[10px] bg-[#e6e9ed] px-3 py-2 text-center text-[12px] font-semibold text-[#334155]">BrightPro {envInfo.version}</p>
         ) : (
           <div className="flex gap-[3px] rounded-[10px] bg-[#e6e9ed] p-[3px] text-[12px] font-semibold" role="group" aria-label={t("x.envLabel")}>
             {(["prod", "beta"] as const).map((k) => {

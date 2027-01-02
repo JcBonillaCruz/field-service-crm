@@ -6,6 +6,7 @@ import { platformSettings } from "@/lib/platform";
 import { AdminCompany, MODULE_ICON, accessOfRow, ago, lastSeen, moduleOf } from "@/lib/admin-data";
 import { lastDay, usd0 } from "@/lib/billing";
 import { StateBadge } from "@/components/admin/AdminCompanies";
+import RefundButton from "@/components/admin/RefundButton";
 import RemindLinks from "@/components/admin/RemindLinks";
 import { AccessActions, AccountActions, ContactActions, PromoActions } from "@/components/admin/CompanyActions";
 import { Card } from "@/components/admin/ui";
@@ -16,13 +17,14 @@ import { StripeInvite, inviteMessage, inviteOk } from "@/lib/stripe-connect";
 import { headers } from "next/headers";
 
 type U = { user_id: string; email: string | null; full_name: string | null; role: string; is_active: boolean; last_login: string | null; joined: string };
-type P = { id: string; amount: number; months: number; plan: string; method: string | null; note: string | null; paid_on: string; period_to: string | null };
+type P = { id: string; amount: number; refunded: number; months: number; plan: string; method: string | null; note: string | null; paid_on: string; period_to: string | null };
 type D = { user_id: string; label: string | null; last_used_at: string | null };
 type N = { id: string; title: string; via_app: boolean; via_email: boolean; created_at: string };
 
 export default async function AdminCompanyPage({ params }: { params: { id: string } }) {
   const { db, env } = await requireAdminPage();
   const t = await getTranslations("admin");
+  const tr = await getTranslations("adminRefund");
   const locale = await getLocale();
   const [{ data: all }, { data: users }, { data: pays }, { data: notices }, settings] = await Promise.all([
     db.rpc("admin_companies", { p_company: params.id }), // Paso 10.7: solo esta compañía
@@ -104,9 +106,9 @@ export default async function AdminCompanyPage({ params }: { params: { id: strin
             {((pays ?? []) as P[]).length === 0 ? <p className="px-5 py-6 text-[14px] text-slate-500">{t("noPayments")}</p> : (
               <ul className="divide-y divide-slate-100">
                 {((pays ?? []) as P[]).map((p) => (
-                  <li key={p.id} className="flex flex-wrap items-baseline justify-between gap-2 px-5 py-3 text-[14px]">
-                    <span><span className="font-semibold tabular-nums">{usd0(p.amount)}</span> · {t(`plan.${p.plan}`)} · {p.method || "—"}{p.note && <span className="text-slate-500"> · {p.note}</span>}</span>
-                    <span className="text-[13px] text-slate-500">{dt(p.paid_on)}{p.period_to && ` → ${lastDay(p.period_to, locale)}`}</span>
+                  <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-[14px]">
+                    <span><span className="font-semibold tabular-nums">{usd0(p.amount)}</span> · {t(`plan.${p.plan}`)} · {p.method || "—"}{p.note && <span className="text-slate-500"> · {p.note}</span>}{Number(p.refunded) > 0 && <span className="font-semibold text-[#c03434]"> · {tr("back", { a: usd0(p.refunded) })}</span>}</span>
+                    <span className="flex items-center gap-3 text-[13px] text-slate-500">{dt(`${p.paid_on}T18:00:00Z`)}{p.period_to && ` → ${lastDay(p.period_to, locale)}`}{Number(p.refunded) < Number(p.amount) && <RefundButton id={p.id} company={c.name} />}</span>
                   </li>
                 ))}
               </ul>

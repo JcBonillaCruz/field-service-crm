@@ -4,7 +4,7 @@ import { loadSurcharges, loadTaxRates } from "@/lib/tax";
 import { docLangOf } from "@/lib/doc-lang";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { TAG, cached, must } from "@/lib/data-cache";
-import { Activity, Comment, DEFAULT_PREFS, DocKind, Payment, SalesDoc, SalesFile, SalesLine, SalesPrefs, Subscription } from "@/lib/sales";
+import { today as texasToday, Activity, Comment, DEFAULT_PREFS, DocKind, Payment, SalesDoc, SalesFile, SalesLine, SalesPrefs, Subscription } from "@/lib/sales";
 
 export type CustomerOption = { id: string; display_name: string; nickname?: string | null; email: string | null; company_name: string | null; payment_terms: string | null; currency: string | null };
 export type ItemOption = { id: string; name: string; sku: string | null; selling_price: number; description: string | null; unit: string | null; image_url: string | null; item_type: string; taxable?: boolean };
@@ -70,7 +70,7 @@ export async function loadFormData(supabase: SupabaseClient, companyId: string) 
     loadSurcharges(supabase, companyId),
   ]);
   const salespeople = Array.from(new Set((people ?? []).map((p) => p.salesperson as string).filter(Boolean))).sort();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = texasToday();
   return {
     customers: (customers ?? []) as CustomerOption[],
     items: (items ?? []) as ItemOption[],

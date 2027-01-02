@@ -5,7 +5,7 @@ import SignOutButton from "@/components/SignOutButton";
 export default async function Maintenance({ message }: { message: string | null }) {
   const t = await getTranslations("planLock");
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[#f4f6f8] px-4">
+    <main data-bp-ready className="flex min-h-screen items-center justify-center bg-[#f4f6f8] px-4">
       <div className="w-full max-w-md rounded-2xl bg-white p-8 text-center shadow-[0_12px_40px_rgba(15,40,60,0.08)]">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/logo-brightpro.png" alt="BrightPro" width={150} height={40} className="mx-auto h-8 w-auto" />

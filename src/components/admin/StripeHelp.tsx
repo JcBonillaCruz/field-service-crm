@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { phoneDigits } from "@/lib/billing";
+import { ALERTS_EVENT } from "@/components/admin/AdminBell";
 import AdminIcon from "@/components/admin/AdminIcon";
 
 // =====================================================================
@@ -44,6 +45,7 @@ export default function StripeHelp({ id, acct, invite, phone: ownerPhone, email,
     const j = r ? await r.json().catch(() => ({})) : {};
     setBusy(null);
     if (r?.ok) {
+      if (action === "handled") window.dispatchEvent(new Event(ALERTS_EVENT));
       setMsg({ ok: true, text: t(action === "invite" ? "okInvite" : action === "revoke" ? "okRevoke" : action === "handled" ? "okHandled" : "okSync") });
       router.refresh();
     } else setMsg({ ok: false, text: j.error === "beta" ? t("onlyHere") : j.error || t("error") });

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTeamBase } from "@/components/team/useTeamBase";
 import { createClient } from "@/lib/supabase/client";
@@ -15,6 +15,7 @@ import { useTeamTx } from "@/i18n/useTeamTx";
 import { intlTag } from "@/i18n/config";
 import SelectMenu from "@/components/ui/SelectMenu";
 import { PAY_TYPES, PayType, WorkerType, defaultReceives } from "@/lib/operations";
+import { DedHandle, DeductionsTab, HistoryTab, OffTab, PersonPay } from "@/components/team/payroll/PersonTabs";
 import { TYPE_BASES, TYPE_KINDS, TypeBase, TypeKind } from "@/lib/type-pay";
 
 export type WorkProfile = { worker_type: WorkerType; can_receive_jobs: boolean | null; business_name: string | null } | null;
@@ -22,8 +23,12 @@ export type MemberTypeRate = { job_type_id: string; pay_kind: TypeKind; amount: 
 type TypeRow = { kind: "general" | TypeKind; amount: string; base: TypeBase; crew?: string };
 export type PayRate = { pay_type: PayType; rate: number; overtime_rate: number | null; notes: string | null; updated_at?: string; updated_by_name?: string | null; crew_rate?: number | null } | null;
 
+type ProfileTab = "data" | "pay" | "ded" | "hist" | "off";
+// Paso N.1b: pestañas Datos · Pago · Descuentos · Historial · Días libres (Datos y Pago son los mismos de antes).
 // Editar a un miembro: rol, puesto, teléfono, activo. Pantalla completa (menú + formulario).
-export default function MemberForm({ companyId, member, myRole, isMe, work = null, pay = null, workReady = true, typeReady = false, jobTypes = [], typeRates = [] }: {
+export default function MemberForm({ companyId, member, myRole, isMe, work = null, pay = null, workReady = true, typeReady = false, jobTypes = [], typeRates = [], payroll = null, initialTab = "data", backTo, canOff = false }: {
+  payroll?: PersonPay | null;                                 // Paso N.1b: descuentos y acumulado (solo dueño y manager)
+  initialTab?: ProfileTab; backTo?: string; canOff?: boolean;
   companyId: string; member: Member; myRole: Role; isMe: boolean; work?: WorkProfile; pay?: PayRate; workReady?: boolean;
   typeReady?: boolean;                                        // ya se corrió el SQL 5.10f
   jobTypes?: { id: string; name: string; active: boolean }[]; // tipos de trabajo de la compañía
@@ -35,7 +40,7 @@ export default function MemberForm({ companyId, member, myRole, isMe, work = nul
   const KIND_OPTS = [{ value: "general", label: tm("general") }, ...TYPE_KINDS.map((k) => ({ value: k.value, label: tm(`kind.${k.value}`) }))];
   const BASE_OPTS = TYPE_BASES.map((b) => ({ value: b.value, label: tm(`base.${b.value}`) }));
   const router = useRouter();
-  const base = useTeamBase();
+  const teamBase = useTeamBase(), base = backTo ?? teamBase;
   // Paso 5.3: empleado directo o subcontratista · puede recibir trabajos · tarifa (solo el dueño la ve)
   const [wType, setWType] = useState<WorkerType>(work?.worker_type ?? "employee");
   const [gets, setGets] = useState<boolean>(work?.can_receive_jobs ?? defaultReceives(member.role));
@@ -63,10 +68,21 @@ export default function MemberForm({ companyId, member, myRole, isMe, work = nul
   const locked = myRole === "manager" && (member.role === "owner" || member.role === "manager");
   const roles: Role[] = myRole === "owner" ? ["technician", "office", "manager", "owner"] : ["technician", "office"];
 
+  const ded = useRef<DedHandle>(null), th = useTranslations("payHome");
+  const isSub = wType === "subcontractor";
+  const tabs = ([["data", true], ["pay", canPay && workReady], ["ded", Boolean(payroll) && !isSub], ["hist", Boolean(payroll)], ["off", canOff]] as [ProfileTab, boolean][]).filter((x) => x[1]).map((x) => x[0]);
+  const [tabRaw, setTab] = useState<ProfileTab>(initialTab);
+  const tab = tabs.includes(tabRaw) ? tabRaw : "data", readOnly = tab === "hist" || tab === "off";
+  const LABEL: Record<ProfileTab, string> = { data: th("tabData"), pay: th("tabPay"), ded: th("tabDed"), hist: th("tabHist"), off: th("tabOff") };
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (locked) return setError(tm("eLocked"));
+    if (readOnly) return;
+    if (locked && tab !== "ded") return setError(tm("eLocked"));
     setSaving(true); setError("");
+    const e2 = await ded.current?.save();
+    if (e2) { setSaving(false); setTab("ded"); return setError(e2); }
+    if (locked) { router.push(base); router.refresh(); return; }
     const sb = createClient();
     const { error: err } = await sb.rpc("team_update_member", { p_company: companyId, p_user: member.user_id, p_role: role, p_active: active, p_job_title: job, p_phone: phone });
     if (err) { setSaving(false); return setError(teamError(err)); }
@@ -138,21 +154,30 @@ export default function MemberForm({ companyId, member, myRole, isMe, work = nul
     <div className="fixed inset-0 z-[70] flex bg-slate-900/45 backdrop-blur-[2px] sm:p-4 lg:p-6" onMouseDown={(e) => { if (e.target === e.currentTarget && !saving) close(); }}>
       <form onSubmit={submit} noValidate autoComplete="off" role="dialog" aria-modal="true" aria-label={tm("title")}
         className="mx-auto flex min-h-0 w-full max-w-[1180px] flex-1 flex-col overflow-hidden bg-[#f4f6f8] shadow-2xl sm:rounded-2xl">
-        <div className="flex items-center gap-3 border-b border-slate-200 bg-white px-4 py-3 sm:px-6">
+        <div className="shrink-0 bg-[#e9eef3]">
+        <div className="flex items-center gap-3 px-4 pb-1.5 pt-3 sm:px-6">
           <Avatar name={member.full_name} url={member.avatar_url} seed={member.user_id} size={42} />
           <div className="min-w-0 flex-1">
             <p className="truncate text-[16.5px] font-semibold text-[#0b1f3a]">{member.full_name}{isMe && <span className="ml-2 text-[13px] font-normal text-slate-400">{tm("you")}</span>}</p>
-            <p className="truncate text-[13px] text-slate-500">{member.email}</p>
+            <p className="truncate text-[13px] text-slate-600">{member.email}</p>
           </div>
-          <button type="button" onClick={close} aria-label={tm("close")} className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100">
+          <button type="button" onClick={close} aria-label={tm("close")} className="flex h-11 w-11 items-center justify-center rounded-lg text-slate-600 hover:bg-white">
             <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
           </button>
         </div>
+          <div role="tablist" className="flex gap-1 overflow-x-auto px-3 sm:px-5">
+            {tabs.map((k) => <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => { setError(""); setTab(k); }}
+              className={`h-[46px] shrink-0 whitespace-nowrap rounded-t-[14px] px-4 text-[14px] transition-colors sm:px-5 ${tab === k ? "bg-[#f4f6f8] font-bold text-[#0b1f3a]" : "font-medium text-slate-600 hover:text-[#0b1f3a]"}`}>{LABEL[k]}</button>)}
+          </div>
+        </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-5">
-          <div className="grid gap-4 lg:grid-cols-[21rem_minmax(0,1fr)]">
+        <div className="min-h-0 flex-1 overflow-y-auto p-3 text-[14px] text-[#0b1f3a] sm:p-5">
+          {payroll && <div className={tab === "ded" ? "" : "hidden"}><DeductionsTab ref={ded} companyId={companyId} userId={member.user_id} pay={payroll} isSub={isSub} /></div>}
+          {tab === "hist" && payroll && <HistoryTab co={payroll.co} userId={member.user_id} isSub={isSub} name={member.full_name} />}
+          {tab === "off" && <OffTab companyId={companyId} userId={member.user_id} name={member.full_name} />}
+          <div className={tab === "data" || tab === "pay" ? "" : "hidden"}>
             {/* Izquierda: datos y trabajo */}
-            <div className="space-y-4">
+            <div className={tab === "data" ? "grid items-start gap-4 lg:grid-cols-2" : "hidden"}>
               <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
                 <p className="text-[14.5px] font-semibold text-[#0b1f3a]">{tm("details")}</p>
                 <label className="block"><span className={lbl}>{tm("job")}</span>
@@ -187,7 +212,7 @@ export default function MemberForm({ companyId, member, myRole, isMe, work = nul
             </div>
 
             {/* Derecha: pago */}
-            {canPay && workReady ? (
+            {canPay && workReady && tab === "pay" ? (
               <section className="rounded-2xl border border-slate-200 bg-white p-4">
                 <div className="mb-3 flex items-center gap-2.5">
                   <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#e9f7f4] text-[#0f766e]">
@@ -259,10 +284,10 @@ export default function MemberForm({ companyId, member, myRole, isMe, work = nul
                 )}
                 {pay?.updated_at && <p className="mt-2.5 text-[12px] text-slate-400">{(() => { const d = new Date(pay.updated_at).toLocaleDateString(tag, { month: "short", day: "numeric", year: "numeric" }); return pay.updated_by_name ? tm("changedBy", { d, by: pay.updated_by_name }) : tm("changed", { d }); })()}</p>}
               </section>
-            ) : <div className="hidden lg:block" />}
+            ) : null}
           </div>
 
-          <section className="mt-4 rounded-2xl border border-slate-200 bg-white p-4">
+          <section className={`mt-4 rounded-2xl border border-slate-200 bg-white p-4 ${tab === "data" ? "" : "hidden"}`}>
             <p className="mb-3 text-[14.5px] font-semibold text-[#0b1f3a]">{tm("role")}</p>
             {locked && <p className="mb-3 text-[13.5px] text-slate-500">{tm("onlyOwner")}</p>}
             <RoleCards value={role} onChange={setRole} roles={roles.includes(member.role) ? roles : [member.role, ...roles]} disabled={locked} />
@@ -270,11 +295,11 @@ export default function MemberForm({ companyId, member, myRole, isMe, work = nul
         </div>
 
         <div className="flex flex-wrap items-center gap-2 border-t border-slate-200 bg-white px-4 py-3 sm:px-6">
-          {!isMe && !locked && <button type="button" onClick={remove} className="whitespace-nowrap text-[13.5px] font-medium text-red-600 hover:underline">{tm("remove")}</button>}
+          {!isMe && !locked && tab === "data" && <button type="button" onClick={remove} className="whitespace-nowrap text-[13.5px] font-medium text-red-600 hover:underline">{tm("remove")}</button>}
           {error && <p role="alert" className="min-w-0 flex-1 text-[13px] text-red-600">{error}</p>}
           <span className="ml-auto flex gap-2">
-            <button type="button" onClick={close} className="whitespace-nowrap rounded-xl px-4 py-2.5 text-[14px] font-semibold text-slate-500 hover:bg-slate-100">{tm("cancel")}</button>
-            <button type="submit" disabled={saving} className="whitespace-nowrap rounded-xl bg-[#0b1f3a] px-5 py-2.5 text-[14px] font-semibold text-white hover:bg-[#152b4d] disabled:opacity-60">{saving ? tm("saving") : tm("save")}</button>
+            <button type="button" onClick={close} className="whitespace-nowrap rounded-xl px-4 py-2.5 text-[14px] font-semibold text-slate-500 hover:bg-slate-100">{readOnly ? th("close") : tm("cancel")}</button>
+            {!readOnly && <button type="submit" disabled={saving} className="whitespace-nowrap rounded-xl bg-[#0b1f3a] px-5 py-2.5 text-[14px] font-semibold text-white hover:bg-[#152b4d] disabled:opacity-60">{saving ? tm("saving") : tm("save")}</button>}
           </span>
         </div>
       </form>

@@ -1,3 +1,4 @@
+import { companyTz } from "@/lib/company-day";
 import Link from "next/link";
 import Nickname from "@/components/customers/Nickname";
 import { notFound, redirect } from "next/navigation";
@@ -76,7 +77,8 @@ export default async function CustomerPage({
   const quotes = (qRows ?? []) as { id: string; number: string; status: string; total: number; doc_date: string }[];
   const { data: fromLeads } = await supabase.from("leads").select("id, name, created_at, converted_at").eq("company_id", current.id).eq("customer_id", c.id).order("created_at", { ascending: false }).limit(10);
   const origins = (fromLeads ?? []) as { id: string; name: string; created_at: string; converted_at: string | null }[];
-  const day = (iso: string) => new Date(iso).toLocaleDateString(tag, { month: "short", day: "numeric", year: "numeric" });
+  const tz = await companyTz(supabase, current.id); // el servidor vive en hora universal
+  const day = (iso: string) => new Date(iso).toLocaleDateString(tag, { month: "short", day: "numeric", year: "numeric", timeZone: tz });
   const plans = planList.plans.filter((p) => p.customer_id === c.id);
   // Paso 6.9: impuesto del cliente y Job Sites con impuesto propio (sin el SQL nuevo, nada)
   const taxRates: TaxRate[] = "tax_mode" in c ? (await loadTaxRates(supabase, current.id)).rates : [];
@@ -98,9 +100,9 @@ export default async function CustomerPage({
   const callMobile = phones.find((p) => /mobile|cell|celular|m[oó]vil/i.test(p.label));
   const callWork = phones.find((p) => p !== callMobile && /office|work|main|trabajo|oficina/i.test(p.label)) ?? phones.find((p) => p !== callMobile) ?? null;
   const primaryEmail = emails.find((e) => e.is_primary) ?? emails[0] ?? null;
-  const since = new Date(c.created_at).toLocaleDateString(tag, { month: "long", day: "numeric", year: "numeric" });
+  const since = new Date(c.created_at).toLocaleDateString(tag, { month: "long", day: "numeric", year: "numeric", timeZone: tz });
   const money = (v: number) => { try { return new Intl.NumberFormat(tag, { style: "currency", currency: c.currency || "USD" }).format(v); } catch { return `$${v.toFixed(2)}`; } };
-  const sinceShort = new Date(c.created_at).toLocaleDateString(tag, { month: "short", day: "numeric", year: "numeric" });
+  const sinceShort = new Date(c.created_at).toLocaleDateString(tag, { month: "short", day: "numeric", year: "numeric", timeZone: tz });
   const typeLabel = lk("type", c.customer_type);
 
   return (
@@ -294,7 +296,7 @@ export default async function CustomerPage({
                       <Link prefetch={false} href={`/dashboard/customers/${r.id}`} className="group flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm transition-colors hover:bg-[#f0faf7]">
                         <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#fff4ec] text-[12px] font-bold text-[#e8713a]">{r.display_name.slice(0, 1).toUpperCase()}</span>
                         <span className="min-w-0 flex-1 truncate font-medium text-[#0b1f3a] group-hover:text-[#0f766e]">{r.display_name}</span>
-                        <span className="shrink-0 text-xs text-slate-400">{new Date(r.created_at).toLocaleDateString(tag, { month: "short", day: "numeric", year: "numeric" })}</span>
+                        <span className="shrink-0 text-xs text-slate-400">{new Date(r.created_at).toLocaleDateString(tag, { month: "short", day: "numeric", year: "numeric", timeZone: tz })}</span>
                       </Link>
                     </li>
                   ))}

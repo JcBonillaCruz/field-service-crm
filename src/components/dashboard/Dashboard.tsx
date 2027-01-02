@@ -3,27 +3,28 @@
 import { useSwipe } from "@/components/ui/useSwipe";
 
 import type { MobileStats } from "@/lib/dashboard-server";
+import type { PeriodStats } from "@/lib/finance-view";
 import { InsightsCard, MobileHero, MoneyChart } from "@/components/dashboard/MobileWidgets";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Role } from "@/lib/types";
-import BottomSheet from "@/components/customers/BottomSheet";
 import { AppsGrid } from "@/components/AppsMenu";
 import { useTranslations } from "next-intl";
-import { catKey, useFinTx } from "@/i18n/useFinTx";
+import { useFinTx } from "@/i18n/useFinTx";
 import { useSubscriptionsOn } from "@/components/module-ctx";
 
 type Counts = { total: number; commercial: number; residential: number };
-const PERIODS = ["Last 3 Months","Last 12 Months","This Quarter","Previous Quarter","This Year","Previous Year","Year To Date","Quarter To Date"];
 const TABS: {label:string;icon:string}[] = [
   {label:"Dashboard",icon:"M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"},
   {label:"All apps",icon:"M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"},
   {label:"Help",icon:"M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3M12 17h.01"},
 ];
 
-export default function Dashboard({ firstName, companyName, industry, role, counts, daysLeft, stats, embedded = false }: {
-  firstName: string; companyName: string; industry: string; role: Role; counts: Counts; daysLeft: number; stats?: MobileStats | null;
+export default function Dashboard({ firstName, companyName, industry, role, counts, daysLeft, stats, now = null, picker = null, embedded = false }: {
+  now?: MobileStats | null; // los números de hoy, para los consejos
+  picker?: React.ReactNode; // un solo periodo para toda la pantalla (FinPicker)
+  firstName: string; companyName: string; industry: string; role: Role; counts: Counts; daysLeft: number; stats?: PeriodStats | null;
   embedded?: boolean; // Paso 5.3f: dentro de la pestaña "Finances" del inicio (sin sus propias pestañas)
 }) {
   const subsOn = useSubscriptionsOn(); // Paso C.0m: tarjetas de suscripciones solo en marketing / SEO
@@ -31,7 +32,6 @@ export default function Dashboard({ firstName, companyName, industry, role, coun
   const td = useTranslations("dashFin");
   const fx = useFinTx();
   const $ = fx.money;
-  const pname = (p: string) => td(`dp.${catKey(p)}` as never);
   const st = stats;
   const [tab, setTab] = useState("Dashboard");
   // Deslizar con el dedo: Home → Announcements → Help
@@ -40,11 +40,9 @@ export default function Dashboard({ firstName, companyName, industry, role, coun
   const swipe = useSwipe(() => ti > 0 && setTab(names[ti - 1]), () => ti < names.length - 1 && setTab(names[ti + 1]));
   const [m, setM] = useState(false);
   const [recvOpen, setRecvOpen] = useState(false);
-  const [periodSheet, setPeriodSheet] = useState<string|null>(null);
-  const [periods, setPeriods] = useState<Record<string,string>>({});
   useEffect(() => { const r = requestAnimationFrame(() => setM(true)); return () => cancelAnimationFrame(r); }, []);
 
-  const getPeriod = (k:string) => periods[k] ?? "Last 12 Months";
+  const label = st?.label ?? "";
   const fade = (i:number) => `transition-all duration-500 ease-out ${m?"translate-y-0 opacity-100":"translate-y-4 opacity-0"}`;
   const d = (i:number):React.CSSProperties => ({transitionDelay:`${i*60}ms`});
 
@@ -63,22 +61,23 @@ export default function Dashboard({ firstName, companyName, industry, role, coun
 
       {tab === "Dashboard" && (
         <div>
+          {picker && <div className="mx-4 mt-4">{picker}</div>}
           {/* ══════ 1. Lo ganado en el año: Earned / Spent / Profit ══════ */}
           <div style={d(0)} className={`${fade(0)} mx-4 mt-5 space-y-3`}>
-            {st ? <MobileHero st={st}/> : (
+            {st ? <MobileHero key={label} st={st}/> : (
               <div className="rounded-3xl border border-slate-200 bg-white px-6 py-6"><p className="text-sm text-slate-500">{t("receivedYear")}</p><p className="mt-1 text-[38px] font-bold text-[#0b1f3a]">{$(0)}</p></div>
             )}
           </div>
 
           {/* ══════ 2. Consejos de finanzas (en vez de accesos directos) ══════ */}
-          {st && <div style={d(1)} className={`${fade(1)} mx-4 mt-3`}><InsightsCard st={st} compact neutral tip={false}/></div>}
+          {now && <div style={d(1)} className={`${fade(1)} mx-4 mt-3`}><InsightsCard st={now} compact neutral tip={false}/></div>}
 
           {/* ══════ 3. Net Revenue ══════ */}
           <SectionCard style={d(2)} className={fade(2)} title={td("netRevenueT")} icon="M22 12h-4l-3 9L9 3l-3 9H2"
-            period={pname(getPeriod("rev"))} onPeriod={()=>setPeriodSheet("rev")}>
+            period={label}>
             {st && st.revenue12 > 0 ? (
               <div className="rounded-2xl bg-[#f3fbf8] px-5 py-5">
-                <p className="text-sm text-slate-500">{t("paymentsLast12")}</p>
+                <p className="text-sm text-slate-500">{t("paymentsIn", { period: label })}</p>
                 <p className="mt-1 text-3xl font-bold text-[#0b1f3a]">{$(st.revenue12)}</p>
                 <MiniBars values={st.receipts} labels={st.months.map(fx.monName)} color="#0f766e" mounted={m}/>
               </div>
@@ -93,7 +92,7 @@ export default function Dashboard({ firstName, companyName, industry, role, coun
                 <svg viewBox="0 0 24 24" className="h-5 w-5 text-slate-400" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
                 {t("subMetrics")}
               </p>
-              <button type="button" onClick={()=>setPeriodSheet("sub")} className="text-sm font-medium text-slate-500">{pname(getPeriod("sub"))} ▾</button>
+              <span className="text-sm font-medium text-slate-500">{label}</span>
             </div>
             <div className="mt-4 flex gap-3 overflow-x-auto px-4 pb-1" style={{scrollbarWidth:"none"}}>
               {([{l:"MRR",v:$(st?.mrr ?? 0)},{l:td("activeSubs"),v:String(st?.activeSubs ?? 0)},{l:"ARPU",v:$(st?.arpu ?? 0)},{l:td("churn"),v:"0.00%"},{l:"LTV",v:$((st?.arpu ?? 0) * 12)}]).map(c=>(
@@ -109,7 +108,7 @@ export default function Dashboard({ firstName, companyName, industry, role, coun
 
           {/* ══════ 5. Subscription Summary ══════ */}
           <SectionCard style={d(4)} className={fade(4)} title={td("subSummary")} icon="M9 12l2 2 4-4M12 22a10 10 0 1 0 0-20"
-            period={pname(getPeriod("subsum"))} onPeriod={()=>setPeriodSheet("subsum")}>
+            period={label}>
             <EmptyChart msg={t("subEmpty")}/>
           </SectionCard>
 
@@ -117,8 +116,8 @@ export default function Dashboard({ firstName, companyName, industry, role, coun
 
           {/* ══════ 6. Income and Expense ══════ */}
           <SectionCard style={d(5)} className={fade(5)} title={td("incExp")} icon="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"
-            period={pname(getPeriod("inc"))} onPeriod={()=>setPeriodSheet("inc")}>
-            {st ? <MoneyChart st={st} mounted={m}/> : <BarChart mounted={m}/>}
+            period={label}>
+            {st ? <MoneyChart key={label} st={st} mounted={m}/> : <BarChart mounted={m}/>}
             <div className="mt-4 grid grid-cols-3 text-center">
               <div><p className="text-sm font-medium text-blue-600">{td("income")}</p><p className="mt-1 text-lg font-bold text-[#0b1f3a]">{$(st?.income12 ?? 0)}</p></div>
               <div><p className="text-sm font-medium text-teal-600">{td("receipts")}</p><p className="mt-1 text-lg font-bold text-[#0b1f3a]">{$(st?.receipts12 ?? 0)}</p></div>
@@ -129,7 +128,7 @@ export default function Dashboard({ firstName, companyName, industry, role, coun
 
           {/* ══════ 7. Project Summary ══════ */}
           <SectionCard style={d(6)} className={fade(6)} title={t("projSummary")} icon="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2"
-            period={pname(getPeriod("proj"))} onPeriod={()=>setPeriodSheet("proj")}>
+            period={label}>
             <div className="rounded-2xl bg-[#eef6ff] px-6 py-10 text-center">
               <p className="text-5xl font-bold text-[#0b1f3a]">00:00</p>
               <p className="mt-3 text-sm font-medium text-slate-500">{t("timer")}</p>
@@ -149,29 +148,12 @@ export default function Dashboard({ firstName, companyName, industry, role, coun
       )}
       {tab === "Help" && <EmptyTab title={t("helpTitle")} text={t("helpText")}/>}
 
-      {/* Period sheet */}
-      <BottomSheet open={!!periodSheet} onClose={()=>setPeriodSheet(null)} title={t("selectPeriod")}>
-        <ul className="space-y-1">
-          {PERIODS.map(p=>{
-            const active = periodSheet ? getPeriod(periodSheet)===p : false;
-            return (
-              <li key={p}>
-                <button type="button" onClick={()=>{if(periodSheet) setPeriods(prev=>({...prev,[periodSheet]:p})); setPeriodSheet(null);}}
-                  className={`flex w-full items-center justify-between rounded-xl px-4 py-3.5 text-left text-[15px] ${active?"bg-[#f6fbfa] font-medium text-[#0b1f3a] border border-[#0f766e]":"text-slate-700 border border-transparent"}`}>
-                  {pname(p)}
-                  {active && <svg viewBox="0 0 20 20" className="h-5 w-5 text-[#0f766e]" fill="currentColor"><path d="M16.7 5.3a1 1 0 0 1 0 1.4l-8 8a1 1 0 0 1-1.4 0l-4-4a1 1 0 1 1 1.4-1.4L8 12.6l7.3-7.3a1 1 0 0 1 1.4 0z"/></svg>}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      </BottomSheet>
     </div>
   );
 }
 
 /* ═══ Subcomponentes ═══ */
-function SectionCard({title,icon,period,onPeriod,children,className,style}:{title:string;icon:string;period:string;onPeriod:()=>void;children:React.ReactNode;className?:string;style?:React.CSSProperties}){
+function SectionCard({title,icon,period,children,className,style}:{title:string;icon:string;period:string;children:React.ReactNode;className?:string;style?:React.CSSProperties}){
   return (
     <div style={style} className={`${className??""} mx-4 mt-6 rounded-2xl border border-slate-200 bg-white p-5`}>
       <div className="flex items-center justify-between">
@@ -179,7 +161,7 @@ function SectionCard({title,icon,period,onPeriod,children,className,style}:{titl
           <svg viewBox="0 0 24 24" className="h-5 w-5 text-slate-400" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={icon}/></svg>
           {title}
         </p>
-        <button type="button" onClick={onPeriod} className="text-sm font-medium text-slate-500 active:text-slate-800">{period} ▾</button>
+        <span className="text-right text-[13px] font-medium text-slate-500">{period}</span>
       </div>
       <div className="mt-4">{children}</div>
     </div>

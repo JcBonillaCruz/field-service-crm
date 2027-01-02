@@ -1,7 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireAdminApi, showsTestCompanies } from "@/lib/admin-guard";
 import { platformSettings } from "@/lib/platform";
-import { Brand, emailShell, sendEmail, userEmails } from "@/lib/jobs-notify";
+import { announceEmail } from "@/lib/announce-email";
+import { lookOf } from "@/lib/notice-look";
+import { Brand, sendEmail, userEmails } from "@/lib/jobs-notify";
 import { pushToUsers } from "@/lib/push";
 import { appOrigin } from "@/lib/team";
 
@@ -26,6 +28,25 @@ export async function POST(req: NextRequest) {
   const ctaLabel = ctaUrl ? (String(b.cta_label || "").trim().slice(0, 40) || null) : null;
   if (!title || !body || (!viaApp && !viaEmail)) return NextResponse.json({ error: "Missing title, message or channel" }, { status: 400 });
 
+  const hex = (v: unknown) => (typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v) ? v : null);
+  const style = { bg_color: hex(b.bg_color), text_color: hex(b.text_color), accent_color: hex(b.accent_color),
+    icon: typeof b.icon === "string" && /^[a-z]{2,20}$/.test(b.icon) ? b.icon : null,
+    image_url: typeof b.image_url === "string" && /^https:\/\/[^\s]+\/storage\/v1\/object\/public\/platform-media\/[^\s]+$/.test(b.image_url) ? b.image_url : null,
+    repeat_daily: Boolean(b.repeat_daily) };
+  const s = await platformSettings(db);
+  const origin = appOrigin(`https://${req.headers.get("host")}`);
+  const brand: Brand = { companyName: "BrightPro", logoUrl: `${origin}/logo-brightpro.png`, replyTo: s.summary_emails[0] ?? null, timezone: "America/Chicago" };
+  // El mismo correo que se ve en la vista previa del panel
+  const lang = b.lang === "es" ? "es" : "en";
+  const look = lookOf({ kind, ...style });
+  const LABEL = { es: { notice: "AVISO", soon: "PRÓXIMAMENTE", offer: "OFERTA", update: "LO NUEVO" }, en: { notice: "NOTICE", soon: "COMING SOON", offer: "OFFER", update: "WHAT'S NEW" } } as const;
+  const html = announceEmail({ origin, lang, label: LABEL[lang][kind as "notice"], title, body, bg: look.bg, ink: look.ink, accent: look.accent, accentInk: look.accentInk, image: style.image_url, video: videoUrl,
+    cta: ctaUrl ? { label: ctaLabel || (lang === "es" ? "Ver más" : "Learn more"), url: ctaUrl.startsWith("/") ? `${origin}${ctaUrl}` : ctaUrl } : null });
+  const text = [title, body, ctaUrl?.startsWith("/") ? `${origin}${ctaUrl}` : ctaUrl, videoUrl].filter(Boolean).join("\n\n");
+  // Prueba: solo al correo de quien está en el panel; no se guarda ni sale en ninguna empresa
+  if (b.test === true) return await sendEmail({ brand, to: [email], subject: `${lang === "es" ? "[Prueba]" : "[Test]"} ${title}`, html, text })
+    ? NextResponse.json({ ok: true, to: email }) : NextResponse.json({ error: "mail" }, { status: 502 });
+
   // A quién: una empresa (uuid) o un grupo: all / trial / paying / lifetime
   const target = String(b.company || "");
   const { data: rows } = await db.rpc("admin_companies");
@@ -49,15 +70,7 @@ export async function POST(req: NextRequest) {
   const expires = /^\d{4}-\d{2}-\d{2}$/.test(until) ? new Date(`${until}T23:59:00-06:00`).toISOString()
     : days > 0 ? new Date(Date.now() + Math.min(365, days) * 86400000).toISOString() : null;
   const countdown = Boolean(b.countdown) && Boolean(expires);
-  const hex = (v: unknown) => (typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v) ? v : null);
-  const style = { bg_color: hex(b.bg_color), text_color: hex(b.text_color), accent_color: hex(b.accent_color),
-    icon: typeof b.icon === "string" && /^[a-z]{2,20}$/.test(b.icon) ? b.icon : null,
-    image_url: typeof b.image_url === "string" && /^https:\/\/[^\s]+\/storage\/v1\/object\/public\/platform-media\/[^\s]+$/.test(b.image_url) ? b.image_url : null,
-    repeat_daily: Boolean(b.repeat_daily) };
   const batch = crypto.randomUUID();
-  const s = await platformSettings(db);
-  const origin = appOrigin(`https://${req.headers.get("host")}`);
-  const brand: Brand = { companyName: "BrightPro", logoUrl: `${origin}/logo-brightpro.png`, replyTo: s.summary_emails[0] ?? null, timezone: "America/Chicago" };
   let emailed = 0;
 
   for (const id of ids) {
@@ -66,9 +79,7 @@ export async function POST(req: NextRequest) {
     let sent = 0;
     if (viaEmail && uids.length) {
       const to = Array.from((await userEmails(db, uids)).values()).map((u) => u.email);
-      const btn = ctaUrl ? { label: ctaLabel || "Learn more", url: ctaUrl.startsWith("/") ? `${origin}${ctaUrl}` : ctaUrl } : { label: "Open BrightPro", url: `${origin}/dashboard` };
-      const html = emailShell({ brand, heading: title, intro: videoUrl ? `${body}\n\n▶ ${videoUrl}` : body, rows: [], button: btn, footer: "BrightPro · Reply to this email if you have any questions." });
-      if (await sendEmail({ brand, to, subject: title, html, text: `${title}\n\n${body}` })) { sent = to.length; emailed += to.length; }
+      if (await sendEmail({ brand, to, subject: title, html, text })) { sent = to.length; emailed += to.length; }
     }
     await db.from("platform_notices").insert({ company_id: id, title, body, tone, via_app: viaApp, via_email: viaEmail, emailed: sent, expires_at: expires, created_by: email,
       kind, placement, countdown, cta_label: ctaLabel, cta_url: ctaUrl, video_url: videoUrl, batch_id: batch, ...style });
