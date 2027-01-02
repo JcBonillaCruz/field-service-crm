@@ -52,7 +52,7 @@ function Kpi({ label, value, sub, tone, series, theme, tip, delay = 0 }: { label
       </div>
       <Link prefetch={false} href={theme.href} className="relative block overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 transition-all duration-300 group-hover:-translate-y-1 group-hover:border-slate-300 group-hover:shadow-[0_18px_36px_rgba(15,40,60,0.10)]">
         {/* Barras de todo el periodo, a color */}
-        <span aria-hidden="true" className="pointer-events-none absolute bottom-0 right-0 flex h-[62%] w-[52%] items-end pr-4 opacity-60 transition-opacity duration-300 group-hover:opacity-90" style={{ gap: last.length > 14 ? 2 : 5 }}>
+        <span aria-hidden="true" className="pointer-events-none absolute bottom-0 right-0 flex h-[58%] w-[40%] items-end pr-4 2xl:w-[50%] opacity-60 transition-opacity duration-300 group-hover:opacity-90" style={{ gap: last.length > 14 ? 2 : 5 }}>
           {last.map((x, i) => (
             <span key={i} className="flex-1 origin-bottom rounded-t-[3px] animate-[bp-bar-up_1.1s_cubic-bezier(.2,.8,.2,1)_both]"
               style={{ height: x ? `${Math.max(6, (Math.abs(x) / top) * 100)}%` : "3px", opacity: x ? 1 : 0.25, background: theme.bars, animationDelay: `${delay + i * 30}ms` }} />
