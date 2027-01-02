@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import SelectMenu from "@/components/ui/SelectMenu";
 import { btnPrimary } from "@/components/admin/ui";
-import { ALERTS_EVENT } from "@/components/admin/AdminBell";
+import { ALERTS_EVENT, markSeen } from "@/components/admin/AdminBell";
 import { AdminSupportItem, STATUS_TONE, statusList } from "@/lib/support";
 
 // Los estados de tickets e ideas, en tres grupos para el filtro
@@ -27,7 +27,8 @@ export default function SupportDesk({ items, openId }: { items: AdminSupportItem
   const [note, setNote] = useState<"" | "ok" | "nomail" | "err">("");
   const [mounted, setMounted] = useState(false); // la hora se escribe ya en el navegador (el servidor está en UTC)
   useEffect(() => setMounted(true), []);
-  useEffect(() => { setReply(""); setNote(""); }, [open]);
+  useEffect(() => { setReply(""); setNote(""); if (open) markSeen(open); }, [open]);
+  useEffect(() => { if (openId) setOpen(openId); }, [openId]); // al tocar otro aviso estando ya en esta pantalla
   const pending = (k: string) => items.filter((x) => (k === "all" || x.kind === k) && x.status === "open").length;
   const find = q.trim().replace(/^#/, "").toLowerCase(); // buscar por número, empresa, correo o texto: en todos, no solo los pendientes
   const list = find

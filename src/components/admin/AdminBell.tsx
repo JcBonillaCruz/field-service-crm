@@ -8,10 +8,19 @@ import AdminPushButton from "@/components/admin/AdminPushButton";
 
 // =====================================================================
 // Campanita del panel de admin (2 ene 2027), arriba a la derecha. Reemplaza la burbuja naranja de abajo.
-// El número es lo que falta por atender (tickets, ideas y ayuda con Stripe): baja solo al contestar o cerrar, no al mirar.
+// Cada aviso sale una vez: al tocarlo (o abrir ese ticket) ya no vuelve, salvo que la persona escriba otra vez.
 // =====================================================================
 type Item = { id: string; kind: "stripe" | "ticket" | "idea"; number?: number; href: string; company: string; text?: string | null; at: string };
 export const ALERTS_EVENT = "bp-admin-alerts"; // se manda al atender algo, para que el número baje en el momento
+const SEEN = "bp-admin-seen";
+const seenMap = (): Record<string, string> => { try { return JSON.parse(localStorage.getItem(SEEN) || "{}") as Record<string, string>; } catch { return {}; } };
+export function markSeen(id: string) {
+  try {
+    const all = Object.entries({ ...seenMap(), [id]: new Date().toISOString() }).sort((a, b) => b[1].localeCompare(a[1])).slice(0, 300);
+    localStorage.setItem(SEEN, JSON.stringify(Object.fromEntries(all)));
+  } catch { /* sin memoria del navegador: el aviso se quita al contestar */ }
+  window.dispatchEvent(new Event(ALERTS_EVENT));
+}
 const DOT = { stripe: "bg-[#fdeee6] text-[#c25a26]", ticket: "bg-[#e9f1fb] text-[#2f6db0]", idea: "bg-[#f3eefc] text-[#6d4bb8]" } as const;
 const ICON = { stripe: "card", ticket: "message", idea: "sparkles" } as const;
 
@@ -26,7 +35,7 @@ export default function AdminBell() {
   const load = useCallback(async () => {
     const r = await fetch("/api/admin/alerts", { cache: "no-store" }).catch(() => null);
     const j = r?.ok ? await r.json().catch(() => null) : null;
-    if (j?.items) setItems(j.items as Item[]);
+    if (j?.items) { const seen = seenMap(); setItems((j.items as Item[]).filter((x) => !seen[x.id] || new Date(seen[x.id]) < new Date(x.at))); }
   }, []);
   useEffect(() => { load(); setOpen(false); }, [load, path]);
   useEffect(() => {
@@ -66,7 +75,7 @@ export default function AdminBell() {
           <ul className="max-h-[min(420px,60vh)] divide-y divide-[#f1f3f5] overflow-y-auto overscroll-contain">
             {items.map((x) => (
               <li key={`${x.kind}-${x.id}`}>
-                <button type="button" onClick={() => { setOpen(false); router.push(x.href); }} className="flex w-full items-start gap-3 px-4 py-3 text-left hover:bg-[#f7f9fa]">
+                <button type="button" onClick={() => { setOpen(false); setItems((l) => l.filter((i) => i.id !== x.id)); markSeen(x.id); router.push(x.href); }} className="flex w-full items-start gap-3 px-4 py-3 text-left hover:bg-[#f7f9fa]">
                   <span className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] ${DOT[x.kind]}`}><AdminIcon name={ICON[x.kind]} size={17} /></span>
                   <span className="min-w-0 flex-1">
                     <span className="flex items-baseline justify-between gap-2"><b className="truncate text-[13.5px] text-[#0b1f3a]">{x.company}</b><span className="shrink-0 text-[11.5px] text-[#6b7583]">{ago(x.at)}</span></span>
