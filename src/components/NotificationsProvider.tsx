@@ -9,6 +9,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { finWords } from "@/i18n/useFinTx";
 import { today } from "@/lib/sales";
 import { Digest, JobAlertRow, JobNoticeRow, Notice, StockAlertRow, buildNotices, jobNotices, myJobNotices, stockNotices } from "@/lib/notifications";
+import { noticeEs } from "@/i18n/notice-es";
 import { onLive } from "@/lib/live";
 import { TURN, calm } from "@/lib/calm";
 
@@ -203,7 +204,7 @@ export default function NotificationsProvider({ companyId, userId, enabled, tech
     setPush("off");
   }, []);
 
-  const visible = useMemo(() => items.filter((n) => !localRead.includes(n.key)), [items, localRead]);
+  const visible = useMemo(() => items.filter((n) => !localRead.includes(n.key)).map((n) => (locale === "es" ? noticeEs(n) : n)), [items, localRead, locale]);
   // Numerito sobre el ícono de la app instalada (iPhone 16.4+ y Android): igual a los avisos sin leer
   useEffect(() => {
     const nav = navigator as Navigator & { setAppBadge?: (n?: number) => Promise<void>; clearAppBadge?: () => Promise<void> };

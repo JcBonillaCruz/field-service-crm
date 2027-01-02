@@ -15,6 +15,7 @@ const ITEMS = [
   { href: "/admin/payments", key: "payments", icon: "cash" },
   { href: "/admin/online", key: "online", icon: "card" },
   { href: "/admin/messages", key: "messages", icon: "send" },
+  { href: "/admin/support", key: "support", icon: "message" },
   { href: "/admin/lab", key: "lab", icon: "flask" },
 ] as const;
 

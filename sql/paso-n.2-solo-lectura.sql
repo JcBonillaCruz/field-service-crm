@@ -32,7 +32,7 @@ begin
   for t in select c.table_name n from information_schema.columns c join information_schema.tables b using (table_schema, table_name)
       where c.table_schema = 'public' and c.column_name = 'company_id' and b.table_type = 'BASE TABLE'
         and c.table_name not in ('company_billing', 'billing_payments', 'company_plans', 'platform_notices', 'push_log', 'push_subscriptions', 'list_views',
-          'stripe_accounts', 'stripe_invites', 'stripe_help_requests', 'stripe_payments', 'receipt_scan_usage', 'places_usage', 'sales_activity', 'construction_alert_seen') loop
+          'stripe_accounts', 'stripe_invites', 'stripe_help_requests', 'stripe_payments', 'receipt_scan_usage', 'places_usage', 'sales_activity', 'construction_alert_seen', 'job_notices', 'notification_reads', 'support_requests') loop
     execute format('drop trigger if exists aaa_plan_guard on public.%I', t.n);
     execute format('create trigger aaa_plan_guard before insert or update or delete on public.%I for each row execute function public.plan_guard()', t.n);
   end loop;

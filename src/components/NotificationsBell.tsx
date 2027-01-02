@@ -40,17 +40,17 @@ export default function NotificationsBell() {
         {unread > 0 && <span className={`absolute -right-1.5 -top-1 flex h-4 min-w-[16px] sm:h-[18px] sm:min-w-[18px] items-center justify-center rounded-full bg-[#e11d48] px-1 text-[10.5px] font-bold tabular-nums leading-none text-white ring-2 ring-[var(--top)]`}>{unread > 999 ? "999+" : unread}</span>}
       </PopoverButton>
       <PopoverPanel anchor="bottom end" transition
-        className="z-50 mt-2 flex max-h-[min(34rem,calc(100dvh-6rem))] w-[min(18.5rem,calc(100vw-2.5rem))] origin-top-right sm:w-[22rem] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_16px_50px_rgba(15,40,60,0.18)] transition duration-200 ease-out data-[closed]:scale-95 data-[closed]:opacity-0">
+        className="z-50 mt-2 flex max-h-[min(34rem,calc(100dvh-6rem))] w-[min(18.5rem,calc(100vw-2.5rem))] origin-top-right sm:w-[23.5rem] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_16px_50px_rgba(15,40,60,0.18)] transition duration-200 ease-out data-[closed]:scale-95 data-[closed]:opacity-0">
         {({ close }) => (
           <>
             <div className="shrink-0 border-b border-slate-100 px-4 py-2.5 sm:px-5 sm:py-3">
               {/* Línea 1: título con el número a la derecha (en computadora, también el ícono y "Marcar todo") */}
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex min-w-0 items-center gap-1.5">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex shrink-0 items-center gap-1.5">
                   <p className="whitespace-nowrap text-[15px] font-semibold text-[#0b1f3a]">{t("title")}{unread > 0 && <span className="ml-1.5 rounded-full bg-[#ffe4e6] px-1.5 py-0.5 text-[11.5px] font-bold tabular-nums text-[#be123c]">{unread}</span>}</p>
                   {push !== "unsupported" && <span className="hidden sm:inline-flex">{pushIcon}</span>}
                 </div>
-                {unread > 0 && <button type="button" onClick={markAll} className="hidden whitespace-nowrap text-[13px] font-medium text-[#0f766e] hover:underline sm:block">{t("markAll")}</button>}
+                {unread > 0 && <button type="button" onClick={markAll} className="hidden min-w-0 text-right text-[13px] font-medium leading-tight text-[#0f766e] hover:underline sm:block">{t("markAll")}</button>}
               </div>
               {/* Línea 2 (solo celular): "Marcar todo como leído" abajo y, a la derecha, la campanita para activar/desactivar las alertas */}
               {(unread > 0 || push === "on" || push === "off") && (

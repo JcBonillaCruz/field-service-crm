@@ -10,7 +10,7 @@ import AdminIcon from "@/components/admin/AdminIcon";
 // una burbuja redonda que late en la esquina de abajo; al tocarla se abre el mensajito;
 // al tocar el mensajito te lleva directo a esa compañía, con su recuadro de ayuda latiendo.
 // =====================================================================
-type Item = { id: string; company_id: string; company: string; who: string | null; phone: string | null; at: string };
+type Item = { id: string; kind: "stripe" | "ticket" | "idea"; href: string; company: string; who: string | null; phone: string | null; at: string };
 const SEEN = "bp-admin-help-seen";
 const seenIds = (): string[] => { try { return JSON.parse(localStorage.getItem(SEEN) || "[]") as string[]; } catch { return []; } };
 
@@ -43,7 +43,7 @@ export default function AdminAlerts() {
     try { localStorage.setItem(SEEN, JSON.stringify(Array.from(new Set([...seenIds(), ...items.map((x) => x.id)])).slice(-200))); } catch { /* nada */ }
     setItems([]); setOpen(false);
   };
-  const go = () => { setOpen(false); router.push(`/admin/companies/${top.company_id}?flash=help#stripe`); };
+  const go = () => { setOpen(false); router.push(top.href); };
 
   return (
     <div className="fixed bottom-5 right-4 z-[80] flex items-end gap-3 lg:bottom-6 lg:right-6">
@@ -53,7 +53,7 @@ export default function AdminAlerts() {
             <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M5 5l10 10M15 5 5 15" /></svg>
           </button>
           <button type="button" onClick={go} className="block w-full text-left">
-            <span className="block text-[11px] font-bold uppercase tracking-wide text-[#c2571f]">{t("label")}</span>
+            <span className="block text-[11px] font-bold uppercase tracking-wide text-[#c2571f]">{t(top.kind === "stripe" ? "label" : top.kind)}</span>
             <span className="mt-0.5 block truncate text-[14px] font-semibold text-[#0b1f3a]">{top.company}</span>
             <span className="block truncate text-[12.5px] text-slate-500">{[top.who, ago].filter(Boolean).join(" · ")}</span>
             {n > 1 && <span className="mt-0.5 block text-[12px] font-semibold text-[#c2571f]">{t("more", { n: n - 1 })}</span>}

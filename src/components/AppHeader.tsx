@@ -8,6 +8,7 @@ import CompanySwitcher from "@/components/CompanySwitcher";
 import TopSearch from "@/components/TopSearch";
 import LanguagePicker from "@/components/LanguagePicker";
 import NotificationsBell from "@/components/NotificationsBell";
+import HelpHost, { HelpButton } from "@/components/help/HelpHost";
 import RecentMenu from "@/components/RecentMenu";
 import CreateCompanyForm from "@/components/CreateCompanyForm";
 import { CompanySummary, CurrentUser } from "@/lib/types";
@@ -60,7 +61,7 @@ export default function AppHeader({
         <div className="flex min-w-0 flex-1 items-center lg:hidden">
           <CompanySwitcher companies={companies} currentId={currentId} userId={user.id} onSwitch={switchTo} onNewCompany={() => setCreating(true)} />
         </div>
-        <div className="lg:hidden"><NotificationsBell /></div>
+        <div className="flex shrink-0 items-center gap-2 lg:hidden"><HelpButton /><NotificationsBell /></div>
 
         {/* ===== Escritorio: barra completa ===== */}
         <div className="hidden min-w-0 flex-1 items-center gap-2 lg:flex">
@@ -77,6 +78,7 @@ export default function AppHeader({
             <CompanySwitcher companies={companies} currentId={currentId} userId={user.id} onSwitch={switchTo} onNewCompany={() => setCreating(true)} />
             {/* Paso 6.3d: en lugar del "+", el idioma siempre a la vista */}
             <LanguagePicker compact />
+            <HelpButton />
             <NotificationsBell />
 
             <Link prefetch={false} href="/dashboard/settings" aria-label={t("settings")} title={t("allSettings")} className={`group flex h-10 w-10 items-center justify-center rounded-lg ${navy ? "text-white/80 hover:bg-white/10 hover:text-white" : "text-slate-500 hover:bg-white/70 hover:text-[#0f766e]"}`}>
@@ -91,6 +93,8 @@ export default function AppHeader({
         </div>
       </header>
       </OnNavyCtx.Provider>
+
+      <HelpHost />
 
       {/* New company dialog */}
       {creating && (

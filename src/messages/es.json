@@ -274,7 +274,7 @@
   "notices": {
     "title": "Notificaciones",
     "ariaNew": "Notificaciones ({count} nuevas)",
-    "markAll": "Marcar todo como leído",
+    "markAll": "Marcar como leído",
     "pushOn": "Las alertas con sonido están activadas en este aparato.",
     "pushBlocked": "Las alertas están bloqueadas. Permite las notificaciones de este sitio en la configuración del navegador.",
     "pushOff": "Recibe una alerta con sonido en este celular o computadora, aunque BrightPro esté cerrado.",
@@ -10110,7 +10110,8 @@
       "messages": "Mensajes",
       "lab": "Pruebas",
       "settings": "Ajustes",
-      "online": "Cobros en línea"
+      "online": "Cobros en línea",
+      "support": "Ayuda e ideas"
     },
     "openApp": "Abrir la app",
     "signOut": "Cerrar sesión",
@@ -12310,22 +12311,7 @@
         "text": "Cobros, ganancias y pérdidas, equipo y horas, todo en pestañas."
       }
     },
-    "topicLabel": "Tema",
-    "tk": {
-      "ticket": "Problema o pregunta",
-      "payments": "Pagos en línea / Stripe",
-      "tutoring": "Quiero una tutoría"
-    },
-    "msgLabel": "Cuéntanos",
-    "msgPh": "¿Qué pasó? ¿En qué pantalla?",
-    "tutoringPh": "¿Qué quieres aprender y qué días y horas te quedan bien?",
-    "phoneLabel": "Teléfono (opcional)",
-    "send": "Enviar",
-    "sending": "Enviando…",
-    "cancel": "Cancelar",
-    "sendError": "No se pudo enviar. Intenta otra vez.",
-    "sentTitle": "¡Recibido!",
-    "sentText": "Te respondemos a tu correo lo antes posible."
+    "idea": "Sugerir una idea"
   },
   "tour": {
     "step": "Paso {n} de {total}",
@@ -13095,7 +13081,9 @@
     "pushFail": "No se pudieron activar las alertas. Intenta de nuevo.",
     "blockedTitle": "Las notificaciones están bloqueadas en este teléfono",
     "blockedSteps": "Mantén presionado el ícono de Admin Beta → Información de la app → Notificaciones → Permitir. Luego vuelve aquí y toca otra vez la campana.",
-    "blockedOk": "Entendido"
+    "blockedOk": "Entendido",
+    "ticket": "Ticket de ayuda",
+    "idea": "Idea para la app"
   },
   "pdfViewer": {
     "view": "Ver PDF",
@@ -18664,5 +18652,97 @@
     "dlWait": "Preparando…",
     "dlErr": "No se pudo preparar el archivo. Intenta otra vez.",
     "dlOk": "Listo, revisa tus descargas."
+  },
+  "help": {
+    "button": "Ayuda",
+    "title": "¿En qué te ayudamos?",
+    "sub": "Te contestamos por correo y aquí mismo.",
+    "tab": {
+      "ticket": "Pedir ayuda",
+      "idea": "Sugerir una idea",
+      "mine": "Mis solicitudes"
+    },
+    "topicLabel": "Tema",
+    "ideaKind": "¿Qué te gustaría?",
+    "topic": {
+      "ticket": "Problema o pregunta",
+      "payments": "Pagos en línea / Stripe",
+      "tutoring": "Quiero una tutoría",
+      "idea_new": "Agregar algo nuevo",
+      "idea_improve": "Mejorar algo que ya existe",
+      "idea_text": "Corregir un texto o traducción"
+    },
+    "msg": "Cuéntanos qué pasó",
+    "ideaMsg": "Cuéntanos tu idea",
+    "msgPh": "¿Qué estabas haciendo? ¿Qué salió en la pantalla?",
+    "ideaPh": "¿Qué te ayudaría en tu trabajo de todos los días?",
+    "tutoringPh": "¿Qué quieres aprender y qué días y horas te quedan bien?",
+    "phone": "Teléfono (opcional)",
+    "send": "Enviar",
+    "sending": "Enviando…",
+    "cancel": "Cancelar",
+    "sendError": "No se pudo enviar. Intenta otra vez.",
+    "rate": "Ya mandaste varias en la última hora. Intenta más tarde.",
+    "sentTitle": "¡Recibido!",
+    "sentTicket": "Te avisamos por correo y en la campanita cuando te contestemos.",
+    "sentIdea": "Gracias. Leemos todas las ideas y te avisamos qué decidimos.",
+    "seeMine": "Ver mis solicitudes",
+    "done": "Listo",
+    "loading": "Cargando…",
+    "loadError": "No se pudo cargar. Cierra y abre otra vez.",
+    "none": "Todavía no has mandado nada.",
+    "isTicket": "Ticket",
+    "isIdea": "Idea",
+    "you": "Tú",
+    "write": "Escribe un mensaje…",
+    "status": {
+      "ticket": {
+        "open": "Abierto",
+        "answered": "Contestado",
+        "closed": "Cerrado"
+      },
+      "idea": {
+        "open": "Recibida",
+        "answered": "Contestada",
+        "planned": "La vamos a hacer",
+        "done": "Ya está lista",
+        "declined": "Por ahora no"
+      }
+    },
+    "close": "Cerrar"
+  },
+  "adminSupport": {
+    "title": "Ayuda e ideas",
+    "sub": "Lo que te escriben desde la app y desde la pantalla de entrar.",
+    "tickets": "Tickets",
+    "ideas": "Ideas",
+    "onlyOpen": "Ver solo pendientes",
+    "showAll": "Ver todos",
+    "empty": "No hay nada pendiente.",
+    "page": "Pantalla",
+    "seeCompany": "Ver empresa",
+    "reply": "Respuesta",
+    "replyPh": "Escribe tu respuesta. Le llega por correo y en la app.",
+    "send": "Contestar",
+    "sending": "Enviando…",
+    "status": "Estado",
+    "n": {
+      "ok": "Guardado",
+      "nomail": "Guardado, pero el correo no salió",
+      "err": "No se pudo guardar"
+    },
+    "topic": {
+      "ticket": "Problema o pregunta",
+      "payments": "Pagos en línea / Stripe",
+      "tutoring": "Quiere una tutoría",
+      "idea_new": "Agregar algo nuevo",
+      "idea_improve": "Mejorar algo",
+      "idea_text": "Corregir un texto",
+      "cantSignIn": "No puede entrar",
+      "stuckLoading": "Se queda cargando",
+      "forgotPw": "Olvidó su contraseña",
+      "noEmail": "No le llega el correo",
+      "other": "Otro"
+    }
   }
 }

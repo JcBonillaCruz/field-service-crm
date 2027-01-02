@@ -9922,7 +9922,8 @@
       "messages": "Messages",
       "lab": "Test lab",
       "settings": "Settings",
-      "online": "Online payments"
+      "online": "Online payments",
+      "support": "Help & ideas"
     },
     "openApp": "Open the app",
     "signOut": "Sign out",
@@ -12122,22 +12123,7 @@
         "text": "Payments, profit & loss, team and hours, all in tabs."
       }
     },
-    "topicLabel": "Topic",
-    "tk": {
-      "ticket": "Problem or question",
-      "payments": "Online payments / Stripe",
-      "tutoring": "I'd like a tutoring session"
-    },
-    "msgLabel": "Tell us",
-    "msgPh": "What happened? On which screen?",
-    "tutoringPh": "What do you want to learn, and which days and times work for you?",
-    "phoneLabel": "Phone (optional)",
-    "send": "Send",
-    "sending": "Sending…",
-    "cancel": "Cancel",
-    "sendError": "Couldn't send. Try again.",
-    "sentTitle": "Got it!",
-    "sentText": "We'll reply to your email as soon as we can."
+    "idea": "Suggest an idea"
   },
   "tour": {
     "step": "Step {n} of {total}",
@@ -12907,7 +12893,9 @@
     "pushFail": "Couldn't turn on alerts. Try again.",
     "blockedTitle": "Notifications are blocked on this phone",
     "blockedSteps": "Press and hold the Admin Beta icon → App info → Notifications → Allow. Then come back and tap the bell again.",
-    "blockedOk": "Got it"
+    "blockedOk": "Got it",
+    "ticket": "Help ticket",
+    "idea": "App idea"
   },
   "pdfViewer": {
     "view": "View PDF",
@@ -18476,5 +18464,97 @@
     "dlWait": "Preparing…",
     "dlErr": "The file couldn't be prepared. Try again.",
     "dlOk": "Done, check your downloads."
+  },
+  "help": {
+    "button": "Help",
+    "title": "How can we help?",
+    "sub": "We reply by email and right here.",
+    "tab": {
+      "ticket": "Get help",
+      "idea": "Suggest an idea",
+      "mine": "My requests"
+    },
+    "topicLabel": "Topic",
+    "ideaKind": "What would you like?",
+    "topic": {
+      "ticket": "Problem or question",
+      "payments": "Online payments / Stripe",
+      "tutoring": "I'd like a tutoring session",
+      "idea_new": "Add something new",
+      "idea_improve": "Improve something that exists",
+      "idea_text": "Fix a text or translation"
+    },
+    "msg": "Tell us what happened",
+    "ideaMsg": "Tell us your idea",
+    "msgPh": "What were you doing? What did you see on the screen?",
+    "ideaPh": "What would help you in your day-to-day work?",
+    "tutoringPh": "What would you like to learn, and which days and times work for you?",
+    "phone": "Phone (optional)",
+    "send": "Send",
+    "sending": "Sending…",
+    "cancel": "Cancel",
+    "sendError": "Couldn't send. Try again.",
+    "rate": "You've sent several in the last hour. Try again later.",
+    "sentTitle": "Got it!",
+    "sentTicket": "We'll email you and alert you in the bell when we reply.",
+    "sentIdea": "Thank you. We read every idea and we'll let you know what we decide.",
+    "seeMine": "See my requests",
+    "done": "Done",
+    "loading": "Loading…",
+    "loadError": "Couldn't load. Close and open again.",
+    "none": "You haven't sent anything yet.",
+    "isTicket": "Ticket",
+    "isIdea": "Idea",
+    "you": "You",
+    "write": "Write a message…",
+    "status": {
+      "ticket": {
+        "open": "Open",
+        "answered": "Answered",
+        "closed": "Closed"
+      },
+      "idea": {
+        "open": "Received",
+        "answered": "Answered",
+        "planned": "Planned",
+        "done": "Done",
+        "declined": "Not for now"
+      }
+    },
+    "close": "Close"
+  },
+  "adminSupport": {
+    "title": "Help & ideas",
+    "sub": "What people send from the app and the sign-in screen.",
+    "tickets": "Tickets",
+    "ideas": "Ideas",
+    "onlyOpen": "Show pending only",
+    "showAll": "Show all",
+    "empty": "Nothing pending.",
+    "page": "Screen",
+    "seeCompany": "View company",
+    "reply": "Reply",
+    "replyPh": "Write your reply. They get it by email and in the app.",
+    "send": "Reply",
+    "sending": "Sending…",
+    "status": "Status",
+    "n": {
+      "ok": "Saved",
+      "nomail": "Saved, but the email didn't go out",
+      "err": "Couldn't save"
+    },
+    "topic": {
+      "ticket": "Problem or question",
+      "payments": "Online payments / Stripe",
+      "tutoring": "Wants a tutoring session",
+      "idea_new": "Add something new",
+      "idea_improve": "Improve something",
+      "idea_text": "Fix a text",
+      "cantSignIn": "Can't sign in",
+      "stuckLoading": "Stuck loading",
+      "forgotPw": "Forgot password",
+      "noEmail": "Email not arriving",
+      "other": "Other"
+    }
   }
 }
