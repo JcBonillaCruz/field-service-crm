@@ -18455,5 +18455,26 @@
     "mailHi": "Hi {name},",
     "mailBody": "Here is your pay stub for {a} to {b}. It is in the attached PDF.",
     "mailSubject": "Your pay stub from {company}, {d}"
+  },
+  "readOnly": {
+    "trialTitle": "Your free trial has ended",
+    "planTitle": "Your plan has ended",
+    "text": "It ended on {date}. You can see and download everything you have, but you can't add or change anything until you activate a plan.",
+    "teamText": "It ended on {date}. You can see everything, but you can't add or change anything. Let the account owner know.",
+    "pay": "Choose a plan and pay",
+    "download": "Download my data",
+    "popTitle": "Activate a plan to make changes",
+    "popText": "Your data is safe, and you can see and download it. To add, change or delete, activate a plan.",
+    "popTeam": "Your data is safe and you can see it. To make changes, the account owner needs to activate a plan.",
+    "close": "Close",
+    "orPhone": "Also by {methods} at {phone}",
+    "dlTitle": "Download my data",
+    "dlText": "One Excel file with a sheet for each thing:",
+    "dlList": "Customers and addresses|Quotes|Invoices|Items on each invoice|Payments received|Expenses|Other income|Jobs|Team hours|Payroll paid|Team members|Products|Inventory|Leads|Customer equipment",
+    "dlNote": "To get an invoice as a PDF, open it and tap PDF.",
+    "dlBtn": "Download Excel",
+    "dlWait": "Preparing…",
+    "dlErr": "The file couldn't be prepared. Try again.",
+    "dlOk": "Done, check your downloads."
   }
 }

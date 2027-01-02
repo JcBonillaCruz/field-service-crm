@@ -18643,5 +18643,26 @@
     "mailHi": "Hola {name},",
     "mailBody": "Te mando tu recibo de pago del {a} al {b}. Va en el PDF adjunto.",
     "mailSubject": "Tu recibo de pago de {company}, {d}"
+  },
+  "readOnly": {
+    "trialTitle": "Tu prueba gratis terminó",
+    "planTitle": "Tu plan terminó",
+    "text": "Terminó el {date}. Puedes ver y descargar todo lo tuyo, pero no agregar ni cambiar nada hasta activar un plan.",
+    "teamText": "Terminó el {date}. Puedes ver todo, pero no agregar ni cambiar nada. Avísale al dueño de la cuenta.",
+    "pay": "Elegir plan y pagar",
+    "download": "Descargar mi información",
+    "popTitle": "Activa un plan para hacer cambios",
+    "popText": "Tu información está guardada y la puedes ver y descargar. Para agregar, cambiar o borrar, activa un plan.",
+    "popTeam": "Tu información está guardada y la puedes ver. Para hacer cambios, el dueño de la cuenta tiene que activar un plan.",
+    "close": "Cerrar",
+    "orPhone": "También por {methods} al {phone}",
+    "dlTitle": "Descargar mi información",
+    "dlText": "Un solo archivo de Excel con una hoja para cada cosa:",
+    "dlList": "Clientes y direcciones|Cotizaciones|Facturas|Artículos de cada factura|Pagos recibidos|Gastos|Otros ingresos|Trabajos|Horas del equipo|Nómina pagada|Equipo y colaboradores|Productos|Inventario|Prospectos|Equipos de los clientes",
+    "dlNote": "Para bajar una factura en PDF, ábrela y toca PDF.",
+    "dlBtn": "Descargar Excel",
+    "dlWait": "Preparando…",
+    "dlErr": "No se pudo preparar el archivo. Intenta otra vez.",
+    "dlOk": "Listo, revisa tus descargas."
   }
 }

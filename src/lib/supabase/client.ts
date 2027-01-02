@@ -9,6 +9,8 @@ export function createClient(opts?: { admin?: boolean }) {
   return createBrowserClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    inAdmin ? { cookieOptions: { name: ADMIN_AUTH_COOKIE }, isSingleton: false } : undefined,
+    inAdmin ? { cookieOptions: { name: ADMIN_AUTH_COOKIE }, isSingleton: false }
+      // Siempre el fetch del momento: así el aviso de "cuenta vencida" (ReadOnlyGate) ve la respuesta
+      : { global: { fetch: (i: RequestInfo | URL, o?: RequestInit) => fetch(i, o) } },
   );
 }
