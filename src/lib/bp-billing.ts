@@ -238,6 +238,24 @@ export async function changePlan(db: SupabaseClient, companyId: string, plan: Pa
   await syncSubscription(db, sub.id);
 }
 
+// Devolvieron un cambio de plan (Paso N.4b): regresa al plan de antes, que ya está pagado hasta `until`. Hoy no se cobra nada;
+// el siguiente cobro es 1 día antes de que termine ese acceso, como siempre.
+export async function backToPlan(db: SupabaseClient, companyId: string, plan: PaidPlan, until: string, lang: "en" | "es") {
+  const sub = await liveSub(db, companyId);
+  if (!sub) throw new Error("There's no automatic payment to change.");
+  const q = await quoteFor(db, companyId, plan);
+  const [main, extra] = sub.items.data;
+  const recurring = { interval: "month", interval_count: q.months };
+  const its: Record<string, unknown>[] = [{ id: main.id, quantity: 1, price_data: { currency: "usd", unit_amount: Math.round(q.base * 100), recurring, product: await productFor(`BrightPro · ${label(plan, lang)}`) } }];
+  if (extra) its.push(q.extraUsers > 0 ? { id: extra.id, quantity: q.extraUsers, price_data: { currency: "usd", unit_amount: Math.round(q.extraUserEach * 100), recurring, product: await productFor(`BrightPro · ${extraLabel(lang)}`) } } : { id: extra.id, deleted: true });
+  await stripe<Sub>(`/v1/subscriptions/${sub.id}`, { method: "POST", params: {
+    items: its, metadata: { ...(sub.metadata ?? {}), plan, months: String(q.months) }, proration_behavior: "none", trial_end: Math.floor((new Date(until).getTime() - DAY) / 1000),
+  } });
+  await syncSubscription(db, sub.id);
+  const { error } = await db.from("company_billing").update({ plan, access_until: until, updated_at: new Date().toISOString() }).eq("company_id", companyId);
+  if (error) throw new Error(error.message);
+}
+
 // Usuarios extra: con suscripción se ajusta el renglón (se prorratea en el próximo cobro); sin ella solo se guarda
 export async function setExtraUsers(db: SupabaseClient, companyId: string, n: number, lang: "en" | "es") {
   const qty = Math.max(0, Math.min(500, Math.round(n)));
