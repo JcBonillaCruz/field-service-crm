@@ -18651,7 +18651,8 @@
     "dlBtn": "Descargar Excel",
     "dlWait": "Preparando…",
     "dlErr": "No se pudo preparar el archivo. Intenta otra vez.",
-    "dlOk": "Listo, revisa tus descargas."
+    "dlOk": "Listo, revisa tus descargas.",
+    "payShort": "Pagar"
   },
   "help": {
     "button": "Ayuda",

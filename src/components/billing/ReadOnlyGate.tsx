@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { createPortal } from "react-dom";
 import { useTranslations } from "next-intl";
 import FloatModal, { FloatClose } from "@/components/ui/FloatModal";
-import { PlanPickerButton } from "@/components/billing/PlanPicker";
+import PlanPicker, { PlanPickerButton } from "@/components/billing/PlanPicker";
 import { FORM_EVENT } from "@/lib/form-window";
 import { PLAN_ENDED, isCreateLink, isWriteCall } from "@/lib/plan-lock";
 
@@ -13,7 +13,8 @@ type Picker = React.ComponentProps<typeof PlanPickerButton>["data"];
 
 // =====================================================================
 // Paso N.2 · La prueba o el plan se acabó: todo se ve y se descarga, nada se agrega ni se cambia.
-// - Aviso fijo arriba con "Elegir plan y pagar" y "Descargar mi información".
+// - Botón verde en la barra de arriba (en celular, una línea debajo de la barra): al pasar el mouse o tocarlo sale el mensaje
+//   con "Elegir plan y pagar" y "Descargar mi información".
 // - Si tocan crear, editar o guardar, sale una ventana que lo explica (la base de datos es la que de verdad lo impide).
 // =====================================================================
 export default function ReadOnlyGate({ date, trial, canPay, picker, phone, methods }: { date: string; trial: boolean; canPay: boolean; picker: Picker | null; phone: string; methods: string }) {
@@ -25,6 +26,21 @@ export default function ReadOnlyGate({ date, trial, canPay, picker, phone, metho
   const touched = useRef(0); // los guardados automáticos de fondo no abren la ventana
   const ended = useRef(0);
   const close = useCallback(() => setPop(""), []);
+  const [slot, setSlot] = useState<HTMLElement | null>(null); // el lugar en la barra de arriba (AppHeader)
+  useEffect(() => setSlot(document.getElementById("bp-plan-slot")), []);
+  const [tip, setTip] = useState(false);
+  const [plans, setPlans] = useState(false);
+  const wait = useRef<ReturnType<typeof setTimeout>>();
+  const show = () => { clearTimeout(wait.current); setTip(true); };
+  const hide = () => { clearTimeout(wait.current); wait.current = setTimeout(() => setTip(false), 180); };
+  useEffect(() => () => clearTimeout(wait.current), []);
+  useEffect(() => {
+    if (!tip) return;
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setTip(false); };
+    const out = (e: PointerEvent) => { if (!(e.target as Element | null)?.closest?.("[data-plan-tip]")) setTip(false); };
+    window.addEventListener("keydown", esc); window.addEventListener("pointerdown", out);
+    return () => { window.removeEventListener("keydown", esc); window.removeEventListener("pointerdown", out); };
+  }, [tip]);
 
   useEffect(() => {
     const stop = () => setPop("stop");
@@ -85,24 +101,52 @@ export default function ReadOnlyGate({ date, trial, canPay, picker, phone, metho
   const dark = "inline-flex h-11 items-center justify-center whitespace-nowrap rounded-xl bg-[#0b1f3a] px-5 text-[14.5px] font-bold text-white transition-colors hover:bg-[#152b4d]";
   const light = "inline-flex h-11 items-center justify-center whitespace-nowrap rounded-xl border border-[#cbd5df] bg-white px-5 text-[14.5px] font-semibold text-[#0b1f3a] transition-colors hover:border-[#0b1f3a]";
   const pay = canPay && (picker ? <PlanPickerButton data={picker} label={t("pay")} className={dark} /> : <a href="/dashboard/billing" className={dark}>{t("pay")}</a>);
+  const title = t(trial ? "trialTitle" : "planTitle");
+  const choose = () => { setTip(false); if (picker) setPlans(true); else window.location.href = "/dashboard/billing"; };
+  const pill = "inline-flex items-center gap-2 whitespace-nowrap rounded-full border-2 border-[#0f766e] bg-[#e2f3ef] font-semibold text-[#0b5f58] transition-colors hover:bg-[#cfece5]";
+  const clock = <svg viewBox="0 0 24 24" className="h-[18px] w-[18px] shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>;
+  const message = (
+    <>
+      <p className="hidden text-[17px] font-bold text-[#0b1f3a] lg:block">{title}</p>
+      <p className="text-[14.5px] leading-snug text-[#3f4f63] lg:mt-1">{t(canPay ? "text" : "teamText", { date })}</p>
+      {canPay && (
+        <div className="mt-4 flex flex-col gap-2">
+          <button type="button" onClick={choose} className={dark}>{t("pay")}</button>
+          <button type="button" onClick={() => { setTip(false); setMsg(""); setPop("download"); }} className={light}>{t("download")}</button>
+        </div>
+      )}
+    </>
+  );
   return (
     <>
       {/* El sistema se ve apagado (gris) pero todo se puede tocar y leer. Encendidos: este aviso, la barra de arriba (Ayuda y campanita) y las ventanas */}
       {!paying && <div aria-hidden="true" className="bp-off pointer-events-none fixed inset-0 z-[25]" />}
-      <div className="relative z-[26] px-3 pt-3 sm:px-6">
-        <div role="status" className="flex flex-col gap-3 rounded-2xl border border-[#f3c9ad] bg-[#fff4ec] px-4 py-3.5 lg:flex-row lg:items-center lg:gap-6 lg:px-5">
-          <div className="min-w-0 flex-1">
-            <p className="text-[17px] font-bold text-[#0b1f3a]">{t(trial ? "trialTitle" : "planTitle")}</p>
-            <p className="mt-0.5 text-[14.5px] leading-snug text-[#3f4f63]">{t(canPay ? "text" : "teamText", { date })}</p>
-          </div>
-          {canPay && (
-            <div className="flex flex-col gap-2 sm:flex-row">
-              <button type="button" onClick={() => { setMsg(""); setPop("download"); }} className={light}>{t("download")}</button>
-              {pay}
+      {/* Computadora: en la barra de arriba */}
+      {slot && createPortal(
+        <div role="status" data-plan-tip="" className="relative flex items-center gap-2" onMouseEnter={show} onMouseLeave={hide} onFocus={show} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) hide(); }}>
+          <button type="button" onClick={show} aria-expanded={tip} className={`${pill} h-10 px-3.5 text-[14px]`}>{clock}{title}</button>
+          {canPay && <button type="button" onClick={choose} className="hidden h-10 items-center whitespace-nowrap rounded-full bg-[#0f766e] px-4 text-[14px] font-semibold text-white transition-colors hover:bg-[#0b5f58] min-[1700px]:inline-flex">{t("pay")}</button>}
+          {tip && (
+            <div className="absolute left-1/2 top-full z-50 w-[23rem] -translate-x-1/2 pt-2.5">
+              <div className="rounded-2xl border-2 border-[#0f766e] bg-white p-5 shadow-[0_18px_50px_rgba(15,40,60,0.22)] animate-[bp-fade_0.15s_ease-out]">{message}</div>
             </div>
           )}
+        </div>, slot)}
+      {/* Celular: una línea debajo de la barra; al tocarla se abre el mensaje */}
+      <div data-plan-tip="" className="relative z-[26] px-3 pt-2.5 lg:hidden">
+        <div className="rounded-2xl border-2 border-[#0f766e] bg-white">
+          <div className="flex items-center gap-2 py-1.5 pl-3 pr-1.5">
+            <button type="button" onClick={() => setTip(!tip)} aria-expanded={tip} className="flex min-h-[2.5rem] min-w-0 flex-1 items-center gap-2 text-left text-[14.5px] font-semibold leading-tight text-[#0b5f58]">
+              {clock}<span className="min-w-0">{title}</span>
+              <svg viewBox="0 0 20 20" className={`h-4 w-4 shrink-0 transition-transform ${tip ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 7.5 5 5 5-5" /></svg>
+            </button>
+            {canPay && !tip && <button type="button" onClick={choose} className="h-10 shrink-0 whitespace-nowrap rounded-xl bg-[#0f766e] px-4 text-[14px] font-semibold text-white">{t("payShort")}</button>}
+          </div>
+          {tip && <div className="px-4 pb-4">{message}</div>}
         </div>
       </div>
+
+      {plans && picker && createPortal(<PlanPicker open onClose={() => setPlans(false)} data={picker} />, document.body)}
 
       {/* Siempre encima de cualquier otra ventana abierta */}
       {pop && createPortal(<div className="relative z-[250]">

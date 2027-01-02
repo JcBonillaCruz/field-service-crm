@@ -67,6 +67,8 @@ export default function AppHeader({
         <div className="hidden min-w-0 flex-1 items-center gap-2 lg:flex">
           <RecentMenu />
           {current?.role !== "technician" && <TopSearch />}
+          {/* Aviso de prueba o plan terminado (lo pone ReadOnlyGate) */}
+          <div id="bp-plan-slot" className="shrink-0 empty:hidden" />
 
           <div className="ml-auto flex items-center gap-1">
             <ThemeSwitch className="mr-2" />

@@ -18463,7 +18463,8 @@
     "dlBtn": "Download Excel",
     "dlWait": "Preparing…",
     "dlErr": "The file couldn't be prepared. Try again.",
-    "dlOk": "Done, check your downloads."
+    "dlOk": "Done, check your downloads.",
+    "payShort": "Pay"
   },
   "help": {
     "button": "Help",
