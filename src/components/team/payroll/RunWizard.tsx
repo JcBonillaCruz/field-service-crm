@@ -107,7 +107,7 @@ export default function RunWizard({ companyId, settings, start, onClose, onDone 
       {kind !== "bonus" && x.full.net > 0 && <div className="mt-1.5 flex items-center justify-between gap-3"><span>{tp("youPay")}</span>
         <MoneyInput value={x.due.net} onChange={(v) => setPays((m) => ({ ...m, [x.r.user_id]: v }))} ariaLabel={`${tp("youPay")} ${x.r.name}`} left className="!h-11 font-bold" wrapClassName="w-[9rem]" /></div>}
       {x.due.net < x.full.net - 0.004 && <p className="mt-1 text-[12.5px] text-slate-700">{tp("explainPart", { left: money(money2(x.full.net - x.due.net)) })}</p>}
-      {x.r.flagSpecs.map((f) => flagText(f, L)).map((f) => <p key={f} className="mt-1.5 rounded-lg border border-[#fcd38d] bg-[#fffbf3] px-3 py-1.5 text-[12.5px] text-[#92400e]">{f}</p>)}
+      {kind !== "bonus" && x.r.flagSpecs.map((f) => flagText(f, L)).map((f) => <p key={f} className="mt-1.5 rounded-lg border border-[#fcd38d] bg-[#fffbf3] px-3 py-1.5 text-[12.5px] text-[#92400e]">{f}</p>)}
     </div>
   );
   const bonusBox = (r: PayRow) => <MoneyInput value={bonus[r.user_id] ?? 0} onChange={(v) => { setBonus((m) => ({ ...m, [r.user_id]: v })); setPays((m) => { const c = { ...m }; delete c[r.user_id]; return c; }); }} ariaLabel={t("bonusOf", { name: r.name })} left className="!h-11 font-bold" wrapClassName="w-[6.75rem]" />;

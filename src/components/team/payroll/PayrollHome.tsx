@@ -44,8 +44,10 @@ export default function PayrollHome({ co, by, today, payDay, range, settings, pa
   const [pdf, setPdf] = useState<PdfDoc | null>(null);
   const [person, setPerson] = useState("all");
   const [note, setNote] = useState(""), [fail, setFail] = useState("");
-  useEffect(() => { if (!note) return; const x = setTimeout(() => setNote(""), 6000); return () => clearTimeout(x); }, [note]);
-  const refresh = (m: string) => { setPay(null); setWin(null); setNote(m); setFail(""); start(() => router.refresh()); };
+  // El aviso se guarda un momento: al guardar, la pantalla puede volver a cargarse completa y se perdía
+  useEffect(() => { try { const m = sessionStorage.getItem("bp-pay-note"); if (m) setNote(m); } catch { /* sin almacenamiento */ } }, []);
+  useEffect(() => { if (!note) return; const x = setTimeout(() => { setNote(""); try { sessionStorage.removeItem("bp-pay-note"); } catch { /* sin almacenamiento */ } }, 6000); return () => clearTimeout(x); }, [note]);
+  const refresh = (m: string) => { setPay(null); setWin(null); setNote(m); try { if (m) sessionStorage.setItem("bp-pay-note", m); } catch { /* sin almacenamiento */ } setFail(""); start(() => router.refresh()); };
 
   const rows = payroll?.rows ?? [], emp = rows.filter((r) => r.workerType === "employee"), subs = rows.filter((r) => r.workerType === "subcontractor");
   // Ya se pagó dentro de un periodo que se cruza con este (por ejemplo la nómina de 2 semanas): no es deuda ni entra en "Marcar todos"
