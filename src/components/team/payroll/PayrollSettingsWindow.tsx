@@ -37,7 +37,7 @@ export default function PayrollSettingsWindow({ companyId, settings, today, onCl
       <div className="grid gap-3.5 md:grid-cols-2">
         <White><H>{t("calendar")}</H>
           <div className="mt-1.5 flex flex-wrap gap-3">
-            <Lbl t={t("howOften")} w="w-[12rem]"><SelectMenu ariaLabel={t("howOften")} value={freq} onChange={(x) => setFreq(x as PayFrequency)} options={(["week", "2weeks", "month"] as const).map((k) => ({ value: k, label: t(`f_${k}`) }))} /></Lbl>
+            <Lbl t={t("howOften")} w="w-full max-w-[15rem]"><SelectMenu ariaLabel={t("howOften")} value={freq} onChange={(x) => setFreq(x as PayFrequency)} options={(["week", "2weeks", "month"] as const).map((k) => ({ value: k, label: t(`f_${k}`) }))} /></Lbl>
             <Lbl t={t("firstDay")} w="w-[11.5rem]"><DatePicker value={first} onChange={setFirst} /></Lbl>
           </div>
           <p className="mt-2 text-[12.5px] text-slate-600">{following.length ? t("nextDays", { d: following.map((d) => fx.fmtD(d)).join(" · ") }) : t("firstHint")}</p></White>

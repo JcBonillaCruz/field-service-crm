@@ -19,7 +19,7 @@ export default function FloatModal({ open, onClose, label, children, width = 460
   }, [open, onClose]);
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-[90] flex items-center justify-center overscroll-contain bg-[#0b1f3a]/75 p-4"
+    <div className="fixed inset-0 z-[90] !m-0 flex items-center justify-center overscroll-contain bg-[#0b1f3a]/75 p-4"
       onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div role="dialog" aria-modal="true" aria-label={label} style={{ maxWidth: width }}
         className="flex max-h-[calc(100dvh-2rem)] w-full flex-col overflow-hidden rounded-[22px] bg-white shadow-[0_30px_80px_rgba(0,0,0,0.35)] animate-[bpPop_.16s_ease-out]">

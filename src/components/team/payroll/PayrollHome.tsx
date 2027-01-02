@@ -155,7 +155,7 @@ export default function PayrollHome({ co, by, today, payDay, range, settings, pa
       {!set && <div className="flex flex-wrap items-center gap-3 rounded-xl border border-[#fcd38d] bg-[#fffbf3] px-4 py-2.5 text-[13.5px] text-[#92400e]"><span className="min-w-[14rem] flex-1">{t("setupMsg")}</span><button type="button" onClick={() => setWin("settings")} className={`${ghostBtn} !h-11`}>{t("setupBtn")}</button></div>}
 
       <section className={`${card} px-4 py-3.5 lg:grid lg:grid-cols-[1.9fr_1.4fr_repeat(3,1fr)] lg:gap-4 lg:px-5 lg:py-4`}>
-        <div className="flex items-center gap-1"><div className="min-w-0 flex-1"><span className="text-[13px] text-slate-600">{set ? t("nextPay") : t("lastPeriod")}</span>
+        <div className="flex items-center gap-1"><div className="min-w-0 flex-1"><span className="text-[13px] text-slate-600">{set ? t(left < 0 ? "payDay" : "nextPay") : t("lastPeriod")}</span>
           <b className="block text-[19px] font-semibold leading-snug">{set ? bigDay : span}</b>
           {set && <span className="block text-[13px] text-slate-600">{t("periodIs", { span })} · {left > 0 ? t("inDays", { n: left }) : left === 0 ? t("isToday") : t("wasDays", { n: -left })}</span>}</div>{arrow(-1)}{arrow(1)}</div>
         {kpi(t("owedTeam"), money(owed), t("afterDed"))}{kpi(tt("directEmployees"), emp.length, t("direct"))}{kpi(tt("subcontractors"), subs.length, "1099")}{kpi(t("offs"), offs.length, offs[0] ? `${offs[0].name.split(" ")[0]}, ${fx.fmtD(offs[0].day)}` : t("none"))}

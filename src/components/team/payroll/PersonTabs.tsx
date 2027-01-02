@@ -32,7 +32,7 @@ export const DeductionsTab = forwardRef<DedHandle, { companyId: string; userId: 
   const t = useTranslations("payHome"), tl = useTranslations("payLiab");
   const { t: tt, tl: lib, money, err } = usePayTx();
   const [lines, setLines] = useState<Line[]>(() => {
-    const mine = pay.deductions.map((d): Line => ({ id: ++seq, code: dedCode(d), name: d.name, kind: d.kind, amount: d.amount ? String(d.amount) : "", erKind: d.employer_kind ?? "percent", er: d.employer_amount ? String(d.employer_amount) : "" }));
+    const mine = pay.deductions.map((d): Line => ({ id: ++seq, code: dedCode(d), name: d.name, kind: d.kind, amount: d.amount ? String(d.amount) : "", erKind: d.employer_amount ? d.employer_kind ?? "percent" : TAXES.includes(dedCode(d)) ? "percent" : d.kind, er: d.employer_amount ? String(d.employer_amount) : "" }));
     const taxes = TAXES.flatMap((c) => { const has = mine.filter((m) => m.code === c); return has.length ? has : [{ id: ++seq, code: c, name: tl(c as never), kind: "percent" as const, amount: "", erKind: "percent" as const, er: "" }]; });
     return [...taxes, ...mine.filter((m) => !TAXES.includes(m.code))];
   });
@@ -57,6 +57,8 @@ export const DeductionsTab = forwardRef<DedHandle, { companyId: string; userId: 
   const amt = (l: Line) => due.items.find((i) => i.name === l.name.trim() && i.code === l.code)?.amount ?? 0;
   const noTax = !nn(lines.find((l) => l.code === "ss")?.amount ?? "") && !nn(lines.find((l) => l.code === "medicare")?.amount ?? "");
   const both = () => { setDirty(true); setLines((l) => l.map((x) => (x.code === "ss" ? { ...x, kind: "percent", amount: String(pay.rates.ssE), erKind: "percent", er: String(pay.rates.ssR) } : x.code === "medicare" ? { ...x, kind: "percent", amount: String(pay.rates.mcE), erKind: "percent", er: String(pay.rates.mcR) } : x))); };
+  const noEr = !noTax && !lines.some((l) => (l.code === "ss" || l.code === "medicare") && nn(l.er));
+  const erBoth = () => { setDirty(true); setLines((l) => l.map((x) => (x.code === "ss" ? { ...x, erKind: "percent", er: String(pay.rates.ssR) } : x.code === "medicare" ? { ...x, erKind: "percent", er: String(pay.rates.mcR) } : x))); };
   const kindPick = (v: "percent" | "fixed", set: (k: "percent" | "fixed") => void, label: string) => <div className="w-[4.6rem] shrink-0"><SelectMenu ariaLabel={label} value={v} onChange={(k) => set(k as "percent" | "fixed")} options={[{ value: "percent", label: "%" }, { value: "fixed", label: "$" }]} /></div>;
   const own = (l: Line) => !TAXES.includes(l.code);
   const nameOf = (l: Line) => own(l)
@@ -78,6 +80,7 @@ export const DeductionsTab = forwardRef<DedHandle, { companyId: string; userId: 
             : <button type="button" onClick={() => setAdd(true)} className="mt-1 min-h-[44px] text-[13.5px] font-semibold text-[#0f766e] hover:underline">{t("addDed")}</button>}
         </White>
         <White><H hint={t("erHint")}>{t("erPays")}</H>
+          {noEr && <button type="button" onClick={erBoth} className="mb-2 min-h-[44px] text-left text-[13.5px] font-semibold text-[#0f766e] hover:underline">{t("useRates", { a: pay.rates.ssR, b: pay.rates.mcR })}</button>}
           {lines.filter((l) => l.code !== "federal" && l.code !== "state" || nn(l.er) > 0).map((l) => (
             <div key={l.id} className="flex items-center gap-2.5 border-t border-slate-100 py-2"><span className="min-w-0 flex-1 truncate font-medium">{l.name || t("bOther")}</span>
               {own(l) && kindPick(l.erKind, (k) => up(l.id, { erKind: k }), t("pctOrMoney", { name: l.name }))}
