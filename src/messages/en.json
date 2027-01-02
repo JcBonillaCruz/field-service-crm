@@ -18385,7 +18385,8 @@
     "noOffs": "No time off saved.",
     "off_taken": "Taken",
     "off_pending": "Pending",
-    "off_now": "Today"
+    "off_now": "Today",
+    "paidOther": "Paid in another period"
   },
   "payDoc": {
     "l_reg": "Regular hours",

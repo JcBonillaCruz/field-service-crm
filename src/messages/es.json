@@ -18573,7 +18573,8 @@
     "noOffs": "No tiene días libres guardados.",
     "off_taken": "Tomado",
     "off_pending": "Pendiente",
-    "off_now": "Hoy"
+    "off_now": "Hoy",
+    "paidOther": "Pagado en otro periodo"
   },
   "payDoc": {
     "l_reg": "Horas regulares",

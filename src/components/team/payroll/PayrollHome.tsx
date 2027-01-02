@@ -48,7 +48,9 @@ export default function PayrollHome({ co, by, today, payDay, range, settings, pa
   const refresh = (m: string) => { setPay(null); setWin(null); setNote(m); setFail(""); start(() => router.refresh()); };
 
   const rows = payroll?.rows ?? [], emp = rows.filter((r) => r.workerType === "employee"), subs = rows.filter((r) => r.workerType === "subcontractor");
-  const unpaid = rows.filter((r) => r.due.gross > 0.005), tot = payroll?.totals, thisYear = Number(today.slice(0, 4));
+  // Ya se pagó dentro de un periodo que se cruza con este (por ejemplo la nómina de 2 semanas): no es deuda ni entra en "Marcar todos"
+  const crossed = (r: PayRow) => !r.payments.length && r.otherPayments.some((p) => p.kind !== "bonus");
+  const unpaid = rows.filter((r) => r.due.gross > 0.005 && !crossed(r)), tot = payroll?.totals, thisYear = Number(today.slice(0, 4));
   const yearOf = (uid: string) => year?.people.find((p) => p.user_id === uid)?.gross ?? 0;
   const ssOf = (uid: string) => { const cap = capFor(settings, thisYear); return cap ? { cap, ytd: year?.people.find((p) => p.user_id === uid)?.wages ?? 0 } : null; };
   const set = settings.saved && Boolean(settings.first_pay_date), left = daysBetweenIso(today, payDay);
@@ -67,6 +69,7 @@ export default function PayrollHome({ co, by, today, payDay, range, settings, pa
 
   const state = (r: PayRow) => r.status === "paid" ? <span className="text-[13.5px] font-semibold text-[#15803d]">{tt("paid")}</span>
     : r.status === "none" ? <span className={`text-[13px] ${r.payType ? "text-slate-600" : "font-semibold text-[#b45309]"}`}>{r.payType ? tt("nothingToPay") : tl("rNone")}</span>
+    : crossed(r) ? <span className="text-[13px] font-semibold text-[#15803d]">{t("paidOther")}</span>
       : <button type="button" onClick={(e) => { e.stopPropagation(); setPay(r); }} className="h-11 whitespace-nowrap rounded-xl border border-slate-300 bg-white px-3 text-[13px] font-semibold text-[#0b1f3a] transition-colors hover:border-[#0b1f3a] lg:h-9">{r.status === "partial" ? tt("payAmt", { amt: money(r.balance) }) : tt("markPaid")}</button>;
 
   const box = (title: React.ReactNode, children: React.ReactNode) => <div className="rounded-xl border border-slate-200 bg-white"><p className="flex items-center justify-between gap-3 border-b border-slate-100 px-3.5 py-2 text-[13px] font-semibold text-[#0b1f3a]">{title}</p>{children}</div>;
@@ -98,7 +101,7 @@ export default function PayrollHome({ co, by, today, payDay, range, settings, pa
           {p.gross != null && Number(p.gross) > Number(p.amount) + 0.004 && <span className="tabular-nums text-slate-600">{tt("payLine", { gross: money(p.gross), kept: money(money2(Number(p.gross) - Number(p.amount))) })}</span>}
           <span className="min-w-0 flex-1 truncate text-slate-600">{dayText(String(p.paid_on).slice(0, 10))}{p.payment_mode ? ` · ${fx.pay(p.payment_mode)}` : ""}{p.reference ? ` · ${p.reference}` : ""}{p.created_by_name ? ` · ${tt("by", { name: p.created_by_name })}` : ""}{p.period_from !== range.from || p.period_to !== range.to ? ` · ${tt("forSpan", { span: fx.span(p.period_from, p.period_to) })}` : ""}</span>
           <button type="button" onClick={() => undo(p)} className="h-11 rounded-lg px-2 text-[13px] font-semibold text-[#be123c] hover:bg-[#fff1f2]">{tt("undo")}</button></li>))}</ul>)}
-      {(r.status === "paid" || r.status === "none") && <button type="button" onClick={() => setPay(r)} className={link}>{r.status === "paid" ? tt("addAnother") : tt("byHand")}</button>}
+      {(r.status === "paid" || r.status === "none" || crossed(r)) && <button type="button" onClick={() => setPay(r)} className={link}>{r.status === "paid" || crossed(r) ? tt("addAnother") : tt("byHand")}</button>}
     </div>
   );
 
@@ -136,7 +139,7 @@ export default function PayrollHome({ co, by, today, payDay, range, settings, pa
   const line = (k: string, v: React.ReactNode, strong = false) => <div className={`flex justify-between border-t border-slate-100 py-2 lg:hidden ${strong ? "font-semibold" : ""}`}><span>{k}</span><b className="font-semibold tabular-nums">{v}</b></div>;
   const yr = (k: string, v: number, neg = false) => <div><b className={`block text-[16.5px] font-semibold tabular-nums ${neg && v > 0 ? "text-[#be123c]" : ""}`}>{neg && v > 0 ? "−" : ""}{money(v)}</b><span className="text-[13px] text-slate-600">{k}</span></div>;
   const arrow = (k: -1 | 1) => <button type="button" aria-label={t(k < 0 ? "prev" : "nextP")} disabled={pending} onClick={() => go({ pay: step(k) })} className="flex h-11 w-11 items-center justify-center rounded-xl text-slate-600 transition-colors hover:bg-[#e9f7f4] hover:text-[#0f766e]"><svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={k < 0 ? "M12.5 5l-5 5 5 5" : "M7.5 5l5 5-5 5"} /></svg></button>;
-  const owed = tot?.balance ?? 0;
+  const owed = money2(unpaid.reduce((a, r) => a + r.balance, 0));
 
   return (
     <div className={`min-h-[calc(100dvh-4rem)] space-y-3 bg-[#f4f6f8] px-3 pb-24 pt-3.5 text-[14px] text-[#0b1f3a] transition-opacity lg:space-y-4 lg:px-6 lg:pb-8 lg:pt-5 ${pending ? "opacity-60" : ""}`}>

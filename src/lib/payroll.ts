@@ -170,6 +170,7 @@ export function buildPayroll(o: {
     }
     const payments = pays.filter((p) => p.period_from >= o.from && p.period_to <= o.to);
     const otherPayments = pays.filter((p) => !(p.period_from >= o.from && p.period_to <= o.to));
+    if (otherPayments.length) flag({ k: "other", amount: r2(otherPayments.reduce((a, p) => a + n(p.amount), 0)), spans: otherPayments.map((p): [string, string] => [p.period_from, p.period_to]).filter((v, i, l) => l.findIndex((x) => x[0] === v[0] && x[1] === v[1]) === i) }, `Also has ${money(otherPayments.reduce((a, p) => a + n(p.amount), 0))} paid for ${otherPayments.map((p) => spanLabel(p.period_from, p.period_to)).filter((v, i, l) => l.indexOf(v) === i).join(", ")}.`);
     const settled = settle(c.member_id, c.worker_type === "subcontractor", calculated, payments);
     rows.push({
       user_id: c.member_id, name: c.name, member: null, workerType: c.worker_type === "subcontractor" ? "subcontractor" : "employee",
