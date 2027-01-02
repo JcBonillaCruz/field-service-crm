@@ -10200,7 +10200,7 @@
     "nDays": "{n} días",
     "fillMessage": "Escribe un título y un mensaje.",
     "pickChannel": "Elige en la app, por correo o los dos.",
-    "labSub": "Empresas de prueba para probar cada módulo por industria. No cuentan en cobros ni reportes.",
+    "labSub": "Empresas tuyas para probar BrightPro como lo ve un cliente. No cuentan en cobros ni reportes.",
     "mod": {
       "hvac": "HVAC",
       "cleaning": "Limpieza",
@@ -10211,18 +10211,6 @@
       "electrical": "Electricidad",
       "pool": "Pool",
       "landscaping": "Jardinería"
-    },
-    "modHint": {
-      "hvac": "Trabajos, planes de mantenimiento, equipos, inventario de van",
-      "cleaning": "Visitas recurrentes, checklist por cuarto, equipos de trabajo",
-      "restoration": "Agua y moho, bitácora de secado, fotos",
-      "construction": "Proyectos por etapas, pagos por etapa, órdenes de cambio",
-      "general": "App base para cualquier negocio de servicio"
-    },
-    "modStatus": {
-      "ready": "Listo",
-      "building": "En construcción",
-      "planned": "Planeado"
     },
     "newDemo": "Nueva empresa de prueba",
     "newDemoBtn": "Crear empresa de prueba",
@@ -10247,8 +10235,6 @@
       "platformAdmin": "Admin de la plataforma",
       "menu": "Menú",
       "searchAll": "Buscar empresas, dueños, teléfonos…",
-      "prodData": "Producción",
-      "betaData": "Datos de beta",
       "close": "Cerrar",
       "cancel": "Cancelar",
       "platformSettings": "Ajustes de la plataforma",
@@ -10324,7 +10310,7 @@
       "joined": "Se registró",
       "forever": "De por vida",
       "fullRecord": "Ficha completa",
-      "tableHint": "Pasa el mouse por una fila para un vistazo · haz clic para abrir la ficha al lado.",
+      "tableHint": "Toca una empresa para abrir su ficha y editarla.",
       "plan": "Plan",
       "accessUntil": "Acceso hasta",
       "totalPaid": "Total pagado",
@@ -10412,10 +10398,6 @@
       "ended": "Terminado",
       "end": "Terminar",
       "endNow": "Terminar ya",
-      "versions": "Versiones",
-      "prodInfo": "app.brightproapp.com · tus clientes que pagan · rama main · base de datos de producción",
-      "betaInfo": "beta.brightproapp.com · trabajo nuevo y probadores · rama beta · base de datos beta (sin datos de clientes)",
-      "youAreOnBeta": "Estás en la copia beta de BrightPro.",
       "scanOn": "Escáner de recibos encendido",
       "scanOnHint": "Si lo apagas, el botón Escanear sigue adjuntando la foto y el gasto se llena a mano.",
       "scanAllCap": "Tope de todo BrightPro al mes",
@@ -13068,7 +13050,6 @@
   },
   "adminAlerts": {
     "title": "{c} pidió ayuda para conectar Stripe",
-    "more": "+{n} más esperando",
     "open": "Ver",
     "call": "Llamar",
     "close": "Cerrar",
@@ -13082,13 +13063,18 @@
     "pushOnShort": "Alertas activas",
     "pushOffShort": "Activar alertas",
     "label": "Pide ayuda con Stripe",
-    "bubble": "{n} piden ayuda",
+    "bubble": "{n, plural, one {# pendiente por atender} other {# pendientes por atender}}",
     "pushFail": "No se pudieron activar las alertas. Intenta de nuevo.",
     "blockedTitle": "Las notificaciones están bloqueadas en este teléfono",
     "blockedSteps": "Mantén presionado el ícono de Admin Beta → Información de la app → Notificaciones → Permitir. Luego vuelve aquí y toca otra vez la campana.",
     "blockedOk": "Entendido",
     "ticket": "Ticket de ayuda",
-    "idea": "Idea para la app"
+    "idea": "Idea para la app",
+    "bell": "Pendientes",
+    "pending": "Pendientes",
+    "nPending": "{n, plural, one {# por atender} other {# por atender}}",
+    "none": "Todo atendido.",
+    "seeAll": "Ver Ayuda e ideas"
   },
   "pdfViewer": {
     "view": "Ver PDF",
@@ -18706,14 +18692,16 @@
       "ticket": {
         "open": "Abierto",
         "answered": "Contestado",
-        "closed": "Cerrado"
+        "closed": "Cerrado",
+        "name": "Ticket"
       },
       "idea": {
         "open": "Recibida",
         "answered": "Contestada",
         "planned": "La vamos a hacer",
         "done": "Ya está lista",
-        "declined": "Por ahora no"
+        "declined": "Por ahora no",
+        "name": "Idea"
       }
     },
     "close": "Cerrar"
@@ -18723,9 +18711,7 @@
     "sub": "Lo que te escriben desde la app y desde la pantalla de entrar.",
     "tickets": "Tickets",
     "ideas": "Ideas",
-    "onlyOpen": "Ver solo pendientes",
-    "showAll": "Ver todos",
-    "empty": "No hay nada pendiente.",
+    "empty": "No hay nada con este filtro.",
     "page": "Pantalla",
     "seeCompany": "Ver empresa",
     "reply": "Respuesta",
@@ -18751,7 +18737,14 @@
       "noEmail": "No le llega el correo",
       "other": "Otro"
     },
-    "find": "Buscar # de ticket, empresa o texto"
+    "find": "Buscar número, empresa o texto",
+    "all": "Todos",
+    "st": {
+      "all": "Todos los estados",
+      "open": "Pendientes",
+      "answered": "Contestados",
+      "closed": "Cerrados"
+    }
   },
   "adminRefund": {
     "button": "Reembolsar",
@@ -18791,5 +18784,79 @@
     "noMail": "No salió el correo al dueño.",
     "warn": "El dinero sí se devolvió, pero no se pudo actualizar toda la cuenta. Revisa su plan y su acceso aquí en admin.",
     "back": "devuelto {a}"
+  },
+  "adminMsg": {
+    "tabNew": "Nuevo mensaje",
+    "tabSent": "Enviados",
+    "s1": "¿Qué quieres anunciar?",
+    "s2": "¿A quién y cómo le llega?",
+    "s3": "Colores",
+    "useExample": "Usar este ejemplo",
+    "listTip": "Empieza un renglón con un guion (-) y en el correo sale como lista con palomitas.",
+    "addImage": "Agregar imagen",
+    "noImage": "Quitar imagen",
+    "add": {
+      "button": "Agregar botón",
+      "video": "Agregar video"
+    },
+    "rm": {
+      "button": "Quitar botón",
+      "video": "Quitar video"
+    },
+    "videoPh": "Enlace del video (YouTube, Loom…)",
+    "place": {
+      "popup": "Ventana en medio de la pantalla",
+      "top": "Barra de arriba",
+      "corner": "Tarjeta en la esquina"
+    },
+    "clock": "Mostrar cuánto tiempo falta",
+    "daily": "Si lo cierran, volver a mostrarlo al día siguiente",
+    "theme": {
+      "navy": "Azul marino",
+      "teal": "Verde",
+      "orange": "Naranja",
+      "purple": "Morado",
+      "cream": "Claro"
+    },
+    "moreDesign": "Escoger otros colores e ícono",
+    "lessDesign": "Ocultar colores e ícono",
+    "preview": "Así se va a ver",
+    "view": {
+      "desk": "Computadora",
+      "phone": "Celular",
+      "mail": "Correo"
+    },
+    "watch": "Ver video",
+    "test": "Mandarme una prueba",
+    "testOk": "Te mandamos la prueba a {e}.",
+    "testFail": "No salió el correo de prueba. Intenta otra vez.",
+    "sending": "Enviando…",
+    "sure": "¿Mandar a {n, plural, one {# empresa} other {# empresas}}?",
+    "sureMail": "El correo no se puede deshacer.",
+    "sureApp": "Lo puedes terminar cuando quieras en Enviados.",
+    "yesSend": "Sí, mandar",
+    "sentOk": "Listo: llegó a {n, plural, one {# empresa} other {# empresas}} y salieron {e, plural, one {# correo} other {# correos}}.",
+    "seeSent": "Ver enviados",
+    "nobody": "No hay empresas en ese grupo.",
+    "badLink": "El enlace tiene que empezar con https://",
+    "again": "Usar otra vez",
+    "ex": {
+      "update": {
+        "t": "Ya llegó la versión nueva de BrightPro",
+        "b": "Hola:\n\nYa puedes usar lo nuevo en tu cuenta:\n- Nómina completa para tu equipo\n- Pago de tu plan sin salir de BrightPro\n- Botón de Ayuda para escribirnos\n\nNo tienes que instalar nada. Solo entra y pruébalo."
+      },
+      "soon": {
+        "t": "Muy pronto: algo nuevo en BrightPro",
+        "b": "Estamos preparando una herramienta nueva para tu negocio. Te avisamos el día que esté lista."
+      },
+      "offer": {
+        "t": "Ahorra con el plan anual",
+        "b": "Por pocos días, cambia al plan anual y paga menos cada mes.\n\nEntra a Facturación y elige el plan que más te convenga."
+      },
+      "notice": {
+        "t": "Mantenimiento este domingo",
+        "b": "El domingo de 2:00 a 3:00 a.m. BrightPro puede estar más lento. Tu información está segura."
+      }
+    }
   }
 }

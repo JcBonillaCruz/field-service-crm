@@ -10012,7 +10012,7 @@
     "nDays": "{n} days",
     "fillMessage": "Write a title and a message.",
     "pickChannel": "Choose in the app, by email or both.",
-    "labSub": "Test companies to try each industry module. They don't count in payments or reports.",
+    "labSub": "Your own companies to try BrightPro the way a customer sees it. They don't count in payments or reports.",
     "mod": {
       "hvac": "HVAC",
       "cleaning": "Cleaning",
@@ -10023,18 +10023,6 @@
       "electrical": "Electrical",
       "pool": "Pool",
       "landscaping": "Landscaping"
-    },
-    "modHint": {
-      "hvac": "Jobs, maintenance plans, equipment, van stock",
-      "cleaning": "Recurring visits, room checklists, work teams",
-      "restoration": "Water and mold jobs, drying logs, photos",
-      "construction": "Projects by stage, payments by stage, change orders",
-      "general": "Base app for any service business"
-    },
-    "modStatus": {
-      "ready": "Ready",
-      "building": "In progress",
-      "planned": "Planned"
     },
     "newDemo": "New test company",
     "newDemoBtn": "Create test company",
@@ -10059,8 +10047,6 @@
       "platformAdmin": "Platform admin",
       "menu": "Menu",
       "searchAll": "Search companies, owners, phones…",
-      "prodData": "Production",
-      "betaData": "Beta data",
       "close": "Close",
       "cancel": "Cancel",
       "platformSettings": "Platform settings",
@@ -10136,7 +10122,7 @@
       "joined": "Joined",
       "forever": "Forever",
       "fullRecord": "Full record",
-      "tableHint": "Hover a row for a quick look · click to open the record beside the list.",
+      "tableHint": "Tap a company to open its record and edit it.",
       "plan": "Plan",
       "accessUntil": "Access until",
       "totalPaid": "Total paid",
@@ -10224,10 +10210,6 @@
       "ended": "Ended",
       "end": "End",
       "endNow": "End now",
-      "versions": "Versions",
-      "prodInfo": "app.brightproapp.com · your paying customers · branch main · production database",
-      "betaInfo": "beta.brightproapp.com · new work and testers · branch beta · beta database (no customer data)",
-      "youAreOnBeta": "You are on the beta copy of BrightPro.",
       "scanOn": "Receipt scanner on",
       "scanOnHint": "If you turn it off, Scan still attaches the photo and the expense is filled in by hand.",
       "scanAllCap": "All of BrightPro per month",
@@ -12880,7 +12862,6 @@
   },
   "adminAlerts": {
     "title": "{c} asked for help connecting Stripe",
-    "more": "+{n} more waiting",
     "open": "Open",
     "call": "Call",
     "close": "Close",
@@ -12894,13 +12875,18 @@
     "pushOnShort": "Alerts on",
     "pushOffShort": "Turn on alerts",
     "label": "Help with Stripe",
-    "bubble": "{n} asking for help",
+    "bubble": "{n, plural, one {# item to handle} other {# items to handle}}",
     "pushFail": "Couldn't turn on alerts. Try again.",
     "blockedTitle": "Notifications are blocked on this phone",
     "blockedSteps": "Press and hold the Admin Beta icon → App info → Notifications → Allow. Then come back and tap the bell again.",
     "blockedOk": "Got it",
     "ticket": "Help ticket",
-    "idea": "App idea"
+    "idea": "App idea",
+    "bell": "Pending",
+    "pending": "Pending",
+    "nPending": "{n} to handle",
+    "none": "All caught up.",
+    "seeAll": "See Help and ideas"
   },
   "pdfViewer": {
     "view": "View PDF",
@@ -18518,14 +18504,16 @@
       "ticket": {
         "open": "Open",
         "answered": "Answered",
-        "closed": "Closed"
+        "closed": "Closed",
+        "name": "Ticket"
       },
       "idea": {
         "open": "Received",
         "answered": "Answered",
         "planned": "Planned",
         "done": "Done",
-        "declined": "Not for now"
+        "declined": "Not for now",
+        "name": "Idea"
       }
     },
     "close": "Close"
@@ -18535,9 +18523,7 @@
     "sub": "What people send from the app and the sign-in screen.",
     "tickets": "Tickets",
     "ideas": "Ideas",
-    "onlyOpen": "Show pending only",
-    "showAll": "Show all",
-    "empty": "Nothing pending.",
+    "empty": "Nothing matches this filter.",
     "page": "Screen",
     "seeCompany": "View company",
     "reply": "Reply",
@@ -18563,7 +18549,14 @@
       "noEmail": "Email not arriving",
       "other": "Other"
     },
-    "find": "Search ticket #, company or text"
+    "find": "Search number, company or text",
+    "all": "All",
+    "st": {
+      "all": "All statuses",
+      "open": "Pending",
+      "answered": "Answered",
+      "closed": "Closed"
+    }
   },
   "adminRefund": {
     "button": "Refund",
@@ -18603,5 +18596,79 @@
     "noMail": "The email to the owner didn't go out.",
     "warn": "The money was returned, but the whole account couldn't be updated. Check their plan and access here in admin.",
     "back": "refunded {a}"
+  },
+  "adminMsg": {
+    "tabNew": "New message",
+    "tabSent": "Sent",
+    "s1": "What do you want to announce?",
+    "s2": "Who gets it, and how?",
+    "s3": "Colors",
+    "useExample": "Use this example",
+    "listTip": "Start a line with a dash (-) and the email shows it as a checklist.",
+    "addImage": "Add image",
+    "noImage": "Remove image",
+    "add": {
+      "button": "Add button",
+      "video": "Add video"
+    },
+    "rm": {
+      "button": "Remove button",
+      "video": "Remove video"
+    },
+    "videoPh": "Video link (YouTube, Loom…)",
+    "place": {
+      "popup": "Window in the middle of the screen",
+      "top": "Bar at the top",
+      "corner": "Card in the corner"
+    },
+    "clock": "Show how much time is left",
+    "daily": "If they close it, show it again the next day",
+    "theme": {
+      "navy": "Navy",
+      "teal": "Green",
+      "orange": "Orange",
+      "purple": "Purple",
+      "cream": "Light"
+    },
+    "moreDesign": "Pick other colors and icon",
+    "lessDesign": "Hide colors and icon",
+    "preview": "How it will look",
+    "view": {
+      "desk": "Computer",
+      "phone": "Phone",
+      "mail": "Email"
+    },
+    "watch": "Watch video",
+    "test": "Send me a test",
+    "testOk": "We sent the test to {e}.",
+    "testFail": "The test email didn't go out. Try again.",
+    "sending": "Sending…",
+    "sure": "Send to {n, plural, one {# company} other {# companies}}?",
+    "sureMail": "Email can't be undone.",
+    "sureApp": "You can end it any time in Sent.",
+    "yesSend": "Yes, send",
+    "sentOk": "Done: it reached {n, plural, one {# company} other {# companies}} and {e, plural, one {# email} other {# emails}} went out.",
+    "seeSent": "See sent",
+    "nobody": "There are no companies in that group.",
+    "badLink": "The link has to start with https://",
+    "again": "Use again",
+    "ex": {
+      "update": {
+        "t": "The new version of BrightPro is here",
+        "b": "Hi,\n\nHere is what you can use in your account now:\n- Full payroll for your team\n- Pay for your plan without leaving BrightPro\n- A Help button to write to us\n\nThere is nothing to install. Just sign in and try it."
+      },
+      "soon": {
+        "t": "Coming soon to BrightPro",
+        "b": "We're building a new tool for your business. We'll let you know the day it's ready."
+      },
+      "offer": {
+        "t": "Save with the annual plan",
+        "b": "For a few days, switch to the annual plan and pay less each month.\n\nGo to Billing and pick the plan that fits you best."
+      },
+      "notice": {
+        "t": "Maintenance this Sunday",
+        "b": "On Sunday from 2:00 to 3:00 a.m. BrightPro may be slower. Your information is safe."
+      }
+    }
   }
 }

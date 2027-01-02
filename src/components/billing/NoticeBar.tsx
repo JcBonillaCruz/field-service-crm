@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
-import { KIND_ICON, KIND_STYLE, NOTICE_ICONS, NoticeKind, inkOn, isHex } from "@/lib/notice-kinds";
+import { Look, lookOf } from "@/lib/notice-look";
 import { useScrollLock } from "@/lib/use-scroll-lock";
 
 export type Notice = {
@@ -17,18 +17,6 @@ export type Notice = {
 // Barra arriba (en el celular una franja de 56 px: título + contador + Ver + ×), tarjeta en la esquina o ventana.
 // El contador baja segundo a segundo. Al cerrarlo ya no sale (o vuelve al día siguiente, si así se mandó).
 // =====================================================================
-export type Look = { bg: string; ink: string; sub: string; accent: string; accentInk: string; chip: string; icon: string };
-export function lookOf(n: Notice): Look {
-  const k = (n.kind && n.kind in KIND_STYLE ? n.kind : "notice") as NoticeKind;
-  const base = KIND_STYLE[k];
-  const bg = isHex(n.bg_color) ? n.bg_color : base.tint;
-  const ink = isHex(n.text_color) ? n.text_color : isHex(n.bg_color) ? inkOn(n.bg_color) : base.ink;
-  const accent = isHex(n.accent_color) ? n.accent_color : isHex(n.bg_color) ? "#e8713a" : base.ink;
-  const dark = inkOn(bg) === "#ffffff";
-  return { bg, ink, sub: dark ? "rgba(255,255,255,0.82)" : "#334155", accent, accentInk: inkOn(accent), chip: dark ? "rgba(255,255,255,0.16)" : "rgba(11,31,58,0.06)",
-    icon: NOTICE_ICONS[n.icon && NOTICE_ICONS[n.icon] ? n.icon : KIND_ICON[k]] };
-}
-
 function useNow(on: boolean) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { if (!on) return; const i = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(i); }, [on]);
@@ -55,6 +43,7 @@ export function Clock({ until, look, boxes }: { until: string; look: Look; boxes
   );
 }
 
+export { lookOf };
 const X = () => <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>;
 export const Icon = ({ d, size = 16 }: { d: string; size?: number }) => <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>;
 const ext = (u: string) => !u.startsWith("/");

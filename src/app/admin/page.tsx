@@ -151,7 +151,7 @@ export default async function AdminHome() {
                 const pct = Math.max(4, Math.min(100, (a.daysLeft / 14) * 100));
                 return (
                   <li key={c.id} className="flex items-center gap-3 px-5 py-3 transition-colors hover:bg-[#f7faf9]">
-                    <Link href={`/admin/companies?open=${c.id}`} prefetch={false} className="min-w-0 flex-1">
+                    <Link href={`/admin/companies/${c.id}`} prefetch={false} className="min-w-0 flex-1">
                       <p className="truncate text-[13.5px] font-semibold">{c.name}</p>
                       <p className="truncate text-[12px] text-[#5b6675]">{t(`state.${a.state}`)} · {a.until ? `${t("lastDay")} ${lastDay(a.until, locale)}` : ""} · {t("x.daysLeftN", { n: Math.max(0, a.daysLeft) })}</p>
                       <div className="mt-1.5 h-[5px] rounded-full bg-[#eef1f4]"><div className="h-[5px] rounded-full" style={{ width: `${live(a) ? pct : 100}%`, background: !live(a) || idleDays(c) > 14 ? "#c03434" : "#e8713a" }} /></div>
@@ -182,7 +182,7 @@ export default async function AdminHome() {
             <ul className="divide-y divide-[#f1f3f5]">
               {idle.map(({ c, a }) => (
                 <li key={c.id} className="flex items-center gap-2.5 px-5 py-2.5">
-                  <Link href={`/admin/companies?open=${c.id}`} prefetch={false} className="min-w-0 flex-1 truncate text-[13.5px] font-semibold hover:text-[#0f766e]">{c.name}</Link>
+                  <Link href={`/admin/companies/${c.id}`} prefetch={false} className="min-w-0 flex-1 truncate text-[13.5px] font-semibold hover:text-[#0f766e]">{c.name}</Link>
                   <span className={`whitespace-nowrap text-[12px] font-semibold ${idleDays(c) > 14 ? "text-[#c03434]" : "text-[#c25a26]"}`}>{ago(lastSeen(c), locale)}</span>
                   <RemindLinks name={c.name} phone={c.phone} access={a} prices={settings.prices} locale={locale} compact />
                 </li>

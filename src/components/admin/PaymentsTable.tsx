@@ -36,7 +36,7 @@ export default function PaymentsTable({ pays, names, locale }: { pays: P[]; name
             {list.map((p) => (
               <tr key={p.id} className="border-t border-[#f0f2f4] hover:bg-[#f4f9f8]">
                 <td className="px-4 py-3 text-[#5b6675]">{dt(p.paid_on)}</td>
-                <td className="px-4 py-3"><Link href={`/admin/companies?open=${p.company_id}`} prefetch={false} className="font-semibold hover:text-[#0f766e]">{names[p.company_id] ?? "—"}</Link></td>
+                <td className="px-4 py-3"><Link href={`/admin/companies/${p.company_id}`} prefetch={false} className="font-semibold hover:text-[#0f766e]">{names[p.company_id] ?? "—"}</Link></td>
                 <td className="px-4 py-3">{t(`plan.${p.plan}`)}</td>
                 <td className="px-4 py-3">{p.method ? <span className="rounded-full bg-[#f1f3f5] px-2.5 py-1 text-[12px] font-semibold">{p.method.startsWith("Card") ? t("m.Card") : t.has(`m.${p.method}`) ? t(`m.${p.method}`) : p.method}</span> : "—"}</td>
                 <td className="px-4 py-3 text-[#5b6675]">{p.period_to ? `${t("until")} ${lastDay(p.period_to, locale)}` : "—"}</td>

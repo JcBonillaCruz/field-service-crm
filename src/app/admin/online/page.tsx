@@ -82,7 +82,7 @@ export default async function AdminOnline() {
               <tbody className="divide-y divide-[#f1f3f5]">
                 {rows.map(({ a, n, m, total, fees, comm, last }) => (
                   <tr key={a.company_id} className="transition-colors hover:bg-[#f7faf9]">
-                    <td className="px-4 py-3"><Link href={`/admin/companies?open=${a.company_id}`} prefetch={false} className="text-[13.5px] font-semibold text-[#0b1f3a] hover:text-[#0f766e]">{n}</Link>{!a.live && <span className="ml-2">{pill("amber", t("test"))}</span>}</td>
+                    <td className="px-4 py-3"><Link href={`/admin/companies/${a.company_id}`} prefetch={false} className="text-[13.5px] font-semibold text-[#0b1f3a] hover:text-[#0f766e]">{n}</Link>{!a.live && <span className="ml-2">{pill("amber", t("test"))}</span>}</td>
                     <td className="px-4 py-3">{a.status === "active" ? pill("teal", t("activeSt")) : a.status === "restricted" ? pill("amber", t("review")) : pill("slate", t("pending"))}{a.due_count > 0 && <span className="ml-1.5 text-[11.5px] text-[#c25a26]">{t("dueN", { n: a.due_count })}</span>}</td>
                     <td className={td}>{a.charges_enabled ? t("yes") : t("no")}</td>
                     <td className={td}>{a.payouts_enabled ? t("yes") : t("no")}</td>
@@ -135,7 +135,7 @@ export default async function AdminOnline() {
                   const fail = Boolean(a.last_charge_error) || a.sub_status === "past_due";
                   return (
                     <tr key={a.company_id} className="transition-colors hover:bg-[#f7faf9]">
-                      <td className="px-4 py-3"><Link href={`/admin/companies?open=${a.company_id}`} prefetch={false} className="text-[13.5px] font-semibold text-[#0b1f3a] hover:text-[#0f766e]">{name.get(a.company_id) ?? "—"}</Link></td>
+                      <td className="px-4 py-3"><Link href={`/admin/companies/${a.company_id}`} prefetch={false} className="text-[13.5px] font-semibold text-[#0b1f3a] hover:text-[#0f766e]">{name.get(a.company_id) ?? "—"}</Link></td>
                       <td className={td}>{a.sub_plan ? ta(`plan.${a.sub_plan}`) : "—"}</td>
                       <td className={td}>{a.card_last4 ? `${a.card_brand ?? ""} •••• ${a.card_last4}` : "—"}</td>
                       <td className={td}>{a.cancel_at_period_end ? "—" : day(a.next_charge_at)}</td>

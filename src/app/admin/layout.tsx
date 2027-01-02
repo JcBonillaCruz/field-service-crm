@@ -5,7 +5,6 @@ import { platformSettings } from "@/lib/platform";
 import { admin } from "@/lib/push";
 import AdminSidebar from "@/components/admin/AdminSidebar";
 import AdminTopBar from "@/components/admin/AdminTopBar";
-import AdminAlerts from "@/components/admin/AdminAlerts";
 import AdminIdle from "@/components/admin/AdminIdle";
 import type { Metadata, Viewport } from "next";
 
@@ -38,9 +37,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       <AdminSidebar email={email} companies={coCount ?? 0} envInfo={envInfo} settings={settings}
         admins={((adm ?? []) as { email: string }[]).map((a) => a.email)} />
       <div className="lg:pl-[264px]">
-        <AdminTopBar env={env} betaDeploy={envInfo.betaDeploy} searchLabel={t("x.searchAll")} />
+        <AdminTopBar searchLabel={t("x.searchAll")} />
         <main className="px-4 py-6 sm:px-7">{children}</main>
-        <AdminAlerts />
         <AdminIdle />
       </div>
     </div>

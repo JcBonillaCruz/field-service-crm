@@ -59,7 +59,7 @@ export default async function AdminPayments() {
                       <p className="text-[10px] font-bold uppercase text-[#5b6675]">{d?.toLocaleDateString(locale, { month: "short", timeZone: "America/Chicago" })}</p>
                       <p className="text-[16px] font-extrabold leading-tight">{d?.toLocaleDateString(locale, { day: "numeric", timeZone: "America/Chicago" })}</p>
                     </div>
-                    <Link href={`/admin/companies?open=${c.id}`} prefetch={false} className="min-w-0 flex-1">
+                    <Link href={`/admin/companies/${c.id}`} prefetch={false} className="min-w-0 flex-1">
                       <p className="truncate text-[13.5px] font-bold">{c.name}</p>
                       <p className="text-[12px] text-[#5b6675]">{t(`state.${a.state}`)} · {a.until ? `${t("lastDay")} ${lastDay(a.until, locale)}` : ""}</p>
                     </Link>
