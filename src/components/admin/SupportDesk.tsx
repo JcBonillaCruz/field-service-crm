@@ -21,10 +21,12 @@ export default function SupportDesk({ items, openId }: { items: AdminSupportItem
   const [reply, setReply] = useState("");
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<"" | "ok" | "nomail" | "err">("");
+  const [mounted, setMounted] = useState(false); // la hora se escribe ya en el navegador (el servidor está en UTC)
+  useEffect(() => setMounted(true), []);
   useEffect(() => { setReply(""); setNote(""); }, [open]);
   const pending = (k: string) => items.filter((x) => x.kind === k && x.status === "open").length;
   const list = items.filter((x) => x.kind === kind && (all || x.status === "open" || x.id === open));
-  const when = (x: string) => new Date(x).toLocaleString(locale === "es" ? "es-US" : "en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  const when = (x: string) => !mounted ? "" : new Date(x).toLocaleString(locale === "es" ? "es-US" : "en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
   async function save(id: string, body: { reply?: string; status?: string }) {
     setBusy(true); setNote("");
