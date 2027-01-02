@@ -4040,7 +4040,7 @@
     "damage": "Daño: {name}",
     "ofGross": "de {amt}",
     "markBtn": "Marcar pagado {amt}",
-    "explain": "{kept, select, none {Queda Pagado. El costo en Gastos es {cost}.} other {Queda Pagado. Los {kept} de descuentos pasan a Impuestos y descuentos por pagar, y el costo en Gastos es {cost}.}}",
+    "explain": "{kept, select, none {Queda Pagado. El costo en Gastos es {cost}.} other {Queda Pagado. Quedan {kept} por pagar de impuestos y descuentos, y el costo en Gastos es {cost}.}}",
     "explainPart": "Queda Parcial: le faltarán {left}. Los descuentos se reparten en la misma proporción.",
     "explainAll": "Todos quedan Pagados. Los descuentos pasan a Impuestos y descuentos por pagar, y el costo de cada persona va a Gastos.",
     "eOver": "No puede ser más de {amt}. Para dar más, agrega otro pago o un bono.",

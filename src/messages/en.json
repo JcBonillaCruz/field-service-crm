@@ -3852,7 +3852,7 @@
     "damage": "Damage: {name}",
     "ofGross": "of {amt}",
     "markBtn": "Mark paid {amt}",
-    "explain": "{kept, select, none {It stays Paid. The cost in Expenses is {cost}.} other {It stays Paid. The {kept} withheld goes to Taxes and deductions to pay, and the cost in Expenses is {cost}.}}",
+    "explain": "{kept, select, none {It stays Paid. The cost in Expenses is {cost}.} other {It stays Paid. {kept} in taxes and deductions is left to pay, and the cost in Expenses is {cost}.}}",
     "explainPart": "It stays Partial: {left} will still be owed. Deductions are split in the same proportion.",
     "explainAll": "Everyone stays Paid. What you withhold goes to Taxes and deductions to pay, and each person's cost goes to Expenses.",
     "eOver": "It can't be more than {amt}. To give more, add another payment or a bonus.",
