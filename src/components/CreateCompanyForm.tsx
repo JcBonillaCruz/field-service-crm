@@ -10,6 +10,9 @@ import { formatPhone, setCurrentCompany } from "@/lib/types";
 import { useTranslations } from "next-intl";
 import { useIndustry } from "@/i18n/useIndustry";
 import AddressLine from "@/components/AddressLine";
+import Confetti from "@/components/ui/Confetti";
+
+const PARTY_MS = 3200; // lo que dura la celebración antes de entrar
 
 const inputClass =
   "w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-[15px] placeholder:text-slate-400 focus:bg-white focus:border-[#0f766e] focus:outline-none focus:ring-4 focus:ring-[#14a39a]/15";
@@ -67,7 +70,7 @@ export default function CreateCompanyForm({ onDone, onCancel, demo, onDemoCreate
       const j = r ? await r.json().catch(() => ({})) as { id?: string; error?: string } : {};
       if (!r?.ok || !j.id) { setSaving(false); return setError(j.error || t("eCreate")); }
       setCelebrate(true);
-      await new Promise((res) => setTimeout(res, 1400));
+      await new Promise((res) => setTimeout(res, PARTY_MS));
       setSaving(false);
       onDemoCreated?.(j.id);
       return;
@@ -90,7 +93,7 @@ export default function CreateCompanyForm({ onDone, onCancel, demo, onDemoCreate
     setCurrentCompany(id);
     await bustCache("prefs");
     setCelebrate(true);
-    await new Promise((r) => setTimeout(r, 1400));
+    await new Promise((r) => setTimeout(r, PARTY_MS));
     setSaving(false);
     onDone?.();
     // La pantalla donde estaba puede no existir en la compañía nueva (ej. una orden del Taller): se abre su inicio
@@ -103,17 +106,10 @@ export default function CreateCompanyForm({ onDone, onCancel, demo, onDemoCreate
   const anim = dir === "next" ? "animate-[bp-in-left_0.35s_ease-out]" : "animate-[bp-in-right_0.35s_ease-out]";
 
   if (celebrate) {
-    const dots = Array.from({ length: 18 }, (_, i) => {
-      const a = (i / 18) * Math.PI * 2, r = 70 + (i % 3) * 22;
-      return { x: Math.cos(a) * r, y: Math.sin(a) * r, c: ["#0f766e", "#14a39a", "#e8713a", "#f5b52a", "#2563eb", "#a78bfa"][i % 6] };
-    });
     return (
       <div className="relative flex flex-col items-center py-10 text-center">
+        <Confetti ms={PARTY_MS} />
         <div className="relative flex h-24 w-24 items-center justify-center">
-          {dots.map((d, i) => (
-            <span key={i} className="absolute h-2.5 w-2.5 rounded-full animate-[bp-burst_0.9s_ease-out_forwards]"
-              style={{ background: d.c, ["--bx" as string]: `${d.x}px`, ["--by" as string]: `${d.y}px`, animationDelay: `${(i % 4) * 40}ms` } as React.CSSProperties} />
-          ))}
           <span className="flex h-20 w-20 items-center justify-center rounded-3xl bg-gradient-to-br from-[#14a39a] to-[#0f766e] text-white shadow-[0_14px_34px_rgba(15,118,110,0.35)] animate-[bp-pop-in_0.4s_ease-out]">
             <svg viewBox="0 0 24 24" className="h-10 w-10" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5 9.5 17 19 7" /></svg>
           </span>
