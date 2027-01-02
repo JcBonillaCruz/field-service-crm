@@ -55,6 +55,11 @@ export default async function AdminCompanyPage({ params }: { params: { id: strin
   const origin = `${h.get("x-forwarded-proto") || "https"}://${host}`;
   const dt = (iso: string | null) => iso ? new Date(iso).toLocaleDateString(locale, { month: "short", day: "numeric", year: "numeric", timeZone: "America/Chicago" }) : "—";
 
+  // El último pago se devolvió completo pero la cuenta sigue con ese plan: se puede regresar al plan anterior, si sigue pagado
+  const plist = (pays ?? []) as P[];
+  const old = plist.slice(1).find((x) => x.period_to && Number(x.refunded) < Number(x.amount));
+  const fixable = (p: P) => plist[0]?.id === p.id && Boolean(old?.period_to && a.until && pr?.sub_plan === p.plan && pr.stripe_subscription_id && new Date(old.period_to).getTime() > Date.now() + 2 * 86400000 && new Date(old.period_to) < new Date(a.until));
+
   return (
     <>
       <Link href="/admin/companies" className="inline-flex items-center gap-1.5 text-[14px] font-medium text-slate-500 hover:text-[#0f766e]"><AdminIcon name="back" size={16} />{t("back")}</Link>
@@ -108,7 +113,7 @@ export default async function AdminCompanyPage({ params }: { params: { id: strin
                 {((pays ?? []) as P[]).map((p) => (
                   <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-[14px]">
                     <span><span className="font-semibold tabular-nums">{usd0(p.amount)}</span> · {t(`plan.${p.plan}`)} · {p.method || "—"}{p.note && <span className="text-slate-500"> · {p.note}</span>}{Number(p.refunded) > 0 && <span className="font-semibold text-[#c03434]"> · {tr("back", { a: usd0(p.refunded) })}</span>}</span>
-                    <span className="flex items-center gap-3 text-[13px] text-slate-500">{dt(`${p.paid_on}T18:00:00Z`)}{p.period_to && ` → ${lastDay(p.period_to, locale)}`}{Number(p.refunded) < Number(p.amount) && <RefundButton id={p.id} company={c.name} />}</span>
+                    <span className="flex items-center gap-3 text-[13px] text-slate-500">{dt(`${p.paid_on}T18:00:00Z`)}{p.period_to && ` → ${lastDay(p.period_to, locale)}`}{(Number(p.refunded) < Number(p.amount) || fixable(p)) && <RefundButton id={p.id} company={c.name} fix={Number(p.refunded) >= Number(p.amount)} />}</span>
                   </li>
                 ))}
               </ul>

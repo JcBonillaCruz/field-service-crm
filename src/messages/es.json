@@ -18769,8 +18769,8 @@
     "account": "¿Qué pasa con su cuenta?",
     "end": "Cancelar su plan y quitar el acceso hoy",
     "endHint": "No se le cobra más. Puede entrar a ver y descargar su información.",
-    "keep": "Dejar su plan y su acceso",
-    "keepHint": "Solo se devuelve el dinero. Se le sigue cobrando cuando toque.",
+    "keep": "Dejar este plan como está",
+    "keepHint": "Solo se devuelve el dinero. Conserva todo el tiempo de este pago y luego se le sigue cobrando.",
     "note": "Motivo (solo tú lo ves)",
     "send": "Devolver {a}",
     "sending": "Devolviendo…",
@@ -18783,7 +18783,14 @@
     "mailed": "Le avisamos al dueño por correo.",
     "noMail": "No salió el correo al dueño.",
     "warn": "El dinero sí se devolvió, pero no se pudo actualizar toda la cuenta. Revisa su plan y su acceso aquí en admin.",
-    "back": "devuelto {a}"
+    "back": "devuelto {a}",
+    "prev": "Regresar a su plan anterior: {p}",
+    "prevHint": "Ya lo tiene pagado. Próximo cobro: {a} el {d}.",
+    "fix": "Arreglar plan",
+    "fixSend": "Guardar",
+    "fixing": "Guardando…",
+    "fixDone": "Listo, su cuenta quedó actualizada",
+    "fixFail": "No se pudo actualizar su cuenta. Cierra e intenta otra vez."
   },
   "adminMsg": {
     "tabNew": "Nuevo mensaje",

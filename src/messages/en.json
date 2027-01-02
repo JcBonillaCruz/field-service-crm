@@ -18581,8 +18581,8 @@
     "account": "What happens to their account?",
     "end": "Cancel their plan and end access today",
     "endHint": "They won't be charged again. They can sign in to view and download their information.",
-    "keep": "Keep their plan and access",
-    "keepHint": "Only the money goes back. They keep being charged on schedule.",
+    "keep": "Leave this plan as is",
+    "keepHint": "Only the money goes back. They keep all the time from this payment and are charged again after it.",
     "note": "Reason (only you see it)",
     "send": "Refund {a}",
     "sending": "Refunding…",
@@ -18595,7 +18595,14 @@
     "mailed": "We emailed the owner.",
     "noMail": "The email to the owner didn't go out.",
     "warn": "The money was returned, but the whole account couldn't be updated. Check their plan and access here in admin.",
-    "back": "refunded {a}"
+    "back": "refunded {a}",
+    "prev": "Go back to their previous plan: {p}",
+    "prevHint": "It's already paid. Next charge: {a} on {d}.",
+    "fix": "Fix plan",
+    "fixSend": "Save",
+    "fixing": "Saving…",
+    "fixDone": "Done, their account is updated",
+    "fixFail": "We couldn't update their account. Close and try again."
   },
   "adminMsg": {
     "tabNew": "New message",
