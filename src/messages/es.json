@@ -7736,7 +7736,8 @@
       "used": "Esta invitación ya la usó otra cuenta.",
       "notFound": "Esta invitación no existe.",
       "sql": "Primero corre el SQL del Paso 4.3 (Equipo) en Supabase.",
-      "generic": "Algo salió mal. Inténtalo de nuevo."
+      "generic": "Algo salió mal. Inténtalo de nuevo.",
+      "seats": "Ya están ocupados todos los usuarios de este plan. El dueño puede agregar más en Facturación o desactivar a alguien."
     }
   },
   "teamView": {

@@ -7548,7 +7548,8 @@
       "used": "This invitation was already used by another account.",
       "notFound": "This invitation doesn't exist.",
       "sql": "Run the SQL for Paso 4.3 (Team) in Supabase first.",
-      "generic": "Something went wrong. Try again."
+      "generic": "Something went wrong. Try again.",
+      "seats": "All the user spots in this plan are taken. The owner can add more in Billing or deactivate someone."
     }
   },
   "teamView": {

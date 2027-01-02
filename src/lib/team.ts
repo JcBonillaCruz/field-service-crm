@@ -59,6 +59,7 @@ export function tempPassword() {
 export function teamError(e: { message?: string; code?: string; hint?: string } | null | undefined): string {
   if (!e) return "";
   const m = `${e.message ?? ""} ${e.hint ?? ""}`;
+  if (m.includes("SEATS_FULL")) return "All the user spots in this plan are taken.";
   if (m.includes("LAST_OWNER")) return "The company needs at least one active owner.";
   if (m.includes("SELF")) return e.hint || "You can't do that to yourself.";
   if (m.includes("NO_ACCESS")) return e.hint || "You don't have permission to do this.";

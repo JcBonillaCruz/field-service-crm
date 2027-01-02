@@ -11,6 +11,7 @@ import { Member, Presence, ROLE_INFO, teamError } from "@/lib/team";
 const ERR: Record<string, string> = {
   "The company needs at least one active owner.": "lastOwner",
   "You can't do that to yourself.": "self",
+  "All the user spots in this plan are taken.": "seats",
   "You don't have permission to do this.": "noAccess",
   "This email already has a pending invitation. Resend it from Invitations.": "pending",
   "This invitation expired. Ask for a new one.": "expired",

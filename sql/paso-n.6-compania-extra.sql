@@ -48,3 +48,23 @@ begin
   return new;
 end $$;
 revoke all on function public.company_billing_new() from public, anon, authenticated;
+
+-- El límite de usuarios también se cuida en la base: nadie pasa de los activos que incluye su plan (+ extras + regalo),
+-- ni reactivando a alguien ni aceptando una invitación vieja. No quita a nadie; la cortesía no tiene límite.
+create or replace function public.company_seat_guard()
+returns trigger language plpgsql security definer set search_path to 'public' as $$
+declare b company_billing; v_limit int;
+begin
+  if not coalesce(new.is_active, true) or new.role::text = 'owner' then return new; end if;
+  if tg_op = 'UPDATE' and coalesce(old.is_active, true) then return new; end if;
+  select * into b from company_billing where company_id = new.company_id for update; -- dos a la vez no se cuelan
+  if b.company_id is null or b.plan::text = 'courtesy' then return new; end if;
+  select coalesce(included_users, 5) + coalesce(b.extra_users, 0) + coalesce(b.gift_users, 0) into v_limit from platform_settings where id = 1;
+  if (select count(*) from company_members m where m.company_id = new.company_id and m.user_id <> new.user_id and coalesce(m.is_active, true)) >= v_limit then
+    raise exception 'SEATS_FULL' using hint = 'The plan has no more user spots.';
+  end if;
+  return new;
+end $$;
+revoke all on function public.company_seat_guard() from public, anon, authenticated;
+drop trigger if exists company_seat_guard on public.company_members;
+create trigger company_seat_guard before insert or update of is_active on public.company_members for each row execute function public.company_seat_guard();

@@ -20,6 +20,12 @@ export async function POST(request: NextRequest) {
 
   let invite: { id: string; email: string; full_name: string | null; role: string; token: string } | null = null;
   if (b.resend) {
+    // Una invitación vencida ya no apartaba lugar: antes de revivirla se revisa que todavía haya
+    const { data: old } = await supabase.from("company_invites").select("expires_at").eq("id", b.resend).eq("company_id", current.id).maybeSingle();
+    if (old && new Date((old as { expires_at: string }).expires_at).getTime() <= Date.now()) {
+      const seats = await seatCheck(current.id);
+      if (!seats.ok) return NextResponse.json({ error: seatMessage(seats.limit, seats.price ?? 5), seats: true }, { status: 402 });
+    }
     const { data, error } = await supabase.from("company_invites")
       .update({ expires_at: new Date(Date.now() + 14 * 86400000).toISOString() })
       .eq("id", b.resend).eq("company_id", current.id).is("accepted_at", null).is("revoked_at", null)
