@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { PermitRow, TONES, Tone, loadPermits, permitHref, sortPermits, toneOf } from "@/lib/permits";
 import { PermitArt, PermitPill, usePermitText } from "@/components/permits/PermitBits";
+import AddPermit from "@/components/permits/AddPermit";
 import { PermitNext } from "@/components/permits/PermitFlow";
 import { onLive } from "@/lib/live";
 
@@ -37,13 +38,17 @@ export default function PermitsPage({ companyId }: { companyId: string }) {
   const flash = (m: string, err = false) => { setToast({ m, err }); setTimeout(() => setToast((s) => (s?.m === m ? null : s)), 3000); };
   useEffect(() => { const c = new URLSearchParams(window.location.search).get("c") as Tone | null; if (c && FILTERS.includes(c)) setTone(c); }, []);
   const count = useMemo(() => Object.fromEntries(FILTERS.map((k) => [k, (list ?? []).filter((p) => toneOf(p) === k).length])), [list]);
+  const taken = useMemo(() => new Set((list ?? []).map((p) => (p.job_id ?? p.project_id) as string)), [list]);
   const shown = useMemo(() => {
     const s = q.trim().toLowerCase();
     return (list ?? []).filter((p) => (tone ? toneOf(p) === tone : s ? true : toneOf(p) !== "green") && (!s || `${permitName(p)} ${permitSub(p)} ${p.number ?? ""} ${x.kind(p.kind)}`.toLowerCase().includes(s)));
   }, [list, tone, q]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="mx-auto max-w-[1280px] px-4 py-6 sm:px-8">
-      <h1 className="text-[22px] font-bold text-[#0b1f3a]">{t("pageTitle")}</h1><p className="mb-5 text-[14.5px] text-slate-600">{t("pageSub")}</p>
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+        <div><h1 className="text-[22px] font-bold text-[#0b1f3a]">{t("pageTitle")}</h1><p className="text-[14.5px] text-slate-600">{t("pageSub")}</p></div>
+        <AddPermit companyId={companyId} taken={taken} onDone={load} onToast={flash} />
+      </div>
       <div className="mb-4 grid grid-cols-3 gap-2.5 sm:gap-4">
         {FILTERS.map((k) => (
           <button key={k} type="button" aria-pressed={tone === k} onClick={() => setTone(tone === k ? null : k)} className="min-w-0 rounded-2xl border-2 bg-white p-3.5 text-left sm:p-5" style={{ borderColor: tone === k ? TONES[k].line : "#e2e8f0" }}>

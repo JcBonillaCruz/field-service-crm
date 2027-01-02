@@ -85,6 +85,8 @@ export function PermitDialog({ p, mode, approve = false, onClose, onDone }: { p:
     const sb = createClient();
     const { error } = mode === "result"
       ? await sb.rpc("permit_result", { p_permit: p.id, p_passed: passed, p_note: note.trim() || null, p_photo: path })
+      : !p.id
+      ? await sb.from("city_permits").insert({ company_id: p.company_id, job_id: p.job_id, project_id: p.project_id, status: "needed", kind: k, city: city.trim() || null, number: number.trim() || null, file_path: path, file_name: path ? file!.name.slice(0, 120) : null })
       : await sb.from("city_permits").update(mode === "date"
         ? { status: "scheduled", inspect_on: on, inspect_from: from || null, inspect_to: to || null, inspect_by: who || null }
         : { kind: k, city: city.trim() || null, number: number.trim() || null, ...(path ? { file_path: path, file_name: file!.name.slice(0, 120) } : drop ? { file_path: null, file_name: null } : {}), ...(approve ? { status: "approved", approved_on: isoDay(new Date()) } : {}) }).eq("id", p.id);
@@ -93,7 +95,7 @@ export function PermitDialog({ p, mode, approve = false, onClose, onDone }: { p:
     if (mode === "result" && p.job_id) fetch("/api/jobs/permit-event", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ permitId: p.id }) }).catch(() => null);
     onDone(mode === "result" ? t(passed ? "savedPassed" : "savedFailed") : t("saved"));
   }
-  const title = mode === "date" ? t("dateTitle") : mode === "result" ? t("resultTitle") : approve ? t("approveTitle") : t("editTitle");
+  const title = mode === "date" ? t("dateTitle") : mode === "result" ? t("resultTitle") : approve ? t("approveTitle") : !p.id ? t("add") : t("editTitle");
   const fileBox = (accept: string, text: string, camera = false) => (
     <>
       <button type="button" onClick={() => pick.current?.click()} className="flex min-h-[56px] w-full items-center justify-center gap-2.5 rounded-xl border border-dashed border-slate-400 bg-slate-50 px-4 py-3 text-[14px] font-semibold text-slate-700 hover:border-[#0b1f3a]">
