@@ -18652,7 +18652,8 @@
     "dlWait": "Preparando…",
     "dlErr": "No se pudo preparar el archivo. Intenta otra vez.",
     "dlOk": "Listo, revisa tus descargas.",
-    "payShort": "Pagar"
+    "payShort": "Pagar",
+    "trialShort": "Prueba terminada"
   },
   "help": {
     "button": "Ayuda",

@@ -124,7 +124,7 @@ export default function ReadOnlyGate({ date, trial, canPay, picker, phone, metho
       {/* Computadora: en la barra de arriba */}
       {slot && createPortal(
         <div role="status" data-plan-tip="" className="relative flex items-center gap-2" onMouseEnter={show} onMouseLeave={hide} onFocus={show} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) hide(); }}>
-          <button type="button" onClick={show} aria-expanded={tip} className={`${pill} h-10 px-3.5 text-[14px]`}>{clock}{title}</button>
+          <button type="button" onClick={show} aria-expanded={tip} className={`${pill} h-10 px-3.5 text-[14px]`}><span className="hidden xl:block">{clock}</span><span className="hidden xl:inline">{title}</span><span className="xl:hidden">{t(trial ? "trialShort" : "planTitle")}</span></button>
           {canPay && <button type="button" onClick={choose} className="hidden h-10 items-center whitespace-nowrap rounded-full bg-[#0f766e] px-4 text-[14px] font-semibold text-white transition-colors hover:bg-[#0b5f58] min-[1700px]:inline-flex">{t("pay")}</button>}
           {tip && (
             <div className="absolute left-1/2 top-full z-50 w-[23rem] -translate-x-1/2 pt-2.5">

@@ -154,3 +154,5 @@ html, body { overflow-x: clip; } /* clip (no hidden): no rompe los encabezados p
 /* Cuenta vencida: la pantalla se ve apagada, sin tapar los toques */
 .bp-off { background: rgba(71, 85, 105, 0.16); -webkit-backdrop-filter: grayscale(1) brightness(0.94); backdrop-filter: grayscale(1) brightness(0.94); }
 body:has(.bp-off) main [class*="fixed bottom-"][class*="rounded-full"] { filter: grayscale(1); opacity: 0.5; }
+/* Laptop chica: con el aviso en la barra de arriba, el cambio de tema se esconde para que quepa todo (sigue en Configuración) */
+@media (min-width: 1024px) and (max-width: 1279px) { #bp-plan-slot:not(:empty) ~ div .bp-theme-top { display: none; } }

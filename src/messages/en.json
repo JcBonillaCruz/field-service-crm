@@ -18464,7 +18464,8 @@
     "dlWait": "Preparing…",
     "dlErr": "The file couldn't be prepared. Try again.",
     "dlOk": "Done, check your downloads.",
-    "payShort": "Pay"
+    "payShort": "Pay",
+    "trialShort": "Trial ended"
   },
   "help": {
     "button": "Help",

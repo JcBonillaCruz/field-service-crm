@@ -71,7 +71,7 @@ export default function AppHeader({
           <div id="bp-plan-slot" className="shrink-0 empty:hidden" />
 
           <div className="ml-auto flex items-center gap-1">
-            <ThemeSwitch className="mr-2" />
+            <ThemeSwitch className="bp-theme-top mr-2" />
             {isAdmin && (
               <Link prefetch={false} href="/admin" className={`mr-1 whitespace-nowrap rounded-lg border px-3 py-1.5 text-sm font-semibold ${navy ? "border-white/20 bg-white/10 text-white hover:bg-white/20" : "border-[#0b1f3a]/15 bg-white text-[#0b1f3a] hover:border-[#0b1f3a]/40"}`}>{t("adminPanel")}</Link>
             )}
