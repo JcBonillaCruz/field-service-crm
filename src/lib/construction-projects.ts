@@ -6,6 +6,7 @@
 //   cada pago: se libera al firmar o al terminar su etapa. Etapa terminada = etapa cobrada (cobro en C.3).
 // =====================================================================
 
+import { today } from "@/lib/sales";
 import { TemplateKind, TEMPLATE_KINDS, TemplatePayment, TemplateStage, WHO, Who, newId } from "@/lib/construction";
 
 export const STAGE_STATUS = ["wait", "run", "stop", "done"] as const;
@@ -42,7 +43,7 @@ const toUtc = (s: string) => { const [y, m, d] = s.split("-").map(Number); retur
 const fromUtc = (t: number) => new Date(t).toISOString().slice(0, 10);
 export const addDays = (s: string, n: number) => fromUtc(toUtc(s) + n * 86400000);
 export const diffDays = (a: string, b: string) => Math.round((toUtc(b) - toUtc(a)) / 86400000); // b − a
-export const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+export const todayStr = () => today();
 export const shortDay = (s: string | null | undefined) => { if (!s || !isDay(s)) return ""; const [y, m, d] = s.split("-").map(Number); return `${m}/${d}/${y}`; };
 export const tinyDay = (s: string | null | undefined) => { if (!s || !isDay(s)) return ""; const [, m, d] = s.split("-").map(Number); return `${m}/${d}`; };
 

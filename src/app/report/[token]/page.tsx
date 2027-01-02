@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
-import { pushToCompany } from "@/lib/push";
+import { admin, pushToCompany } from "@/lib/push";
+import { companyTz } from "@/lib/company-day";
 import ReportViewer from "@/components/report/ReportViewer";
 
 export const dynamic = "force-dynamic";
@@ -32,13 +33,13 @@ export default async function ReportPage({ params }: { params: { token: string }
   if (s?.first) {
     await pushToCompany(s.company_id, { title: `👀 ${s.customer_name} opened the service report`, body: `Service report for ${s.number} was opened.`, url: `/dashboard/jobs/${s.job_id}`, tag: `sr-${s.job_id}` }).catch(() => 0);
   }
-  const es = p.lang === "es";
+  const es = p.lang === "es", tz = await companyTz(admin(), s?.company_id ?? "");
   const company = p.company?.name ?? "";
   const org = p.org_info ?? {};
   return (
     <main lang={p.lang} className="min-h-screen bg-[#eef1f4]">
       <ReportViewer token={params.token} lang={p.lang} company={company} logo={p.logo_url} number={p.job_number} customer={p.customer_name}
-        date={new Date(p.created_at).toLocaleDateString(es ? "es-US" : "en-US", { month: "long", day: "numeric", year: "numeric" })}
+        date={new Date(p.created_at).toLocaleDateString(es ? "es-US" : "en-US", { month: "long", day: "numeric", year: "numeric", timeZone: tz })}
         phone={org.phone ?? null} email={org.email ?? null} invoiceToken={p.invoice_token} />
       {!p.white_label && <p className="pb-8 text-center text-xs text-slate-400">{es ? "Enviado con" : "Sent with"} <b className="text-[#0b1f3a]">Bright</b><b className="text-[#e8713a]">Pro</b></p>}
     </main>

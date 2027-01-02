@@ -18,6 +18,7 @@ import SelectMenu from "@/components/ui/SelectMenu";
 import SearchSelect, { Check, Chevron, optionClass, panelClass } from "@/components/ui/SearchSelect";
 import { useNoFill } from "@/components/customers/noFill";
 import { inputClass, primaryButton, secondaryButton } from "@/components/customers/ui";
+import { WinFoot } from "@/components/ui/WindowKit";
 import { useTranslations } from "next-intl";
 import { useCustTx } from "@/i18n/useCustTx";
 import { LeadSourceSelect, ReferrerSelect } from "@/components/customers/LeadSourcePicker";
@@ -30,13 +31,14 @@ const sameAddress = (a: Address, b: Address) =>
   (["street", "unit", "city", "state", "zip", "country"] as const).every((k) => a[k].trim() === b[k].trim());
 
 export default function CustomerForm({
-  companyId, customer, initialPhones, initialEmails, initialAddresses,
+  companyId, customer, initialPhones, initialEmails, initialAddresses, modal,
 }: {
   companyId: string;
   customer?: Customer;
   initialPhones?: Phone[];
   initialEmails?: Email[];
   initialAddresses?: Address[];
+  modal?: { onClose: () => void; onSaved: () => void }; // ventana flotante de computadora (NewCustomerHost)
 }) {
   const t = useTranslations("custForm");
   const cx = useCustTx();
@@ -207,14 +209,16 @@ export default function CustomerForm({
       if (taxErr) { setSaving(false); return setError(tt("eSaveCustomer")); }
     }
 
+    modal?.onSaved();
     router.push(`/dashboard/customers/${data}`);
     router.refresh();
   }
 
   return (
-    <form onSubmit={handleSubmit} noValidate autoComplete="off">
+    <form onSubmit={handleSubmit} noValidate autoComplete="off" className={modal ? "flex min-h-0 flex-1 flex-col" : undefined}>
       <input type="text" tabIndex={-1} aria-hidden="true" autoComplete="off" className="hidden" />
 
+      <div className={modal ? "min-h-0 flex-1 overflow-y-auto overscroll-contain px-7 pt-6" : undefined}>
       <div className="space-y-5">
         <Row label={t("custType")} hint={t("custTypeHint")}>
           <div className="flex flex-wrap gap-6 py-1.5" role="radiogroup" aria-label={t("custType")}>
@@ -372,12 +376,14 @@ export default function CustomerForm({
         )}
       </div>
 
+      </div>
+
       {/* ---------- Barra fija para guardar (como Zoho) ---------- */}
-      <div className="sticky bottom-0 z-10 -mx-5 flex flex-wrap items-center gap-3 border-t border-slate-200 bg-white px-5 py-3 sm:-mx-8 sm:px-8">
+      {modal ? <WinFoot error={error} saving={saving} save={t("save")} onCancel={modal.onClose} /> : <div className="sticky bottom-0 z-10 -mx-5 flex flex-wrap items-center gap-3 border-t border-slate-200 bg-white px-5 py-3 sm:-mx-8 sm:px-8">
         <button type="submit" disabled={saving} className={primaryButton}>{saving ? t("saving") : editing ? t("saveChanges") : t("save")}</button>
         <Link prefetch={false} href={editing && customer ? `/dashboard/customers/${customer.id}` : "/dashboard/customers"} className={secondaryButton}>{t("cancel")}</Link>
         {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
-      </div>
+      </div>}
     </form>
   );
 }

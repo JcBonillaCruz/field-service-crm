@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { pushToCompany } from "@/lib/push";
 import { sendSalesDoc } from "@/lib/sales-send";
-import { QuoteSettings, money } from "@/lib/sales";
+import { today as texasToday, QuoteSettings, money } from "@/lib/sales";
 import { followupDays } from "@/lib/pipeline";
 import { docLangOf } from "@/lib/doc-lang";
 
@@ -37,7 +37,7 @@ export async function processQuoteFollowups(db: SupabaseClient, origin: string) 
   const { data: prefs } = await db.from("sales_prefs").select("company_id, quote_settings").not("quote_settings", "is", null).limit(5000);
   const on = (prefs ?? []).filter((p) => (p.quote_settings as QuoteSettings | null)?.followup_on === true);
   if (!on.length) return 0;
-  const today = new Date().toLocaleDateString("en-CA");
+  const today = texasToday();
   let sent = 0;
   for (const p of on) {
     const companyId = p.company_id as string;

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { admin } from "@/lib/push";
-import { balanceOf, round2, type SalesDoc, type SalesLine } from "@/lib/sales";
+import { today as texasToday, balanceOf, round2, type SalesDoc, type SalesLine } from "@/lib/sales";
 import { STRIPE_V2_VERSION, appFeeCents, originOf, publishableKey, stripe, stripeReady } from "@/lib/stripe";
 import { customerEmail } from "@/lib/jobs-notify";
 import { cardView } from "@/lib/card-price";
@@ -26,7 +26,7 @@ export async function POST(req: Request) {
 
   const { data: doc } = await db.from("sales_docs").select("*")
     .eq("share_token", token).maybeSingle();
-  if (!doc || doc.kind !== "invoice" || doc.status === "void" || (doc.share_expires_on && doc.share_expires_on < new Date().toISOString().slice(0, 10)))
+  if (!doc || doc.kind !== "invoice" || doc.status === "void" || (doc.share_expires_on && doc.share_expires_on < texasToday()))
     return NextResponse.json({ error: "This invoice can't be paid online." }, { status: 404 });
   const balance = balanceOf(doc as { total: number; amount_paid: number; written_off: number });
   if (balance <= 0) return NextResponse.json({ error: "This invoice is already paid." }, { status: 409 });
