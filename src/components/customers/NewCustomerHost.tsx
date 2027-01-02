@@ -15,7 +15,7 @@ import { askConfirm } from "@/lib/confirm";
 // =====================================================================
 const PATH = "/dashboard/customers/new";
 // Más alta que las otras ventanas: que se vean completas las pestañas (Otros datos, Dirección, Lugares de trabajo, Notas)
-const BOX = "flex h-[min(96dvh,72rem)] w-full max-w-[74rem] flex-col overflow-hidden rounded-[20px] bg-white shadow-[0_30px_80px_rgba(11,31,58,0.35)] animate-[bp-pop-in_0.18s_ease-out]";
+const BOX = "flex h-[min(97dvh,78rem)] w-full max-w-[74rem] flex-col overflow-hidden rounded-[20px] bg-white shadow-[0_30px_80px_rgba(11,31,58,0.35)] animate-[bp-pop-in_0.18s_ease-out]";
 const wide = () => window.matchMedia("(min-width: 1024px)").matches;
 
 export default function NewCustomerHost({ companyId }: { companyId: string }) {
